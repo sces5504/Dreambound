@@ -1,0 +1,5895 @@
+{
+ "pack": "/Users/roy/Documents/ChatGPT/sodrecomp/deliverables/game_spec_pack",
+ "generated": "2026-11-30",
+ "items": [
+  {
+   "specId": "essence.0001",
+   "specName": "黯裂扣",
+   "category": "essence",
+   "storyHero": "hero.0006",
+   "gameId": "essence.sundered_clasp",
+   "gameName": "黯裂扣",
+   "rarity": "unique",
+   "behavior": "ecrInert",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_common_rare.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_common_rare_a.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_ESSENCE_FOLLOWUPS.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/common_essence_followups.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_C_CamillasGiftRuined.json"
+    ],
+    "check": [
+     "portable/test_common_essence_followups.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0002",
+   "specName": "燼墨回響",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.charcoal_shard",
+   "gameName": "燼墨回響",
+   "rarity": "common",
+   "behavior": "ecrCharcoal",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_common_rare.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_common_rare_a.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/LEGACY_CONTENT_PRESENTATION.md",
+     "portable/contracts/Gem_C_Charcoal.json"
+    ],
+    "contract": [
+     "portable/contracts/Gem_C_Charcoal.json"
+    ],
+    "data": [],
+    "parameters": [
+     "assets/by_type/Gem_C_Charcoal.json"
+    ],
+    "check": [
+     "portable/test_required_legacy_cases.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0003",
+   "specName": "近磐",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.near_bastion",
+   "gameName": "近磐",
+   "rarity": "common",
+   "behavior": "nearAmp",
+   "slot": null,
+   "contentFiles": [
+    "src/content/essences.js"
+   ],
+   "simFiles": [
+    "src/sim/essences.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_ESSENCE_HIT_SUPPORT.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/common_essence_hit_support.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_C_Confidence.json"
+    ],
+    "check": [
+     "portable/test_common_essence_hit_support.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0004",
+   "specName": "循刻",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.cycle_mark",
+   "gameName": "循刻",
+   "rarity": "common",
+   "behavior": "skillHaste",
+   "slot": null,
+   "contentFiles": [
+    "src/content/essences.js"
+   ],
+   "simFiles": [
+    "src/sim/essences.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_ESSENCE_MODIFIERS.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/common_essence_modifiers.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_C_Efficiency.json"
+    ],
+    "check": [
+     "portable/test_common_essence_modifiers.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0005",
+   "specName": "餘澤盞",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.overflow_cup",
+   "gameName": "餘澤盞",
+   "rarity": "common",
+   "behavior": "ecrOverflowCup",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_common_rare.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_common_rare_a.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_ESSENCE_HIT_SUPPORT.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/common_essence_hit_support.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_C_Guidance.json"
+    ],
+    "check": [
+     "portable/test_common_essence_hit_support.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0006",
+   "specName": "破曉楔",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.dawn_wedge",
+   "gameName": "破曉楔",
+   "rarity": "common",
+   "behavior": "highHpAmp",
+   "slot": null,
+   "contentFiles": [
+    "src/content/essences.js"
+   ],
+   "simFiles": [
+    "src/sim/essences.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_ESSENCE_MODIFIERS.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/common_essence_modifiers.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_C_Lethality.json"
+    ],
+    "check": [
+     "portable/test_common_essence_modifiers.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0007",
+   "specName": "連枝扣",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.twinbough_clasp",
+   "gameName": "連枝扣",
+   "rarity": "common",
+   "behavior": "ecrTwinbough",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_common_rare.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_common_rare_a.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_ESSENCE_HIT_SUPPORT.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/common_essence_hit_support.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_C_Love.json"
+    ],
+    "check": [
+     "portable/test_common_essence_hit_support.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0008",
+   "specName": "逐汐滴",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.tide_drop",
+   "gameName": "逐汐滴",
+   "rarity": "common",
+   "behavior": "castSpeed",
+   "slot": null,
+   "contentFiles": [
+    "src/content/essences.js"
+   ],
+   "simFiles": [
+    "src/sim/essences.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_ESSENCE_STATUSES.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/common_essence_statuses.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_C_Quicksilver.json"
+    ],
+    "check": [
+     "portable/test_common_essence_statuses.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0009",
+   "specName": "回芽芯",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.sprout_core",
+   "gameName": "回芽芯",
+   "rarity": "common",
+   "behavior": "castRegen",
+   "slot": null,
+   "contentFiles": [
+    "src/content/essences.js"
+   ],
+   "simFiles": [
+    "src/sim/essences.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_ESSENCE_STATUSES.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/common_essence_statuses.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_C_Regeneration.json"
+    ],
+    "check": [
+     "portable/test_common_essence_statuses.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0010",
+   "specName": "迴響鉚",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.echo_rivet",
+   "gameName": "迴響鉚",
+   "rarity": "common",
+   "behavior": "echoSplit",
+   "slot": null,
+   "contentFiles": [
+    "src/content/essences.js"
+   ],
+   "simFiles": [
+    "src/sim/essences.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_ESSENCE_REACTIONS.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/common_essence_reactions.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_C_Responsibility.json"
+    ],
+    "check": [
+     "portable/test_common_essence_reactions.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0011",
+   "specName": "弦翎",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.string_plume",
+   "gameName": "弦翎",
+   "rarity": "common",
+   "behavior": "castArrows",
+   "slot": null,
+   "contentFiles": [
+    "src/content/essences.js"
+   ],
+   "simFiles": [
+    "src/sim/essences.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_ESSENCE_FOLLOWUPS.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/common_essence_followups.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_C_Sharp.json"
+    ],
+    "check": [
+     "portable/test_common_essence_followups.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0013",
+   "specName": "燼脈砂",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.ember_vein",
+   "gameName": "燼脈砂",
+   "rarity": "common",
+   "behavior": "fireConvert",
+   "slot": null,
+   "contentFiles": [
+    "src/content/essences.js"
+   ],
+   "simFiles": [
+    "src/sim/essences.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_ESSENCE_REACTIONS.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/common_essence_reactions.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_C_Sulfur.json"
+    ],
+    "check": [
+     "portable/test_common_essence_reactions.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0015",
+   "specName": "返鋒珠",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.rebound_pearl",
+   "gameName": "返鋒珠",
+   "rarity": "rare",
+   "behavior": "ecrRebound",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_common_rare.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_common_rare_a.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_ESSENCE_REACTIONS.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/common_essence_reactions.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_C_Vengeance.json"
+    ],
+    "check": [
+     "portable/test_common_essence_reactions.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0016",
+   "specName": "暮核",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.dusk_core",
+   "gameName": "暮核",
+   "rarity": "common",
+   "behavior": "voidBurst",
+   "slot": null,
+   "contentFiles": [
+    "src/content/essences.js"
+   ],
+   "simFiles": [
+    "src/sim/essences.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_ESSENCE_FOLLOWUPS.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/common_essence_followups.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_C_Void.json"
+    ],
+    "check": [
+     "portable/test_common_essence_followups.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0017",
+   "specName": "連風環",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.gale_ring",
+   "gameName": "連風環",
+   "rarity": "common",
+   "behavior": "castAttackSpeed",
+   "slot": null,
+   "contentFiles": [
+    "src/content/essences.js"
+   ],
+   "simFiles": [
+    "src/sim/essences.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_ESSENCE_STATUSES.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/common_essence_statuses.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_C_Wind.json"
+    ],
+    "check": [
+     "portable/test_common_essence_statuses.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0021",
+   "specName": "息戰露",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.mercy_vein",
+   "gameName": "息戰露",
+   "rarity": "common",
+   "behavior": "elClemency",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_01.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_E_Clemency.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_01.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0023",
+   "specName": "危弦核",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.dire_pulse_sand",
+   "gameName": "危弦核",
+   "rarity": "epic",
+   "behavior": "elDireness",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_01.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_E_Direness.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_01.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0024",
+   "specName": "鎮域璽",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.dominion_crown",
+   "gameName": "鎮域璽",
+   "rarity": "epic",
+   "behavior": "elDomination",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_01.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_E_Domination.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_01.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0025",
+   "specName": "追痕齒",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.twin_fang",
+   "gameName": "追痕齒",
+   "rarity": "epic",
+   "behavior": "elFangs",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_01.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_E_Fangs.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_01.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0026",
+   "specName": "赤脈珠",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.fever_seed",
+   "gameName": "赤脈珠",
+   "rarity": "epic",
+   "behavior": "elFever",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_01.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_E_Fever.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_01.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0027",
+   "specName": "百變身法",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.yield_reed_knot",
+   "gameName": "百變身法",
+   "rarity": "epic",
+   "behavior": "elFlexibility",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_02.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_02.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_E_Flexibility.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_02.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0028",
+   "specName": "鈍感外殼",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.ember_step_mine",
+   "gameName": "鈍感外殼",
+   "rarity": "epic",
+   "behavior": "elInsensitivity",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_02.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_02.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_E_Insensitivity.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_02.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0030",
+   "specName": "逆序法環",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.invert_phase_prism",
+   "gameName": "逆序法環",
+   "rarity": "epic",
+   "behavior": "elInversion",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_02.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_02.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_E_Inversion.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_02.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0032",
+   "specName": "巨力脈輪",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.giant_poise_heart",
+   "gameName": "巨力脈輪",
+   "rarity": "epic",
+   "behavior": "elMight",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_02.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_02.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_E_Might.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_02.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0033",
+   "specName": "黑曜壁壘",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.obsidian_lure",
+   "gameName": "黑曜壁壘",
+   "rarity": "epic",
+   "behavior": "elObsidian",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_02.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_02.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_E_Obsidian.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_02.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0036",
+   "specName": "合綴雙頁",
+   "category": "essence",
+   "storyHero": "hero.0002",
+   "gameId": "essence.journey_tale_done",
+   "gameName": "合綴雙頁",
+   "rarity": "epic",
+   "behavior": "elOurStoryDone",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_03.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_03.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_E_OurStory_Completed.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_03.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0037",
+   "specName": "未綴雙頁",
+   "category": "essence",
+   "storyHero": "hero.0002",
+   "gameId": "essence.journey_tale_draft",
+   "gameName": "未綴雙頁",
+   "rarity": "epic",
+   "behavior": "elOurStoryDraft",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_03.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_03.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_E_OurStory_Unfinished.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_03.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0038",
+   "specName": "滿溢電荷",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.overload_wick",
+   "gameName": "滿溢電荷",
+   "rarity": "epic",
+   "behavior": "elOverload",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_03.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_03.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_E_Overload.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_03.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0041",
+   "specName": "庇護結界",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.bulwark_sigil",
+   "gameName": "庇護結界",
+   "rarity": "epic",
+   "behavior": "elProtection",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_03.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_03.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_E_Protection.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_03.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0044",
+   "specName": "暮光交界",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.nightfall_veil",
+   "gameName": "暮光交界",
+   "rarity": "epic",
+   "behavior": "elTwilight",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_03.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_03.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_E_Twilight.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_03.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0045",
+   "specName": "陰影棲所",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.umbra_shard",
+   "gameName": "陰影棲所",
+   "rarity": "epic",
+   "behavior": "elUmbra",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_04.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_04.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_E_Umbra.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_04.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0046",
+   "specName": "清明誓約",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.virtue_seal",
+   "gameName": "清明誓約",
+   "rarity": "epic",
+   "behavior": "elVirtue",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_04.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_04.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_E_Virtuousness.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_04.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0047",
+   "specName": "青繫扣",
+   "category": "essence",
+   "storyHero": "hero.0006",
+   "gameId": "essence.gift_blossom",
+   "gameName": "青繫扣",
+   "rarity": "legendary",
+   "behavior": "elGift",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_04.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_04.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_L_CamillasGift.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_04.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0049",
+   "specName": "神恩信標",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.devout_lamp",
+   "gameName": "神恩信標",
+   "rarity": "legendary",
+   "behavior": "elDivineFaith",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_04.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_04.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_L_DivineFaith.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_04.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0050",
+   "specName": "餘燼長尾",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.ember_tail_plume",
+   "gameName": "餘燼長尾",
+   "rarity": "legendary",
+   "behavior": "elEmbertail",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_04.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_04.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_L_Embertail.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_04.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0053",
+   "specName": "疑影纏心",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.dread_eye",
+   "gameName": "疑影纏心",
+   "rarity": "legendary",
+   "behavior": "elParanoia",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_05.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_05.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_L_Paranoia.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_05.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0054",
+   "specName": "無瑕定式",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.flawless_facet",
+   "gameName": "無瑕定式",
+   "rarity": "legendary",
+   "behavior": "elPerfect",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_05.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_05.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_L_Perfect.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_05.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0057",
+   "specName": "封緘秘術",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.sealed_arcanum",
+   "gameName": "封緘秘術",
+   "rarity": "legendary",
+   "behavior": "elSuppressedArcanum",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_05.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_05.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_L_SuppressedArcanum.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_05.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0058",
+   "specName": "黯潮鉤",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.gloamtide_hook",
+   "gameName": "黯潮鉤",
+   "rarity": "rare",
+   "behavior": "ecrGloamtide",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_common_rare.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_common_rare_a.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/RARE_ESSENCE_ELEMENTAL_CHAINS.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/rare_essence_elemental_chains.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_R_Abyss.json"
+    ],
+    "check": [
+     "portable/test_rare_essence_elemental_chains.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0061",
+   "specName": "回鋒鉚",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.return_rivet",
+   "gameName": "回鋒鉚",
+   "rarity": "rare",
+   "behavior": "bladeFollowup",
+   "slot": null,
+   "contentFiles": [
+    "src/content/essences.js"
+   ],
+   "simFiles": [
+    "src/sim/essences.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/RARE_ESSENCE_BLADE_METEOR_CHARGE.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/rare_essence_blade_meteor_charge.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_R_Blade.json"
+    ],
+    "check": [
+     "portable/test_rare_essence_blade_meteor_charge.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0067",
+   "specName": "暮弦珠",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.dusktwine_pearl",
+   "gameName": "暮弦珠",
+   "rarity": "rare",
+   "behavior": "ecrDusktwine",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_common_rare.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_common_rare_a.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/RARE_ESSENCE_ATTACK_RECOVERY.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/rare_essence_attack_recovery.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_R_Dusk.json"
+    ],
+    "check": [
+     "portable/test_rare_essence_attack_recovery.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0068",
+   "specName": "開隙鏡",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.aperture_mirror",
+   "gameName": "開隙鏡",
+   "rarity": "rare",
+   "behavior": "ecrAperture",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_common_rare.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_common_rare_a.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/RARE_ESSENCE_CAST_SUPPORT.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/rare_essence_cast_support.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_R_Epiphany.json"
+    ],
+    "check": [
+     "portable/test_rare_essence_cast_support.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0069",
+   "specName": "回光槽",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.lightreturn_channel",
+   "gameName": "回光槽",
+   "rarity": "rare",
+   "behavior": "ecrLightreturn",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_common_rare.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_common_rare_a.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/RARE_ESSENCE_RUN_REWARDS.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/rare_essence_run_rewards.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_R_Flow.json"
+    ],
+    "check": [
+     "portable/test_rare_essence_run_rewards.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0073",
+   "specName": "飲鋒枝",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.edgewell_bough",
+   "gameName": "飲鋒枝",
+   "rarity": "rare",
+   "behavior": "ecrEdgewell",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_common_rare.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_common_rare_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/RARE_ESSENCE_RECOVERY_DAMAGE.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/rare_essence_recovery_damage.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_R_Insatiable.json"
+    ],
+    "check": [
+     "portable/test_rare_essence_recovery_damage.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0075",
+   "specName": "續拍輪",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.beat_wheel",
+   "gameName": "續拍輪",
+   "rarity": "rare",
+   "behavior": "attackCooldownCut",
+   "slot": null,
+   "contentFiles": [
+    "src/content/essences.js"
+   ],
+   "simFiles": [
+    "src/sim/essences.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/RARE_ESSENCE_CAST_SUPPORT.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/rare_essence_cast_support.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_R_Momentum.json"
+    ],
+    "check": [
+     "portable/test_rare_essence_cast_support.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0077",
+   "specName": "沉星帶",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.sunkstar_band",
+   "gameName": "沉星帶",
+   "rarity": "rare",
+   "behavior": "ecrSunkstar",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_common_rare.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_common_rare_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/RARE_ESSENCE_STAR_RICOCHET.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/rare_essence_star_ricochet.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_R_NightSky.json"
+    ],
+    "check": [
+     "portable/test_rare_essence_star_ricochet.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0084",
+   "specName": "躍弧扣",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.arc_clasp",
+   "gameName": "躍弧扣",
+   "rarity": "rare",
+   "behavior": "basicChain",
+   "slot": null,
+   "contentFiles": [
+    "src/content/essences.js"
+   ],
+   "simFiles": [
+    "src/sim/essences.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/RARE_ESSENCE_ELEMENTAL_CHAINS.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/rare_essence_elemental_chains.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_R_Shock.json"
+    ],
+    "check": [
+     "portable/test_rare_essence_elemental_chains.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0085",
+   "specName": "雪鑄梭",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.snowcast_shuttle",
+   "gameName": "雪鑄梭",
+   "rarity": "rare",
+   "behavior": "ecrSnowcast",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_common_rare.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_common_rare_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/RARE_ESSENCE_FROST_SHIELD.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/rare_essence_frost_shield.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_R_Snow.json"
+    ],
+    "check": [
+     "portable/test_rare_essence_frost_shield.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0086",
+   "specName": "旋燼梭",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.emberspin_shuttle",
+   "gameName": "旋燼梭",
+   "rarity": "rare",
+   "behavior": "ecrEmberspin",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_common_rare.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_common_rare_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/RARE_ESSENCE_BURSTS.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/rare_essence_bursts.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_R_Spiral.json"
+    ],
+    "check": [
+     "portable/test_rare_essence_bursts.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0088",
+   "specName": "尾金秤",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.aftergold_scale",
+   "gameName": "尾金秤",
+   "rarity": "rare",
+   "behavior": "ecrAftergold",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_common_rare.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_common_rare_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/RARE_ESSENCE_RUN_REWARDS.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/rare_essence_run_rewards.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_R_Wealth.json"
+    ],
+    "check": [
+     "portable/test_rare_essence_run_rewards.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0090",
+   "specName": "不熄薪火",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.undying_flame",
+   "gameName": "不熄薪火",
+   "rarity": "unique",
+   "behavior": "elEternalFlame",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_05.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_05.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_U_EternalFlame.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_05.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0091",
+   "specName": "極寒中樞",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.abyss_ice_core",
+   "gameName": "極寒中樞",
+   "rarity": "unique",
+   "behavior": "elGlacialCore",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_ESSENCES_05.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_essence_parameters_05.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_U_GlacialCore.json"
+    ],
+    "check": [
+     "portable/test_selected_essences_05.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0092",
+   "specName": "殘星守望",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.last_starlight",
+   "gameName": "殘星守望",
+   "rarity": "unique",
+   "behavior": "elLastStarlight",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_CONTENT_06.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_06.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_U_LastStarlight.json"
+    ],
+    "check": [
+     "portable/test_selected_content_06.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0093",
+   "specName": "魂燈精華",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.soul_lantern",
+   "gameName": "魂燈精華",
+   "rarity": "unique",
+   "behavior": "elSoulPrison",
+   "slot": null,
+   "contentFiles": [
+    "src/content/batches/essences_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/essences_epic_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/ESSENCE_SOUL_PRISON.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/Gem_U_SoulPrison.json"
+    ],
+    "check": [
+     "portable/test_essence_soul_prison.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "essence.0101",
+   "specName": "流棱",
+   "category": "essence",
+   "storyHero": null,
+   "gameId": "essence.flow_prism",
+   "gameName": "流棱",
+   "rarity": "rare",
+   "behavior": "speedAmp",
+   "slot": null,
+   "contentFiles": [
+    "src/content/essences.js"
+   ],
+   "simFiles": [
+    "src/sim/essences.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/RARE_ESSENCE_MOBILITY.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/rare_essence_mobility.json"
+    ],
+    "parameters": [
+     "assets/by_type/Gem_R_Slippery.json"
+    ],
+    "check": [
+     "portable/test_rare_essence_mobility.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0002",
+   "specName": "曙線",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.beam_of_light",
+   "gameName": "曙線",
+   "rarity": "common",
+   "behavior": "beamOfLight",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_common_rare_a.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_common_rare_a_common.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_LIGHT_AND_DARK.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_C_BeamOfLight.json"
+    ],
+    "check": [
+     "portable/test_common_light_dark.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0004",
+   "specName": "墨矢",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.ink_bolt",
+   "gameName": "墨矢",
+   "rarity": "common",
+   "behavior": "inkBolt",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/skills.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/index.js",
+    "src/sim/skills/common_skills.js",
+    "src/sim/batches/zone_special_primus_moves.js",
+    "src/sim/batches/zone_special_obliviax_kit.js",
+    "src/sim/batches/zone_special_maw_moves_b.js",
+    "src/sim/batches/zone_special_maw_moves.js",
+    "src/sim/batches/zone_darkcave.js",
+    "src/sim/batches/zone_special_erebos_moves.js",
+    "src/sim/batches/zone_special_obliviax_charge.js",
+    "src/sim/batches/zone_special_obliviax_moves.js",
+    "src/sim/enemies/ink_bosses.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_LIGHT_AND_DARK.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_C_DarkBolt.json"
+    ],
+    "check": [
+     "portable/test_common_light_dark.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0005",
+   "specName": "黯樁",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.dusk_stake",
+   "gameName": "黯樁",
+   "rarity": "common",
+   "behavior": "duskStake",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/skills.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/index.js",
+    "src/sim/skills/common_skills.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_LIGHT_AND_DARK.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_C_DarkSpear.json"
+    ],
+    "check": [
+     "portable/test_common_light_dark.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0007",
+   "specName": "裂冰踏",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.glacier_stomp",
+   "gameName": "裂冰踏",
+   "rarity": "common",
+   "behavior": "glacierStomp",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/skills.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/index.js",
+    "src/sim/skills/common_skills.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_ICE.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_C_GlacialStomp.json"
+    ],
+    "check": [
+     "portable/test_common_ice.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0008",
+   "specName": "緋痕",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.crimson_mark",
+   "gameName": "緋痕",
+   "rarity": "common",
+   "behavior": "crimsonMark",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/skills.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/index.js",
+    "src/sim/skills/common_skills.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_TRAIL_BLEED.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_C_Hemorrhage.json"
+    ],
+    "check": [
+     "portable/test_common_trail_bleed.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0009",
+   "specName": "冰殼",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.ice_block",
+   "gameName": "冰殼",
+   "rarity": "common",
+   "behavior": "iceBlockShield",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_common_rare_a.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_common_rare_a_common.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_ICE.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_C_IceBlock.json"
+    ],
+    "check": [
+     "portable/test_common_ice.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0010",
+   "specName": "霜牙雙掃",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.frost_fang",
+   "gameName": "霜牙雙掃",
+   "rarity": "common",
+   "behavior": "frostFang",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/skills.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/index.js",
+    "src/sim/skills/common_skills.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_ICE.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_C_IceClaw.json"
+    ],
+    "check": [
+     "portable/test_common_ice.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0011",
+   "specName": "雙衡劍",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.twin_balance",
+   "gameName": "雙衡劍",
+   "rarity": "common",
+   "behavior": "twinBalance",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/skills.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/index.js",
+    "src/sim/skills/common_skills.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_MELEE_GUARD.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_C_MagicSword.json"
+    ],
+    "check": [
+     "portable/test_common_melee_guard.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0012",
+   "specName": "連環壁",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.mass_protection",
+   "gameName": "連環壁",
+   "rarity": "common",
+   "behavior": "massProtection",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_common_rare_a.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_common_rare_a_common.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_MELEE_GUARD.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_C_MassProtection.json"
+    ],
+    "check": [
+     "portable/test_common_melee_guard.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0015",
+   "specName": "回焰井",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.purgatory",
+   "gameName": "回焰井",
+   "rarity": "common",
+   "behavior": "purgatoryStrike",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_common_rare_a.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_common_rare_a_common.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_RANGED_SUPPORT.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_C_Purgatory.json"
+    ],
+    "check": [
+     "portable/test_common_ranged_support.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0018",
+   "specName": "墜星雨",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.starfall",
+   "gameName": "墜星雨",
+   "rarity": "common",
+   "behavior": "starfallRain",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_common_rare_a.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_common_rare_a_common.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_RANGED_SUPPORT.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_C_Starfall.json"
+    ],
+    "check": [
+     "portable/test_common_ranged_support.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0019",
+   "specName": "疾掠",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.swift_slash",
+   "gameName": "疾掠",
+   "rarity": "common",
+   "behavior": "swiftSlash",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/skills.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/index.js",
+    "src/sim/skills/common_skills.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_MELEE_GUARD.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_C_SwiftSlash.json"
+    ],
+    "check": [
+     "portable/test_common_melee_guard.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0020",
+   "specName": "迴刃",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.whirl_blade",
+   "gameName": "迴刃",
+   "rarity": "common",
+   "behavior": "whirlBlade",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/skills.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/index.js",
+    "src/sim/skills/common_skills.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/COMMON_MELEE_GUARD.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_C_Whirlwind.json"
+    ],
+    "check": [
+     "portable/test_common_melee_guard.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0021",
+   "specName": "守鋒",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.guardedge",
+   "gameName": "守鋒",
+   "rarity": null,
+   "behavior": "guardedge",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/skills.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/passives.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/MIST_TRAITS.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_D_AstridsMasterpieceEnGarde.json"
+    ],
+    "check": [
+     "portable/test_mist_traits.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0022",
+   "specName": "先鋒權",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.vanguard",
+   "gameName": "先鋒權",
+   "rarity": null,
+   "behavior": "vanguard",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/skills.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/passives.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/MIST_TRAITS.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_D_AstridsMasterpiecePriorite.json"
+    ],
+    "check": [
+     "portable/test_mist_traits.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0023",
+   "specName": "環羽",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.ring_feathers",
+   "gameName": "環羽",
+   "rarity": null,
+   "behavior": "aurenaRingFeathers",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/AURENA_TRAITS.md"
+    ],
+    "contract": [
+     "portable/contracts/St_D_BeautifulThreat.json"
+    ],
+    "data": [
+     "assets/by_type/St_D_BeautifulThreat.json",
+     "assets/by_type/Se_D_BeautifulThreat.json",
+     "assets/by_type/Ai_D_BeautifulThreat_Feather.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_D_BeautifulThreat.json"
+    ],
+    "check": [
+     "portable/test_aurena_traits.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0024",
+   "specName": "生息環",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.life_circle",
+   "gameName": "生息環",
+   "rarity": null,
+   "behavior": "nachiaLifeCircle",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/NACHIA_TRAITS.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_D_CircleOfLife.json"
+    ],
+    "check": [
+     "portable/test_nachia_traits.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0025",
+   "specName": "聚界心",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.star_convergence",
+   "gameName": "聚界心",
+   "rarity": null,
+   "behavior": "starConvergence",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_CONTENT_06.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_06.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_D_ConvergencePoint.json"
+    ],
+    "check": [
+     "portable/test_selected_content_06.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0026",
+   "specName": "裂甲",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.rending_claw",
+   "gameName": "裂甲",
+   "rarity": null,
+   "behavior": "aurenaRendClaw",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/AURENA_TRAITS.md"
+    ],
+    "contract": [
+     "portable/contracts/St_D_DisintegratingClaw.json"
+    ],
+    "data": [
+     "assets/by_type/St_D_DisintegratingClaw.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_D_DisintegratingClaw.json"
+    ],
+    "check": [
+     "portable/test_aurena_traits.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0027",
+   "specName": "回響連發",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.echo_burst",
+   "gameName": "回響連發",
+   "rarity": null,
+   "behavior": "echoBurst",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/skills_flinttrail.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/LACERTA_TRAITS.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_D_DoubleTap.json"
+    ],
+    "check": [
+     "portable/test_lacerta_traits.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0028",
+   "specName": "異質星塵",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.exotic_core",
+   "gameName": "異質星塵",
+   "rarity": null,
+   "behavior": "exoticCore",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_CONTENT_06.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_06.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_D_ExoticMatter.json"
+    ],
+    "check": [
+     "portable/test_selected_content_06.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0029",
+   "specName": "群心",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.pack_heart",
+   "gameName": "群心",
+   "rarity": null,
+   "behavior": "nachiaPackHeart",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/NACHIA_TRAITS.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_D_HeartOfThePack.json"
+    ],
+    "check": [
+     "portable/test_nachia_traits.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0030",
+   "specName": "餘燼庇護",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.mercy_hammer",
+   "gameName": "餘燼庇護",
+   "rarity": null,
+   "behavior": "mercyHammer",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_07.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_07.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_D_MercyOfEl.json"
+    ],
+    "check": [
+     "portable/test_selected_content_07.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0031",
+   "specName": "稜瞳",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.prism_eyes",
+   "gameName": "稜瞳",
+   "rarity": null,
+   "behavior": "bismuthPrismEyes",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/BISMUTH_BOOK.md"
+    ],
+    "contract": [
+     "portable/contracts/St_D_PrismaticEyes.json"
+    ],
+    "data": [
+     "assets/by_type/St_D_PrismaticEyes.json",
+     "assets/by_type/Se_D_PrismaticEyes.json",
+     "assets/by_type/Ai_D_PrismaticEyes_Attack.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_D_PrismaticEyes.json"
+    ],
+    "check": [
+     "portable/test_bismuth_book.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0032",
+   "specName": "砧心誓",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.steadfast_anvil",
+   "gameName": "砧心誓",
+   "rarity": null,
+   "behavior": "steadfastAnvil",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_07.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_07.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_D_Resolve.json"
+    ],
+    "check": [
+     "portable/test_selected_content_07.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0033",
+   "specName": "炮芯",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.cannon_core",
+   "gameName": "炮芯",
+   "rarity": null,
+   "behavior": "cannonCore",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/skills_flinttrail.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/LACERTA_TRAITS.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_D_SalamanderPowder.json"
+    ],
+    "check": [
+     "portable/test_lacerta_traits.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0034",
+   "specName": "鋒勢",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.edge_momentum",
+   "gameName": "鋒勢",
+   "rarity": null,
+   "behavior": "edgeMomentum",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/skills_rivetshade.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/HUSK_TRAITS.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_D_TheKillingFlow.json"
+    ],
+    "check": [
+     "portable/test_husk_traits.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0037",
+   "specName": "連環雷網",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.chain_lightning",
+   "gameName": "連環雷網",
+   "rarity": "epic",
+   "behavior": "epChainLightning",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_epic_legendary_a.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_07.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_07.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_E_ChainLightning.json"
+    ],
+    "check": [
+     "portable/test_selected_content_07.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0039",
+   "specName": "赤曜長鋒",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.crimson_lance",
+   "gameName": "赤曜長鋒",
+   "rarity": "epic",
+   "behavior": "epCrimsonLance",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_epic_legendary_a.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_07.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_07.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_E_CrimsonLance.json"
+    ],
+    "check": [
+     "portable/test_selected_content_07.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0041",
+   "specName": "終局爆燃",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.final_explosion",
+   "gameName": "終局爆燃",
+   "rarity": "epic",
+   "behavior": "epFinalExplosion",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_epic_legendary_a.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_07.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_07.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_E_FinalExplosion.json"
+    ],
+    "check": [
+     "portable/test_selected_content_07.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0042",
+   "specName": "烈焰噴流",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.flame_jet",
+   "gameName": "烈焰噴流",
+   "rarity": "epic",
+   "behavior": "epFlameJet",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_epic_legendary_a.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_08.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_08.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_E_FlameJet.json"
+    ],
+    "check": [
+     "portable/test_selected_content_08.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0043",
+   "specName": "收割時刻",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.harvest_mark",
+   "gameName": "收割時刻",
+   "rarity": "epic",
+   "behavior": "epHarvest",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_epic_legendary_a.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_08.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_08.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_E_Harvest.json"
+    ],
+    "check": [
+     "portable/test_selected_content_08.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0044",
+   "specName": "裁罪斷台",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.justice_guillotine",
+   "gameName": "裁罪斷台",
+   "rarity": "epic",
+   "behavior": "epJusticeGuillotine",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_epic_legendary_a.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_08.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_08.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_E_JusticeGuillotine.json"
+    ],
+    "check": [
+     "portable/test_selected_content_08.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0046",
+   "specName": "群靈滌淨",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.mass_cleanse",
+   "gameName": "群靈滌淨",
+   "rarity": "epic",
+   "behavior": "epMassCleanse",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_epic_legendary_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_08.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_08.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_E_MassCleanse.json"
+    ],
+    "check": [
+     "portable/test_selected_content_08.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0047",
+   "specName": "秘儀飛匕",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.mystic_dagger",
+   "gameName": "秘儀飛匕",
+   "rarity": "epic",
+   "behavior": "epMysticDagger",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_epic_legendary_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_08.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_08.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_E_MysticDagger.json"
+    ],
+    "check": [
+     "portable/test_selected_content_08.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0048",
+   "specName": "萬年封凍",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.permafrost",
+   "gameName": "萬年封凍",
+   "rarity": "epic",
+   "behavior": "epPermafrost",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_epic_legendary_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_09.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_09.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_E_Permafrost.json"
+    ],
+    "check": [
+     "portable/test_selected_content_09.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0049",
+   "specName": "回溯刻度",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.rewind_memory",
+   "gameName": "回溯刻度",
+   "rarity": "epic",
+   "behavior": "epRewind",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_epic_legendary_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_09.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_09.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_E_Rewind.json"
+    ],
+    "check": [
+     "portable/test_selected_content_09.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0050",
+   "specName": "灼步突進",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.searing_charge",
+   "gameName": "灼步突進",
+   "rarity": "epic",
+   "behavior": "epSearingCharge",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_epic_legendary_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_09.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_09.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_E_SearingCharge.json"
+    ],
+    "check": [
+     "portable/test_selected_content_09.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0052",
+   "specName": "沉默割喉",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.slice_throat",
+   "gameName": "沉默割喉",
+   "rarity": "epic",
+   "behavior": "epSliceThroat",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/zone_special_maw_moves_b.js",
+    "src/sim/batches/memories_epic_legendary_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_09.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_09.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_E_SliceThroat.json"
+    ],
+    "check": [
+     "portable/test_selected_content_09.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0054",
+   "specName": "暗界鋒芒",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.umbral_edge",
+   "gameName": "暗界鋒芒",
+   "rarity": "epic",
+   "behavior": "epUmbralEdge",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_epic_legendary_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_09.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_09.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_E_UmbralEdge.json"
+    ],
+    "check": [
+     "portable/test_selected_content_09.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0055",
+   "specName": "蝕心重擊",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.vile_strike",
+   "gameName": "蝕心重擊",
+   "rarity": "epic",
+   "behavior": "epVileStrike",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_epic_legendary_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_10.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_10.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_E_VileStrike.json"
+    ],
+    "check": [
+     "portable/test_selected_content_10.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0056",
+   "specName": "寒潮俯衝",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.winter_dive",
+   "gameName": "寒潮俯衝",
+   "rarity": "epic",
+   "behavior": "epWinterDive",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_epic_legendary.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_epic_legendary_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_10.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_10.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_E_WinterDive.json"
+    ],
+    "check": [
+     "portable/test_selected_content_10.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0057",
+   "specName": "暴雪降臨",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.blizzard",
+   "gameName": "暴雪降臨",
+   "rarity": "legendary",
+   "behavior": "blizzard",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_rare_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_rare_b_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_10.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_10.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_L_Blizzard.json"
+    ],
+    "check": [
+     "portable/test_selected_content_10.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0058",
+   "specName": "屠場重斬",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.butchers_strike",
+   "gameName": "屠場重斬",
+   "rarity": "legendary",
+   "behavior": "butchersStrike",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_rare_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_rare_b_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_10.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_10.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_L_ButchersStrike.json"
+    ],
+    "check": [
+     "portable/test_selected_content_10.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0060",
+   "specName": "耀光迸發",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.light_explosion",
+   "gameName": "耀光迸發",
+   "rarity": "legendary",
+   "behavior": "lightExplosion",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_rare_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_rare_b_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_10.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_10.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_L_LightExplosion.json"
+    ],
+    "check": [
+     "portable/test_selected_content_10.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0062",
+   "specName": "萬矢齊發",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.multishot",
+   "gameName": "萬矢齊發",
+   "rarity": "legendary",
+   "behavior": "multishot",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_rare_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_rare_b_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_11.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_11.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_L_Multishot.json"
+    ],
+    "check": [
+     "portable/test_selected_content_11.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0065",
+   "specName": "破陣踏",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.anvil_charge",
+   "gameName": "破陣踏",
+   "rarity": null,
+   "behavior": "anvilCharge",
+   "slot": "movement",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b_vesper.js",
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_11.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_11.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_M_Charge.json"
+    ],
+    "check": [
+     "portable/test_selected_content_11.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0066",
+   "specName": "葉旋步",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.leaf_waltz",
+   "gameName": "葉旋步",
+   "rarity": null,
+   "behavior": "nachiaLeafWaltz",
+   "slot": "movement",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/NACHIA_TRAITS.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_M_DreamyWaltz.json"
+    ],
+    "check": [
+     "portable/test_nachia_traits.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0067",
+   "specName": "追風步",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.quickstep",
+   "gameName": "追風步",
+   "rarity": null,
+   "behavior": "dodgeDash",
+   "slot": "movement",
+   "contentFiles": [
+    "src/content/skills.js"
+   ],
+   "simFiles": [
+    "src/sim/hero.js",
+    "src/sim/skills/hero_rimeforge.js",
+    "src/sim/skills/hero_rivetshade.js",
+    "src/sim/skills/index.js",
+    "src/sim/skills/dodge_dash.js",
+    "src/sim/batches/heroes_more_aurena.js",
+    "src/sim/batches/heroes_more_nachia.js",
+    "src/sim/batches/heroes_more_bismuth.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/LEGACY_CONTENT_PRESENTATION.md",
+     "portable/contracts/St_M_FastFeet.json"
+    ],
+    "contract": [
+     "portable/contracts/St_M_FastFeet.json"
+    ],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_M_FastFeet.json"
+    ],
+    "check": [
+     "portable/test_required_legacy_cases.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0068",
+   "specName": "羽步",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.feather_step",
+   "gameName": "羽步",
+   "rarity": null,
+   "behavior": "dodgeDash",
+   "slot": "movement",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/hero.js",
+    "src/sim/skills/hero_rimeforge.js",
+    "src/sim/skills/hero_rivetshade.js",
+    "src/sim/skills/index.js",
+    "src/sim/skills/dodge_dash.js",
+    "src/sim/batches/heroes_more_aurena.js",
+    "src/sim/batches/heroes_more_nachia.js",
+    "src/sim/batches/heroes_more_bismuth.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/AURENA_TRAITS.md"
+    ],
+    "contract": [
+     "portable/contracts/St_M_FeatheryDash.json"
+    ],
+    "data": [
+     "assets/by_type/St_M_FeatheryDash.json",
+     "assets/by_type/Ai_M_FeatheryDash.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_M_FeatheryDash.json"
+    ],
+    "check": [
+     "portable/test_aurena_traits.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0069",
+   "specName": "影步",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.shade_step",
+   "gameName": "影步",
+   "rarity": null,
+   "behavior": "dodgeDash",
+   "slot": "movement",
+   "contentFiles": [
+    "src/content/skills_rivetshade.js"
+   ],
+   "simFiles": [
+    "src/sim/hero.js",
+    "src/sim/skills/hero_rimeforge.js",
+    "src/sim/skills/hero_rivetshade.js",
+    "src/sim/skills/index.js",
+    "src/sim/skills/dodge_dash.js",
+    "src/sim/batches/heroes_more_aurena.js",
+    "src/sim/batches/heroes_more_nachia.js",
+    "src/sim/batches/heroes_more_bismuth.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/HUSK_TRAITS.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_M_FlashStep.json"
+    ],
+    "check": [
+     "portable/test_husk_traits.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0070",
+   "specName": "折光躍",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.star_flicker",
+   "gameName": "折光躍",
+   "rarity": null,
+   "behavior": "starFlicker",
+   "slot": "movement",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_11.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_11.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_M_Flicker.json"
+    ],
+    "check": [
+     "portable/test_selected_content_11.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0071",
+   "specName": "側掠",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.side_skim",
+   "gameName": "側掠",
+   "rarity": null,
+   "behavior": "dodgeDash",
+   "slot": "movement",
+   "contentFiles": [
+    "src/content/skills_flinttrail.js"
+   ],
+   "simFiles": [
+    "src/sim/hero.js",
+    "src/sim/skills/hero_rimeforge.js",
+    "src/sim/skills/hero_rivetshade.js",
+    "src/sim/skills/index.js",
+    "src/sim/skills/dodge_dash.js",
+    "src/sim/batches/heroes_more_aurena.js",
+    "src/sim/batches/heroes_more_nachia.js",
+    "src/sim/batches/heroes_more_bismuth.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/LACERTA_TRAITS.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_M_NimbleDodge.json"
+    ],
+    "check": [
+     "portable/test_lacerta_traits.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0072",
+   "specName": "疾頁行",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.page_sprint",
+   "gameName": "疾頁行",
+   "rarity": null,
+   "behavior": "bismuthSprint",
+   "slot": "movement",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_bismuth.js",
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_11.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_11.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_M_Sprint.json"
+    ],
+    "check": [
+     "portable/test_selected_content_11.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0073",
+   "specName": "灼輪壓",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.scorch_slam",
+   "gameName": "灼輪壓",
+   "rarity": null,
+   "behavior": "scorchSlam",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_11.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_11.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_Q_CruelSun.json"
+    ],
+    "check": [
+     "portable/test_selected_content_11.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0074",
+   "specName": "封爐律",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.vow_leap",
+   "gameName": "封爐律",
+   "rarity": null,
+   "behavior": "vowLeap",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b_vesper.js",
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_12.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_12.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_Q_Discipline.json"
+    ],
+    "check": [
+     "portable/test_selected_content_12.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0075",
+   "specName": "星絲牽引",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.ether_loop",
+   "gameName": "星絲牽引",
+   "rarity": null,
+   "behavior": "etherLoop",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b.js",
+    "src/sim/batches/heroes_more_b_yubar.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_12.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_12.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_Q_EtherealInfluence.json"
+    ],
+    "check": [
+     "portable/test_selected_content_12.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0076",
+   "specName": "斷風進",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.fleche",
+   "gameName": "斷風進",
+   "rarity": null,
+   "behavior": "fleche",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/skills.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/fleche.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/LEGACY_CONTENT_PRESENTATION.md",
+     "portable/contracts/St_Q_Fleche.json"
+    ],
+    "contract": [
+     "portable/contracts/St_Q_Fleche.json"
+    ],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_Q_Fleche.json"
+    ],
+    "check": [
+     "portable/test_required_legacy_cases.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0077",
+   "specName": "暖裂",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.warm_rift",
+   "gameName": "暖裂",
+   "rarity": null,
+   "behavior": "aurenaWarmRift",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/AURENA_Q.md"
+    ],
+    "contract": [
+     "portable/contracts/St_Q_GoldenBurst.json"
+    ],
+    "data": [
+     "assets/by_type/St_Q_GoldenBurst.json",
+     "assets/by_type/Ai_Q_GoldenBurst.json",
+     "assets/by_type/Se_Q_GoldenBurst_Wither.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_Q_GoldenBurst.json"
+    ],
+    "check": [
+     "portable/test_aurena_q.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0078",
+   "specName": "燼口砲",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.ember_muzzle",
+   "gameName": "燼口砲",
+   "rarity": null,
+   "behavior": "emberMuzzle",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/skills_flinttrail.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/hero_flinttrail.js",
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/LACERTA_Q.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_Q_HandCannon.json"
+    ],
+    "check": [
+     "portable/test_lacerta_q.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0079",
+   "specName": "火芯裝填",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.fire_load",
+   "gameName": "火芯裝填",
+   "rarity": null,
+   "behavior": "fireLoad",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/skills_flinttrail.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/hero_flinttrail.js",
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/LACERTA_Q.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_Q_IncendiaryRounds.json"
+    ],
+    "check": [
+     "portable/test_lacerta_q.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0080",
+   "specName": "交鋒",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.cross_edge",
+   "gameName": "交鋒",
+   "rarity": null,
+   "behavior": "crossEdge",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/skills_rivetshade.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/HUSK_Q.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_Q_Laceration.json"
+    ],
+    "check": [
+     "portable/test_husk_q.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0081",
+   "specName": "躍刺",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.lunge",
+   "gameName": "躍刺",
+   "rarity": null,
+   "behavior": "lunge",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/skills.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/passives.js",
+    "src/sim/skills/fleche.js",
+    "src/sim/skills/lunge.js",
+    "src/sim/batches/zone_special_polaris_monster.js",
+    "src/sim/batches/zone_darkcave.js",
+    "src/sim/enemies/basic_enemies.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/MIST_LUNGE_PARRY.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_Q_Lunge.json"
+    ],
+    "check": [
+     "portable/test_mist_lunge_parry.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0082",
+   "specName": "月契躍",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.moon_pact_leap",
+   "gameName": "月契躍",
+   "rarity": null,
+   "behavior": "nachiaMoonPact",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/NACHIA_Q.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_Q_MoonlightPact.json"
+    ],
+    "check": [
+     "portable/test_nachia_q.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0083",
+   "specName": "銅芒",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.copper_glint",
+   "gameName": "銅芒",
+   "rarity": null,
+   "behavior": "aurenaCopperGlint",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/AURENA_Q.md"
+    ],
+    "contract": [
+     "portable/contracts/St_Q_Reduction.json"
+    ],
+    "data": [
+     "assets/by_type/St_Q_Reduction.json",
+     "assets/by_type/Ai_Q_Reduction_Spawner.json",
+     "assets/by_type/Ai_Q_Reduction_Projectile.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_Q_Reduction.json"
+    ],
+    "check": [
+     "portable/test_aurena_q.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0084",
+   "specName": "碎穹耀",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.nova_burst",
+   "gameName": "碎穹耀",
+   "rarity": null,
+   "behavior": "novaBurst",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_12.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_12.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_Q_SuperNova.json"
+    ],
+    "check": [
+     "portable/test_selected_content_12.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0085",
+   "specName": "葉犬令",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.leaf_hound_call",
+   "gameName": "葉犬令",
+   "rarity": null,
+   "behavior": "nachiaLeafHoundCall",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/NACHIA_Q.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_Q_SylvanCall.json"
+    ],
+    "check": [
+     "portable/test_nachia_q.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0086",
+   "specName": "暮雨",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.dusk_rain",
+   "gameName": "暮雨",
+   "rarity": null,
+   "behavior": "bismuthDuskRain",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/BISMUTH_SLASH_CHARGE.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_QR_DistortedMind.json"
+    ],
+    "check": [
+     "portable/test_bismuth_slash_charge.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0087",
+   "specName": "燼環",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.ember_ring",
+   "gameName": "燼環",
+   "rarity": null,
+   "behavior": "bismuthEmberRing",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/BISMUTH_BURST_RING.md",
+     "portable/LEGACY_CONTENT_PRESENTATION.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_QR_InfernalTales.json"
+    ],
+    "check": [
+     "portable/test_bismuth_burst_ring.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0088",
+   "specName": "落頁",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.falling_pages",
+   "gameName": "落頁",
+   "rarity": null,
+   "behavior": "bismuthFallingPages",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/BISMUTH_BURST_RING.md",
+     "portable/LEGACY_CONTENT_PRESENTATION.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_QR_Innocence.json"
+    ],
+    "check": [
+     "portable/test_bismuth_burst_ring.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0089",
+   "specName": "開卷斬",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.open_slash",
+   "gameName": "開卷斬",
+   "rarity": null,
+   "behavior": "bismuthOpenSlash",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/BISMUTH_SLASH_CHARGE.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_QR_ValiantHeart.json"
+    ],
+    "check": [
+     "portable/test_bismuth_slash_charge.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0090",
+   "specName": "斷潮架式",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.tide_stance",
+   "gameName": "斷潮架式",
+   "rarity": null,
+   "behavior": "tideStance",
+   "slot": "r",
+   "contentFiles": [
+    "src/content/skills_rivetshade.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/HUSK_R.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_R_AnnihilationStance.json"
+    ],
+    "check": [
+     "portable/test_husk_r.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0091",
+   "specName": "燼泉禮",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.sun_rite",
+   "gameName": "燼泉禮",
+   "rarity": null,
+   "behavior": "sunRite",
+   "slot": "r",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b_vesper.js",
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_12.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_12.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_BaptismOfSun.json"
+    ],
+    "check": [
+     "portable/test_selected_content_12.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0093",
+   "specName": "碎骨撼擊",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.bone_crusher",
+   "gameName": "碎骨撼擊",
+   "rarity": "rare",
+   "behavior": "boneCrusher",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_common_rare_a.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_common_rare_a_rare.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_12.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_12.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_BoneCrusher.json"
+    ],
+    "check": [
+     "portable/test_selected_content_12.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0094",
+   "specName": "崩星幕",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.star_cataclysm",
+   "gameName": "崩星幕",
+   "rarity": null,
+   "behavior": "starCataclysm",
+   "slot": "r",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_13.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_13.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_Cataclysm.json"
+    ],
+    "check": [
+     "portable/test_selected_content_13.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0095",
+   "specName": "迴響圈",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.echo_ring",
+   "gameName": "迴響圈",
+   "rarity": null,
+   "behavior": "aurenaEchoRing",
+   "slot": "r",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/AURENA_R.md"
+    ],
+    "contract": [
+     "portable/contracts/St_R_ChainReaction.json"
+    ],
+    "data": [
+     "assets/by_type/St_R_ChainReaction.json",
+     "assets/by_type/Ai_R_ChainReaction.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_ChainReaction.json"
+    ],
+    "check": [
+     "portable/test_aurena_r.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0096",
+   "specName": "裂顎撕咬",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.chomp",
+   "gameName": "裂顎撕咬",
+   "rarity": "rare",
+   "behavior": "chompBite",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_common_rare_a.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/zone_special_maw_moves_b.js",
+    "src/sim/batches/memories_common_rare_a_rare.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_13.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_13.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_Chomp.json"
+    ],
+    "check": [
+     "portable/test_selected_content_13.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0097",
+   "specName": "飛刃圍舞",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.blade_storm",
+   "gameName": "飛刃圍舞",
+   "rarity": "rare",
+   "behavior": "bladeStorm",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_common_rare_a.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_common_rare_a_rare.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_13.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_13.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_DancingBlades.json"
+    ],
+    "check": [
+     "portable/test_selected_content_13.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0098",
+   "specName": "迫脈",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.pressing_pulse",
+   "gameName": "迫脈",
+   "rarity": null,
+   "behavior": "aurenaPressingPulse",
+   "slot": "r",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/AURENA_R.md"
+    ],
+    "contract": [
+     "portable/contracts/St_R_DangerousTheory.json"
+    ],
+    "data": [
+     "assets/by_type/St_R_DangerousTheory.json",
+     "assets/by_type/Se_R_DangerousTheory.json",
+     "assets/by_type/Ai_M_FeatheryDash.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_DangerousTheory.json"
+    ],
+    "check": [
+     "portable/test_aurena_r.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0100",
+   "specName": "火舌長鞭",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.flaming_whip",
+   "gameName": "火舌長鞭",
+   "rarity": "rare",
+   "behavior": "flamingWhip",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_common_rare_a.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_common_rare_a_rare.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_13.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_13.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_FlamingWhip.json"
+    ],
+    "check": [
+     "portable/test_selected_content_13.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0101",
+   "specName": "霜噬印記",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.frostbite",
+   "gameName": "霜噬印記",
+   "rarity": "rare",
+   "behavior": "frostbiteEmpower",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_common_rare_a.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_common_rare_a_rare.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_13.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_13.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_Frostbite.json"
+    ],
+    "check": [
+     "portable/test_selected_content_13.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0102",
+   "specName": "冰川巨槌",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.glacial_hammer",
+   "gameName": "冰川巨槌",
+   "rarity": "rare",
+   "behavior": "glacialHammer",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_common_rare_a.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_common_rare_a_rare.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_14.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_14.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_GlacialHammer.json"
+    ],
+    "check": [
+     "portable/test_selected_content_14.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0104",
+   "specName": "引燃烈性",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.ignite",
+   "gameName": "引燃烈性",
+   "rarity": "rare",
+   "behavior": "igniteTarget",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_common_rare_a.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_common_rare_a_rare.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_14.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_14.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_Ignite.json"
+    ],
+    "check": [
+     "portable/test_selected_content_14.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0107",
+   "specName": "電光步舞",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.lightning_dance",
+   "gameName": "電光步舞",
+   "rarity": "rare",
+   "behavior": "lightningDance",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_rare_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_rare_b_rare.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_14.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_14.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_LightningDance.json"
+    ],
+    "check": [
+     "portable/test_selected_content_14.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0108",
+   "specName": "林息令",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.grove_command",
+   "gameName": "林息令",
+   "rarity": null,
+   "behavior": "nachiaGroveCommand",
+   "slot": "r",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/NACHIA_R.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_R_NaturesWhisper.json"
+    ],
+    "check": [
+     "portable/test_nachia_r.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0110",
+   "specName": "迎刃",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.riposte",
+   "gameName": "迎刃",
+   "rarity": null,
+   "behavior": "riposte",
+   "slot": "r",
+   "contentFiles": [
+    "src/content/skills.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/riposte.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/MIST_LUNGE_PARRY.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_R_Parry.json"
+    ],
+    "check": [
+     "portable/test_mist_lunge_parry.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0112",
+   "specName": "炎柱升騰",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.pillar_of_flame",
+   "gameName": "炎柱升騰",
+   "rarity": "rare",
+   "behavior": "pillarOfFlame",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_rare_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_rare_b_rare.js",
+    "src/sim/batches/zone_special_maw_moves.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_14.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_14.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_PillarOfFlame.json"
+    ],
+    "check": [
+     "portable/test_selected_content_14.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0113",
+   "specName": "定星射",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.fix_star",
+   "gameName": "定星射",
+   "rarity": null,
+   "behavior": "fixStar",
+   "slot": "r",
+   "contentFiles": [
+    "src/content/skills_flinttrail.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/LACERTA_R.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_R_PrecisionShot.json"
+    ],
+    "check": [
+     "portable/test_lacerta_r.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0114",
+   "specName": "逐隙射",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.gap_shot",
+   "gameName": "逐隙射",
+   "rarity": null,
+   "behavior": "gapShot",
+   "slot": "r",
+   "contentFiles": [
+    "src/content/skills_flinttrail.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/LACERTA_R.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_R_QuickTrigger.json"
+    ],
+    "check": [
+     "portable/test_lacerta_r.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0115",
+   "specName": "震退屏障",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.repulsive_shield",
+   "gameName": "震退屏障",
+   "rarity": "rare",
+   "behavior": "repulsiveShield",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_rare_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_rare_b_rare.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_14.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_14.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_RepulsiveShield.json"
+    ],
+    "check": [
+     "portable/test_selected_content_14.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0116",
+   "specName": "護爐境",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.anvil_sanctum",
+   "gameName": "護爐境",
+   "rarity": null,
+   "behavior": "anvilSanctum",
+   "slot": "r",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_15.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_15.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_SanctuaryOfEl.json"
+    ],
+    "check": [
+     "portable/test_selected_content_15.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0118",
+   "specName": "蛇紋祝禱",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.serpent_blessing",
+   "gameName": "蛇紋祝禱",
+   "rarity": null,
+   "behavior": "nachiaSerpentBlessing",
+   "slot": "r",
+   "contentFiles": [
+    "src/content/batches/heroes_more.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/NACHIA_R.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_R_SerpentineBlessing.json"
+    ],
+    "check": [
+     "portable/test_nachia_r.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0119",
+   "specName": "影能狂飆",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.shadow_overdrive",
+   "gameName": "影能狂飆",
+   "rarity": "rare",
+   "behavior": "shadowOverdrive",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_rare_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_rare_b_rare.js",
+    "src/sim/batches/zone_special_maw_moves_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_15.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_15.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_ShadowOverdrive.json"
+    ],
+    "check": [
+     "portable/test_selected_content_15.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0120",
+   "specName": "潛影穿行",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.shadow_walk",
+   "gameName": "潛影穿行",
+   "rarity": "common",
+   "behavior": "shadowWalkDash",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_common_rare_a.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_common_rare_a_common.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_15.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_15.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_ShadowWalk.json"
+    ],
+    "check": [
+     "portable/test_selected_content_15.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0121",
+   "specName": "天罰落槌",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.smite",
+   "gameName": "天罰落槌",
+   "rarity": "rare",
+   "behavior": "smite",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_rare_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_rare_b_rare.js",
+    "src/sim/batches/zone_special_polaris_monster.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_15.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_15.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_Smite.json"
+    ],
+    "check": [
+     "portable/test_selected_content_15.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0123",
+   "specName": "靜電逸散",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.static_discharge",
+   "gameName": "靜電逸散",
+   "rarity": "rare",
+   "behavior": "staticDischarge",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_rare_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_rare_b_rare.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_15.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_15.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_StaticDischarge.json"
+    ],
+    "check": [
+     "portable/test_selected_content_15.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0125",
+   "specName": "寂星定",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.still_breath",
+   "gameName": "寂星定",
+   "rarity": null,
+   "behavior": "stillBreath",
+   "slot": "r",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b.js",
+    "src/sim/batches/heroes_more_b_yubar.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_16.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_16.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_R_Tranquility.json"
+    ],
+    "check": [
+     "portable/test_selected_content_16.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0126",
+   "specName": "凜決",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.resolve",
+   "gameName": "凜決",
+   "rarity": null,
+   "behavior": "resolve",
+   "slot": "r",
+   "contentFiles": [
+    "src/content/skills.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/resolve.js",
+    "src/sim/skills/melee_basic.js",
+    "src/sim/batches/memories_rare_b_rare.js",
+    "src/sim/batches/heroes_more_summons.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/MIST_DETERMINATION.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_R_UnbreakableDetermination.json"
+    ],
+    "check": [
+     "portable/test_mist_determination.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0127",
+   "specName": "均衡裁光",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.beam_of_balance",
+   "gameName": "均衡裁光",
+   "rarity": "unique",
+   "behavior": "beamOfBalance",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_rare_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_rare_b_unique.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_16.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_16.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_U_BeamOfBalance.json"
+    ],
+    "check": [
+     "portable/test_selected_content_16.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0129",
+   "specName": "彼方領域",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.her_world",
+   "gameName": "彼方領域",
+   "rarity": "unique",
+   "behavior": "herWorld",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_rare_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_rare_b_unique.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_16.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_16.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_U_HerWorld.json"
+    ],
+    "check": [
+     "portable/test_selected_content_16.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0130",
+   "specName": "狂亂失序",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.hysteria",
+   "gameName": "狂亂失序",
+   "rarity": "unique",
+   "behavior": "hysteria",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_rare_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_rare_b_unique.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_16.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_16.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_U_Hysteria.json"
+    ],
+    "check": [
+     "portable/test_selected_content_16.mjs"
+    ],
+    "support": [
+     "portable/BOSS_SOUL.md"
+    ]
+   }
+  },
+  {
+   "specId": "skill.0131",
+   "specName": "湮滅戰吼",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.shout_of_oblivion",
+   "gameName": "湮滅戰吼",
+   "rarity": "unique",
+   "behavior": "shoutOfOblivion",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_rare_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_rare_b_unique.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_16.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_16.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_U_ShoutOfOblivion.json"
+    ],
+    "check": [
+     "portable/test_selected_content_16.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0132",
+   "specName": "裂界巨震",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.world_cracker",
+   "gameName": "裂界巨震",
+   "rarity": "unique",
+   "behavior": "worldCracker",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_rare_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_rare_b_unique.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_17.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_17.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_U_WorldCracker.json"
+    ],
+    "check": [
+     "portable/test_selected_content_17.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0133",
+   "specName": "焰節拳",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.burning_fist",
+   "gameName": "焰節拳",
+   "rarity": null,
+   "behavior": "burningFist",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_17.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_17.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_D_BurningFist.json"
+    ],
+    "check": [
+     "portable/test_selected_content_17.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0134",
+   "specName": "蓄雷鰭",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.storm_fin",
+   "gameName": "蓄雷鰭",
+   "rarity": null,
+   "behavior": "stormFin",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/skills_rimeforge.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/CETUS_TRAITS.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_D_ChargedAnguillian.json"
+    ],
+    "check": [
+     "portable/test_cetus_traits.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0135",
+   "specName": "裂響匠",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.blast_artist",
+   "gameName": "裂響匠",
+   "rarity": null,
+   "behavior": "blastArtist",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_17.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_17.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_D_ExplosionArtist.json"
+    ],
+    "check": [
+     "portable/test_selected_content_17.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0136",
+   "specName": "凝域脈",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.ice_cold_presence",
+   "gameName": "凝域脈",
+   "rarity": null,
+   "behavior": "iceColdPresence",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b_extra.js",
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_17.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_17.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_D_IceColdPresence.json"
+    ],
+    "check": [
+     "portable/test_selected_content_17.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0137",
+   "specName": "霜脈",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.frost_vein",
+   "gameName": "霜脈",
+   "rarity": null,
+   "behavior": "frostVein",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/skills_rimeforge.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/hero_rimeforge.js",
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/CETUS_TRAITS.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_D_IcyVeins.json"
+    ],
+    "check": [
+     "portable/test_cetus_traits.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0138",
+   "specName": "截擊律",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.parry_master",
+   "gameName": "截擊律",
+   "rarity": null,
+   "behavior": "parryMaster",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_17.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_17.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_D_ParryMaster.json"
+    ],
+    "check": [
+     "portable/test_selected_content_17.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0139",
+   "specName": "四拍葬歌",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.death_quartet",
+   "gameName": "四拍葬歌",
+   "rarity": null,
+   "behavior": "deathQuartet",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_18.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_18.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_D_QuartetOfDeath.json"
+    ],
+    "check": [
+     "portable/test_selected_content_18.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0140",
+   "specName": "風痕",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.wind_scar",
+   "gameName": "風痕",
+   "rarity": null,
+   "behavior": "windScar",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/skills_rivetshade.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/hero_rivetshade.js",
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/HUSK_TRAITS.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_D_ScarOfTheWind.json"
+    ],
+    "check": [
+     "portable/test_husk_traits.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0141",
+   "specName": "共傷契",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.shared_pain",
+   "gameName": "共傷契",
+   "rarity": null,
+   "behavior": "sharedPain",
+   "slot": "identity",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b_extra.js",
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_18.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_18.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_D_SharedPain.json"
+    ],
+    "check": [
+     "portable/test_selected_content_18.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0143",
+   "specName": "熔核微爆",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.small_molten_core",
+   "gameName": "熔核微爆",
+   "rarity": "legendary",
+   "behavior": "smallMoltenCore",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_rare_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_rare_b_legendary.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_18.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_18.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_L_SmallMoltenCore.json"
+    ],
+    "check": [
+     "portable/test_selected_content_18.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0144",
+   "specName": "冰跡閃",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.ice_trail",
+   "gameName": "冰跡閃",
+   "rarity": null,
+   "behavior": "dodgeDash",
+   "slot": "movement",
+   "contentFiles": [
+    "src/content/skills_rimeforge.js"
+   ],
+   "simFiles": [
+    "src/sim/hero.js",
+    "src/sim/skills/hero_rimeforge.js",
+    "src/sim/skills/hero_rivetshade.js",
+    "src/sim/skills/index.js",
+    "src/sim/skills/dodge_dash.js",
+    "src/sim/batches/heroes_more_aurena.js",
+    "src/sim/batches/heroes_more_nachia.js",
+    "src/sim/batches/heroes_more_bismuth.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/CETUS_TRAITS.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_M_FrostyCharge.json"
+    ],
+    "check": [
+     "portable/test_cetus_traits.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0145",
+   "specName": "霜沿行",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.ice_dash",
+   "gameName": "霜沿行",
+   "rarity": null,
+   "behavior": "iceDash",
+   "slot": "movement",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_18.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_18.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_M_IceColdPresence.json"
+    ],
+    "check": [
+     "portable/test_selected_content_18.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0146",
+   "specName": "截刃步",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.parry_guard",
+   "gameName": "截刃步",
+   "rarity": null,
+   "behavior": "parryGuard",
+   "slot": "movement",
+   "contentFiles": [
+    "src/content/batches/heroes_more_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/heroes_more_b.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_18.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_18.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_M_ParryMaster.json"
+    ],
+    "check": [
+     "portable/test_selected_content_18.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0147",
+   "specName": "鑄霜投",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.forge_throw",
+   "gameName": "鑄霜投",
+   "rarity": null,
+   "behavior": "forgeThrow",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/skills_rimeforge.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/hero_rimeforge.js",
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/CETUS_Q.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_Q_BigBorealChunk.json"
+    ],
+    "check": [
+     "portable/test_cetus_q.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0148",
+   "specName": "墨釘",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.ink_nail",
+   "gameName": "墨釘",
+   "rarity": null,
+   "behavior": "inkNail",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/skills_rivetshade.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/hero_rivetshade.js",
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/HUSK_Q.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_Q_DeathMark.json"
+    ],
+    "check": [
+     "portable/test_husk_q.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0149",
+   "specName": "霜穹",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.frost_dome",
+   "gameName": "霜穹",
+   "rarity": null,
+   "behavior": "frostDome",
+   "slot": "q",
+   "contentFiles": [
+    "src/content/skills_rimeforge.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/hero_rimeforge.js",
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/CETUS_Q.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_Q_EmbracingTheChill.json"
+    ],
+    "check": [
+     "portable/test_cetus_q.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0151",
+   "specName": "霜擋",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.frost_guard",
+   "gameName": "霜擋",
+   "rarity": null,
+   "behavior": "frostGuard",
+   "slot": "r",
+   "contentFiles": [
+    "src/content/skills_rimeforge.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/hero_rimeforge.js",
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/CETUS_R.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_R_BackOff.json"
+    ],
+    "check": [
+     "portable/test_cetus_r.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0152",
+   "specName": "霧遁",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.mist_veil",
+   "gameName": "霧遁",
+   "rarity": null,
+   "behavior": "mistVeil",
+   "slot": "r",
+   "contentFiles": [
+    "src/content/skills_rivetshade.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/hero_rivetshade.js",
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/HUSK_R.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_R_Deception.json"
+    ],
+    "check": [
+     "portable/test_husk_r.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0153",
+   "specName": "冰拳架式",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.ice_fist",
+   "gameName": "冰拳架式",
+   "rarity": null,
+   "behavior": "iceFistStance",
+   "slot": "r",
+   "contentFiles": [
+    "src/content/skills_rimeforge.js"
+   ],
+   "simFiles": [
+    "src/sim/skills/index.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/CETUS_R.md"
+    ],
+    "contract": [],
+    "data": [],
+    "parameters": [
+     "assets/by_type/St_R_FrozenFists.json"
+    ],
+    "check": [
+     "portable/test_cetus_r.mjs"
+    ],
+    "support": []
+   }
+  },
+  {
+   "specId": "skill.0154",
+   "specName": "巨顎吞噬",
+   "category": "memory",
+   "storyHero": null,
+   "gameId": "skill.big_chomp",
+   "gameName": "巨顎吞噬",
+   "rarity": "unique",
+   "behavior": "bigChomp",
+   "slot": "any",
+   "contentFiles": [
+    "src/content/batches/memories_rare_b.js"
+   ],
+   "simFiles": [
+    "src/sim/batches/memories_rare_b_unique.js"
+   ],
+   "resources": {
+    "spec": [
+     "portable/SELECTED_MEMORIES_19.md"
+    ],
+    "contract": [],
+    "data": [
+     "portable/selected_content_parameters_19.json"
+    ],
+    "parameters": [
+     "assets/by_type/St_U_BigChomp.json"
+    ],
+    "check": [
+     "portable/test_selected_content_19.mjs"
+    ],
+    "support": []
+   }
+  }
+ ]
+}

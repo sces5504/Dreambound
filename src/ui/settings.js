@@ -1,0 +1,21 @@
+// 玩家設定（存在 localStorage 的 dreambound.settings）：鏡頭震動強度、音效音量。
+// 呼叫者：main.js（啟動時套用、actions.setSetting）、screen_pause.js（Esc → 設定 的畫面）。
+// 只影響顯示與聲音，不影響模擬（回放結果不變）。
+
+const SETTINGS_KEY = "dreambound.settings";
+/** 鏡頭震動強度 → 震動幅度倍率。 */
+export const SHAKE_LEVELS = { light: 0.4, normal: 1, heavy: 1.6 };
+const DEFAULTS = { shake: "normal", volume: 0.55 };
+
+export function loadSettings() {
+  try {
+    const s = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}") };
+    if (!(s.shake in SHAKE_LEVELS)) s.shake = DEFAULTS.shake;
+    s.volume = Math.max(0, Math.min(1, Number(s.volume) || 0));
+    return s;
+  } catch { return { ...DEFAULTS }; }
+}
+
+export function saveSettings(settings) {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* 無法存就算了 */ }
+}

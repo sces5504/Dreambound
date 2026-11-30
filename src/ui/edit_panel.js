@@ -1,0 +1,155 @@
+// 編輯配裝面板（規格「編輯模式」，按 Ctrl 開／關；戰鬥中也能用，遊戲不暫停）：
+//   拖曳技能到另一個技能槽＝交換（精華留在原槽）；拖曳精華到另一個插槽＝交換（可跨技能）；
+//   右鍵技能或精華＝卸下丟到地上；手上有東西時點一個技能槽＝放進去。
+//   每個物品有「拆解」（換夢塵，隨時）與「賣出」（換金幣，只在商人房）按鈕。
+// 所有變更都呼叫 actions.edit(op) → session.edit（一次提交＋存檔）。呼叫者：src/ui/ui.js。
+
+import { t } from "../content/locale.js";
+import { KEY_LABELS } from "../input/input.js";
+import { ACTIVE_SLOTS, upgradeCost, dustValue, sellValue } from "../run/run.js";
+import { editShrineCost } from "../run/room_props.js";
+import { el, esc, hoverSounds } from "./dom.js";
+import { iconImg, itemCard, rarityOf } from "./item_view.js";
+import { describe } from "./describe.js";
+
+export function createEditPanel({ content, audio, actions }) {
+  const host = document.createElement("div");
+  host.className = "edit-host hidden";
+  document.body.appendChild(host);
+  let open = false, key = "", tipEl = null;
+
+  function toggle(v = !open) {
+    open = v;
+    host.classList.toggle("hidden", !open);
+    key = "";
+    audio.ui(open ? "open" : "close");
+  }
+
+  function render(session) {
+    const run = session.run;
+    const well = session.nearWell?.(); // 站在升級之井（或末日之口、昇華、命運祭壇）旁才顯示按鈕
+    const shrine = session.editShrine?.() ?? null;
+    const kind = shrine?.kind ?? "well";
+    // 按鈕文字與價格：井＝夢塵升級、末日之口＝金幣（可能被吞）、昇華＝金幣升稀有度、命運＝扣品質重抽
+    const upBtn = (attr, entry) => {
+      if (kind === "bossSoul") return `<button class="btn small up soul" ${attr} title="${esc(t("ui.edit.bossSoulHint"))}">${esc(t("ui.edit.shrine.bossSoul"))} ${entry.kind === "skill" ? "+1" : "+80"}</button>`; // 首領之魂：免費
+      const cost = kind === "well" ? upgradeCost(content, entry) : editShrineCost(content, shrine, entry);
+      if (cost === null || cost === undefined) return "";
+      return `<button class="btn small up" ${attr}>${esc(t("ui.edit.shrine." + kind))} ${cost}${esc(t("ui.edit.unit." + kind))}</button>`;
+    };
+    const eq = run.equipment;
+    const shop = run.map.nodes[run.currentNode]?.type === "merchant"; // 商人房：可以賣出
+    // 拆解（夢塵）／賣出（金幣）按鈕；target 寫成 data-t="skill:q" / "essence:q:1" / "held"
+    const acts = (item, tgt) => `<span class="item-acts"><button class="btn tiny act-dis" data-dis="${tgt}" title="${esc(t("ui.held.dismantle"))}">${esc(t("ui.act.dismantle"))} +${dustValue(content, item)}</button>${shop ? `<button class="btn tiny act-sell" data-sell="${tgt}" title="${esc(t("ui.act.sell"))}">${esc(t("ui.act.sell"))} +${sellValue(content, item)}</button>` : ""}</span>`;
+    const skillCard = (slot) => {
+      const s = eq.slots[slot];
+      const def = s ? content.get(s.id) : null;
+      const gems = eq.gems[slot].map((g, i) => {
+        const gd = g ? content.get(g.id) : null;
+        const up = g && well ? upBtn(`data-up-gem="${slot}:${i}"`, { kind: "essence", ...g }) : "";
+        return `<div class="gem ${g ? "filled r-" + rarityOf(gd) : ""}" draggable="${!!g}" data-slot="${slot}" data-i="${i}">${iconImg(gd)}<div class="gem-text">${g ? `<b>${esc(t(gd.nameKey))}</b><small>${esc(t("ui.quality"))} ${g.quality}</small>${acts({ kind: "essence", ...g }, `essence:${slot}:${i}`)}` : `<small>${esc(t("ui.socketEmpty"))}</small>`}</div>${up}</div>`;
+      }).join("");
+      return `<div class="slot-card ${s ? "r-" + rarityOf(def) : "empty"} ${run.held ? "can-place" : ""}" data-slot="${slot}">
+        <div class="sc-skill" draggable="${!!s}" data-slot="${slot}">
+          <span class="kbd">${esc(KEY_LABELS[slot])}</span>${iconImg(def, "big")}
+          <div class="sc-text"><b>${def ? esc(t(def.nameKey)) : esc(t("ui.empty"))}${s ? ` <small class="lv">${esc(t("ui.level"))} ${s.level ?? 1}</small>` : ""}</b><small>${def ? describe(content, def, { stats: session.world?.hero ? { ...session.world.hero.stats, maxHp: session.world.hero.maxHp, baseMaxHp: session.world.hero.baseMaxHp } : undefined, level: s.level ?? 1 }) : ""}</small>${s ? acts({ kind: "skill", ...s }, `skill:${slot}`) : ""}</div>
+          ${s && well ? upBtn(`data-up-skill="${slot}"`, { kind: "skill", ...s }) : ""}
+        </div>
+        <div class="sc-gems">${gems}</div>
+      </div>`;
+    };
+    const held = run.held ? `<div class="edit-held"><div class="held-title">${esc(t("ui.held"))}</div>${itemCard(content, run.held, esc(t(run.held.kind === "skill" ? "ui.held.skillHint" : "ui.held.essenceHint")))}
+      <div class="row">${ACTIVE_SLOTS.map((s) => `<button class="btn small" data-place="${s}">${esc(KEY_LABELS[s])}</button>`).join("")}<button class="btn small ghost" data-a="drop">${esc(t("ui.held.drop"))}</button>${acts(run.held, "held")}</div></div>` : "";
+    const fixed = ["movement", "identity"].map((k) => {
+      const d = content.get(eq[k]);
+      return `<div class="fixed-skill" data-id="${d.id}">${iconImg(d)}<div><small>${esc(t(k === "movement" ? "ui.movement" : "ui.passive"))}</small><b>${esc(t(d.nameKey))}</b></div></div>`;
+    }).join("");
+    const node = el(`
+      <div class="edit-panel panel">
+        <div class="ep-head"><h2>${esc(t("ui.edit"))}</h2><span class="dust"><i></i>${run.dust} ${esc(t("ui.dust"))}</span><span class="gold-count"><i></i>${run.gold ?? 0} ${esc(t("ui.gold"))}</span>${shop ? `<span class="ep-shop">${esc(t("ui.edit.shopHint"))}</span>` : ""}<button class="btn small ghost" data-a="close">${esc(KEY_LABELS.edit)}・${esc(t("ui.edit.close"))}</button></div>
+        <div class="ep-hint">${esc(t(kind === "bossSoul" && well ? "ui.edit.bossSoulHint" : "ui.edit.hint"))}</div>
+        <div class="ep-slots">${ACTIVE_SLOTS.map(skillCard).join("")}</div>
+        <div class="ep-fixed">${fixed}</div>
+        ${held}
+      </div>`);
+    host.innerHTML = "";
+    host.appendChild(node);
+    tipEl = document.createElement("div");
+    tipEl.className = "tooltip hidden";
+    host.appendChild(tipEl);
+    hoverSounds(node, audio);
+    wire(node, session);
+  }
+
+  function edit(op) {
+    const r = actions.edit(op);
+    audio.ui(r?.ok ? "equip" : "deny");
+    key = "";
+  }
+
+  function wire(node, session) {
+    const run = session.run;
+    node.querySelector('[data-a="close"]').onclick = () => toggle(false);
+    node.querySelector('[data-a="drop"]')?.addEventListener("click", () => edit({ type: "dropHeld" }));
+    const target = (str) => { const [kind, slot, i] = str.split(":"); return kind === "held" ? { kind } : kind === "skill" ? { kind, slot } : { kind, slot, index: Number(i) }; };
+    // 拆解／賣出是不可逆的：第一下變成「確定？」，再按一下才執行
+    const confirmThen = (b, fn) => b.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (!b.classList.contains("confirm")) { node.querySelectorAll(".item-acts .confirm").forEach((o) => { o.classList.remove("confirm"); o.textContent = o.dataset.label; }); b.dataset.label = b.textContent; b.classList.add("confirm"); b.textContent = t("ui.act.confirm"); audio.ui("hover"); return; }
+      fn();
+    });
+    node.querySelectorAll("[data-dis]").forEach((b) => confirmThen(b, () => edit({ type: "dismantle", target: target(b.dataset.dis) })));
+    node.querySelectorAll("[data-sell]").forEach((b) => confirmThen(b, () => edit({ type: "sell", target: target(b.dataset.sell) })));
+    node.querySelectorAll("[data-up-skill]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); edit({ type: "upgrade", target: { kind: "skill", slot: b.dataset.upSkill } }); }));
+    node.querySelectorAll("[data-up-gem]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); const [slot, i] = b.dataset.upGem.split(":"); edit({ type: "upgrade", target: { kind: "essence", slot, index: Number(i) } }); }));
+    node.querySelectorAll("[data-place]").forEach((b) => b.addEventListener("click", () => edit({ type: "place", slot: b.dataset.place })));
+    node.querySelectorAll(".slot-card").forEach((card) => card.addEventListener("click", (ev) => {
+      if (run.held && !ev.target.closest(".gem.filled")) edit({ type: "place", slot: card.dataset.slot });
+    }));
+    // 拖曳：技能 ↔ 技能、精華 ↔ 插槽
+    let drag = null;
+    node.querySelectorAll(".sc-skill[draggable=true]").forEach((n) => n.addEventListener("dragstart", (ev) => { drag = { kind: "skill", slot: n.dataset.slot }; ev.dataTransfer.effectAllowed = "move"; }));
+    node.querySelectorAll(".gem[draggable=true]").forEach((n) => n.addEventListener("dragstart", (ev) => { drag = { kind: "gem", slot: n.dataset.slot, index: Number(n.dataset.i) }; ev.dataTransfer.effectAllowed = "move"; ev.stopPropagation(); }));
+    node.querySelectorAll(".sc-skill").forEach((n) => {
+      n.addEventListener("dragover", (ev) => { if (drag?.kind === "skill") { ev.preventDefault(); n.classList.add("drop"); } });
+      n.addEventListener("dragleave", () => n.classList.remove("drop"));
+      n.addEventListener("drop", (ev) => { ev.preventDefault(); n.classList.remove("drop"); if (drag?.kind === "skill" && drag.slot !== n.dataset.slot) edit({ type: "swapSkills", a: drag.slot, b: n.dataset.slot }); drag = null; });
+    });
+    node.querySelectorAll(".gem").forEach((n) => {
+      n.addEventListener("dragover", (ev) => { if (drag?.kind === "gem") { ev.preventDefault(); n.classList.add("drop"); } });
+      n.addEventListener("dragleave", () => n.classList.remove("drop"));
+      n.addEventListener("drop", (ev) => {
+        ev.preventDefault(); ev.stopPropagation(); n.classList.remove("drop");
+        const to = { slot: n.dataset.slot, index: Number(n.dataset.i) };
+        if (drag?.kind === "gem" && (drag.slot !== to.slot || drag.index !== to.index)) edit({ type: "swapGems", from: { slot: drag.slot, index: drag.index }, to });
+        drag = null;
+      });
+    });
+    // 右鍵卸下
+    node.querySelectorAll(".sc-skill[draggable=true]").forEach((n) => n.addEventListener("contextmenu", (ev) => { ev.preventDefault(); edit({ type: "unequip", target: { kind: "skill", slot: n.dataset.slot } }); }));
+    node.querySelectorAll(".gem.filled").forEach((n) => n.addEventListener("contextmenu", (ev) => { ev.preventDefault(); ev.stopPropagation(); edit({ type: "unequip", target: { kind: "essence", slot: n.dataset.slot, index: Number(n.dataset.i) } }); }));
+    node.addEventListener("contextmenu", (ev) => ev.preventDefault());
+    // 說明卡
+    const showTip = (entry, ev) => {
+      tipEl.innerHTML = itemCard(content, entry, esc(t("ui.edit.rightClick")));
+      tipEl.classList.remove("hidden");
+      const r = ev.currentTarget.getBoundingClientRect();
+      tipEl.style.left = `${Math.min(window.innerWidth - 340, r.right + 10)}px`;
+      tipEl.style.top = `${Math.max(10, Math.min(window.innerHeight - 260, r.top))}px`;
+    };
+    const hideTip = () => tipEl.classList.add("hidden");
+    node.querySelectorAll(".sc-skill[draggable=true]").forEach((n) => { n.addEventListener("mouseenter", (ev) => showTip({ kind: "skill", ...run.equipment.slots[n.dataset.slot] }, ev)); n.addEventListener("mouseleave", hideTip); });
+    node.querySelectorAll(".gem.filled").forEach((n) => { n.addEventListener("mouseenter", (ev) => showTip({ kind: "essence", ...run.equipment.gems[n.dataset.slot][Number(n.dataset.i)] }, ev)); n.addEventListener("mouseleave", hideTip); });
+  }
+
+  /** 每幀呼叫：不在房間就關掉；資料有變才重畫。 */
+  function update(session, inRoom) {
+    if (!inRoom && open) toggle(false);
+    if (!open) return;
+    const run = session.run;
+    const k = JSON.stringify([run.equipment, run.held, run.dust, session.nearWell?.()]);
+    if (k !== key) { key = k; render(session); }
+  }
+
+  return { toggle, update, get isOpen() { return open; } };
+}

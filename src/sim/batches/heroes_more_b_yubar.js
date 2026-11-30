@@ -1,0 +1,346 @@
+// 星屑匠 Cinderloom（規格 Hero_Yubar，hero.0009）的技能處理器。資料與數值在 src/content/batches/heroes_more_b.js。
+//   普攻：星屑彈（共用 rangedBasic）　迴避：閃星 starFlicker（skill.0070）
+//   Q：迴乙光 etherLoop（0075）、新星爆 novaBurst（0084）　R：墜星劫 starCataclysm（0094）、靜息 stillBreath（0125）
+//   被動：異質核 exoticCore（0028）、匯星點 starConvergence（0025）
+// 呼叫者：src/sim/batches/heroes_more_b.js（彙整後由 sim/skills/index.js 登錄）。命中一律用 strike／skillProjectile。
+
+import { emit, ticks, enemiesOf, schedule, DT } from "../world.js";
+import { dist, dist2, angleTo, segmentHitsCircle } from "../geometry.js";
+import { dealDamage, addShield } from "../combat.js";
+import { applyStatus } from "../statuses.js";
+import { startCooldown, castComplete, cutCooldown, growth, cooldownMultiplier } from "../skills/skill_common.js";
+import { ready, cast, stepCast, strike, skillProjectile, emitFx, victimsIn, dashAction, stepDash } from "../skills/skill_kit.js";
+import { ACTIVE, passive, lerp, aimAngle, aimPoint, addBuff, startDodge, stepDodge, dodgeBase, lockCooldown, releaseCooldownLock, curveAt } from "./heroes_more_b_util.js";
+
+/** 迴避充能全滿（規格 SetChargeAll）。 */
+function refillDodge(hero) {
+  const m = hero.skills.movement;
+  if (!m) return;
+  m.charges = m.maxCharges;
+  m.rechargeAt = 0;
+  m.cooldownUntil = 0;
+}
+
+/** 結束一個投射物（並通知顯示層）。 */
+function endProj(world, p) {
+  if (!p?.alive) return;
+  p.alive = false;
+  emit(world, "projectile.end", { projId: p.id, style: p.style, x: p.x, y: p.y, reason: "skill", team: p.team });
+}
+
+/** 閃星：朝游標瞬移（0.35 秒、無敵、不受碰撞）；迴避共用流程（充能、onDodge、見切）。 */
+export const starFlicker = {
+  ...dodgeBase,
+  use(world, hero, skill, slot) {
+    const p = skill.params;
+    const pt = aimPoint(hero, p.distance, p.minDistance);
+    emitFx(world, skill, "blink", { x: hero.x, y: hero.y, dir: pt.dir, distance: pt.d });
+    startDodge(world, hero, skill, slot, { dir: pt.dir, distance: pt.d }, { duration: ticks(p.time), ease: "outQuad" });
+    if (skill.charges <= 0) skill.cooldownUntil = skill.rechargeAt;
+  },
+  step(world, hero) { stepDodge(world, hero); },
+};
+
+/**
+ * 星絲牽引（規格 skill.0075）：光梭前進後飛回（去、回各自命中一次）。控制實例 state.orb 存爆炸位置與 10 秒再按窗口，光梭 state.shuttle 照自己的生命週期飛。
+ * 再按：在光梭目前位置爆炸，光梭不刪除、繼續造成路徑傷害；沒手動引爆而回程結束 → 自動爆炸一次；10 秒到只結束控制（不爆炸）。
+ */
+export const etherLoop = {
+  ...ready,
+  use(world, hero, skill, slot) {
+    const p = skill.params;
+    startCooldown(world, skill, p.cooldown);
+    hero.dir = aimAngle(hero);
+    if (p.star?.dash) { etherDash(world, hero, skill, slot); return; } // 星座「以太突進」：不發射乙太，改為衝刺
+    cast(world, hero, skill, slot, p.channel, "etherLoop", (w) => {
+      const dir = (hero.dir = aimAngle(hero));
+      const x = hero.x + Math.cos(dir) * p.startFront, y = hero.y + Math.sin(dir) * p.startFront;
+      const proj = skillProjectile(w, hero, skill, { x, y, dir, speed: p.speed, r: p.radius, range: p.length, pierce: true, passWalls: true, dmg: p.dmg.path, fx: { quiet: true } });
+      const st = skill.state;
+      if (st.shuttle) endProj(w, st.shuttle.proj);
+      st.shuttle = { phase: "forward", proj };
+      st.orb = { phase: "control", x, y, until: w.tick + ticks(p.window) };
+      st.recastUntil = st.orb.until;
+      castComplete(w, hero, skill);
+    });
+  },
+  step(world, hero, skill) { (hero.action.kind === "dash" ? stepDash : stepCast)(world, hero, skill); },
+  tick(world, hero, skill) {
+    const p = skill.params;
+    const st = skill.state;
+    const orb = st.orb;
+    if (orb?.phase === "dash") { // 星座「以太突進」：1.5 秒再按窗口，到期在角色當下位置爆炸
+      if (hero.action?.kind === "dash" && hero.action.slot === skill.slot) { orb.x = hero.x; orb.y = hero.y; }
+      if (world.tick >= orb.until) { orb.x = hero.x; orb.y = hero.y; this.explode(world, hero, skill); }
+      return;
+    }
+    if (orb && world.tick >= orb.until) { st.orb = null; st.recastUntil = 0; } // 普通模式逾時：只銷毀控制實例
+    const sh = st.shuttle;
+    if (!sh) return;
+    const pr = sh.proj;
+    if (pr?.alive && st.orb) { st.orb.x = pr.x; st.orb.y = pr.y; } // 控制實例每畫格保存光梭位置
+    if (sh.phase === "forward") {
+      if (pr?.alive) { pr.speed = Math.max(p.endSpeed, pr.speed - p.decel * DT); return; }
+      // 去程完成：從當下位置建立追蹤施放者的回程（新的投射物＝新的命中去重）
+      sh.phase = "back";
+      sh.proj = skillProjectile(world, hero, skill, {
+        x: pr.x, y: pr.y, dir: angleTo(pr.x, pr.y, hero.x, hero.y), speed: p.backSpeed, maxSpeed: p.backMaxSpeed, accel: p.backAccel,
+        r: p.radius, range: 80, pierce: true, passWalls: true, homingId: hero.id, turnRate: 25, dmg: p.dmg.path,
+      });
+      return;
+    }
+    if (pr?.alive && dist(pr.x, pr.y, hero.x, hero.y) > hero.r + 0.5) return;
+    // 回程碰到施放者（或失效）→ 銷毀；控制還在（沒手動引爆過）就走同一個引爆流程
+    if (pr?.alive) { st.orb && (st.orb.x = pr.x, st.orb.y = pr.y); endProj(world, pr); }
+    st.shuttle = null;
+    if (st.orb) this.explode(world, hero, skill);
+  },
+  recast(world, hero, skill) { this.explode(world, hero, skill); },
+  explode(world, hero, skill) {
+    const p = skill.params;
+    const st = skill.state;
+    const orb = st.orb;
+    st.orb = null;
+    st.recastUntil = 0;
+    if (!orb) return;
+    const shape = { kind: "circle", x: orb.x, y: orb.y, r: p.explodeRadius };
+    const single = victimsIn(world, hero, shape).length === 1; // 範圍查詢恰好只有一個合格敵人
+    strike(world, hero, skill, shape, { ...p.dmg.explode, amp: single ? p.singleAmp : 0, critFlag: single }, {
+      onHit: (t) => { if (t.statuses?.root) t.statuses.root.until = world.tick; applyStatus(world, t, "root", { duration: p.root, source: hero }); }, // 先結束既有束縛再建立（持續時間重新算 3 秒）
+    });
+  },
+};
+
+/**
+ * 星座「以太突進」（Se_Star_Yubar_F_EI_DashNoProjectile → Ai_Star_Yubar_F_EI_DashNoProjectile_Dash：9 格、0.4 秒、不可阻擋）：
+ * 往游標方向衝刺，碰到的敵人受乙太路徑傷害（光）；1.5 秒內再按（或逾時）在衝刺終點引爆，爆炸照原本規則。
+ * 衝刺判定寬度＝乙太碰撞半徑×2（本作假設）。
+ */
+function etherDash(world, hero, skill, slot) {
+  const p = skill.params, st = p.star;
+  const dir = hero.dir, hit = new Set();
+  const wasUnstoppable = hero.unstoppable;
+  hero.unstoppable = true;
+  const sweep = (w) => {
+    const shape = { kind: "circle", x: hero.x, y: hero.y, r: p.radius + hero.r };
+    strike(w, hero, skill, shape, p.dmg.path, { filter: (t) => !hit.has(t.id), onHit: (t) => hit.add(t.id), fx: { quiet: true } });
+  };
+  dashAction(world, hero, skill, slot, dir, st.dash, st.dashTime ?? 0.4, {
+    ease: (x) => x, onTick: sweep,
+    onEnd: (w) => { sweep(w); hero.unstoppable = wasUnstoppable; castComplete(w, hero, skill); },
+  });
+  for (const fn of hero.hooks.onDisplace) fn(world, hero, { kind: "dash", dir, distance: st.dash });
+  const s = skill.state;
+  if (s.shuttle) { endProj(world, s.shuttle.proj); s.shuttle = null; }
+  s.orb = { phase: "dash", proj: null, x: hero.x, y: hero.y, until: world.tick + ticks(st.window ?? 1.5) };
+  s.recastUntil = s.orb.until;
+}
+
+/** 星體目前半徑（規格：基礎半徑 × scaleCurve(q)，非線性）。 */
+export const novaRadius = (p, q) => p.baseRadius * curveAt(p.scaleCurve, q);
+
+/** 碎穹耀（規格 skill.0084）：在游標處生成星體並吟唱（可移動、可迴避，不能普攻與施放）；再按或 3 秒到引爆。冷卻鎖到引爆。 */
+export const novaBurst = {
+  ...ready,
+  use(world, hero, skill, slot) {
+    const p = skill.params;
+    lockCooldown(world, skill, p.maxChannel);
+    const pt = aimPoint(hero, p.range);
+    const st = skill.state;
+    st.star = { x: pt.x, y: pt.y, charge: 0, until: world.tick + ticks(p.maxChannel), nextZone: 0 };
+    // 星座「自爆星」（SN_AutoExplosion）：沒有吟唱、不能再按引爆，蓄滿自動爆炸
+    if (!p.star?.autoBurst) {
+      st.recastUntil = st.star.until;
+      hero.action = { kind: "charge", slot, t: 0, allowMove: true, cancelableByDodge: true, nova: true, botRelease: ticks(p.chargeFull) };
+    }
+    refillDodge(hero);
+    emitFx(world, skill, "cast", { x: pt.x, y: pt.y, dir: pt.dir });
+    castComplete(world, hero, skill);
+  },
+  step(world, hero, skill) {
+    const a = hero.action;
+    a.t++;
+    if (!skill.state.star) hero.action = null;
+  },
+  tick(world, hero, skill) {
+    const p = skill.params;
+    const s = skill.state.star;
+    if (!s) return;
+    // 蓄力速度隨技能急速提升（規格：Memory Haste）
+    s.charge = Math.min(1, s.charge + DT / p.chargeFull / cooldownMultiplier(skill));
+    const r = novaRadius(p, s.charge);
+    for (const t of enemiesOf(world, hero.team)) if (!t.unstoppable && dist(t.x, t.y, s.x, s.y) <= r + t.r) applyStatus(world, t, "slow", { duration: p.slowTime, amount: p.slow, source: hero });
+    if (world.tick >= s.nextZone) { s.nextZone = world.tick + 20; emitFx(world, skill, "zone", { shape: { kind: "circle", x: s.x, y: s.y, r }, seconds: 0.4 }); }
+    if (world.tick >= s.until || (p.star?.autoBurst && s.charge >= 1)) this.explode(world, hero, skill);
+  },
+  recast(world, hero, skill) {
+    if (skill.state.star) refillDodge(hero); // 規格：主動再按時補滿迴避充能（到期引爆不補）
+    this.explode(world, hero, skill);
+  },
+  explode(world, hero, skill) {
+    const p = skill.params;
+    const s = skill.state.star;
+    skill.state.star = null;
+    skill.state.recastUntil = 0;
+    if (hero.action?.nova) hero.action = null;
+    releaseCooldownLock(world, skill); // 實例銷毀：開始算冷卻
+    if (!s) return;
+    const k = s.charge > p.grace ? 1 : s.charge; // q 嚴格大於 0.92 補成 1（只影響傷害與暴擊）
+    const r = novaRadius(p, s.charge); // 規格：範圍用當下實際大小，補滿 q 不會先放大場地
+    strike(world, hero, skill, { kind: "circle", x: s.x, y: s.y, r }, { ...p.dmg.burst, ap: p.dmg.burst.ap * lerp(1, p.maxMult, k), critFlag: k > 0.99 }, { each: () => ({ hitstop: 0.04 + 0.06 * k }) });
+  },
+};
+
+/** 崩星幕（規格 skill.0094，終極）：12 秒護盾＋法力加成；期間再按 3 次降下落擊（用完不提早結束增益）。冷卻鎖到增益結束。 */
+export const starCataclysm = {
+  ...ready,
+  use(world, hero, skill) {
+    const p = skill.params;
+    lockCooldown(world, skill, p.duration);
+    const st = skill.state;
+    st.until = world.tick + ticks(p.duration);
+    st.uses = 0;
+    st.nextUse = world.tick + ticks(p.reuseGap);
+    st.recastUntil = st.until;
+    addShield(world, hero, p.shieldAp * hero.stats.abilityPower * growth(skill, 1), p.duration);
+    emitFx(world, skill, "buff", { x: hero.x, y: hero.y, seconds: p.duration });
+    castComplete(world, hero, skill);
+  },
+  recast(world, hero, skill) {
+    const p = skill.params;
+    const st = skill.state;
+    if (world.tick < (st.nextUse ?? 0) || st.uses >= p.reuses) return;
+    st.uses++;
+    st.nextUse = world.tick + ticks(p.reuseGap);
+    if (st.uses >= p.reuses) st.recastUntil = 0;
+    const pt = aimPoint(hero, p.range);
+    emitFx(world, skill, "mark", { x: pt.x, y: pt.y, seconds: p.delay });
+    emit(world, "telegraph", { areaId: 0, sourceId: hero.id, shape: { kind: "circle", x: pt.x, y: pt.y, r: p.radius }, style: "hero", clock: "world", startTick: world.tick, hitTick: world.tick + ticks(p.delay) });
+    schedule(world, p.delay, (w) => {
+      if (!hero.alive) return;
+      strike(w, hero, skill, { kind: "circle", x: pt.x, y: pt.y, r: p.radius }, p.dmg.meteor, {
+        each: () => ({ hitstop: 0.06, tags: { unblockable: true } }), // 規格：不擊退、不派額外攻擊效果
+        onHit: (t) => applyStatus(w, t, "stun", { duration: p.stun, source: hero }),
+      });
+    });
+  },
+  tick(world, hero, skill) {
+    const p = skill.params;
+    const st = skill.state;
+    // 星座「星墜之力」（CC_IncreaseAD）：改加攻擊力百分比，並給同樣百分比的攻擊速度（規格 DoHaste(bonusApPercent)）
+    const stat = p.star?.adInstead ? "attackDamage" : "abilityPower", key = p.star?.adInstead ? "cataclysmAd" : "cataclysmAp";
+    const raw = p.apBase + p.apPerLevel * skill.level;
+    const had = hero[key] ?? 0;
+    const want = st.until > world.tick ? ((hero.stats[stat] - had) * raw) / 100 : 0;
+    if (Math.abs(want - had) > 1e-6) { hero.stats[stat] += want - had; hero[key] = want; }
+    if (p.star?.adInstead && st.until > world.tick) addBuff(world, hero, "attackSpeed", raw / 100, 0.1, { key: "cataclysmHaste" });
+  },
+};
+
+/** 減冷卻（cutCooldown）；單充能迴避（折光躍等）的補充計時在 rechargeAt，也一起減。 */
+function cutSkillCooldown(world, sk, seconds) {
+  cutCooldown(world, sk, seconds);
+  if (sk.maxCharges <= 1 && sk.rechargeAt > world.tick) sk.rechargeAt = Math.max(world.tick, sk.rechargeAt - ticks(seconds));
+}
+
+/** 寂星定（規格 skill.0125）：1 秒（可移動、不能普攻與施放）：無敵、不受碰撞、移速 +40%；其他技能（含迴避、不含普攻）冷卻分 4 次共減 (3+0.5L) 秒。冷卻鎖到狀態結束。 */
+export const stillBreath = {
+  ...ready,
+  use(world, hero, skill, slot) {
+    const p = skill.params;
+    lockCooldown(world, skill, p.duration);
+    const duration = ticks(p.duration);
+    hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + duration);
+    hero.dodgeInvuln = false;
+    hero.phasing = true;
+    addBuff(world, hero, "moveSpeed", p.speedBonus, p.duration, { key: "stillBreath" });
+    hero.action = { kind: "channel", slot, t: 0, duration, allowMove: true };
+    const total = p.cutBase + p.cutPerLevel * skill.level;
+    for (let i = 0; i < p.ticks; i++) {
+      schedule(world, (i * p.duration) / p.ticks, (w) => {
+        const h = w.hero ?? hero; // 規格：每輪對除本技能以外的 SkillTrigger（Q/W/E/R＋迴避；普攻不是）各減 total/ticks 秒
+        for (const s of [...ACTIVE, "movement"]) if (s !== skill.slot && h.skills[s]) cutSkillCooldown(w, h.skills[s], total / p.ticks);
+      });
+    }
+    emitFx(world, skill, "buff", { x: hero.x, y: hero.y, seconds: p.duration });
+    castComplete(world, hero, skill);
+  },
+  step(world, hero) {
+    const a = hero.action;
+    a.t++;
+    if (a.t >= a.duration) { hero.action = null; hero.phasing = false; }
+  },
+};
+
+/** 異質核：施放記憶／迴避／終極疊層，下一次普攻消耗全部層數在目標處爆炸。 */
+export const exoticCore = {
+  ...passive,
+  init(world, hero, skill) {
+    const p = skill.params;
+    const st = skill.state;
+    st.stacks = st.stacks ?? 0;
+    const add = (w, h, n) => {
+      if (st.stacks >= p.maxStacks) return;
+      st.stacks = Math.min(p.maxStacks, st.stacks + n); // 規格 autoDecay 0：不會自動消失
+      emitFx(w, skill, "stack", { x: h.x, y: h.y, stacks: st.stacks });
+    };
+    hero.hooks.onCast.push((w, h, sk) => { if (ACTIVE.includes(sk.slot)) add(w, h, sk.def.skillType === "ultimate" ? p.ultStacks : 1); });
+    hero.hooks.onDodge.push((w, h) => add(w, h, p.dodgeStacks));
+    hero.hooks.onBasicFire.push((w, h, info) => {
+      if (info.extra || st.stacks <= 0) return;
+      const n = st.stacks;
+      st.stacks = 0;
+      // 落點：普攻方向上 aimRadius 寬、到游標距離內的第一個敵人，否則游標點（規格 SphereCast）
+      const range = Math.min(dist(h.x, h.y, h.input.ax, h.input.ay), h.skills.basic.params.range ?? 7);
+      const ex = h.x + Math.cos(info.dir) * range, ey = h.y + Math.sin(info.dir) * range;
+      let pt = { x: ex, y: ey }, best = Infinity;
+      for (const t of enemiesOf(w, h.team)) {
+        if (!segmentHitsCircle(h.x, h.y, ex, ey, t.x, t.y, t.r + p.aimRadius)) continue;
+        const d2 = dist2(h.x, h.y, t.x, t.y);
+        if (d2 < best) { best = d2; pt = { x: t.x, y: t.y }; }
+      }
+      const scale = lerp(p.scaleMin, 1, n / p.maxStacks) * (1 + Math.min((skill.level - 1) * p.scaleAmpPerLevel, p.scaleAmpMax));
+      h.skills.basic.cooldownUntil = w.tick + ticks(p.attackCooldown);
+      h.skills.basic.cooldownTotal = ticks(p.attackCooldown);
+      schedule(w, dist(h.x, h.y, pt.x, pt.y) / 200, (w2) => { // 規格投射物 200 格／秒
+        if (!h.alive) return;
+        strike(w2, h, skill, { kind: "circle", x: pt.x, y: pt.y, r: p.baseRadius * scale }, { ...p.dmg.blast, ap: p.dmg.blast.ap * n });
+      });
+    });
+  },
+};
+
+/** 聚界心（規格 skill.0025）：施放記憶或移動技能後 3 秒（重設）加攻擊力 10L 並重置普攻；普攻命中主目標後串到半徑 5.5 內最多 2 個敵人（強度 0.5 的普攻命中）。 */
+export const starConvergence = {
+  ...passive,
+  init(world, hero, skill) {
+    const p = skill.params;
+    const st = skill.state;
+    const empower = (w, h) => { st.until = w.tick + ticks(p.duration); h.skills.basic.cooldownUntil = 0; emitFx(w, skill, "buff", { x: h.x, y: h.y, seconds: p.duration }); };
+    hero.hooks.onCast.push((w, h, sk) => { if (ACTIVE.includes(sk.slot)) empower(w, h); });
+    hero.hooks.onDodge.push((w, h) => empower(w, h));
+    hero.hooks.onBasicHit.push((w, h, target, info) => {
+      if (!(st.until > w.tick) || info.extra || info.chained) return;
+      const used = [target];
+      let from = target;
+      for (let i = 0; i < p.chains; i++) {
+        let next = null, best = p.chainRange ** 2;
+        for (const e of enemiesOf(w, h.team)) { if (used.includes(e)) continue; const d2 = dist2(from.x, from.y, e.x, e.y); if (d2 <= best) { best = d2; next = e; } }
+        if (!next) break;
+        used.push(next);
+        emitFx(w, skill, "proc", { x: from.x, y: from.y, dir: angleTo(from.x, from.y, next.x, next.y), distance: Math.sqrt(best) });
+        dealDamage(w, {
+          source: h, target: next, base: h.stats.attackDamage * p.chainStrength, type: "physical", forceCrit: !!info.crit,
+          tags: { basic: true, primary: false, effect: p.chainStrength, chained: true }, dir: angleTo(from.x, from.y, next.x, next.y), proc: p.chainStrength,
+        });
+        from = next;
+      }
+    });
+  },
+  tick(world, hero, skill) {
+    const p = skill.params;
+    const want = skill.state.until > world.tick ? p.adPerLevel * skill.level : 0;
+    const had = hero.convergenceAd ?? 0;
+    if (want !== had) { hero.stats.attackDamage += want - had; hero.convergenceAd = want; }
+  },
+};

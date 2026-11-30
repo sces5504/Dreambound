@@ -1,0 +1,77 @@
+// 投射物：直線飛行（可加速）、可追蹤、撞牆消散、命中後消失（或穿透）。
+// 建立時發 projectile.spawn，結束時發 projectile.end；顯示層用實體位置畫彈心與拖尾。
+
+import { addEntity, emit, enemiesOf, solidRects } from "./world.js";
+import { circleRectPush, dist2, angleTo, turnToward } from "./geometry.js";
+import { dealDamage } from "./combat.js";
+import { isSolidForShots } from "./room_grid.js";
+
+/**
+ * @param {object} o { source, team, x, y, dir, speed, maxSpeed, accel, r, maxDist, damage, type, tags,
+ *                     homingId, turnRate, pierce, passWalls, onHit, style, knockback, hitstop }
+ */
+export function spawnProjectile(world, o) {
+  const p = addEntity(world, {
+    type: "projectile",
+    team: o.team ?? o.source?.team ?? "enemy",
+    sourceId: o.source?.id ?? 0,
+    x: o.x, y: o.y, dir: o.dir,
+    speed: o.speed, maxSpeed: o.maxSpeed ?? o.speed, accel: o.accel ?? 0, minSpeed: o.minSpeed ?? 0, // accel 可為負（減速，停在 minSpeed）
+    r: o.r ?? 0.3, maxDist: o.maxDist ?? 20, traveled: 0,
+    damage: o.damage ?? 0, dmgType: o.type ?? "physical", tags: o.tags ?? {},
+    homingId: o.homingId ?? 0, turnRate: o.turnRate ?? 0,
+    pierce: !!o.pierce, passWalls: !!o.passWalls, hitIds: [],
+    onHit: o.onHit ?? null, onHitRaw: o.onHitRaw ?? null, style: o.style ?? "spit", element: o.element ?? null,
+    knockback: o.knockback ?? null, hitstop: o.hitstop ?? 0, canCrit: !!o.canCrit,
+  });
+  emit(world, "projectile.spawn", { projId: p.id, style: p.style, x: p.x, y: p.y, dir: p.dir, team: p.team });
+  return p;
+}
+
+function endProjectile(world, p, reason) {
+  p.alive = false;
+  emit(world, "projectile.end", { projId: p.id, style: p.style, x: p.x, y: p.y, reason, team: p.team });
+}
+
+function hitsWall(world, p) {
+  if (world.room.grid && isSolidForShots(world.room.grid, p.x, p.y)) return true; // 原版房間：飛進深處的牆、關上的房門
+  for (const rect of solidRects(world)) if (circleRectPush(p.x, p.y, p.r, rect)) return true;
+  for (const c of world.room.circleObstacles) if (dist2(p.x, p.y, c.x, c.y) < (p.r + c.r) ** 2) return true;
+  return false;
+}
+
+export function updateProjectiles(world, heroDt, enemyDt) {
+  for (const p of world.entities) {
+    if (p.type !== "projectile" || !p.alive) continue;
+    const dt = p.team === "hero" ? heroDt : enemyDt;
+    if (dt <= 0) continue; // 慢動作中這 tick 敵方不動
+    if (p.homingId) {
+      const target = world.entities.find((e) => e.id === p.homingId && e.alive);
+      if (target) p.dir = turnToward(p.dir, angleTo(p.x, p.y, target.x, target.y), p.turnRate * dt);
+    }
+    p.speed = Math.max(p.minSpeed ?? 0, Math.min(p.maxSpeed, p.speed + p.accel * dt));
+    const step = p.speed * dt;
+    p.x += Math.cos(p.dir) * step;
+    p.y += Math.sin(p.dir) * step;
+    p.traveled += step;
+    if (p.traveled >= p.maxDist) { endProjectile(world, p, "range"); continue; }
+    if (!p.passWalls && hitsWall(world, p)) { endProjectile(world, p, "wall"); continue; }
+    for (const target of enemiesOf(world, p.team)) {
+      if (p.hitIds.includes(target.id)) continue;
+      if (dist2(p.x, p.y, target.x, target.y) > (p.r + target.r) ** 2) continue;
+      p.hitIds.push(target.id);
+      // 自訂命中（技能自己算傷害，例如穿透上限）：回傳 false 表示不算命中
+      if (p.onHitRaw) { if (p.onHitRaw(world, target) === false) continue; if (!p.pierce) { endProjectile(world, p, "hit"); break; } continue; }
+      const source = world.entities.find((e) => e.id === p.sourceId) ?? null;
+      const result = dealDamage(world, {
+        source, target, base: p.damage, type: p.dmgType, tags: p.tags, dir: p.dir,
+        origin: { x: p.x, y: p.y }, knockback: p.knockback, hitstop: p.hitstop, canCrit: p.canCrit, element: p.element,
+        procs: !p.tags.proc,
+      });
+      if (result && p.onHit) p.onHit(world, target, result);
+      if (!result && target.invulnUntil > world.tick) continue; // 穿過迴避／無敵中的目標
+      // 被格擋時投射物消失
+      if (!p.pierce) { endProjectile(world, p, "hit"); break; }
+    }
+  }
+}

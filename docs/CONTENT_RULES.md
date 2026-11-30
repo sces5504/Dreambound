@@ -1,0 +1,85 @@
+# 新增記憶（技能）／精華的規約
+
+> 載入時由 `src/content/content_rules.js` 自動檢查，違反就無法啟動（`npm test` 也會失敗）。傷害公式見 [DAMAGE_RULES.md](DAMAGE_RULES.md)。
+
+## 技能（記憶）資料必填
+
+```js
+{
+  id: "skill.xxx", kind: "skill", slot: "q" | "r" | "identity" | "basic" | "movement" | "any",
+  behavior: "處理器名",            // src/sim/skills/ 的處理器（登錄在 skills/index.js）
+  rarity: "common" | "rare" | ...,   // slot "any" 的常見技能要寫
+  skillType?: "ultimate",          // 終極技能（規格 SkillType）
+  nameKey, descKey,                  // locale.js 的鍵；說明要用數值佔位（下面）
+  icon: { shape, hue },              // src/render/icons.js 的形狀
+  fx: { color: "#rrggbb", style },   // 特效：style ∈ fire / frost / shadow / light / bullet / steel
+  params: {
+    cooldown, ...其他數值,
+    dmg: { 名字: { ad?, ap?, bonusHp?, m?, type?, element?, canCrit?, attackEffect, proc, chain? } },   // 所有傷害係數都放這裡；attackEffect／proc 必填（DAMAGE_RULES §8）
+  },
+}
+```
+
+## 處理器寫法
+
+- 命中範圍一律用 `strike(world, hero, skill, shape, p.dmg.名字, opts)`；投射物一律用 `skillProjectile(world, hero, skill, { …, dmg: p.dmg.名字 })`（`src/sim/skills/skill_kit.js`）。
+  兩者會發 `skill.fx` 事件，`src/render/skill_fx.js` 依配方（經 `fx_player.js`）播出 pixelfx 特效、`src/audio/sfx.js` 播放統一音效——新技能不用寫畫面程式，但要在 `skill_fx_recipes.js` 加一筆依名稱與說明挑的特效配方（見下方「特效配方」）。
+- 起手、架式、蓄力、瞬移等用 `emitFx(world, skill, phase, data)`（phase：cast／buff／end／charge／release／dash／blink／proc／stack／mark／zone）。
+- 非範圍的傷害（延遲區域、自訂投射物）用 `specDamage(hero, skill, p.dmg.名字)` 算數值，不要自己寫係數乘法。
+- 施放不影響移動（使用者指示）：`allowMove: true`；位移類技能用 `dashAction`。
+- 施放完成呼叫 `castComplete(world, hero, skill)`（精華與被動的施放觸發）。
+
+## 特效配方（2026-11-27 使用者第四次回饋）
+
+每個技能（基礎攻擊與迴避以外）都要在 `src/content/skill_fx_recipes.js` 的 `SKILL_FX` 有一筆配方，精華的觸發特效寫在 `ESSENCE_FX`。
+載入時合併成 `def.fx.pfx`；畫面由 `src/render/skill_fx.js` 播放，沒寫的階段才退回通用表。
+
+- **依名稱與說明挑特效**：爪擊用 `melee/claw-swipe`、噴火用 `fire/fire-breath`、寒風扇形用 `ice/frost-breath`、掌擊用 `impacts/blunt-hit`、踐踏用 `impacts/ground-slam`……不是斬擊的技能不能用斬擊（測試會檢查名稱有沒有「斬／劍／刃／鋒／掃」）。
+- **混合**：一個階段可以放多個特效（例：躍刺＝落地衝擊＋刺擊；黯樁＝刺擊＋暗影之手把敵人拉回）。
+- **不濫用**：同一個 pixelfx 當「第一個特效」的技能最多 4 個（測試檢查）。
+- **不擋視野**：禁止光柱類與物件類（`BANNED_PFX`：holy-pillar、magic-circle-cast、respawn-beam、loot-beam、ice-shatter 冰磚、pickups/*）、側視人物動作 `moves/*`、天氣、轉場、介面。架式類用「進場一下＋腳下低調的地面效果」，不要整段循環亮光。
+- **循環特效要有結束**：loop 類（噴火、光束、狀態）沒寫 hold／life 時預設 0.6 秒淡出。
+- 欄位說明在 `skill_fx_recipes.js` 檔頭（at、turn、fit、speed、skip、life、once、hold、follow、layer）。投射物外觀用 `proj`、命中用 `hit`。
+- 新增後在圖鑑按「預覽」實際看一次：方向、大小對得上判定範圍、英雄沒被蓋住。
+
+### 統一特效管線（2026-11-30）
+
+所有攻擊特效（普攻、記憶、精粹、敵人與首領招式、投射物、受擊、死亡）同一套作法，見 **docs/FX_PIPELINE.md**：
+
+- **只寫配方，不寫畫面程式**：記憶／精華在 `skill_fx_recipes.js`；事件、英雄、投射物、敵方範圍攻擊、個別敵人與區域在 `src/content/fx_recipes.js`（`EVENT_FX`、`HERO_FX`、`PROJECTILE_FX`、`AREA_FX`、`ENEMY_FX`、`ZONE_FX`）。播放一律經 `src/render/fx_player.js`。
+- **禁止**在 `src/render` 用 `vfx.slash／thrust／beam／ring／impact／burst／decal`（已刪除）或自己畫粒子、圓環、光束、幾何投射物；測試 `tests/fx_recipes.test.mjs` 會擋。
+- 新敵人：在 `ENEMY_FX` 依圖鑑說明寫 `area`（依形狀）或 `<招式名>`、需要時 `proj`／`death`；沒寫就用區域預設與通用表。新投射物 style 要在 `PROJECTILE_FX` 加本體與命中。
+- pixelfx 沒有合適的：在 `src/render/fx_custom/` 寫 pixelfx 介面的模組（同像素格、`fit` 色盤、遞色），配方用 `custom/<名>`。
+
+## 說明模板（介面自動填數值）
+
+| 佔位 | 顯示 |
+|---|---|
+| `{dmg.名字}` | 依目前英雄 AD／AP／額外生命、技能等級算出的傷害，後面標係數與類型元素，例「74（1.8 AP 火焰魔法）」 |
+| `{dmg.basic}` | 普攻 1 AD 物理 |
+| `{p.路徑}` | 參數值，例 `{p.cooldown}`、`{p.dmg.shot.apFull}` |
+| `{pct.路徑}` | 參數 ×100%，例 `{pct.movementCooldownCut}` → 60% |
+| `{g.路徑}`／`{gpct.路徑}` | 精華依品質成長後的值（GemDefault） |
+
+佔位對不到資料時載入失敗，所以說明一定和實際數值一致。
+
+## 精華資料必填
+
+`id, kind: "essence", trigger, scope, behavior, rarity, nameKey, descKey, icon, params`（數值寫 `{ base, m }`；trigger／scope 見 DAMAGE_RULES §8.2，介面會顯示「觸發：施放此技能時」等）。說明用 `{g.x}` 顯示依品質成長後的數值。處理器在 `src/sim/essences.js`；有視覺回饋的精華發 `essence.proc` 事件。
+
+## 標籤與規則顯示
+
+描述標籤（終極、元素、攻擊效果、硬控、治療、護盾、位移）由 `src/content/content_tags.js` 從資料自動推導；說明卡與圖鑑自動顯示每段傷害的攻擊效果、觸發係數、連鎖，以及精華的觸發時機與作用範圍。不用手寫。
+
+## 星座資料必填
+
+`id: "star.x", kind: "star", category: "D"|"L"|"I", behavior, nameKey, descKey, icon, params.values: [各等級數值]`；說明用 `{s.values}`／`{spct.values}`。處理器在 `src/sim/stars.js`；run 層效果用 `params.effect` 並在 `src/run/run.js` 以 starValue 讀取。
+
+## 圖鑑
+
+圖鑑直接讀 content registry（`content.all(kind)`），新增資料會自動出現，不用手動登錄。
+
+## 新增後要做
+
+1. `npm test`（內容規約、每個技能都能施放並發出特效、回放基準）。
+2. 若改了平衡或流程：`npm run goldens` 並在 docs/PROGRESS.md 記錄原因。

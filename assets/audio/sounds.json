@@ -1,0 +1,21 @@
+{
+  "_說明": "把音檔放進 assets/audio/，再在這裡填「音效鍵: 檔名」。留空的鍵會用程式合成音效。可填陣列（隨機挑一個）。",
+  "swing": "",
+  "swing_heavy": "",
+  "hit": "",
+  "crit": "",
+  "hit_hero": "",
+  "death": "",
+  "boss_death": "",
+  "dodge": "",
+  "perfect_dodge": "",
+  "parry": "",
+  "thrust": "",
+  "slam": "",
+  "spit": "",
+  "door_seal": "",
+  "room_clear": "",
+  "claim": "",
+  "ui_click": "",
+  "ambience_loop": ""
+}

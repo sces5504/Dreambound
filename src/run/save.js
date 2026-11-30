@@ -1,0 +1,108 @@
+// 存檔：把 run（純資料）包成有版本的外層，寫進可替換的儲存介面。
+// 瀏覽器用 localStorage；測試用 createMemoryStorage()。兩邊跑的是同一份程式。
+// 讀檔流程：解析 → 逐版遷移 → 完整驗證 → 才交給遊戲。任何一步失敗都不動原本的存檔。
+
+import { RUN_SCHEMA, ACTIVE_SLOTS } from "./run.js";
+import { SOCKETS_PER_SLOT } from "../content/essences.js";
+import { CONTENT_VERSION } from "../content/index.js";
+
+export const SAVE_KEY = "dreambound.continue";
+export const RESULT_KEY = "dreambound.lastResult";
+export const SAVE_SCHEMA = 2;
+
+export function createMemoryStorage(initial = {}) {
+  const data = { ...initial };
+  return {
+    getItem: (k) => (k in data ? data[k] : null),
+    setItem: (k, v) => { data[k] = String(v); },
+    removeItem: (k) => { delete data[k]; },
+    dump: () => ({ ...data }),
+  };
+}
+
+/** 逐版遷移表：MIGRATIONS[n] 把 schema n 的外層轉成 n+1。 */
+// 第 1 版（舊的「三選一獎勵」配裝）無法對應到技能槽＋精華，讀檔時清楚拒絕（不刪原檔）。
+const MIGRATIONS = {
+  0: () => { throw new Error("舊版存檔（配裝系統已改版），請開新局"); },
+  1: () => { throw new Error("舊版存檔（配裝系統已改版），請開新局"); },
+};
+
+export function validateRun(content, run) {
+  const problems = [];
+  const need = (cond, msg) => { if (!cond) problems.push(msg); };
+  need(run && typeof run === "object", "run 不是物件");
+  if (problems.length) return problems;
+  need(run.schema === RUN_SCHEMA, `run.schema 應為 ${RUN_SCHEMA}`);
+  need(["map", "room", "concluded"].includes(run.phase), `未知 phase ${run.phase}`);
+  need(content.has(run.heroId), `角色不存在 ${run.heroId}`);
+  const eq = run.equipment;
+  need(eq && eq.slots && eq.gems, "配裝缺失");
+  if (problems.length) return problems;
+  need(content.has(eq.identity), `被動不存在 ${eq.identity}`);
+  need(content.has(eq.movement), `迴避不存在 ${eq.movement}`);
+  for (const slot of ACTIVE_SLOTS) {
+    const sk = eq.slots[slot];
+    if (sk) need(content.has(sk.id) && content.get(sk.id).kind === "skill" && Number.isInteger(sk.uid), `技能槽 ${slot} 無效`);
+    need(Array.isArray(eq.gems[slot]) && eq.gems[slot].length === SOCKETS_PER_SLOT, `精華插槽 ${slot} 損壞`);
+    for (const g of eq.gems[slot] ?? []) if (g) need(content.has(g.id) && content.get(g.id).kind === "essence" && g.quality >= 1, `精華無效 ${g.id}`);
+  }
+  for (const list of Object.values(run.items ?? {})) for (const it of list) need(content.has(it.id), `地上物品不存在 ${it.id}`);
+  if (run.held) need(content.has(run.held.id), `手上物品不存在 ${run.held.id}`);
+  need(Number.isInteger(run.uidSeq) && run.uidSeq >= 1, "uid 計數損壞");
+  need(Number.isInteger(run.level) && run.level >= 1 && run.level <= 30, "英雄等級無效");
+  for (const st of run.stars ?? []) need(content.has(st.id) && content.get(st.id).kind === "star", `星座不存在 ${st.id}`);
+  need(Array.isArray(run.rng?.loot?.s) && run.rng.loot.s.length === 4, "掉落 RNG 狀態損壞");
+  need(Array.isArray(run.map?.nodes) && run.map.nodes.length > 0, "地圖損壞");
+  for (const node of run.map?.nodes ?? []) need(node.roomId == null || content.has(node.roomId), `房間不存在 ${node.roomId}`);
+  need(run.map?.nodes?.[run.currentNode], "currentNode 無效");
+  if (run.phase === "room") need(run.roomEntry && Number.isInteger(run.roomEntry.roomSeed), "進房節點缺少房間種子");
+  need(typeof run.hp === "number" && run.hp >= 0, "hp 無效");
+  return problems;
+}
+
+export function createSaveStore(storage) {
+  let saveCount = 0;
+  return {
+    /** 寫入續玩存檔。結算後的 run 不保存續玩（改存結算結果）。 */
+    save(run) {
+      if (run.phase === "concluded") {
+        storage.removeItem(SAVE_KEY);
+        storage.setItem(RESULT_KEY, JSON.stringify(run.result));
+        return;
+      }
+      const envelope = { schemaVersion: SAVE_SCHEMA, contentVersion: CONTENT_VERSION, saveIndex: ++saveCount, run };
+      storage.setItem(SAVE_KEY, JSON.stringify(envelope));
+    },
+
+    hasSave: () => storage.getItem(SAVE_KEY) !== null,
+
+    /** 讀檔：成功回傳 { ok:true, run }；失敗回傳 { ok:false, error }，且不刪除原存檔。 */
+    load(content) {
+      const raw = storage.getItem(SAVE_KEY);
+      if (raw === null) return { ok: false, error: "沒有存檔" };
+      let env;
+      try { env = JSON.parse(raw); } catch { return { ok: false, error: "存檔無法解析" }; }
+      try {
+        while ((env.schemaVersion ?? 0) < SAVE_SCHEMA) {
+          const migrate = MIGRATIONS[env.schemaVersion ?? 0];
+          if (!migrate) return { ok: false, error: `無法從版本 ${env.schemaVersion} 遷移` };
+          env = migrate(env);
+        }
+      } catch (err) {
+        return { ok: false, error: `遷移失敗：${err.message}` };
+      }
+      if (env.schemaVersion > SAVE_SCHEMA) return { ok: false, error: "存檔來自較新的版本" };
+      const problems = validateRun(content, env.run);
+      if (problems.length) return { ok: false, error: `存檔驗證失敗：${problems.join("；")}` };
+      saveCount = env.saveIndex ?? 0;
+      return { ok: true, run: env.run };
+    },
+
+    clear: () => storage.removeItem(SAVE_KEY),
+    lastResult() {
+      const raw = storage.getItem(RESULT_KEY);
+      try { return raw ? JSON.parse(raw) : null; } catch { return null; }
+    },
+    raw: () => storage.getItem(SAVE_KEY),
+  };
+}

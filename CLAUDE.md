@@ -1,0 +1,148 @@
+# Dreambound（夢縛）— 專案守則與導覽（每次新對話自動載入）
+
+## 這個專案在做什麼
+
+單人桌機瀏覽器的**俯視角動作 Roguelite**（純 JavaScript，無建置步驟，`npm start` 開本機伺服器）。
+玩家選角色與起始技能 → 在「暮穗林」分岔地圖選路 → 戰鬥房分波清怪 → 祭壇掉落「記憶（技能）」與「精華」→ 首領「裂冠」→ 結算，可存檔續玩。
+畫面以 Dimraeth 為美術參考（暗色森林、暖色光、強光效與打擊感），全部素材程式繪製、名稱原創。
+
+**規格來源（遊戲內容一律照這裡，盡量 1:1）**：`/Users/roy/Documents/ChatGPT/sodrecomp/deliverables/game_spec_pack/`
+- 開工頁：`CLAUDE_QUICKSTART.md`；本專案整理好的規格摘要在 **`docs/spec/`**（HEROES、ENEMIES、SKILL_SYSTEM、SKILLS_ESSENCES），先看這些，不夠再回規格包查。
+
+## 新對話／壓縮後的接手順序（必做）
+
+1. **`docs/PROGRESS.md`** 最上面的「目前狀態」與「接手清單」——現在做到哪、哪些寫了還沒接通、下一步。
+2. **`docs/PLAN.md`** 第二版的階段表與待辦（使用者回饋、優先順序）。
+3. 需要數值或行為時看 `docs/spec/*.md`；需要架構時看 `docs/ARCHITECTURE.md`；驗收看 `docs/ACCEPTANCE.md`。
+4. 動手前 `npm test` 看目前狀態。
+
+## 使用者交代的規則（必守）
+
+1. **Keep this app organized so a beginner can read it. Before writing anything new, check if it already exists.**
+   - 新增函式／檔案前先 `grep` 專案（`src/`、`tests/`、`docs/`）；有就擴充，不要重寫一份。
+   - 一個檔案只做一件事，檔頭 2–5 行註解說明「負責什麼、誰呼叫它」。命名直白；資料放 `src/content/`、邏輯放 `src/sim/`、畫面放 `src/render/`。
+2. **避免 context compact 流失資訊：每做完一個階段就記錄進度。** 每階段結束更新 `docs/PROGRESS.md`（做了什麼、接手清單、決策、下一步）；計劃在 `docs/PLAN.md`，可隨製作與使用者指示調整（寫明日期與原因）。
+3. **以規格為準**：敵人、角色、技能／精華的設計與數值照規格包；規格沒寫的才自行決定，並在 docs 或程式註解標「假設」。玩家可見名稱用規格包的原創名稱。
+4. **內容規約**：新增記憶／精華照 docs/CONTENT_RULES.md（傷害係數放 params.dmg、命中用 strike／skillProjectile 自動有特效、說明用數值佔位）；傷害公式只看 docs/DAMAGE_RULES.md。
+5. **技能系統**：Q/W/E/R 四個可替換技能槽，每槽下方 3 個精華插槽（屬於槽）；見 `docs/spec/SKILL_SYSTEM.md`。
+6. **普攻與招式不影響移動**（使用者指示優先於規格的攻擊減速）。
+7. **自動迭代**：做完一個階段而使用者沒回覆時，從 `docs/PLAN.md` 待辦取最上面一項繼續做，不要只回報狀態。
+8. **每次新對話要能知道專案在幹嘛、每個東西的位置**：維持本檔的檔案地圖正確（新增／搬移檔案時同步更新）。
+
+## 檔案地圖
+
+```
+index.html                 進入點（載入 src/main.js）
+package.json               npm start / npm test / npm run goldens
+tools/serve.mjs            本機靜態伺服器（埠被占用會自動換）
+tools/required_content_worklist.mjs  必做記憶／精粹對照工作表（規格 ID → 本作定義、處理器、規格文件）→ docs/required_content_worklist.json
+tools/balance.mjs          平衡模擬：node tools/balance.mjs 6 easy,normal（不同技巧的機器人勝率）
+tools/import_spec_rooms.mjs 原版房間轉換器（規格包導航網格＋場景錨點 → src/content/room_layouts/；docs/ROOM_LAYOUTS.md）
+src/main.js                瀏覽器入口：遊戲迴圈、控制器 actions、網址參數（?replay= ?assets= ?demo=1 ?mute=1）、除錯 window.__db
+src/content/               ── 遊戲資料（穩定 ID）──
+  heroes.js                角色（基礎屬性、起始配裝候選 slots）
+  skills.js                技能：青鋒專屬＋常見技能（任何槽可裝）
+  skills_flinttrail.js / skills_rimeforge.js / skills_rivetshade.js  三位規格角色的技能資料
+  skill_fx_recipes.js      每個技能／精華的 pixelfx 特效配方（依名稱與說明挑選，可混合；規則見 docs/CONTENT_RULES.md）
+  fx_recipes.js            其他所有戰鬥特效的配方：事件 EVENT_FX、英雄普攻 HERO_FX、投射物 PROJECTILE_FX、敵方範圍 AREA_FX、區域 ZONE_FX、個別敵人 ENEMY_FX、幻膚 MIRAGE_FX（docs/FX_PIPELINE.md）
+  content_tags.js          描述標籤（由資料推導：終極、元素、攻擊效果、硬控…）
+  content_rules.js         內容規約檢查（載入時：icon、fx、說明佔位、params.dmg），見 docs/CONTENT_RULES.md
+  essences.js              精華（插在技能槽下）
+  stars.js                 星座（局外成長）通用星＋HERO_STAR_SLOTS（每位角色 D/L/I/F 上限）；其餘 271 顆在 batches/stars_more*.js（共 305，角色專屬、F 彈性星需裝備對應技能）
+  room_mods.js             房間修飾器（規格紀錄＋數值；NODE_MULTIPLIER 難度倍率）
+  mirage_skins.js          幻膚（kind "mirage"：六種怪物詞綴的數值、整局機率表、區域池規則、迷惘／封語／庇護數值）
+  enemies.js               森林敵人與首領（規格數值）、小頭目規則
+  enemies_ink.js           靛痕庭（第二區）5 敵人＋2 首領（docs/spec/INK_ZONE.md）
+  batches/                 規格內容補齊批次（記憶、精華、角色、星座、房間修飾器；規則 docs/BATCH_GUIDE.md，index.js 自動合併）
+                           zone_*.js＝區域包（礦潮穴、熔脊、霜燧峰、風桅群島、寂鐘原、特殊首領／樞光庭：敵人、首領、房間、區域、素材綁定；規則 docs/ZONE_PACK_GUIDE.md）
+  rooms.js / zones.js      手做矩形房間（舊存檔、圖鑑預覽用）、區域（規格世界參數、房間池 roomPools＝原版房間、刷怪池）
+  room_layouts/            原版房間佈局（自動產生：可走格、出生點、區段、房門、出口、傳送；index.js 合併；7 區＋樞光庭 pivotlight.js：首領房含平移過來的終局區）；batches/spec_rooms.js 由它建 room.spec_<房號> 與各區房間池
+  locale.js                所有玩家可見文字（zh-TW）；enemy_codex_text.js＝圖鑑的敵人說明與招式名（<敵人 id>.desc、<敵人 id>.move.<招式>）
+  behaviors.js             行為登錄表（每個 behavior 的參數驗證）
+  registry.js / index.js   載入檢查（缺引用即報錯）／組裝預設內容
+  assets.js / assets_alt.js 素材清單（contentId+event → 繪製器／特效）
+src/sim/                   ── 權威模擬（60Hz、種子 RNG、可重播；禁止 Math.random/時鐘）──
+  world.js                 房間 world：建立、stepWorld、事件 emit、碰撞、schedule 計時器、hitstop
+  hero.js                  英雄建立（槽 basic/movement/identity/q/w/e/r）、輸入處理、rebuildHero
+  skills/                  技能處理器：index.js 登錄表、skill_common.js（成長、冷卻、specDamage）、skill_kit.js（strike／skillProjectile／emitFx＝統一特效事件）、
+                           melee_basic、ranged_basic、dodge_dash、lunge、fleche、resolve、riposte、passives、common_skills、hero_flinttrail／hero_rimeforge／hero_rivetshade
+  essences.js              精華處理器（掛到技能或角色）
+  enemies/                 敵人 AI：common.js、basic_enemies.js（森林五種）、riftcrown.js（森林首領）、ink_enemies.js（靛痕庭五種＋共用：預測、拉人、持續區域、跑位）、ink_bosses.js（靛痕庭雙首領：相位、狂暴、大招、雙首領挑戰）、ink_bosses_hard.js（首領 pool 1，困難／夢魘）、index.js
+  cutscene.js              過場演出（運鏡）的模擬部分：startCutscene、鎖英雄、暫停 AI、略過；首領登場自動播（encounter.js）
+  batches/                 規格內容補齊批次的處理器（zone_*.js＝區域包的敵人 AI，合併進 enemies/index.js 的 ENEMY_AI；三誓斷界者＝zone_special_primus.js＋_phase（轉階／適應）／_ending（死亡／光柱／結局）／_blades／_moves／_arena，交接 docs/zones/special_primus.md；對應 content/batches；大批次拆成 <批次>_*.js 輔助檔，index.js 合併進 SKILL_HANDLERS／ESSENCE_HANDLERS／STAR_HANDLERS／ROOM_MOD_HANDLERS）
+  combat.js                傷害結算（護甲、暴擊、精華修正、元素、護盾、格擋、擊退、死亡）
+  progression.js           英雄等級／經驗、升級成長、回復球（規格 Hero.cs、GameManager）
+  stars.js                 星座效果處理器（applyStars、starValue）
+  mirage_skin.js           幻膚：區域池與房間機率（roomSetup）、生成擲骰（createEnemy）、特殊攻擊與聖庇（stepWorld）、護盾破碎／打到英雄的效果／迷惘治療減少（combat.js）
+  room_mods.js             房間修飾器的房內效果（英雄加成、燃燒的樹、回血光環、金礦石）
+  statuses.js              狀態（暈眩、定身、緩速、流血、元素層數）
+  areas.js / projectiles.js 延遲判定區（預警）／投射物
+  encounter.js / room_build.js 房內刷怪流程／房間佈局（原版房間走 buildSpecLayout）
+  room_grid.js / room_path.js / room_sections.js 原版房間的可走格（碰撞、房門格）／BFS 流場尋路／區段戰鬥（進區段開戰、關門、出口按 F、傳送祭壇）
+  rng.js / geometry.js     種子亂數／幾何
+src/run/                   ── 一局的流程與存檔 ──
+  run.js                   一局狀態機（純資料）：配裝 equipment、祭壇佇列、地上物品、撿取／合併／替換／拆解／編輯操作、planZones（每局每個 tier 抽一區）
+  codex_preview.js         圖鑑的敵人／首領預覽世界（7 種情境）與 findEnemyMoves（背景模擬找每招第一次出現 → 點招式看演示）
+  dev_tools.js             測試控制台的操作（butcher、god、tp、give、gold/dust、upgrade、zone、boss；session.dev）
+  session.js               流程驅動（瀏覽器與測試共用）：run＋world 串接、F/G 互動、commit（存檔＋rebuildHero）、edit(op)
+  run_events.js            房內留給 run 層的事件（world.flags：歸炬銷毀、赤冥槍、精華破碎／消耗／詛咒、永久屬性）
+  gem_effects.js           精華的 run 層效果：進房（遠途籌、引路針任務與詛咒、料理鍋）、進新區（贈禮花漲價）、清房（食材、品質變化 world.stats.gemQuality）
+  save.js                  版本化存檔、驗證、遷移
+  star_effects.js          星座的 run 層效果（起始金幣／夢塵、每區獎勵、商店價格與貨量、拆解與命運交易、指引祭壇、混沌／末日之口／崩解祭壇、開局精華、知識之書、迷霧揭露、白金幣）
+  room_props.js            房間道具與獎勵（混沌祭壇、選項珠、詛咒、命運／末日之口／昇華等祭壇，房間修飾器批次）
+  mastery.js               結算紀錄與角色熟練度（規格公式；玩家檔案最近 20 局、累計統計）
+  mapgen.js                地圖（規格世界生成的包裝：arriveAt 抵達流程、獵人、小頭目曲線）
+  map_fog.js               地圖迷霧（走過的與相鄰節點、首領看得到，其餘顯示「？」；星座預見／晶視多揭露）
+  worldgen/                規格包 portable 參考的原樣移植：world_random、world_graph（拓撲）、room_assignment、hunter、world_modifiers＋mono_list_sort（不要改演算法）
+  encounters.js / difficulty.js / commands.js 波次生成／難度（簡單／普通／困難／夢魘＋區域索引縮放公式 zoneScaling，照規格）／命令編碼
+src/render/                ── 畫面（只讀模擬）──
+  renderer.js              每幀流程、鏡頭、共用畫面狀態 rc
+  camera_director.js       運鏡導演：cutscene.*／camera.cue 事件 → 鏡頭目標與縮放、電影黑邊、首領名稱字卡
+  zone_packs/              區域包的畫面（敵人繪製器 painters、地面／樹冠／場景物件主題 themes；選用 projectiles＝投射物 style 畫法、draws＝每幀 top／overlay），index.js 合併進 draw_world／ground／lighting／renderer
+  event_fx.js              事件 → 查配方表（fx_recipes.js）播特效＋震動、閃光、標記（不自己畫）
+  fx_player.js             特效配方播放器（全遊戲共用）：位置／方向／大小／顏色、跟隨、敵人精靈當特效身體、投射物本體與命中
+  fx_custom/               自製 pixelfx 介面模組（custom/bolt-link 閃電鏈、energy-beam 光束、crescent-wave 斬波、blade-cyclone 俯視繞身旋斬）
+  area_hit_fx.js           敵方範圍攻擊命中：敵人招式 → 風格 → 形狀查 AREA_FX／ENEMY_FX
+  mirage_fx.js             幻膚的畫面：怪物染色與記號、護盾條、聖庇連線、mirage.* 事件（配方 MIRAGE_FX）、迷惘畫面邊緣
+  skill_fx.js              技能特效：先播配方（skill_fx_recipes.js），沒有才用 fx_recipes.js 的 SKILL_FALLBACK_FX；精華觸發
+  draw_world.js            草、道具、英雄、敵人、投射物、祭壇、門、樹冠
+  lighting.js / overlay.js / post.js 光照圖／不受光覆蓋層／WebGL 後製
+  ground.js / ambient.js / vfx.js / fx_bridge.js 地面預繪／螢火蟲光柱／預警與傷害數字（不能畫特效）／pixelfx 橋接（名稱由 fx_recipes.allFxNames 自動預載）
+  ground_grid.js / room_fx.js 原版房間的地面與邊界預繪／房門、出口、傳送祭壇的 pixelfx
+  icons.js / pixel.js      程式像素圖示／像素繪圖工具
+  sprites/                 characters.js（青鋒舊圖＋森林敵人）、ink.js（靛痕庭敵人與首領）、heroes.js（九位角色外觀）、props.js（場景物件、地上物品、祭壇晶核）、summons.js（英雄召喚物：芒童、熔心幼龍）
+src/audio/sfx.js           WebAudio 程式音效＋可替換音檔槽（assets/audio/sounds.json）
+src/input/input.js         鍵鼠 → 命令；KEY_LABELS（按鍵顯示名稱，介面共用）
+src/ui/                    ── DOM 介面 ──
+  ui.js                    總管：決定顯示哪個畫面、每幀更新 HUD 與編輯面板
+  screen_title / screen_select / screen_map（星圖風格）/ screen_results / screen_pause .js  各畫面
+  hud.js                   房間 HUD（生命、技能列＋精華插槽、提示、手上物品、首領血條；可再按的記憶發亮、精華／持續記憶觸發時圖示閃）
+  dev_console.js           測試控制台（~ 鍵；clear 通關房間、nocd 無冷卻、cls 清空控制台）與 debug 浮動選單（拿記憶／精華、加金幣夢塵、升降等級品質）
+  settings.js              玩家設定（localStorage：鏡頭震動 輕／正常／重、音效音量）；畫面在 screen_pause.js（Esc → 設定）
+  edit_panel.js            編輯配裝（Ctrl/Tab；拖曳交換、右鍵卸下）
+  screen_codex.js          圖鑑（直接讀 content registry；記憶依角色／稀有度分組、敵人依區域分組；選到記憶或敵人時詳情小框內嵌預覽）；star_board.js 星座盤＋玩家檔案（localStorage）
+  item_view.js             技能／精華圖示與說明卡；describe.js 說明數值填入；loadout_strip.js 配裝小條；dom.js 小工具
+  room_minimap.js          圖鑑「地圖」分頁的原版房間俯視小地圖
+  style.css                全部樣式
+src/bot/autopilot.js       確定性機器人（測試與示範）；route.js 機器人選路（自由地圖）
+src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
+tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）
+docs/                      PROGRESS、PLAN、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
+                           ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要）
+assets/audio/              自訂音檔與 sounds.json
+```
+
+## 硬性約束
+
+- 模擬裡**禁止** `Math.random()`、`Date.now()`、`performance.now()`；用 `src/sim/rng.js`。顯示層用自己的亂數。
+- 改變遊戲時序的東西（hitstop）放在模擬 tick 內；純視覺（震動、閃光）只在顯示層。
+- 獎勵／撿取／配裝變更＝一次提交（套用＋標記＋存檔），以實例 uid 冪等。
+- 玩家可見文字寫在 `src/content/locale.js`。
+- 改平衡或流程後重跑 `npm test`，必要時 `npm run goldens` 並在 PROGRESS 記錄原因。
+
+## 指令
+
+- 啟動：`npm start` → 用 Chrome 開印出的網址（預設 http://localhost:5173）
+- 測試控制台：遊戲中按 `~`（help 看指令；debug 叫出浮動選單）
+- 測試：`npm test`；重生回放基準：`npm run goldens`
+- Claude 預覽：`.claude/launch.json` 的 `dreambound`；**一律開 `?mute=1`（使用者要求：預覽分頁要靜音）**；截圖前 `__db.freeze(true)` 再 `__db.advance(n)`

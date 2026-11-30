@@ -1,0 +1,561 @@
+// 遊戲流程驅動（瀏覽器與測試共用）：把「一局 run」和「目前房間 world」接在一起，
+// 並在安全節點自動存檔。畫面層只要呼叫這裡的方法、讀 session.view 決定顯示什麼。
+//
+// view（畫面該顯示什麼）：
+//   "title"   標題（可能有續玩）      "map"     地圖選路
+//   "room"    房間中（world 有值）    "results" 結算
+//
+// 房間內的物品互動都從「模擬的按鍵」來（F 互動、G 拆解、拿著東西時按技能鍵＝放進那個槽），
+// 所以錄下的命令就能完整重播。編輯模式（Ctrl＋滑鼠拖曳）走 session.edit(op)，錄成腳本的 op。
+
+import { devOp } from "./dev_tools.js";
+import { createWorld, stepWorld, ticks, emit, moveEntity } from "../sim/world.js";
+import { rebuildHero } from "../sim/hero.js";
+import { dist } from "../sim/geometry.js";
+import {
+  newRun, enterNode, roomSetup, onRoomCleared, onHeroDied, summarizeWorld, heroSetupOf, leaveRoom,
+  advanceZone, concludeEnding, enterDreamZone, leaveFinalZone, useShrine, buyItem, sellHeld, useGuidance, prayAnitya, absorbSmallSoul, petCat, upgradeItem, dismantleEquipped, sellEquipped, pickUp, placeHeld, dropHeld, dismantle, swapSkills, swapGems, unequip, dropMiniBossReward, refreshShop, ACTIVE_SLOTS,
+} from "./run.js";
+import { createSaveStore } from "./save.js";
+import { applyWorldFlags } from "./run_events.js";
+import { useRoomProp, useEditShrine, placeHatredChaos, EDIT_CONTEXT, EDIT_SHRINES } from "./room_props.js";
+import { applyRunEffects } from "../sim/batches/roommods_more.js";
+import { nearExit } from "../sim/room_sections.js";
+
+export const INTERACT_RANGE = 2.6; // 祭壇／營火
+export const PICKUP_RANGE = 1.6; // 地上物品
+const SHRINE_DELAY = 0.5; // 規格：互動後 0.5 秒掉出物品
+const RIFT_OFFSET = 6; // 「初始之夢」裂隙：放在出口旁這麼多格（離出口與祭壇都超過互動距離，F 不會搶到；假設）
+const RIFT_CONFIRM = 3; // 裂隙要在這幾秒內再按一次 F 才進去（代替規格的「是／取消」確認視窗；假設）
+/** 用 room_props.js useRoomProp 處理的道具種類（F）。 */
+const MORE_PROPS = ["choice", "pot", "disintegration", "stash", "destiny", "strayMemory", "hatred", "fallenStar", "hatredReward"];
+/** 英雄是用哪份配裝＋局內效果建的（這些變了才重建英雄）。 */
+const equipKeyOf = (run) => JSON.stringify([run.equipment, run.smallSoul ?? 0, run.chaos ?? null, (run.curses ?? []).map((c) => [c.id, c.strength])]); // permStats 不在這裡：房內已經加過，只記錄給下一次建英雄
+
+export function createSession({ content, storage, onWorldCreated = null, chooseBossUpgrade = false }) {
+  const store = createSaveStore(storage);
+  const s = {
+    content, store,
+    run: null,
+    world: null,
+    view: "title",
+    deathTimer: 0,
+    victoryTimer: 0,
+    shrineAt: -1, // 祭壇啟動中：在這個 tick 掉出物品
+    chooseBossUpgrade, // 瀏覽器：首領之魂打開編輯面板讓玩家選要升級哪一件（測試／機器人＝false，照舊隨機）
+    requestEdit: false, // 給介面：請打開編輯面板（首領之魂）
+    equipKey: "", // 目前英雄是用哪份配裝建的（配裝真的變了才重建英雄）
+    log: [], // 流程紀錄（驗收比對用）：{ type, ... }
+
+    hasContinue: () => store.hasSave(),
+
+    newRun(opts) {
+      s.run = newRun(content, opts);
+      s.world = null;
+      s.view = "map";
+      s.log.push({ type: "newRun", seed: opts.seed, heroId: opts.heroId, picks: opts.picks ?? null, mirageSkin: !!s.run.mirageSkin });
+      store.save(s.run); // 安全節點：選角開局
+    },
+
+    /** 讀取續玩。phase=room → 從進房節點重建房間（遭遇中重開）；已清的房間保留地上物品。 */
+    continueRun() {
+      const loaded = store.load(content);
+      if (!loaded.ok) return loaded;
+      s.run = loaded.run;
+      s.world = null;
+      s.log.push({ type: "continue", phase: s.run.phase, node: s.run.currentNode });
+      if (s.run.phase === "room") buildWorld();
+      else s.view = "map";
+      return { ok: true };
+    },
+
+    /** 進入節點（地圖選路）。opts.direct：房間直接指定的下一個節點（樞光庭，不經地圖）。 */
+    chooseNode(index, opts) {
+      const setup = enterNode(content, s.run, index, opts);
+      s.log.push({ type: "enter", node: index, roomId: setup.roomId, nodeType: setup.nodeType });
+      store.save(s.run); // 安全節點：進房前
+      buildWorld();
+    },
+
+    /** 重打此房：從存檔的進房節點重建（同種子＝同遭遇）。 */
+    restartRoom() {
+      const loaded = store.load(content);
+      if (!loaded.ok || loaded.run.phase !== "room") return false;
+      s.run = loaded.run;
+      s.log.push({ type: "restartRoom", node: s.run.currentNode });
+      buildWorld();
+      return true;
+    },
+
+    step(command) {
+      const w = s.world;
+      if (!w || s.view === "results") return;
+      // 手上拿著東西時，技能鍵＝「放進這個槽」（不施放）
+      if (s.run.held && command) {
+        const slot = ACTIVE_SLOTS.find((k) => command[k]);
+        if (slot) {
+          command = { ...command, q: false, w: false, e: false, r: false };
+          const r = commit("place", placeHeld(content, s.run, slot, w.hero), { slot });
+          if (!r.ok) emit(w, "loadout.denied", { reason: r.reason, slot });
+        }
+      }
+      stepWorld(w, command);
+      afterStep(w);
+    },
+
+    /**
+     * 編輯模式的操作（一次提交）：
+     *   { type:"swapSkills", a, b } { type:"swapGems", from:{slot,index}, to:{slot,index} }
+     *   { type:"unequip", target:{ kind:"skill"|"essence", slot, index? } } { type:"place", slot } { type:"dropHeld" }
+     *   { type:"dismantle"|"sell", target:{ kind:"skill"|"essence"|"held", slot?, index? } }（賣出只在商人房）
+     */
+    edit(op) {
+      const run = s.run, hero = s.world?.hero;
+      if (!run || run.phase !== "room" || !hero?.alive) return { ok: false, reason: "not-in-room" };
+      if (s.world.flags.editLocked) return { ok: false, reason: "locked" }; // 終局：技能編輯鎖（三誓斷界者死亡後）
+      const r = op.type === "swapSkills" ? swapSkills(run, op.a, op.b)
+        : op.type === "swapGems" ? swapGems(run, op.from, op.to)
+        : op.type === "unequip" ? unequip(run, op.target, hero)
+        : op.type === "place" ? placeHeld(content, run, op.slot, hero)
+        : op.type === "dropHeld" ? dropHeld(run, hero)
+        : op.type === "dismantle" ? dismantleEquipped(content, run, op.target)
+        : op.type === "sell" ? sellEquipped(content, run, op.target)
+        : op.type === "upgrade" ? editUpgrade(op.target)
+        : { ok: false, reason: "unknown-op" };
+      if (r.ok && (op.type === "dismantle" || op.type === "sell")) emit(s.world, op.type === "sell" ? "item.sell" : "item.dismantle", { x: hero.x, y: hero.y, gained: r.gained });
+      if (r.ok && r.event) emit(s.world, r.event, { x: hero.x, y: hero.y, ...r });
+      if (!r.ok && op.type === "upgrade") emit(s.world, "loadout.denied", { reason: r.reason });
+      return commit(op.type, r, op);
+    },
+
+    /** 測試控制台的操作（src/run/dev_tools.js；介面 src/ui/dev_console.js）。 */
+    dev(op) {
+      return devOp(s, op, { commit, syncLoot, buildWorld });
+    },
+
+    /** 目前英雄附近可互動的東西（UI 提示與機器人用）。 */
+    nearby() {
+      const w = s.world;
+      if (!w) return null;
+      return nearbyTarget(w);
+    },
+  };
+
+  function buildWorld() {
+    const setup = roomSetup(content, s.run);
+    s.world = createWorld(setup);
+    s.world.devGod = !!s.devGod; // 測試控制台的 god
+    s.world.devNoCd = !!s.devNoCd; // 測試控制台的 nocd
+    s.world.huntLevel = s.run.map.hunter?.huntLevel ?? 0; // 獵殺威脅等級（忘咆等技能讀）
+    applyRunEffects(s.world, s.world.hero, { ...setup.heroSetup.runFx, fillCharges: true }, setup.heroSetup.hp); // 混沌祭壇屬性、詛咒（跨房）；進房補滿迴避充能
+    s.deathTimer = 0;
+    s.victoryTimer = 0;
+    s.riftConfirmUntil = -1;
+    s.shrineAt = -1;
+    s.equipKey = equipKeyOf(s.run);
+    s.clearMark = setup.alreadyCleared ? { dust: 0, gold: 0, broken: 0 } : null; // 清房後撿到的夢塵／金幣（星塵、清房後才打的礦石）也要寫回
+    s.view = "room";
+    settleProps(s.world);
+    syncLoot();
+    for (const c of s.run.liftedCurses ?? []) emit(s.world, "rmm.curseLifted", { x: s.world.hero.x, y: s.world.hero.y, id: c.id }); // 走進房間時解除的詛咒
+    s.run.liftedCurses = [];
+    onWorldCreated?.(s.world);
+  }
+
+  /** 把 run 裡這個房間的祭壇／地上物品同步給 world（顯示與機器人讀）。 */
+  function syncLoot() {
+    const w = s.world, run = s.run;
+    if (!w) return;
+    const node = run.currentNode;
+    const shrine = run.shrines[node] ?? null;
+    // 商人貨架：依房間的 shopStands 擺位置（已賣出的不顯示）
+    const stands = w.room.def?.params?.shopStands ?? content.get(w.roomId).params.shopStands ?? [];
+    const shop = (run.shops[node] ?? []).map((g, i) => ({ ...g, x: stands[i]?.x ?? 15, y: stands[i]?.y ?? 12 })).filter((g) => !g.sold);
+    // 房間修飾器的道具（指引祭壇、升級之井；金礦石是模擬實體）
+    const props = (run.roomProps?.[node] ?? []).map((p, index) => ({ ...p, index, lockedNow: !!p.locked && !run.cleared.includes(node) })).filter((p) => p.kind !== "goldStone");
+    const rift = run.dreamRift?.node === node && run.dreamRift.x !== undefined ? { x: run.dreamRift.x, y: run.dreamRift.y, confirm: s.riftConfirmUntil > w.tick } : null; // 「初始之夢」裂隙（畫面、HUD 讀）
+    w.loot = { node, shrine, dreamRift: rift, items: run.items[node] ?? [], held: run.held, dust: run.dust, gold: run.gold, equipment: run.equipment, shop, merchant: w.nodeType === "merchant" ? w.room.altar : null, props, mods: run.map.nodes[node].mods ?? [] };
+    w.flags.altarReady = !!(shrine && !shrine.used && s.shrineAt < 0);
+    w.flags.altarClaimed = !!shrine?.used;
+  }
+
+  /** 套用一次提交：成功 → 紀錄、存檔、（配裝有變才）依新配裝重建英雄、同步畫面。 */
+  /** 把技能的跨房狀態（技能資料 persistKeys）寫回 run.itemState、精華的狀態（gem.state）寫回 run.gemState（都依 uid）。 */
+  function syncPersist(w) {
+    if (!w?.hero) return;
+    for (const sk of Object.values(w.hero.skills)) {
+      const keys = sk?.params?.persistKeys ?? sk?.def?.persistKeys; // params.persistKeys：星座加的（stars_more_skill.js set）
+      if (!keys || !sk.uid) continue;
+      s.run.itemState = s.run.itemState ?? {};
+      s.run.itemState[sk.uid] = Object.fromEntries(keys.map((k) => [k, sk.state[k]]));
+    }
+    // 精華：只寫有內容的狀態（沒有這類精華時存檔完全不變）
+    for (const [uid, st] of Object.entries(w.hero.gemState ?? {})) {
+      if (!st || !Object.keys(st).length) continue;
+      s.run.gemState = s.run.gemState ?? {};
+      s.run.gemState[uid] = structuredClone(st);
+    }
+  }
+
+  function commit(type, result, data = {}) {
+    if (!result?.ok) return result;
+    const w = s.world;
+    syncPersist(w);
+    s.log.push({ type, tick: w?.tick ?? 0, ...data, ...(result.gained ? { gained: result.gained } : {}) });
+    if (w) settleItems(w);
+    const key = equipKeyOf(s.run);
+    if (w && key !== s.equipKey) {
+      s.equipKey = key;
+      let hp = w.hero.hp;
+      const dodge = w.hero.skills.movement?.charges;
+      // 盾心卸下（規格 ESSENCE_SHIELD_CORE）：生命＝max(1, 裝備時的生命比例 × 新最大生命)
+      const equippedUids = new Set(Object.values(s.run.equipment.gems).flat().filter(Boolean).map((g) => g.uid));
+      let refill = null;
+      for (const [uid, st] of Object.entries(s.run.gemState ?? {})) {
+        if (st?.savedRatio !== undefined && !equippedUids.has(Number(uid))) { refill = st.savedRatio; delete s.run.gemState[uid]; }
+      }
+      const setup = heroSetupOf(s.run, hp);
+      rebuildHero(w, setup);
+      if (refill !== null) { hp = Math.max(1, Math.round(refill * w.hero.maxHp)); w.hero.hp = Math.min(w.hero.maxHp, hp); }
+      applyRunEffects(w, w.hero, setup.runFx, hp);
+      if (dodge !== undefined && w.hero.skills.movement) w.hero.skills.movement.charges = Math.min(w.hero.skills.movement.maxCharges ?? dodge, Math.max(w.hero.skills.movement.charges, dodge));
+      emit(w, "loadout.change", { kind: type });
+    }
+    store.save(s.run);
+    syncLoot();
+    return result;
+  }
+
+  /** 道具位置推出障礙物（第一次進房後寫回 run，之後固定）。 */
+  function settleProps(w) {
+    for (const p of s.run.roomProps?.[s.run.currentNode] ?? []) {
+      const probe = { x: p.x, y: p.y, r: 0.8 };
+      moveEntity(w, probe, 0, 0);
+      p.x = Math.round(probe.x * 16) / 16; p.y = Math.round(probe.y * 16) / 16;
+    }
+    for (const e of w.entities) if (e.type === "prop" && e.propIndex !== undefined) { const p = s.run.roomProps[s.run.currentNode][e.propIndex]; e.x = p.x; e.y = p.y; } // 模擬自己生的道具（夢塵石、幻影）沒有 propIndex
+  }
+
+  const hasEquipment = (run) => ACTIVE_SLOTS.some((k) => run.equipment.slots[k] || run.equipment.gems[k].some(Boolean));
+  /** 可以選升級目標的首領之魂（還沒用、站在旁邊、身上有配裝）。 */
+  function nearBossSoul(w) {
+    const a = w.loot.shrine;
+    if (!s.chooseBossUpgrade || !a || a.type !== "bossSoul" || !w.flags.altarReady || !hasEquipment(s.run)) return null;
+    return dist(w.hero.x, w.hero.y, a.x, a.y) <= INTERACT_RANGE + 1 ? { kind: "bossSoul", x: a.x, y: a.y } : null;
+  }
+
+  /** 英雄旁邊可以在編輯面板「升級」的祭壇（升級之井、末日之口、昇華祭壇、命運祭壇、首領之魂；鎖住的不算）。 */
+  function nearEditShrine(w) {
+    if (!w) return null;
+    const soul = nearBossSoul(w);
+    if (soul) return soul;
+    const near = (w.loot.props ?? []).filter((p) => EDIT_SHRINES.includes(p.kind) && !(p.locked && !w.flags.cleared) && !(p.used && p.kind !== "destiny") && dist(w.hero.x, w.hero.y, p.x, p.y) <= INTERACT_RANGE + 1);
+    return near.sort((a, b) => dist(w.hero.x, w.hero.y, a.x, a.y) - dist(w.hero.x, w.hero.y, b.x, b.y))[0] ?? null; // 取最近的一座
+  }
+  const nearWell = (w) => !!nearEditShrine(w);
+  /** 編輯面板用：站在可升級的祭壇旁（同時記下是哪一座，upgradeCost 顯示那座的價格）。 */
+  s.nearWell = () => { const p = nearEditShrine(s.world); EDIT_CONTEXT.prop = p; EDIT_CONTEXT.run = s.run; return !!p; };
+  s.editShrine = () => nearEditShrine(s.world); // 介面可用來換「升級」按鈕的文字（kind：well／maw／ascension／destiny）
+
+  /** 編輯面板「升級」：依旁邊的祭壇決定做什麼。 */
+  function editUpgrade(target) {
+    const p = nearEditShrine(s.world);
+    if (!p) return { ok: false, reason: "no-well" };
+    if (p.kind === "well") return upgradeItem(content, s.run, target);
+    if (p.kind === "bossSoul") return useBossSoulOn(s.world, target);
+    return useEditShrine(content, s.run, p.index, target);
+  }
+
+  /** 首領之魂：玩家在編輯面板選好目標 → 立刻升級並爆出獎勵（規格的 0.5 秒延遲只是演出，這裡直接給）。 */
+  function useBossSoulOn(w, target) {
+    const r = useShrine(content, s.run, s.run.currentNode, target);
+    if (!r.ok) return r;
+    w.flags.altarReady = false;
+    emit(w, "shrine.use", { x: w.loot.shrine.x, y: w.loot.shrine.y, type: "bossSoul" });
+    if (r.item) emit(w, "item.drop", { x: r.item.x, y: r.item.y, kind: r.item.kind, id: r.item.id, unique: true });
+    emit(w, "bossSoul.burst", { x: w.loot.shrine.x, y: w.loot.shrine.y, gold: r.gold, dust: r.dust, upgraded: r.upgraded });
+    return r;
+  }
+
+  /** 地上物品若落在牆或障礙物裡（例如小頭目倒在石頭邊），推到最近的可走位置（1/16 格量化，存檔前做）。 */
+  function settleItems(w) {
+    for (const item of s.run.items[s.run.currentNode] ?? []) {
+      const probe = { x: item.x, y: item.y, r: 0.45 };
+      moveEntity(w, probe, 0, 0);
+      item.x = Math.round(probe.x * 16) / 16;
+      item.y = Math.round(probe.y * 16) / 16;
+    }
+  }
+
+  function nearbyTarget(w) {
+    const h = w.hero;
+    let best = null, bestD = PICKUP_RANGE;
+    for (const item of w.loot.items) {
+      const d = dist(h.x, h.y, item.x, item.y);
+      if (d <= bestD) { best = item; bestD = d; }
+    }
+    if (best) return { kind: "item", item: best };
+    for (const g of w.loot.shop ?? []) if (dist(h.x, h.y, g.x, g.y) <= PICKUP_RANGE) return { kind: "buy", goods: g };
+    // 道具、商人、祭壇：取最近的一個（避免重疊時某個永遠按不到）
+    const cands = [];
+    for (const p of w.loot.props ?? []) {
+      if (p.used) continue;
+      const locked = p.locked && !w.flags.cleared; // 清房後才能用（規格 lockedUntilCleared）
+      cands.push({ d: dist(h.x, h.y, p.x, p.y) + (p.kind === "choice" ? -0.02 : 0), t: { kind: locked ? "locked" : p.kind, prop: p } });
+    }
+    if (w.loot.merchant) cands.push({ d: dist(h.x, h.y, w.loot.merchant.x, w.loot.merchant.y), t: { kind: s.run.held ? "sell" : "merchant" } });
+    const a = w.loot.shrine;
+    if (a && w.flags.altarReady) cands.push({ d: dist(h.x, h.y, a.x, a.y) - 0.01, t: { kind: "shrine" } });
+    const rift = w.loot.dreamRift;
+    if (rift) cands.push({ d: dist(h.x, h.y, rift.x, rift.y), t: { kind: "dreamRift", confirm: s.riftConfirmUntil > w.tick } });
+    const near = cands.filter((c) => c.d <= INTERACT_RANGE).sort((x, y) => x.d - y.d)[0];
+    return near?.t ?? null;
+  }
+
+  function onInteract(w) {
+    const run = s.run;
+    const target = nearbyTarget(w);
+    if (!target && nearExit(w)) { w.flags.exitReached = true; return; } // 原版房間：出口按 F 離開（旁邊沒有別的東西可互動時；src/sim/room_sections.js）
+    if (target?.kind === "dreamRift") { // 「初始之夢」裂隙：第一次 F 要求確認，RIFT_CONFIRM 秒內再按才進去（規格預設選否）
+      if (!target.confirm) { s.riftConfirmUntil = w.tick + ticks(RIFT_CONFIRM); emit(w, "dreamRift.confirm", { x: w.loot.dreamRift.x, y: w.loot.dreamRift.y }); syncLoot(); return; }
+      s.riftConfirmUntil = -1;
+      w.flags.dreamRiftEntered = true; // 下面 afterStep 跟出口一起處理（離開房間）
+      return;
+    }
+    if (target?.kind === "item") {
+      if (run.held) dropHeld(run, w.hero); // 手上有東西：先放下，再撿新的（兩個一起算一次提交）
+      const r = pickUp(content, run, target.item.uid, w.hero);
+      commit("pickup", r, { uid: target.item.uid, id: target.item.id });
+      if (r.ok) emit(w, "item.pickup", { x: w.hero.x, y: w.hero.y, kind: target.item.kind, merged: !!r.merged, held: !!r.held });
+      return;
+    }
+    if (target?.kind === "shrine" && s.shrineAt < 0 && nearBossSoul(w)) { // 首領之魂：打開編輯面板選要升級哪一件
+      s.requestEdit = true;
+      emit(w, "well.hint", { x: w.loot.shrine.x, y: w.loot.shrine.y });
+      return;
+    }
+    if (target?.kind === "shrine" && s.shrineAt < 0) {
+      s.shrineAt = w.tick + ticks(SHRINE_DELAY);
+      w.flags.altarReady = false;
+      emit(w, "shrine.use", { x: w.loot.shrine.x, y: w.loot.shrine.y, type: w.loot.shrine.type });
+      return;
+    }
+    if (target?.kind === "buy") {
+      const r = buyItem(content, run, target.goods.uid, target.goods);
+      if (r.ok) emit(w, "item.drop", { x: r.item.x, y: r.item.y, kind: r.item.kind, id: r.item.id, bought: true });
+      else emit(w, "loadout.denied", { reason: r.reason });
+      commit("buy", r, { uid: target.goods.uid });
+      return;
+    }
+    if (target?.kind === "guidance") {
+      const r = useGuidance(content, run, target.prop.index, w.hero.maxHp);
+      if (r.ok) { w.hero.hp = Math.min(w.hero.maxHp, w.hero.hp + r.heal); emit(w, "guidance.use", { x: target.prop.x, y: target.prop.y, heal: Math.round(r.heal) }); }
+      else emit(w, "loadout.denied", { reason: r.reason });
+      commit("guidance", r);
+      return;
+    }
+    if (target?.kind === "anitya") {
+      const r = prayAnitya(content, run, target.prop.index);
+      if (r.ok) emit(w, "anitya.pray", { x: target.prop.x, y: target.prop.y, count: r.count, need: r.need, challenge: r.challenge });
+      commit("anitya", r);
+      return;
+    }
+    if (target?.kind === "cat") {
+      const r = petCat(content, run, target.prop.index);
+      if (r.ok) emit(w, "cat.pet", { x: target.prop.x, y: target.prop.y, gained: r.gained });
+      commit("cat", r);
+      return;
+    }
+    if (target?.kind === "smallSoul") {
+      const r = absorbSmallSoul(content, run, target.prop.index);
+      commit("smallSoul", r); // 提交會重建英雄，小魂立刻生效
+      if (r.ok) emit(s.world, "smallSoul.gain", { x: target.prop.x, y: target.prop.y, stacks: r.stacks });
+      return;
+    }
+    if (target?.kind === "well") { emit(w, "well.hint", { x: target.prop.x, y: target.prop.y }); return; } // 升級在編輯面板（Ctrl）
+    if (["maw", "ascension"].includes(target?.kind)) { emit(w, "well.hint", { x: target.prop.x, y: target.prop.y }); return; } // 末日之口、昇華祭壇：在編輯面板（Ctrl）
+    if (target && MORE_PROPS.includes(target.kind)) { interactMore(w, target.prop); return; }
+    if (target?.kind === "merchant" && (run.platinum ?? 0) > 0) { // 白金幣：刷新貨架（星座「白金之星」「白金戰利」）
+      const r = refreshShop(content, run);
+      if (r.ok) emit(w, "shop.refresh", { x: w.loot.merchant.x, y: w.loot.merchant.y, left: run.platinum });
+      commit("refreshShop", r);
+      return;
+    }
+    if (target?.kind === "sell") {
+      const r = sellHeld(content, run);
+      if (r.ok) emit(w, "item.sell", { x: w.hero.x, y: w.hero.y, gained: r.gained });
+      commit("sell", r);
+      return;
+    }
+    if (run.held) commit("dropHeld", dropHeld(run, w.hero));
+  }
+
+  function onDismantle(w) {
+    const run = s.run;
+    const target = nearbyTarget(w);
+    let uid = target?.kind === "item" ? target.item.uid : null;
+    if (!uid && run.held) { dropHeld(run, w.hero); uid = run.items[run.currentNode].at(-1).uid; }
+    if (!uid) return;
+    const r = dismantle(content, run, uid);
+    commit("dismantle", r, { uid });
+    if (r.ok) emit(w, "item.dismantle", { x: w.hero.x, y: w.hero.y, gained: r.gained });
+  }
+
+  function afterStep(w) {
+    const run = s.run;
+    // 房內直接給 run 的金幣（星座「敲竹槓」打商人）
+    if (w.flags.runGold) { run.gold += w.flags.runGold; w.flags.runGold = 0; commit("runGold", { ok: true }); }
+    // 房內留給 run 層的事件（歸炬銷毀、赤冥槍、精華成長／破碎／消耗、永久屬性）
+    if (run.phase === "room" && (w.flags.consumedSkills?.length || w.flags.crimsonLanceLodged || w.flags.essenceEvents?.length)) {
+      const out = {};
+      if (applyWorldFlags(content, run, w, out)) {
+        if (out.quiet) s.equipKey = equipKeyOf(run); // 只有 quiet 的變更（贈禮花破碎）：存檔但不在戰鬥中重建英雄（重建會打斷動作）
+        commit("worldFlags", { ok: true });
+      }
+    }
+    if (w.flags.interactRequested) { w.flags.interactRequested = false; if (run.phase === "room") onInteract(w); }
+    if (w.flags.dismantleRequested) { w.flags.dismantleRequested = false; if (run.phase === "room") onDismantle(w); }
+    // 祭壇啟動 0.5 秒後掉出物品
+    if (s.shrineAt >= 0 && w.tick >= s.shrineAt) {
+      s.shrineAt = -1;
+      const r = useShrine(content, run, run.currentNode);
+      if (r.ok && r.item) emit(w, "item.drop", { x: r.item.x, y: r.item.y, kind: r.item.kind, id: r.item.id, unique: !!r.bossSoul });
+      if (r.ok && r.bossSoul) emit(w, "bossSoul.burst", { x: w.loot.shrine.x, y: w.loot.shrine.y, gold: r.gold, dust: r.dust, upgraded: r.upgraded });
+      commit("shrine", r, { node: run.currentNode });
+    }
+    // 小頭目倒下：清房後在倒下處掉一個物品（清房前不改存檔，遭遇中重開才會跟原本一致）
+    while (w.flags.miniBossDrops.length && run.phase === "room" && w.hero.alive && run.cleared.includes(run.currentNode)) {
+      const at = w.flags.miniBossDrops.shift();
+      const item = dropMiniBossReward(content, run, at.x, at.y);
+      emit(w, "item.drop", { x: item.x, y: item.y, kind: item.kind, id: item.id, miniBoss: true });
+      commit("miniBossDrop", { ok: true }, { uid: item.uid });
+    }
+    // 清房：從祭壇佇列決定有沒有祭壇，並存檔
+    if (w.flags.cleared && run.phase === "room" && ["combat", "boss"].includes(w.nodeType) && !run.cleared.includes(run.currentNode)) {
+      syncPersist(w);
+      onRoomCleared(content, run, summarizeWorld(w), w.room.altar);
+      s.clearMark = { dust: w.stats.dustGained ?? 0, gold: w.stats.goldGained ?? 0, broken: (w.flags.propsBroken ?? []).length };
+      announceCurses(w);
+      s.log.push({ type: "cleared", node: run.currentNode, tick: w.tick, hp: Math.round(w.hero.hp), shrine: run.shrines[run.currentNode]?.type ?? null });
+      if (run.shrines[run.currentNode]) emit(w, "shrine.appear", { x: w.room.altar.x, y: w.room.altar.y, type: run.shrines[run.currentNode].type });
+      if (placeDreamRift(w)) emit(w, "dreamRift.appear", { x: run.dreamRift.x, y: run.dreamRift.y });
+      store.save(run);
+      syncLoot();
+    }
+    syncAfterClear(w);
+    // 終局（樞光庭：三誓斷界者死亡後的光柱演出完成）：放下手持物、成功結算（只提交一次）
+    if (w.flags.dropHeldRequested) { w.flags.dropHeldRequested = false; if (run.held && run.phase === "room") commit("dropHeld", dropHeld(run, w.hero)); }
+    if (w.flags.ending && run.phase === "room") {
+      syncPersist(w);
+      if (concludeEnding(content, run, summarizeWorld(w), w.flags.ending)) { s.log.push({ type: "ending", ending: w.flags.ending, node: run.currentNode, tick: w.tick }); store.save(run); }
+    }
+    // 首領勝利：稍等演出後結算
+    if (run.phase === "concluded" && run.result?.outcome === "victory") {
+      if (++s.victoryTimer > ticks(2.5)) finish();
+      return;
+    }
+    // 英雄倒下：等 2 秒（死亡演出）後結算
+    if (w.flags.heroDead) {
+      if (run.phase !== "concluded") {
+        onHeroDied(content, run, summarizeWorld(w));
+        s.log.push({ type: "death", node: run.currentNode, tick: w.tick });
+        store.save(run);
+      }
+      if (++s.deathTimer > ticks(2)) finish();
+      return;
+    }
+    // 走出出口（或走進「初始之夢」裂隙）→ 地圖（手上的東西自動放回地上，不帶出房間）
+    if (w.flags.exitReached || w.flags.dreamRiftEntered) {
+      const dream = !!w.flags.dreamRiftEntered;
+      w.flags.exitReached = false; w.flags.dreamRiftEntered = false;
+      if (run.phase === "room") {
+        if (run.held) dropHeld(run, w.hero);
+        syncPersist(w); // 沒經過清房的房間（商人房等）也要寫回技能／精華的跨房狀態
+        leaveRoom(run, w.hero.hp, w.hero.level, w.hero.exp);
+        s.log.push({ type: dream ? "dreamRift" : "exit", node: run.currentNode, tick: w.tick });
+        const next = dream ? null : directNext(w);
+        if (dream ? enterDreamZone(content, run) : run.zoneCleared && advanceZone(content, run)) {
+          s.log.push({ type: "zone", zoneId: run.zoneId, zoneIndex: run.zoneIndex }); // 首領之後進下一區（裂隙：樞光庭）
+          if (dream) { s.chooseNode(0, { direct: true }); return; } // 規格 TravelToZone：直接進樞光庭的起點房
+        } else if (leaveFinalZone(content, run)) { store.save(run); finish(); return; } // 最後一區的首領房走一般出口＝通關
+        else if (next !== null) { s.chooseNode(next, { direct: true }); return; } // 樞光庭：起點出口 → 門廊、敲門 → 首領房（不經地圖）
+        store.save(run);
+        s.world = null;
+        s.view = "map";
+      }
+    }
+  }
+
+  /**
+   * 房間出口直接指定的下一個節點（規格 portals[].nextNodeIndex、Shrine_PrimusDoor 的 LoadNode）：只用在特殊生成的區域（樞光庭三個節點同一點、地圖上選不了）。
+   * 一般區域的出口照舊回地圖。沒有＝null。
+   */
+  function directNext(w) {
+    if (!content.get(s.run.zoneId).params.world?.useSpecialGeneration) return null;
+    const next = w.room.layout?.exits?.find((e) => Number.isInteger(e.next) && e.next >= 0)?.next;
+    return next !== undefined && next !== s.run.currentNode && s.run.map.nodes[next] ? next : null;
+  }
+
+  /**
+   * 「初始之夢」裂隙的位置（清房時放一次、存進 run；規格用房間的裂隙點位，本作沒有收錄，假設）：
+   * 出口旁 RIFT_OFFSET 格，朝英雄進場的方向（原版首領房的出口與祭壇都在場地中心）；推出牆外，1/16 格量化。
+   */
+  function placeDreamRift(w) {
+    const r = s.run.dreamRift;
+    if (!r || r.node !== s.run.currentNode || r.x !== undefined) return false;
+    const room = w.room, t = room.exitTrigger;
+    const ex = room.exitAt ?? { x: t.x + t.w / 2, y: t.y + t.h / 2 }, to = room.entryAt ?? room.heroSpawn ?? { x: room.w / 2, y: room.h };
+    const L = Math.hypot(to.x - ex.x, to.y - ex.y), dx = L > 1 ? (to.x - ex.x) / L : 0, dy = L > 1 ? (to.y - ex.y) / L : 1;
+    const probe = { x: ex.x + dx * RIFT_OFFSET, y: ex.y + dy * RIFT_OFFSET, r: 0.8 };
+    moveEntity(w, probe, 0, 0);
+    r.x = Math.round(probe.x * 16) / 16; r.y = Math.round(probe.y * 16) / 16;
+    return true;
+  }
+
+  /** 這批修飾器的道具（room_props.js useRoomProp）：F 互動 → 改英雄（崩解付生命、升級）→ 事件 → 提交。 */
+  function interactMore(w, prop) {
+    const run = s.run;
+    const r = useRoomProp(content, run, prop.index, { x: w.hero.x, y: w.hero.y, hp: w.hero.hp, maxHp: w.hero.maxHp });
+    if (!r.ok) { emit(w, "loadout.denied", { reason: r.reason ?? "used" }); return; }
+    if (r.hpCost) {
+      w.hero.hp = Math.max(1, w.hero.hp - r.hpCost);
+      if (run.roomEntry) run.roomEntry.hp = Math.max(1, Math.round((run.roomEntry.hp ?? w.hero.hp) - r.hpCost)); // 重打此房不會退回付掉的生命
+    }
+    if (r.chaos) placeHatredChaos(content, run, prop, r.chaos); // 憎恨的獎賞抽到混沌祭壇
+    if (r.levels) { w.hero.level = Math.min(30, w.hero.level + r.levels); run.level = w.hero.level; } // 腐化混沌「最大等級」：立刻升級（重建英雄時帶入）
+    if (r.event !== "item.drop") emit(w, r.event ?? "rmm.use", { x: prop.x, y: prop.y, kind: prop.kind, gold: r.gold ?? 0, dust: r.dust ?? 0, hpCost: Math.round(r.hpCost ?? 0), option: r.option ?? null, strength: r.strength ?? null, curse: r.curse ?? null, jackpot: !!r.jackpot, node: r.node ?? null, id: r.id ?? null });
+    for (const it of r.items ?? []) emit(w, "item.drop", { x: it.x, y: it.y, kind: it.kind, id: it.id });
+    if (r.levels) s.equipKey = ""; // 等級變了：強制重建英雄
+    commit(`prop.${prop.kind}`, r, { index: prop.index });
+  }
+
+  /** 清房後在房裡得到的夢塵／金幣（星塵、純夢的夢塵、清房後才打碎的礦石）：直接寫回 run 並存檔。 */
+  function syncAfterClear(w) {
+    const run = s.run, m = s.clearMark;
+    if (!m || run.phase !== "room" || !run.cleared.includes(run.currentNode)) return;
+    const dust = w.stats.dustGained ?? 0, gold = w.stats.goldGained ?? 0, broken = w.flags.propsBroken ?? [];
+    if (dust === m.dust && gold === m.gold && broken.length === m.broken) return;
+    run.dust = Math.max(0, run.dust + dust - m.dust);
+    run.gold = Math.max(0, (run.gold ?? 0) + gold - m.gold);
+    for (const i of broken.slice(m.broken)) if (typeof i === "number" && run.roomProps?.[run.currentNode]?.[i]) run.roomProps[run.currentNode][i].used = true;
+    s.clearMark = { dust, gold, broken: broken.length };
+    store.save(run);
+    syncLoot();
+  }
+
+  /** 詛咒解除（清房的擊殺數、進房的步數）：顯示並重建英雄。 */
+  function announceCurses(w) {
+    const lifted = s.run.liftedCurses ?? [];
+    if (!lifted.length) return;
+    s.run.liftedCurses = [];
+    for (const c of lifted) emit(w, "rmm.curseLifted", { x: w.hero.x, y: w.hero.y, id: c.id });
+    commit("curseLifted", { ok: true });
+  }
+
+  function finish() {
+    s.view = "results";
+    s.log.push({ type: "results", outcome: s.run.result.outcome });
+  }
+
+  return s;
+}

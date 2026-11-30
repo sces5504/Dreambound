@@ -1,0 +1,337 @@
+// 畫面總管：每幀把 world 畫成四張低解析度畫布（scene／light／emissive／overlay），交給 post.js 合成。
+// 也負責：鏡頭（跟隨、震動、縮放衝擊）、事件→特效對應（handleEvents）、素材清單查找與缺檔替代。
+// 只讀模擬狀態，不改它。
+
+import { createCameraDirector } from "./camera_director.js";
+import { makeCanvas, PixelBuffer } from "./pixel.js";
+import { createPost } from "./post.js";
+import { buildGround, PX, BORDER } from "./ground.js";
+import { createVfx } from "./vfx.js";
+import { createFxBridge } from "./fx_bridge.js";
+import { createFxPlayer } from "./fx_player.js";
+import { fxNamesIn } from "./skill_fx.js";
+import { clockNow } from "../sim/areas.js";
+import { createAmbient } from "./ambient.js";
+import { createEventFx } from "./event_fx.js";
+import { createMirageFx } from "./mirage_fx.js";
+import { createWorldDrawer } from "./draw_world.js";
+import { createLighting } from "./lighting.js";
+import { createOverlay } from "./overlay.js";
+import { ZONE_DRAWS } from "./zone_packs/index.js";
+import { createRoomFx } from "./room_fx.js";
+
+const TARGET_W = 480; // 目標低解析度寬（實際依視窗整數倍縮放調整）
+
+/** box：畫在頁面上的小框（圖鑑特效預覽），大小跟著畫布元素而不是整個視窗。 */
+export function createRenderer(canvas, { assets, content = null, box = false }) {
+  const post = createPost(canvas);
+  const vfx = createVfx();
+  const fx = createFxBridge();
+  if (content) fx.preload(fxNamesIn(content)); // 技能／精華特效配方用到的 pixelfx
+  fx.preload(assets.bindings.filter((b) => b.asset?.type === "effect").map((b) => b.asset.effect)); // 素材清單的特效（營火、祭壇、狀態…）
+  const spriteCache = new Map();
+  let W = 0, H = 0, scale = 1;
+  let scene, light, emissive, overlay;
+  let ground = null, groundWorld = null, props = [], ambient = null;
+  const cam = { x: 0, y: 0, tx: 0, ty: 0, shake: 0, zoom: 1 };
+  let shakeScale = 1;
+  const director = createCameraDirector({ dom: !box }); // 運鏡（過場演出、推鏡），src/render/camera_director.js
+  const juice = { flash: 0, flashColor: [1, 1, 1], aberration: 0, wave: null, desat: 0, zoomKick: 0, time: 0 };
+  const flashUntil = new Map(); // 實體受擊白閃
+  const transientLights = [];
+  const afterimages = [];
+  const looping = new Map(); // 持續特效（燃燒、暈眩、營火…）
+  let bindings = indexBindings(assets);
+  const markers = []; // 首領標記等覆蓋物
+  const ghosts = []; // 殘影
+  const corpses = []; // 死亡溶解中的敵人（純顯示）
+  const recoil = new Map(); // 敵人受擊的擠壓與後仰：id → { t, dir }
+
+  function indexBindings(manifest) {
+    const map = new Map();
+    for (const b of manifest.bindings) map.set(`${b.contentId}|${b.event}`, b.asset);
+    return map;
+  }
+  const asset = (contentId, event) => bindings.get(`${contentId}|${event}`) ?? bindings.get(`*|${event}`) ?? null;
+
+  let lastWin = "";
+  const sizeKey = () => (box ? `${canvas.clientWidth}x${canvas.clientHeight}` : `${window.innerWidth}x${window.innerHeight}`) + `x${window.devicePixelRatio || 1}`;
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    lastWin = sizeKey();
+    const vw = box ? canvas.clientWidth || 640 : window.innerWidth, vh = box ? canvas.clientHeight || 360 : window.innerHeight;
+    const cw = Math.max(320, Math.floor(vw * dpr)), ch = Math.max(180, Math.floor(vh * dpr));
+    scale = Math.max(1, Math.round(cw / (box ? 300 : TARGET_W))); // 小框拉近一點，看得清楚特效
+    W = Math.ceil(cw / scale);
+    H = Math.ceil(ch / scale);
+    canvas.width = W * scale;
+    canvas.height = H * scale;
+    if (!box) { canvas.style.width = `${window.innerWidth}px`; canvas.style.height = `${window.innerHeight}px`; }
+    scene = makeCanvas(W, H); light = makeCanvas(W, H); emissive = makeCanvas(W, H); overlay = makeCanvas(W, H);
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  /** 取得（或畫出並快取）一張精靈圖。缺繪製器時用替代圖。 */
+  function sprite(key, make) {
+    let s = spriteCache.get(key);
+    if (!s) {
+      const r = make();
+      s = { canvas: r.buf.toCanvas(), white: r.buf.silhouette("#ffffff").toCanvas(), ghost: r.buf.silhouette("#2f8fa0").toCanvas(), ax: r.ax, ay: r.ay, meta: r };
+      spriteCache.set(key, s);
+      if (spriteCache.size > 2500) spriteCache.delete(spriteCache.keys().next().value);
+    }
+    return s;
+  }
+
+  function fallbackSprite(radius, color) {
+    const r = Math.max(4, Math.round(radius * PX));
+    const b = new PixelBuffer(r * 2 + 4, r * 2 + 4);
+    b.ellipse(r + 2, r + 2, r, r, color);
+    b.rect(r + 2, 2, 1, r, "#ffffff"); // 方向記號（實際朝向另畫）
+    b.outline("#000000");
+    return { buf: b, ax: r + 2, ay: r * 2 + 2 };
+  }
+
+  // ---------- 房間切換 ----------
+  function setWorld(world) {
+    groundWorld = world;
+    director.reset();
+    ground = world ? buildGround(world) : null;
+    ambient = world ? createAmbient(world, ground) : null;
+    vfx.clear();
+    fx.clear();
+    rc.fxp?.clear();
+    looping.clear();
+    transientLights.length = 0;
+    afterimages.length = 0;
+    markers.length = 0;
+    corpses.length = 0;
+    recoil.clear();
+    juice.desat = 0;
+    props = [];
+    roomFx.reset(world);
+    if (!world) return;
+    const room = world.room;
+    for (const c of room.circleObstacles) props.push({ kind: c.type, x: c.x, y: c.y, r: c.r, variant: c.variant ?? Math.round(c.x * 7 + c.y * 3) });
+    for (const r of room.rectObstacles) props.push({ kind: r.type, x: r.x, y: r.y, w: r.w, h: r.h, variant: Math.round(r.x * 5 + r.y * 11) });
+    // 持續特效：營火、火盆
+    for (const p of props) {
+      if (p.kind === "campfire") looping.set(`fire${p.x}`, fx.spawn(asset(world.roomId, "fire")?.effect ?? "fire/campfire", p.x * PX, p.y * PX + 2, { light: 0.35 }, { layer: "front" }));
+      if (p.kind === "brazier") looping.set(`fire${p.x}`, fx.spawn("fire/brazier", p.x * PX, p.y * PX + 4, { light: 0.4 }, { layer: "front" }));
+    }
+    const h = world.hero;
+    cam.x = cam.tx = h.x * PX - W / 2;
+    cam.y = cam.ty = h.y * PX - H / 2;
+  }
+
+  // ---------- 事件 → 特效 ----------
+  function shake(amount) { cam.shake = Math.min(1.2, cam.shake + amount); }
+  function flash(amount, color = [1, 1, 1]) { juice.flash = Math.max(juice.flash, amount); juice.flashColor = color; }
+  function addLight(x, y, r, color, intensity, life) { transientLights.push({ x, y, r, color, intensity, life, t: 0 }); }
+  function wave(x, y, strength = 1) { juice.wave = { x, y, t: 0, strength }; }
+  const entityById = (world, id) => world.entities.find((e) => e.id === id);
+
+  function playEffect(contentId, event, x, y, opts = {}, extra = {}) {
+    const a = asset(contentId, event);
+    if (a?.type === "effect" && fx.has(a.effect)) return fx.spawn(a.effect, x * PX, y * PX, { light: 0.4, ...(a.palette ? { palette: a.palette } : {}), ...opts }, extra);
+    return null; // 缺檔：不畫（特效一律走配方表，見 docs/FX_PIPELINE.md）
+  }
+
+
+
+
+  // ---------- 共用畫面狀態（交給拆出去的模組）----------
+  const sustains = []; // 每幀持續繪製的效果（例：刻輪光掃的旋轉光楔）：{ until, fn(dt) }
+  const rc = {
+    sustains,
+    vfx, fx, juice, cam, markers, flashUntil, transientLights, afterimages, ghosts, looping, corpses, recoil,
+    sprite, fallbackSprite, asset, shake, flash, addLight, wave, entityById, playEffect,
+    get W() { return W; }, get H() { return H; }, get ground() { return ground; }, get props() { return props; }, get ambient() { return ambient; },
+  };
+  rc.fxp = createFxPlayer(rc); // 特效配方播放器（src/render/fx_player.js）：所有戰鬥特效都經過它
+  rc.mirage = createMirageFx(rc); // 幻膚的標記與特效（src/render/mirage_fx.js）
+  const roomFx = createRoomFx(rc); // 原版房間的房門、出口、傳送祭壇特效（src/render/room_fx.js）
+  const { handleEvents: eventFx } = createEventFx(rc);
+  function handleEvents(events, world) {
+    for (const ev of events) if (ev.kind.startsWith("cutscene.") || ev.kind === "camera.cue") director.handle(ev);
+    eventFx(events, world);
+  }
+  const draw = createWorldDrawer(rc);
+  rc.spriteOf = draw.spriteOf; // fx_player：死亡、閃現等特效用敵人自己的精靈當身體
+  const { drawLighting } = createLighting(rc);
+  const { drawOverlayUi } = createOverlay(rc);
+  const { blit, shadow, drawTufts, drawProp, drawHero, drawEnemy, drawProjectile, drawAltar, drawGroundItem, drawHeldItem, drawDoors, drawCanopies } = draw;
+
+  // ---------- 每幀繪製 ----------
+  function render(world, dt, view) {
+    if (lastWin !== sizeKey()) resize();
+    juice.time += dt;
+    vfx.update(dt);
+    fx.update(dt);
+    for (let i = transientLights.length - 1; i >= 0; i--) { transientLights[i].t += dt; if (transientLights[i].t >= transientLights[i].life) transientLights.splice(i, 1); }
+    for (let i = markers.length - 1; i >= 0; i--) { markers[i].t += dt; if (markers[i].t >= markers[i].life) markers.splice(i, 1); }
+    for (let i = sustains.length - 1; i >= 0; i--) { if (juice.time > sustains[i].until) sustains.splice(i, 1); else sustains[i].fn(dt); }
+    juice.flash = Math.max(0, juice.flash - dt * 3.5);
+    juice.aberration = Math.max(0, juice.aberration - dt * 4);
+    juice.zoomKick = Math.max(0, juice.zoomKick - dt * 0.25);
+    if (juice.desat > 0 && juice.desat < 0.85) juice.desat = Math.min(0.85, juice.desat + dt * 0.6);
+    if (juice.wave) { juice.wave.t += dt; if (juice.wave.t > 0.6) juice.wave = null; }
+
+    const sctx = scene.ctx, lctx = light.ctx, ectx = emissive.ctx, octx = overlay.ctx;
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    octx.clearRect(0, 0, W, H);
+    ectx.globalCompositeOperation = "source-over";
+    ectx.fillStyle = "#000"; ectx.fillRect(0, 0, W, H);
+
+    if (!world || world !== groundWorld) {
+      sctx.fillStyle = "#0b1012"; sctx.fillRect(0, 0, W, H);
+      lctx.fillStyle = "#808080"; lctx.fillRect(0, 0, W, H);
+      post.render(scene.canvas, light.canvas, emissive.canvas, overlay.canvas, { time: juice.time, flash: juice.flash, flashColor: juice.flashColor });
+      return;
+    }
+
+    cam.shake = Math.max(0, cam.shake - dt * 2.2);
+    // 讓英雄與鏡頭的相對位移是整數像素，英雄在畫面上不會 ±1 像素閃動
+    const hx = world.hero.x * PX, hy = world.hero.y * PX;
+    const camX = Math.round(hx) - Math.round(hx - cam.x) + Math.round(shakeOffset(0));
+    const camY = Math.round(hy) - Math.round(hy - cam.y) + Math.round(shakeOffset(1));
+    const c = { x: camX, y: camY };
+
+    // 1. 地面
+    sctx.fillStyle = "#0c1210"; sctx.fillRect(0, 0, W, H);
+    sctx.drawImage(ground.canvas, -camX - BORDER * PX, -camY - BORDER * PX);
+
+    // 2. 預警（預警進度用對應時鐘）
+    vfx.drawGround(sctx, ectx, c, (tele) => {
+      const area = world.entities.find((e) => e.id === tele.areaId);
+      if (area?.alive) { tele.shape = area.shape; }
+      const now = clockNow(world, tele.clock);
+      return (now - tele.startTick) / Math.max(1, tele.hitTick - tele.startTick);
+    });
+    fx.draw(sctx, ectx, camX, camY, W, H, "back");
+
+    // 3. 草叢
+    drawTufts(sctx, world, c);
+
+    // 4. 影子＋排序物件
+    const drawables = [];
+    for (const p of props) drawables.push({ y: p.y + (p.h ?? 0), draw: () => drawProp(sctx, ectx, p, c, world) });
+    for (const e of world.entities) {
+      if (!e.alive) continue;
+      if (e.type === "hero") drawables.push({ y: e.y, draw: () => drawHero(sctx, ectx, e, c, world) });
+      else if (e.type === "enemy") drawables.push({ y: e.y, draw: () => drawEnemy(sctx, ectx, e, c, world) });
+      else if (e.type === "summon") drawables.push({ y: e.y, draw: () => drawEnemy(sctx, ectx, e, c, world) }); // 召喚物（蘚語的葉犬等）用敵人的畫法
+      else if (e.type === "projectile") drawables.push({ y: e.y, draw: () => drawProjectile(sctx, ectx, e, c, world) });
+      else if (e.type === "pickup") drawables.push({ y: e.y, draw: () => draw.drawPickup(sctx, ectx, e, c) });
+      else if (e.type === "prop" && e.kind !== "merchantBody") drawables.push( /* 商人身體（敲竹槓）不畫：商人本身另外畫 */{ y: e.y, draw: () => draw.drawGoldStone(sctx, ectx, e, c) });
+    }
+    if (world.loot.shrine) drawables.push({ y: world.loot.shrine.y, draw: () => drawAltar(sctx, ectx, world, c) });
+    for (const item of world.loot.items) drawables.push({ y: item.y, draw: () => drawGroundItem(sctx, ectx, item, c, world) });
+    for (const goods of world.loot.shop ?? []) drawables.push({ y: goods.y, draw: () => draw.drawShopGoods(sctx, ectx, goods, c, world) });
+    for (const p of world.loot.props ?? []) drawables.push({ y: p.y, draw: () => draw.drawRoomProp(sctx, ectx, p, c) });
+    for (const t of world.burningTrees ?? []) drawables.push({ y: t.y + 0.1, draw: () => draw.drawTreeFire(sctx, ectx, t, c) });
+    if (world.loot.merchant) drawables.push({ y: world.loot.merchant.y, draw: () => draw.drawMerchant(sctx, ectx, world.loot.merchant, c, world) });
+    for (let i = corpses.length - 1; i >= 0; i--) {
+      const cp = corpses[i];
+      if (juice.time - cp.born > cp.life) { corpses.splice(i, 1); continue; }
+      drawables.push({ y: cp.y, draw: () => draw.drawCorpse(sctx, ectx, cp, c) });
+    }
+    drawables.sort((a, b) => a.y - b.y);
+    for (const d of drawables) d.draw();
+    drawHeldItem(sctx, ectx, world, c);
+    drawDoors(sctx, ectx, world, c);
+    roomFx.update(world);
+
+    // 5. 前景特效（pixelfx）、預警以外的 vfx 只剩傷害數字（覆蓋層）
+    fx.draw(sctx, ectx, camX, camY, W, H, "front");
+    rc.mirage.drawTop(sctx, ectx, c, world, dt);
+    for (const d of ZONE_DRAWS) d.top?.(sctx, ectx, c, world, rc); // 區域包的額外畫面（例：三誓斷界者的適應球、終局光柱）
+
+    // 6. 樹冠（英雄在下方時半透明）、光柱、飄葉、螢火蟲
+    drawCanopies(sctx, world, c);
+    ambient.update(dt, c, W, H);
+    ambient.drawTop(sctx, ectx, c, juice.time);
+    ambient.drawFireflies(ectx, c, juice.time);
+
+    // 7. 光照圖
+    drawLighting(lctx, world, c);
+
+    // 8. 覆蓋層：傷害數字、血條、標記、文字
+    drawOverlayUi(octx, world, c);
+    vfx.drawOverlay(octx, c);
+    for (const d of ZONE_DRAWS) d.overlay?.(octx, world, rc); // 區域包的覆蓋層（例：三誓斷界者終局的白幕）
+
+    const z = director.zoom * (1 + juice.zoomKick);
+    post.render(scene.canvas, light.canvas, emissive.canvas, overlay.canvas, {
+      time: juice.time, aberration: juice.aberration, flash: juice.flash, flashColor: juice.flashColor,
+      bloom: 0.85, zoom: z, desat: juice.desat,
+      wave: juice.wave ? [(juice.wave.x * PX - camX) / W, 1 - (juice.wave.y * PX - camY) / H, juice.wave.t * 0.9, juice.wave.strength * (1 - juice.wave.t / 0.6)] : [0, 0, 0, 0],
+    });
+  }
+
+  function shakeOffset(axis) {
+    const t = cam.shake * cam.shake * shakeScale; // shakeScale：玩家設定的鏡頭震動強度（src/ui/settings.js）
+    return t * 5 * Math.sin(juice.time * (axis ? 53 : 61) + axis * 2.1) * (0.6 + 0.4 * Math.sin(juice.time * 17 + axis));
+  }
+
+  /**
+   * 鏡頭跟隨：在「模擬 tick」上更新（每 tick 一次），和英雄的移動同步，
+   * 所以不管螢幕更新率是多少，英雄在畫面上都不會相對鏡頭抖動。不跟滑鼠前瞻（避免回授晃動）。
+   */
+  function tickCamera(world) {
+    if (!world || world !== groundWorld) return;
+    const h = world.hero;
+    director.tick();
+    const shot = director.target(world); // 過場演出／推鏡：看指定目標
+    cam.tx = (shot ? shot.x : h.x) * PX - W / 2;
+    cam.ty = (shot ? shot.y : h.y) * PX - H / 2 - (shot ? 0 : 8);
+    const room = world.room;
+    const minX = -BORDER * PX + 8, maxX = (room.w + BORDER) * PX - W - 8;
+    const minY = -BORDER * PX + 8, maxY = (room.h + BORDER) * PX - H - 8;
+    cam.tx = maxX < minX ? (minX + maxX) / 2 : Math.max(minX, Math.min(maxX, cam.tx));
+    cam.ty = maxY < minY ? (minY + maxY) / 2 : Math.max(minY, Math.min(maxY, cam.ty));
+    const k = shot ? shot.k : 0.14; // 每 tick 追上 14%（約 0.12 秒的平順延遲）；演出時照鏡頭腳本的速度
+    cam.x += (cam.tx - cam.x) * k;
+    cam.y += (cam.ty - cam.y) * k;
+    if (Math.abs(cam.tx - cam.x) < 0.05) cam.x = cam.tx;
+    if (Math.abs(cam.ty - cam.y) < 0.05) cam.y = cam.ty;
+  }
+
+  /** 螢幕座標 → 世界座標（輸入用；不含震動，所以瞄準不會抖）。 */
+  function screenToWorld(sx, sy) {
+    const rect = canvas.getBoundingClientRect();
+    const lx = ((sx - rect.left) / rect.width) * W, ly = ((sy - rect.top) / rect.height) * H;
+    return { x: (lx + cam.x) / PX, y: (ly + cam.y) / PX };
+  }
+
+  // ---------- 各類繪製：見 draw_world.js ----------
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  return {
+    setWorld, render, handleEvents, screenToWorld, resize, tickCamera,
+    setShakeScale(k) { shakeScale = k; },
+    setAssets(manifest) { bindings = indexBindings(manifest); spriteCache.clear(); fx.preload(manifest.bindings.filter((b) => b.asset?.type === "effect").map((b) => b.asset.effect)); },
+    get size() { return { W, H, scale }; },
+    fxReady: fx.load,
+    camera: cam,
+    get corpseCount() { return corpses.length; }, // 除錯用
+  };
+}

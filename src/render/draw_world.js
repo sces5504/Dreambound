@@ -1,0 +1,800 @@
+// 世界物件的繪製：草叢、樹幹／石頭／遺跡、英雄（含軍刀、殘影、格擋弧）、敵人（含發光部位）、
+// 投射物、祭壇、門與出口、樹冠、閃電。全部依素材清單查繪製器，缺素材時用替代圖。
+import { PX } from "./ground.js";
+import { HERO_LOOKS, paintHeroFigure } from "./sprites/heroes.js";
+import { paintHero, paintHound, paintScarab, paintSpitter, paintBurlmaul, paintRiftcrown, paintSlatepincer } from "./sprites/characters.js";
+import { ZONE_PAINTERS, ZONE_THEMES, ZONE_PROJECTILES } from "./zone_packs/index.js";
+import { paintHangblade, paintRentsleeve, paintHookspear, paintInkeave, paintEmberhorn, paintFlintseal, paintFoldedge } from "./sprites/ink.js";
+import { paintLittleBaam, paintMoltenWhelp } from "./sprites/summons.js";
+import { paintTrunk, paintCanopy, paintRock, paintPillar, paintCampfireBase, paintShrine, paintBrazier, paintBrokenBough, paintAltar, paintGroundItem, paintShrineCore, RARITY_COLOR } from "./sprites/props.js";
+
+/** 靛痕庭樹冠色（墨藍紫，亮部帶淡紫）。 */
+const INK_LEAF = ["#0e1020", "#181a34", "#242650", "#333468", "#4b4886", "#7a70b0"];
+
+export const PAINTERS = { hero: paintHero, heroFigure: (pose) => paintHeroFigure(pose, HERO_LOOKS[pose.look] ?? HERO_LOOKS["hero.0006"]), hound: paintHound, scarab: paintScarab, spitter: paintSpitter, burlmaul: paintBurlmaul, riftcrown: paintRiftcrown, slatepincer: paintSlatepincer,
+  hangblade: paintHangblade, rentsleeve: paintRentsleeve, hookspear: paintHookspear, inkeave: paintInkeave, emberhorn: paintEmberhorn, flintseal: paintFlintseal, foldedge: paintFoldedge,
+  littleBaam: paintLittleBaam, moltenWhelp: paintMoltenWhelp,
+  ...ZONE_PAINTERS }; // 區域包的敵人繪製器（src/render/zone_packs/）
+
+export function createWorldDrawer(rc) {
+  const { recoil, fx, juice, markers, flashUntil, afterimages, ghosts, looping, sprite, fallbackSprite, asset } = rc;
+
+  function blit(ctx, s, x, y, alpha = 1) {
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(s.canvas, Math.round(x - s.ax), Math.round(y - s.ay));
+    ctx.globalAlpha = 1;
+  }
+
+  function shadow(ctx, x, y, rx, ry, a = 0.38) {
+    ctx.fillStyle = `rgba(4,6,8,${a})`;
+    ctx.beginPath(); ctx.ellipse(Math.round(x), Math.round(y), rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawTufts(ctx, world, c) {
+    const h = world.hero;
+    if (!rc.ground.tuftsLit) {
+      rc.ground.tuftsLit = true;
+      const suns = rc.ground.lights.filter((l) => l.sun);
+      for (const tf of rc.ground.tufts) tf.sunlit = suns.some((l) => Math.hypot(tf.x - l.x, tf.y - l.y) < l.r * 0.75);
+    }
+    const t = juice.time;
+    for (const tf of rc.ground.tufts) {
+      const sx = tf.x * PX - c.x, sy = tf.y * PX - c.y;
+      if (sx < -8 || sy < -8 || sx > rc.W + 8 || sy > rc.H + 8) continue;
+      const dh = Math.hypot(tf.x - h.x, tf.y - h.y);
+      const push = dh < 1.2 ? (tf.x < h.x ? -1 : 1) * (1.2 - dh) * 3 : 0;
+      const sway = Math.sin(t * 1.6 + tf.phase) * 1.2 + push;
+      const themeTufts = ZONE_THEMES[world.room.theme]?.tufts; // 區域包主題可換草叢色（4 組 × 3 階：暗、中、亮，第 4 組是光照下）
+      const cols = (themeTufts ?? [["#2a4a2c", "#3f6a3a", "#5f8a48"], ["#2f4f2a", "#4a7038", "#7a9a4a"], ["#26402a", "#355c34", "#4f7a3e"], ["#3f5a2a", "#6f8f3a", "#b4c25a"]])[tf.sunlit ? 3 : tf.tint];
+      const blades = 3 + tf.size;
+      for (let i = 0; i < blades; i++) {
+        const bx = Math.round(sx + (i - blades / 2) * 1.6);
+        const hgt = 4 + tf.size * 2 + (i % 2) * 2;
+        for (let j = 0; j < hgt; j++) {
+          const k = j / hgt;
+          ctx.fillStyle = cols[k < 0.4 ? 0 : k < 0.8 ? 1 : 2];
+          ctx.fillRect(Math.round(bx + sway * k * k + (i - blades / 2) * k * 0.6), Math.round(sy - j), 1, 1);
+        }
+      }
+    }
+  }
+
+  function drawProp(ctx, em, p, c, world) {
+    const x = p.x * PX - c.x, y = p.y * PX - c.y;
+    if (x < -120 || y < -120 || x > rc.W + 120 || y > rc.H + 160) return;
+    // 區域包主題可以換掉場景物件的畫法：theme.props[kind](pose) 回傳精靈（同 PixelBuffer→sprite 格式，錨點在腳底）
+    const themeProp = ZONE_THEMES[world.room.theme]?.props?.[p.kind];
+    if (themeProp) {
+      const s = sprite(`zp:${world.room.theme}:${p.kind}:${p.r ?? p.w}:${p.h ?? ""}:${p.variant}`, () => themeProp(p));
+      const ax = x + (p.w ? p.w * PX / 2 : 0), ay = y + (p.h ? p.h * PX : 3); // 圓形：中心；矩形：底邊中點（x,y 是左上角）
+      shadow(ctx, ax, p.w ? ay - 1 : y + 1, (p.r ?? (p.w ?? 1) / 2) * PX * 1.2, (p.r ?? (p.h ?? 1) / 2) * PX * 0.55, 0.3);
+      blit(ctx, s, ax, ay);
+      return;
+    }
+    switch (p.kind) {
+      case "tree": case "bigTree": {
+        const s = sprite(`trunk${p.r}${p.variant}`, () => paintTrunk(p.r, p.variant));
+        shadow(ctx, x, y + 1, p.r * PX * 1.4, p.r * PX * 0.6);
+        blit(ctx, s, x, y + 3);
+        break;
+      }
+      case "rock": {
+        const s = sprite(`rock${p.r}${p.variant}`, () => paintRock(p.r, p.variant));
+        shadow(ctx, x, y + 2, p.r * PX * 1.1, p.r * PX * 0.5, 0.3);
+        blit(ctx, s, x, y + p.r * PX * 0.6);
+        break;
+      }
+      case "ruinPillar": case "ruinWall": {
+        const s = sprite(`pillar${p.w}${p.h}${p.variant}`, () => paintPillar(p.w, p.h, p.variant));
+        shadow(ctx, x + (p.w * PX) / 2, y + p.h * PX, (p.w * PX) / 2 + 4, 4, 0.3);
+        ctx.drawImage(s.canvas, Math.round(x - 3), Math.round(y + p.h * PX - s.ay));
+        break;
+      }
+      case "campfire": {
+        const s = sprite("campfire", paintCampfireBase);
+        blit(ctx, s, x, y + 4);
+        break;
+      }
+      case "shrine": {
+        const s = sprite("shrine", paintShrine);
+        shadow(ctx, x, y + 3, 14, 5);
+        blit(ctx, s, x, y + 6);
+        const pulse = 0.6 + 0.4 * Math.sin(juice.time * 2);
+        em.fillStyle = `rgba(110,220,255,${0.7 * pulse * (world.flags.altarReady ? 1 : 0.3)})`;
+        for (let i = 0; i < 5; i++) em.fillRect(Math.round(x - 2), Math.round(y + 6 - s.ay + 12 + i * 4), 4, 2);
+        break;
+      }
+      case "brazier": {
+        const s = sprite("brazier", paintBrazier);
+        blit(ctx, s, x, y + 4);
+        break;
+      }
+      case "brokenBough": {
+        const s = sprite(`bough${p.variant}`, () => paintBrokenBough(p.r, p.variant));
+        shadow(ctx, x, y + 2, p.r * PX * 1.3, p.r * PX * 0.5);
+        blit(ctx, s, x, y + 4);
+        break;
+      }
+      default: break;
+    }
+  }
+
+  function heroSpriteFor(h, world) {
+    const a = asset(h.contentId, "sprite");
+    const deg = (h.dir * 180) / Math.PI;
+    const facing = deg > -135 && deg < -45 ? "up" : deg > 45 && deg < 135 ? "down" : "side";
+    const left = Math.cos(h.dir) < -0.01;
+    const walk = Math.floor(juice.time * 10) % 4;
+    const action = h.action?.kind === "swing" || h.action?.kind === "shoot" ? "attack" : h.action?.kind ?? "idle";
+    const painter = PAINTERS[a?.painter];
+    if (!painter) return { s: sprite(`fallback-hero`, () => fallbackSprite(h.r, "#6ad0c8")), facing, left: false };
+    const key = `hero|${a.painter}|${a.look ?? ""}|${JSON.stringify(a.palette ?? {})}|${facing}|${h.moving ? walk : 0}|${h.moving}|${action}`;
+    const s = sprite(key, () => painter({ facing, walk, moving: !!h.moving, action, palette: a.palette, look: a.look }));
+    return { s, facing, left };
+  }
+
+  function drawHero(ctx, em, h, c, world) {
+    const x = h.x * PX - c.x, y = h.y * PX - c.y;
+    const { s, facing, left } = heroSpriteFor(h, world);
+    // 殘影（迴避、躍刺）
+    const after = afterimages.some((a) => a.until > juice.time);
+    const lastGhost = ghosts[ghosts.length - 1];
+    if (after && (!lastGhost || Math.hypot(lastGhost.x - h.x, lastGhost.y - h.y) > 0.45)) {
+      ghosts.push({ x: h.x, y: h.y, born: juice.time, s, left });
+      if (ghosts.length > 8) ghosts.shift();
+    }
+    for (let i = ghosts.length - 1; i >= 0; i--) {
+      const g = ghosts[i];
+      const age = juice.time - g.born;
+      if (age > 0.25) { ghosts.splice(i, 1); continue; }
+      em.globalAlpha = 0.5 * (1 - age / 0.25);
+      drawSpriteFlipped(em, g.s.ghost, g.x * PX - c.x, g.y * PX - c.y, g.s.ax, g.s.ay, g.left);
+      em.globalAlpha = 1;
+    }
+    shadow(ctx, x, y + 1, 7, 3);
+    const blinking = h.invulnUntil > (world.tick) && !h.dodgeInvuln && Math.floor(juice.time * 20) % 2 === 0;
+    const swordBehind = facing === "up";
+    if (swordBehind) drawSword(ctx, em, h, x, y, world);
+    drawSpriteFlipped(ctx, s.canvas, x, y, s.ax, s.ay, left);
+    if ((flashUntil.get(h.id) ?? 0) > juice.time || blinking) {
+      ctx.globalAlpha = blinking ? 0.35 : 0.85;
+      drawSpriteFlipped(ctx, s.white, x, y, s.ax, s.ay, left);
+      ctx.globalAlpha = 1;
+    }
+    if (!swordBehind) drawSword(ctx, em, h, x, y, world);
+    // 格擋：面前的青銅弧
+    if (h.guard && h.guard.until > world.tick) {
+      em.strokeStyle = "rgba(255,210,140,0.9)";
+      em.lineWidth = 2;
+      em.beginPath(); em.arc(x, y - 6, 13, h.guard.dir - h.guard.halfArc * 0.6, h.guard.dir + h.guard.halfArc * 0.6); em.stroke();
+    }
+    // 凜決架式：腳下青光
+    if (Object.values(h.skills).some((sk) => sk.def.behavior === "resolve" && sk.state.activeUntil > world.tick)) {
+      em.fillStyle = `rgba(90,230,240,${0.25 + 0.1 * Math.sin(juice.time * 8)})`;
+      em.beginPath(); em.ellipse(x, y, 12, 5, 0, 0, Math.PI * 2); em.fill();
+    }
+    // 護盾
+    if (h.shields.length) {
+      em.strokeStyle = `rgba(140,220,255,${0.5 + 0.2 * Math.sin(juice.time * 6)})`;
+      em.lineWidth = 1;
+      em.beginPath(); em.ellipse(x, y - 12, 11, 15, 0, 0, Math.PI * 2); em.stroke();
+    }
+  }
+
+  function drawSpriteFlipped(ctx, img, x, y, ax, ay, left) {
+    if (left) {
+      ctx.save();
+      ctx.translate(Math.round(x), Math.round(y));
+      ctx.scale(-1, 1);
+      ctx.drawImage(img, -ax, -ay);
+      ctx.restore();
+    } else ctx.drawImage(img, Math.round(x - ax), Math.round(y - ay));
+  }
+
+  /** 武器：依角色外觀（HERO_LOOKS 的 weapon）畫軍刀、長槍、叉杖或短刃；揮擊沿弧線轉動，射擊對準瞄準方向並有後座。 */
+  const WEAPONS = {
+    saber: { len: 13, swingLen: 14, critLen: 16, blade: "#c9d6d4", edge: "#eef8f4", grip: "#c49863", glow: "rgba(190,250,240,0.55)" },
+    shortBlade: { len: 9, swingLen: 11, critLen: 12, blade: "#b8b0c8", edge: "#f0e8ff", grip: "#795249", glow: "rgba(200,170,255,0.6)" },
+    gun: { len: 14, swingLen: 14, critLen: 14, blade: "#3a3a38", edge: "#8a8478", grip: "#6a4a2a", glow: "rgba(255,200,120,0.5)", ranged: true },
+    forkStaff: { len: 16, swingLen: 16, critLen: 16, blade: "#5a4636", edge: "#a8cdd4", grip: "#3b2e25", glow: "rgba(170,230,255,0.6)", ranged: true, tip: "#e6f9f6" },
+  };
+  function drawSword(ctx, em, h, x, y, world) {
+    const look = HERO_LOOKS[asset(h.contentId, "sprite")?.look];
+    const W = WEAPONS[look?.weapon] ?? WEAPONS.saber;
+    const a = h.action;
+    let angle = h.dir + (Math.cos(h.dir) < 0 ? -0.9 : 0.9); // 待機：斜下
+    let len = W.len;
+    let glow = false, recoil = 0;
+    if (W.ranged) angle = h.dir + (Math.cos(h.dir) < 0 ? -0.35 : 0.35);
+    if (a?.kind === "swing") {
+      const half = ((h.skills.basic.params.arcDeg ?? 180) * Math.PI) / 360 * 0.6; // 只畫弧的 60%，避免看起來甩過頭
+      const flip = a.index % 2 === 1 ? -1 : 1;
+      const k = a.hit ? 1 : a.t / a.windup;
+      angle = W.ranged ? a.dir : a.dir - half * flip + 2 * half * flip * Math.min(1, k);
+      len = a.crit ? W.critLen : W.swingLen;
+      glow = true;
+    } else if (a?.kind === "shoot" || a?.kind === "charge" || a?.kind === "cast") {
+      angle = a.dir ?? h.dir;
+      recoil = a.fired ? Math.max(0, 3 - (a.t - a.windup)) : 0;
+      glow = a.kind === "charge";
+    } else if (a?.kind === "lunge" || a?.kind === "dash") {
+      angle = h.dir; len = W.len + 2; glow = a.kind === "lunge";
+    } else if (a?.kind === "guard") {
+      angle = h.dir + Math.PI / 2; len = 14;
+    }
+    const hx = x + Math.cos(h.dir) * (3 - recoil), hy = y - 11;
+    const ex = hx + Math.cos(angle) * len, ey = hy + Math.sin(angle) * len * 0.85;
+    pixelLine(ctx, hx, hy, ex, ey, W.blade);
+    pixelLine(ctx, hx, hy - 1, ex, ey - 1, W.edge);
+    ctx.fillStyle = W.grip;
+    ctx.fillRect(Math.round(hx) - 1, Math.round(hy) - 1, 3, 2);
+    if (W.tip) { // 叉杖頂端的冰晶叉口
+      ctx.fillStyle = W.tip;
+      ctx.fillRect(Math.round(ex) - 1, Math.round(ey) - 2, 1, 3);
+      ctx.fillRect(Math.round(ex) + 1, Math.round(ey) - 2, 1, 3);
+      em.fillStyle = "rgba(190,240,255,0.7)"; em.fillRect(Math.round(ex), Math.round(ey) - 1, 1, 1);
+    }
+    if (glow) {
+      em.strokeStyle = W.glow;
+      em.lineWidth = 2;
+      em.beginPath(); em.moveTo(hx, hy); em.lineTo(ex, ey); em.stroke();
+    }
+    em.fillStyle = "rgba(255,255,255,0.8)";
+    em.fillRect(Math.round(ex), Math.round(ey), 1, 1);
+  }
+
+  function pixelLine(ctx, x0, y0, x1, y1, color) {
+    ctx.fillStyle = color;
+    const steps = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / Math.max(1, steps);
+      ctx.fillRect(Math.round(x0 + (x1 - x0) * t), Math.round(y0 + (y1 - y0) * t), 1, 1);
+    }
+  }
+
+  function enemyPose(e) {
+    const ph = e.action?.phaseName ?? "";
+    let action = "idle";
+    if (ph === "windup" || ph === "lane" || ph === "mark" || ph.startsWith("track")) action = "windup";
+    if (ph === "charge" || ph === "rise" || ph === "call") action = "charge";
+    if (ph === "dash") action = "dash";
+    // hover：浮空的召喚物（芒童、幼龍）靜止時也輪播影格；armorBroken／drawFlags：模擬給繪製器的外觀狀態（破甲裂殼、區域包自訂旗標）
+    return { action, moving: !!e.moving, hover: !!e.hover, frame: Math.floor(juice.time * 8 + e.id) % 4, facingLeft: Math.cos(e.dir) < 0, armorBroken: !!e.armorBroken, flags: e.drawFlags ?? null };
+  }
+
+  function drawEnemy(ctx, em, e, c, world) {
+    const x = e.x * PX - c.x, y = e.y * PX - c.y;
+    if (x < -120 || y < -150 || x > rc.W + 120 || y > rc.H + 60) return;
+    if (e.hidden) return; // 隱身位移中（靛痕庭的閃步、刻輪光掃、斜鋒步）：只留殘影特效
+    if (e.look) return drawModLook(ctx, em, e, c); // 房間修飾器的不動實體（夢魘之石、伏擊召喚陣）
+    const a = asset(e.contentId, "sprite");
+    const painter = PAINTERS[a?.painter];
+    const pose = enemyPose(e);
+    let s;
+    if (painter) {
+      const key = `${e.contentId}|${a.painter}|${pose.action}|${pose.moving || pose.hover ? pose.frame : 0}|${pose.facingLeft}|${e.elite}|${pose.armorBroken ? 1 : 0}|${pose.flags ? JSON.stringify(pose.flags) : ""}`;
+      s = sprite(key, () => painter(pose, a.palette));
+    } else {
+      s = sprite(`fallback-${e.contentId}`, () => fallbackSprite(e.r, "#c86a50"));
+    }
+    const scaleUp = e.miniBoss ? 1.3 : 1;
+    // 出生：從種殼裡長出來
+    if (e.spawning) {
+      const k = 1 - Math.max(0, (e.spawnUntil - world.tick) / 45);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x - 80, y - s.ay * k * scaleUp - 2, 160, s.ay * k * scaleUp + 6); ctx.clip();
+      drawScaled(ctx, s.canvas, x, y, s.ax, s.ay, scaleUp, 0.5 + k * 0.5);
+      ctx.restore();
+      em.fillStyle = `rgba(255,170,80,${0.5 * (1 - k)})`;
+      em.beginPath(); em.ellipse(x, y, e.r * PX * 1.4, e.r * PX * 0.6, 0, 0, Math.PI * 2); em.fill();
+      return;
+    }
+    // 磐鉗跳躍：身體沿弧線升起，影子留在地面縮小
+    const lift = (e.jumpHeight ?? 0) * 34;
+    shadow(ctx, x, y + 1, e.r * PX * 1.2 * (1 - lift / 200), e.r * PX * 0.5 * (1 - lift / 200));
+    if (lift > 0) {
+      drawScaled(ctx, s.canvas, x, y - lift, s.ax, s.ay, scaleUp, 1);
+      return;
+    }
+    // 榆槌狂怒：腳下紅色怒氣
+    if (e.speedBonusUntil > world.enemyClock) {
+      em.fillStyle = `rgba(255,70,40,${0.22 + 0.1 * Math.sin(juice.time * 9)})`;
+      em.beginPath(); em.ellipse(x, y, e.r * PX * 1.7, e.r * PX * 0.8, 0, 0, Math.PI * 2); em.fill();
+    }
+    if (e.elite) {
+      em.fillStyle = `rgba(255,190,90,${0.18 + 0.08 * Math.sin(juice.time * 5)})`;
+      em.beginPath(); em.ellipse(x, y, e.r * PX * 1.6, e.r * PX * 0.75, 0, 0, Math.PI * 2); em.fill();
+    }
+    const stunned = !!e.statuses?.stun;
+    const rk = recoilOf(e);
+    const bx = x + rk.ox + (stunned ? Math.sin(juice.time * 40) : 0), by = y + rk.oy;
+    drawScaled(ctx, s.canvas, bx, by, s.ax, s.ay, scaleUp, e.alpha ?? 1, rk.sx, rk.sy); // e.alpha：偽裝／半隱形（模擬設定）
+    if ((flashUntil.get(e.id) ?? 0) > juice.time) drawScaled(ctx, s.white, bx, by, s.ax, s.ay, scaleUp, e.boss ? 0.45 : 0.85, rk.sx, rk.sy);
+    if (e.mirage || e.statuses?.mirageProtected) rc.mirage?.drawEnemy(ctx, em, e, bx, by, s, scaleUp, world); // 幻膚光澤與記號（src/render/mirage_fx.js）
+    if (e.statuses?.chill) drawScaled(ctx, s.white, x, y, s.ax, s.ay, scaleUp, 0.25);
+    // 發光部位
+    const m = s.meta;
+    const lx = (px) => x + (px - s.ax) * scaleUp, ly = (py) => y + (py - s.ay) * scaleUp;
+    if (m.eye) { em.fillStyle = "rgba(255,230,160,0.9)"; em.fillRect(Math.round(lx(m.eye.x)), Math.round(ly(m.eye.y)), 1, 1); }
+    if (m.glow) {
+      const pulse = pose.action === "windup" ? 0.75 : 0.35 + 0.1 * Math.sin(juice.time * 3 + e.id);
+      em.fillStyle = `rgba(170,230,90,${pulse})`;
+      em.beginPath(); em.ellipse(lx(m.glow.x), ly(m.glow.y), m.glow.r * 0.8, m.glow.r * 0.9, 0, 0, Math.PI * 2); em.fill();
+    }
+    // 發光點（靛痕庭敵人的眼、刃、燃角…）；首領狂暴時更亮
+    if (m.lights) for (const L of m.lights) {
+      const k = (pose.action === "windup" ? 1 : 0.6) + 0.15 * Math.sin(juice.time * 4 + e.id) + (e.raging ? 0.3 : 0);
+      em.fillStyle = `rgba(${L.c[0]},${L.c[1]},${L.c[2]},${Math.min(1, 0.55 * k)})`;
+      em.beginPath(); em.arc(lx(pose.facingLeft ? s.canvas.width - L.x : L.x), ly(L.y), L.r * scaleUp, 0, Math.PI * 2); em.fill();
+    }
+    if (e.raging) { // 狂暴：腳下暗紅怒氣
+      em.fillStyle = `rgba(255,60,90,${0.2 + 0.08 * Math.sin(juice.time * 7)})`;
+      em.beginPath(); em.ellipse(x, y, e.r * PX * 2.2, e.r * PX, 0, 0, Math.PI * 2); em.fill();
+    }
+    const charging = markers.find((mk) => mk.kind === "charge" && mk.id === e.id);
+    if (m.crack) {
+      const k = charging ? Math.min(1, charging.t / charging.life) : 0;
+      em.fillStyle = `rgba(255,200,100,${0.2 + k * 0.9})`;
+      em.fillRect(Math.round(lx(m.crack.x)) - 1, Math.round(ly(m.crack.y)) - 6, 2 + Math.round(k * 2), 12);
+    }
+    if (m.cracks) {
+      const k = charging ? Math.min(1, charging.t / charging.life) : 0;
+      const pulse = 0.45 + 0.25 * Math.sin(juice.time * 4) + k * 0.5 + (e.ai.phase2 ? 0.25 : 0);
+      for (const [cx2, cy2] of m.cracks) {
+        em.fillStyle = `rgba(255,${e.ai.phase2 ? 140 : 200},90,${Math.min(1, pulse)})`;
+        em.fillRect(Math.round(lx(pose.facingLeft ? 96 - cx2 : cx2)) - 1, Math.round(ly(cy2)) - 4, 3, 8);
+      }
+      if (charging) {
+        const r = 20 + 30 * (1 - Math.min(1, charging.t / charging.life));
+        em.strokeStyle = `rgba(255,180,90,${0.6 * Math.min(1, charging.t / charging.life)})`;
+        em.lineWidth = 2;
+        em.beginPath(); em.ellipse(x, y - 40, r, r * 0.8, 0, 0, Math.PI * 2); em.stroke();
+      }
+    }
+  }
+
+  /** k：等比縮放；sx/sy：額外的橫／縱擠壓（受擊彈性）。錨點保持在腳底。 */
+  function drawScaled(ctx, img, x, y, ax, ay, k, alpha, sx = 1, sy = 1) {
+    ctx.globalAlpha = alpha;
+    const kx = k * sx, ky = k * sy;
+    if (kx === 1 && ky === 1) ctx.drawImage(img, Math.round(x - ax), Math.round(y - ay));
+    else ctx.drawImage(img, Math.round(x - ax * kx), Math.round(y - ay * ky), Math.round(img.width * kx), Math.round(img.height * ky));
+    ctx.globalAlpha = 1;
+  }
+
+  /** 受擊彈性：被打的瞬間橫向壓扁、往後仰，0.14 秒內彈回。回傳 { sx, sy, ox, oy }。 */
+  function recoilOf(e) {
+    const r = recoil.get(e.id);
+    if (!r) return { sx: 1, sy: 1, ox: 0, oy: 0 };
+    const t = (juice.time - r.t) / (r.heavy ? 0.2 : 0.14);
+    if (t >= 1) { recoil.delete(e.id); return { sx: 1, sy: 1, ox: 0, oy: 0 }; }
+    const k = Math.sin((1 - t) * Math.PI * 0.5) * (r.heavy ? 1.6 : 1) * (e.boss ? 0.35 : 1);
+    return { sx: 1 + 0.16 * k, sy: 1 - 0.14 * k, ox: Math.cos(r.dir) * 2.5 * k, oy: Math.sin(r.dir) * 1.5 * k };
+  }
+
+  /** 敵人死亡：白閃 → 往擊退方向傾倒並由上而下化為發光餘燼。 */
+  /** 敵人的站姿精靈（屍體與 pixelfx 死亡／閃現特效的身體共用）。 */
+  function idleSprite(contentId, dir, elite) {
+    const a = asset(contentId, "sprite");
+    const painter = PAINTERS[a?.painter];
+    const facingLeft = Math.cos(dir) < 0;
+    return painter
+      ? sprite(`${contentId}|${a.painter}|idle|0|${facingLeft}|${elite}`, () => painter({ action: "idle", moving: false, frame: 0, facingLeft }, a.palette))
+      : sprite(`fallback-${contentId}`, () => fallbackSprite(0.5, "#c86a50"));
+  }
+  /** fx_player 用：實體 → 精靈（{ canvas, ax, ay }）。 */
+  const spriteOf = (e) => (e?.contentId ? idleSprite(e.contentId, e.dir ?? 0, e.elite) : null);
+
+  function drawCorpse(ctx, em, cp, c) {
+    const s = idleSprite(cp.contentId, cp.dir, cp.elite);
+    const t = (juice.time - cp.born) / cp.life;
+    const k = cp.elite ? 1.3 : 1;
+    const x = cp.x * PX - c.x + Math.cos(cp.kickDir) * 6 * Math.min(1, t * 3), y = cp.y * PX - c.y + t * 3;
+    const h = s.ay * k;
+    const cut = Math.max(0, Math.min(1, (t - 0.15) / 0.85)); // 由上往下溶解的比例
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x - 200, y - h + h * cut - 1, 400, h * (1 - cut) + 8);
+    ctx.clip();
+    drawScaled(ctx, s.canvas, x, y, s.ax, s.ay, k, 1 - cut * 0.4, 1 + t * 0.1, 1 - t * 0.15);
+    if (t < 0.2) drawScaled(ctx, s.white, x, y, s.ax, s.ay, k, 1 - t / 0.2);
+    ctx.restore();
+    // 溶解邊緣的發光線
+    if (cut > 0 && cut < 1) {
+      const ey = Math.round(y - h + h * cut);
+      // 發光的溶解邊緣：亮芯 2 像素＋外暈，寬度約為身形寬度
+      const half = Math.round(s.ax * k * 0.55), ex = Math.round(x);
+      em.fillStyle = `rgba(255,${cp.boss ? 150 : 190},90,${0.55 * (1 - cut * 0.5)})`;
+      em.fillRect(ex - half - 2, ey - 2, half * 2 + 4, 5);
+      em.fillStyle = `rgba(255,240,200,${1 - cut * 0.5})`;
+      em.fillRect(ex - half, ey - 1, half * 2, 2);
+      if (Math.random() < 0.6) vfxEmber(x + (Math.random() - 0.5) * s.ax * k, ey);
+    }
+  }
+  let vfxEmber = () => {};
+
+  /** 投射物：區域包可自己畫；其他一律是 pixelfx 本體（fx_player.ensureProjectile，配方在 fx_recipes.js PROJECTILE_FX／技能 proj），這裡只畫地上的影子。 */
+  function drawProjectile(ctx, em, p, c, world) {
+    if (ZONE_PROJECTILES[p.style]) return ZONE_PROJECTILES[p.style](ctx, em, p, c, world); // 區域包的投射物畫法（src/render/zone_packs/）
+    rc.fxp?.ensureProjectile(p, world);
+    shadow(ctx, p.x * PX - c.x, p.y * PX - c.y, 3, 1.5, 0.25);
+  }
+
+  /** 祭壇（戰鬥房清房後依佇列出現）：記憶祭壇金光、精華祭壇青光；用過就熄。 */
+  function drawAltar(ctx, em, world, c) {
+    const shrine = world.loot.shrine;
+    const a = shrine ?? world.room.altar;
+    const x = a.x * PX - c.x, y = a.y * PX - c.y;
+    const s = sprite("altar", paintAltar);
+    shadow(ctx, x, y + 2, 12, 4);
+    blit(ctx, s, x, y + 4);
+    if (!shrine) return;
+    const live = world.flags.altarReady;
+    const key = `altar${world.loot.node}`;
+    if (!looping.has(key) && live) {
+      const effect = asset("*", "altar");
+      const palette = shrine.type === "skill" ? ["#2a1a06", "#7a4e12", "#d49a3a", "#ffd27a", "#fff4d0"] : shrine.type === "bossSoul" ? ["#2a0e06", "#7a3010", "#e07a2a", "#ffc070", "#fff0d0"] : effect?.palette; // 首領之魂：琥珀魂火
+      looping.set(key, fx.spawn(effect?.effect ?? "pickups/loot-beam", a.x * PX, a.y * PX - 6, { light: 0.45, ...(palette ? { palette } : {}) }, { until: () => !world.flags.altarReady || world.loot.node !== Number(key.slice(5)) }));
+    }
+    const core = sprite(`shrineCore|${shrine.type}`, () => paintShrineCore(shrine.type));
+    const bob = live ? Math.sin(juice.time * 2.4) * 1.5 : 0;
+    ctx.globalAlpha = live ? 1 : 0.35;
+    blit(ctx, core, x, y - 12 + bob);
+    ctx.globalAlpha = 1;
+    if (live) {
+      const pulse = 0.6 + 0.4 * Math.sin(juice.time * 3);
+      em.fillStyle = shrine.type === "skill" ? `rgba(255,205,110,${0.8 * pulse})` : shrine.type === "bossSoul" ? `rgba(255,150,70,${0.9 * pulse})` : `rgba(120,235,255,${0.8 * pulse})`;
+      em.beginPath(); em.ellipse(x, y - 17 + bob, 5, 6, 0, 0, Math.PI * 2); em.fill();
+    }
+  }
+
+  /** 地上物品：漂浮、稀有度光柱、靠近時外框加亮。 */
+  function drawGroundItem(ctx, em, item, c, world) {
+    const def = world.content.get(item.id);
+    const s = sprite(`item|${item.kind}|${def.icon?.hue}|${def.rarity ?? "common"}`, () => paintGroundItem(item.kind, def.icon?.hue, def.rarity ?? "common"));
+    const x = item.x * PX - c.x, y = item.y * PX - c.y;
+    const phase = (item.uid % 7) * 0.9;
+    const bob = Math.sin(juice.time * 2.2 + phase) * 1.5;
+    shadow(ctx, x, y + 1, 5, 2, 0.3);
+    blit(ctx, s, x, y - 4 + bob);
+    const rim = RARITY_COLOR[def.rarity ?? "common"] ?? "#ffffff";
+    const near = Math.hypot(world.hero.x - item.x, world.hero.y - item.y) < 1.6;
+    // 光柱：稀有以上更高更亮
+    const tall = { common: 10, rare: 16, epic: 22, legendary: 28 }[def.rarity ?? "common"] ?? 10;
+    const g = em.createLinearGradient(0, y - tall - 6, 0, y);
+    g.addColorStop(0, "rgba(255,255,255,0)");
+    g.addColorStop(1, hexA(rim, near ? 0.6 : 0.35));
+    em.fillStyle = g;
+    em.fillRect(Math.round(x - 1), Math.round(y - tall - 6), 3, tall + 6);
+    em.fillStyle = hexA(def.icon?.hue ?? rim, (near ? 0.75 : 0.45) + 0.15 * Math.sin(juice.time * 4 + phase));
+    em.beginPath(); em.ellipse(x, y - 11 + bob, 5, 5, 0, 0, Math.PI * 2); em.fill();
+  }
+
+  /** 回復球：漂浮的紅色光球（規格 Pickup_RegenOrb）。 */
+  function drawPickup(ctx, em, p, c) {
+    const x = p.x * PX - c.x, y = p.y * PX - c.y;
+    if (p.kind === "stardust") { // 星塵遍地：粉紅星屑結晶，緩慢旋轉閃爍
+      const tw = 0.6 + 0.4 * Math.sin(juice.time * 4 + p.id * 1.7), bob = Math.sin(juice.time * 2 + p.id) * 1.2;
+      shadow(ctx, x, y + 1, 3, 1.2, 0.25);
+      ctx.fillStyle = "#6a1f3a"; ctx.beginPath(); ctx.moveTo(x, y - 10 + bob); ctx.lineTo(x + 3, y - 6 + bob); ctx.lineTo(x, y - 2 + bob); ctx.lineTo(x - 3, y - 6 + bob); ctx.closePath(); ctx.fill();
+      em.fillStyle = `rgba(255,120,170,${0.55 * tw})`; em.beginPath(); em.arc(x, y - 6 + bob, 4.5, 0, Math.PI * 2); em.fill();
+      em.fillStyle = `rgba(255,230,240,${tw})`; em.fillRect(Math.round(x), Math.round(y - 8 + bob), 1, 3); em.fillRect(Math.round(x) - 1, Math.round(y - 7 + bob), 3, 1);
+      return;
+    }
+    const bob = Math.sin(juice.time * 3 + p.id) * 1.5;
+    shadow(ctx, x, y + 1, 3, 1.5, 0.3);
+    em.fillStyle = `rgba(255,90,90,${0.35 + 0.15 * Math.sin(juice.time * 5 + p.id)})`;
+    em.beginPath(); em.arc(x, y - 7 + bob, 6, 0, Math.PI * 2); em.fill();
+    ctx.fillStyle = "#7a1414"; ctx.beginPath(); ctx.arc(x, y - 7 + bob, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ff6a6a"; ctx.beginPath(); ctx.arc(x - 0.5, y - 7.5 + bob, 2.5, 0, Math.PI * 2); ctx.fill();
+    em.fillStyle = "#ffe0e0"; em.fillRect(Math.round(x) - 2, Math.round(y - 9 + bob), 1, 1);
+  }
+
+  /** 商人貨架上的商品：石台＋漂浮的物品＋價格。 */
+  function drawShopGoods(ctx, em, goods, c, world) {
+    const x = goods.x * PX - c.x, y = goods.y * PX - c.y;
+    ctx.fillStyle = "#3c444b"; ctx.fillRect(Math.round(x) - 6, Math.round(y) - 2, 12, 5);
+    ctx.fillStyle = "#5d666c"; ctx.fillRect(Math.round(x) - 6, Math.round(y) - 3, 12, 1);
+    drawGroundItem(ctx, em, { ...goods, y: goods.y - 0.3 }, c, world);
+    const afford = (world.loot.gold ?? 0) >= goods.price;
+    em.fillStyle = afford ? "rgba(255,220,120,0.95)" : "rgba(200,120,100,0.85)";
+    const label = String(goods.price);
+    em.font = "6px monospace"; em.textAlign = "center";
+    em.fillText(label, Math.round(x), Math.round(y) + 10);
+  }
+
+  /** 金礦石（遍地黃金）：受擊時搖晃，剩餘次數越少裂得越多。 */
+  function drawGoldStone(ctx, em, e, c) {
+    if (e.kind === "phantom") { // 遙憶的幻影：半透明、偏紅的敵人身影
+      ctx.save(); ctx.globalAlpha = 0.42 + 0.12 * Math.sin(juice.time * 3 + e.id); drawEnemy(ctx, em, { ...e, kind: undefined }, c, { tick: 0, enemyClock: Infinity }); ctx.restore();
+      em.fillStyle = "rgba(160,40,40,0.18)"; em.beginPath(); em.arc(e.x * PX - c.x, e.y * PX - c.y - 8, 10, 0, Math.PI * 2); em.fill();
+      return;
+    }
+    if (e.kind === "dreamStone") return drawModLook(ctx, em, { ...e, look: "dreamStone" }, c);
+    const x = e.x * PX - c.x, y = e.y * PX - c.y;
+    const r = recoilOf(e);
+    shadow(ctx, x, y + 1, 8, 3);
+    ctx.fillStyle = "#4a3c22"; ctx.beginPath(); ctx.moveTo(x - 8 + r.ox, y); ctx.lineTo(x - 5 + r.ox, y - 9); ctx.lineTo(x + 3 + r.ox, y - 11); ctx.lineTo(x + 8 + r.ox, y - 4); ctx.lineTo(x + 7 + r.ox, y); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#e8b84a";
+    for (const [dx, dy] of [[-3, -6], [2, -8], [4, -3], [-1, -3]]) ctx.fillRect(Math.round(x + dx + r.ox), Math.round(y + dy), 2, 2);
+    em.fillStyle = `rgba(255,215,110,${0.5 + 0.3 * Math.sin(juice.time * 4 + e.id)})`;
+    em.fillRect(Math.round(x + 2 + r.ox), Math.round(y - 8), 1, 1);
+    for (let i = 0; i < e.maxHp - e.hp; i++) { ctx.fillStyle = "#1a140c"; ctx.fillRect(Math.round(x - 4 + i * 3 + r.ox), Math.round(y - 7 + (i % 2) * 2), 1, 4); }
+  }
+
+  /** 房間修飾器的不動實體（模擬裡的敵方／道具實體）：夢魘之石、伏擊召喚陣、夢塵石。 */
+  function drawModLook(ctx, em, e, c) {
+    const x = e.x * PX - c.x, y = e.y * PX - c.y, r = recoilOf(e), t = juice.time, ox = r.ox;
+    const cracks = e.maxHp > 0 ? 1 - e.hp / e.maxHp : 0;
+    if (e.look === "nightmareStone") { // 暗紅裂石，裂縫隨受擊變多
+      shadow(ctx, x, y + 2, 12, 4);
+      ctx.fillStyle = "#3a1a1c"; ctx.beginPath(); ctx.moveTo(x - 11 + ox, y); ctx.lineTo(x - 7 + ox, y - 16); ctx.lineTo(x + 2 + ox, y - 21); ctx.lineTo(x + 10 + ox, y - 11); ctx.lineTo(x + 9 + ox, y); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#6a2a28"; ctx.beginPath(); ctx.moveTo(x - 7 + ox, y - 16); ctx.lineTo(x + 2 + ox, y - 21); ctx.lineTo(x + 1 + ox, y - 14); ctx.closePath(); ctx.fill(); // 受光面
+      ctx.fillStyle = "#8a3a34"; ctx.fillRect(Math.round(x - 5 + ox), Math.round(y - 15), 7, 2);
+      em.fillStyle = `rgba(255,90,70,${0.6 + 0.3 * Math.sin(t * 3)})`; em.fillRect(Math.round(x - 1 + ox), Math.round(y - 12), 2, 2); // 核心
+      const k = 0.5 + 0.4 * Math.sin(t * 2.2);
+      em.fillStyle = `rgba(230,60,50,${0.35 + 0.4 * cracks * k})`;
+      for (let i = 0; i < Math.ceil(cracks * 8); i++) em.fillRect(Math.round(x - 7 + ((i * 5) % 14) + ox), Math.round(y - 4 - ((i * 7) % 14)), 1, 4);
+      em.fillStyle = `rgba(200,40,40,${0.08 * k})`; em.beginPath(); em.arc(x + ox, y - 10, 12, 0, Math.PI * 2); em.fill();
+      return;
+    }
+    if (e.look === "ambushSpawner") { // 旋轉的靛紫召喚陣＋中央尖碑
+      shadow(ctx, x, y + 2, 14, 5);
+      const a = t * 0.45;
+      ctx.strokeStyle = "#3a3d6a"; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, 15, 6, 0, 0, Math.PI * 2); ctx.stroke();
+      em.fillStyle = "rgba(140,150,230,0.55)";
+      for (let i = 0; i < 6; i++) { const q = a + (i / 6) * Math.PI * 2; em.fillRect(Math.round(x + Math.cos(q) * 13), Math.round(y + Math.sin(q) * 5), 2, 2); }
+      ctx.fillStyle = "#23254a"; ctx.beginPath(); ctx.moveTo(x - 5 + ox, y); ctx.lineTo(x + ox, y - 24); ctx.lineTo(x + 5 + ox, y); ctx.closePath(); ctx.fill();
+      em.fillStyle = `rgba(170,180,255,${0.6 + 0.3 * Math.sin(t * 5)})`; em.fillRect(Math.round(x - 1 + ox), Math.round(y - 18), 2, 6);
+      // 生命條（規格 IForceHeroicHealthbar）
+      ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(Math.round(x) - 14, Math.round(y) - 30, 28, 3);
+      ctx.fillStyle = "#9aa2ff"; ctx.fillRect(Math.round(x) - 14, Math.round(y) - 30, Math.round(28 * (1 - cracks)), 3);
+      return;
+    }
+    // 夢塵石：青藍結晶簇
+    shadow(ctx, x, y + 1, 7, 3);
+    ctx.fillStyle = "#1c3a55";
+    for (const [dx, h, w] of [[-4, 9, 4], [0, 13, 5], [4, 8, 4]]) { ctx.beginPath(); ctx.moveTo(x + dx - w / 2 + ox, y); ctx.lineTo(x + dx + ox, y - h); ctx.lineTo(x + dx + w / 2 + ox, y); ctx.closePath(); ctx.fill(); }
+    em.fillStyle = `rgba(90,210,255,${0.45 + 0.3 * Math.sin(t * 3 + e.id)})`; em.fillRect(Math.round(x + ox), Math.round(y - 11), 1, 6);
+    for (let i = 0; i < e.maxHp - e.hp; i++) { ctx.fillStyle = "#0a1420"; ctx.fillRect(Math.round(x - 3 + i * 3 + ox), Math.round(y - 6), 1, 3); }
+  }
+
+  /** 選項珠（混沌祭壇、腐化混沌、憎恨強度、墜星的被動）的顏色。 */
+  const CHOICE_COLOR = { chaos: [120, 170, 255], corrupted: [220, 70, 90], hatred: [230, 60, 80], identity: [255, 220, 140] };
+  /** 這批修飾器的祭壇外觀；回傳 true 表示畫好了。 */
+  function drawMoreRoomProp(ctx, em, p, x, y) {
+    const t = juice.time, lit = !p.used, k = 0.6 + 0.4 * Math.sin(t * 2.6 + p.x);
+    const dim = p.lockedNow ? 0.35 : 1; // 清房前鎖住：暗一點（session syncLoot 標記）
+    const glow = (rgb, a, r, gy = 14) => { em.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a * dim})`; em.beginPath(); em.arc(x, y - gy, r, 0, Math.PI * 2); em.fill(); };
+    switch (p.kind) {
+      case "choice": {
+        const col = CHOICE_COLOR[p.source] ?? [200, 200, 255], bob = Math.sin(t * 2.4 + p.x) * 2;
+        ctx.fillStyle = "#2a2838"; ctx.fillRect(Math.round(x) - 5, Math.round(y) - 3, 10, 3);
+        glow(col, 0.35, 8, 12 - bob);
+        em.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; em.beginPath(); em.arc(x, y - 12 + bob, 3.5, 0, Math.PI * 2); em.fill();
+        em.fillStyle = "rgba(255,255,255,0.9)"; em.fillRect(Math.round(x) - 1, Math.round(y - 14 + bob), 1, 1);
+        return true;
+      }
+      case "pot": // 金色大壺
+        ctx.fillStyle = "#5a3a18"; ctx.beginPath(); ctx.ellipse(x, y - 6, 8, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#8a6024"; ctx.fillRect(Math.round(x) - 5, Math.round(y) - 14, 10, 3);
+        if (lit) glow([255, 200, 90], 0.5 * k, 5, 15);
+        return true;
+      case "disintegration": // 碎裂的紅石台
+        ctx.fillStyle = "#3a2420"; ctx.fillRect(Math.round(x) - 7, Math.round(y) - 12, 14, 12);
+        ctx.fillStyle = "#6a3a30"; ctx.fillRect(Math.round(x) - 8, Math.round(y) - 13, 16, 2);
+        if (lit) { em.fillStyle = `rgba(255,110,80,${0.7 * k})`; for (let i = 0; i < 4; i++) em.fillRect(Math.round(x - 5 + i * 3), Math.round(y - 10 + ((i * 3) % 5)), 1, 4); }
+        return true;
+      case "stash": // 上鎖的寶箱
+        ctx.fillStyle = "#4a3418"; ctx.fillRect(Math.round(x) - 8, Math.round(y) - 9, 16, 9);
+        ctx.fillStyle = "#6a4a20"; ctx.fillRect(Math.round(x) - 8, Math.round(y) - 12, 16, 4);
+        ctx.fillStyle = "#d8b060"; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 9, 2, 3);
+        if (lit) glow([255, 220, 120], 0.35 * k, 6, 8);
+        return true;
+      case "destiny": { // 藍色石碑，上方漂著展示中的精華
+        ctx.fillStyle = "#1e2a44"; ctx.fillRect(Math.round(x) - 5, Math.round(y) - 18, 10, 18);
+        ctx.fillStyle = "#33507e"; ctx.fillRect(Math.round(x) - 6, Math.round(y) - 20, 12, 3);
+        if (p.offer) { glow([90, 160, 255], 0.5 * k, 5, 26); em.fillStyle = "#cfe2ff"; em.fillRect(Math.round(x) - 1, Math.round(y) - 28, 2, 3); }
+        return true;
+      }
+      case "maw": // 紫色巨口
+        ctx.fillStyle = "#26143a"; ctx.beginPath(); ctx.ellipse(x, y - 7, 11, 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#0a0410"; ctx.beginPath(); ctx.ellipse(x, y - 7, 7, 3 + 2 * Math.abs(Math.sin(t * 1.5)), 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#e8e0f0"; for (let i = -2; i <= 2; i++) ctx.fillRect(Math.round(x + i * 2.5), Math.round(y - 10), 1, 2);
+        glow([150, 90, 255], 0.3 * k, 12, 7);
+        return true;
+      case "ascension": // 金色台座＋上升的光點
+        ctx.fillStyle = "#4a3a1a"; ctx.fillRect(Math.round(x) - 7, Math.round(y) - 6, 14, 6);
+        ctx.fillStyle = "#8a6a28"; ctx.fillRect(Math.round(x) - 5, Math.round(y) - 10, 10, 4);
+        if (lit) { for (let i = 0; i < 3; i++) { const h = ((t * 12 + i * 7) % 20); em.fillStyle = `rgba(255,200,80,${0.8 * (1 - h / 20)})`; em.fillRect(Math.round(x - 3 + i * 3), Math.round(y - 12 - h), 1, 2); } }
+        return true;
+      case "hatred": case "hatredReward": { // 暗紅荊棘碑／獎賞光球
+        if (p.kind === "hatred") {
+          ctx.fillStyle = "#2a0e14"; ctx.beginPath(); ctx.moveTo(x - 7, y); ctx.lineTo(x - 2, y - 20); ctx.lineTo(x + 2, y - 20); ctx.lineTo(x + 7, y); ctx.closePath(); ctx.fill();
+          if (lit) glow([230, 50, 70], 0.45 * k, 5, 22);
+        } else {
+          ctx.fillStyle = "#3a2430"; ctx.fillRect(Math.round(x) - 5, Math.round(y) - 4, 10, 4);
+          if (lit) { const col = [[200, 200, 200], [120, 200, 255], [190, 120, 255], [255, 170, 60]][p.strength ?? 0]; glow(col, 0.55 * k, 6, 11); }
+        }
+        return true;
+      }
+      case "strayMemory": case "fallenStar": { // 淡藍迷憶石／金色墜星殘片
+        const col = p.kind === "strayMemory" ? [170, 190, 255] : [255, 220, 150];
+        ctx.fillStyle = p.kind === "strayMemory" ? "#28304a" : "#4a3a22";
+        ctx.beginPath(); ctx.moveTo(x - 6, y); ctx.lineTo(x - 3, y - 11); ctx.lineTo(x + 4, y - 13); ctx.lineTo(x + 6, y); ctx.closePath(); ctx.fill();
+        if (lit) glow(col, 0.5 * k, 5, 16);
+        return true;
+      }
+      default: return false;
+    }
+  }
+
+  /** 房間修飾器的祭壇：指引祭壇（綠光、用過就暗）、升級之井（石井＋青光水面）。 */
+  function drawRoomProp(ctx, em, p, c) {
+    const x = p.x * PX - c.x, y = p.y * PX - c.y;
+    shadow(ctx, x, y + 2, 10, 4);
+    if (drawMoreRoomProp(ctx, em, p, x, y)) return; // 批次 roommods_more 的祭壇
+    if (p.kind === "well") {
+      ctx.fillStyle = "#3c444b"; ctx.beginPath(); ctx.ellipse(x, y - 2, 10, 5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#5d666c"; ctx.beginPath(); ctx.ellipse(x, y - 4, 10, 5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#143a48"; ctx.beginPath(); ctx.ellipse(x, y - 4, 7, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+      em.fillStyle = `rgba(120,220,255,${0.55 + 0.25 * Math.sin(juice.time * 2.5)})`; em.beginPath(); em.ellipse(x, y - 4, 6, 2.6, 0, 0, Math.PI * 2); em.fill();
+      return;
+    }
+    if (p.kind === "cat") {
+      // 商人的貓（本作設計）：蜷著尾巴坐著，尾巴尖輕輕擺動；摸過後閉眼
+      const t = Math.sin(juice.time * 2.2 + p.x);
+      ctx.fillStyle = "#2a2430"; ctx.beginPath(); ctx.ellipse(x, y - 4, 5, 4, 0, 0, Math.PI * 2); ctx.fill(); // 身體
+      ctx.beginPath(); ctx.ellipse(x + 3, y - 9, 3.2, 3, 0, 0, Math.PI * 2); ctx.fill(); // 頭
+      ctx.fillRect(Math.round(x) + 1, Math.round(y) - 13, 1, 2); ctx.fillRect(Math.round(x) + 4, Math.round(y) - 13, 1, 2); // 耳
+      ctx.strokeStyle = "#2a2430"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 4, y - 2); ctx.quadraticCurveTo(x - 9, y - 4, x - 8 + t, y - 9); ctx.stroke(); // 尾巴
+      em.fillStyle = p.used ? "rgba(255,200,120,0.25)" : "rgba(255,220,120,0.95)";
+      em.fillRect(Math.round(x) + 2, Math.round(y) - 10, 1, p.used ? 1 : 1); em.fillRect(Math.round(x) + 4, Math.round(y) - 10, 1, 1); // 眼睛
+      return;
+    }
+    if (p.kind === "anitya" || p.kind === "smallSoul") {
+      // 靛痕庭的祠：祈願祠＝深墨石碑＋紫色燭光；小魂祠＝低矮石龕，裡面浮著淡白魂火
+      const lit = !p.used, k = 0.6 + 0.4 * Math.sin(juice.time * 2.6 + p.x);
+      if (p.kind === "anitya") {
+        ctx.fillStyle = "#23203a"; ctx.fillRect(Math.round(x) - 6, Math.round(y) - 22, 12, 22);
+        ctx.fillStyle = "#3a3560"; ctx.fillRect(Math.round(x) - 7, Math.round(y) - 24, 14, 3);
+        ctx.fillStyle = "#4a4478"; ctx.fillRect(Math.round(x) - 3, Math.round(y) - 18, 6, 10);
+        if (lit) { em.fillStyle = `rgba(190,150,255,${0.85 * k})`; em.beginPath(); em.arc(x, y - 28, 3, 0, Math.PI * 2); em.fill(); em.fillStyle = "rgba(190,150,255,0.18)"; em.fillRect(Math.round(x) - 1, Math.round(y) - 44, 2, 16); }
+      } else {
+        ctx.fillStyle = "#2a2838"; ctx.fillRect(Math.round(x) - 8, Math.round(y) - 12, 16, 12);
+        ctx.fillStyle = "#14121e"; ctx.fillRect(Math.round(x) - 5, Math.round(y) - 10, 10, 8);
+        if (lit) { em.fillStyle = `rgba(230,225,255,${0.9 * k})`; em.beginPath(); em.arc(x, y - 7 - 2 * Math.sin(juice.time * 3), 2.5, 0, Math.PI * 2); em.fill(); }
+      }
+      return;
+    }
+    const lit = !p.used;
+    ctx.fillStyle = "#4b5a48"; ctx.fillRect(Math.round(x) - 5, Math.round(y) - 14, 10, 14);
+    ctx.fillStyle = "#6f8e5f"; ctx.fillRect(Math.round(x) - 6, Math.round(y) - 15, 12, 2);
+    if (lit) {
+      const k = 0.6 + 0.4 * Math.sin(juice.time * 3);
+      const g = p.blessed ? "255,225,140" : "150,255,170"; // 祝福指引：金色
+      em.fillStyle = `rgba(${g},${0.85 * k})`; em.beginPath(); em.arc(x, y - 19, 3.5, 0, Math.PI * 2); em.fill();
+      em.fillStyle = `rgba(${g},0.25)`; em.fillRect(Math.round(x) - 1, Math.round(y) - 34, 2, 16);
+    }
+  }
+
+  /** 燃燒的樹（林火）：樹根周圍的火苗。 */
+  function drawTreeFire(ctx, em, t, c) {
+    const x = t.x * PX - c.x, y = t.y * PX - c.y;
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + juice.time * 0.6;
+      const fx = x + Math.cos(a) * t.r * PX * 0.9, fy = y + Math.sin(a) * t.r * PX * 0.45;
+      const h = 4 + 3 * Math.abs(Math.sin(juice.time * 7 + i * 1.7));
+      em.fillStyle = `rgba(255,${120 + (i % 3) * 30},40,0.85)`; em.fillRect(Math.round(fx), Math.round(fy - h), 2, h);
+      em.fillStyle = "rgba(255,230,150,0.9)"; em.fillRect(Math.round(fx), Math.round(fy - 2), 1, 2);
+    }
+  }
+
+  /** 商人（站在 altar 位置）：披斗篷的身影＋提燈。 */
+  function drawMerchant(ctx, em, at, c) {
+    const x = at.x * PX - c.x, y = at.y * PX - c.y;
+    shadow(ctx, x, y + 1, 7, 3);
+    ctx.fillStyle = "#2a2130"; ctx.beginPath(); ctx.moveTo(x - 7, y); ctx.lineTo(x + 7, y); ctx.lineTo(x + 4, y - 18); ctx.lineTo(x - 4, y - 18); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#5a4a6a"; ctx.fillRect(Math.round(x) - 4, Math.round(y) - 22, 8, 6);
+    ctx.fillStyle = "#e6c2a0"; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 19, 4, 3);
+    const flick = 0.8 + 0.2 * Math.sin(juice.time * 9);
+    em.fillStyle = `rgba(255,190,90,${0.9 * flick})`; em.beginPath(); em.arc(x + 8, y - 10, 2.5, 0, Math.PI * 2); em.fill();
+    ctx.fillStyle = "#6a5030"; ctx.fillRect(Math.round(x) + 7, Math.round(y) - 14, 1, 4);
+  }
+
+  /** 手上拿著的物品：浮在英雄頭上。 */
+  function drawHeldItem(ctx, em, world, c) {
+    const held = world.loot.held, h = world.hero;
+    if (!held || !h.alive) return;
+    const def = world.content.get(held.id);
+    const s = sprite(`item|${held.kind}|${def.icon?.hue}|${def.rarity ?? "common"}`, () => paintGroundItem(held.kind, def.icon?.hue, def.rarity ?? "common"));
+    const x = h.x * PX - c.x, y = h.y * PX - c.y - 30 + Math.sin(juice.time * 3) * 1;
+    blit(ctx, s, x, y);
+    em.fillStyle = hexA(def.icon?.hue ?? "#ffffff", 0.5);
+    em.beginPath(); em.ellipse(x, y - 8, 5, 5, 0, 0, Math.PI * 2); em.fill();
+  }
+
+  function drawDoors(ctx, em, world, c) {
+    const room = world.room;
+    if (room.grid) return drawSpecRoomMarks(ctx, world, c); // 原版房間：房門與傳送門的特效在 room_fx.js（pixelfx），這裡只畫石座
+    const gx = (room.w / 2 - 2) * PX - c.x;
+    // 封門：入口處的發光荊棘
+    if (world.flags.sealed) {
+      const y = room.h * PX - c.y;
+      for (let i = 0; i < 16; i++) {
+        const px = gx + i * 4 + Math.sin(juice.time * 3 + i) * 1;
+        ctx.fillStyle = "#3a1a14"; ctx.fillRect(Math.round(px), Math.round(y - 10 + (i % 3) * 2), 2, 12);
+        em.fillStyle = `rgba(255,${100 + (i % 3) * 30},70,${0.6 + 0.3 * Math.sin(juice.time * 5 + i)})`;
+        em.fillRect(Math.round(px), Math.round(y - 10 + (i % 3) * 2), 1, 3);
+      }
+    }
+    // 出口：開啟時的光門
+    const y0 = -c.y;
+    if (world.flags.exitOpen) {
+      for (let i = 0; i < 18; i++) {
+        const k = (juice.time * 0.8 + i / 18) % 1;
+        em.fillStyle = `rgba(150,255,230,${0.7 * (1 - k)})`;
+        em.fillRect(Math.round(gx + 4 + ((i * 37) % 56)), Math.round(y0 - k * 30), 1, 3);
+      }
+      em.fillStyle = "rgba(110,240,220,0.35)";
+      em.fillRect(Math.round(gx), Math.round(y0 - 6), 64, 8);
+    } else {
+      ctx.fillStyle = "rgba(10,14,16,0.85)";
+      ctx.fillRect(Math.round(gx), Math.round(y0 - 8), 64, 10);
+      if (world.encounter.state === "cleared") { // 出口充能中
+        em.fillStyle = `rgba(120,240,220,${0.3 + 0.3 * Math.sin(juice.time * 10)})`;
+        em.fillRect(Math.round(gx), Math.round(y0 - 2), 64, 2);
+      }
+    }
+  }
+
+  /** 原版房間的出口石環與傳送祭壇石台（場景美術，不是特效）。 */
+  function drawSpecRoomMarks(ctx, world, c) {
+    const ring = (x, y, r, n, color, shade) => {
+      const cx = x * PX - c.x, cy = y * PX - c.y;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const sx = Math.round(cx + Math.cos(a) * r * PX), sy = Math.round(cy + Math.sin(a) * r * PX * 0.75);
+        ctx.fillStyle = shade; ctx.fillRect(sx - 2, sy - 1, 5, 4);
+        ctx.fillStyle = color; ctx.fillRect(sx - 2, sy - 2, 4, 3);
+      }
+    };
+    const ex = world.room.exitAt;
+    ring(ex.x, ex.y, 1.3, 10, world.flags.exitOpen ? "#8fa6a0" : "#5e5a52", "#22201c");
+    for (const l of world.room.links) ring(l.from.x, l.from.y, 0.8, 8, "#7d7890", "#1e1c26");
+  }
+
+  function drawCanopies(ctx, world, c) {
+    const h = world.hero;
+    for (const cp of rc.ground.canopies) {
+      const theme = world.room.theme;
+      const zt = ZONE_THEMES[theme];
+      const leaf = theme === "ink" ? INK_LEAF : zt?.canopy; // 靛痕庭：墨色樹冠；區域包主題可給自己的樹冠色，或用 paintCanopy 整個換掉（例：鐘乳石、雪松）
+      const s = sprite(`canopy${Math.round(cp.size)}${cp.variant}${leaf || zt?.paintCanopy ? theme : ""}`, () => (zt?.paintCanopy ? zt.paintCanopy(cp.size, cp.variant) : paintCanopy(cp.size, cp.variant, leaf)));
+      const x = cp.x * PX - c.x, y = cp.y * PX - c.y;
+      if (x < -s.ax - 10 || y < -s.ay - 10 || x > rc.W + s.ax || y > rc.H + s.ay) continue;
+      // 英雄或敵人在樹冠下：淡出（保留輪廓）
+      const isUnder = (e) => Math.abs(e.x * PX - c.x - x) < s.ax * 0.95 && e.y * PX - c.y < y + s.ay * 0.75 && e.y * PX - c.y > y - s.ay * 1.1;
+      const heroUnder = isUnder(h);
+      const enemyUnder = !heroUnder && world.entities.some((e) => e.alive && e.type === "enemy" && isUnder(e));
+      cp.alpha = cp.alpha ?? 1;
+      cp.alpha += ((heroUnder ? 0.22 : enemyUnder ? 0.45 : 1) - cp.alpha) * 0.18;
+      const sway = Math.sin(juice.time * 0.7 + cp.variant) * 0.8;
+      blit(ctx, s, x + sway, y, cp.alpha);
+    }
+  }
+
+  /** 讓溶解邊緣噴出餘燼（renderer 沒接：死亡特效改由 pixelfx 播，見 event_fx.death）。 */
+  function setEmberSink(fn) { vfxEmber = fn; }
+
+  /** "#rrggbb" → [r, g, b]。 */
+  function hexToRgb(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+
+  /** "#rrggbb" ＋透明度 → rgba()。 */
+  function hexA(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
+  }
+
+  return { spriteOf, drawCorpse, setEmberSink, blit, shadow, drawTufts, drawProp, drawHero, drawEnemy, drawProjectile, drawAltar, drawGroundItem, drawHeldItem, drawPickup, drawShopGoods, drawMerchant, drawGoldStone, drawRoomProp, drawTreeFire, drawDoors, drawCanopies, drawSpriteFlipped };
+}

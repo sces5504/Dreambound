@@ -1,0 +1,12 @@
+{
+  "name": "dreambound",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dreambound — 單人俯視角動作 Roguelite（瀏覽器）",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node tests/run_all.mjs",
+    "goldens": "node tests/run_all.mjs --update-goldens"
+  }
+}

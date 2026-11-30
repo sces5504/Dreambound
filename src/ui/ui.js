@@ -1,0 +1,64 @@
+// DOM 介面的總管：決定現在顯示哪個畫面（標題、選角、地圖、結算、暫停），並每幀更新 HUD 與編輯配裝面板。
+// 各畫面在 screen_*.js；HUD 在 hud.js；編輯面板在 edit_panel.js；技能／精華的圖示與說明卡在 item_view.js。
+// 只讀 session 的狀態，按鈕呼叫 actions（由 main.js 提供）。文字一律從 locale 取。
+
+import { titleScreen } from "./screen_title.js";
+import { selectScreen } from "./screen_select.js";
+import { mapScreen } from "./screen_map.js";
+import { resultsScreen } from "./screen_results.js";
+import { pauseScreen } from "./screen_pause.js";
+import { codexScreen, previewBar } from "./screen_codex.js";
+import { createHud } from "./hud.js";
+import { createEditPanel } from "./edit_panel.js";
+import { setStatSource } from "./item_view.js";
+
+export function createUi({ content, audio, actions }) {
+  const root = document.getElementById("ui");
+  const ctx = { content, audio, actions };
+  const hud = createHud(ctx);
+  const editPanel = createEditPanel(ctx);
+  const rollSeed = () => Math.floor(Math.random() * 99999); // 顯示層亂數（不影響模擬）
+  const selectState = { seed: rollSeed() };
+  const codexState = {};
+  let screenKey = "";
+  const scroll = {}; // 捲動區（data-keep-scroll 名稱）→ 上次的位置；離開圖鑑去看技能預覽再回來也保留
+
+  /** 換畫面（同一個 key 不重建 DOM）。重建時保留各捲動區的位置（data-keep-scroll；例：圖鑑換選取不會跳回最上面）。 */
+  function show(key, make) {
+    if (screenKey === key) return;
+    for (const el of root.querySelectorAll("[data-keep-scroll]")) scroll[el.dataset.keepScroll] = el.scrollTop;
+    screenKey = key;
+    root.innerHTML = "";
+    const node = make?.();
+    if (node) root.appendChild(node);
+    for (const el of root.querySelectorAll("[data-keep-scroll]")) if (scroll[el.dataset.keepScroll] !== undefined) el.scrollTop = scroll[el.dataset.keepScroll];
+  }
+
+  return {
+    title: (hasSave) => show(`title${hasSave}`, () => titleScreen(ctx, hasSave)),
+    codex: () => show(`codex${codexState.tab}${codexState.sel}`, () => codexScreen({ ...ctx, actions: { ...actions, refresh: () => {} } }, codexState)),
+    select: () => {
+      if (!screenKey.startsWith("select")) selectState.seed = rollSeed(); // 每次進選角都重新骰種子（同一次開網頁連玩好幾局不會一直是同一張地圖、同樣的掉落）
+      show(`select${selectState.heroId ?? ""}`, () => selectScreen(ctx, selectState));
+    },
+    map: (run) => show(`map${run.zoneId}${run.currentNode}${run.phase}${run.devFreeTravel ? 1 : 0}`, () => mapScreen(ctx, run)),
+    results: (run) => show("results", () => resultsScreen(ctx, run)),
+    pause: (canRestart) => show(`pause${canRestart}`, () => pauseScreen(ctx, canRestart)),
+    clearScreen: () => show("none", null),
+    /** 狀態被外部改了（測試控制台），下一幀重建目前畫面。 */
+    invalidate: () => { screenKey = ""; },
+    /** 技能特效預覽時的頂部條（名稱＋返回圖鑑）。 */
+    preview: (def) => show(`preview${def.id}`, () => previewBar(ctx, def)),
+    /** 本 tick 的模擬事件給 HUD（精華觸發、持續性記憶觸發時圖示閃一下）。 */
+    hudEvents: (events, world) => hud.handleEvents(events, world),
+    updateHud(session, visible) {
+      setStatSource(session.world?.hero ? { ...session.world.hero.stats, maxHp: session.world.hero.maxHp, baseMaxHp: session.world.hero.baseMaxHp } : null);
+      hud.update(session, visible);
+      if (session.requestEdit) { session.requestEdit = false; if (visible && !editPanel.isOpen) editPanel.toggle(true); } // 首領之魂：打開編輯面板選升級
+      editPanel.update(session, visible);
+    },
+    toggleEdit: (v) => editPanel.toggle(v),
+    get editing() { return editPanel.isOpen; },
+    get screenKey() { return screenKey; },
+  };
+}

@@ -1,0 +1,147 @@
+// 玩法提示層（顯示層）：地面預警（形狀＝實際判定形狀）與傷害數字。
+// 戰鬥特效（刀光、衝擊、粒子、光束、焦痕…）一律是 pixelfx 配方（src/content/fx_recipes.js → src/render/fx_player.js），
+// 這裡刻意不提供畫特效的函式（docs/FX_PIPELINE.md）。呼叫者：renderer.js、event_fx.js。
+
+import { PX } from "./ground.js";
+
+// 3×5 像素數字字型（傷害數字用）
+const DIGITS = {
+  0: "111101101101111", 1: "010110010010111", 2: "111001111100111", 3: "111001111001111", 4: "101101111001001",
+  5: "111100111001111", 6: "111100111101111", 7: "111001001010010", 8: "111101111101111", 9: "111101111001111",
+  "!": "010010010000010", "+": "000010111010000",
+};
+
+export const TELEGRAPH_COLORS = {
+  danger: { fill: [255, 70, 50], edge: [255, 120, 90] },
+  heavy: { fill: [255, 130, 40], edge: [255, 180, 90] },
+  boss: { fill: [255, 60, 40], edge: [255, 200, 120] },
+  aim: { fill: [255, 90, 70], edge: [255, 150, 120] },
+  hero: { fill: [120, 230, 255], edge: [200, 250, 255] },
+  ink: { fill: [150, 80, 255], edge: [200, 160, 255] }, // 靛痕庭：暗屬性招式
+  holy: { fill: [255, 220, 120], edge: [255, 245, 200] }, // 光屬性招式
+  safe: { fill: [90, 255, 160], edge: [180, 255, 210] }, // 安全圈（站進去才不會被打）
+  mirage: { fill: [255, 100, 190], edge: [255, 170, 220] }, // 幻膚的特殊攻擊（src/sim/mirage_skin.js）
+};
+
+export function createVfx() {
+  const numbers = [];
+  const telegraphs = new Map();
+
+  const api = {
+    telegraphs,
+
+    addTelegraph(ev) {
+      telegraphs.set(ev.areaId, { ...ev, shape: { ...ev.shape }, born: performance.now() });
+    },
+    removeTelegraph(id) { telegraphs.delete(id); },
+    /** 追蹤踩踏的預警會移動：每幀從模擬實體同步形狀。 */
+    syncTelegraph(id, shape) { const t = telegraphs.get(id); if (t) t.shape = { ...shape }; },
+
+    number(x, y, amount, opts = {}) {
+      numbers.push({ x, y, text: String(amount) + (opts.crit ? "!" : ""), t: 0, life: opts.crit ? 0.95 : 0.7, crit: !!opts.crit, color: opts.color ?? (opts.crit ? "#ffd75a" : "#ffffff"), vx: (Math.random() - 0.5) * 1.5, scale: opts.crit ? 2 : 1 });
+    },
+
+    update(dt) {
+      for (let i = numbers.length - 1; i >= 0; i--) { numbers[i].t += dt; if (numbers[i].t >= numbers[i].life) numbers.splice(i, 1); }
+      for (const n of numbers) n.x += n.vx * dt;
+    },
+
+    /** 地面層：預警（在角色下面）。progressOf(tele) 回傳 0..1。 */
+    drawGround(ctx, em, cam, progressOf) {
+      for (const tele of telegraphs.values()) drawTelegraph(ctx, em, cam, tele, Math.max(0, Math.min(1, progressOf(tele))));
+    },
+
+    /** 不受光照影響的覆蓋層：傷害數字。 */
+    drawOverlay(octx, cam) {
+      for (const n of numbers) {
+        const k = n.t / n.life;
+        const rise = (1 - Math.pow(1 - Math.min(1, k * 2.2), 3)) * 14 + (n.crit ? 4 : 0);
+        const pop = n.crit && k < 0.12 ? 1.5 : 1;
+        const sx = Math.round(n.x * PX - cam.x), sy = Math.round(n.y * PX - cam.y - 22 - rise);
+        octx.globalAlpha = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
+        drawNumber(octx, n.text, sx, sy, Math.round(n.scale * pop), n.color);
+      }
+      octx.globalAlpha = 1;
+    },
+
+    clear() { numbers.length = 0; telegraphs.clear(); },
+  };
+  return api;
+}
+
+export function drawNumber(ctx, text, cx, cy, scale, color) {
+  const w = text.length * 4 * scale - scale;
+  let x = Math.round(cx - w / 2);
+  for (const ch of text) {
+    const g = DIGITS[ch];
+    if (g) {
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.fillStyle = pass === 0 ? "#120c10" : color;
+        for (let i = 0; i < 15; i++) {
+          if (g[i] !== "1") continue;
+          const gx = x + (i % 3) * scale, gy = cy + Math.floor(i / 3) * scale;
+          if (pass === 0) ctx.fillRect(gx - 1, gy - 1, scale + 2, scale + 2);
+          else ctx.fillRect(gx, gy, scale, scale);
+        }
+      }
+    }
+    x += 4 * scale;
+  }
+}
+
+function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
+
+/** 預警：外框＋隨時間填滿（填滿＝命中瞬間）。 */
+function drawTelegraph(ctx, em, cam, tele, p) {
+  const s = tele.shape;
+  const col = TELEGRAPH_COLORS[tele.style] ?? TELEGRAPH_COLORS.danger;
+  const pulse = 0.75 + 0.25 * Math.sin(performance.now() / 60);
+  const x = s.x * PX - cam.x, y = s.y * PX - cam.y;
+  const fillA = tele.style === "aim" ? 0.18 : 0.16 + p * 0.22;
+  const edgeA = (0.55 + p * 0.45) * pulse;
+  ctx.save();
+  em.save();
+  const paths = (c) => {
+    c.beginPath();
+    if (s.kind === "circle") c.ellipse(x, y, s.r * PX, s.r * PX * 0.8, 0, 0, Math.PI * 2);
+    else if (s.kind === "rect") {
+      c.translate(x, y); c.rotate(s.dir);
+      c.rect((s.offset - s.length / 2) * PX, (-s.width / 2) * PX, s.length * PX, s.width * PX);
+    } else if (s.kind === "arc") {
+      c.moveTo(x, y);
+      c.ellipse(x, y, s.r * PX, s.r * PX * 0.8, 0, s.dir - s.halfArc, s.dir + s.halfArc);
+      c.closePath();
+    }
+  };
+  // 底色
+  paths(ctx);
+  ctx.fillStyle = rgba(col.fill, fillA * 0.6);
+  ctx.fill();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // 逐漸填滿的內層
+  ctx.beginPath();
+  if (s.kind === "circle") ctx.ellipse(x, y, s.r * PX * p, s.r * PX * 0.8 * p, 0, 0, Math.PI * 2);
+  else if (s.kind === "rect") {
+    ctx.translate(x, y); ctx.rotate(s.dir);
+    ctx.rect((s.offset - s.length / 2) * PX, (-s.width / 2) * PX, s.length * PX * p, s.width * PX);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  } else if (s.kind === "arc") {
+    ctx.moveTo(x, y);
+    ctx.ellipse(x, y, s.r * PX * p, s.r * PX * 0.8 * p, 0, s.dir - s.halfArc, s.dir + s.halfArc);
+    ctx.closePath();
+  }
+  ctx.fillStyle = rgba(col.fill, tele.style === "aim" ? 0.1 : 0.32);
+  ctx.fill();
+  // 發光外框（進 emissive 會 bloom）
+  paths(em);
+  em.strokeStyle = rgba(col.edge, edgeA * (tele.style === "aim" ? 0.5 : 0.85));
+  em.lineWidth = tele.style === "boss" ? 2 : 1;
+  em.stroke();
+  // 即將命中時外框閃白
+  if (p > 0.82 && tele.style !== "aim") {
+    em.strokeStyle = rgba([255, 255, 255], (p - 0.82) * 4);
+    em.stroke();
+  }
+  ctx.restore();
+  em.restore();
+}

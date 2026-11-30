@@ -1,0 +1,299 @@
+// 房間模擬的核心：一個房間＝一個 world。固定 60Hz 步進，輸入命令 → 狀態更新 → 事件。
+// 顯示層只「讀」world 的實體與事件，不改它。存檔不存 world（遭遇中重開＝從進房節點重建）。
+// 呼叫者：src/run/session.js（瀏覽器與測試共用）。
+
+import { cutsceneCommand } from "./cutscene.js";
+import { createRng } from "./rng.js";
+import { circleRectPush, dist2 } from "./geometry.js";
+import { buildRoomLayout } from "./room_build.js";
+import { createHero, updateHero } from "./hero.js";
+import { updateEnemy } from "./enemies/index.js";
+import { updateProjectiles } from "./projectiles.js";
+import { updateAreas } from "./areas.js";
+import { updateStatuses } from "./statuses.js";
+import { updateEncounter, startEncounterIfReady } from "./encounter.js";
+import { updatePickups } from "./progression.js";
+import { initRoomMods, tickRoomMods } from "./room_mods.js";
+import { initMirage, tickMirage } from "./mirage_skin.js";
+import { cellIndex, openCell, nearestOpen } from "./room_grid.js";
+import { tickSectionRoom } from "./room_sections.js";
+
+export const TICK_RATE = 60;
+export const DT = 1 / TICK_RATE;
+/** 秒 → tick（四捨五入，最少 1）。 */
+export const ticks = (seconds) => Math.max(1, Math.round(seconds * TICK_RATE));
+
+/**
+ * 建立房間 world。
+ * @param {object} o
+ * @param {object} o.content 內容登錄表
+ * @param {string} o.roomId 房間 ID
+ * @param {number} o.roomSeed 房間種子（同種子＝同障礙與遭遇）
+ * @param {object} o.encounter 遭遇設定（src/run/encounters.js 產生）
+ * @param {object} o.heroSetup { heroId, equipment, hp }（見 hero.js createHero）
+ * @param {number} o.depth 地圖深度（難度）
+ * @param {object|null} o.mirage 幻膚設定（src/sim/mirage_skin.js mirageRoomConfig；null＝沒開）
+ */
+export function createWorld({ content, roomId, roomSeed, encounter, heroSetup, depth = 0, nodeType = "combat", mods = [], props = [], mirage = null }) {
+  const roomDef = content.get(roomId);
+  const world = {
+    content,
+    tick: 0,
+    seq: 0,
+    events: [],
+    eventLog: null, // 測試時設為 [] 以保存全部事件
+    rng: createRng(roomSeed),
+    roomId,
+    roomSeed,
+    nodeType,
+    depth,
+    room: null,
+    entities: [],
+    nextId: 1,
+    timers: [], // 延遲執行的效果（schedule）
+    loot: { shrine: null, items: [], held: null, node: null }, // 祭壇與地上物品（session 從 run 同步過來，只供顯示與機器人讀）
+    hero: null,
+    encounter: { ...encounter, waveIndex: -1, state: "idle", timer: 0, spawnQueue: [] },
+    hitstop: 0,
+    slowmo: 0,
+    enemyClock: 0, // 敵方時鐘：平時每 tick +1，見切慢動作時每 3 tick 才 +1
+    flags: { sealed: false, cleared: false, exitOpen: false, altarReady: false, heroDead: false, bossDefeated: false, miniBossDrops: [] },
+    stats: { damageDealt: 0, damageTaken: 0, kills: 0, perfectDodges: 0, maxCombo: 0 },
+  };
+  world.room = buildRoomLayout(world, roomDef);
+  initMirage(world, mirage); // 幻膚（要在修飾器之前：修飾器可能生成敵人）
+  initRoomMods(world, mods, props); // 房間修飾器（要在英雄之前：英雄會套用修飾器加成）
+  world.hero = createHero(world, heroSetup);
+  // 非戰鬥房（或重新整理後已清的戰鬥房）一進來就是「已清」：出口開
+  if (!["combat", "boss"].includes(nodeType) || encounter.kind === "none") {
+    world.flags.cleared = true;
+    world.flags.exitOpen = true;
+  }
+  emit(world, "room.enter", { roomId, nodeType, w: world.room.w, h: world.room.h });
+  return world;
+}
+
+/** 在 seconds 秒後執行 fn(world)（精華的延遲追擊等）。依 tick 排序、同 tick 依加入順序，可重播。 */
+export function schedule(world, seconds, fn) {
+  world.timers.push({ at: world.tick + ticks(seconds), seq: world.seq++, fn });
+}
+
+function runTimers(world) {
+  if (!world.timers.length) return;
+  const due = world.timers.filter((t) => t.at <= world.tick).sort((a, b) => a.at - b.at || a.seq - b.seq);
+  if (!due.length) return;
+  world.timers = world.timers.filter((t) => t.at > world.tick);
+  for (const t of due) t.fn(world);
+}
+
+/** 發出一個事件（顯示層會依 kind 播放特效／音效）。 */
+export function emit(world, kind, data = {}) {
+  // 事件名稱永遠是 kind；資料裡若也有 kind（例：精華觸發的種類、掉落物是技能或精華），改放在 subKind（不覆蓋事件名稱）
+  const event = { ...data, seq: ++world.seq, tick: world.tick, kind };
+  if (data.kind !== undefined) event.subKind = data.kind;
+  world.events.push(event);
+  if (world.eventLog) world.eventLog.push(event);
+  return event;
+}
+
+/** 取出並清空本 tick 以來的事件（顯示層每幀呼叫）。 */
+export function drainEvents(world) {
+  const out = world.events;
+  world.events = [];
+  return out;
+}
+
+export function addEntity(world, entity) {
+  entity.id = world.nextId++;
+  entity.alive = true;
+  entity.bornTick = world.tick;
+  world.entities.push(entity);
+  return entity;
+}
+
+export function findEntity(world, id) {
+  return world.entities.find((e) => e.id === id && e.alive) ?? null;
+}
+
+/** 依隊伍取存活目標。 */
+export function enemiesOf(world, team) {
+  return world.entities.filter((e) => e.alive && e.hittable && e.team !== team && !e.spawning);
+}
+
+export function nearestEnemyOf(world, team, x, y, maxRange = Infinity) {
+  let best = null, bestD = maxRange * maxRange;
+  for (const e of enemiesOf(world, team)) {
+    const d = dist2(x, y, e.x, e.y);
+    if (d < bestD) { best = e; bestD = d; }
+  }
+  return best;
+}
+
+/** 所有「實心」矩形：牆、封住的門、方形障礙。 */
+export function solidRects(world) {
+  const list = world.room.walls.concat(world.room.rectObstacles);
+  if (world.flags.sealed) list.push(...world.room.doorBlocks);
+  if (!world.flags.exitOpen && world.room.exitBlock) list.push(world.room.exitBlock);
+  return list;
+}
+
+/**
+ * 移動一個圓形實體並解決碰撞（牆、障礙、門）。回傳是否撞到東西。
+ * 位移拆成小步避免穿牆。
+ */
+export function moveEntity(world, e, dx, dy) {
+  const len = Math.hypot(dx, dy);
+  const grid = world.room.grid;
+  const steps = Math.max(1, Math.ceil(len / (e.r * 0.8)), grid ? Math.ceil(len / (grid.cell * 0.9)) : 0); // 原版房間：每小步不超過一格
+  let bumped = false;
+  const rects = solidRects(world);
+  if (grid && !openCell(grid, cellIndex(grid, e.x, e.y))) { // 原版房間：本來就在牆裡（道具擺位、瞬移）→ 先推到最近的可走格
+    const p = nearestOpen(grid, e.x, e.y);
+    if (p) { e.x = p.x; e.y = p.y; bumped = true; }
+  }
+  for (let i = 0; i < steps; i++) {
+    if (grid) {
+      // 原版房間：實體中心不能進不可走格（導航網格本身已扣掉角色半徑）。分 X、Y 兩軸各自擋，貼牆時會沿牆滑。
+      if (gridStep(grid, e, dx / steps, 0)) bumped = true;
+      if (gridStep(grid, e, 0, dy / steps)) bumped = true;
+    } else {
+      e.x += dx / steps;
+      e.y += dy / steps;
+    }
+    for (let pass = 0; pass < 2; pass++) {
+      for (const rect of rects) {
+        const push = circleRectPush(e.x, e.y, e.r, rect);
+        if (push) { e.x += push.x; e.y += push.y; bumped = true; }
+      }
+      for (const c of world.room.circleObstacles) {
+        const d2 = dist2(e.x, e.y, c.x, c.y), rr = e.r + c.r;
+        if (d2 < rr * rr) {
+          const d = Math.sqrt(d2) || 1e-6;
+          e.x = c.x + ((e.x - c.x) / d) * rr;
+          e.y = c.y + ((e.y - c.y) / d) * rr;
+          bumped = true;
+        }
+      }
+    }
+  }
+  return bumped;
+}
+
+/** 可走格上移動一小步（小於一格）：撞到不可走格就停在格邊上。回傳是否撞到。 */
+function gridStep(grid, e, sx, sy) {
+  const nx = e.x + sx, ny = e.y + sy;
+  if (openCell(grid, cellIndex(grid, nx, ny))) { e.x = nx; e.y = ny; return false; }
+  if (!openCell(grid, cellIndex(grid, e.x, e.y))) { e.x = nx; e.y = ny; return true; } // 本來就在牆裡（等 keepOnWalkable 拉回），先別卡住
+  const cell = grid.cell, eps = 1e-4;
+  if (sx > 0) e.x = Math.floor(nx / cell) * cell - eps;
+  else if (sx < 0) e.x = (Math.floor(nx / cell) + 1) * cell + eps;
+  if (sy > 0) e.y = Math.floor(ny / cell) * cell - eps;
+  else if (sy < 0) e.y = (Math.floor(ny / cell) + 1) * cell + eps;
+  if (!openCell(grid, cellIndex(grid, e.x, e.y))) { e.x = nx - sx; e.y = ny - sy; }
+  return true;
+}
+
+/**
+ * 原版房間的保險：實體被放到不可走格（首領 AI 用房間寬高比例瞬移、召喚、推擠、房門關上）時，拉回最近的可走格。
+ * 投射物與預警區不管（它們可以在牆上）。
+ */
+function keepOnWalkable(world) {
+  const grid = world.room.grid;
+  if (!grid) return;
+  for (const e of world.entities) {
+    if (!e.alive || !(e.body || e === world.hero) || e.type === "projectile") continue;
+    if (openCell(grid, cellIndex(grid, e.x, e.y))) continue;
+    const p = nearestOpen(grid, e.x, e.y);
+    if (p) { e.x = p.x; e.y = p.y; }
+  }
+}
+
+/** 角色之間的柔性推擠（避免疊在一起）。 */
+function separateBodies(world) {
+  const bodies = world.entities.filter((e) => e.alive && e.body && !e.phasing);
+  for (let i = 0; i < bodies.length; i++) {
+    for (let j = i + 1; j < bodies.length; j++) {
+      const a = bodies[i], b = bodies[j];
+      const rr = a.r + b.r, d2 = dist2(a.x, a.y, b.x, b.y);
+      if (d2 >= rr * rr || d2 < 1e-9) continue;
+      const d = Math.sqrt(d2), overlap = (rr - d) * 0.5;
+      const nx = (b.x - a.x) / d, ny = (b.y - a.y) / d;
+      const ma = a.mass ?? 1, mb = b.mass ?? 1, total = ma + mb;
+      moveEntity(world, a, -nx * overlap * (mb / total) * 2, -ny * overlap * (mb / total) * 2);
+      moveEntity(world, b, nx * overlap * (ma / total) * 2, ny * overlap * (ma / total) * 2);
+    }
+  }
+}
+
+/** 擊退（由 combat.js 設定 knock 狀態，這裡逐 tick 執行）。 */
+function updateKnockback(world, e, dt) {
+  if (!e.knock) return;
+  const k = e.knock;
+  const step = Math.min(k.remaining, k.speed * dt);
+  const bumped = moveEntity(world, e, Math.cos(k.dir) * step, Math.sin(k.dir) * step);
+  k.remaining -= step;
+  if (bumped && k.onWall) { const fn = k.onWall; k.onWall = null; fn(world); } // 撞牆（震壁拳）
+  if (k.remaining <= 1e-4) e.knock = null;
+}
+
+/**
+ * 推進一個 tick。command 由輸入層（或測試腳本、機器人）提供。
+ * hitstop 期間只計時不更新實體（打擊停頓屬於模擬的一部分，才能重播一致）。
+ */
+export function stepWorld(world, command) {
+  world.tick++;
+  const hero = world.hero;
+  command = cutsceneCommand(world, command); // 過場演出中鎖住英雄（src/sim/cutscene.js）
+  if (hero.alive) hero.input = command ?? hero.input;
+
+  if (world.hitstop > 0) {
+    world.hitstop--;
+    // 停頓期間仍記住按鍵，停頓結束後才出招
+    if (hero.alive && command) bufferHeroPresses(hero, command, world.tick);
+    return;
+  }
+
+  // 見切慢動作：敵方（敵人、敵方投射物與預警）每 3 tick 才走一步，英雄照常
+  let enemyTurn = true;
+  if (world.slowmo > 0) {
+    world.slowmo--;
+    enemyTurn = world.tick % 3 === 0;
+  }
+  if (enemyTurn) world.enemyClock++;
+  const enemyDt = enemyTurn ? DT : 0;
+
+  if (hero.alive) {
+    updateHero(world, hero, command, DT);
+    updateKnockback(world, hero, DT);
+  }
+  for (const e of world.entities.slice()) {
+    if (!e.alive || e === hero) continue;
+    if (e.type === "enemy" && enemyTurn) {
+      updateEnemy(world, e, enemyDt);
+      updateKnockback(world, e, enemyDt);
+    }
+  }
+  if (enemyTurn) tickMirage(world); // 幻膚的特殊攻擊與聖庇（敵方時鐘）
+  runTimers(world);
+  tickRoomMods(world);
+  updatePickups(world);
+  updateProjectiles(world, DT, enemyDt);
+  updateAreas(world, DT, enemyDt);
+  updateStatuses(world, DT, enemyDt);
+  separateBodies(world);
+  keepOnWalkable(world); // 原版房間：被推進牆裡的拉回來
+  tickSectionRoom(world); // 原版房間：傳送祭壇（出口按 F 在 session.js）
+
+  startEncounterIfReady(world);
+  updateEncounter(world, DT);
+
+  // 清掉死亡實體（保留一點時間給顯示層播死亡動畫：顯示層靠 death 事件，不需要實體還在）
+  if (world.tick % 30 === 0) world.entities = world.entities.filter((e) => e.alive);
+}
+
+/** hitstop 時暫存「按下」的動作，避免玩家輸入被吃掉。 */
+export function bufferHeroPresses(hero, command, tick) {
+  for (const key of ["q", "w", "e", "r", "dodge", "interact", "dismantle", "attack"]) {
+    if (command[key]) hero.buffer[key] = tick;
+  }
+}
