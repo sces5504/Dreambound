@@ -40,7 +40,7 @@ export const RIVETSHADE_SKILLS = [
   {
     id: "skill.tide_stance", kind: "skill", slot: "r", skillType: "ultimate", behavior: "tideStance", nameKey: "skill.tide_stance.name", descKey: "skill.tide_stance.desc", sourceRef: "skill.0090",
     icon: { shape: "crown", hue: "#a080f0" }, fx: SHADOW,
-    params: { cooldown: 100, duration: 10, adBase: 30, adPerLevel: 5, rangeBonus: 0.5, hasteBase: 20, hastePerLevel: 10, waveLength: 13, waveOffset: 0.5, waveRadius: 2.89, waveSpeed: 50, waveEndSpeed: 5, waveDecel: 110, dmg: { wave: { ap: 4, element: "dark", attackEffect: 0, proc: 1 } } }, // 規格 HUSK_R；波無攻擊效果欄位（假設 0）
+    params: { cooldown: 50 /* 使用者調整：終極充能需求減半（規格 100） */, duration: 10, adBase: 30, adPerLevel: 5, rangeBonus: 0.5, hasteBase: 20, hastePerLevel: 10, waveLength: 13, waveOffset: 0.5, waveRadius: 2.89, waveSpeed: 50, waveEndSpeed: 5, waveDecel: 110, dmg: { wave: { ap: 4, element: "dark", attackEffect: 0, proc: 1 } } }, // 規格 HUSK_R；波無攻擊效果欄位（假設 0）
   },
   {
     id: "skill.mist_veil", kind: "skill", slot: "r", behavior: "mistVeil", nameKey: "skill.mist_veil.name", descKey: "skill.mist_veil.desc", sourceRef: "skill.0152",

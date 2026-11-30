@@ -3,6 +3,8 @@
 
 import { ticks, enemiesOf } from "../world.js";
 import { dist, dist2, clamp } from "../geometry.js";
+import { cooldownMultiplier } from "../skills/skill_common.js";
+import { startUltimateCharge } from "../ultimate_charge.js";
 
 /** 目標型技能（規格 castMethod type 3）：英雄 range 格內、最靠近滑鼠的敵人；沒有就回傳 null。 */
 export function aimTarget(world, hero, range) {
@@ -34,8 +36,10 @@ export const inCombat = (world) => world.entities.some((e) => e.alive && e.type 
  * 效果結束時再呼叫 startCooldown 精確計算。
  */
 export function lockCooldown(world, skill, effectSeconds) {
-  skill.cooldownTotal = ticks(skill.params.cooldown);
-  skill.cooldownUntil = world.tick + ticks(effectSeconds + skill.params.cooldown);
+  if (skill.ultimate) { startUltimateCharge(world, skill, skill.params.cooldown, effectSeconds); return; } // 終極技：鎖住期間不充能（src/sim/ultimate_charge.js）
+  // 保底值也要含等級急速（2026-11-30 修正：以前用未縮放冷卻，鎖住期間 HUD 顯示的總冷卻不隨等級變短）
+  skill.cooldownTotal = Math.max(1, Math.round(ticks(skill.params.cooldown) * cooldownMultiplier(skill)));
+  skill.cooldownUntil = world.tick + ticks(effectSeconds) + skill.cooldownTotal;
 }
 
 export const lerp01 = (a, b, t) => a + (b - a) * clamp(t, 0, 1);

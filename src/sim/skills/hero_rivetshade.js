@@ -137,18 +137,19 @@ export const crossEdge = {
           if (r.length && !refunded) { refunded = true; cutCooldownMaxRatio(w, skill, p.dashCut); }
         }
       };
+      castComplete(world, hero, skill); // 施放完成＝建立實例的當下、傷害之前（規格 AbilityTrigger.OnCastComplete → OnCastCompleteBeforePrepare；B3：迴響鉚等「施放後」精華才收得到這次的命中）
       sweep(world);
       emitFx(world, skill, "strike", { shape: { kind: "rect", x: hero.x, y: hero.y, dir, offset: (p.dashDistance + p.dashLength) / 2, length: p.dashDistance + p.dashLength, width: p.dashWidth } });
-      dashAction(world, hero, skill, slot, dir, p.dashDistance, p.dashTime, { ease: (x) => x, onTick: sweep, onEnd: (w) => castComplete(w, hero, skill) });
+      dashAction(world, hero, skill, slot, dir, p.dashDistance, p.dashTime, { ease: (x) => x, onTick: sweep });
       displace(world, hero, "dash");
     } else {
       addBuff(world, hero, "moveSpeed", p.spinSpeed / 100, p.spinWindup, { decay: true, key: "crossEdgeSpin" });
       cast(world, hero, skill, slot, p.spinWindup, "crossEdgeSpin", (w) => {
+        castComplete(w, hero, skill); // 施放完成在傷害之前（B3）
         const hit = strike(w, hero, skill, { kind: "circle", x: hero.x, y: hero.y, r: p.spinRadius }, p.dmg.spin);
         cutCooldownMaxRatio(w, skill, Math.min(p.spinCutPer * hit.length, p.spinCutMax));
         addBuff(w, hero, "moveSpeed", p.afterSlow / 100, p.afterSlowTime, { decay: true, key: "crossEdgeSpin" });
         hero.skills.basic.cooldownUntil = Math.max(hero.skills.basic.cooldownUntil, w.tick + ticks(p.afterBasicBlock));
-        castComplete(w, hero, skill);
       });
       hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + ticks(p.spinWindup));
       hero.dodgeInvuln = false;

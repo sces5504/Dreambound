@@ -81,7 +81,9 @@ const EMBERANVIL = [
     // 任何攻擊效果觸發時此技能冷卻減少 資料冷卻 7 秒 × 10% × 強度（未縮放的最長冷卻）。重置普攻。距離增傷掛鉤 enableBonusByDistance 預設關閉（未做）。
     id: "skill.vow_leap", kind: "skill", slot: "q", behavior: "vowLeap", nameKey: "skill.vow_leap.name", descKey: "skill.vow_leap.desc", sourceRef: "skill.0074",
     icon: { shape: "fist", hue: "#ffe08a" }, fx: HOLY,
-    params: { cooldown: 7, range: 7.5, radius: 2.1, nearDistance: 3.5, gap: 1, speed: 18, minTime: 0.1, maxTime: 0.5, nearDelay: 0.1, cooldownCut: 0.1, dmg: { stomp: { ad: 1.75, type: "magic", element: "light", attackEffect: 1, proc: 1 } } },
+    params: { cooldown: 7, range: 7.5, radius: 2.1, nearDistance: 3.5, gap: 1, speed: 18, minTime: 0.1, maxTime: 0.5, nearDelay: 0.1, cooldownCut: 0.1,
+      secondDelay: 0.36, // 假設（2026-11-30 使用者指示）：踏擊分 2 下（各一半），第二下在畫面 holy/smite 落地（HIT 0.54 ÷ speed 1.5）；只有第一下有攻擊效果
+      dmg: { stomp: { ad: 1.75, type: "magic", element: "light", attackEffect: 1, proc: 1 } } },
   },
   {
     // 規格 skill.0116（SELECTED_MEMORIES_15.md、parameters_15 instance.0001/0002）（終極）：冷卻 120（鎖到場地結束）；自身施放：在自己腳下祝福地面 10 秒（半徑 4.95）。
@@ -90,7 +92,7 @@ const EMBERANVIL = [
     id: "skill.anvil_sanctum", kind: "skill", slot: "r", skillType: "ultimate", behavior: "anvilSanctum", nameKey: "skill.anvil_sanctum.name", descKey: "skill.anvil_sanctum.desc", sourceRef: "skill.0116",
     icon: { shape: "crown", hue: "#ffe9a8" }, fx: HOLY,
     params: {
-      cooldown: 120, radius: 4.95, duration: 10, delay: 0.3, moveAfter: 1, shieldAp: 2, shieldM: 1.5, shieldTime: 4, selfMult: 2,
+      cooldown: 60 /* 使用者調整：終極充能需求減半（規格 120） */, radius: 4.95, duration: 10, delay: 0.3, moveAfter: 1, shieldAp: 2, shieldM: 1.5, shieldTime: 4, selfMult: 2,
       armorBase: 12, armorPerLevel: 6, hasteBase: 15, hastePerLevel: 5, linger: 0.4, checkInterval: 0.125, follow: 0.125,
       dmg: { burst: { ap: 5, element: "light", attackEffect: 0, proc: 1 } },
     },
@@ -173,7 +175,9 @@ const CINDERLOOM = [
     // 1 秒後落地，半徑 4.025、2.5 AP 光、暈眩 1 秒、不擊退。用完 3 次不會提早結束增益。
     id: "skill.star_cataclysm", kind: "skill", slot: "r", skillType: "ultimate", behavior: "starCataclysm", nameKey: "skill.star_cataclysm.name", descKey: "skill.star_cataclysm.desc", sourceRef: "skill.0094",
     icon: { shape: "crown", hue: "#c9b8ff" }, fx: STAR,
-    params: { cooldown: 80, duration: 12, shieldAp: 1.5, apBase: 25, apPerLevel: 5, reuses: 3, reuseGap: 0.25, range: 12, radius: 4.025, delay: 1, stun: 1, dmg: { meteor: { ap: 2.5, element: "light", attackEffect: 0, proc: 1 } } },
+    params: { cooldown: 40 /* 使用者調整：終極充能需求減半（規格 80） */, duration: 12, shieldAp: 1.5, apBase: 25, apPerLevel: 5, reuses: 3, reuseGap: 0.25, range: 12, radius: 4.025, delay: 1, stun: 1,
+      // 假設（2026-11-30 使用者指示）：落擊分 3 顆星、每 0.25 秒一顆（總係數不變，每顆 1/3）；meteorLead＝畫面 fire/meteor 從落下到著地的秒數（HIT 0.62 ÷ speed 1.24）
+      meteors: 3, meteorGap: 0.25, meteorLead: 0.5, dmg: { meteor: { ap: 2.5, element: "light", attackEffect: 0, proc: 1 } } },
   },
   {
     // 規格 skill.0125（SELECTED_MEMORIES_16.md、parameters_16 instance.0001）：冷卻 12（鎖到 1 秒狀態結束才開始算）；1 秒內不能普攻與施放記憶，
@@ -290,7 +294,7 @@ const locale = {
   "skill.vow_leap.name": "封爐律", // 本作命名
   "skill.vow_leap.desc": "躍向 {p.range} 格內游標附近的敵人（{p.nearDistance} 格內則原地）並揮下戰錘：落點半徑 {p.radius} 格 {dmg.stomp}，觸發攻擊效果。每次攻擊效果觸發，此技能冷卻減少 {p.cooldown} 秒的 {pct.cooldownCut}×強度。冷卻 {p.cooldown} 秒。",
   "skill.anvil_sanctum.name": "護爐境", // 本作命名
-  "skill.anvil_sanctum.desc": "祝福腳下的土地 {p.duration} 秒（半徑 {p.radius}）：自己獲得 {p.shieldAp} AP 護盾 ×{p.selfMult} 份（{p.shieldTime} 秒），{p.delay} 秒後範圍內敵人受到 {dmg.burst}。站在地上時護甲 +{p.armorBase}＋{p.armorPerLevel}/級、攻速 +{p.hasteBase}%＋{p.hastePerLevel}%/級（自己 ×{p.selfMult}），並不可阻擋。{p.moveAfter} 秒後可再按一次，把聖域移到自己身邊。地面消失後才開始冷卻 {p.cooldown} 秒。",
+  "skill.anvil_sanctum.desc": "祝福腳下的土地 {p.duration} 秒（半徑 {p.radius}）：自己獲得 {p.shieldAp} AP 護盾 ×{p.selfMult} 份（{p.shieldTime} 秒），{p.delay} 秒後範圍內敵人受到 {dmg.burst}。站在地上時護甲 +{p.armorBase}＋{p.armorPerLevel}/級、攻速 +{p.hasteBase}%＋{p.hastePerLevel}%/級（自己 ×{p.selfMult}），並不可阻擋。{p.moveAfter} 秒後可再按一次，把聖域移到自己身邊。地面消失後才開始充能。",
   "skill.sun_rite.name": "燼泉禮", // 本作命名
   "skill.sun_rite.desc": "引來太陽之力在周圍 {p.radius} 格爆炸：{dmg.blast}，並吸引敵人攻擊自己。{p.duration} 秒內攻速 +{p.hasteBase}%＋{p.hastePerLevel}%/級，期間每次攻擊效果追加 {dmg.bonus}（×強度）。最多同時 {p.maxBuffs} 份（各自計時）。增益結束後才開始冷卻 {p.cooldown} 秒。",
   "skill.steadfast_anvil.name": "砧心誓", // 本作命名
@@ -307,7 +311,7 @@ const locale = {
   "skill.nova_burst.name": "碎穹耀", // 本作命名
   "skill.nova_burst.desc": "在游標處（{p.range} 格內）生成逐漸變大的星體，緩速範圍內敵人 {pct.slow}，最多吟唱 {p.maxChannel} 秒（不能普攻與施放記憶）。再按引爆：{dmg.burst}，蓄力 {p.chargeFull} 秒內傷害提升到 ×{p.maxMult}、蓄滿時暴擊。施放與再按引爆時迴避充能全滿。引爆後才開始冷卻 {p.cooldown} 秒。",
   "skill.star_cataclysm.name": "崩星幕", // 本作命名
-  "skill.star_cataclysm.desc": "{p.duration} 秒內獲得 {p.shieldAp} AP 護盾、法力 +{p.apBase}%＋{p.apPerLevel}%/級。期間可再按 {p.reuses} 次，在游標處降下落擊：{p.delay} 秒後落地，半徑 {p.radius} 格 {dmg.meteor}，暈眩 {p.stun} 秒。增益結束後才開始冷卻 {p.cooldown} 秒。",
+  "skill.star_cataclysm.desc": "{p.duration} 秒內獲得 {p.shieldAp} AP 護盾、法力 +{p.apBase}%＋{p.apPerLevel}%/級。期間可再按 {p.reuses} 次，在游標處降下落擊：{p.delay} 秒後起 {p.meteors} 顆星每 {p.meteorGap} 秒依序落地，半徑 {p.radius} 格共 {dmg.meteor}（每顆 1/{p.meteors}），每顆暈眩 {p.stun} 秒。增益結束後才開始充能。",
   "skill.still_breath.name": "寂星定", // 本作命名
   "skill.still_breath.desc": "吟唱 {p.duration} 秒回復平靜：期間無敵、移速 +{pct.speedBonus}，其他技能（含迴避）冷卻分 {p.ticks} 次共減少 {p.cutBase}＋{p.cutPerLevel}/級 秒。結束後才開始冷卻 {p.cooldown} 秒。",
   "skill.exotic_core.name": "異質星塵", // 本作命名
@@ -364,27 +368,27 @@ const fx = {
   // 赤砧
   "skill.anvil_charge": { strike: [e("impacts/crit-hit", { speed: 1.4 }), e("impacts/blunt-hit", { at: "tip", turn: true })] }, // 砧衝：撞擊
   "skill.scorch_slam": { charge: [e("lightning/charge-up", { at: "hero", follow: true, hold: "charge", light: 0.25 })], strike: [e("impacts/heavy-landing", { at: "mid", speed: 1.4, light: 0.3 }), e("fire/fire-ring", { at: "mid", speed: 1.6, opts: { reach: 40 }, light: 0.35 })] }, // 烈陽砸：錘擊地面＋火環（hammer-smash 轉向後是一根直立光柱，接觸表檢查換掉）
-  "skill.vow_leap": { dash: [], strike: [e("impacts/ground-slam", { fit: "reach", speed: 1.5, light: 0.3 }), e("holy/smite", { speed: 1.5, light: 0.35 })] }, // 戒躍擊：躍起砸落
+  "skill.vow_leap": { dash: [], strike: [e("impacts/ground-slam", { fit: "reach", speed: 1.5, light: 0.3 }), e("holy/smite", { speed: 1.5, light: 0.35 })], "strike.secondary": [] }, // 第一下：踏擊＋聖光開始落下；第二下（secondary）＝聖光落地，特效已在第一下播了（戒躍擊：躍起砸落）
   "skill.anvil_sanctum": { cast: [], zone: [e("holy/heal-aoe", { fit: "radius", once: 1, layer: "back", light: 0.2 })], strike: [e("scifi/emp-blast", { fit: "radius", speed: 1.4, light: 0.3 }), e("holy/sunburst", { speed: 1.4, light: 0.4 })], blink: [] }, // 聖砧域：祝福地面＋開場光爆
   "skill.sun_rite": { cast: [], strike: [e("explosions/dirt-explosion", { speed: 1.6, life: 1, light: 0.3 }), e("fire/fire-ring", { speed: 2, opts: { reach: 44 }, light: 0.3 })], "strike.small": [e("impacts/hit-flash")], buff: [] }, // 浴陽：太陽爆炸＋追加火焰
-  "skill.steadfast_anvil": { strike: [e("impacts/shield-block", { at: "hero", turn: true, speed: 1.4 })] }, // 堅砧：推擊
+  "skill.steadfast_anvil": { strike: [e("impacts/shield-block", { at: "hero", face: true, speed: 1.4 })] }, // 堅砧：推擊
   "skill.mercy_hammer": { strike: [e("melee/spear-sweep", { at: "hero", turn: true, speed: 1.4 }), e("holy/feather-burst", { at: "tip", speed: 1.6 })], stack: [e("nature/healing-bloom", { at: "hero", speed: 2 })] }, // 慈光錘：光弧揮擊
   // 星屑匠
   "skill.star_flicker": { blink: [e("arcane/blink-in", { at: "end", speed: 1.6 }), e("arcane/blink-out", { at: "hero", speed: 1.6 })] }, // 閃星：瞬移
   "skill.ether_loop": { cast: [], proj: [e("lightning/ball-lightning", { light: 0.3 })], strike: [e("explosions/plasma-explosion", { speed: 1.4, light: 0.4 }), e("nature/root-snare", { speed: 1.4 })] }, // 迴乙光：乙太球＋爆炸定身
   "skill.nova_burst": { cast: [], zone: [e("explosions/plasma-explosion", { once: 0.5, light: 0.3 })], strike: [e("explosions/plasma-explosion", { speed: 1.5, light: 0.5 }), e("arcane/mana-burst", { speed: 1.8 })] }, // 新星爆：星體＋引爆
-  "skill.star_cataclysm": { buff: [e("arcane/rune-circle", { at: "hero", follow: true, hold: 1.2, layer: "back", light: 0.25 })], mark: [e("fire/meteor", { speed: 1.2 })], strike: [e("arcane/star-fall", { speed: 1.6, light: 0.4 }), e("explosions/dirt-explosion", { speed: 1.4, light: 0.45 })] }, // 墜星劫：護盾＋隕石
+  "skill.star_cataclysm": { buff: [e("arcane/rune-circle", { at: "hero", follow: true, hold: 1.2, layer: "back", light: 0.25 })], fall: [e("fire/meteor", { speed: 1.24, light: 0.4 })], strike: [e("arcane/mana-burst", { speed: 2, light: 0.35 })] }, // 墜星劫：護盾＋三顆隕石（每顆 fall 開始落下、著地＝一次 strike；隕石自己有撞擊爆炸）
   "skill.still_breath": { buff: [e("water/ripples", { at: "hero", follow: true, hold: 1, light: 0.25 })] }, // 靜息：平靜的波紋
   "skill.exotic_core": { stack: [], strike: [e("shadow/black-hole", { speed: 2, life: 0.5, light: 0.4 })] }, // 異質核：異質能量爆炸
   // 既有角色的額外特性
   "skill.parry_master": { buff: [e("impacts/parry", { at: "hero", speed: 1.4 })] }, // 卸鋒式：擋下攻擊
-  "skill.parry_guard": { buff: [e("impacts/shield-block", { at: "hero", turn: true, speed: 1.6 })] }, // 卸鋒：招架架勢
+  "skill.parry_guard": { buff: [e("custom/guard-arc", { at: "hero", follow: true, fit: true, evOpts: ["halfArc"], hold: "action", action: "parry", layer: "back", light: 0.25, opts: { motes: 0.5 } })] }, // 卸鋒：截得到攻擊的範圍＝放大後的身體半徑整圈（事件 r）；原本側視的盾（只朝左右）看起來像只擋正面，拿掉（使用者指示：盾類要正確顯示範圍）
   "skill.ice_cold_presence": { buff: [e("ice/freeze", { at: "hero", speed: 1.6 })] }, // 寒息：迴避換成寒衝
   "skill.ice_dash": { strike: [e("ice/frost-nova", { fit: "radius", speed: 1.4, light: 0.35 })] }, // 寒衝：周圍寒霜爆發
   "skill.blast_artist": { "strike.secondary": [e("explosions/small-explosion", { speed: 1.8, light: 0.4 })], strike: [e("explosions/small-explosion", { speed: 1.5, light: 0.5 })] }, // 爆炎步：落點爆炸（secondary）＋大爆炸
   "skill.burning_fist": { buff: [], strike: [e("impacts/blunt-hit", { light: 0.35 }), e("status/burning", { speed: 1.6, life: 0.8 }), e("melee/uppercut", { at: "hero", turn: true, speed: 1.4 })] }, // 燃拳：火焰拳擊
   "skill.death_quartet": { mark: [e("status/cursed", { speed: 1.6, life: 0.6 })], strike: [e("shadow/necro-skulls", { speed: 1.6, light: 0.3 })] }, // 四重殞：死印引爆
-  "skill.shared_pain": { proc: [e("shadow/life-steal", { turn: true, speed: 1.5 })] }, // 痛連：傷害傳導
+  "skill.shared_pain": { proc: [e("custom/bolt-link", { turn: true, fit: "length", fitTo: "distance", speed: 1.2, light: 0.35 })] }, // 痛連：傷害傳導（兩點間的連線，長度＝這一跳的距離；原本 life-steal 長度固定，稽核 C0）
   "skill.star_convergence": { buff: [e("lightning/charge-up", { at: "hero", speed: 1.6, life: 0.8 })], proc: [e("lightning/chain-lightning", { turn: true, speed: 1.5 })] }, // 匯星點：星光彈射
 };
 

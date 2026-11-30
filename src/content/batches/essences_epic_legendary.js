@@ -23,7 +23,7 @@ const definitions = [
   ess("fever_seed", "epic", "skillHit", "skill", "elFever", "essence.0026", "#ff7040", { delay: 2, apRatio: G(0.65), radius: 1.5, radiusPerStack: 0.3, ampPerStack: 0.1, proc: 0.5 }), // Gem_E_Fever＋Se_Gem_E_Fever_LivingBomb
   ess("yield_reed_knot", "epic", "takeDamage", "holder", "elFlexibility", "essence.0027", "#a0d8a0", { split: G(0.1, 5), ticks: 10, interval: 0.4, keep: 0.8 }), // Gem_E_Flexibility
   ess("ember_step_mine", "epic", "cast", "skill", "elInsensitivity", "essence.0028", "#ff9a50", { duration: 4, perDist: 2, delay: 0.5, radius: 2.8, apRatio: G(0.7) }), // Gem_E_Insensitivity；炸彈半徑 2.8（規格 blast_range，2026-11-30）
-  ess("clear_insight_eye", "epic", "skillHit", "skill", "elInsight", "essence.0029", "#fff4b0", { apRatio: G(1), count: G(2.5, 0.25), radius: 5, haste: G(10), duration: 5, cooldown: 3, startDelay: 0.2, interval: 0.1, proc: 0.75 }), // Gem_E_Insight
+  ess("clear_insight_eye", "epic", "skillHit", "skill", "elInsight", "essence.0029", "#fff4b0", { apRatio: G(1), count: G(2.5, 0.25), radius: 5, haste: G(10), duration: 5, cooldown: 3, startDelay: 0.2, interval: 0.1, proc: 0.75, impactDelay: 0.3 }), // Gem_E_Insight；impactDelay 假設（2026-11-30）：畫面 holy/smite 落地（HIT 0.54 ÷ speed 1.8）才結算
   ess("invert_phase_prism", "epic", "damageMod", "skill", "elInversion", "essence.0030", "#b0a0f0", { cdAmp: 0.2, amp: G(0.1) }), // Gem_E_Inversion
   ess("iron_toll_chip", "epic", "kill", "holder", "elMetal", "essence.0031", "#a8b0b8", { cdCut: G(0.5) }), // Gem_E_Metal
   ess("giant_poise_heart", "epic", "passive", "skill", "elMight", "essence.0032", "#d09070", { hp: G(135), unit: 70, ampPerUnit: 0.01, interval: 1 }), // Gem_E_Might（interval：增幅快取的更新間隔）
@@ -37,7 +37,7 @@ const definitions = [
   ess("prey_hunter_fang", "epic", "damageMod", "skill", "elPredation", "essence.0040", "#c8a060", { amp: G(0.2), hunterOrbs: 1, bossOrbs: 3, ad: 1, ap: 1, hp: 5 }), // Gem_E_Predation
   ess("bulwark_sigil", "epic", "cast", "skill", "elProtection", "essence.0041", "#d8d0a0", { armor: G(20), duration: 3, cooldown: 5 }), // Gem_E_Protection
   ess("reflex_frost_scale", "epic", "takeDamage", "holder", "elReflex", "essence.0042", "#90e0ff", { apRatio: G(0.5), hpRatio: G(0.022), armor: G(32.5, 0.23), range: 10, icd: 0.4, armorTime: 1.5, length: 6, width: 2.5, knockback: 2 }), // Gem_E_Reflex；寒流長 6 寬 2.5 為假設；護甲 32.5＋0.075·等級 換算成 m≈0.23
-  ess("thunder_call_bell", "epic", "cast", "skill", "elThunder", "essence.0043", "#f8f090", { max: G(5, 0.4), apRatio: G(0.65, 0.8), delay: 0.65, range: 16, interval: 0.175, radius: 1.75, offset: 0.5 }), // Gem_E_Thunder；落雷半徑 1.75 為假設
+  ess("thunder_call_bell", "epic", "cast", "skill", "elThunder", "essence.0043", "#f8f090", { max: G(5, 0.4), apRatio: G(0.65, 0.8), delay: 0.65, range: 16, interval: 0.175, radius: 1.75, offset: 0.5, strikeDelay: 0.475 }), // Gem_E_Thunder；落雷半徑 1.75 為假設；strikeDelay 假設（2026-11-30）：畫面 lightning-strike 第一道雷落地（0.76 ÷ speed 1.6）才結算
   ess("nightfall_veil", "epic", "skillHit", "skill", "elTwilight", "essence.0044", "#6050a0", { minStack: 3, apRatio: G(0.27), heal: G(4, 0.5), delay: 0.15 }), // Gem_E_Twilight
   ess("umbra_shard", "epic", "damageMod", "skill", "elUmbra", "essence.0045", "#7a4a90", { critRatio: G(0.4, 0.05), heal: G(0.038, 0.5), critAt: 0.25 }), // Gem_E_Umbra
   ess("virtue_seal", "epic", "passive", "skill", "elVirtue", "essence.0046", "#f0f0c0", { perQuality: 150 }), // Gem_E_Virtuousness
@@ -165,7 +165,9 @@ const essenceFx = {
   "essence.twin_fang": { color: "#f0e8d8", procKind: "elFangHit", proc: [fx("melee/claw-swipe", { turn: true, speed: 1.8 })] }, // 獠牙咬合
   "essence.fever_seed": { color: "#ff8040", procKind: "elFeverBurst", proc: [fx("explosions/small-explosion", { speed: 1.6, light: 0.45 })] }, // 熱疫爆炸
   "essence.yield_reed_knot": { color: "#b0e0b0", procKind: "elReedSplit", proc: [fx("water/ripples", { at: "hero", speed: 2, life: 0.6, light: 0.15 })] }, // 分攤傷害
-  "essence.ember_step_mine": { color: "#ffa060", procKind: "elEmberMine", proc: [fx("explosions/grenade", { speed: 1.8, light: 0.4 })] }, // 腳下炸彈爆炸
+  // 鈍感外殼：炸彈從英雄丟出（模擬的無傷害投射物，style "skill" 用精華顏色），飛到放彈點時爆炸＝傷害那一刻（2026-11-30 使用者指示）。
+  //   原本 explosions/grenade 從左邊 8 格外拋進來、1.62 秒才爆（÷1.8＝晚 0.9 秒），而且爆在原點右邊約 2.6 格。
+  "essence.ember_step_mine": { color: "#ffa060", procKind: "elEmberMine", proc: [fx("explosions/small-explosion", { speed: 1.6, life: 1.2, light: 0.4, opts: { size: 1.3 } })] },
   "essence.clear_insight_eye": { color: "#fff6c0", procKind: "elInsightLight", proc: [fx("holy/smite", { speed: 1.8, light: 0.35 })] }, // 光擊
   "essence.iron_toll_chip": { color: "#c8d0d8", procKind: "elIronToll", proc: [fx("impacts/hit-flash", { at: "hero", speed: 1.6 })] }, // 擊殺減冷卻
   "essence.obsidian_lure": { color: "#8060c0", procKind: "elObsidianHit", proc: [fx("shadow/void-orb", { speed: 2, life: 0.5, light: 0.3 })] }, // 黑曜一擊
@@ -177,8 +179,8 @@ const essenceFx = {
   "essence.bulwark_sigil": { color: "#e8e0b0", procKind: "elBulwark", proc: [fx("holy/divine-shield", { at: "hero", follow: true, life: 1, opts: { radius: 16 }, light: 0.25 })] }, // 護甲＋不可阻擋
   "essence.reflex_frost_scale": { color: "#a0e8ff", procKind: "elReflexFrost", proc: [fx("ice/frost-breath", { at: "hero", turn: true, life: 0.45 })] }, // 寒流
   "essence.thunder_call_bell": { color: "#fff8a0", procKind: "elThunderStrike", proc: [fx("lightning/lightning-strike", { speed: 1.6, light: 0.45 })] }, // 落雷
-  "essence.nightfall_veil": { color: "#7060c0", procKind: "elNightfall", proc: [fx("shadow/life-steal", { speed: 1.8, light: 0.3 })] }, // 吸取暗層
-  "essence.umbra_shard": { color: "#9060b0", procKind: "elUmbraHeal", proc: [fx("shadow/life-steal", { at: "hero", speed: 1.8 })] }, // 暗屬吸血
+  "essence.nightfall_veil": { color: "#7060c0", procKind: "elNightfall", proc: [fx("explosions/implosion", { speed: 2.2, life: 0.6, light: 0.3 })] }, // 吸取暗層（往內收；原本 life-steal 固定從右邊飛來，稽核 C0）
+  "essence.umbra_shard": { color: "#9060b0", procKind: "elUmbraHeal", proc: [fx("explosions/implosion", { at: "hero", speed: 2.2, life: 0.6, light: 0.25 })] }, // 暗屬吸血（往身上收；原本 life-steal 固定從右邊飛來，稽核 C0）
   "essence.gift_blossom": { color: "#ffc0d0", procKind: "elGiftBreak", proc: [fx("nature/leaf-storm", { at: "hero", speed: 1.6, life: 0.8 })] }, // 花碎
   "essence.discord_apple": { color: "#d05050", procKind: "elDiscordShift", proc: [fx("arcane/blink-in", { at: "hero", speed: 1.5 })] }, // 記憶變形
   "essence.devout_lamp": { color: "#fff4d8", procKind: "elFaithStack", proc: [fx("holy/feather-burst", { at: "hero", speed: 1.6 })] }, // 信仰疊層

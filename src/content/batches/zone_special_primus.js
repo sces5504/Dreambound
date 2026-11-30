@@ -10,6 +10,7 @@ const TRIOATH = {
   id: "enemy.trioath", kind: "enemy", behavior: "primusTrioath", nameKey: "enemy.trioath.name", titleKey: "enemy.trioath.title", sourceRef: "enemy.0040", boss: true,
   params: {
     hp: 7000, ad: 50, ap: 50, speed: 3, radius: 0.85, mass: 99, cost: 2, unstoppable: true, thinkInterval: 0.25,
+    codexPhases: [{ id: "adapt", kills: 1, wait: 16 }, { id: "rage", kills: 2, wait: 16 }], // 圖鑑預覽：致死才轉階 → 開場真的打倒 1／2 次走完轉換（src/run/codex_preview.js）
     // 登場演出：從高空落下（規格 spawnYOffset 20→0、spawnDuration 1.5）→ 推近面罩 → 拉回英雄。時長本作設計。
     intro: {
       seconds: 3.6,
@@ -31,8 +32,8 @@ const TRIOATH = {
     },
     // 規格 Se_..._PhaseSwitcher（portable/OATH_PHASE_TRANSITIONS.md、oath_flow_parameters.json roles.phaseShift）：
     //   explodeRange 圓 r7（parameters 已收錄）、擊退 1.25／0.25、暈 1、afterExplodeDelay 2、downEndDuration 1、phaseChangePrepareDuration [0.65, 1.5]、postDaze 2.5；
-    //   片塊請求間隔 0.35；進術式打到剩 4 塊（n>4 才請求 n−4 次）、進雙刃最多請求 4 次；術式 5 跳治療（間隔 postDaze/10）。
-    phaseSwitch: { explodeRadius: 7, knockback: 1.25, knockbackTime: 0.25, stun: 1, afterExplode: 2, downEnd: 1, prepare: [0.65, 1.5], postDaze: 2.5, breakGap: 0.35, healTicks: 5, keepUnbroken: 4, rageBreakMax: 4 },
+    //   術式 5 跳治療（間隔 postDaze/10）。規格的片塊請求（間隔 0.35、進術式打到剩 4 塊、進雙刃最多 4 次）依使用者指示拿掉（2026-11-30「不要有那個破壞地形的機制」）。
+    phaseSwitch: { explodeRadius: 7, knockback: 1.25, knockbackTime: 0.25, stun: 1, afterExplode: 2, downEnd: 1, prepare: [0.65, 1.5], postDaze: 2.5, healTicks: 5 },
     // 規格 Se_..._Rage_DecayingShield（roles.decayingGuard：bonusHpPercentage 80、shieldDuration 70）：Rage 開始生命設 5%（加成前的最大生命）、最大生命 +80%、
     //   護盾＝加成後的缺血（_initAmount），30 次×1/30 秒直接寫成 init×(i+1)/30；之後每秒扣 init/70（無敵中不扣；70 不是銷毀計時）
     rageShield: { startHp: 0.05, bonusHp: 0.8, ramp: 1, rampSteps: 30, duration: 70 },
@@ -46,10 +47,8 @@ const TRIOATH = {
       // 世界偏移 (−4,−2,0)／(4,−2,0)：Y 是高度，所以平面上是 (∓4, 0)；最多 10 輪 j=0..9，擾動 j×0.5；> 4 才停；每把之後等 0.2
       twin: { offsets: [[-4, 0], [4, 0]], tries: 10, step: 0.5, minDistance: 4, gap: 0.2 },
     },
-    // 場地片塊（規格 Primus_Pizza0／1 共 8 塊）：每塊是 45° 扇環，內半徑 9.2、外半徑 20（range 多邊形）；中心點在半徑 14.24。
-    // 救回（Se_Primus_Pizza_Fly）：落到中心＋方向×6＋隨機 1.5；暈眩、純傷害＝(生命＋護盾)×0.5、1.5 秒位移。CC 免疫者只 0.5 秒移回、無傷。
-    // 本作設計：已破碎的片塊＝虛空，走進去等同被救回（規格靠導航網格擋住，本作沒有導航網格）。
-    arena: { slices: 8, inner: 9.2, outer: 20, centerRadius: 14.24, flyRadius: 6, flyJitter: 1.5, flyRatio: 0.5, flySeconds: 1.5, immuneSeconds: 0.5 },
+    // 規格的場地片塊（Primus_Pizza0／1 共 8 塊 45° 扇環、墜刃與轉階打碎、站在上面被救回扣 (生命＋護盾)×50%）：使用者指示（2026-11-30）整個拿掉，
+    // 場地不會被破壞。地板的片塊接縫只剩畫面裝飾（src/render/zone_packs/zone_special_primus.js paintFloor）。
     moves: {
       // 登場震擊（Ai_Mon_Primus_SpawnAttack）：前方 3 格、圓 r6、1.6×AD、擊退 5／0.75。本作：登場演出結束後落地（預警 0.6 秒）
       spawnAttack: { offset: 3, radius: 6, delay: 0.6, coef: 1.6, stat: "ad", knockback: 5, knockbackTime: 0.75 },
@@ -65,8 +64,8 @@ const TRIOATH = {
       // 躍刃震陣：生命 < 65%、35%；通道 0.35 → 0.75 秒躍到目標點前 2 格 → 原點圓 r4 1×AD 擊飛 1；同點 5 道扇（三角形近似扇形 r16.7 半角 10°）
       //   0.7 秒內旋轉 90° 後判定 1.6×AD、擊退 6／0.8，五道共用 0.25 秒命中冷卻；總共定身 0.75＋2
       jump: { range: 20, hp: 0.65, chance: 0.35, cooldown: 10, channel: 0.35, post: 0.5, gap: 2, dashTime: 0.75, daze: 2, jumpHeight: 3, radius: 4, coef: 1, stat: "ad", knockup: 1, knockback: 1.25, knockbackTime: 0.25, cones: 5, coneLength: 16.7, coneHalfDeg: 10, coneDelay: 0.7, coneRotateDeg: 90, coneCoef: 1.6, coneKnockback: 6, coneKnockbackTime: 0.8, share: 0.25 },
-      // 斷域墜刃：生命 < 80%、20%；圓 r4 預警 1.5 秒 1.65×AD；未破碎片塊多於 4 塊時直接落在離目標最近的片塊中心並把它打碎
-      drop: { range: 20, hp: 0.8, chance: 0.2, cooldown: 18, delay: 1.5, radius: 4, coef: 1.65, stat: "ad", minUnbroken: 4 },
+      // 斷域墜刃：生命 < 80%、20%；目標處圓 r4 預警 1.5 秒 1.65×AD（規格未破碎片塊多於 4 塊時改落片塊中心並打碎它：本作沒有片塊破碎）
+      drop: { range: 20, hp: 0.8, chance: 0.2, cooldown: 18, delay: 1.5, radius: 4, coef: 1.65, stat: "ad" },
       // 裂空刃雨：生命 < 35%；消失 3 秒 → 3＋玩家數 波「在場中心外 6 格現身 → 0.6 秒後目標處圓 r4（1×AD、擊飛 2.5）＋沿線 7 個圓 r3（0.65×AD、擊飛 1.5）」
       //   波間消失 0.5；結束後重設躍刃震陣並向場中心施放。全程每 0.1–0.2 秒落一道刃雨（15% 對準英雄身邊 5 格）：圓 r1.5 預警 1 秒 0.65×AD
       goldRain: { hp: 0.35, cooldown: 50, channel: 0.45, post: 1, initialDisappear: 3, waves: 3, ring: 6, yawDeg: 45, atkDelay: 0.6, afterDash: 1.25, wait: 1.85, disappear: 0.5, end: 0.75,
@@ -74,7 +73,10 @@ const TRIOATH = {
         rainInterval: [0.1, 0.2], rainTargeted: 0.15, rainSpread: 5, rainRadius: 1.5, rainDelay: 1, rainCoef: 0.65, stat: "ad" },
       // ---- Adapt（術式）----
       // 聚式光彈（普攻）：通道 0.9 → 光彈（速 160）抵達時在 r7（打到人）／r2.75（打空）選下一個目標並立刻造成 0.5×AP 光；已打過的人只吃 15%；最多 6 次，每次間隔 0.05
-      adaptAtk: { range: 11, cooldown: 3, channel: 0.9, post: 0.6, speed: 160, hits: 6, interval: 0.05, entityRadius: 7, groundRadius: 2.75, coef: 0.5, repeat: 0.15, stat: "ap", element: "light" },
+      //   使用者指示（2026-11-30）改成躲得掉（傷害數值不變），以下是本作假設：瞄準線最後 lock 0.3 秒鎖定；直線光彈速 boltSpeed 10、半徑 0.35、射程 14，碰到才命中；
+      //   連鎖前先畫 relink 0.45 秒瞄準線；同一人時從命中點後方 rebound 4 格彈回；連鎖的射程＝距離＋overshoot 3。speed 160 是規格值（不再使用）。
+      adaptAtk: { range: 11, cooldown: 3, channel: 0.9, post: 0.6, speed: 160, hits: 6, interval: 0.05, entityRadius: 7, groundRadius: 2.75, coef: 0.5, repeat: 0.15, stat: "ap", element: "light",
+        lock: 0.3, boltSpeed: 10, boltRadius: 0.35, boltRange: 14, relink: 0.45, rebound: 4, overshoot: 3 },
       // 環軌弩陣：生命 < 80%、40%；4 輪「瞄準 1.2 秒（轉速 60×lerp(3,1,距離/5) 度／秒，預測彈道）→ 射出穿透光栓（速 60、射程 20、r0.6）1×AP 暗、擊退 2／0.5 → 0.15」，最後 0.6
       arbalest: { range: 20, hp: 0.8, chance: 0.4, cooldown: 15, channel: 0.25, rounds: 4, aim: 1.2, after: 0.15, postDaze: 0.6, speed: 60, front: 1.2, maxDist: 20, r: 0.6, aimSpeed: 60, coef: 1, stat: "ap", element: "dark", knockback: 2, knockbackTime: 0.5 },
       // 折晶冰障：生命 < 90%、40%；護盾＝最大生命 5%、3 秒；盾破或到期時（還活著）在腳下圓 r3.5 1×AD 寒
@@ -105,7 +107,7 @@ const TRIOATH = {
     },
     // 死亡獎勵（BOSS_PRIMUS.md OnDeath）：星塵＝Range(16, 16＋1) 整數＋難度 bossKillBonusStardust（easy 0／normal 2／hard 4／nightmare 7；catalogs/settings_and_pools.json）
     //   ＋每個 Evil 清醒夢 3（本作沒有清醒夢＝0）。本作沒有星塵貨幣：照房間修飾器「星塵遍地」換成夢塵（×0.4）。
-    death: { stardust: [16, 16], difficultyStardust: { easy: 0, normal: 2, hard: 4, nightmare: 7 }, dustPerStardust: 0.4 },
+    death: { stardust: [16, 16], difficultyStardust: { easy: 0, normal: 2, hard: 4, nightmare: 7, limbo: 7 }, dustPerStardust: 0.4 },
     // 結局（OATH_ENDING_FLOW.md、oath_flow_parameters.json sceneSingleton）：真正死亡 → 4.5 秒白幕 → 再 4＋0.5 秒（t=9）傳送到門檻、回滿、Daze 4、無限 25% 緩速
     //   → 再 3 秒（t=12）鏡頭 5 秒 EaseInOutQuad 回原、移除白幕、可用光柱 → 使用光柱：全體 Daze beforeCutsceneDelay＋1、等 beforeCutsceneDelay 2.5 → 結局演出 → 完成才結算。
     // 規格的終局區在 room.0054（首領房本身）遠處：門檻 (20.84,123.1,−531.9)、光柱 (20.43,123.16,−479.92)，兩點相距約 52、光柱在門檻 forward（+Z）方向。
@@ -192,6 +194,10 @@ const ZONE = {
     legacyRoomPools: { start: ["room.pivot_gate"], combat: ["room.pivot_porch"], merchant: [], boss: ["room.pivot_ring"] },
     // 規格 spawn_Primus_Boss：只有三誓斷界者、initialDelay 1。門廊房沒有刷怪規則 → 不寫 combat（generateEncounter 回傳 none＝進房即清）
     encounters: { boss: { bosses: ["enemy.trioath"], initialDelay: 1 } },
+    // 敲門（規格 Shrine_PrimusDoor.cs＋official_parameter_overrides：delay 0、knockback 1.25／0.25、maxTotalUseCount 1）：
+    //   全員 Daze delay＋2 → delay 秒後暈 10 秒、門口範圍內的英雄被推離門 → 1 秒後播 director → 完成回呼：解除暈眩、LoadNode(to = 2)。
+    //   假設：範圍 DewCollider 半徑沒收錄（4）；director 長度由 timeline 決定（4 秒，可略過）。src/sim/batches/zone_special_primus_door.js
+    primusDoor: { delay: 0, dazeExtra: 2, stun: 10, knockback: 1.25, knockbackTime: 0.25, range: 4, directorDelay: 1, director: 4 },
   },
   refs: { rooms: ROOMS.map((r) => r.id), enemies: ["enemy.trioath"] },
 };
@@ -205,6 +211,10 @@ const locale = {
   "enemy.trioath.pillar": "F　走入光柱", "enemy.trioath.threshold": "初始之夢的門檻", // 本作命名（終局光柱的互動提示）
   // 入口：寂鐘原（tier 3）首領房清房後出口旁的「初始之夢」裂隙（src/run/session.js、hud.js）；本作文字（規格提示 meetTheBeginning）
   "ui.prompt.dreamRift": "觸碰初始之夢的裂隙", "ui.prompt.dreamRiftConfirm": "再按一次：前往樞光庭（回不來）",
+  // 樞光庭的出口：門廊的門（規格 InGame_Interact_Knock「敲門」）、起點房出口的確認（規格「是／取消」，本作再按一次 F）
+  "ui.prompt.knock": "敲門", "ui.prompt.exitConfirm": "再按一次：前往折面門廊",
+  // 樞光庭起點房的神器給予者（規格 Shrine_ArtifactGiver「看一看」、Artifact_ATaleOfTheChamber；名稱本作命名）
+  "ui.prompt.rmm.artifact": "看一看：{name}（星塵 60 → 夢塵）", "artifact.taleOfTheChamber.name": "密室的故事",
   // 結算畫面的結局名（run.result.ending；src/ui/screen_results.js）
   "ui.results.ending.pureWhiteDream": "結局・純白之夢", "ui.results.endingSub.pureWhiteDream": "三誓斷界者倒下，你走進了初始之夢的光裡",
   "fx.ult.trioathAdapt": "第二誓・術式", "fx.ult.trioathRage": "第三誓・雙刃",
@@ -214,7 +224,7 @@ const locale = {
 
 const need = (p, fields) => fields.filter((f) => typeof p[f] !== "number").map((f) => `參數 ${f} 必須是數字`);
 const behaviors = {
-  primusTrioath: { kinds: ["enemy"], validate: (p) => [...need(p, ["hp", "radius", "speed", "ad", "ap"]), ...["moves", "adaptation", "phaseSwitch", "rageShield", "arena", "droppedBlades", "death", "ending"].filter((k) => !p[k] || typeof p[k] !== "object").map((k) => `參數 ${k} 必須是物件`)] },
+  primusTrioath: { kinds: ["enemy"], validate: (p) => [...need(p, ["hp", "radius", "speed", "ad", "ap"]), ...["moves", "adaptation", "phaseSwitch", "rageShield", "droppedBlades", "death", "ending"].filter((k) => !p[k] || typeof p[k] !== "object").map((k) => `參數 ${k} 必須是物件`)] },
 };
 
 const assets = [{ contentId: "enemy.trioath", event: "sprite", asset: { type: "sprite", painter: "spTrioath" } }];

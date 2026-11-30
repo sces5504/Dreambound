@@ -2,6 +2,7 @@
 // 顯示層只「讀」world 的實體與事件，不改它。存檔不存 world（遭遇中重開＝從進房節點重建）。
 // 呼叫者：src/run/session.js（瀏覽器與測試共用）。
 
+import { initTutorial, tickTutorial } from "./tutorial.js";
 import { cutsceneCommand } from "./cutscene.js";
 import { createRng } from "./rng.js";
 import { circleRectPush, dist2 } from "./geometry.js";
@@ -17,6 +18,9 @@ import { initRoomMods, tickRoomMods } from "./room_mods.js";
 import { initMirage, tickMirage } from "./mirage_skin.js";
 import { cellIndex, openCell, nearestOpen } from "./room_grid.js";
 import { tickSectionRoom } from "./room_sections.js";
+import { tickCurses } from "./curses.js"; // 詛咒的計時效果
+import { initLucid, tickLucid } from "./lucid_dreams.js"; // 清醒夢
+import { initLimbo } from "./limbo.js"; // 靈薄獄
 
 export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
@@ -33,8 +37,9 @@ export const ticks = (seconds) => Math.max(1, Math.round(seconds * TICK_RATE));
  * @param {object} o.heroSetup { heroId, equipment, hp }（見 hero.js createHero）
  * @param {number} o.depth 地圖深度（難度）
  * @param {object|null} o.mirage 幻膚設定（src/sim/mirage_skin.js mirageRoomConfig；null＝沒開）
+ * @param {object|null} o.lucid 清醒夢設定（src/run/lucid_run.js lucidRoomConfig；null＝沒選）
  */
-export function createWorld({ content, roomId, roomSeed, encounter, heroSetup, depth = 0, nodeType = "combat", mods = [], props = [], mirage = null }) {
+export function createWorld({ content, roomId, roomSeed, encounter, heroSetup, depth = 0, nodeType = "combat", mods = [], props = [], mirage = null, lucid = null, limbo = null }) {
   const roomDef = content.get(roomId);
   const world = {
     content,
@@ -62,6 +67,8 @@ export function createWorld({ content, roomId, roomSeed, encounter, heroSetup, d
   };
   world.room = buildRoomLayout(world, roomDef);
   initMirage(world, mirage); // 幻膚（要在修飾器之前：修飾器可能生成敵人）
+  initLucid(world, lucid); // 清醒夢（在幻膚之後：宿命沼會加幻膚機率；在英雄與敵人之前）
+  initLimbo(world, limbo); // 靈薄獄（在幻膚之後：深度 4 加幻膚機率；在英雄與敵人之前；沒選＝world.limbo null）
   initRoomMods(world, mods, props); // 房間修飾器（要在英雄之前：英雄會套用修飾器加成）
   world.hero = createHero(world, heroSetup);
   // 非戰鬥房（或重新整理後已清的戰鬥房）一進來就是「已清」：出口開
@@ -69,6 +76,7 @@ export function createWorld({ content, roomId, roomSeed, encounter, heroSetup, d
     world.flags.cleared = true;
     world.flags.exitOpen = true;
   }
+  initTutorial(world); // 教學房（房間 params.tutorial；src/sim/tutorial.js）
   emit(world, "room.enter", { roomId, nodeType, w: world.room.w, h: world.room.h });
   return world;
 }
@@ -86,12 +94,17 @@ function runTimers(world) {
   for (const t of due) t.fn(world);
 }
 
+const EVENT_CAP = 4000; // world.events 沒被取走時的上限（見 emit）
+
 /** 發出一個事件（顯示層會依 kind 播放特效／音效）。 */
 export function emit(world, kind, data = {}) {
   // 事件名稱永遠是 kind；資料裡若也有 kind（例：精華觸發的種類、掉落物是技能或精華），改放在 subKind（不覆蓋事件名稱）
   const event = { ...data, seq: ++world.seq, tick: world.tick, kind };
   if (data.kind !== undefined) event.subKind = data.kind;
   world.events.push(event);
+  // 沒有人取走事件時（無頭模擬、測試、之後的伺服器）不要無限長大：超過 4000 筆只留最近 2000 筆。
+  // 模擬裡唯一讀 world.events 的是星座的擊殺金幣（只看同一個 tick 的最後 12 筆），所以截掉舊的不影響玩法；瀏覽器每幀都會取走，碰不到上限。
+  if (world.events.length > EVENT_CAP) world.events.splice(0, world.events.length - EVENT_CAP / 2);
   if (world.eventLog) world.eventLog.push(event);
   return event;
 }
@@ -118,6 +131,13 @@ export function findEntity(world, id) {
 /** 依隊伍取存活目標。 */
 export function enemiesOf(world, team) {
   return world.entities.filter((e) => e.alive && e.hittable && e.team !== team && !e.spawning);
+}
+
+/** 範圍攻擊／投射物打得到的目標：一般＝其他隊伍；清醒夢「至暗衝動」時怪物的攻擊也打其他怪物（不打自己）。 */
+export function victimsOf(world, team, sourceId = 0) {
+  const list = enemiesOf(world, team);
+  if (!(world.lucidFx?.urge && team === "enemy")) return list;
+  return list.concat(world.entities.filter((e) => e.alive && e.hittable && !e.spawning && e.type === "enemy" && e.team === "enemy" && e.id !== sourceId && e.behavior !== "modInert"));
 }
 
 export function nearestEnemyOf(world, team, x, y, maxRange = Infinity) {
@@ -269,13 +289,18 @@ export function stepWorld(world, command) {
   for (const e of world.entities.slice()) {
     if (!e.alive || e === hero) continue;
     if (e.type === "enemy" && enemyTurn) {
+      world.actingEnemy = e; // 正在行動的敵人（獵人 AI 預判覆寫讀，src/sim/hunted.js）
       updateEnemy(world, e, enemyDt);
+      world.actingEnemy = null;
       updateKnockback(world, e, enemyDt);
     }
   }
   if (enemyTurn) tickMirage(world); // 幻膚的特殊攻擊與聖庇（敵方時鐘）
   runTimers(world);
   tickRoomMods(world);
+  tickCurses(world); // 詛咒（心錨、誘夢病、淡憶、夢遊；沒有詛咒時什麼都不做）
+  tickLucid(world); // 清醒夢（沒選時什麼都不做）
+  tickTutorial(world); // 教學房腳本（沒有就什麼都不做）
   updatePickups(world);
   updateProjectiles(world, DT, enemyDt);
   updateAreas(world, DT, enemyDt);

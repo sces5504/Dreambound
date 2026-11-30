@@ -13,7 +13,7 @@ import { nextFloat, range as randRange, int } from "../rng.js";
 import { spawnArea } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { applyStatus } from "../statuses.js";
-import { startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemySpeed, channelOf, postOf, createEnemy, interruptEnemy, enemyDamage } from "../enemies/common.js";
+import { startAction, ready, setCooldown, cdTicks, angleToHero, walkToward, inRange, enemySpeed, channelOf, postOf, createEnemy, interruptEnemy, enemyDamage } from "../enemies/common.js";
 import { predictHero, predictionStrength } from "../enemies/ink_enemies.js";
 import {
   DEG, easeOutQuad, linear, dmgOf, inRoom, detachedArea, warnShape, frontRect, frontCircle, clearMoveFlags, dashStrikePhase, jumpPhase,
@@ -27,13 +27,13 @@ const hasteScale = (e) => 1 / (1 + (e.mods.haste ?? 0) / 100); // 技能急速�
 function chargeReady(world, e, move, cooldown, max) {
   if (!(max > 1)) return ready(world, e, move);
   const c = e.charges[move] ?? (e.charges[move] = { n: max, at: 0 });
-  while (c.n < max && c.at && world.enemyClock >= c.at) { c.n++; c.at = c.n < max ? c.at + ticks(cooldown) : 0; }
+  while (c.n < max && c.at && world.enemyClock >= c.at) { c.n++; c.at = c.n < max ? c.at + cdTicks(e, cooldown) : 0; }
   return c.n > 0 && ready(world, e, move);
 }
 function spendCharge(world, e, move, cooldown, max) {
   if (!(max > 1)) { setCooldown(world, e, move, cooldown); return; }
   const c = e.charges[move];
-  if (!c.at) c.at = world.enemyClock + ticks(cooldown);
+  if (!c.at) c.at = world.enemyClock + cdTicks(e, cooldown);
   c.n--;
   setCooldown(world, e, move, 0.5); // 假設：連續充能之間至少 0.5 秒
 }

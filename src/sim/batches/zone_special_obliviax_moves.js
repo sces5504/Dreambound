@@ -12,6 +12,7 @@ import {
   hero, face, circle, arc, box, unit, yawToDir, sweepTo, predictSelf, predictionStrength, insideCircle, flatDir, hit, visualShot, resetCooldown,
   predict, roundEven, intRange, rollRange, roll, inRoom,
 } from "./zone_special_obliviax_kit.js";
+import { cameraCue } from "../cutscene.js"; // 推鏡（鏡頭離開英雄時給英雄無敵）
 
 const TICK = 1 / 60;
 const special = (world) => world.encounter?.scale?.specialSkill ?? 0.25; // 規格 GetSpecialSkillChanceMultiplier（普通 0.25）
@@ -169,7 +170,7 @@ export function turretMode(world, e, target = hero(world)) {
     { name: "windup", seconds: ch },
     {
       name: "turret", seconds: m.shots * m.interval,
-      onStart: (w, self, a) => { a.data.next = 0; a.data.i = 0; emit(w, "camera.cue", { focus: { entityId: self.id }, zoom: 1.25, seconds: 1 }); },
+      onStart: (w, self, a) => { a.data.next = 0; a.data.i = 0; cameraCue(w, { focus: { entityId: self.id }, zoom: 1.25, seconds: 1 }); },
       onTick: (w, self, a) => {
         while (a.data.i < m.shots && a.t >= a.data.next - 1e-9) {
           const tgt = target?.alive ? target : hero(w)?.alive ? hero(w) : null;
@@ -263,7 +264,7 @@ export function needleBurst(world, e) {
   const m = e.moves.needleAtk;
   setMode(e, "needle", { burst: true });
   banner(world, "obliviaxNeedleBurst");
-  emit(world, "camera.cue", { focus: { entityId: e.id }, zoom: 1.4, seconds: 1.1 });
+  cameraCue(world, { focus: { entityId: e.id }, zoom: 1.4, seconds: 1.1 });
   warnArea(world, e, circle(e.x, e.y, 40), m.startDelay + m.delay, "ink"); // 全場（不看距離）
   startAction(world, e, "needleBurst", [
     { name: "windup", seconds: m.startDelay },
@@ -372,7 +373,7 @@ function backStepInstance(world, e) {
       name: "windup", seconds: m.cast,
       onStart: (w, self) => {
         banner(w, "obliviaxBackStep");
-        emit(w, "camera.cue", { focus: { entityId: self.id }, zoom: 1.15, seconds: 1.2 });
+        cameraCue(w, { focus: { entityId: self.id }, zoom: 1.15, seconds: 1.2 });
         // 規格：命中時把範圍重設到首領位置／朝向（首領 Daze 中不會動，預警形狀＝命中形狀）
         hit(w, self, {
           shape: arc(self.x, self.y, m.radius, self.dir, m.arcDeg), delay: m.cast, coef: m.coef, stat: m.stat, element: m.element, style: "ink", tag: "obliviaxBackStep",

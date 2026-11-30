@@ -10,6 +10,7 @@ import { roll, chargeReady, setCharges, stepMovers, banner } from "./zone_specia
 import { hero, intRange, castLocked, releaseCooldown, resetForm, tickTimed, stepThings } from "./zone_special_maw_kit.js";
 import { MOVES_A } from "./zone_special_maw_moves.js";
 import { MOVES_B, tickOverdrive, mawPactBeast } from "./zone_special_maw_moves_b.js";
+import { cameraCue } from "../cutscene.js"; // 推鏡（鏡頭離開英雄時給英雄無敵）
 
 export const MOVES = { ...MOVES_A, ...MOVES_B };
 const CHARGED = ["shadowWalk", "sliceThroat"]; // 規格 maxCharges 2
@@ -107,7 +108,7 @@ function tickTier(world, e) {
   e.ai.topTier = t;
   banner(world, t === 2 ? "mawTier2" : "mawTier1");
   emit(world, "enemy.rage", { entityId: e.id, x: e.x, y: e.y });
-  emit(world, "camera.cue", { focus: { entityId: e.id }, zoom: 1.45, seconds: 1.2 });
+  cameraCue(world, { focus: { entityId: e.id }, zoom: 1.45, seconds: 1.2 });
 }
 
 /** 規格 Helper_CanBeCast：沒有在出招、沒有被只封技能的通道鎖住、冷卻／充能好了；棘契伴獸還在時不能再召喚。 */

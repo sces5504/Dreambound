@@ -15,9 +15,10 @@ import { angleTo, dist } from "../geometry.js";
 import { nextFloat, range as randRange } from "../rng.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
-import { startAction, ready, setCooldown, walkToward, inRange, enemyDamage, enemySpeed, channelOf, postOf } from "../enemies/common.js";
+import { startAction, ready, setCooldown, cdTicks, walkToward, inRange, enemyDamage, enemySpeed, channelOf, postOf } from "../enemies/common.js";
 import { clampRoom, pullTo, predictHero, predictionStrength } from "../enemies/ink_enemies.js";
 import { DEG, easeOutQuad, hitOf, ahead, randomRoomPoint, onSphereXZ, area, syncTelegraph, timeline } from "./zone_snowmountain_enemies.js";
+import { cameraCue } from "../cutscene.js"; // 推鏡（鏡頭離開英雄時給英雄無敵）
 
 const hardPool = (world) => !!world.encounter?.scale?.hardBoss;
 const NORMAL_POOL = ["auraBlade", "summonSword", "deathFromAbove", "whirlwind"];
@@ -100,14 +101,14 @@ function choose(world, e, names) {
 function chargeState(world, e, name) {
   const m = e.moves[name];
   const c = (e.ai.charges ??= {})[name] ??= { n: m.charges, next: null, minUntil: 0 };
-  if (c.n < m.charges && c.next !== null && world.enemyClock >= c.next) { c.n++; c.next = c.n < m.charges ? world.enemyClock + ticks(m.cooldown) : null; }
+  if (c.n < m.charges && c.next !== null && world.enemyClock >= c.next) { c.n++; c.next = c.n < m.charges ? world.enemyClock + cdTicks(e, m.cooldown) : null; }
   return c;
 }
 function chargeReady(world, e, name) { const c = chargeState(world, e, name); return c.n > 0 && world.enemyClock >= c.minUntil; }
 function useCharge(world, e, name) {
   const m = e.moves[name], c = chargeState(world, e, name);
   c.n--; c.minUntil = world.enemyClock + ticks(m.minDelay ?? 0);
-  if (c.next === null) c.next = world.enemyClock + ticks(m.cooldown);
+  if (c.next === null) c.next = world.enemyClock + cdTicks(e, m.cooldown);
 }
 
 /** Swipe 許可：普攻後 allowSwipeTimeout 秒內、可施放、在 AI 射程。 */
@@ -122,7 +123,7 @@ function roar(world, e) {
   const r = e.params.roar;
   e.ai.roared = true;
   e.dir = angleTo(e.x, e.y, world.hero.x, world.hero.y);
-  emit(world, "camera.cue", { focus: { entityId: e.id }, zoom: r.zoom, seconds: r.cue });
+  cameraCue(world, { focus: { entityId: e.id }, zoom: r.zoom, seconds: r.cue });
   emit(world, "boss.roar", { entityId: e.id, x: e.x, y: e.y });
   emit(world, "boss.land", { x: e.x, y: e.y }); // 共用顯示：衝擊環＋震動（寒氣震波）
   startAction(world, e, "roar", [{ name: "charge", seconds: r.daze }]);
@@ -150,7 +151,7 @@ function ascendPhase(m, kind) {
       vanish(w, self);
       emit(w, "boss.jump", { entityId: self.id, toX: self.x, toY: self.y });
       emit(w, "boss.ultimate", { entityId: self.id, kind });
-      emit(w, "camera.cue", { focus: "hero", zoom: 0.88, seconds: 1.4 }); // 拉遠看劍雨（本作運鏡）
+      cameraCue(w, { focus: "hero", zoom: 0.88, seconds: 1.4 }); // 拉遠看劍雨（本作運鏡）
     },
     onTick: (w, self, a) => { self.jumpHeight = (a.t / m.ascend) * 4; },
     onEnd: (w, self) => { self.hidden = true; self.jumpHeight = 0; },
@@ -196,7 +197,7 @@ function landingPhases(e, m, postDaze, onDone) {
       onStart: (w, self) => {
         reappear(w, self);
         emit(w, "boss.land", { x: self.x, y: self.y });
-        emit(w, "camera.cue", { focus: { x: self.x, y: self.y }, zoom: 1.22, seconds: 0.5 });
+        cameraCue(w, { focus: { x: self.x, y: self.y }, zoom: 1.22, seconds: 0.5 });
       },
     },
     { name: "recover", seconds: postDaze, onStart: (w, self) => { reappear(w, self); onDone?.(w, self); } },
@@ -422,7 +423,8 @@ export const MOVES = {
               onResolve: (w3) => {
                 if (!s2.alive) return;
                 s2.ai.pillars.push({ x: p.x, y: p.y, from: w3.enemyClock + 1, until: w3.enemyClock + ticks(m.duration) }); // 首擊後等一幀才開 tick
-                area(w3, { source: s2, visualOnly: true, style: "danger", delay: m.duration, shape: { kind: "circle", x: p.x, y: p.y, r: m.zoneRadius } });
+                // 畫面：持續的冰地面＋外框（原本是 8 秒的預警圈，慢慢填滿、最後閃白像會爆炸，到期還播一次命中；稽核 B4）
+                emit(w3, "ink.zone", { x: p.x, y: p.y, r: m.zoneRadius, seconds: m.duration, style: "frost", sourceId: s2.id });
                 w3.hazards = (w3.hazards ?? []).filter((z) => z.until > w3.tick);
                 w3.hazards.push({ x: p.x, y: p.y, r: m.zoneRadius, until: w3.tick + ticks(m.duration) });
               },
@@ -494,7 +496,7 @@ function bladeRainBlade(world, e, m, p, j, n, last, state) {
     const f = yaw + Math.PI / 2; // 規格「前向」：刃的長邊（local X）垂直於前向
     pos = { x: state.target.x + Math.cos(f) * off, y: state.target.y + Math.sin(f) * off };
   } else {
-    if (j === 0) emit(world, "camera.cue", { focus: "hero", zoom: 0.9, seconds: 1.2 });
+    if (j === 0) cameraCue(world, { focus: "hero", zoom: 0.9, seconds: 1.2 });
     pos = j === 0 ? { x: h.x, y: h.y } : j === n - 1 ? predictHero(world, 0, randRange(world.rng, 0.7, 1)) : randomRoomPoint(world, m.scatter);
     yaw = nextFloat(world.rng) * Math.PI * 2;
   }

@@ -163,6 +163,7 @@ export const chompBite = {
     hero.phasing = true;
     emit(world, "cast", { heroId: hero.id, skill: "chompBite", x: hero.x, y: hero.y, dir: hero.dir });
     emitFx(world, skill, "dash", { x: hero.x, y: hero.y, dir: hero.dir, distance: dist(hero.x, hero.y, target.x, target.y), seconds: dist(hero.x, hero.y, target.x, target.y) / p.dashSpeed });
+    castComplete(world, hero, skill); // 施放完成＝建立實例的當下、傷害之前（規格 OnCastComplete → OnCastCompleteBeforePrepare；B3：迴響鉚等才收得到這次的命中）
   },
   step(world, hero, skill, dt) {
     const p = skill.params;
@@ -182,7 +183,6 @@ export const chompBite = {
     hero.phasing = false;
     strike(world, hero, skill, { kind: "circle", x: t.x, y: t.y, r: 0.4 }, p.dmg.bite, { filter: (e) => e === t, dir: hero.dir, each: () => ({ hitstop: 0.06 }) });
     heal(world, hero, apValue(hero, skill, p.healAp, p.healM), "chompBite");
-    castComplete(world, hero, skill);
   },
 };
 
@@ -409,12 +409,12 @@ export const igniteTarget = {
     startCooldown(world, skill, p.cooldown);
     emit(world, "cast", { heroId: hero.id, skill: "igniteTarget", x: hero.x, y: hero.y, dir: hero.dir });
     emitFx(world, skill, "cast", { x: hero.x, y: hero.y, dir: hero.dir, tx: target.x, ty: target.y });
+    castComplete(world, hero, skill); // 施放完成＝建立實例的當下、傷害之前（規格 OnCastComplete → OnCastCompleteBeforePrepare；B3：迴響鉚等才收得到這次的命中）
     if (elementStacks(target, "fire") > 0) {
       strike(world, hero, skill, { kind: "circle", x: target.x, y: target.y, r: p.burstRadius }, p.dmg.hit, { each: () => ({ amp: p.burstAmp, critFlag: true }) });
     } else {
       strike(world, hero, skill, { kind: "circle", x: target.x, y: target.y, r: 0.4 }, p.dmg.hit, { filter: (e) => e === target, dir: hero.dir });
     }
-    castComplete(world, hero, skill);
   },
   step() {},
 };

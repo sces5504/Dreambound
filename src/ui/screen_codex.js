@@ -71,6 +71,8 @@ export function codexScreen({ content, audio, actions }, state) {
         if (used.has(id) || !content.has(id)) continue;
         used.add(id);
         out.push({ id, def: content.get(id), group });
+        const ante = content.get(id).params.antechamber; // 首領前廳排在首領房後面（src/content/batches/spec_rooms.js）
+        if (ante && content.has(ante) && !used.has(ante)) { used.add(ante); out.push({ id: ante, def: content.get(ante), group }); }
       }
     }
     for (const r of content.all("room")) if (!used.has(r.id)) out.push({ id: r.id, def: r, group: t("ui.codex.legacyRooms") });
@@ -125,10 +127,18 @@ export function codexScreen({ content, audio, actions }, state) {
       const has = (key) => t(key) !== key;
       const moveName = (k) => (has(`${def.id}.move.${k}`) ? t(`${def.id}.move.${k}`) : has("move." + k) ? t("move." + k) : null); // 區域包的招式名：<敵人 id>.move.<招式>
       // 點招式 → 預覽小框直接播那一招（main.js previewMove）；預覽裡重現不了的招式（要特定相位／條件）灰掉
-      const found = new Set((actions.enemyMoves?.(def.id) ?? []).map((m) => m.key));
+      const foundList = actions.enemyMoves?.(def.id) ?? [];
+      const found = new Set(foundList.map((m) => m.key));
       const extra = [...found].filter((k) => !(p.moves ?? {})[k] && moveName(k)).map((k) => [k, {}]); // 資料沒列、但 AI 會用的動作（登場吼叫、瞬移…）
       const moveRow = ([k, m]) => `<div class="cx-move${found.has(k) ? " playable" : " locked"}" data-move="${esc(k)}" title="${esc(t(found.has(k) ? "ui.codex.movePlay" : "ui.codex.moveLocked"))}">${found.has(k) ? '<i class="cx-play">▶</i>' : '<i class="cx-play off">◇</i>'}<b>${esc(moveName(k))}</b>${m.coef ? `<span>${Math.round(m.coef * (m.stat === "ad" ? ad : ap))}（${m.coef} ${m.stat === "ad" ? "AD" : "AP"}）</span>` : ""}${m.cooldown ? `<small>${esc(t("ui.cooldown"))} ${m.cooldown}s</small>` : ""}</div>`;
-      const moves = [...Object.entries(p.moves ?? {}).filter(([k]) => moveName(k)), ...extra].map(moveRow).join("");
+      const rows = [...Object.entries(p.moves ?? {}).filter(([k]) => moveName(k)), ...extra];
+      // 有階段（形態、相位）的首領：招式依出招時的階段分組（src/run/codex_preview.js phaseOf）；找不到的招式放最後「要特定條件」
+      const phaseOfMove = new Map(foundList.map((m) => [m.key, m.phase]));
+      const phases = [...new Set(foundList.map((m) => m.phase).filter((v) => v !== null && v !== undefined && !["transition", "change", "dead"].includes(v)))];
+      const phaseName = (v, i) => (has(`${def.id}.form.${v}`) ? t(`${def.id}.form.${v}`) : has(`${def.id}.phase.${v}`) ? t(`${def.id}.phase.${v}`) : fmt(t("ui.codex.phaseN"), { n: i + 1 }));
+      const moves = phases.length < 2 ? rows.map(moveRow).join("")
+        : phases.map((v, i) => { const list = rows.filter(([k]) => found.has(k) && phaseOfMove.get(k) === v); return list.length ? `<div class="cx-phase">${esc(phaseName(v, i))}</div>${list.map(moveRow).join("")}` : ""; }).join("")
+          + (() => { const rest = rows.filter(([k]) => !found.has(k) || !phases.includes(phaseOfMove.get(k))); return rest.length ? `<div class="cx-phase dim">${esc(t("ui.codex.phaseOther"))}</div>${rest.map(moveRow).join("")}` : ""; })();
       return `<div class="cx-head"><canvas class="cx-big" width="40" height="40" data-sprite="${def.id}"></canvas><div><h2>${esc(t(def.nameKey))}</h2><div class="sub">${esc(has(def.descKey ?? def.id + ".desc") ? t(def.descKey ?? def.id + ".desc") : has(def.id + ".title") ? t(def.id + ".title") : "")}</div></div></div>
         <div class="cx-stats">${[["stat.maxHp", Math.round(p.hp * sc.hp)], ["AD", ad], ["AP", ap], ["stat.moveSpeed", p.speed], ["ui.codex.population", p.cost ?? "—"]].map(([k, v]) => `<div><small>${esc(t(k))}</small><b>${v}</b></div>`).join("")}</div>
         <div class="cx-tags">${p.unstoppable || def.boss ? `<span class="tag">${esc(t("ui.codex.unstoppable"))}</span>` : ""}${def.monsterType === "lesser" ? `<span class="tag">${esc(t("ui.codex.lesser"))}</span>` : ""}</div>

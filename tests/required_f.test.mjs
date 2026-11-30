@@ -150,12 +150,12 @@ export default {
     const sk = h.skills.r;
     t.eq(sk.def.skillType, "ultimate");
     startCooldown(w, sk, sk.params.cooldown);
-    const before = sk.cooldownUntil;
+    const before = sk.state.ultLeft; // 終極技：戰鬥充能（src/sim/ultimate_charge.js），返還＝需求 × 比例
     castComplete(w, h, sk);
     t.ok(near(h.stats.abilityPower, 100 + G("essence.aperture_mirror", "ap", 40)), "AP 加成");
     step(1);
     const ratio = 1 - 1 / (1 + G("essence.aperture_mirror", "refund", 40));
-    t.eq(before - sk.cooldownUntil, Math.round(sk.params.cooldown * ratio * 60), "依未縮放冷卻返還");
+    t.ok(near(before - sk.state.ultLeft, sk.params.cooldown * ratio, 1e-6), "依未縮放冷卻（充能需求）返還");
     castComplete(w, h, sk);
     step(5 * 60 + 2);
     t.ok(near(h.stats.abilityPower, 100), "5 秒後移除；冷卻中再施放不刷新");

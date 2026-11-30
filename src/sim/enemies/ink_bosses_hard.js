@@ -121,13 +121,19 @@ export const A_HARD = {
     setCooldown(world, e, "flintRush", m.cooldown);
     const bonus = m.speedBonus * (e.raging ? 1.25 : 1);
     startAction(world, e, "flintRush", [
-      { name: "channel", seconds: m.channel },
+      { name: "channel", seconds: m.channel, onStart: (w, self) => emit(w, "boss.charge", { entityId: self.id, x: self.x, y: self.y, seconds: m.channel }) }, // 畫面：引導光（稽核 B1）
       {
         name: "rush", seconds: m.duration,
-        onStart: (w, self, a) => { a.data.next = 0; a.data.hit = 0; a.data.dir = angleToHero(w, self); },
+        onStart: (w, self, a) => {
+          a.data.next = 0; a.data.hit = 0; a.data.dir = angleToHero(w, self);
+          // 畫面：整段衝撞期間跟著首領、標出身前判定區的灼燒地面（r＝方框半邊、往前 1.5＝方框中心）
+          emit(w, "enemy.rush", { entityId: self.id, x: self.x, y: self.y, dir: a.data.dir, r: m.box / 2, ahead: 1.5, seconds: m.duration });
+        },
         onTick: (w, self, a, dt) => {
           if (a.t >= a.data.next) {
             a.data.next = a.t + m.redirect; a.data.dir = angleToHero(w, self);
+            self.dir = a.data.dir;
+            emit(w, "enemy.dash", { entityId: self.id, x: self.x, y: self.y, dir: a.data.dir, boss: true }); // 畫面：每次重新瞄準的蹬地塵土與殘影
             if (self.raging && dist(self.x, self.y, w.hero.x, w.hero.y) < 6.5) applyStatus(w, w.hero, "slow", { duration: 0.5, amount: 0.35 });
           }
           const sp = enemySpeed(w, self) * (1 + bonus) * dt;

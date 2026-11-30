@@ -1,11 +1,16 @@
 // 程式音效（WebAudio 合成，不載入音檔）：揮刀、命中、暴擊、爆炸、格擋、受傷、預警、環境音。
 // 由模擬事件驅動（handleEvents）。純顯示層。第一次點擊／按鍵後才能啟動（瀏覽器規定）。
+// 可替換音檔：assets/audio/sounds.json（音效鍵 → 檔名）；背景音樂槽在 src/audio/music.js（assets/audio/music.json），音量與音效分開。
+
+import { cachedFetch } from "./prefetch.js";
+import { createMusic } from "./music.js";
 
 const SAMPLE_DIR = "assets/audio/";
 
 export function createAudio() {
   let ctx = null, master = null, verb = null, ambience = null;
   let volume = 0.55;
+  let musicVolume = 0.5, musicBus = null, music = null, wantedMusic = null; // 背景音樂（music.js）：自己的音量節點，不經過音效的 master
   const lastPlay = new Map();
   const samples = new Map(); // 音效鍵 → [AudioBuffer]（assets/audio/sounds.json 有填的才載入）
   let meter = null; // 音量表（除錯用）
@@ -13,12 +18,12 @@ export function createAudio() {
   /** 讀取可替換的音檔；失敗就維持合成音效。 */
   async function loadSamples() {
     let map;
-    try { map = await (await fetch(SAMPLE_DIR + "sounds.json")).json(); } catch { return; }
+    try { map = await (await cachedFetch(SAMPLE_DIR + "sounds.json")).json(); } catch { return; } // 讀取畫面已預先下載（src/audio/prefetch.js）
     for (const [key, value] of Object.entries(map)) {
       const files = (Array.isArray(value) ? value : [value]).filter((f) => f && !key.startsWith("_"));
       for (const file of files) {
         try {
-          const res = await fetch(SAMPLE_DIR + file);
+          const res = await cachedFetch(SAMPLE_DIR + file);
           if (!res.ok) throw new Error(res.status);
           const buf = await ctx.decodeAudioData(await res.arrayBuffer());
           if (!samples.has(key)) samples.set(key, []);
@@ -42,7 +47,7 @@ export function createAudio() {
     src.connect(g);
     out(g, loop ? 0 : 0.15);
     src.start();
-    return true;
+    return { src, g }; // 真值（呼叫端多半只看有沒有播）；循環音效要停時用 src／g
   }
 
   function ensure() {
@@ -72,6 +77,11 @@ export function createAudio() {
     comp.connect(meter);
     startAmbience();
     loadSamples();
+    musicBus = ctx.createGain();
+    musicBus.gain.value = musicVolume;
+    musicBus.connect(ctx.destination);
+    music = createMusic(ctx, musicBus, { fetchImpl: cachedFetch }); // 音樂檔也從預先下載的快取讀
+    if (wantedMusic) music.play(wantedMusic); // 啟動前就要求過的槽
     return true;
   }
 
@@ -224,7 +234,13 @@ export function createAudio() {
     "shrine.use": () => { tone({ freq: 220, to: 880, dur: 0.5, type: "triangle", gain: 0.1, wet: 0.6 }); burst({ dur: 0.5, freq: 2000, sweepTo: 6000, gain: 0.12, wet: 0.6 }); },
     "item.drop": () => tone({ freq: 1320, to: 1760, dur: 0.18, type: "sine", gain: 0.08, wet: 0.5 }),
     "item.pickup": (ev) => { if (sample("pickup")) return; for (const [i, f] of (ev.merged ? [659, 988, 1319] : [784, 1175]).entries()) tone({ freq: f, dur: 0.22, type: "triangle", gain: 0.08, wet: 0.4, delay: i * 0.05 }); },
-    "item.dismantle": () => { burst({ dur: 0.35, freq: 900, sweepTo: 200, type: "lowpass", gain: 0.25, wet: 0.3 }); tone({ freq: 440, to: 220, dur: 0.3, type: "sine", gain: 0.08, wet: 0.4 }); },
+    // 分解：破碎音效（音檔槽 dismantle_break；沒填就用合成的碎晶聲）
+    "item.dismantle": () => {
+      if (sample("dismantle_break", { jitter: 0.04 })) return;
+      burst({ dur: 0.22, freq: 5200, q: 0.8, type: "highpass", gain: 0.3, wet: 0.35 });
+      burst({ dur: 0.35, freq: 900, sweepTo: 200, type: "lowpass", gain: 0.2, wet: 0.3 });
+      for (const [i, f] of [2637, 3520, 2093, 3951].entries()) tone({ freq: f, to: f * 0.92, dur: 0.18, type: "triangle", gain: 0.035, wet: 0.5, delay: 0.02 + i * 0.035 });
+    },
     // 技能統一音效：依階段與形狀（新技能自動有聲音）
     "skill.fx": (ev) => {
       if (ev.phase === "strike" && !ev.quiet) {
@@ -300,11 +316,43 @@ export function createAudio() {
     "hero.death": () => { tone({ freq: 220, to: 55, dur: 1.5, type: "sawtooth", gain: 0.2, wet: 0.7 }); },
   };
 
+  // 按住分解（G）時的聲音：音檔槽 dismantle_hold（循環播放）；沒填就用合成的上升音，音高跟著按住進度
+  let holdVoice = null;
+  function setHold(p) {
+    if (!ctx || ctx.state !== "running") return;
+    if (p > 0 && !holdVoice) {
+      const played = sample("dismantle_hold", { loop: true, gain: 0.7, jitter: 0 });
+      if (played) holdVoice = { ...played, synth: false };
+      else {
+        const g = ctx.createGain(); g.gain.value = 0; g.connect(master);
+        const src = ctx.createOscillator(); src.type = "triangle"; src.frequency.value = 260;
+        const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 1800; src.connect(f).connect(g);
+        src.start();
+        g.gain.setTargetAtTime(0.05, ctx.currentTime, 0.03);
+        holdVoice = { src, g, synth: true };
+      }
+    }
+    if (holdVoice && p > 0 && holdVoice.synth) holdVoice.src.frequency.setTargetAtTime(260 + 620 * p, ctx.currentTime, 0.02);
+    if (holdVoice && p <= 0) {
+      const v = holdVoice; holdVoice = null;
+      v.g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+      try { v.src.stop(ctx.currentTime + 0.15); } catch { /* 已停 */ }
+    }
+  }
+
   return {
     unlock: () => { ensure(); ctx?.resume(); },
-    handleEvents(events) {
+    /**
+     * 每幀掛點（main.js syncUi 呼叫；全部唯讀）：{ view：title／lobby／codex／game…, session, world：目前畫的房間（可能是標題示範或營火背景）, paused }。
+     * 給環境音（依區域、房間狀態換底噪）、選單氛圍之類需要「現在在哪」的聲音用。目前沒做事；改音效只要改這裡，不必動 main.js。
+     */
+    update(state) { void state; },
+    /** 每幀呼叫：按住分解的進度 0–1（0＝停止按住的聲音）。 */
+    dismantleHold: setHold,
+    /** 模擬事件 → 音效。world：事件所在的房間（唯讀；用來查 entityId 是哪隻敵人、哪個英雄，做「每個招式不同聲音」）。 */
+    handleEvents(events, world = null) {
       if (!ctx || ctx.state !== "running") return;
-      for (const ev of events) handlers[ev.kind]?.(ev);
+      for (const ev of events) handlers[ev.kind]?.(ev, world);
     },
     ui: (kind) => {
       if (!ensure()) return;
@@ -320,6 +368,12 @@ export function createAudio() {
       if (kind === "claim") { for (const [i, f] of [392, 523, 659, 784].entries()) tone({ freq: f, dur: 0.4, type: "triangle", gain: 0.08, wet: 0.6, delay: i * 0.06 }); }
     },
     setVolume(v) { volume = v; if (master) master.gain.value = v; },
+    /** 背景音樂音量（Esc → 設定 → 音樂音量）。 */
+    setMusicVolume(v) { musicVolume = v; if (musicBus) musicBus.gain.value = v; },
+    /** 要求放某個音樂槽（src/audio/music.js pickMusicSlot）；同一槽重複呼叫不做事。音訊還沒啟動就先記著。 */
+    playMusic(slot) { wantedMusic = slot ?? null; music?.play(wantedMusic); },
+    /** 除錯：目前要求的槽與實際在放的檔案。 */
+    get musicState() { return { slot: wantedMusic, file: music?.file ?? null, volume: musicVolume }; },
     get state() { return ctx?.state ?? "not-started"; },
     /** 目前輸出的峰值（0..1），除錯用。 */
     peak() {

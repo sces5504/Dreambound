@@ -30,7 +30,13 @@ export const epMassCleanse = {
     startCooldown(world, skill, p.cooldown);
     emit(world, "cast", { heroId: hero.id, skill: "massCleanse", x: hero.x, y: hero.y, dir: pt.dir });
     const shape = { kind: "circle", x: pt.x, y: pt.y, r: p.radius };
-    strike(world, hero, skill, shape, p.dmg.cleanse, { each: () => ({ knockup: 1, hitstop: 0.04 }) }); // 規格 knockupAmount 1、doKnockback 0（沒有水平擊退）
+    // 2026-11-30 使用者指示：傷害在聖光落地那一刻（impactDelay 秒後，對上畫面 holy/smite 的落地），不是按鍵當下。
+    //   只有傷害延後：自己的淨化、回血、不可阻擋照原本在按鍵當下（使用者只要求改傷害時機）
+    emitFx(world, skill, "fall", { x: pt.x, y: pt.y, seconds: p.impactDelay });
+    schedule(world, p.impactDelay, (w) => {
+      if (!hero.alive) return;
+      strike(w, hero, skill, shape, p.dmg.cleanse, { each: () => ({ knockup: 1, hitstop: 0.04 }) }); // 規格 knockupAmount 1、doKnockback 0（沒有水平擊退）
+    });
     if (dist(hero.x, hero.y, pt.x, pt.y) <= p.radius + hero.r) {
       let elements = 0;
       for (const key of Object.keys(hero.statuses)) {
@@ -38,6 +44,7 @@ export const epMassCleanse = {
         else if (CLEANSABLE.includes(key)) { delete hero.statuses[key]; emit(world, "status", { targetId: hero.id, status: key, on: false }); }
       }
       if (elements) heal(world, hero, hero.stats.abilityPower * p.healAp * growth(skill, 1) * elements, "massCleanse");
+      if (world.activeCurses?.length) world.flags.cleanseCurses = true; // 規格 Ai_E_MassCleanse：CurseStatusEffect 全部銷毀（run 層移除：src/run/run_events.js）
       skill.state.unstoppableUntil = world.tick + ticks(p.unstoppable);
       emitFx(world, skill, "buff", { x: hero.x, y: hero.y, seconds: p.unstoppable });
     }
@@ -210,11 +217,13 @@ export const epSearingCharge = {
               skillDamage(w3, hero, skill, t, { ...p.dmg.sear, amp: mult - 1, dir, hitstop: 0.04 });
             }
           });
-          castComplete(w2, hero, skill);
         },
       });
       displace(w, hero, "dash");
     });
+    // 規格 channel 0.125 秒結束＝施放完成（建立衝鋒實例；之後的 windup 在實例裡），在傷害之前（B3）
+    const castAct = hero.action;
+    schedule(world, p.channel, (w) => { if (hero.action === castAct) castComplete(w, hero, skill); });
   },
   step(world, hero, skill) { if (hero.action.kind === "dash") stepDash(world, hero); else stepCast(world, hero); },
 };
@@ -257,6 +266,7 @@ export const epSliceThroat = {
     const p = skill.params;
     hero.dir = aimAngle(hero);
     startCooldown(world, skill, p.cooldown);
+    castComplete(world, hero, skill); // 規格 channel 0：施放完成＝建立實例，0.5 秒的揮刃延遲在實例裡；在傷害之前（B3）
     cast(world, hero, skill, slot, p.channel, "sliceThroat", (w) => {
       const dir = hero.dir;
       // 規格 Ai_E_SliceThroat：強化區＝前方 120°、半徑 4～5 的前緣帶（14 頂點）；普通區＝前方 120°、半徑 4.5 的扇形（8 頂點）。
@@ -271,7 +281,6 @@ export const epSliceThroat = {
       if (outerHits.length) cutCooldownByFullRatio(w, hero.skills[skill.slot] ?? skill, p.cooldownCutPerHit * outerHits.length);
       heal(w, hero, missing * p.healMissingPerHit * outerHits.length, "sliceThroat");
       strike(w, hero, skill, innerShape, p.dmg.inner, { filter: (t) => !outerSet.has(t.id), fx: { secondary: true }, each: () => ({ dir }) });
-      castComplete(w, hero, skill);
     });
   },
   step: stepCast,
@@ -290,6 +299,7 @@ export const epStygianRush = {
     hero.action = { kind: "charge", slot, t: 0, allowMove: true, max: ticks(p.timeout), full: ticks(p.chargeTime), botRelease: ticks(p.chargeTime) };
     skill.state.recastUntil = world.tick + ticks(p.timeout);
     emitFx(world, skill, "charge", { x: hero.x, y: hero.y, seconds: p.chargeTime });
+    castComplete(world, hero, skill); // 規格 Ai_E_StygianRush：按下就建立實例（蓄力在實例的 ChargingChannel 裡），衝刺傷害在之後（B3）
   },
   step(world, hero, skill) {
     const a = hero.action;
@@ -331,7 +341,6 @@ export const epStygianRush = {
         },
       });
       if (shield > 0) addShield(w, hero, shield, p.shieldTime);
-      castComplete(w, hero, skill);
     };
     emitFx(world, skill, "release", { x: hero.x, y: hero.y, dir, power: k });
     dashAction(world, hero, skill, skill.slot, dir, length, length / speed, {
@@ -398,6 +407,7 @@ export const epVileStrike = {
     // 每個目標生命比例嚴格 < 0.5 才暴擊並 ×1.5；所有命中者暈眩 1 秒。施放者死亡則取消。
     hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + ticks(p.dashTime));
     hero.dodgeInvuln = false;
+    castComplete(world, hero, skill); // 施放完成＝建立實例的當下、傷害之前（規格 OnCastComplete → OnCastCompleteBeforePrepare；B3：迴響鉚等才收得到這次的命中）
     dashAction(world, hero, skill, slot, pt.dir, pt.d, p.dashTime, {
       onEnd: (w) => {
         const at = { x: hero.x, y: hero.y };
@@ -408,7 +418,6 @@ export const epVileStrike = {
             each: (t) => ({ ...(t.hp / t.maxHp < p.lowHp ? { amp: p.lowHpAmp, critFlag: true } : {}), hitstop: 0.05 }),
             onHit: (t) => applyStatus(w2, t, "stun", { duration: p.stun, source: hero }),
           });
-          castComplete(w2, hero, skill);
         });
       },
     });
@@ -427,6 +436,7 @@ export const epWinterDive = {
     hero.dir = pt.dir;
     startCooldown(world, skill, p.cooldown);
     cast(world, hero, skill, slot, p.channel, "winterDive", (w) => {
+      castComplete(w, hero, skill); // 規格 channel 0.1 秒結束＝施放完成（建立躍起實例），落地傷害在之後（B3）
       hero.invulnUntil = Math.max(hero.invulnUntil, w.tick + ticks(p.airTime * 2 + p.descendTime));
       hero.dodgeInvuln = false;
       hero.action = { kind: "cast", slot, t: 0, duration: ticks(p.airTime + p.descendTime), allowMove: false, fire() {}, fired: true };
@@ -440,7 +450,6 @@ export const epWinterDive = {
           each: () => ({ knockup: 2, hitstop: 0.08 }),
           onHit: (t) => applyStatus(w2, t, "stun", { duration: p.stun, source: hero }),
         });
-        castComplete(w2, hero, skill);
       });
     });
   },

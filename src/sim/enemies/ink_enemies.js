@@ -31,6 +31,8 @@ export function predictHero(world, seconds, strength = 1) {
 /** 規格的難度預測強度曲線（普通：(0,0)(0.33,0)(0.921,0.41)(1,1)，約 1/3 機率完全不預測）。 */
 export function predictionStrength(world) {
   const x = nextFloat(world.rng);
+  if (world.actingEnemy?.smartPrediction) return x; // 獵人增益的 AI 預判覆寫（規格 predictionStrengthOverride = Random.value；src/sim/hunted.js）
+  if (world.lucidFx?.madLife) return world.lucidFx.madLife.base + x * world.lucidFx.madLife.random; // 清醒夢「狂命」（規格 GameManager.predictionStrengthOverride）
   const pts = [[0, 0], [0.33, 0], [0.921, 0.41], [1, 1]];
   for (let i = 1; i < pts.length; i++) {
     if (x <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0); }
@@ -360,7 +362,11 @@ function pounce(world, e) {
         pullTo(w, h, tx, ty, 0.1);
         applyStatus(w, h, "stun", { duration: m.stun, source: self });
         emit(w, "beast.grab", { entityId: self.id, x: tx, y: ty });
-        for (const [at, coef] of m.bites) schedule(w, at, (w2) => { if (self.alive) dealDamage(w2, { source: self, target: w2.hero, base: enemyDamage(self, coef, m.stat), type: "magic", tags: { skill: "beastBite" }, hitstop: coef >= 1 ? 0.08 : 0.03 }); });
+        for (const [at, coef] of m.bites) schedule(w, at, (w2) => {
+          if (!self.alive) return;
+          emit(w2, "beast.bite", { entityId: self.id, x: w2.hero.x, y: w2.hero.y, dir: angleTo(self.x, self.y, w2.hero.x, w2.hero.y), big: coef >= 1 }); // 畫面：每一口都有咬痕（原本只有抓住那一下，稽核 B9）
+          dealDamage(w2, { source: self, target: w2.hero, base: enemyDamage(self, coef, m.stat), type: "magic", tags: { skill: "beastBite" }, hitstop: coef >= 1 ? 0.08 : 0.03 });
+        });
       },
     },
     { name: "recover", seconds: postOf(e, m.post) },

@@ -8,9 +8,9 @@ import { createMemoryStorage } from "../src/run/save.js";
 import { createWorld, stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { adaptationPlan, guardStep, onFatal } from "../src/sim/batches/zone_special_primus_phase.js";
-import { unbrokenSlices, sliceAt } from "../src/sim/batches/zone_special_primus_arena.js";
 import { usePillar } from "../src/sim/batches/zone_special_primus_ending.js";
 import { curveAt } from "../src/render/zone_packs/zone_special_primus.js";
+import { findEnemyMoves } from "../src/run/codex_preview.js";
 
 const content = createContent();
 const P = content.get("enemy.trioath").params;
@@ -69,12 +69,11 @@ export default {
     t.ok(!b.alive, "雙刃：真正死亡");
     t.ok(w.primusEnding?.stage === "death", "交給結局");
   },
-  "轉換序列：新相位寫入後 postDaze 2.5 秒仍鎖著（不出招、無敵）；斷步改 2 充能但不補滿；腳下片塊受保護"(t) {
+  "轉換序列：新相位寫入後 postDaze 2.5 秒仍鎖著（不出招、無敵）；斷步改 2 充能但不補滿；沒有墜刃、場地不破（使用者指示拿掉片塊）"(t) {
     const w = ring();
     const b = ready(w);
-    // 首領站到右邊片塊上（i=0），轉階時那塊不能被打碎
     b.x = 23 + 14; b.y = 23;
-    const guarded = sliceAt(w, b.x, b.y);
+    w.eventLog.length = 0;
     b.cooldowns.dash = w.enemyClock + 9999; // 斷步冷卻中
     fatal(w, b); stepWorld(w, idle());
     let revealed = -1;
@@ -84,8 +83,8 @@ export default {
       if (revealed >= 0 && w.tick - revealed < 60 * 2.4) { t.ok(!b.action, "postDaze 中不行動"); t.ok(!b.ai.used.adaptAtk, "postDaze 中沒有普攻"); }
     }
     t.ok(revealed > 0 && !b.ai.locked && b.invulnUntil <= w.tick, "postDaze 後解鎖");
-    t.ok(!guarded.broken, "腳下的片塊受保護");
-    t.eq(unbrokenSlices(w).length, 4, "術式：打到剩 4 塊");
+    t.ok(!w.primusArena, "沒有片塊狀態");
+    t.eq(w.eventLog.filter((ev) => ev.kind === "boss.land").length, 0, "轉換中沒有落下墜刃");
   },
   "適應球數：ceil(請求÷每球量)，末球不縮水（T=45/F=0、T=0/F=20、T=90/F=6）"(t) {
     const plan = (T, F) => adaptationPlan({ params: P, ai: { combatTime: T, dealtFactor: F } });
@@ -145,7 +144,7 @@ export default {
     t.eq(g.shield.amount, sLocked, "轉換無敵中不扣");
     while (b.ai.locked) stepWorld(w, idle());
     const s0 = g.shield.amount;
-    steps(w, 60);
+    for (let i = 0; i < 60; i++) { b.action = null; b.invulnUntil = 0; w.hero.invulnUntil = Infinity; stepWorld(w, idle()); } // 不讓招式自己的無敵與命中停頓（hitstop 時不跑 preUpdate）混進來
     t.ok(near(s0 - g.shield.amount, g.init / 70, 0.02), `一秒扣 ${(s0 - g.shield.amount).toFixed(1)}≈${(g.init / 70).toFixed(1)}`);
     b.invulnUntil = Infinity;
     const s1 = g.shield.amount;
@@ -194,7 +193,6 @@ export default {
     t.eq(w.hero.hp, w.hero.maxHp, "回滿");
     t.ok(Math.hypot(w.hero.x - st.threshold.x, w.hero.y - st.threshold.y) <= 1.5 + 1e-6, "門檻 1.5 內");
     t.ok(w.hero.statuses.stun && w.hero.statuses.slow?.amount === 0.25, "Daze＋25% 緩速");
-    t.eq(unbrokenSlices(w).length, 8, "本作：片塊復原");
     t.ok(!usePillar(w, b), "12 秒前不能用光柱");
     at(12.02);
     t.eq(st.stage, "walk");
@@ -265,5 +263,10 @@ export default {
     const want = ["forceAtk", "swipe", "dash", "grab", "jump", "castDrop", "goldRain", "adaptAtk", "arbalest", "iceBlock", "smiteStorm", "starfall", "doom", "rageAtk", "dashAttack", "massDelusion", "massSilence"];
     const missing = want.filter((m) => !seen.has(m));
     t.eq(missing, [], `沒看到：${missing.join("、")}（看到：${[...seen].join("、")}）`);
+  },
+  "圖鑑：預覽依 codexPhases 走完轉階，第二誓、第三誓的招式找得到且標上階段"(t) {
+    const moves = findEnemyMoves(content, content.get("enemy.trioath"), { seconds: 60 });
+    const phase = Object.fromEntries(moves.map((m) => [m.key, m.phase]));
+    t.eq([phase.forceAtk, phase.adaptAtk, phase.rageAtk], ["force", "adapt", "rage"]);
   },
 };

@@ -6,7 +6,7 @@
 
 import { emit, ticks, schedule } from "../world.js";
 import { cancelAreasFrom } from "../areas.js";
-import { startCutscene } from "../cutscene.js";
+import { startCutscene, cameraCue } from "../cutscene.js";
 import { ready, inRange } from "../enemies/common.js";
 import { roll, arenaOf, banner, angleDiff } from "./zone_special_kit.js";
 import { MOVES, DT, stepInstances, endInstances, tickSummonCooldown, summonReady, setMode, lightMote } from "./zone_special_light_moves.js";
@@ -53,7 +53,7 @@ export function killBehavior(world, e) {
   const K = e.params.killFade;
   world.flags.lightJailFade = { startTick: world.tick, x: e.x, y: e.y, fadeDuration: K.fadeDuration, alphaLoop: K.alphaLoop, decalTarget: K.decalTarget };
   banner(world, "lightDawn");
-  emit(world, "camera.cue", { focus: { x: e.x, y: e.y }, zoom: 1.3, seconds: K.fadeDuration });
+  cameraCue(world, { focus: { x: e.x, y: e.y }, zoom: 1.3, seconds: K.fadeDuration });
 }
 
 // ---------------------------------------------------------------- 決策（規格 AIUpdate）

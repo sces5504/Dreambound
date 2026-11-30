@@ -338,7 +338,7 @@ function purgatoryTouch(world, e, t) {
 function burningFloor(world, e, p) {
   const m = e.moves.holyPurgatory;
   const key = `polarisFloor${(e.ai.floorSeq = (e.ai.floorSeq ?? 0) + 1)}`;
-  emit(world, "ink.zone", { x: p.x, y: p.y, r: m.radius, seconds: m.floorTicks * m.floorInterval });
+  emit(world, "ink.zone", { x: p.x, y: p.y, r: m.radius, seconds: m.floorTicks * m.floorInterval, style: "fire", sourceId: e.id }); // style：畫面配色（燃燒地面；稽核 B6）
   runSeq(world, e, (function* () {
     for (let k = 0; k < m.floorTicks; k++) {
       for (const t of targetsIn(world, e, circle(p.x, p.y, m.radius))) {

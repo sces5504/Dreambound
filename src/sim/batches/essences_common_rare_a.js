@@ -7,7 +7,7 @@ import { nextFloat } from "../rng.js";
 import { heal } from "../combat.js";
 import { applyStatus, elementStacks } from "../statuses.js";
 import { addBuff } from "../essences.js";
-import { cutCooldown } from "../skills/skill_common.js";
+import { cutCooldown, cutCooldownMaxRatio } from "../skills/skill_common.js";
 import {
   gv, clamp01, monstersNear, roundEven, inCombat, elementOf, effLevel, enemiesNear, pick, loop, onTakeDamage, timedStat, endTimed,
   stackShield, chainDamage, essenceProjectile, ringBurst, watchGains, trackSkillWindow, skillHealFilter, current,
@@ -235,9 +235,9 @@ export const HANDLERS_A = {
       st.readyAt = w.tick + ticks(p.cooldown);
       emit(w, "essence.proc", { kind: "ecr_aperture", x: h.x, y: h.y });
       timedStat(w, h, `ecrAperture${skill.slot}`, "abilityPower", gv(p.ap, q), p.duration, { keepAmount: true });
-      if (skill.def.skillType === "ultimate") {
+      if (skill.ultimate) {
         const ratio = 1 - 1 / (1 + gv(p.refund, q));
-        schedule(w, 0, (w2) => cutCooldown(w2, skill, (skill.params.cooldown ?? 0) * ratio)); // 規格：按配置的「未縮放」最大冷卻算減量；冷卻在施放後才開始，下一 tick 再返還
+        schedule(w, 0, (w2) => cutCooldownMaxRatio(w2, skill, ratio)); // 規格 Gem_R_Epiphany ApplyCooldownReductionByRatio：需求 × 比例（終極充能）；冷卻在施放後才開始，下一 tick 再返還
       }
     });
   },
@@ -245,12 +245,14 @@ export const HANDLERS_A = {
   /** 回光槽 essence.0069：你的任何光屬性傷害讓此技能冷卻縮短 ratio×proc（終極 ×0.4）。規格「冷卻縮減也套用到同槽精華」需要共用掛點，尚未接通。 */
   ecrLightreturn(world, hero, skill, p, q) {
     if (!skill) return;
-    const ratio = gv(p.ratio, q) * (skill.def.skillType === "ultimate" ? p.ultRatio : 1);
+    const ratio = gv(p.ratio, q) * (skill.ultimate ? p.ultRatio : 1);
     // 觀察持有者每一段傷害（含連鎖）：用 globalHitMods 只讀、不修改
     hero.globalHitMods.push((w, h, t, hit, element) => {
       if (element !== "light" || t.team === h.team) return null;
       if (skill.cooldownUntil <= w.tick && !skill.rechargeAt) return null;
-      cutCooldown(w, skill, (skill.params.cooldown ?? 0) * ratio * clamp01(hit.proc ?? 1)); // 規格：比例減冷卻按配置的未縮放冷卻算
+      const r = ratio * clamp01(hit.proc ?? 1); // 規格 Gem_R_Flow ApplyCooldownReductionByRatio：按配置的未縮放冷卻算
+      if (skill.ultimate) cutCooldownMaxRatio(w, skill, r); // 終極技：充能需求 × 比例
+      else cutCooldown(w, skill, (skill.params.cooldown ?? 0) * r);
       emit(w, "essence.proc", { kind: "ecr_lightreturn", x: h.x, y: h.y });
       return null;
     });

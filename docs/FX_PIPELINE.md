@@ -33,16 +33,55 @@
   - `ENEMY_FX`：個別敵人／首領：`area`（依形狀）、`<招式名>`（只限那一招，對 `source.action.name`）、`proj`、`death`、`spawn`、`intro`。
   - `MIRAGE_FX`：幻膚事件與 `area.<招式>`。`SKILL_FALLBACK_FX`：記憶沒寫配方的階段（phase × style）。
   - `allFxNames()`：全部表用到的名稱（`fx_bridge` 預先載入、測試檢查）。
-- **配方項目**（格式同 `skill_fx_recipes.js`）：`{ fx, at, turn, fit, k, speed, skip, light, layer, follow, hold, life, once, native, pal, color, opts, aim, actor, dy, ahead, flip, rot, chance }`。
+- **配方項目**（格式同 `skill_fx_recipes.js`）：`{ fx, at, turn, face, fit, fitTo, k, speed, skip, light, layer, follow, hold, action, life, once, perSpot, sustain, native, pal, color, opts, aim, actor, dy, ahead, flip, rot, chance }`。
+  - `evOpts`：事件欄位原樣交給特效選項（例：`["halfArc"]`，格擋的真正角度由模擬帶在 skill.fx 事件裡）。
   - `at`：origin／hero／entity／target／from／to／start／near／mid／tip／end；`follow`：true（英雄）／"entity"／"target"／"event"；
     `hold`："stance"／"seconds"／"charge"／"alive"／"event"／秒數；`actor`："required" 用該敵人自己的精靈當 pixelfx 的身體（死亡、閃現、狀態），沒有精靈就不播（不會畫出 pixelfx 的假人）。
   - 顏色：`native` 原色 → `pal` → `color` → 呼叫者給的顏色（事件、元素、技能顏色、幻膚顏色）。
 - **`src/render/fx_player.js`（播放器）**：`play(list, ev, world, col, key)`、`anchor`、`ensureProjectile`／`projectileSpawn`／`projectileEnd`、`enemyRecipe`（敵人 → 區域）、
   `actorOf`（敵人精靈 → pixelfx actor）、`fxRamp`、`hexToRgb`、`FX_ADJUST`（各特效的大小鍵、角度偏移、亮度上限）。
   pixelfx 的碎石預設紫灰，播放器統一換成土色。
-- **`src/render/fx_custom/`**：`bolt-link`（兩點間閃電：連鎖閃電、熔脊連鎖點燃）、`energy-beam`（可調長寬的光束：首領光束、刻輪光掃、逐光巨軀、定星射）、`crescent-wave`（飛行月牙斬波）、
-  `blade-cyclone`（俯視的繞身旋斬，radius＝打擊半徑：交鋒旋轉型、凜冬獵王旋風的每次判定；pixelfx 的 spin-slash 是側視扁環）。
+- **`src/render/fx_custom/`**：`ground-zone`（依半徑縮放的持續危險地面：持續區域、奔燧身前、反芒環）、`bolt-link`（兩點間閃電：連鎖閃電、熔脊連鎖點燃、痛連）、`energy-beam`（可調長寬的光束：首領光束、刻輪光掃、逐光巨軀、定星射）、`crescent-wave`（飛行月牙斬波）、
+  `blade-cyclone`（俯視的繞身旋斬，radius＝打擊半徑：交鋒旋轉型、凜冬獵王旋風的每次判定；pixelfx 的 spin-slash 是側視扁環）、
+  `guard-arc`（格擋範圍：朝 `aim` 張開 2×`halfArc` 的扇形光盾，兩條邊線＝擋得到的分界、邊線外點線＝不看距離；`halfArc` ≥ π 畫整圈。不用 painter 旋轉，邊線落在真正的螢幕角度）、
+  `arc-sweep`（俯視的扇形掃斬：刀緣貼地從扇形一邊掃到另一邊、掃過的整片扇形閃遞色光＝真正的打擊範圍；`radius`（fit: "radius"）、`halfArc`、`aim`、`physical`（暖白／冷青）。雙衡劍：模擬在 strike 事件帶 `halfArc`，配方 `evOpts: ["halfArc", "physical"]`）。
 - **事件入口不變**：模擬照樣發事件；畫面不改模擬。
+
+## 手上偏移的補正（2026-11-30 稽核 C0，`fx_player.handShift`）
+
+- pixelfx 很多特效是側視人物「手上」的：發射點在原點右 HX、上 HY 像素。painter 先鏡像再旋轉（`toX = tx + x·fx·cos − y·sin`），
+  所以這段偏移會跟著方向轉：朝左掛到腳下、朝上下偏到側邊，刺擊、鞭擊整條偏出判定區 1.25 格。
+- 播放器的補正：`FX_ADJUST[名稱].hand = [hx, hy]`。產生時把 (±hx, hy)（鏡像時 hx 取負）轉到**最後的角度**（含 angleOffset、rot、鏡像的 +π）後扣掉，
+  發射點就落在配方的錨點上（判定形狀的起點／中心），再往上抬 `lift` 像素（配方有 `dy` 就用 `dy`）。`follow` 的每幀位置與投射物本體也一樣補。
+  `turnOnly: true`＝只有旋轉（`turn`）時才補（不旋轉的用法本來就是側視的手高）。
+- 目前有補的：
+  | 特效 | hand | 說明 |
+  |---|---|---|
+  | melee/thrust | [9, -20] | 刺擊從判定矩形起點沿中線出去（瀏覽器四方向看過） |
+  | melee/whip-crack | [11, -21] | 同上 |
+  | arcane/spell-charge、lightning/charge-up | [15, -22]／[15, -21] | 光球在施放者身體中央（敵人 dy -12、首領 -30；瀏覽器看過） |
+  | melee/sword-slash | [6, -26] | 弧心落在打擊扇形的圓心（四方向＋鏡像看過） |
+  | melee/double-slash、claw-swipe、dagger-flurry | [0, -23]／[0, -21]／[0, -26]（turnOnly） | 只補垂直方向的高度：交叉點／爪痕在原點前方 24–39 像素，配方把它當成往前的打擊距離（`at: "origin"` 的爪擊靠它離開身體），保留 |
+- 沒辦法補的（長度或目標固定、不能旋轉）就換掉：
+  - `arcane/arcane-beam`（長 168 px 固定）→ `custom/energy-beam`（`fit: "length"`）：曙線、裂界巨震。
+  - `arcane/arcane-missiles`（永遠往右飛 137 px）、`shadow/life-steal`（血球從右邊 104 px 飛回）→ 不帶方向的特效（法力爆發、光環、內爆、連線）。
+  - `impacts/shield-block`（立起來的半圓頂，轉成俯視會橫躺）、`melee/hammer-smash`（砸在地面線上、碎石往下掉，旋轉後重力也跟著轉）→ 配方 `face: true`：不旋轉、只依左右面向鏡像。
+- 新增手上特效時：讀 vendor 程式裡的 `HX/HY`（或 `CX/CY`），加進 `FX_ADJUST`，再用瀏覽器看 0、π/2、π、−π/2 四個方向是否落在判定形狀上。
+
+## 持續型攻擊與時機（2026-11-30 稽核 A／B）
+
+- **持續攻擊要有整段的畫面**：模擬發開始事件（帶 `seconds`、`r`、`entityId`）＋每次判定事件；配方 `hold: "seconds"`＋`follow: "entity"`。
+  例：`enemy.whirl`／`enemy.whirlTick`（凜冬獵王旋風）、`enemy.rush`（燧紋守者奔燧，`follow: "entity"`＋`ahead`＝身前判定區）、`enemy.roarPulse`（裂冠地龍咆哮每一下）、
+  `enemy.beamGrow`（聚光浮標：event_fx 每幀經 follow 回傳 `opts.length`，fx_bridge 會把 `opts` 寫進特效選項）、`beast.bite`（燼角伏獸每一口）。
+- **持續範圍**（地面一直有傷害）：模擬發 `ink.zone`（`x, y, r, seconds, style`）。畫面＝`custom/ground-zone`（依半徑縮放的地面）＋ event_fx 畫一圈 `zone` 外框
+  （vfx 預警的 `zone: true`：固定淡底、不填滿、不閃白、到期不播命中）。`style` 選配方 `ink.zone.<style>`：ink／rain（箭雨，另有落點）／light／fire／frost／hole（黑洞）。
+- 只是標範圍的預警區域如果其實是「持續中」：`spawnArea({ …, lasting: true })`（或 zone_special_kit 的 `warnArea(..., { lasting: true })`）→ 同樣的 zone 外框。
+- **引導光束**每次判定都發事件：配方 `sustain: true` 延長同一個實例、更新長度與角度（曙線、裂界巨震）。
+- **英雄型態會被延長**：`hold: "action"`＋`action: "<hero.action.kind>"`（化焰球）。
+- **精華觸發**（`essence.proc`）也會傳 `seconds`、`r`、`entityId`、`targetId`，精華配方可以用 hold／fit／跟隨（反芒環）。
+- **once 去重**：預設同一個配方還在播就不重播；加 `perSpot: true` 時鍵含位置（每次落在不同地方的：蝕霧行沿路毒霧、暮雨墨點）。跟著英雄重複發的區域不要加。
+- **落下類**：模擬在落下開始時發 `skill.fx` 的 `fall` 階段（`seconds` 後著地＝傷害）；配方用 `speed`／`skip` 讓撞擊幀對上傷害（特效內撞擊時間 ÷ speed＝延遲）。
+- 敵人範圍命中查 `ENEMY_FX[敵人]` 的順序：傷害標籤（area.hit 的 `tag`）→ 招式名 → `area`。同一招裡不同判定要不同特效時用標籤（例：吞星渦最後爆發 `nyxHoleBurst`）。
 
 ## 位置的坑（2026-11-30 定星射回報）
 
@@ -61,6 +100,16 @@
 
 ## 驗收
 
-- `tests/fx_recipes.test.mjs`：每個名稱都存在（vendor 或 fx_custom）、場景事件不用禁用特效、身體類特效都有 `actor: "required"`、記憶與精華配方都存在、`src/render` 沒有舊 vfx 手畫呼叫。
+- `tests/fx_recipes.test.mjs`：每個名稱都存在（vendor 或 fx_custom）、場景事件不用禁用特效（例外 WORLD_OK：碎裂死亡、收集光點、回復球上的愛心 `pickups/heart-pickup`——回復球本身就是道具，`orb.drop` 跟著球、球沒了就停）、身體類特效都有 `actor: "required"`、記憶與精華配方都存在、`src/render` 沒有舊 vfx 手畫呼叫。
 - 瀏覽器（`?mute=1`、`__db.freeze(true)`、直接 `__db.renderer.handleEvents([...], world)` 送事件再 `renderer.render` 推幀）看過：普攻（兩個方向＋鏡像）、記憶投射物、精粹觸發、敵人扇形（榆槌）、首領光束／刻輪光掃／吼叫、連鎖閃電、敵人衝刺與閃現（用自己的精靈）、八種投射物本體與命中、一般與首領死亡（精靈燃盡／瓦解）、受擊、掉落、撿取、升級、熔脊護盾／熔岩池。
 - 效能：25 發首領光彈同時在場約 12 ms／幀（推 1/30 秒、含 pixelfx 120 Hz 子步）；一般場面 < 2 ms。
+
+## 盾類（格擋）技能的範圍（2026-11-30 使用者：「盾類的技能（如迎刃、震退屏障），特效要正確顯示能擋的範圍」）
+
+- 模擬的格擋（`combat.js` 的 `hero.guard`）**只看角度、不看距離**：攻擊原點或出手者在 `guard.dir` ±`halfArc` 內就擋。迎刃、斥盾（震退屏障）都是正面 ±90°（半個平面）。
+- 畫面：`custom/guard-arc`，配方 `{ at: "hero", follow: true, aim: true, fit: true, size: 2, evOpts: ["halfArc"], hold: "action", action: "guard", layer: "back" }`：
+  方向＝施放當下的 `guard.dir`（事件 dir，格擋中不轉）、角度＝事件 `halfArc`、跟著英雄、`hero.action.kind` 不再是 guard（成功後提早結束、斥盾再按收盾、時間到）就收。
+  半徑 2 格只是畫面大小；兩條邊線才是重點，邊線外的點線表示整個正面都擋。
+- 截刃步（卸鋒，skill.parry_guard）：0.3 秒無敵＋身體半徑 ×1.4，擋得到的是碰到放大身體的攻擊 → 事件 `r`＝放大後半徑、`halfArc: π`，畫整圈（`action: "parry"`）。原本側視的盾（只朝左右）拿掉。
+- 瀏覽器看過：迎刃上下左右＋斜 45°、斥盾斜向＋英雄移動時跟著走、截刃步整圈。
+

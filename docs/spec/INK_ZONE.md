@@ -16,9 +16,10 @@
 來源 `DewDifficultySettings.GetScaledZoneIndex` 與 `GameManager.Get*MultiplierByScaling`：
 
 ```
-縮放索引 zh = min(zi,4)×healthFactorBeforeLoop     （普通 0.8；困難／夢魘 1.0）
-縮放索引 zd = min(zi,4)×damageFactorBeforeLoop     （普通 0.75；困難 0.8875；夢魘 0.95）
-F(x;a,b,c,d) = a·x³ + b·x² + c·x + d              （x 超過 linearStart 後線性外插）
+縮放索引 zh = min(zi,4)×healthFactorBeforeLoop + max(zi−4,0)×healthFactorAfterLoop
+縮放索引 zd = min(zi,4)×damageFactorBeforeLoop + max(zi−4,0)×damageFactorAfterLoop
+            （四種難度的係數與週目見 docs/spec/LOOPS.md；2026-11-30 補上 after 段）
+F(x;a,b,c,d) = a·x³ + b·x² + c·x + d              （x 超過 linearStart 後以 F(ls+1)−F(ls) 的斜率線性外插）
 Strong(x)  = F(0.0566392, 0.2090365, 0.4070119, 0.9999990)   linearStart 30
 Weak(x)    = F(−4.1e−8,   0.4816671, 0.1983314, 0.9999978)   linearStart 20
 Universal(x)=F(0.0001095, 0.5056233, 0.2497267, 0.9171601)   linearStart 8

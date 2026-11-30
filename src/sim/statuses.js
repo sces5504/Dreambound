@@ -4,6 +4,8 @@
 import { emit, ticks } from "./world.js";
 import { dealDamage } from "./combat.js";
 import { nextFloat } from "./rng.js";
+import { cameraProtected } from "./cutscene.js"; // 首領推鏡拉走鏡頭時的英雄無敵
+import { limboElementDecay } from "./limbo.js"; // 靈薄獄深度 4
 
 /** 元素層數規格：上限與衰減秒數（到時間一次清空，每次施加刷新）。 */
 export const ELEMENTS = {
@@ -13,10 +15,14 @@ export const ELEMENTS = {
   dark: { max: 5, decay: 10 },
 };
 
-/** 套用或刷新狀態。 */
+const TENACITY_STATUSES = new Set(["stun", "root", "slow", "silenced", "cripple"]);
+
+/** 套用或刷新狀態。cripple＝攻速降低 amount（詛咒「痛滯」，hero.js currentAttackSpeed）。 */
 export function applyStatus(world, target, name, { duration, amount = 0, dps = 0, source = null }) {
   if (!target.alive || !target.statuses) return;
   if ((name === "stun" || name === "root") && target.unstoppable) return; // 不可阻擋：免疫控場（規格：首領、榆槌、小頭目）
+  if (source && source.team !== target.team && cameraProtected(world, target)) return; // 首領推鏡拉走鏡頭：敵方控場也擋（src/sim/cutscene.js）
+  if (target.tenacity && TENACITY_STATUSES.has(name)) { duration /= 1 + target.tenacity / 100; if (name === "slow") amount *= Math.max(0, 1 - target.tenacity / 100); } // 韌性（清醒夢「無害低語」；規格：控場計時 ×(1+韌性/100) 倍速、緩速強度 ×(1−韌性/100)）
   const until = world.tick + ticks(duration);
   const current = target.statuses[name];
   if (current) {
@@ -38,7 +44,7 @@ export function applyElement(world, target, element, proc = 1, source = null) {
   if (!spec || !target.alive || !target.statuses) return;
   const key = `el_${element}`;
   const cur = target.statuses[key];
-  const until = world.tick + ticks(spec.decay * (element === "fire" && target.type === "hero" ? 0.7 : 1));
+  const until = world.tick + ticks(spec.decay * (element === "fire" && target.type === "hero" ? 0.7 : 1) * (world.limbo ? limboElementDecay(world) : 1)); // ×靈薄獄深度 4
   if (!cur) {
     target.statuses[key] = { until, stacks: 1, sourceId: source?.id ?? 0, nextTick: world.tick + ticks(0.25), element };
     emit(world, "status", { targetId: target.id, status: key, on: true, stacks: 1 });

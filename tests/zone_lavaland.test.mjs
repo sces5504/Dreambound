@@ -117,6 +117,7 @@ const tests = {
       bb.spawning = false;
       hh.x = atWall ? 1.2 : w.room.w / 2; hh.y = w.room.h / 2; bb.x = hh.x + 3; bb.y = hh.y;
       hh.invulnUntil = w.tick + 18; hh.dodgeInvuln = false; // 剛被重拳打中（受擊無敵中）
+      hh.cameraInvulnUntil = 0; // 登場演出剛結束的鏡頭無敵（cutscene.js）不是這個測試要看的
       w.eventLog = [];
       wallStun(w, bb, hh, Math.PI, bb.moves.titanWallStun); // 朝 −x 推
       run(w, 0.6, { move: false, keepHp: false });

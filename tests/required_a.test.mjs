@@ -131,6 +131,23 @@ export default {
     const p = P("skill.twin_balance");
     t.eq([p.dmg.physical.attackEffect, p.dmg.magic.attackEffect], [1, 0]);
   },
+  "skill.0011 雙衡劍（GAME_AUDIT S11）：判定＝半徑 5 的 180° 半圓（規格 11 點輪廓）：側面 75° 打得到、後方 125° 打不到"(t) {
+    const p = P("skill.twin_balance");
+    t.eq([p.arcDeg, p.radius], [180, 5], "規格 portable/common_melee_guard.json skill.0011");
+    const { w, h, enemies } = arena({ q: "skill.twin_balance" });
+    h.skills.q.params.dash = 0.001; // 不前衝：方便擺位置
+    const place = (e, deg, d) => { const a = -Math.PI / 2 + (deg * Math.PI) / 180; e.x = h.x + Math.cos(a) * d; e.y = h.y + Math.sin(a) * d; };
+    place(enemies[0], 75, 3); place(enemies[1], -125, 3); place(enemies[2], 0, 4.6);
+    const aim = { ax: h.x, ay: h.y - 3 }; // 朝北
+    step(w, 1, { q: true, ...aim });
+    step(w, 8, aim);
+    const hitIds = new Set(hits(w).map((x) => x.targetId));
+    t.ok(hitIds.has(enemies[0].id), "側面 75°（以前 120° 扇形打不到）");
+    t.ok(hitIds.has(enemies[2].id), "正前方 4.6 格");
+    t.ok(!hitIds.has(enemies[1].id), "後方 125° 打不到");
+    const fx = w.eventLog.find((e) => e.kind === "skill.fx" && e.phase === "strike" && e.skillId === "skill.twin_balance");
+    t.ok(fx && Math.abs(fx.halfArc - Math.PI / 2) < 1e-9 && fx.shape.r === 5, "特效事件帶真正的判定角度與半徑（custom/arc-sweep 畫整個半圓）");
+  },
   "skill.0019 疾掠：位移期間不可阻擋（不是無敵）；第一次命中縮減最大冷卻 × 0.4"(t) {
     const { w, h, enemies } = arena({ q: "skill.swift_slash", dist: 2 });
     step(w, 1, { q: true, ...aimAt(enemies[1]) });

@@ -107,7 +107,7 @@ const essenceFx = {
   ...FX("gloamtide_hook", "#9a6ad0", "ecr_gloamtide", [e("shadow/curse", { speed: 1.6, light: 0.3 })]), // 暗潮觸發
   ...FX("farpoint_pin", "#9ab0ff", "ecr_farpoint", [e("impacts/bullet-impact", { speed: 1.4 })]), // 遠距標釘命中
   ...FX("wayfarer_token", "#ffe0a0", "ecr_wayfarer", [e("holy/feather-burst", { at: "hero", speed: 1.4, light: 0.3 })]), // 抵達獎勵
-  ...FX("bloodbond_amber", "#e04050", "ecr_bloodbond", [e("shadow/life-steal", { at: "hero", speed: 1.4, light: 0.35 })]), // 以血換命
+  ...FX("bloodbond_amber", "#e04050", "ecr_bloodbond", [e("explosions/implosion", { at: "hero", speed: 2, life: 0.7, light: 0.3 })]), // 以血換命：血往身上收（原本 life-steal 固定從右邊飛來，稽核 C0）
   ...FX("glintfall_anchor", "#fff2b0", "ecr_glintfall", [e("arcane/star-fall", { speed: 1.6, light: 0.4 })]), // 落星
   ...FX("dusktwine_pearl", "#b088ff", "ecr_dusktwine", [e("impacts/hit-spark", { speed: 1.8, light: 0.3 })]), // 暮片命中
   ...FX("aperture_mirror", "#a8d8ff", "ecr_aperture", [e("arcane/spell-charge", { at: "hero", speed: 1.6, light: 0.3 })]), // 法力湧現
@@ -120,7 +120,7 @@ const essenceFx = {
   ...FX("lastmark_sliver", "#f0f0f0", "ecr_lastmark", [e("impacts/crit-hit", { speed: 1.3, light: 0.4 })]), // 處決
   ...FX("startle_plume", "#e0c090", "ecr_startle", [e("status/haste", { at: "hero", follow: true, speed: 1.8 })]), // 受驚加速
   ...FX("clearwater_disc", "#80c8ff", "ecr_clearwater", [e("water/splash", { at: "hero", speed: 1.4 })]), // 淨水洗去元素
-  ...FX("wellturn_ring", "#c0f0a0", "ecr_wellturn", [e("nature/healing-bloom", { at: "hero", speed: 1.5 })]), // 回澤
+  ...FX("wellturn_ring", "#c0f0a0", "ecr_wellturn", []), // 回澤：不播特效（2026-11-30 使用者指示：施放時的回血花時機不對，吸血在之後的命中；只留 HUD 圖示閃）
   ...FX("arcwake_shuttle", "#d0e8ff", "ecr_arcwake", [e("impacts/ricochet", { turn: true, speed: 1.3 })]), // 彈射
   ...FX("cinderrain_seed", "#ff8040", "ecr_cinderrain", [e("fire/meteor", { speed: 1.6, light: 0.4 })]), // 火雨落下
   ...FX("snowcast_shuttle", "#e0f4ff", "ecr_snowcast", [e("ice/snowflake-burst", { speed: 2.2, light: 0.25 })]), // 雪球命中

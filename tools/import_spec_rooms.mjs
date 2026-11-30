@@ -1,5 +1,6 @@
 // 離線轉換器：把規格包的 190 間原版房間（導航網格＋場景錨點）轉成遊戲用的「可走格」佈局資料。
 // 用法：node tools/import_spec_rooms.mjs [規格包根目錄]   → 寫出 src/content/room_layouts/<區域>.js
+//       node tools/import_spec_rooms.mjs --extra [規格包根目錄] → 只寫 src/content/room_layouts/extra.js（首領前廳＋教學房；不動各區域檔）
 // 誰用：只有開發者手動執行（結果提交進專案；遊戲執行時不需要規格包）。格式與假設見 docs/ROOM_LAYOUTS.md。
 
 import fs from "node:fs";
@@ -8,7 +9,8 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const PACK = process.argv[2] ?? "/Users/roy/Documents/ChatGPT/sodrecomp/deliverables/game_spec_pack";
+const EXTRA_ONLY = process.argv.includes("--extra");
+const PACK = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "/Users/roy/Documents/ChatGPT/sodrecomp/deliverables/game_spec_pack";
 const P = path.join(PACK, "portable");
 const OUT = path.join(ROOT, "src/content/room_layouts");
 
@@ -24,13 +26,29 @@ const ZONES = {
 //   exitNode：場景物件當出口（room.0055 沒有裂隙出口，規格靠「敲門」Shrine_PrimusDoor 前往首領房）
 //   heightBand：只留首領區段高度 ± 這麼多的導航多邊形（room.0054 的場地下方還疊著幾層地形）
 //   ending：終局區（門檻、光柱）＋開口環片塊（Primus_Pizza 的朝向）
+//   props：起點房的設施（場景物件 → 本作道具種類，位置貼到可走格）；pillars：裝飾的刻度柱（場景根物件名稱）
 const SPECIAL = {
+  "room.0057": {
+    props: [
+      { kind: "unmannedMerchant", node: /^PropEnt_Merchant_Unmanned/ }, // 無人商店（Jonas 商人隱形、不可選取：只有攤位）
+      { kind: "well", node: /^Shrine_UpgradeWell/ },
+      { kind: "guidance", node: /^Shrine_BlessedGuidance/, blessed: true },
+      { kind: "ascension", node: /^Shrine_Ascension/ },
+      { kind: "artifactGiver", node: /^Shrine_ArtifactGiver/, artifact: "taleOfTheChamber" }, // Artifact_ATaleOfTheChamber
+    ],
+    pillars: /^Pillar( \(\d+\))?$/,
+    exitConfirm: true, // 規格：起點房出口明確指定節點 1，先開「是／取消」確認（ROOM_TRAVEL_BINDINGS「特殊出口」）
+  },
   "room.0055": { exitNode: /^Shrine_PrimusDoor/, exitKind: "primusDoor", exitNext: 2 }, // 敲門的完成回呼 LoadNode(to = 2)（Shrine_PrimusDoor.cs）
   "room.0054": { heightBand: 3, ending: true },
 };
 const ISLAND_GAP = 16; // 終局區放在場地右邊幾單位外（中間是不可走的虛空；假設，見 docs/ROOM_LAYOUTS.md）
 const ISLAND_R = 12; // 終局區只留門檻—光柱連線 12 單位內的格
 const ROLES = new Set(["start", "combat", "merchant", "boss"]);
+// --extra：首領前廳（首領房場景裡英雄出生的入口區，規格 DewBossRoomEntry／Shrine_Despair／走道；格式見 docs/ROOM_LAYOUTS.md「首領前廳」）與教學房
+const ANTE_ROOMS = ["room.0155", "room.0045", "room.0026", "room.0087", "room.0058", "room.0183", "room.0128"]; // 7 區首領房（樞光庭 room.0054 不做）
+const ANTE_TRIGGER = 3; // 前廳出口的觸發半徑（假設：規格 Boss Room Entry 的觸發區是 9×5～19×9 的方盒，這裡用圓）
+const TUTORIAL_ROOM = "room.0147"; // 規格教學房（PlayTutorial_Tutorial_Intro，場景 level6）
 
 const readJson = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
 const { decodeNavmesh } = await import(pathToFileURL(path.join(P, "navigation/decode_navmesh.mjs")).href);
@@ -73,6 +91,13 @@ function worldMatrix(source, gameObject) {
   while (id && id !== "0" && map.has(id)) { const t = map.get(id); const l = trs(t.p, t.r, t.s); m = m ? mul(l, m) : l; id = t.father; }
   return m;
 }
+/** Transform pathID → 世界矩陣（教學房的蜘蛛出生點等只有 Transform 的錨點）。 */
+function worldMatrixT(source, transformId) {
+  const map = transforms.get(source);
+  let id = String(transformId), m = null;
+  while (id && id !== "0" && map.has(id)) { const t = map.get(id); const l = trs(t.p, t.r, t.s); m = m ? mul(l, m) : l; id = t.father; }
+  return m;
+}
 const anchorsOf = (type, source) => comps[type].filter((c) => c.source === source).map((c) => ({ c, m: worldMatrix(source, c.gameObject?.pathID ?? c.data?.m_GameObject?.m_PathID) }));
 
 // ---------- 導航網格 → 格子 ----------
@@ -85,7 +110,7 @@ function inPoly(px, pz, pts) {
   return c;
 }
 
-function convertRoom(roomId) {
+function convertRoom(roomId, { ante = false } = {}) {
   const enc = encounters[roomId], bind = travel[roomId];
   const level = enc.source;
   const scene = readJson(path.join(PACK, enc.scene));
@@ -116,6 +141,7 @@ function convertRoom(roomId) {
     const n = node.get(pt.transformId);
     return n ? { kind: pt.kind, pos: posOf(n.matrixRowMajor), pos3: pos3(n.matrixRowMajor), charge: pt.chargeDuration, next: pt.nextNodeIndex, forceNextZone: pt.forceNextZone } : null;
   }).filter(Boolean);
+  if (roomId === TUTORIAL_ROOM) exits.splice(1); // 教學房：只留第一個教學出口（裂隙區段那個；另一個通往下一段教學，沒做）
   const special = SPECIAL[roomId] ?? {};
   if (special.exitNode) {
     const n = scene.nodes.find((x) => special.exitNode.test(x.gameObject.name));
@@ -204,6 +230,29 @@ function convertRoom(roomId) {
     const i = r * W + c;
     if (!raw[i] && ((raw[i - 1] && raw[i + 1]) || (raw[i - W] && raw[i + W]))) comp[i] = 1;
   }
+  // 首領前廳（ante）：前廳出口＝Boss Room Entry 觸發區（熔脊、風桅、靛痕）／傳送祭壇（寂鐘原）／走道進入首領區段的地方（森林、礦潮、霜燧）。
+  // 走道相連的三間：把首領區段多邊形裡的格挖掉，前廳只剩出生點那一側（假設：規格是同一個場景，走進首領區段就開戰）。
+  let anteExit = null;
+  if (ante) {
+    const bs = sections.find((x) => x.combat) ?? sections[0];
+    if (bossEntry) anteExit = posOf(bossEntry.matrixRowMajor);
+    else if (links.length) anteExit = [links[0].from[0], links[0].from[2]];
+    else {
+      const at = ([x, z]) => Math.floor((z1 - z) / CELL) * W + Math.floor((x - x0) / CELL);
+      const near = (i) => { const c = i % W, r = (i / W) | 0; for (let d = 0; d < 12; d++) for (let dr = -d; dr <= d; dr++) for (let dc = -d; dc <= d; dc++) { const cc = c + dc, rr = r + dr; if (cc >= 0 && rr >= 0 && cc < W && rr < H && comp[rr * W + cc]) return rr * W + cc; } return -1; };
+      const from = near(at(hero)), to = near(at(bs.pivot)), prev = new Int32Array(W * H).fill(-1), q = [from];
+      prev[from] = from;
+      for (let h = 0; h < q.length && prev[to] < 0; h++) { const i = q[h]; for (const j of [i + 1, i - 1, i + W, i - W]) if (j >= 0 && j < W * H && comp[j] && prev[j] < 0) { prev[j] = i; q.push(j); } }
+      if (prev[to] < 0) throw new Error("前廳走道找不到首領區段");
+      const path = [];
+      for (let i = to; i !== from; i = prev[i]) path.push(i);
+      path.push(from); path.reverse();
+      const wx = (i) => [x0 + ((i % W) + 0.5) * CELL, z1 - (((i / W) | 0) + 0.5) * CELL];
+      const k = path.findIndex((i) => inPoly(...wx(i), bs.poly));
+      anteExit = wx(path[Math.max(0, k - 4)]); // 進入首領區段前 2 單位
+      for (let i = 0; i < W * H; i++) if (comp[i] && inPoly(...wx(i), bs.poly)) comp[i] = 0;
+    }
+  }
   // 連通塊：只留有錨點（英雄、出口、區段中心、傳送兩端、商人）的塊；沒有錨點的小碎塊（光柵化的細縫）丟掉（假設）
   const label = new Int32Array(W * H).fill(-1);
   let nComp = 0;
@@ -233,9 +282,10 @@ function convertRoom(roomId) {
   };
   const xz = (p3) => [p3[0], p3[2]];
   const keep = new Set();
-  const boss = enc.role === "boss";
+  const boss = enc.role === "boss" && !ante; // ante：首領房場景的前廳（另存一份佈局，首領房本身不變）
   const bossSection = boss ? sections.find((s) => s.combat) ?? sections[0] : null;
-  if (boss) keep.add(compAt(bossSection.pivot)); // 首領房：只留首領場地（入口前廳去掉，英雄直接從場地邊進場；假設）
+  if (ante) keep.add(compAt(hero));
+  else if (boss) keep.add(compAt(bossSection.pivot)); // 首領房：只留首領場地（入口前廳另存成前廳佈局 --extra，英雄從場地邊進場；假設）
   else for (const p of [hero, ...exits.map((e) => e.pos), ...sections.map((s) => s.pivot), ...links.flatMap((l) => [xz(l.from), xz(l.to)]), merchant].filter(Boolean)) keep.add(compAt(p));
   keep.delete(-1);
   for (let i = 0; i < W * H; i++) if (comp[i] && !keep.has(label[i])) comp[i] = 0;
@@ -251,9 +301,9 @@ function convertRoom(roomId) {
     const near = new Int32Array(W * H).fill(-1), q = [];
     const seed = (i) => { if (i >= 0 && near[i] < 0) { near[i] = 0; q.push(i); } };
     const cellIdx = ([x, z]) => { const c = Math.floor((x - x0) / CELL), r = Math.floor((z1 - z) / CELL); return c >= 0 && r >= 0 && c < W && r < H ? r * W + c : -1; };
-    const anchorPts = boss ? [bossSection.pivot, ...(arena ? [arena.pos] : [])] : [hero, ...exits.map((e) => e.pos), ...sections.map((s) => s.pivot), ...links.flatMap((l) => [xz(l.from), xz(l.to)]), merchant].filter(Boolean);
+    const anchorPts = ante ? [hero, anteExit] : boss ? [bossSection.pivot, ...(arena ? [arena.pos] : [])] : [hero, ...exits.map((e) => e.pos), ...sections.map((s) => s.pivot), ...links.flatMap((l) => [xz(l.from), xz(l.to)]), merchant].filter(Boolean);
     for (const p of anchorPts) seed(cellIdx(p));
-    for (const sct of boss ? [bossSection] : sections) {
+    for (const sct of ante ? [] : boss ? [bossSection] : sections) {
       if (sct.poly.length < 3) continue;
       const xs = sct.poly.map((v) => v[0]), zs = sct.poly.map((v) => v[1]);
       for (let z = Math.min(...zs); z <= Math.max(...zs); z += CELL) for (let x = Math.min(...xs); x <= Math.max(...xs); x += CELL) if (inPoly(x, z, sct.poly)) seed(cellIdx([x, z]));
@@ -344,8 +394,8 @@ function convertRoom(roomId) {
   const lerpTo = (a, b, d) => { const L = dist(a, b) || 1; return [a[0] + ((b[0] - a[0]) / L) * d, a[1] + ((b[1] - a[1]) / L) * d]; };
 
   const gHero = snap(toGame(heroAt), 2);
-  const gExits = exits.map((e) => ({ kind: e.kind, at: snap(toGame(e.pos)), charge: round(e.charge), ...(e.next >= 0 ? { next: e.next } : {}), ...(e.forceNextZone ? { forceNextZone: true } : {}) }));
-  const gSections = sections.map((s) => ({
+  const gExits = ante ? [{ kind: "bossEntry", at: snap(toGame(anteExit), 1), charge: 0, r: ANTE_TRIGGER }] : exits.map((e) => ({ kind: e.kind, at: snap(toGame(e.pos)), charge: round(e.charge), ...(e.next >= 0 ? { next: e.next } : {}), ...(e.forceNextZone ? { forceNextZone: true } : {}), ...(special.exitConfirm ? { confirm: true } : {}) }));
+  const gSections = (ante ? [] : sections).map((s) => ({
     id: s.id, name: s.name, combat: s.combat, ...(s.clearOnEnter ? { clearOnEnter: true } : {}),
     pivot: snap(toGame(s.pivot), 2), poly: s.poly.map(toGame),
     nodes: s.nodes.map(toGame).filter(walkableAt),
@@ -366,7 +416,9 @@ function convertRoom(roomId) {
   const exit0 = gExits.find((e) => e.kind === "roomExit")?.at ?? gExits[0]?.at ?? gHero;
   const finalSection = gSections.slice().sort((a, b) => dist(a.pivot, exit0) - dist(b.pivot, exit0))[0]; // 規格 GetFinalSection：離出口最近的區段
   let altar, campfire = null, shopStands = null;
-  if (enc.role === "merchant") {
+  if (ante) {
+    altar = gExits[0].at; // 前廳沒有祭壇：放在出口（房間定義需要這一欄）
+  } else if (enc.role === "merchant") {
     altar = gMerchant ?? snap(finalSection.pivot, 3); // 商人站的位置（賣出手上物品）
     // 攤位：商人面向英雄出生點的方向，前方 3.2 格排成弧形 4 個
     const toHero = Math.atan2(gHero[1] - altar[1], gHero[0] - altar[0]);
@@ -381,6 +433,22 @@ function convertRoom(roomId) {
     const good = finalSection.nodes.filter((n) => dist(n, exit0) >= 4 && clear[cellIdx(n)] >= 3).sort((a, b) => dist(a, finalSection.pivot) - dist(b, finalSection.pivot));
     altar = good[0] ?? snap(finalSection.pivot, 3);
   }
+  // 起點房的設施與裝飾柱（SPECIAL.props／pillars）。無人商店：攤位照商人房的排法（面向英雄出生點、3.2 格外弧形 4 個）
+  let gProps = null, gPillars = null;
+  if (special.props) {
+    gProps = [];
+    for (const { node: re, ...rest } of special.props) {
+      const n = scene.nodes.find((x) => re.test(x.gameObject.name));
+      if (n) gProps.push({ ...rest, at: snap(toGame(posOf(n.matrixRowMajor)), 2) });
+    }
+    const um = gProps.find((x) => x.kind === "unmannedMerchant");
+    if (um) {
+      const toHero = Math.atan2(gHero[1] - um.at[1], gHero[0] - um.at[0]);
+      shopStands = [-0.75, -0.25, 0.25, 0.75].map((k) => { const a = toHero + k; return snap([round(um.at[0] + Math.cos(a) * 3.2), round(um.at[1] + Math.sin(a) * 3.2)], 2); });
+    }
+  }
+  if (special.pillars) gPillars = scene.nodes.filter((x) => special.pillars.test(x.gameObject.name)).map((x) => toGame(posOf(x.matrixRowMajor)));
+
   /**
    * 終局區島（規格 OATH_ENDING_FLOW、oath_flow_parameters.json sceneSingleton）：門檻＝thresholdTeleportPos、光柱＝場景 Shrine_PrimusEndingLightPillar。
    * 從兩點所在的導航多邊形洪水填色，只留兩點連線 ISLAND_R 內的格與兩點相連的那一塊，貼到場地右邊 ISLAND_GAP 外、上下對齊場地中心。
@@ -439,19 +507,40 @@ function convertRoom(roomId) {
     };
   }
 
+  /**
+   * 教學房（規格 PlayTutorial_Tutorial_Intro）：雕像、兩段蜘蛛的出生點（Transform）、兩道房門（Room_Barrier，原本不屬於任何區段）、
+   * 三個區段的索引（first／second／rift）。腳本在 src/sim/tutorial.js。
+   */
+  function tutorialAnchors() {
+    const intro = readJson(path.join(BY_TYPE, "PlayTutorial_Tutorial_Intro.json")).find((x) => x.source === level).data;
+    const tpos = (id) => { const m = worldMatrixT(level, id.pathID); return m ? snap(toGame([m[3], m[11]]), 1) : null; };
+    const statue = scene.nodes.find((n) => /^Model - Statue/.test(n.gameObject.name));
+    const door = (id) => { const d = doors.find((x) => x.id === String(id.pathID)); return d ? d.corners.map(toGame) : null; };
+    const secIdx = (id) => sections.findIndex((x) => x.id === String(id.pathID));
+    return {
+      statue: statue ? snap(toGame(posOf(statue.matrixRowMajor)), 1) : gHero,
+      firstSpiders: intro.firstSpiderPositions.map(tpos).filter(Boolean),
+      secondSpiders: intro.secondSpiderPositions.map(tpos).filter(Boolean),
+      firstDoor: door(intro.firstBarrier), secondDoor: door(intro.secondBarrier),
+      sections: { first: secIdx(intro.firstSpiderSection), second: secIdx(intro.secondSpiderSection), rift: secIdx(intro.riftSection) },
+    };
+  }
+
   return {
-    zone: enc.zone, role: enc.role, scene: level, cell: CELL, cols, rows, origin: [round(ox), round(oz)],
+    zone: enc.zone, role: ante ? "antechamber" : enc.role, scene: level, cell: CELL, cols, rows, origin: [round(ox), round(oz)],
     w: round(cols * CELL), h: round(rows * CELL),
     mask: encodeMask(grid),
     hero: gHero,
     exits: gExits,
     sections: gSections,
     altar, ...(campfire ? { campfire } : {}), ...(shopStands ? { shopStands } : {}),
-    merchant: gMerchant,
+    merchant: ante ? null : gMerchant,
     arena: gArena,
     ...(gEnding ? { ending: gEnding } : {}),
+    ...(gProps ? { props: gProps } : {}), ...(gPillars ? { pillars: gPillars } : {}),
     ...(enc.disableRewards ? { disableRewards: true } : {}), // 規格 disableRewards（只有樞光庭門廊 room.0055）
-    links: boss ? [] : links.map((l) => ({ kind: l.kind, from: snap(toGame(xz(l.from))), to: snap(toGame(xz(l.to)), 1) })),
+    ...(roomId === TUTORIAL_ROOM ? { tutorial: tutorialAnchors() } : {}),
+    links: boss || ante ? [] : links.map((l) => ({ kind: l.kind, from: snap(toGame(xz(l.from))), to: snap(toGame(xz(l.to)), 1) })),
   };
 }
 
@@ -484,6 +573,17 @@ function encodeMask(grid) {
 }
 
 // ---------- 主流程 ----------
+if (EXTRA_ONLY) { writeExtra(); process.exit(0); }
+/** --extra：首領前廳（id＝"room.<首領房號>a"）＋教學房，寫進 extra.js（各區域檔不動）。 */
+function writeExtra() {
+  const rooms = {};
+  for (const id of ANTE_ROOMS) { try { rooms[`${id}a`] = convertRoom(id, { ante: true }); } catch (err) { console.error(id, "前廳轉換失敗：", err.message); } }
+  try { rooms[TUTORIAL_ROOM] = convertRoom(TUTORIAL_ROOM); } catch (err) { console.error(TUTORIAL_ROOM, "教學房轉換失敗：", err.message); }
+  const body = Object.entries(rooms).map(([id, l]) => `  ${JSON.stringify(id)}: ${JSON.stringify(l)},`).join("\n");
+  const text = `// 自動產生（tools/import_spec_rooms.mjs --extra），不要手改。首領前廳（"room.<首領房號>a"，role antechamber）與教學房（room.0147，role tutorial）。格式見 docs/ROOM_LAYOUTS.md。\nexport default {\n${body}\n};\n`;
+  fs.writeFileSync(path.join(OUT, "extra.js"), text);
+  console.error("extra", Object.keys(rooms).join(" "), Math.round(text.length / 1024) + "KB");
+}
 const byZone = {};
 for (const [roomId, enc] of Object.entries(encounters)) {
   if (!ZONES[enc.zone] || !ROLES.has(enc.role)) continue;

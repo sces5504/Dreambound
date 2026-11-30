@@ -1,12 +1,12 @@
 // 編輯配裝面板（規格「編輯模式」，按 Ctrl 開／關；戰鬥中也能用，遊戲不暫停）：
 //   拖曳技能到另一個技能槽＝交換（精華留在原槽）；拖曳精華到另一個插槽＝交換（可跨技能）；
-//   右鍵技能或精華＝卸下丟到地上；手上有東西時點一個技能槽＝放進去。
+//   右鍵技能或精華、或把它拖到面板外面（地板上）＝卸下丟到地上；手上有東西時點一個技能槽＝放進去。
 //   每個物品有「拆解」（換夢塵，隨時）與「賣出」（換金幣，只在商人房）按鈕。
 // 所有變更都呼叫 actions.edit(op) → session.edit（一次提交＋存檔）。呼叫者：src/ui/ui.js。
 
 import { t } from "../content/locale.js";
 import { KEY_LABELS } from "../input/input.js";
-import { ACTIVE_SLOTS, upgradeCost, dustValue, sellValue } from "../run/run.js";
+import { ACTIVE_SLOTS, upgradeCost, dustValue, wellRefund, sellValue } from "../run/run.js";
 import { editShrineCost } from "../run/room_props.js";
 import { el, esc, hoverSounds } from "./dom.js";
 import { iconImg, itemCard, rarityOf } from "./item_view.js";
@@ -17,6 +17,18 @@ export function createEditPanel({ content, audio, actions }) {
   host.className = "edit-host hidden";
   document.body.appendChild(host);
   let open = false, key = "", tipEl = null;
+  let dragging = null; // 正在拖的配裝（{ kind:"skill", slot } | { kind:"gem", slot, index }）：放到面板外＝丟到地上
+
+  // 拖到面板外面（遊戲畫面上）放開＝卸下丟到地上（使用者 2026-11-30）
+  const panelEl = () => host.querySelector(".edit-panel");
+  document.addEventListener("dragover", (ev) => { if (open && dragging && !panelEl()?.contains(ev.target)) { ev.preventDefault(); ev.dataTransfer.dropEffect = "move"; } });
+  document.addEventListener("drop", (ev) => {
+    if (!open || !dragging || panelEl()?.contains(ev.target)) return;
+    ev.preventDefault();
+    const d = dragging; dragging = null;
+    edit({ type: "unequip", target: d.kind === "skill" ? { kind: "skill", slot: d.slot } : { kind: "essence", slot: d.slot, index: d.index } });
+  });
+  document.addEventListener("dragend", () => { dragging = null; });
 
   function toggle(v = !open) {
     open = v;
@@ -40,7 +52,7 @@ export function createEditPanel({ content, audio, actions }) {
     const eq = run.equipment;
     const shop = run.map.nodes[run.currentNode]?.type === "merchant"; // 商人房：可以賣出
     // 拆解（夢塵）／賣出（金幣）按鈕；target 寫成 data-t="skill:q" / "essence:q:1" / "held"
-    const acts = (item, tgt) => `<span class="item-acts"><button class="btn tiny act-dis" data-dis="${tgt}" title="${esc(t("ui.held.dismantle"))}">${esc(t("ui.act.dismantle"))} +${dustValue(content, item)}</button>${shop ? `<button class="btn tiny act-sell" data-sell="${tgt}" title="${esc(t("ui.act.sell"))}">${esc(t("ui.act.sell"))} +${sellValue(content, item)}</button>` : ""}</span>`;
+    const acts = (item, tgt) => `<span class="item-acts"><button class="btn tiny act-dis" data-dis="${tgt}" title="${esc(t("ui.held.dismantle"))}">${esc(t("ui.act.dismantle"))} +${dustValue(content, item) + wellRefund(item)}</button>${shop ? `<button class="btn tiny act-sell" data-sell="${tgt}" title="${esc(t("ui.act.sell"))}">${esc(t("ui.act.sell"))} +${sellValue(content, item)}</button>` : ""}</span>`;
     const skillCard = (slot) => {
       const s = eq.slots[slot];
       const def = s ? content.get(s.id) : null;
@@ -108,12 +120,12 @@ export function createEditPanel({ content, audio, actions }) {
     }));
     // 拖曳：技能 ↔ 技能、精華 ↔ 插槽
     let drag = null;
-    node.querySelectorAll(".sc-skill[draggable=true]").forEach((n) => n.addEventListener("dragstart", (ev) => { drag = { kind: "skill", slot: n.dataset.slot }; ev.dataTransfer.effectAllowed = "move"; }));
-    node.querySelectorAll(".gem[draggable=true]").forEach((n) => n.addEventListener("dragstart", (ev) => { drag = { kind: "gem", slot: n.dataset.slot, index: Number(n.dataset.i) }; ev.dataTransfer.effectAllowed = "move"; ev.stopPropagation(); }));
+    node.querySelectorAll(".sc-skill[draggable=true]").forEach((n) => n.addEventListener("dragstart", (ev) => { drag = dragging = { kind: "skill", slot: n.dataset.slot }; ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", "skill"); }));
+    node.querySelectorAll(".gem[draggable=true]").forEach((n) => n.addEventListener("dragstart", (ev) => { drag = dragging = { kind: "gem", slot: n.dataset.slot, index: Number(n.dataset.i) }; ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", "gem"); ev.stopPropagation(); }));
     node.querySelectorAll(".sc-skill").forEach((n) => {
       n.addEventListener("dragover", (ev) => { if (drag?.kind === "skill") { ev.preventDefault(); n.classList.add("drop"); } });
       n.addEventListener("dragleave", () => n.classList.remove("drop"));
-      n.addEventListener("drop", (ev) => { ev.preventDefault(); n.classList.remove("drop"); if (drag?.kind === "skill" && drag.slot !== n.dataset.slot) edit({ type: "swapSkills", a: drag.slot, b: n.dataset.slot }); drag = null; });
+      n.addEventListener("drop", (ev) => { ev.preventDefault(); n.classList.remove("drop"); if (drag?.kind === "skill" && drag.slot !== n.dataset.slot) edit({ type: "swapSkills", a: drag.slot, b: n.dataset.slot }); drag = dragging = null; });
     });
     node.querySelectorAll(".gem").forEach((n) => {
       n.addEventListener("dragover", (ev) => { if (drag?.kind === "gem") { ev.preventDefault(); n.classList.add("drop"); } });

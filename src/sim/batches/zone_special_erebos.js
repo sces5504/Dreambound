@@ -4,7 +4,7 @@
 // 由 zone_special.js 合併進 ENEMY_AI。規格：portable/BOSS_EREBOS.md、EREBOS_PHASE_CHANGE.md、behavior/csharp/Mon_Special_BossErebos.cs、Se_Mon_Special_BossErebos_PhaseChange.cs。
 
 import { emit, ticks, schedule } from "../world.js";
-import { startCutscene } from "../cutscene.js";
+import { startCutscene, cameraCue } from "../cutscene.js";
 import { createEnemy, inRange, walkToward, enemySpeed } from "../enemies/common.js";
 import { applyStatus } from "../statuses.js";
 import { applyMirageSkin } from "../mirage_skin.js";
@@ -103,7 +103,7 @@ export function startPhaseChange(world, e) {
   schedule(world, 1 / 60, () => { if (e.alive) e.hp = e.maxHp * P.threshold; });
   const rp = e.ai.ch.ripple;
   rp.max = P.rippleCharges; rp.added = P.rippleCharges;
-  if (rp.count < rp.max && rp.readyAt === Infinity) rp.readyAt = world.enemyClock + ticks(rp.cooldown / (1 + P.hastePct / 100));
+  if (rp.count < rp.max && rp.readyAt === Infinity) rp.readyAt = world.enemyClock + ticks(rp.cooldown * (e.cooldownMult ?? 1) / (1 + P.hastePct / 100)); // cooldownMult：難度的敵人技能急速
   e.armor = (e.armor ?? 0) + P.armorFlat;
   e.ai.haste = P.hastePct / 100;
   // 轉階狀態：無敵、不可選取、無碰撞（隱身在 2.5 秒隱藏模型時）
@@ -146,7 +146,7 @@ export function startPhaseChange(world, e) {
   const whiteAt = t;
   later(t, (w) => {
     banner(w, "erebosWhitehole");
-    emit(w, "camera.cue", { focus: { x: C.x, y: C.y }, zoom: 1.1, seconds: 1.4 });
+    cameraCue(w, { focus: { x: C.x, y: C.y }, zoom: 1.1, seconds: 1.4 });
     vortex(w, e, C.x, C.y, { white: true, duration: P.whiteholeDuration, attractByDist: P.repelByDist, attractOverLife: P.repelOverLife });
   });
   t += P.spawnSeedDelay;
@@ -160,7 +160,7 @@ export function startPhaseChange(world, e) {
     e.hidden = false;
     e.drawFlags = { phase: 2, stagger: false };
     banner(w, "erebosReturn");
-    emit(w, "camera.cue", { focus: { entityId: e.id }, zoom: 1.4, seconds: 1.6 });
+    cameraCue(w, { focus: { entityId: e.id }, zoom: 1.4, seconds: 1.6 });
     emit(w, "boss.land", { x: e.x, y: e.y });
   });
   later(back + P.postDelay, () => {

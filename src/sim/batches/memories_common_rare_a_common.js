@@ -53,7 +53,7 @@ export const beamOfLight = {
       a.targetId = target.id;
     }
     hero.dir = angleTo(hero.x, hero.y, target.x, target.y);
-    strike(world, hero, skill, { kind: "circle", x: target.x, y: target.y, r: 0.3 }, p.dmg.tick, { filter: (e) => e === target, dir: hero.dir });
+    strike(world, hero, skill, { kind: "circle", x: target.x, y: target.y, r: 0.3 }, p.dmg.tick, { filter: (e) => e === target, dir: hero.dir, fx: { length: dist(hero.x, hero.y, target.x, target.y) } }); // fx.length：畫面的光束長度（英雄到目標）
     heal(world, hero, apHeal(hero, skill, p.healAp, p.healM), "beamOfLight");
     if (a.done >= a.total || dist(hero.x, hero.y, target.x, target.y) > p.maxDistance) endBeam(world, hero, skill);
   },

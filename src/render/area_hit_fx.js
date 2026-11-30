@@ -27,11 +27,15 @@ function sourceOf(ev, world) {
   return srcId ? world.entities.find((x) => x.id === srcId) ?? null : null;
 }
 
-/** 敵人覆寫：ENEMY_FX[敵人][招式名] → ENEMY_FX[敵人].area → 區域預設的 area。 */
+/**
+ * 敵人覆寫：ENEMY_FX[敵人][傷害標籤] → [招式名] → .area → 區域預設的 area。
+ * 傷害標籤（area.hit 的 tag＝區域的 tags.skill）比招式名精準：同一招裡的不同判定（例：吞星渦期間的落星與最後爆發）可以各用各的。
+ */
 function enemyArea(rc, ev, world, src) {
   if (!src?.contentId) return null;
   const move = src.action?.name;
-  return (move && byShape(rc.fxp.enemyRecipe(world, src.contentId, move), ev.shape)) ?? byShape(rc.fxp.enemyRecipe(world, src.contentId, "area"), ev.shape);
+  const own = (key) => key && byShape(ENEMY_FX[src.contentId]?.[key], ev.shape);
+  return own(ev.tag) ?? (move && byShape(rc.fxp.enemyRecipe(world, src.contentId, move), ev.shape)) ?? byShape(rc.fxp.enemyRecipe(world, src.contentId, "area"), ev.shape);
 }
 
 /** 通用表：風格（ink／holy）→ 形狀 × 大小 × 元素。 */

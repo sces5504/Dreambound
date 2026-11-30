@@ -11,23 +11,32 @@ const rollInt = (rng, [a, b]) => a + int(rng, b - a + 1);
 /**
  * @param {object} o { nodeType, roomSeed, clearedCount, difficulty, miniBoss }
  */
-export function generateEncounter(content, zoneDef, { nodeType, roomSeed, clearedCount = 0, difficulty = "normal", zoneIndex = 0, miniBoss = false, mods = [] }) {
+/**
+ * 規格 monsterSpawnPopulationMultiplierByTurnIndex＝Clamp(0.5+0.08×回合, 0, 1)（GameManager.GetAdjustedMonsterSpawnPopulation；
+ * 回合＝本區第幾次房間旅行，進新區歸 0）。使用者 2026-11-30：「規格從 50% 開始，我們從 70% 開始」→ 本區第 1 間 70%，之後每間 +8%，第 5 間起滿。
+ * turnIndex 沒給（測試、圖鑑、示範）＝不打折。
+ */
+export const TURN_POPULATION = { start: 0.7, perTurn: 0.08 };
+export const turnPopulation = (turnIndex) => (turnIndex === undefined || turnIndex === null ? 1 : Math.max(0, Math.min(1, TURN_POPULATION.start + TURN_POPULATION.perTurn * Math.max(0, turnIndex - 1))));
+
+export function generateEncounter(content, zoneDef, { nodeType, roomSeed, clearedCount = 0, difficulty = "normal", zoneIndex = 0, miniBoss = false, mods = [], hardBoss, population = 1, turnIndex = null }) {
   const table = zoneDef.params.encounters[nodeType];
-  const scale = difficultyScale(difficulty, zoneIndex, zoneDef);
-  if (!table) return { kind: "none", scale, difficulty, zoneIndex };
+  const scale = difficultyScale(difficulty, zoneIndex, zoneDef, { hardBoss }); // hardBoss：這一區是不是困難首領區域（src/run/loop.js；沒給＝難度預設）
+  const zoneId = zoneDef.id; // 星座「在暮穗林…」看區域本身（規格比對 Zone_Forest），不看區域索引（週目後森林是索引 4、8…）
+  if (!table) return { kind: "none", scale, difficulty, zoneIndex, zoneId };
   const rng = createRng(hashSeed(`${roomSeed}:encounter`));
   // 首領：bosses 有多個時依房間種子擲（靛痕庭 50% A／50% B）
-  if (table.boss || table.bosses) return { kind: "boss", boss: table.bosses ? pick(rng, table.bosses) : table.boss, scale, difficulty, zoneIndex, initialDelay: table.initialDelay };
+  if (table.boss || table.bosses) return { kind: "boss", boss: table.bosses ? pick(rng, table.bosses) : table.boss, scale, difficulty, zoneIndex, zoneId, initialDelay: table.initialDelay };
 
   const costOf = (id) => content.get(id).params.cost;
   const waveCount = rollInt(rng, table.waves);
   // 房間修飾器（src/content/room_mods.js）：數量倍率、換怪、敵人加成
   const modDefs = mods.filter((id) => content.has(id)).map((id) => content.get(id));
-  const popMult = modDefs.reduce((k, d) => k * (d.params.population ?? 1), 1);
+  const popMult = modDefs.reduce((k, d) => k * (d.params.population ?? 1), population); // population：被獵人佔領的人口倍率、迎接波的面積倍率（src/run/hunted_room.js）
   const override = modDefs.find((d) => d.params.monster && typeof d.params.monster === "string")?.params;
   const waves = [];
   for (let w = 0; w < waveCount; w++) {
-    const budget = rollRange(rng, table.budget) * popMult;
+    const budget = rollRange(rng, table.budget) * popMult * turnPopulation(turnIndex);
     const enemies = [];
     let spent = 0;
     // 逐輪洗牌刷怪池，直到嘗試的成本超過預算
@@ -69,7 +78,7 @@ export function generateEncounter(content, zoneDef, { nodeType, roomSeed, cleare
   // 這個房間可出現的敵人（純夢的雕像、遙憶的幻影、伏擊召來的獵手從這裡抽；src/sim/batches/roommods_more.js）
   const pool = [...new Set(table.pool.filter((p) => clearedCount >= p.minCleared).map((p) => p.enemy))];
   return {
-    kind: "waves", waves, scale: s, difficulty, mods, zoneIndex, pool,
+    kind: "waves", waves, scale: s, difficulty, mods, zoneIndex, zoneId, pool,
     initialDelay: rollRange(rng, table.initialDelay),
   };
 }

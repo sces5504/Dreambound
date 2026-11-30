@@ -182,9 +182,13 @@ export const vowLeap = {
     const stomp = (w) => {
       if (!hero.alive) return;
       hero.unstoppable = false;
-      strike(w, hero, skill, { kind: "circle", x: sx, y: sy, r: p.radius }, p.dmg.stomp, { each: () => ({ hitstop: 0.07 }) }); // 規格：踏擊中心＝保存的落點、不擊退
-      castComplete(w, hero, skill);
+      // 2026-11-30 使用者指示：總傷害不變、分 2 下對上畫面——落地踏擊（ground-slam）＋ secondDelay 秒後聖光落下（holy/smite）；
+      //   只有第一下觸發攻擊效果與觸發係數（第二下 attackEffect 0、proc 0）。
+      const shape = { kind: "circle", x: sx, y: sy, r: p.radius }, half = { ...p.dmg.stomp, ad: p.dmg.stomp.ad / 2 };
+      strike(w, hero, skill, shape, half, { each: () => ({ hitstop: 0.07 }) }); // 規格：踏擊中心＝保存的落點、不擊退
+      schedule(w, p.secondDelay, (w2) => { if (hero.alive) strike(w2, hero, skill, shape, { ...half, attackEffect: 0, proc: 0 }, { fx: { secondary: true }, each: () => ({ hitstop: 0.04 }) }); });
     };
+    castComplete(world, hero, skill); // 施放完成＝建立躍擊實例、在踏擊傷害之前（規格 OnCastComplete；B3：迴響鉚等才收得到這次的命中）
     if (d < p.nearDistance) {
       cast(world, hero, skill, slot, p.nearDelay, "vowLeap", stomp);
       return;

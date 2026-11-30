@@ -11,6 +11,9 @@ const Q = (v) => quantize(v, 1 / 16);
 /** 按鍵顯示名稱（HUD、提示、標題共用同一份；改按鍵時一起改這裡）。q/w/e/r 是邏輯技能槽 1–4。 */
 export const KEY_LABELS = { attack: t("key.mouseLeft"), q: t("key.mouseRight"), w: "Q", e: "E", r: "R", dodge: t("key.space"), interact: "F", dismantle: "G", edit: "Ctrl", pause: "Esc", move: "WASD" };
 
+/** 分解要按住 G 幾秒（使用者 2026-12-01：要按住一下下才分解）。 */
+export const DISMANTLE_HOLD = 0.45;
+
 export function createInput(canvas, screenToWorld) {
   const keys = new Set();
   const pressed = new Set(); // 這一 tick 之前新按下的動作
@@ -19,17 +22,21 @@ export function createInput(canvas, screenToWorld) {
   let mouseEnabled = true; // 編輯配裝面板開著時，滑鼠留給介面
 
   const actionOf = (code) => ({
-    KeyQ: "w", KeyE: "e", KeyR: "r", Space: "dodge", ShiftLeft: "dodge", ShiftRight: "dodge", KeyF: "interact", KeyG: "dismantle",
+    KeyQ: "w", KeyE: "e", KeyR: "r", Space: "dodge", ShiftLeft: "dodge", ShiftRight: "dodge", KeyF: "interact",
   })[code];
+  // G（分解）要按住一下才送出（使用者 2026-12-01）：按住 DISMANTLE_HOLD 秒 → 送出一次 dismantle；中途放開就取消。
+  // 只在輸入層計時，模擬收到的還是同一個 dismantle 指令（回放、機器人不變）。
+  let holdStart = 0, holdFired = false;
 
   window.addEventListener("keydown", (ev) => {
     if (ev.repeat) return;
     keys.add(ev.code);
+    if (ev.code === "KeyG") { holdStart = performance.now(); holdFired = false; }
     const a = actionOf(ev.code) ?? (ev.key === "Shift" ? "dodge" : undefined); // 有些輸入裝置只給 key 不給 code
     if (a) pressed.add(a);
     if (["Space", "ArrowUp", "ArrowDown"].includes(ev.code)) ev.preventDefault();
   });
-  window.addEventListener("keyup", (ev) => keys.delete(ev.code));
+  window.addEventListener("keyup", (ev) => { keys.delete(ev.code); if (ev.code === "KeyG") holdStart = 0; });
   window.addEventListener("blur", () => { keys.clear(); mouseDown = false; });
   canvas.addEventListener("mousemove", (ev) => { mouseX = ev.clientX; mouseY = ev.clientY; });
   window.addEventListener("mousemove", (ev) => { mouseX = ev.clientX; mouseY = ev.clientY; });
@@ -45,8 +52,11 @@ export function createInput(canvas, screenToWorld) {
     set enabled(v) { enabled = v; if (!v) { keys.clear(); mouseDown = false; pressed.clear(); } },
     get enabled() { return enabled; },
     set mouseEnabled(v) { mouseEnabled = v; if (!v) mouseDown = false; },
+    /** G 按住的進度 0–1（0＝沒在按或已送出）；HUD 的圈與按住音效用。 */
+    get dismantleHold() { return holdStart && !holdFired && keys.has("KeyG") ? Math.min(1, (performance.now() - holdStart) / 1000 / DISMANTLE_HOLD) : 0; },
     /** 取出這個 tick 的命令。 */
     command() {
+      if (holdStart && !holdFired && keys.has("KeyG") && performance.now() - holdStart >= DISMANTLE_HOLD * 1000) { holdFired = true; pressed.add("dismantle"); }
       let mx = 0, my = 0;
       if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
       if (keys.has("KeyD") || keys.has("ArrowRight")) mx += 1;

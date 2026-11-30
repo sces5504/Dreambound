@@ -138,8 +138,9 @@ export default {
     const dropped = s.run.items[node].find((i) => i.uid === 801);
     t.ok(dropped, "舊技能掉在地上");
     t.ok(!s.log.some((l) => l.type === "cast" && l.slot === "e"), "放槽那一下沒有施放");
+    const dustBefore = s.run.dust; // 清房時可能已有擊殺掉的夢塵（內建星座夢屑之星）
     pressAt(s, dropped.x, dropped.y, "dismantle", 2);
-    t.eq(s.run.dust, Math.round((30 + 1.5) * 0.75), "常見技能等級 1：(30+1.5)×0.75");
+    t.eq(s.run.dust - dustBefore, Math.round((30 + 1.5) * 0.75), "常見技能等級 1：(30+1.5)×0.75");
     t.ok(!s.run.items[node].some((i) => i.uid === 801), "拆掉了");
     // 重新整理：配裝、夢塵、地上物品都保留，已清的房間不再刷怪
     const s2 = createSession({ content, storage });
@@ -298,7 +299,7 @@ export default {
   "首領勝利進入結算並清除續玩存檔"(t) {
     const storage = createMemoryStorage();
     // 路線固定為只有暮穗林：打倒最後一區的首領＝勝利（完整 4 區的機器人勝率見 docs/PROGRESS.md）
-    const { session } = recordRun({ seed: 16, storage, zonePlan: ["zone.duskhusk"] });
+    const { session } = recordRun({ seed: 16, storage, zonePlan: ["zone.duskhusk"], difficulty: "easy" }); // 簡單難度：這裡驗證的是勝利流程，不是機器人的勝率（S18 人口曲線改了房間內容後，普通難度這個種子機器人會輸）
     t.eq(session.view, "results");
     t.eq(session.run.result.outcome, "victory");
     t.eq(storage.getItem(SAVE_KEY), null, "續玩存檔已清除");

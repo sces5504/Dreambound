@@ -5,6 +5,7 @@
 // 呼叫者：src/sim/batches/zone_sky_enemies.js、zone_sky_boss.js、zone_sky_boss_hard.js。
 
 import { emit, ticks, moveEntity } from "../world.js";
+import { cdTicks } from "../enemies/common.js"; // 難度的敵人技能急速
 import { angleTo, dist } from "../geometry.js";
 import { nextFloat } from "../rng.js";
 import { spawnArea, shapeHits } from "../areas.js";
@@ -68,9 +69,9 @@ function refill(world, e, key) {
   if (!s || !c) return;
   while (s.readyAt !== null && world.enemyClock >= s.readyAt) {
     s.n = Math.min(c.max, s.n + c.added);
-    s.readyAt = s.n < c.max ? s.readyAt + ticks(c.cooldown) : null;
+    s.readyAt = s.n < c.max ? s.readyAt + cdTicks(e, c.cooldown) : null;
   }
-  if (s.n < c.max && s.readyAt === null) s.readyAt = world.enemyClock + ticks(c.cooldown);
+  if (s.n < c.max && s.readyAt === null) s.readyAt = world.enemyClock + cdTicks(e, c.cooldown);
 }
 
 /** 招式能放嗎（有充能、過了最短間隔）。 */

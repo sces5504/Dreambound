@@ -10,6 +10,18 @@
   <canvas id="game"></canvas>
   <div id="hud"></div>
   <div id="ui"></div>
+  <!-- 讀取畫面（src/ui/loading_screen.js 控制）：寫在 HTML 裡，程式還在下載時就看得到 -->
+  <div id="loading">
+    <canvas class="ld-embers"></canvas>
+    <div class="ld-inner">
+      <div class="ld-crest"></div>
+      <div class="ld-title">夢縛</div>
+      <div class="ld-en">DREAMBOUND</div>
+      <div class="ld-bar"><div class="ld-fill"></div><div class="ld-spark"></div></div>
+      <div class="ld-row"><span class="ld-status">正在甦醒…</span><span class="ld-pct">0%</span></div>
+      <div class="ld-tip"></div>
+    </div>
+  </div>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

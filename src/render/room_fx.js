@@ -69,7 +69,10 @@ export function createRoomFx(rc) {
       }
     }
     // 出口：開了以後是傳送門
-    if (w.flags.exitOpen && !exitLoop) exitLoop = rc.fx.spawn("arcane/portal", room.exitAt.x * PX, room.exitAt.y * PX, {}, { layer: "back" });
+    // 樞光庭門廊的門（exitKind "primusDoor"）：敲門前是地上的符文圈（門還關著），敲了才開成傳送門（src/sim/batches/zone_special_primus_door.js）
+    const door = room.exitKind === "primusDoor", fxName = door && !w.primusDoor ? "arcane/rune-circle" : "arcane/portal";
+    if (exitLoop && exitLoop.fxName !== fxName) { rc.fx.stop(exitLoop); exitLoop = null; }
+    if (w.flags.exitOpen && !exitLoop) { exitLoop = rc.fx.spawn(fxName, room.exitAt.x * PX, room.exitAt.y * PX, {}, { layer: "back" }); if (exitLoop) exitLoop.fxName = fxName; }
     if (!w.flags.exitOpen && exitLoop) { rc.fx.stop(exitLoop); exitLoop = null; }
     // 傳送：英雄的傳送冷卻變了＝剛傳送
     const until = w.hero?.linkUntil ?? 0;

@@ -1,6 +1,8 @@
 # 三誓斷界者：終局流程契約（交接）
 
-日期：2026-11-30。依據：規格包 2026-11-30 新增的五份流程契約 `portable/OATH_PHASE_TRANSITIONS.md`、`OATH_ADAPTATION.md`、`OATH_DROPPED_GREAT_BLADE.md`、`OATH_DROPPED_TWIN_BLADES.md`、`OATH_ENDING_FLOW.md`，參數 `oath_flow_parameters.json`，案例 `test_oath_flow.mjs`。招式、區域、片塊的總交接仍在 `special.md`。
+日期：2026-11-30。依據：規格包 2026-11-30 新增的五份流程契約 `portable/OATH_PHASE_TRANSITIONS.md`、`OATH_ADAPTATION.md`、`OATH_DROPPED_GREAT_BLADE.md`、`OATH_DROPPED_TWIN_BLADES.md`、`OATH_ENDING_FLOW.md`，參數 `oath_flow_parameters.json`，案例 `test_oath_flow.mjs`。招式、區域的總交接仍在 `special.md`。
+
+> **2026-11-30 使用者指示：場地片塊破碎整個拿掉**（「不要有那個破壞地形的機制」）。下面寫到片塊請求、腳下受保護、片塊復原、已碎片塊不可走的段落都是歷史紀錄，程式已刪除（`zone_special_primus_arena.js`），轉換序列等 2 秒後直接進適應球／起身。聚式光彈也改成躲得掉的直線光彈（見 `special.md` 招式表）。
 
 ## 檔案
 
@@ -68,7 +70,7 @@
 
 | 節點 | 房間 | 規格 | 內容 |
 |---|---|---|---|
-| 0 起點 | `room.spec_0057`「刻度柱前庭」 | level150、Room_Primus_Start_0 | 進房即清（clearRoomOnEnterFirstTime）、出口 nextNodeIndex 1 |
+| 0 起點 | `room.spec_0057`「刻度柱前庭」 | level150、Room_Primus_Start_0 | 進房即清（clearRoomOnEnterFirstTime）、出口 nextNodeIndex 1（要確認）；設施：無人商店、升級之井、祝福指引、昇華祭壇、神器給予者；兩根刻度柱 |
 | 1 門廊 | `room.spec_0055`「折面門廊」 | level149、Room_Primus_Combat_0 | 沒有刷怪（combatAreaSettings 2）、`disableRewards`（清房不出祭壇）；約 95 單位長的走廊，盡頭的 Shrine_PrimusDoor＝出口 |
 | 2 首領 | `room.spec_0054`「開口環」 | level148、Room_Primus_Boss_0 | 場地圓（Room_BossArena r 18.5）＋平移過來的終局區走廊 |
 
@@ -82,14 +84,19 @@
 
 - 規格：迴圈末區（zoneIndex % 每迴圈區數＝最後一個）的 ExitBoss 節點清房後**一定**加這道裂隙（非 Booth 展示版）；互動先跳「是／取消」確認（預設否），選是才跨區旅行到 zone.0008，直接進起點房。
 - 本作（`run.js dreamZoneFor／enterDreamZone／leaveFinalZone`、`session.js`）：
-  - 條件：目前區域的 tier ＝ `zone.pivotlight.params.entry.afterTier`（3，寂鐘原那一層）**而且**路線上沒有下一區。（假設：本作沒有迴圈）只有暮穗林的測試路線（`zonePlan: ["zone.duskhusk"]`）照舊一打完首領就結算。
-  - 這時首領清房**不再立刻結算**：首領靈魂祭壇照常、出口照常開，`run.dreamRift = { node, zoneId }`。從一般出口離開＝通關（`leaveFinalZone`，沒有結局名；規格是進下一個迴圈）。
+  - 條件：目前區域的 tier ＝ `zone.pivotlight.params.entry.afterTier`（3，寂鐘原那一層）**而且**路線上沒有下一區。每個週目的最後一區都有（docs/spec/LOOPS.md）。只有暮穗林的測試路線（`zonePlan: ["zone.duskhusk"]`）照舊一打完首領就結算。
+  - 這時首領清房**不再立刻結算**：首領靈魂祭壇照常、出口照常開，`run.dreamRift = { node, zoneId }`。從一般出口離開＝**下一週目**（2026-11-30 起；按兩次 F 確認，`advanceZone` → `src/run/loop.js startLoop`；`leaveFinalZone` 只剩後備）。
   - 裂隙位置：出口往英雄進場方向 6 格（原版首領房的出口與祭壇都在場地中心），推出牆外、存進 run（重新整理還在）。（假設：規格用房間的裂隙點位，未收錄）
   - 確認視窗 → **按兩次 F**：第一次 F 進入確認狀態 3 秒（HUD「再按一次：前往樞光庭（回不來）」、光芒），期間再按才走。（假設：代替「是／取消」視窗，不用新增介面）
   - 走進裂隙 → `enterDreamZone`（把樞光庭插進 zonePlan、`advanceZone`）→ 直接進起點房（`chooseNode(0, { direct: true })`）。
-- 樞光庭內不經地圖（三個節點同一個座標，地圖上選不了）：起點出口 → 節點 1（規格 nextNodeIndex 1；規格的「是／取消」確認省略，假設），門廊的門按 F → 節點 2（規格 Shrine_PrimusDoor 完成回呼 LoadNode(to=2)）。只在 `params.world.useSpecialGeneration` 的區域生效（`session.js directNext`、`run.js enterNode` 的 `direct`）。
-- 敲門演出省略（規格：全員 Daze delay＋2、暈 10 秒、擊退 1.25／0.25、1 秒後 director）：本作按 F 就進首領房。（假設）
-- 起點房的設施（規格 level150 有無人商店、升級之井、指引祭壇、昇華祭壇、神器給予者）沒有做，起點房只有火盆與出口。
+- 樞光庭內不經地圖（三個節點同一個座標，地圖上選不了）：起點出口 → 節點 1（規格 nextNodeIndex 1），門廊的門 → 節點 2（規格 Shrine_PrimusDoor 完成回呼 LoadNode(to=2)）。只在 `params.world.useSpecialGeneration` 的區域生效（`session.js directNext`、`run.js enterNode` 的 `direct`）。
+- **起點出口的確認**（規格「是／取消」，預設否）：佈局出口 `confirm: true` → `room.exitConfirm`；第一次 F 進入 3 秒確認（HUD「再按一次：前往折面門廊」），3 秒內再按才走，逾時取消（`session.exitConfirming()`）。（假設：同裂隙的按兩次，不另做對話框）
+- **敲門**（`src/sim/batches/zone_special_primus_door.js`，數值 `zone.pivotlight.params.primusDoor`）：門廊出口種類 `primusDoor`，按 F 不直接離開，而是照 Shrine_PrimusDoor.OnUse：只能用一次 → 全員 Daze delay＋2（delay 照官方覆寫＝0，本作用暈眩表示）→ delay 秒後暈 10 秒、門口 4 格內（假設：範圍半徑未收錄）的英雄被推離門 1.25／0.25 → 1 秒後播 director（cutscene `trioath.door`，4 秒、可略過；假設：長度由 timeline 決定）→ 完成回呼：解除暈眩、`flags.exitReached` → 首領房。HUD 提示「敲門」；畫面：敲門前門口是符文圈，敲了才開成傳送門（room_fx.js）。
+- **起點房設施**（規格 level150 的場景物件位置，轉換器 `SPECIAL.props` → 佈局 `props`，房間 `params.fixedProps`，`room_props.js placeFixedProps` 第一次進房放進 `run.roomProps`）：
+  - 無人商店（PropEnt_Merchant_Unmanned＝隱形、不可選取的 Jonas 商人）：照商人房開 4 格攤位（`run.js enterNode` → `stockShop`，攤位排法同商人房）；看不見的商人位置可以賣東西（`run.js hasMerchant`；畫面不畫商人：`loot.merchantHidden`）。
+  - 升級之井（`well`，編輯面板升級）、祝福指引（`guidance` blessed，數值同修飾器「祝福指引」）、昇華祭壇（`ascension`，起點房進房即清，一進來就能用）。
+  - 神器給予者（Shrine_ArtifactGiver＋Artifact_ATaleOfTheChamber「密室的故事」）：本作沒有神器收藏 → F「看一看」＝拿走神器，Artifact.grantedStardust 60 換成夢塵 24（×0.4，同「星塵遍地」；假設），一次。畫面：祭壇上浮一枚琥珀晶片（pixelfx）。
+  - 兩根刻度柱（場景 Pillar）取代一般起點房的火盆。
 
 ## 簡化與本作設計
 
@@ -127,7 +134,11 @@
 | `src/run/run.js` | 最後一區首領：有裂隙時不立刻結算；`dreamZoneFor`／`enterDreamZone`／`leaveFinalZone`；`enterNode(…, { direct })`；`disableRewards` 不出祭壇 |
 | `src/run/session.js` | 裂隙位置、互動（兩次 F）、離開房間時走裂隙／通關／房間指定的下一個節點（`directNext`）；`chooseNode(index, opts)` |
 | `src/render/ground_grid.js` | 呼叫主題的 `paintFloor(ctx, room, toPx, PX)`（只有樞光庭用） |
-| `src/ui/hud.js`、`screen_results.js`、`style.css` | 裂隙提示一個分支；結算畫面結局名一行；`.results-ending` 一條樣式 |
+| `src/ui/hud.js`、`screen_results.js`、`style.css` | 裂隙提示一個分支、出口提示（敲門／再按一次）、神器給予者提示；結算畫面結局名一行；`.results-ending` 一條樣式 |
+| `src/sim/room_build.js` | 原版房間多 `exitKind`、`exitConfirm` |
+| `src/sim/batches/zone_special_primus_door.js`（新） | 敲門演出 |
+| `src/run/room_props.js` | `placeFixedProps`、`artifactGiver` 的 F |
+| `src/render/renderer.js`、`room_fx.js` | 無人商店不畫商人；門廊的門敲前是符文圈 |
 | `tests/spec_rooms.test.mjs`、`zone_special.test.mjs`、`oath_flow.test.mjs` | 一般區域的房間數檢查跳過樞光庭、門廊不要求戰鬥區段；房間池改成原版房間；整局測試檢查原版首領房的終局區 |
 
 ## 特效（使用者規則：只用 pixelfx）
@@ -136,4 +147,4 @@
 
 ## 測試
 
-`node tests/run_all.mjs oath_flow`（12 項；整局測試走原版首領房 `room.spec_0054`，檢查光柱與門檻用房間的終局區）、`node tests/run_all.mjs pivotlight_rooms`（佈局、片塊角度、終局位置可走且和場地不相連、裂隙入口兩次 F → 起點 → 門廊 → 首領房、不走裂隙＝通關）、`node tests/run_all.mjs zone_special`（更新了「Adapt→Rage 片塊」與「結局」兩項）。
+`node tests/run_all.mjs oath_flow`（12 項；整局測試走原版首領房 `room.spec_0054`，檢查光柱與門檻用房間的終局區）、`node tests/run_all.mjs pivotlight_rooms`（佈局、片塊角度、終局位置可走且和場地不相連、裂隙入口兩次 F → 起點（設施、神器、出口確認與逾時）→ 門廊（敲門：暈眩、推離、演出後才走）→ 首領房、不走裂隙＝下一週目）、`node tests/run_all.mjs zone_special`（更新了「Adapt→Rage 片塊」與「結局」兩項）。

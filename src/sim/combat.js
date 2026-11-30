@@ -6,9 +6,13 @@ import { onEnemyKilled } from "./progression.js";
 import { breakProp } from "./room_mods.js";
 import { emit, ticks } from "./world.js";
 import { nextFloat } from "./rng.js";
+import { cameraProtected } from "./cutscene.js"; // 首領推鏡拉走鏡頭時的英雄無敵
 import { angleTo, wrapAngle } from "./geometry.js";
 import { applyStatus, applyElement, elementStacks } from "./statuses.js";
+import { chargeFromDamage, chargeFromKill } from "./ultimate_charge.js"; // 終極技戰鬥充能（規格 SkillTrigger.ChargeUltimate）
 import { checkMirageBreak, mirageOnHeroHit, mirageProtectedHit, delusionHealFactor } from "./mirage_skin.js";
+import { limboOnHeroHit } from "./limbo.js"; // 靈薄獄
+import { lucidDamageAmp, lucidOnKill } from "./lucid_dreams.js"; // 清醒夢（擁抱凡軀、宿命沼／至暗衝動的擊殺；src/sim/lucid_dreams.js）
 
 /**
  * @param {object} world
@@ -31,6 +35,7 @@ export function dealDamage(world, hit) {
   const origin = hit.origin ?? (source ? { x: source.x, y: source.y } : { x: target.x, y: target.y });
 
   if (target.type === "hero" && world.cutscene) return null; // 過場演出中英雄不受傷（src/sim/cutscene.js）
+  if (cameraProtected(world, target)) return null; // 首領推鏡把鏡頭拉離英雄：鏡頭回來＋0.2 秒前不受傷（cutscene.js cameraCue）
   // 無敵（含迴避中）
   if (target.invulnUntil > world.tick) {
     if (target.type === "hero" && target.dodgeInvuln && target.team !== source?.team) {
@@ -68,6 +73,7 @@ export function dealDamage(world, hit) {
   const slotSkill = source?.type === "hero" && hit.tags?.slot ? source.skills[hit.tags.slot] : null;
   let element = slotSkill?.convertElement ?? hit.element ?? null;
   if (world.elementFilter) element = world.elementFilter(world, source, hit, element); // 房間修飾器「逆印」（src/sim/batches/roommods_more.js）
+  if (world.lucidFx?.noEnemyElement && source?.team === "enemy") element = null; // 清醒夢「淡星湯」：怪物的傷害不帶元素（規格 dealtDamageProcessor 優先 1000，在最後）
   let amp = 1 + (hit.amp ?? 0), flat = 0, critFlag = !!hit.critFlag, zeroed = false;
   for (const mod of [...(slotSkill?.hitMods ?? []), ...(source?.globalHitMods ?? [])]) {
     const r = mod(world, source, target, hit, element);
@@ -85,6 +91,7 @@ export function dealDamage(world, hit) {
   }
   let amount = (hit.base + flat) * amp;
   if (source?.outgoingAmp) amount *= 1 + source.outgoingAmp; // 造成傷害加成（靛痕庭首領狂暴 +20%）
+  if (world.lucidFx) amount *= lucidDamageAmp(world, source, target); // 清醒夢「擁抱凡軀」：實體打別的實體 ×2
   if (world.blackRain && hit.type !== "true" && !hit.tags?.self) amount *= 1 + (element ? world.blackRain.elementalTaken : world.blackRain.plainTaken); // 黑雨（靛痕庭修飾器）
   // 規格：普攻暴擊 ×2，再 ×(1+暴擊增幅)；精華給的「暴擊旗標」只標記與觸發效果，不再加倍
   if (crit) amount *= stats?.critMultiplier ?? 2;
@@ -94,14 +101,15 @@ export function dealDamage(world, hit) {
   if (target.statuses?.vulnerable) amount *= 1 + target.statuses.vulnerable.amount;
   if (target.staggerVulnerable && target.staggerUntil > world.tick) amount *= 1 + target.staggerVulnerable;
   // 規格：護甲對物理與魔法都有效（只有純傷害略過）；負護甲會增傷
-  if (hit.type !== "true") amount *= Math.max(100 / (100 + (target.armor ?? 0)), 0);
+  const softSkin = !!target.softSkin && !!source && source.team !== target.team; // 詛咒「軟膚」：敵方傷害無視護甲與護盾（src/sim/curses.js）
+  if (hit.type !== "true" && !softSkin) amount *= Math.max(100 / (100 + (target.armor ?? 0)), 0);
   amount = zeroed ? 0 : Math.max(1, Math.round(amount)); // zeroed：修正回傳 zero（三誓斷界者轉換中 ApplyRawMultiplier(0)）＝0 傷害，其他最少 1
 
   if (target.oneDamage) amount = 1; // 道具（金礦石）：每次命中只扣 1
   // 護盾先吸收
   // hit.shieldAmp：對護盾的倍率（規格黯樁 damageToShieldAmp：有盾時對盾 ×2）；扣盾量 ÷ 倍率＝抵掉的傷害（2026-11-30 A 組新增）
   let absorbed = 0;
-  if (target.shields?.length) {
+  if (target.shields?.length && !softSkin) {
     const sAmp = hit.shieldAmp ?? 1;
     let used = 0;
     for (const s of target.shields) {
@@ -132,6 +140,7 @@ export function dealDamage(world, hit) {
     targetTeam: target.team, element, slot: hit.tags?.slot ?? null, dot: !!hit.tags?.dot,
   });
 
+  chargeFromDamage(world, hit, source, target, amount); // 終極技充能：對怪物造成傷害、普攻命中、英雄受傷
   if (source?.team === "hero") world.stats.damageDealt += dealt;
   if (target.type === "hero") {
     world.stats.damageTaken += dealt;
@@ -160,6 +169,7 @@ export function dealDamage(world, hit) {
 
   const result = { amount, crit, killed: false, element, discarded }; // element＝結算後的元素；discarded＝溢出（打死時）
   if (source?.mirage && target.type === "hero") mirageOnHeroHit(world, source, target, hit); // 幻膚怪物打到英雄（迷惘、封語、暈眩、擊退）
+  if (world.limbo && target.type === "hero") limboOnHeroHit(world, source, target, hit); // 靈薄獄深度 6：首領打到英雄 → 迷惘
 
   // 英雄的命中效果（被動、獎勵）
   if (source?.type === "hero" && hit.procs !== false && source.hooks) {
@@ -211,8 +221,10 @@ export function killEntity(world, target, killer) {
       else world.flags.bossDefeated = true;
     }
     onEnemyKilled(world, target); // 經驗、升級、回復球（規格）
+    if (world.lucidFx) lucidOnKill(world, target, killer); // 清醒夢：宿命沼的擊殺時間、至暗衝動的升級
+    chargeFromKill(world, target, killer); // 終極技充能：擊殺怪物
     const hero = world.hero;
-    if (killer && hero?.alive && hero.hooks) for (const fn of hero.hooks.onKill) fn(world, hero, target);
+    if (killer && !(world.lucidFx?.urge && killer.team === "enemy") && hero?.alive && hero.hooks) for (const fn of hero.hooks.onKill) fn(world, hero, target); // 至暗衝動：怪物殺怪物不算英雄的擊殺效果
   }
 }
 
@@ -240,6 +252,7 @@ export function addShield(world, target, amount, seconds, opts = null) {
   if (!target.alive || amount <= 0) return;
   for (const fn of target.shieldMods ?? []) amount = Math.max(0, fn(world, target, amount, opts) ?? amount);
   amount *= target.shieldAmp ?? 1;
+  if (target.shieldCap) { amount = Math.min(amount, Math.max(0, target.shieldCap(world, target) - target.shields.reduce((sum, x) => sum + x.amount, 0))); if (amount <= 0) return; } // 清醒夢「魚鱗」：護盾總量上限
   target.shields.push({ amount, until: world.tick + ticks(seconds) });
   emit(world, "shield", { targetId: target.id, amount: Math.round(amount) });
   if (target.onShielded) for (const fn of target.onShielded) fn(world, target, amount); // 得到護盾的掛點（連枝扣）

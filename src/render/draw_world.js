@@ -1,5 +1,6 @@
 // 世界物件的繪製：草叢、樹幹／石頭／遺跡、英雄（含軍刀、殘影、格擋弧）、敵人（含發光部位）、
 // 投射物、祭壇、門與出口、樹冠、閃電。全部依素材清單查繪製器，缺素材時用替代圖。
+import { drawOre } from "./interact_marks.js";
 import { PX } from "./ground.js";
 import { HERO_LOOKS, paintHeroFigure } from "./sprites/heroes.js";
 import { paintHero, paintHound, paintScarab, paintSpitter, paintBurlmaul, paintRiftcrown, paintSlatepincer } from "./sprites/characters.js";
@@ -7,6 +8,7 @@ import { ZONE_PAINTERS, ZONE_THEMES, ZONE_PROJECTILES } from "./zone_packs/index
 import { paintHangblade, paintRentsleeve, paintHookspear, paintInkeave, paintEmberhorn, paintFlintseal, paintFoldedge } from "./sprites/ink.js";
 import { paintLittleBaam, paintMoltenWhelp } from "./sprites/summons.js";
 import { paintTrunk, paintCanopy, paintRock, paintPillar, paintCampfireBase, paintShrine, paintBrazier, paintBrokenBough, paintAltar, paintGroundItem, paintShrineCore, RARITY_COLOR } from "./sprites/props.js";
+import { drawHunterMark } from "./hunter_fx.js";
 
 /** 靛痕庭樹冠色（墨藍紫，亮部帶淡紫）。 */
 const INK_LEAF = ["#0e1020", "#181a34", "#242650", "#333468", "#4b4886", "#7a70b0"];
@@ -277,7 +279,7 @@ export function createWorldDrawer(rc) {
     } else {
       s = sprite(`fallback-${e.contentId}`, () => fallbackSprite(e.r, "#c86a50"));
     }
-    const scaleUp = e.miniBoss ? 1.3 : 1;
+    const scaleUp = (e.miniBoss ? 1.3 : 1) * (e.renderScale ?? 1); // renderScale：獵人增益的體型（src/sim/hunted.js）
     // 出生：從種殼裡長出來
     if (e.spawning) {
       const k = 1 - Math.max(0, (e.spawnUntil - world.tick) / 45);
@@ -311,6 +313,8 @@ export function createWorldDrawer(rc) {
     drawScaled(ctx, s.canvas, bx, by, s.ax, s.ay, scaleUp, e.alpha ?? 1, rk.sx, rk.sy); // e.alpha：偽裝／半隱形（模擬設定）
     if ((flashUntil.get(e.id) ?? 0) > juice.time) drawScaled(ctx, s.white, bx, by, s.ax, s.ay, scaleUp, e.boss ? 0.45 : 0.85, rk.sx, rk.sy);
     if (e.mirage || e.statuses?.mirageProtected) rc.mirage?.drawEnemy(ctx, em, e, bx, by, s, scaleUp, world); // 幻膚光澤與記號（src/render/mirage_fx.js）
+    if (e.hunter) drawHunterMark(ctx, em, e, bx, by, s, scaleUp, juice.time); // 獵人增益：紅色外框與記號（src/render/hunter_fx.js）
+    if (e.limboBoss) rc.limboFx?.drawBossAura(ctx, em, e, bx, by, s, scaleUp); // 靈薄獄的首領裝飾（src/render/limbo_fx.js）
     if (e.statuses?.chill) drawScaled(ctx, s.white, x, y, s.ax, s.ay, scaleUp, 0.25);
     // 發光部位
     const m = s.meta;
@@ -431,7 +435,7 @@ export function createWorldDrawer(rc) {
     if (!shrine) return;
     const live = world.flags.altarReady;
     const key = `altar${world.loot.node}`;
-    if (!looping.has(key) && live) {
+    if ((!looping.get(key) || looping.get(key).fx.done()) && live) { // 播完（用過）後同一個節點又出現祭壇（教學房的第二座）也會再亮
       const effect = asset("*", "altar");
       const palette = shrine.type === "skill" ? ["#2a1a06", "#7a4e12", "#d49a3a", "#ffd27a", "#fff4d0"] : shrine.type === "bossSoul" ? ["#2a0e06", "#7a3010", "#e07a2a", "#ffc070", "#fff0d0"] : effect?.palette; // 首領之魂：琥珀魂火
       looping.set(key, fx.spawn(effect?.effect ?? "pickups/loot-beam", a.x * PX, a.y * PX - 6, { light: 0.45, ...(palette ? { palette } : {}) }, { until: () => !world.flags.altarReady || world.loot.node !== Number(key.slice(5)) }));
@@ -510,7 +514,7 @@ export function createWorldDrawer(rc) {
       em.fillStyle = "rgba(160,40,40,0.18)"; em.beginPath(); em.arc(e.x * PX - c.x, e.y * PX - c.y - 8, 10, 0, Math.PI * 2); em.fill();
       return;
     }
-    if (e.kind === "dreamStone") return drawModLook(ctx, em, { ...e, look: "dreamStone" }, c);
+    if (e.kind === "dreamStone" || e.kind === "goldStone") return drawOre(ctx, em, e, c, juice.time, recoilOf(e)); // 礦石：src/render/interact_marks.js
     const x = e.x * PX - c.x, y = e.y * PX - c.y;
     const r = recoilOf(e);
     shadow(ctx, x, y + 1, 8, 3);
@@ -569,6 +573,12 @@ export function createWorldDrawer(rc) {
     switch (p.kind) {
       case "choice": {
         const col = CHOICE_COLOR[p.source] ?? [200, 200, 255], bob = Math.sin(t * 2.4 + p.x) * 2;
+        if (["chaos", "corrupted"].includes(p.source)) { // 混沌漩渦的選項：浮在漩渦下方，沒有台座（漩渦在 interact_marks.js）
+          glow(col, 0.3, 7, 16 - bob);
+          em.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; em.beginPath(); em.arc(x, y - 16 + bob, 3.5, 0, Math.PI * 2); em.fill();
+          em.fillStyle = "rgba(255,255,255,0.9)"; em.fillRect(Math.round(x) - 1, Math.round(y - 18 + bob), 1, 1);
+          return true;
+        }
         ctx.fillStyle = "#2a2838"; ctx.fillRect(Math.round(x) - 5, Math.round(y) - 3, 10, 3);
         glow(col, 0.35, 8, 12 - bob);
         em.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; em.beginPath(); em.arc(x, y - 12 + bob, 3.5, 0, Math.PI * 2); em.fill();
@@ -584,6 +594,13 @@ export function createWorldDrawer(rc) {
         ctx.fillStyle = "#3a2420"; ctx.fillRect(Math.round(x) - 7, Math.round(y) - 12, 14, 12);
         ctx.fillStyle = "#6a3a30"; ctx.fillRect(Math.round(x) - 8, Math.round(y) - 13, 16, 2);
         if (lit) { em.fillStyle = `rgba(255,110,80,${0.7 * k})`; for (let i = 0; i < 4; i++) em.fillRect(Math.round(x - 5 + i * 3), Math.round(y - 10 + ((i * 3) % 5)), 1, 4); }
+        return true;
+      case "backpack": // 商人撤離留下的背包（獵人佔領的商人房，src/run/hunted_room.js）
+        ctx.fillStyle = "#4a3020"; ctx.fillRect(Math.round(x) - 6, Math.round(y) - 10, 12, 10);
+        ctx.fillStyle = "#6e4a2c"; ctx.fillRect(Math.round(x) - 5, Math.round(y) - 12, 10, 3);
+        ctx.fillStyle = "#2e1c12"; ctx.fillRect(Math.round(x) - 4, Math.round(y) - 6, 8, 1);
+        ctx.fillStyle = "#c8a070"; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 8, 2, 2);
+        if (lit) glow([255, 210, 140], 0.3 * k, 6, 8);
         return true;
       case "stash": // 上鎖的寶箱
         ctx.fillStyle = "#4a3418"; ctx.fillRect(Math.round(x) - 8, Math.round(y) - 9, 16, 9);

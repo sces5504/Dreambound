@@ -41,6 +41,7 @@ export const lightningDance = {
   step(world, hero, skill) {
     const p = skill.params, a = hero.action;
     a.t++;
+    if (!a.castDone && a.t >= ticks(p.channel)) { a.castDone = true; castComplete(world, hero, skill); } // 規格 channel 0.1 秒後施放完成（建立閃電實例），在第一擊之前（B3）
     if (a.move) { // EaseOutQuart 位移到目標身後 0.4 格（規格 DispByDestination）
       const m = a.move, k = 1 - Math.pow(1 - Math.min(1, (a.t - m.t0) / m.dur), 4);
       moveEntity(world, hero, m.fx + (m.tx - m.fx) * k - hero.x, m.fy + (m.ty - m.fy) * k - hero.y);
@@ -62,11 +63,12 @@ export const lightningDance = {
 };
 
 function endDance(world, hero, skill) {
+  const castDone = !!hero.action?.castDone;
   hero.hidden = false;
   hero.phasing = false;
   hero.action = null;
   emitFx(world, skill, "end", { x: hero.x, y: hero.y });
-  castComplete(world, hero, skill);
+  if (!castDone) castComplete(world, hero, skill); // 保險：施放完成之前就結束
 }
 
 /** 曦珠（St_R_OrbOfLight）：向前射出穿透光球 2 AP 光；有命中時生命之火飛回，每命中一敵回復 0.25 AP（首領算 3）。 */
@@ -109,6 +111,7 @@ export const phaseShift = {
     hero.dir = angleTo(hero.x, hero.y, target.x, target.y);
     startCooldown(world, skill, p.cooldown);
     cast(world, hero, skill, slot, p.channel, "phaseShift", (w) => {
+      castComplete(w, hero, skill); // 施放完成＝建立實例的當下、傷害之前（規格 OnCastComplete → OnCastCompleteBeforePrepare；B3：迴響鉚等才收得到這次的命中）
       if (target.alive) {
         const ox = hero.x, oy = hero.y, tx = target.x, ty = target.y;
         emitFx(w, skill, "blink", { x: ox, y: oy, dir: angleTo(ox, oy, tx, ty), distance: dist(ox, oy, tx, ty) });
@@ -128,7 +131,6 @@ export const phaseShift = {
           });
         });
       }
-      castComplete(w, hero, skill);
     });
   },
   step: stepCast,
@@ -173,7 +175,7 @@ export const repulsiveShield = {
     hero.guard = { until: world.tick + ticks(seconds), dir, halfArc: Math.PI / 2, onBlock: (w, h, hit) => repel(w, h, skill, hit) };
     hero.unstoppable = true;
     emit(world, "cast", { heroId: hero.id, skill: "repulsiveShield", x: hero.x, y: hero.y, dir });
-    emitFx(world, skill, "buff", { x: hero.x, y: hero.y, dir, seconds });
+    emitFx(world, skill, "buff", { x: hero.x, y: hero.y, dir, seconds, halfArc: hero.guard.halfArc }); // halfArc：畫面照真正的格擋角度畫扇形（custom/guard-arc）
     castComplete(world, hero, skill);
   },
   step(world, hero, skill) {
@@ -199,7 +201,7 @@ function endShield(world, hero, skill) {
 
 function repel(world, hero, skill, hit) {
   const p = skill.params, st = skill.state, g = hero.guard;
-  emit(world, "block", { heroId: hero.id, x: hero.x, y: hero.y, dir: g.dir, first: false });
+  emit(world, "block", { heroId: hero.id, entityId: hero.id, x: hero.x, y: hero.y, dir: g.dir, first: false }); // entityId：格擋閃光跟著英雄
   emitFx(world, skill, "proc", { x: hero.x, y: hero.y, dir: g.dir });
   if ((st.rate ?? 0) < 1) return;
   st.rate -= 1;
@@ -338,6 +340,7 @@ export const staticDischarge = {
     hero.armor += st.armor;
     emit(world, "cast", { heroId: hero.id, skill: "staticDischarge", x: hero.x, y: hero.y });
     emitFx(world, skill, "charge", { x: hero.x, y: hero.y, seconds: p.chargeTime });
+    castComplete(world, hero, skill); // 規格 channel 0：按下就施放完成（蓄力是實例本身），放電傷害在之後（B3）
   },
   step(world, hero, skill) {
     const a = hero.action;
@@ -370,7 +373,6 @@ function discharge(world, hero, skill) {
     each: (t) => ({ knockback: { dist: staticPush(dist(hero.x, hero.y, t.x, t.y), k, p), time: p.knockTime, dir: angleTo(hero.x, hero.y, t.x, t.y) }, hitstop: 0.04 + 0.05 * k }), // 從爆心往外
     onHit: (t) => applyStatus(world, t, "slow", { duration: p.slowTime, amount: p.slow / 100, source: hero }),
   });
-  castComplete(world, hero, skill);
 }
 
 /** 芒童（St_R_SummonLittleBaam）：在目標地點召喚不動的芒童（實體召喚物，92 生命、40 護甲，最多 10 隻、20 秒），

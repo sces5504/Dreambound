@@ -11,6 +11,7 @@ import { spawnArea, shapeHits, cancelArea } from "../areas.js";
 import { dealDamage, addShield } from "../combat.js";
 import { createEnemy, startAction, setCooldown, ready, inRange, enemyDamage, walkToward, enemySpeed } from "../enemies/common.js";
 import { DEG, clamp, lerp, roll, rollRange, inRoom, pathable, warnArea, strike, banner } from "./zone_special_kit.js";
+import { cameraCue } from "../cutscene.js"; // 推鏡（鏡頭離開英雄時給英雄無敵）
 
 export const DT = 1 / 60;
 export const easeInQuad = (t) => t * t; // 規格 DewEase 1（EaseInQuad）
@@ -24,6 +25,7 @@ const circle = (x, y, r) => ({ kind: "circle", x, y, r });
  */
 export function predictionStrength(world) {
   const x = nextFloat(world.rng);
+  if (world.lucidFx?.madLife) return world.lucidFx.madLife.base + x * world.lucidFx.madLife.random; // 清醒夢「狂命」
   const pts = [[0, 0], [0.33, 0], [0.921, 0.41], [1, 1]];
   for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0); }
   return 1;
@@ -205,7 +207,7 @@ export function beamBarrage(world, e, baseRad = null) {
   const plan = barrageSchedule(m);
   daze(world, e, "beamBarrage", [{ name: "barrage", seconds: plan.daze }]);
   banner(world, "lightBarrage");
-  emit(world, "camera.cue", { focus: "hero", zoom: 0.8, seconds: plan.nominal }); // 跟著英雄、拉遠看整個光陣（本作設計，不鎖操作；鏡頭不離開英雄）
+  cameraCue(world, { focus: "hero", zoom: 0.8, seconds: plan.nominal }); // 跟著英雄、拉遠看整個光陣（本作設計，不鎖操作；鏡頭不離開英雄）
   const events = [];
   m.phases.forEach((ph, k) => {
     const s = plan.phases[k];
@@ -235,7 +237,7 @@ export function lightning(world, e) {
   daze(world, e, "lightning", [{ name: "charge", seconds: m.channel }, { name: "storm", seconds: m.postDelay + m.count * m.interval }]);
   setMode(e, "storm");
   banner(world, "lightStorm");
-  emit(world, "camera.cue", { focus: { entityId: e.id }, zoom: 0.9, seconds: 1.4 });
+  cameraCue(world, { focus: { entityId: e.id }, zoom: 0.9, seconds: 1.4 });
   emit(world, "boss.charge", { entityId: e.id, seconds: m.channel });
   let fall = null;
   const events = [{ at: m.channel, fn: (w) => {
@@ -270,7 +272,7 @@ export const fieldPopulation = (world) => world.entities.filter((x) => x.alive &
 /** 規格 At_Summon.ActiveLogicUpdate：冷卻倍率＝Lerp(0.7, 4, (人口−自身)÷(6×難度人口倍率−自身))（Mathf.Lerp 有 clamp；分母 ≤ 0 時當作滿）。 */
 export function summonCooldownMult(world, e) {
   const m = e.moves.summon, P = e.params.cost ?? 2;
-  const denom = m.maxPopulation * (m.populationMultiplier ?? 1) - P;
+  const denom = m.maxPopulation * (m.populationMultiplier ?? 1) * (world.encounter?.scale?.maxPopulation ?? 1) - P; // 規格 difficulty.maxPopulationMultiplier（src/run/difficulty.js）
   const t = denom > 0 ? (fieldPopulation(world) - P) / denom : 1;
   return lerp(m.cdMultEmpty, m.cdMultFull, t);
 }

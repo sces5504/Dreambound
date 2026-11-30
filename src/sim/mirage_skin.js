@@ -91,14 +91,16 @@ export function rollMirageSkin(world, e) {
  * 披上幻膚（規格 MirageSkinEffect.OnCreate）：護盾＝原本生命上限 ×1.75（先算），再把生命上限降到 ×0.35（比例不變）；
  * 幻膚在身時不可阻擋。測試與除錯也可以直接呼叫（world.mirage 沒開也行，會臨時建一個亂數流）。
  */
-export function applyMirageSkin(world, e, skinId) {
+export function applyMirageSkin(world, e, skinId, { customAmount = null } = {}) {
+  // 清醒夢「溫甲犰狳」（規格 LucidDream_KindArmadillo）：原本的幻膚換成堅殼、護盾量不變、生命上限不降（customAmount 不加生命上限的 StatBonus）
+  if (world.lucidFx?.kindArmadillo && skinId !== "mirage.armor" && customAmount === null) { customAmount = e.maxHp * world.content.get(skinId).params.shieldMaxHealthRatio; skinId = "mirage.armor"; }
   const def = world.content.get(skinId);
   const p = def.params;
   world.mirage = world.mirage ?? { rng: createRng(hashSeed(`${world.roomSeed}:mirage`)), chance: 0, pool: [] };
   const origMaxHp = e.maxHp;
-  const shield = origMaxHp * p.shieldMaxHealthRatio;
+  const shield = customAmount ?? origMaxHp * p.shieldMaxHealthRatio;
   const ratio = e.hp / Math.max(1, e.maxHp);
-  e.maxHp = Math.max(1, Math.round(origMaxHp * p.maxHealthRatio));
+  if (customAmount === null) e.maxHp = Math.max(1, Math.round(origMaxHp * p.maxHealthRatio)); // 規格 customAmount 有值時不降生命上限（無害低語、溫甲犰狳）
   e.hp = ratio * e.maxHp;
   e.shields.push({ amount: shield, until: Infinity, mirage: true });
   e.mirage = {
@@ -168,8 +170,9 @@ function growOrb(world, p) {
 }
 
 /** 規格的難度預測強度（GameManager.GetPredictionStrength；普通難度曲線），用幻膚自己的亂數流。 */
-function predictionStrength(rng) {
+function predictionStrength(rng, world = null) {
   const x = nextFloat(rng);
+  if (world?.lucidFx?.madLife) return world.lucidFx.madLife.base + x * world.lucidFx.madLife.random; // 清醒夢「狂命」
   const pts = [[0, 0], [0.33, 0], [0.921, 0.41], [1, 1]];
   for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0); }
   return 1;
@@ -255,7 +258,7 @@ const SPECIAL_ATTACKS = {
   /** 碎岳：6.5 格內有英雄 → 取消出招、停住 1.5 秒朝英雄踩出震波（1 秒後命中，跟著怪物位置）。 */
   "mirage.pulverization"(world, e, p) {
     if (!heroWithin(world, e, p.searchRange)) return;
-    const at = predictHero(world, p.stomp.delay, predictionStrength(world.mirage.rng));
+    const at = predictHero(world, p.stomp.delay, predictionStrength(world.mirage.rng, world));
     const dir = angleTo(e.x, e.y, at.x, at.y);
     interruptEnemy(world, e);
     e.dir = dir;

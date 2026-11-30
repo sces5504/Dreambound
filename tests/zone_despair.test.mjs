@@ -252,12 +252,31 @@ const tests = {
     t.ok(heroTeamPillar, "咆哮柱屬於英雄方");
   },
 
+  "首領：裂地震鏈不追蹤（使用者指示）：英雄一直橫移，三條鏈的 15 個落點都在起手方向的直線上"(t) {
+    const w = arena(BOSS, { boss: true });
+    const b = bossReady(w);
+    untilIdle(w, b);
+    const m = b.moves.atk;
+    const from = w.seq;
+    AZURAK_MOVES.atk(w, b);
+    const dir = b.dir, cx = b.x + Math.cos(dir) * m.offset, cy = b.y + Math.sin(dir) * m.offset;
+    for (let i = 0; i < 60 * 3; i++) { stepWorld(w, idle({ mx: 1 })); heal(w); w.hero.invulnUntil = 0; w.hero.cameraInvulnUntil = 0; b.ai.nextThink = Infinity; }
+    const quakes = w.eventLog.filter((e) => e.seq > from && e.kind === "area.hit" && e.tag === "azurakQuake");
+    t.eq(quakes.length, m.chainAngles.length * m.chainCount, "3 條 × 5 段");
+    const onLine = (p) => m.chainAngles.some((ang) => {
+      const a = dir + (ang * Math.PI) / 180;
+      return Array.from({ length: m.chainCount }, (_, k) => k + 1).some((k) => Math.hypot(cx + Math.cos(a) * m.chainGap * k - p.x, cy + Math.sin(a) * m.chainGap * k - p.y) < 1e-6);
+    });
+    t.ok(quakes.every((e) => onLine(e.shape)), "每個落點都在起手決定的直線上（不轉向英雄）");
+  },
   "首領：翻滾——5 根柱，柱全倒才停，最後鑽地回到場地中央"(t) {
     const w = arena(BOSS, { boss: true });
     const b = bossReady(w);
     untilIdle(w, b);
     const evs0 = w.seq;
     AZURAK_MOVES.roll(w, b);
+    t.ok(w.hero.cameraInvulnUntil > w.tick, "翻滾起手推鏡到場地中央：英雄有鏡頭無敵（使用者指示）");
+    w.hero.cameraInvulnUntil = 0; // 這個測試看翻滾本身
     for (let i = 0; i < 60 * 1; i++) { stepWorld(w, idle()); heal(w); }
     const own = w.entities.filter((e) => e.contentId === "enemy.despair_pillar" && e.alive);
     t.eq(own.length, 5, "5 根柱");

@@ -14,16 +14,21 @@ import { createWorld, stepWorld, drainEvents, DT } from "./sim/world.js";
 import { createRenderer } from "./render/renderer.js";
 import { createInput } from "./input/input.js";
 import { createAudio } from "./audio/sfx.js";
+import { pickMusicSlot } from "./audio/music.js";
 import { createDevConsole } from "./ui/dev_console.js";
 import { createUi } from "./ui/ui.js";
 import { autopilot } from "./bot/autopilot.js";
 import { decodeCommand } from "./run/commands.js";
 import { newRun } from "./run/run.js";
-import { makeEnemyPreviewWorld, stepEnemyPreviewWorld, findEnemyMoves, PREVIEW_SCENARIOS } from "./run/codex_preview.js";
+import { generateEncounter, withSectionWaves } from "./run/encounters.js";
+import { makeEnemyPreviewWorld, stepEnemyPreviewWorld, findEnemyMoves, scenariosFor } from "./run/codex_preview.js";
 import { applyMirageSkin } from "./sim/mirage_skin.js";
 import { chooseNextNode } from "./bot/route.js";
 import { t } from "./content/locale.js";
 import { loadSettings, saveSettings, SHAKE_LEVELS } from "./ui/settings.js";
+import { createTitleIdle } from "./ui/title_idle.js";
+import { runLoading } from "./ui/loading_screen.js";
+import { prefetchAudio } from "./audio/prefetch.js";
 
 const params = new URLSearchParams(location.search);
 const assets = ASSET_SETS[params.get("assets") ?? "default"] ?? ASSET_SETS.default;
@@ -34,15 +39,16 @@ const input = createInput(canvas, (x, y) => renderer.screenToWorld(x, y));
 const audio = createAudio();
 const settings = loadSettings(); // 玩家設定（Esc → 設定）：鏡頭震動、音效音量
 renderer.setShakeScale(SHAKE_LEVELS[settings.shake]);
-audio.setVolume(settings.volume);
-if (params.get("mute") === "1") audio.setVolume(0); // ?mute=1：靜音（Claude 的預覽分頁用，不打擾使用者）
+const muted = params.get("mute") === "1"; // ?mute=1：靜音（Claude 的預覽分頁用，不打擾使用者）；音效與音樂都關，改設定也不會打開
+audio.setVolume(muted ? 0 : settings.volume);
+audio.setMusicVolume(muted ? 0 : settings.music);
 const replayName = params.get("replay");
 const storage = replayName ? createMemoryStorage() : window.localStorage;
 
 let session = createSession({ content, storage, chooseBossUpgrade: true });
 let paused = false;
 let demo = params.get("demo") === "1";
-let view = "title"; // 介面層狀態：title / select / codex / game（交給 session.view）
+let view = "title"; // 介面層狀態：title / lobby（大廳）/ codex / game（交給 session.view）
 let backdrop = makeBackdrop();
 let renderedWorld = null;
 
@@ -81,21 +87,60 @@ function makeBackdrop() {
 
 /** 標題畫面的「示範戰鬥」：青鋒（不會倒下）由自動駕駛在林間岔口連續清怪；清完換下一個種子。純展示，不存檔。 */
 let attractSeed = 1;
+/**
+ * 標題畫面的示範戰鬥：每一場隨機換角色、配裝（記憶＋精華）、區域與房間，有時是那個區域的首領戰（使用者 2026-11-30）。
+ * 不連續兩場同角色、同區域、首領戰；首領 4 倍血、英雄無敵、登場演出略過、不畫浮空字；一般房最多 30 秒、首領戰最多 35 秒。
+ * 選擇用顯示層亂數（Math.random，不影響模擬）；世界本身照常用種子。建不起來（資料問題）會退回舊的暮穗林示範。
+ */
+const DEMO_SECONDS = { combat: 30, boss: 35 }; // 一場示範最多幾秒（快節奏：沒打完也換下一場）
+const DEMO_ZONES = ["zone.duskhusk", "zone.inkcourt", "zone.darkcave", "zone.kilnridge", "zone.frostflint", "zone.windmast", "zone.hushbell"];
+let lastDemo = { hero: null, zone: null, boss: true }; // 上一場：不連續同角色、同區域、兩場首領戰
+function randomDemoSetup() {
+  const rnd = (n) => Math.floor(Math.random() * n), pick = (list) => list[rnd(list.length)];
+  const heroes = content.all("hero").filter((h) => h.slots?.identity?.length && !h.unavailable && h.id !== lastDemo.hero);
+  const hero = pick(heroes);
+  const eq = newRun(content, { seed: 1 + rnd(99999), heroId: hero.id }).equipment;
+  const common = content.all("skill").filter((d) => d.slot === "any" && !d.excludeFromPool);
+  const used = new Set();
+  const skillFrom = (list) => { const pool = list.filter((id) => !used.has(id)); const id = pool.length ? pick(pool) : null; if (id) used.add(id); return id; };
+  let uid = 100;
+  const slot = (id) => (id ? { uid: uid++, id, level: 1 + rnd(4) } : null);
+  eq.slots.q = slot(skillFrom(hero.slots.q?.length ? hero.slots.q : common.map((d) => d.id)));
+  eq.slots.w = slot(skillFrom(common.map((d) => d.id)));
+  eq.slots.e = slot(skillFrom(common.map((d) => d.id)));
+  eq.slots.r = slot(skillFrom(hero.slots.r?.length ? hero.slots.r : common.map((d) => d.id)));
+  eq.identity = pick(hero.slots.identity);
+  const essences = content.all("essence").filter((d) => !d.excludeFromPool);
+  for (const k of ["q", "w", "e", "r"]) eq.gems[k] = [0, 1, 2].map((i) => (i < rnd(4) ? { uid: uid++, id: pick(essences).id, quality: 40 + rnd(160) } : null));
+  const zone = content.get(pick(DEMO_ZONES.filter((z) => z !== lastDemo.zone)));
+  const boss = !lastDemo.boss && Math.random() < 0.35;
+  lastDemo = { hero: hero.id, zone: zone.id, boss };
+  const pools = zone.params.roomPools;
+  const roomId = boss ? pools.boss[0] : pick(pools.combat);
+  const roomSeed = 900 + rnd(99999);
+  const opts = { nodeType: boss ? "boss" : "combat", roomSeed, clearedCount: 3, difficulty: "normal", zoneIndex: 0 };
+  let encounter = generateEncounter(content, zone, opts);
+  encounter = withSectionWaves(content, zone, encounter, opts, content.get(roomId).params.combatSections ?? 0);
+  if (boss) encounter = { ...encounter, initialDelay: 0.2, scale: { ...encounter.scale, bossHp: (encounter.scale.bossHp ?? 1) * 4 } }; // 示範：首領 4 倍血，不會被秒殺
+  return { roomId, roomSeed, nodeType: boss ? "boss" : "combat", encounter, heroSetup: { heroId: hero.id, equipment: eq, hp: null, level: 2 + rnd(4) } };
+}
 function makeAttract() {
-  const wave = (ids) => ({ enemies: ids.map((id) => ({ id: `enemy.${id}` })), nextAtPopulation: 1, timeout: 10, spawnInterval: 0.25 });
-  const w = createWorld({
-    content, roomId: ["room.grove_crossing", "room.mossy_hollow", "room.ruined_hall"][attractSeed % 3], roomSeed: 900 + attractSeed, nodeType: "combat", depth: 3,
-    encounter: {
-      kind: "waves", scale: { hp: 1, damage: 1 }, initialDelay: 0.5,
-      waves: [
-        wave(["buttonback", "buttonback", "bristlefoot", "mossbladder"]),
-        wave(["bristlefoot", "mossbladder", "buttonback", "slatepincer"]),
-        wave(["burlmaul", "slatepincer", "bristlefoot"]),
-      ],
-    },
-    heroSetup: { heroId: "hero.verdedge", equipment: demoEquipment(attractSeed), hp: null },
-  });
-  w.hero.maxHp = w.hero.hp = 999999; // 示範用：不會倒下
+  let w = null;
+  try {
+    const d = randomDemoSetup();
+    w = createWorld({ content, roomId: d.roomId, roomSeed: d.roomSeed, nodeType: d.nodeType, depth: 3, encounter: d.encounter, heroSetup: d.heroSetup });
+  } catch (err) {
+    console.warn("示範戰鬥建立失敗，改用預設", err);
+    const wave = (ids) => ({ enemies: ids.map((id) => ({ id: `enemy.${id}` })), nextAtPopulation: 1, timeout: 10, spawnInterval: 0.25 });
+    w = createWorld({
+      content, roomId: "room.grove_crossing", roomSeed: 900 + attractSeed, nodeType: "combat", depth: 3,
+      encounter: { kind: "waves", scale: { hp: 1, damage: 1 }, initialDelay: 0.5, waves: [wave(["buttonback", "buttonback", "bristlefoot", "mossbladder"]), wave(["burlmaul", "slatepincer", "bristlefoot"])] },
+      heroSetup: { heroId: "hero.verdedge", equipment: demoEquipment(attractSeed), hp: null },
+    });
+  }
+  const sec = w.room.sections?.find((x) => x.combat); // 快節奏：英雄直接站進第一個戰鬥區段（不用先走過大半個房間）
+  if (sec?.pivot && w.nodeType !== "boss") { w.hero.x = sec.pivot.x; w.hero.y = sec.pivot.y; }
+  w.devGod = true; // 示範用：不會倒下（生命最少鎖 1，同測試控制台 god；每 tick 補滿）。不調大最大生命：霜鑄的迴避等「依最大生命」的傷害會變成秒殺
   attractSeed++;
   return w;
 }
@@ -118,8 +163,8 @@ function makeEnemyPreview(def, scenario) {
 function stepEnemyPreview(p) {
   const events = stepEnemyPreviewWorld(p);
   const w = p.world;
-  if (p.inline) { previewRenderer.handleEvents(events, w); audio.handleEvents(events); }
-  else if (w === renderedWorld) { renderer.handleEvents(events, w); audio.handleEvents(events); }
+  if (p.inline) { previewRenderer.handleEvents(events, w); audio.handleEvents(events, w); }
+  else if (w === renderedWorld) { renderer.handleEvents(events, w); audio.handleEvents(events, w); }
 }
 const enemyMoveCache = new Map(); // 敵人 id → findEnemyMoves 結果（背景模擬找每招第一次出現的時間）
 
@@ -155,13 +200,14 @@ function stepPreview() {
   stepWorld(w, cmd);
   h.hp = h.maxHp;
   const events = drainEvents(w);
-  if (p.inline) { previewRenderer.handleEvents(events, w); audio.handleEvents(events); }
-  else if (w === renderedWorld) { renderer.handleEvents(events, w); audio.handleEvents(events); }
+  if (p.inline) { previewRenderer.handleEvents(events, w); audio.handleEvents(events, w); }
+  else if (w === renderedWorld) { renderer.handleEvents(events, w); audio.handleEvents(events, w); }
 }
 
 const actions = {
   toTitle() { paused = false; preview = null; view = "title"; session = createSession({ content, storage, chooseBossUpgrade: true }); },
-  toSelect() { paused = false; view = "select"; },
+  toLobby() { paused = false; view = "lobby"; },
+  toSelect() { actions.toLobby(); }, // 舊名（標題「新的夢境」、結算「再來一局」）：選角已併進大廳
   toCodex() { paused = false; preview = null; view = "codex"; },
   /** host：圖鑑詳情裡的小框元素 → 內嵌預覽；沒給就全畫面預覽（除錯用）。 */
   previewSkill(id, host = null) {
@@ -183,7 +229,7 @@ const actions = {
   previewMove(id, key, host) {
     const hit = actions.enemyMoves(id).find((m) => m.key === key);
     if (!hit || !host) return false;
-    const scenario = PREVIEW_SCENARIOS.find((s) => s.id === hit.scenario);
+    const scenario = scenariosFor(content.get(id)).find((s) => s.id === hit.scenario);
     preview = makeEnemyPreview(content.get(id), scenario);
     while (preview.world.tick < hit.tick - 36) stepEnemyPreviewWorld(preview); // 快轉（不畫、事件丟掉）
     ensurePreviewRenderer();
@@ -194,11 +240,15 @@ const actions = {
     return true;
   },
   newRun(opts) { session.newRun(opts); view = "game"; },
+  hasContinue: () => session.hasContinue(), // 開新局前確認會不會覆蓋續玩存檔（src/ui/confirm_dialog.js confirmNewRun）
+  currentRun: () => session.run, // 暫停選單顯示清醒夢與詛咒（src/ui/screen_pause.js）
   continueRun() {
     const r = session.continueRun();
     if (!r.ok) { toast(`無法讀取存檔：${r.error}`); return; }
     view = "game";
   },
+  /** 大廳「教學」：教學房（src/run/tutorial.js；不寫續玩存檔）。走進裂隙按 F 結束後 session.view＝title，syncUi 會切回標題。 */
+  startTutorial() { session.startTutorial(); view = "game"; },
   chooseNode(i) { session.chooseNode(i); },
   /** 編輯模式的操作（交換／卸下／放置），見 session.edit。 */
   edit(op) {
@@ -212,7 +262,8 @@ const actions = {
   setSetting(key, value) {
     settings[key] = value;
     if (key === "shake") renderer.setShakeScale(SHAKE_LEVELS[value] ?? 1);
-    if (key === "volume") audio.setVolume(value);
+    if (key === "volume" && !muted) audio.setVolume(value);
+    if (key === "music" && !muted) audio.setMusicVolume(value);
     saveSettings(settings);
   },
   resume() { paused = false; ui.clearScreen(); },
@@ -259,7 +310,7 @@ function tickOnce() {
     const cmd = demo ? autopilot(w) : input.command();
     session.step(cmd);
     const events = drainEvents(w);
-    if (w === renderedWorld) { renderer.handleEvents(events, w); audio.handleEvents(events); ui.hudEvents(events, w); }
+    if (w === renderedWorld) { renderer.handleEvents(events, w); audio.handleEvents(events, w); ui.hudEvents(events, w); }
   } else if (view === "preview" && preview) {
     stepPreview();
     input.command();
@@ -272,10 +323,13 @@ function tickOnce() {
     input.command();
   } else if (view === "title" && !replay) {
     // 標題：示範戰鬥（清房或 70 秒後換一場）
-    stepWorld(attract, autopilot(attract));
-    const events = drainEvents(attract);
+    const cmd = autopilot(attract);
+    if (attract.cutscene && !attract.cutscene.skipped) cmd.dodge = true; // 示範：首領登場演出直接略過（快節奏）
+    stepWorld(attract, cmd);
+    attract.hero.hp = attract.hero.maxHp;
+    const events = drainEvents(attract).filter((e) => !e.kind.startsWith("cutscene.") && e.kind !== "camera.cue"); // 示範：不出黑邊、首領名字卡
     if (attract === renderedWorld) renderer.handleEvents(events, attract); // 示範戰鬥不出音效，避免吵到選單
-    if (attract.flags.cleared || attract.tick > 60 * 70) attract = makeAttract();
+    if (attract.flags.cleared || attract.tick > 60 * DEMO_SECONDS[attract.nodeType === "boss" ? "boss" : "combat"]) attract = makeAttract();
     input.command();
   } else if (view !== "game" || session.view !== "room") {
     stepWorld(backdrop, { mx: 0, my: 0, ax: 15, ay: 11, attack: false });
@@ -288,18 +342,30 @@ function tickOnce() {
   }
 }
 
+const titleIdle = createTitleIdle(document.getElementById("ui")); // 標題閒置 10 秒：介面化灰、只看示範戰鬥（src/ui/title_idle.js）
 function syncUi() {
+  titleIdle.update(view === "title" && !paused && !devConsole.open);
+  if (view === "game" && session.view === "title") view = "title"; // 教學結束：回標題
   input.enabled = view === "game" && session.view === "room" && !paused && !devConsole.open;
+  // 按住 G 分解：只有旁邊真的有東西可分解（地上物品或手上物品）才顯示進度、播按住的聲音、在物品上畫圈
+  const near = input.enabled ? session.nearby() : null;
+  const holdTarget = near?.kind === "item" ? near.item : input.enabled && session.run?.held ? session.world?.hero : null;
+  const hold = holdTarget ? input.dismantleHold : 0;
+  audio.dismantleHold(hold);
+  renderer.setHoldMarker(hold > 0 ? { x: holdTarget.x, y: holdTarget.y, p: hold } : null);
+  document.getElementById("hud").style.setProperty("--hold", hold.toFixed(3));
   input.mouseEnabled = !ui.editing;
   if (paused) { ui.pause(session.view === "room" && session.run?.phase === "room"); ui.updateHud(session, false); return; }
   if (view === "title") ui.title(session.hasContinue());
-  else if (view === "select") ui.select();
+  else if (view === "lobby") ui.lobby();
   else if (view === "codex") ui.codex();
   else if (view === "preview") ui.preview(preview.def);
   else if (session.view === "map") ui.map(session.run);
   else if (session.view === "results") ui.results(session.run);
   else ui.clearScreen();
   ui.updateHud(session, view === "game" && session.view === "room");
+  audio.playMusic(pickMusicSlot({ view, session })); // 背景音樂槽（src/audio/music.js；沒放音檔＝安靜）
+  audio.update({ view, session, world: currentRenderWorld(), paused }); // 音效層每幀掛點（環境音隨畫面／區域變化；src/audio/sfx.js update，唯讀）
 }
 
 /** 這一幀要畫哪個世界：遊戲中的房間、標題的示範戰鬥，或營火背景（選角、地圖）。 */
@@ -365,7 +431,7 @@ function replayTick() {
     const w = session.world;
     session.step(r.cmd);
     const events = drainEvents(w);
-    if (w === renderedWorld) { renderer.handleEvents(events, w); audio.handleEvents(events); }
+    if (w === renderedWorld) { renderer.handleEvents(events, w); audio.handleEvents(events, w); }
     r.t++;
     if (r.t >= step.ticks) { r.stepIndex++; r.t = 0; r.fi = 0; r.oi = 0; r.cmd = null; }
   }
@@ -388,6 +454,7 @@ function finishReplay() {
 window.__db = {
   get session() { return session; },
   get preview() { return preview; },
+  get previewRenderer() { return previewRenderer; }, // 除錯：圖鑑小框預覽的畫面
   content,
   step(n = 1) { for (let i = 0; i < n; i++) tick(); },
   /** 推進 n 個 tick 並畫一幀（分頁在背景、rAF 被節流時用來截圖）。 */
@@ -424,7 +491,16 @@ window.__db = {
   actions,
 };
 
-renderer.fxReady.then(() => {
+// 讀取畫面（src/ui/loading_screen.js）：先把特效模組、音檔、字型都載好，畫一點標題畫面暖好快取，再開始主迴圈
+runLoading([
+  { label: t("loading.fx"), weight: 6, run: (p) => renderer.preloadAllFx((d, n) => p(n ? d / n : 1)) },
+  { label: t("loading.audio"), weight: 2, run: (p) => prefetchAudio((d, n) => p(n ? d / n : 1)) },
+  { label: t("loading.fonts"), weight: 1, run: async () => { await document.fonts?.ready; } },
+  { label: t("loading.warm"), weight: 1, run: async (p) => { // 先畫幾幀標題示範戰鬥：地面、精靈、特效的快取第一次建好，進畫面不卡
+    renderer.setWorld(attract); renderedWorld = attract;
+    for (let i = 0; i < 20; i++) { tick(); if (i % 4 === 3) { renderer.render(attract, DT * 4, "title"); p(i / 20); await new Promise((r) => setTimeout(r, 0)); } }
+  } },
+]).then(() => {
   if (replayName) startReplay(replayName);
   requestAnimationFrame(frame);
 });

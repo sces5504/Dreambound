@@ -10,6 +10,7 @@ import { heal, dealDamage } from "./combat.js";
 import { applyStatus } from "./statuses.js";
 import { BATCH_ROOMMOD_HANDLERS } from "./batches/index.js";
 import { handlerTable } from "./handler_table.js";
+import { HUNTED_HANDLERS } from "./hunted.js";
 import { nextFloat, range as randRange } from "./rng.js";
 
 const BASE_ROOM_MOD_HANDLERS = {
@@ -91,11 +92,13 @@ const BASE_ROOM_MOD_HANDLERS = {
 /** createWorld 時呼叫：記下修飾器、建立金礦石等道具。 */
 export function initRoomMods(world, ids = [], props = []) {
   world.mods = ids.filter((id) => world.content.has(id)).map((id) => world.content.get(id));
+  world.roomPropSpots = props.filter((p) => !p.used).map((p) => ({ x: p.x, y: p.y })); // 修飾器的不動實體擺位要避開這些道具（src/sim/prop_spots.js）
   for (const def of world.mods) ROOM_MOD_HANDLERS[def.behavior]?.init?.(world, def);
-  // 金礦石（遍地黃金）：打幾下就碎，掉金幣；碎掉的記在 run（session 同步），重新整理不會再出現
+  // 礦石（金礦石：遍地黃金與每房預設；夢塵石：每房預設，src/run/room_stones.js）：打一下扣 1，碎了掉金幣／夢塵；
+  // 碎掉的記在 run（session 同步），重新整理不會再出現
   props.forEach((p, index) => {
-    if (p.kind !== "goldStone" || p.used) return;
-    addEntity(world, { type: "prop", kind: "goldStone", team: "enemy", hittable: true, body: true, mass: 999, x: p.x, y: p.y, r: 0.55, hp: p.hits, maxHp: p.hits, armor: 0, oneDamage: true, statuses: {}, shields: [], propIndex: index, gold: p.gold, unstoppable: true });
+    if ((p.kind !== "goldStone" && p.kind !== "dreamStone") || p.used) return;
+    addEntity(world, { type: "prop", kind: p.kind, team: "enemy", hittable: true, body: true, mass: 999, x: p.x, y: p.y, r: 0.55, hp: p.hits, maxHp: p.hits, armor: 0, oneDamage: true, statuses: {}, shields: [], propIndex: index, gold: p.gold ?? 0, dust: p.dust ?? 0, unstoppable: true });
   });
 }
 
@@ -133,12 +136,14 @@ export function onModEnemyKilled(world, enemy) {
   return Math.round(n);
 }
 
-/** 道具被打碎（金礦石）。 */
+/** 道具被打碎（金礦石、夢塵石）：金幣／夢塵入帳（清房時寫回 run）。純夢的夢塵石（沒有 propIndex）由純夢自己付夢塵。 */
 export function breakProp(world, prop) {
-  world.stats.goldGained = (world.stats.goldGained ?? 0) + prop.gold;
-  world.flags.propsBroken = [...(world.flags.propsBroken ?? []), prop.propIndex];
-  emit(world, "prop.break", { x: prop.x, y: prop.y, kind: prop.kind, gold: prop.gold });
+  const gold = prop.gold ?? 0, dust = prop.propIndex !== undefined ? prop.dust ?? 0 : 0;
+  if (gold) world.stats.goldGained = (world.stats.goldGained ?? 0) + gold;
+  if (dust) world.stats.dustGained = (world.stats.dustGained ?? 0) + dust;
+  if (prop.propIndex !== undefined) world.flags.propsBroken = [...(world.flags.propsBroken ?? []), prop.propIndex];
+  emit(world, "prop.break", { x: prop.x, y: prop.y, kind: prop.kind, gold, dust });
 }
 
 /** 總表：本體＋批次內容的處理器（查找時合併，見 handler_table.js）。 */
-export const ROOM_MOD_HANDLERS = handlerTable(BASE_ROOM_MOD_HANDLERS, () => BATCH_ROOMMOD_HANDLERS);
+export const ROOM_MOD_HANDLERS = handlerTable(BASE_ROOM_MOD_HANDLERS, () => ({ ...HUNTED_HANDLERS, ...BATCH_ROOMMOD_HANDLERS })); // HUNTED_HANDLERS：獵人佔領的迎接波（src/sim/hunted.js）

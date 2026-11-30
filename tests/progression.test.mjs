@@ -2,7 +2,7 @@
 import { createContent } from "../src/content/index.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage, SAVE_KEY } from "../src/run/save.js";
-import { expToNext, statAtLevel, gainExp } from "../src/sim/progression.js";
+import { expToNext, statAtLevel, gainExp, REGEN_ORB } from "../src/sim/progression.js";
 import { addEntity, stepWorld } from "../src/sim/world.js";
 import { heroMaxHp } from "../src/run/run.js";
 import { autopilot } from "../src/bot/autopilot.js";
@@ -51,14 +51,33 @@ export default {
     t.eq(heroMaxHp(content, s.run), s.world.hero.maxHp, "run 的最大生命跟著等級");
   },
 
-  "回復球：碰到後分 6 次共回復 15% 最大生命"(t) {
+  "回復球（規格官方參數）：一次回復 12.5% 最大生命；0.5 秒後才能撿、5 格內飛向英雄、0.75 格內撿起"(t) {
     const s = roomSession();
     const w = s.world, h = w.hero;
     h.hp = 50;
-    addEntity(w, { type: "pickup", kind: "regenOrb", team: "neutral", x: h.x, y: h.y, r: 0.3 });
+    const orb = addEntity(w, { type: "pickup", kind: "regenOrb", team: "neutral", x: h.x + 3, y: h.y, r: 0.3 });
+    for (let i = 0; i < 25; i++) stepWorld(w, idle());
+    t.ok(orb.alive && Math.abs(orb.x - (h.x + 3)) < 1e-9, "出生 0.5 秒內不動、不能撿");
     for (let i = 0; i < 120; i++) stepWorld(w, idle());
-    t.eq(Math.round(h.hp), 50 + Math.round(0.15 * h.maxHp));
-    t.ok(!w.entities.some((e) => e.type === "pickup" && e.alive), "球被吸收");
+    t.ok(!orb.alive, "飛到英雄身上被吸收");
+    t.eq(Math.round(h.hp), 50 + Math.round(0.125 * h.maxHp), "一次回復 12.5%（Ai_RegenOrb_Projectile healRatio 0.125、ticks 1）");
+  },
+
+  "回復球：英雄離 5 格以外不會飛過去，累計 16 秒後消失"(t) {
+    const s = roomSession();
+    const w = s.world, h = w.hero;
+    const orb = addEntity(w, { type: "pickup", kind: "regenOrb", team: "neutral", x: h.x + 6, y: h.y, r: 0.3 });
+    const x0 = orb.x;
+    for (let i = 0; i < 60 * 15; i++) { stepWorld(w, idle()); h.x = orb.x - 6; h.y = orb.y; }
+    t.ok(orb.alive && orb.x === x0, "15 秒還在、沒有移動");
+    for (let i = 0; i < 90; i++) { stepWorld(w, idle()); h.x = orb.x - 6; h.y = orb.y; }
+    t.ok(!orb.alive, "超過 16 秒消失");
+  },
+
+  "回復球掉落機率照規格 GameplayExperienceSettings：一般 5%→2.5%、次級 0.5%→0.25%、小頭目／首領 100%"(t) {
+    t.eq(REGEN_ORB.atMaxHp, { lesser: 0.0025, normal: 0.025, miniBoss: 1, boss: 1 });
+    t.eq(REGEN_ORB.atLowHp, { lesser: 0.005, normal: 0.05, miniBoss: 1, boss: 1 });
+    t.eq(content.get("enemy.lava_pillar").monsterType, "lesser", "熔脈立柱規格 type＝Lesser");
   },
 
   "難度照規格：簡單 HP −15%／強度 −20%、困難 +10%／+13%，首領困難池只在困難以上"(t) {

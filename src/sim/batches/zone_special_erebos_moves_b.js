@@ -4,7 +4,6 @@
 
 import { emit, ticks, moveEntity, DT } from "../world.js";
 import { angleTo, dist } from "../geometry.js";
-import { spawnProjectile } from "../projectiles.js";
 import { shapeHits } from "../areas.js";
 import { applyStatus } from "../statuses.js";
 import { startAction, channelOf, postOf } from "../enemies/common.js";
@@ -13,6 +12,7 @@ import {
   DEG, clamp, hero, face, circle, rect, center, unitCircle, roundEven, curve, predict, useCharge, releaseCharge,
   poissonPoints, areaToRoom, hurt, hostiles, addThing, at, spawnDevice, removeDevice,
 } from "./zone_special_erebos_kit.js";
+import { cameraCue } from "../cutscene.js"; // 推鏡（鏡頭離開英雄時給英雄無敵）
 
 // ================================================================ 穿域凝視（At_Gaze → Gaze_Spawner → Gaze_Instance）
 
@@ -54,8 +54,8 @@ export function gazeLane(world, e, x, y, dir, { duration } = {}) {
         if (now < this.hitAt) return;
         this.started = true;
         this.last = now;
-        this.lane = warnArea(w, e, shape, dur, "holy"); // 持續中的光束範圍
-        emit(w, "boss.beam", { x: sx, y: sy, dir, length: m.length });
+        this.lane = warnArea(w, e, shape, dur, "holy", { lasting: true }); // 持續中的光束範圍（只標範圍，不像要爆炸）
+        emit(w, "boss.beam", { x: sx, y: sy, dir, length: m.length, seconds: dur, laneId: this.lane.id }); // 畫面：光束亮完整段（laneId：被取消時一起收掉；稽核 B2）
         for (const t of hostiles(w, e)) {
           if (!shapeHits(shape, t.x, t.y, t.r)) continue;
           hurt(w, e, t, { coef: m.initCoef, stat: m.stat, element: m.element, origin: { x: sx, y: sy }, dir, tags: { dot: true }, tag: "erebosGaze",
@@ -167,8 +167,8 @@ function stepBeam(world, d, b) {
   if (now < b.startAt) return;
   if (!b.fired) {
     b.fired = true;
-    const L = curve(B.lengthCurve, 1) - curve(B.lengthCurve, 0);
-    spawnProjectile(world, { source: d, x: d.x + Math.cos(b.dir), y: d.y + Math.sin(b.dir), dir: b.dir, speed: L / B.duration, maxDist: L, r: 0.2, passWalls: true, style: "blade", onHitRaw: () => false });
+    // 畫面：從浮標伸出的光束，duration 秒內從 lengthCurve(0) 長到 lengthCurve(1)（原本只有一顆往前飛的小飛盤，光束本身沒畫；稽核 B8）
+    emit(world, "enemy.beamGrow", { entityId: d.id, x: d.x, y: d.y, dir: b.dir, from: curve(B.lengthCurve, 0), to: curve(B.lengthCurve, 1), seconds: B.duration });
   }
   if (now >= b.endAt) { b.done = true; return; }
   if (now - b.lastCheck < ticks(B.interval)) return; // 規格：≥ damageInterval（等號通過）
@@ -282,7 +282,7 @@ export function antiGravity(world, e) {
         const q = areaToRoom(w, p, m.area / 2);
         if (i === 0) antiGravityChild(w, self, q); else afterEnemy(w, self, i * m.interval, (w2) => antiGravityChild(w2, self, q));
       });
-      emit(w, "camera.cue", { focus: { entityId: self.id }, zoom: 0.9, seconds: 1.2 });
+      cameraCue(w, { focus: { entityId: self.id }, zoom: 0.9, seconds: 1.2 });
     } },
     { name: "call", seconds: count * m.interval + m.minCastDuration },
     { name: "recover", seconds: postOf(e, m.postDelay), onEnd: (w, self) => releaseCharge(w, self, "antiGravity") },

@@ -102,3 +102,9 @@ export function shuffle(rng, list) {
   }
   return list;
 }
+
+/** 隨機取整（規格 DewMath.RandomRoundToInt）：小數部分當作進位機率（每次讀一個亂數）。 */
+export function randomRound(rng, v) {
+  const f = Math.floor(v);
+  return f + (nextFloat(rng) < v - f ? 1 : 0);
+}

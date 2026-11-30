@@ -1,7 +1,8 @@
 // 三誓斷界者的三相轉換與適應（規格 portable/OATH_PHASE_TRANSITIONS.md、OATH_ADAPTATION.md；數值 content params.phaseSwitch／adaptation／rageShield）。
 //   致死攔截：重刃／術式相生命設 1 並開始轉換；轉換中只設 1；雙刃相不攔截（真正死亡，交給 zone_special_primus_ending.js）。
-//   轉換序列：爆震（r7 擊退＋暈 1，沒有傷害）→ 拋巨刃 → 等 2 秒 → 片塊請求（每 0.35 秒一把墜刃）→ 術式：適應球 → 起身 1 秒 → 準備 0.65／1.5
+//   轉換序列：爆震（r7 擊退＋暈 1，沒有傷害）→ 拋巨刃 → 等 2 秒 → 術式：適應球 → 起身 1 秒 → 準備 0.65／1.5
 //     → 寫入新相位（術式：5 跳治療；雙刃：生命 5%＋衰減護盾）→ 再 postDaze 2.5 秒才解鎖與解除無敵。
+//   偏離規格（使用者 2026-11-30「不要有那個破壞地形的機制」）：規格等 2 秒後有「片塊請求」（每 0.35 秒一把墜刃打碎外圈片塊），本作整段拿掉。
 //   適應：首領受傷時記時間、重刃相累計戰鬥秒數 T 與輸出因子 F；首領的傷害（處理器＝e.globalHitMods，在護甲與護盾之前）
 //     轉換中 ×0，其他時候加 (目標最大生命×0.02＋目前生命×0.04＋護盾×0.1)×(原始傷害÷首領 AP)。
 // 呼叫者：zone_special_primus.js（init、onFatal、preUpdate）。
@@ -10,12 +11,10 @@ import { emit, schedule } from "../world.js";
 import { dist, angleTo } from "../geometry.js";
 import { heal } from "../combat.js";
 import { applyStatus } from "../statuses.js";
-import { startCutscene } from "../cutscene.js";
+import { startCutscene, cameraCue } from "../cutscene.js";
 import { ready } from "../enemies/common.js";
-import { lerp, clamp, rollRange, shieldOf, clearTransient, displace, banner } from "./zone_special_kit.js";
-import { sliceAt, sliceCenter, arenaState } from "./zone_special_primus_arena.js";
+import { lerp, clamp, shieldOf, clearTransient, displace, banner, arenaOf } from "./zone_special_kit.js";
 import { throwGreatBlade } from "./zone_special_primus_blades.js";
-import { dropSword } from "./zone_special_primus_moves.js";
 
 const FORMS = { force: "greatsword", adapt: "spells", rage: "dual" };
 /** 武器模組：e.form（模擬用）＋e.drawFlags.form（draw_world 傳給繪製器 pose.flags、也進精靈快取鍵）。 */
@@ -123,7 +122,7 @@ export function startPhaseChange(world, e, next) {
   if (e.form === "greatsword") throwGreatBlade(world, e); // 規格：仍持巨刃才拋
   setForm(e, "none");
   // 電影運鏡（本作設計，長度＝afterExplodeDelay，不改判定時序）：爆震 → 推近跪地的守衛 → 拉遠看全場
-  const A = arenaState(world);
+  const A = arenaOf(world);
   startCutscene(world, {
     id: `trioath.phase.${next}`, seconds: P.afterExplode,
     shots: [
@@ -137,37 +136,9 @@ export function startPhaseChange(world, e, next) {
     e.dir = FACE_CAMERA; // 重新朝鏡頭、進倒地循環
     e.ai.transition.stage = "down";
     const rise = () => standUp(w, e, next, at);
-    if (next === "adapt") {
-      const n = (w.primusArena?.slices ?? []).filter((s) => !s.broken).length; // 未破數（不先排除 inactive）
-      breakSlices(w, e, n > P.keepUnbroken ? n - P.keepUnbroken : 0, at, () => giveOrbs(w, e, at, rise));
-    } else breakSlices(w, e, P.rageBreakMax, at, rise);
+    if (next === "adapt") giveOrbs(w, e, at, rise);
+    else rise();
   });
-}
-
-/**
- * 片塊請求：共同片塊列表快照洗牌；腳下那塊受保護；遍歷時跳過失效／已破／受保護，每把墜刃間隔 0.35 秒，
- * 到上限立刻返回（不等最後一次、也不等墜刃 1.5 秒命中）。
- */
-function breakSlices(world, e, max, at, then) {
-  const P = e.params.phaseSwitch;
-  if (max <= 0) return then();
-  const list = (world.primusArena?.slices ?? []).slice();
-  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rollRange(world, 0, i + 1)); [list[i], list[j]] = [list[j], list[i]]; } // 規格 Shuffle
-  const guarded = sliceAt(world, e.x, e.y); // Ground RaycastAll：只保護最後找到的那一塊（本作每點只會在一塊上）
-  let index = 0, count = 0;
-  const step = (w) => {
-    while (index < list.length) {
-      const s = list[index++];
-      if (s.broken || s === guarded) continue;
-      dropSword(w, e, sliceCenter(w, s, e), s); // 已寫好的墜刃，綁片塊（轉換中傷害 ×0，破地與救回照片塊契約）
-      count++;
-      if (e.ai.transition) e.ai.transition.requests = count;
-      if (count >= max) return then();
-      return at(P.breakGap, step);
-    }
-    then(); // 可用片塊不足：實際少於請求
-  };
-  step(world);
 }
 
 /** 適應球生成序列（生命→傷害→速度）：每球建立在首領位置，1 秒後才把加值寫進同一份加成；序列等完不代表最後一球已抵達。 */
@@ -222,7 +193,7 @@ function revealPhase(world, e, next) {
   e.ai.transition.stage = "post";
   setForm(e, FORMS[next]);
   configureDash(world, e);
-  emit(world, "camera.cue", { focus: { entityId: e.id }, zoom: 1.45, seconds: 1.4 });
+  cameraCue(world, { focus: { entityId: e.id }, zoom: 1.45, seconds: 1.4 });
   banner(world, next === "adapt" ? "trioathAdapt" : "trioathRage");
   if (next === "adapt") {
     // 共用治療：總量＝此時最大生命快照，5 跳、間隔 postDaze/10、第一跳立即；滿血時 heal 不補但照樣走跳數

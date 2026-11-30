@@ -7,6 +7,7 @@ import { newRun } from "../src/run/run.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { applyElement } from "../src/sim/statuses.js";
 import { growth } from "../src/sim/skills/skill_common.js";
+import { ultimateCharging } from "../src/sim/ultimate_charge.js";
 import { polyHits, curveAt } from "../src/sim/batches/heroes_more_b_util.js";
 import { sharedPainNext, parryMaster } from "../src/sim/batches/heroes_more_b_extra.js";
 import { novaRadius } from "../src/sim/batches/heroes_more_b_yubar.js";
@@ -190,7 +191,8 @@ export default {
     const foe = foes(w)[0];
     run(w, 30, { 0: { q: true } }, () => ({ ax: foe.x, ay: foe.y }), [[0, -2]]);
     const hit = hitsOn(w, foe, (x) => x.slot === "q");
-    t.ok(hit.length === 1 && hit[0].dmgType === "magic" && hit[0].element === "light", "近距離原地踏擊：光魔法");
+    t.ok(hit.length === 2 && hit.every((x) => x.dmgType === "magic" && x.element === "light"), "近距離原地踏擊：光魔法，分 2 下（踏擊＋聖光落地，2026-11-30）");
+    t.eq(hit[1].tick - hit[0].tick, ticks(p.secondDelay), "第二下在 secondDelay 秒後");
     t.ok(!foe.knock || foe.knock.remaining <= 0.001, "沒有擊退");
   },
 
@@ -253,21 +255,24 @@ export default {
     t.eq(bonus[0].amount, Math.max(1, Math.round(0.4 * h.stats.attackDamage * 0.5 * 100 / (100 + foe.armor))), "0.4 AD × 強度 0.5");
   },
 
-  "0094 崩星幕：冷卻鎖 12 秒；落擊不擊退、暈眩 1 秒"(t) {
+  "0094 崩星幕：增益 12 秒內不充能（終極充能，需求 40＝規格 80 減半）；落擊不擊退、暈眩 1 秒"(t) {
     const p = P("skill.star_cataclysm");
     t.eq([p.duration, p.reuses, p.radius, p.delay, p.stun, p.shieldAp, p.apBase, p.apPerLevel], [12, 3, 4.025, 1, 1, 1.5, 25, 5], "規格 starCurtain／starFall");
     t.ok(!("knockback" in p), "不擊退");
     const w = arena("hero.cinderloom", { r: "skill.star_cataclysm" });
     const t0 = w.tick;
     const foe = foes(w)[0];
-    run(w, 90, { 0: { r: true }, 20: { r: true } }, () => ({ ax: foe.x, ay: foe.y }), [[0, -4]]);
-    t.ok(Math.abs(w.hero.skills.r.cooldownUntil - (t0 + ticks(12) + ticks(80))) <= 2, "冷卻＝12 秒增益＋80 秒");
-    t.ok(hitsOn(w, foe, (x) => x.slot === "r").length === 1, "落擊命中");
+    run(w, 120, { 0: { r: true }, 20: { r: true } }, () => ({ ax: foe.x, ay: foe.y }), [[0, -4]]);
+    const sk = w.hero.skills.r;
+    t.ok(ultimateCharging(w, sk) && Math.abs(sk.state.ultLockUntil - (t0 + ticks(12))) <= 2 && sk.state.ultReq === 40, "終極充能：12 秒增益期間鎖住、需求 40");
+    const falls = hitsOn(w, foe, (x) => x.slot === "r");
+    t.eq(falls.length, p.meteors, "落擊分 3 顆星命中（使用者指示：總傷害不變）");
+    t.eq(falls.map((x) => x.tick - falls[0].tick), [0, ticks(p.meteorGap), 2 * ticks(p.meteorGap)], "每顆間隔 meteorGap");
     t.ok(!foe.knock || foe.knock.remaining <= 0.001, "沒有擊退");
     t.ok(foe.statuses.stun, "暈眩");
   },
 
-  "0116 護爐境：在自己腳下、護盾兩份、再按只能一次（移到自己當下位置）、冷卻鎖 10 秒"(t) {
+  "0116 護爐境：在自己腳下、護盾兩份、再按只能一次（移到自己當下位置）、場地 10 秒內不充能（需求 60＝規格 120 減半）"(t) {
     const p = P("skill.anvil_sanctum");
     t.eq([p.radius, p.duration, p.delay, p.shieldAp, p.shieldM, p.shieldTime, p.linger, p.checkInterval, p.selfMult], [4.95, 10, 0.3, 2, 1.5, 4, 0.4, 0.125, 2], "規格 hearthZone／hearthBlessing");
     t.ok(near(2 * 100 * (1 + 0.375 * 4), 500), "規格案例：等級 5 護盾 500");
@@ -278,7 +283,7 @@ export default {
     t.ok(near(g.x, x0) && near(g.y, y0), "場地在施放者位置");
     t.eq(h.shields.length, 2, "施放者兩份護盾");
     t.ok(near(h.shields[0].amount, 2 * h.stats.abilityPower * growth(h.skills.r, 1.5)), "每份 2 AP");
-    t.ok(Math.abs(h.skills.r.cooldownUntil - (t0 + ticks(10) + ticks(120))) <= 2, "冷卻＝10 秒＋120 秒");
+    t.ok(ultimateCharging(w, h.skills.r) && Math.abs(h.skills.r.state.ultLockUntil - (t0 + ticks(10))) <= 2 && h.skills.r.state.ultReq === 60, "終極充能：場地 10 秒期間鎖住、需求 60");
     run(w, 70, {}, null, [[30, 30]]);
     h.x += 2;
     run(w, 1, { 0: { r: true } }, null, [[30, 30]]);
@@ -330,20 +335,6 @@ export default {
     const small = fxOf(w, "skill.blast_artist", "strike").filter((x) => x.secondary);
     t.eq(small.length, 2, "兩次迴避兩次小爆");
     t.ok(near(small[0].shape.r, 3.5), "小爆半徑 3.5");
-  },
-
-  "0136 凝域脈：10 秒後換成霜沿行；爆發半徑 5.5、寒冷物理、每命中 +1 最大生命"(t) {
-    const p = P("skill.ice_dash");
-    t.eq([p.radius, p.dmg.burst.type, p.dmg.burst.element, p.dmg.burst.ap, p.dmg.burst.bonusHp, p.dmg.burst.proc, p.knockback, p.knockbackTime], [5.5, "physical", "cold", 1.5, 0.1, 0.75, 2.5, 0.25], "規格 frostAuraPulse");
-    const w = arena("hero.rimeforge", { identity: "skill.ice_cold_presence" });
-    run(w, 610, {}, null, [[30, 30]]);
-    t.eq(w.hero.skills.movement.id, "skill.ice_dash", "迴避換成霜沿行");
-    const hp0 = w.hero.maxHp;
-    const foe = foes(w)[0];
-    run(w, 60, { 0: { dodge: true } }, (h) => ({ ax: h.x, ay: h.y - 10 }), [[5, 0]]);
-    const hit = hitsOn(w, foe, (x) => x.tag === "iceColdPresence");
-    t.ok(hit.length === 1 && hit[0].dmgType === "physical" && hit[0].element === "cold", "5 格外的敵人受寒冷物理爆發");
-    t.ok(near(w.hero.maxHp - hp0, 0.9 + 0.1 * 1, 1e-6), "最大生命 +1");
   },
 
   "0138 截擊律：截刃步額外充能 min(round(0.3334L), 3)"(t) {

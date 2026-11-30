@@ -7,19 +7,23 @@
 
 import { t } from "../content/locale.js";
 import { editShrineCost } from "../run/room_props.js";
+import { guidanceCost } from "../run/star_effects.js"; // 指引祭壇的實際價格
 import { KEY_LABELS } from "../input/input.js";
-import { ACTIVE_SLOTS, dustValue, findGem, sellValue } from "../run/run.js";
+import { ACTIVE_SLOTS, dustValue, wellRefund, findGem, sellValue } from "../run/run.js";
 import { destinyCost } from "../run/room_props.js";
 import { el, esc, fmt } from "./dom.js";
 import { iconImg, itemCard } from "./item_view.js";
+import { ultimateCharging, ultimateProgress } from "../sim/ultimate_charge.js"; // 終極技：戰鬥充能進度
 import { expToNext } from "../sim/progression.js";
 import { SKILL_HANDLERS } from "../sim/skills/index.js";
 import { nearExit } from "../sim/room_sections.js";
+import { badgesHtml, marshChoiceText } from "./run_badges.js"; // 清醒夢與詛咒的徽章、苦難之種的選項文字
+import { slotLocked } from "../sim/curses.js"; // 詛咒封住的槽
 
 export function createHud({ content }) {
   const root = document.getElementById("hud");
   let els = null;
-  let equipKey = "", promptKey = "", heldKey = "";
+  let equipKey = "", promptKey = "", heldKey = "", badgeKey = "";
   const recastSeen = {}; // slot → recast 開始的 tick（算剩餘比例）
   const lastUse = {}; // slot → 玩家上次施放的 tick（冷卻開始或充能減少）
   const lastCd = {};
@@ -70,7 +74,7 @@ export function createHud({ content }) {
     root.innerHTML = "";
     root.appendChild(el(`
       <div class="hud-layer">
-        <div class="hud-top-left"><div class="room"></div><div class="wave"></div></div>
+        <div class="hud-top-left"><div class="room"></div><div class="wave"></div><div class="hud-badges"></div></div>
         <div class="boss-bar hidden"><div class="name"></div><div class="title"></div><div class="bar"><div class="lag"></div><div class="fill"></div></div></div>
         <div class="hud-prompt hidden"></div>
         <div class="hud-held hidden"></div>
@@ -93,13 +97,14 @@ export function createHud({ content }) {
       sk: Object.fromEntries([...root.querySelectorAll(".sk")].map((n) => [n.dataset.s, n])),
       sockets: Object.fromEntries([...root.querySelectorAll(".slot-col[data-s]")].map((n) => [n.dataset.s, [...n.querySelectorAll(".socket")]])),
       dust: q(".hud-dust .n"), gold: q(".hud-dust .g"), lv: q(".lv"), expFill: q(".exp-bar .fill"), status: q(".hud-status"),
+      badges: q(".hud-badges"), hpBar: q(".hp-bar"),
     };
-    equipKey = promptKey = heldKey = "";
+    equipKey = promptKey = heldKey = badgeKey = "";
   }
 
   /** 技能圖示與精華插槽（配裝變了才重畫）。 */
   function paintEquipment(run, hero) {
-    const key = JSON.stringify(run.equipment) + hero.contentId;
+    const key = JSON.stringify(run.equipment) + hero.contentId + (hero.skills.identity?.id ?? "-"); // 被動可能被詛咒「失我」拿掉
     if (key === equipKey) return;
     equipKey = key;
     els.heroName.textContent = t(content.get(hero.contentId).nameKey);
@@ -141,11 +146,13 @@ export function createHud({ content }) {
       let left = Math.max(0, s.cooldownUntil - w.tick), total = Math.max(1, s.cooldownTotal ?? 1);
       if (multi && s.charges > 0) left = 0; // 還有充能就能放
       if (multi && s.charges === 0 && s.rechargeAt) { left = Math.max(0, s.rechargeAt - w.tick); total = Math.max(left, s.cooldownTotal ?? 1); }
-      node.style.setProperty("--p", Math.min(1, left / total).toFixed(3));
+      const ult = ultimateCharging(w, s), charged = ult ? ultimateProgress(w, s) : 0; // 終極技：靠戰鬥充能，蓋暗的部分＝還沒充到的比例（不是秒數）
+      node.style.setProperty("--p", (ult ? 1 - charged : Math.min(1, left / total)).toFixed(3));
       // 充能沒滿、還有剩：背景補充的倒數用小字顯示（不蓋暗色；斷風進這類「一次補滿」的也看得出什麼時候全回來）
       const refill = multi && s.charges > 0 && s.charges < s.maxCharges && s.rechargeAt ? Math.max(0, s.rechargeAt - w.tick) : 0;
       const shown = left || refill;
-      if (txt) txt.textContent = shown > 0 ? (shown / 60 >= 1 ? Math.ceil(shown / 60) : (shown / 60).toFixed(1)) : "";
+      if (txt) txt.textContent = ult ? `${Math.floor(charged * 100)}%` : shown > 0 ? (shown / 60 >= 1 ? Math.ceil(shown / 60) : (shown / 60).toFixed(1)) : "";
+      node.classList.toggle("ult-charging", ult);
       node.classList.toggle("cooling", left > 0);
       node.classList.toggle("refilling", !left && refill > 0);
       node.classList.toggle("active", !!(s.state?.activeUntil > w.tick || hero.action?.slot === slot));
@@ -170,11 +177,12 @@ export function createHud({ content }) {
     const o = prop.option;
     if (prop.source === "hatred") return t(`rmm.hatred.${o.strength}`);
     if (prop.source === "identity") return fmt(t("rmm.identity"), { name: t(content.get(o.id).nameKey) });
+    if (prop.source === "marsh") return `${t("lucid.marsh.seed")}：${marshChoiceText(content, o)}`; // 清醒夢「宿命沼」
     return fmt(t(`rmm.${prop.source}.${o.type}`), { n: o.n, pct: `${Math.round(o.n * 100)}%` });
   }
   const MORE_PROMPTS = {
     choice: (p) => fmt(t("ui.prompt.rmm.choice"), { text: choiceText(p) }),
-    locked: () => t("ui.prompt.rmm.locked"),
+    locked: (p) => (p.source === "marsh" ? `${choiceText(p)}（${t("ui.prompt.rmm.locked")}）` : t("ui.prompt.rmm.locked")), // 苦難之種：清房前就看得到選項
     pot: () => t("ui.prompt.rmm.pot"),
     disintegration: (p) => { const q = content.get("roommod.spawn_disintegration").params; return fmt(t("ui.prompt.rmm.disintegration"), { n: Math.min(q.hpCostMax, q.hpCostBase + p.uses * q.hpCostPerUse), m: q.maxUses - p.uses }); },
     stash: () => t("ui.prompt.rmm.stash"),
@@ -186,6 +194,8 @@ export function createHud({ content }) {
     hatred: () => t("roommod.spawn_hatred.name"),
     fallenStar: () => t("roommod.fallen_star.name"),
     hatredReward: () => t("ui.prompt.rmm.hatredReward"),
+    backpack: () => t("ui.prompt.rmm.backpack"), // 獵人佔領的商人房：商人留下的背包
+    artifactGiver: (p) => fmt(t("ui.prompt.rmm.artifact"), { name: t(`artifact.${p.artifact}.name`) }), // 樞光庭起點房的神器給予者
   };
 
   function paintPrompt(session) {
@@ -200,7 +210,7 @@ export function createHud({ content }) {
       key = `item${item.uid}${run.held?.uid ?? ""}`;
       html = `${itemCard(content, item, esc(extra))}
         <div class="prompt-keys"><span><span class="kbd">${KEY_LABELS.interact}</span>${esc(t(run.held ? "ui.prompt.swapHeld" : "ui.prompt.pickup"))}</span>
-        <span><span class="kbd">${KEY_LABELS.dismantle}</span>${esc(fmt(t("ui.prompt.dismantle"), { n: dustValue(content, item) }))}</span></div>`;
+        <span><span class="kbd hold-key">${KEY_LABELS.dismantle}</span>${esc(fmt(t("ui.prompt.dismantle"), { n: dustValue(content, item) + wellRefund(item) }))}</span></div>`;
     } else if (near?.kind === "buy") {
       const g = near.goods;
       key = `buy${g.uid}${(run.gold ?? 0) >= g.price}`;
@@ -213,8 +223,9 @@ export function createHud({ content }) {
       key = `sell${run.held?.uid}`;
       html = `<div class="prompt-line"><span class="kbd">${KEY_LABELS.interact}</span>${esc(fmt(t("ui.prompt.sell"), { n: sellValue(content, run.held) }))}</div>`;
     } else if (near?.kind === "guidance") {
-      key = `guid${near.prop.index}${(run.gold ?? 0) >= near.prop.cost}`;
-      html = `<div class="prompt-line"><span class="kbd">${KEY_LABELS.interact}</span>${esc(fmt(t("ui.prompt.guidance"), { n: near.prop.cost }))}${(run.gold ?? 0) < near.prop.cost ? ` <span class="warn">${esc(t("ui.toast.noGold"))}</span>` : ""}</div>`;
+      const cost = guidanceCost(content, run, near.prop.cost); // 實際扣的價格（星座折扣、靈薄獄 ×1.25；與 useGuidance 相同）
+      key = `guid${near.prop.index}${cost}${(run.gold ?? 0) >= cost}`;
+      html = `<div class="prompt-line"><span class="kbd">${KEY_LABELS.interact}</span>${esc(fmt(t("ui.prompt.guidance"), { n: cost }))}${(run.gold ?? 0) < cost ? ` <span class="warn">${esc(t("ui.toast.noGold"))}</span>` : ""}</div>`;
     } else if (near?.kind === "cat") {
       key = `cat${near.prop.used}`;
       html = `<div class="prompt-line"><span class="kbd">${KEY_LABELS.interact}</span>${esc(t(near.prop.used ? "ui.prompt.catDone" : "ui.prompt.cat"))}</div>`;
@@ -239,9 +250,19 @@ export function createHud({ content }) {
     } else if (near?.kind === "dreamRift") { // 「初始之夢」裂隙（樞光庭入口，src/run/session.js；再按一次確認）
       key = `dreamRift${near.confirm}`;
       html = `<div class="prompt-line"><span class="kbd">${KEY_LABELS.interact}</span>${esc(t(near.confirm ? "ui.prompt.dreamRiftConfirm" : "ui.prompt.dreamRift"))}</div>`;
-    } else if (w && nearExit(w)) { // 原版房間：出口要按 F（src/sim/room_sections.js）
-      key = "exit";
-      html = `<div class="prompt-line"><span class="kbd">${KEY_LABELS.interact}</span>${esc(t("ui.exitPrompt"))}</div>`;
+    } else if (w && nearExit(w)) { // 原版房間：出口要按 F（src/sim/room_sections.js）；樞光庭：門廊＝敲門、起點房出口要確認
+      const loopN = { n: (session.run?.loopIndex ?? 0) + 2 }; // 週目最後一區的首領房：出口通往下一週目（session.loopExit）
+      const text = w.room.exitKind === "primusDoor" ? (w.primusDoor ? "" : t("ui.prompt.knock"))
+        : session.loopExit?.() ? fmt(t(session.exitConfirming?.() ? "ui.prompt.loopConfirm" : "ui.prompt.loopExit"), loopN)
+        : session.exitConfirming?.() ? t("ui.prompt.exitConfirm") : t("ui.exitPrompt");
+      key = text ? `exit${text}` : "none";
+      html = text ? `<div class="prompt-line"><span class="kbd">${KEY_LABELS.interact}</span>${esc(text)}</div>` : "";
+    }
+    if (w?.tutorial?.prompt) { // 教學房的步驟提示（src/sim/tutorial.js、src/run/tutorial_lessons.js）：一直顯示在最上面，旁邊的互動提示接在下面
+      const vars = Object.fromEntries(Object.entries(w.tutorial.promptVars ?? {}).map(([k, v]) => [k, KEY_LABELS[v] ?? v])); // { slot: "w" } → 按鍵名稱
+      const line = `<div class="prompt-line tutorial-line">${esc(fmt(t(w.tutorial.prompt), { ...KEY_LABELS, ...vars }))}</div>`;
+      key = `tutorial${w.tutorial.prompt}${JSON.stringify(vars)}|${key}`;
+      html = line + (key.endsWith("|none") ? "" : html);
     }
     if (key === promptKey) return;
     promptKey = key;
@@ -253,12 +274,14 @@ export function createHud({ content }) {
   let statusKey = "";
   function paintStatus(w, h) {
     const d = h.statuses.delusional, sil = h.statuses.silenced;
-    const secs = (s) => Math.max(0, (s.until - w.tick) / 60).toFixed(1);
-    const key = `${d ? d.stacks + secs(d) : ""}|${sil ? secs(sil) : ""}`;
+    const secs = (s) => (s.until === Infinity ? "∞" : Math.max(0, (s.until - w.tick) / 60).toFixed(1)); // 永劫（詛咒）的迷惘沒有時限
+    const locks = ACTIVE_SLOTS.map((s) => (w.slotLocks && slotLocked(w, s) ? 1 : 0)).join(""); // 詛咒封住的槽（淡憶、靜夜）
+    const key = `${d ? d.stacks + secs(d) : ""}|${sil ? secs(sil) : ""}|${locks}`;
     if (key === statusKey) return;
     statusKey = key;
     els.status.innerHTML = [d ? `<span class="st delusional">${esc(fmt(t("mirage.status.delusional"), { n: d.stacks }))} ${secs(d)}s</span>` : "", sil ? `<span class="st silenced">${esc(t("mirage.status.silenced"))} ${secs(sil)}s</span>` : ""].join("");
-    for (const s of ACTIVE_SLOTS) els.sk[s]?.classList.toggle("silenced", !!sil);
+    for (const s of ACTIVE_SLOTS) els.sk[s]?.classList.toggle("silenced", !!sil || !!(w.slotLocks && slotLocked(w, s)));
+    els.sk.movement?.classList.toggle("silenced", !!(w.slotLocks && slotLocked(w, "movement"))); // 僵夢病：無法迴避
   }
 
   function paintHeld(run) {
@@ -270,7 +293,7 @@ export function createHud({ content }) {
     const hint = t(run.held.kind === "skill" ? "ui.held.skillHint" : "ui.held.essenceHint");
     els.held.innerHTML = `<div class="held-title">${esc(t("ui.held"))}</div>${itemCard(content, run.held, esc(hint))}
       <div class="prompt-keys">${ACTIVE_SLOTS.map((s) => `<span class="kbd">${KEY_LABELS[s]}</span>`).join("")}<span>${esc(t("ui.held.place"))}</span>
-      <span><span class="kbd">${KEY_LABELS.interact}</span>${esc(t("ui.held.drop"))}</span><span><span class="kbd">${KEY_LABELS.dismantle}</span>${esc(t("ui.held.dismantle"))}</span></div>`;
+      <span><span class="kbd">${KEY_LABELS.interact}</span>${esc(t("ui.held.drop"))}</span><span><span class="kbd hold-key">${KEY_LABELS.dismantle}</span>${esc(t("ui.held.dismantle"))}</span></div>`;
   }
 
   function update(session, visible) {
@@ -280,19 +303,20 @@ export function createHud({ content }) {
     const w = session.world, h = w.hero, run = session.run;
     root.classList.toggle("cinematic", !!w.cutscene); // 過場演出時 HUD 淡出（src/sim/cutscene.js）
     lastRun = run;
-    els.room.textContent = t(content.get(w.roomId).nameKey);
+    els.room.textContent = t(content.get(w.roomId).nameKey) + ((run.loopIndex ?? 0) > 0 ? `・${fmt(t("ui.loop"), { n: run.loopIndex + 1 })}` : ""); // 第 2 週目起顯示週目（src/run/loop.js）
     const enc = w.encounter;
     els.wave.textContent = enc.kind === "waves" && enc.waveIndex >= 0 && !w.flags.cleared ? fmt(t("ui.wave"), { a: enc.waveIndex + 1, b: enc.waves.length })
       : w.flags.cleared ? (w.flags.altarReady && w.loot.shrine ? t(`ui.shrineHere.${w.loot.shrine.type}`) : w.flags.exitOpen ? t("ui.exitOpen") : "") : "";
-    // 憎恨祭壇的詛咒（跨房）：接在波次文字後面
-    const curses = (run.curses ?? []).map((c) => `${t(`rmm.curse.${c.id}`)}（${t(`rmm.curse.strength.${c.strength}`)}）${fmt(t(`rmm.curse.${c.type}`), { n: c.need - c.progress })}`).join("、");
-    if (curses) els.wave.textContent = [els.wave.textContent, curses].filter(Boolean).join("　");
+    // 清醒夢與詛咒（跨房）：左上的徽章列（src/ui/run_badges.js；滑過看說明）
+    const bk = JSON.stringify([run.limbo ?? null, run.lucidDreams ?? null, run.curses ?? null]); // 靈薄獄深度也在徽章列
+    if (bk !== badgeKey) { badgeKey = bk; els.badges.innerHTML = badgesHtml(run); }
     const pct = Math.max(0, h.hp / h.maxHp) * 100;
     els.hpFill.style.width = pct + "%";
     els.hpLag.style.width = pct + "%";
     const shield = h.shields.reduce((s, x) => s + x.amount, 0);
     els.hpShield.style.width = Math.min(100, (shield / h.maxHp) * 100) + "%";
-    els.hpnum.textContent = `${Math.ceil(Math.max(0, h.hp))} / ${h.maxHp}`;
+    els.hpnum.textContent = h.hideHealth ? "? / ?" : `${Math.ceil(Math.max(0, h.hp))} / ${h.maxHp}`; // 詛咒「無知之福」：看不見自己的生命
+    els.hpBar.classList.toggle("hidden-hp", !!h.hideHealth);
     els.lv.textContent = `${t("ui.level")} ${h.level}`;
     const need = expToNext(h.level);
     els.expFill.style.width = need ? `${Math.min(100, (h.exp / need) * 100)}%` : "100%";

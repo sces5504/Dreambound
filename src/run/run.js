@@ -6,50 +6,46 @@
 // 每個改變配裝或物品的動作都是「一次提交」：成功就改資料並由 session 存檔；同一個 uid 重複操作不會有效果。
 // 這個檔案不碰畫面、不碰 localStorage、不碰房間模擬。
 
-import { createRng, restoreRng, snapshotRng, hashSeed, nextFloat, int, range, shuffle } from "../sim/rng.js";
+import { createRng, restoreRng, snapshotRng, hashSeed, nextFloat, int, range, shuffle, randomRound } from "../sim/rng.js";
 import { generateMap, isAdjacent, arriveAt } from "./mapgen.js";
 import { DIFFICULTIES } from "./difficulty.js";
 import { generateEncounter, withSectionWaves } from "./encounters.js";
-import { ESSENCE_QUALITY, SOCKETS_PER_SLOT } from "../content/essences.js";
+import { withHunted, huntedPopulation, merchantFled, placeBackpack } from "./hunted_room.js";
+import { SOCKETS_PER_SLOT } from "../content/essences.js";
 import { statAtLevel } from "../sim/progression.js";
 import { starValue, starMaxHp } from "../sim/stars.js";
 import { fitStars } from "../content/stars.js";
-import { starsOnNewRun, starsOnZoneEnter, shopPriceMultiplier, shopExtraCount, starsOnDismantle, guidanceCost, starsOnGuidance, starsDismantleReroll, starsOnGemEquip, starsOnBossKill } from "./star_effects.js";
+import { starsOnNewRun, starsOnZoneEnter, shopPriceMultiplier, shopExtraCount, starsOnDismantle, guidanceCost, starsOnGuidance, starsDismantleReroll, starsOnGemEquip, starsOnBossKill, doubleChaos } from "./star_effects.js";
 import { SPEC_ORDER, CURSES } from "../content/batches/roommods_more.js";
-import { placeMoreProps, onModRoomCleared, regularRewardsDisabled, onArrive, progressCurses, runFxOf, EDIT_CONTEXT, editShrineCost } from "./room_props.js";
+import { placeStones } from "./room_stones.js";
+import { pickPropSpot } from "../sim/prop_spots.js";
+import { addChaosChoices, placeMoreProps, placeFixedProps, onModRoomCleared, regularRewardsDisabled, onArrive, progressCurses, runFxOf, EDIT_CONTEXT, editShrineCost, rarityOf } from "./room_props.js";
 import { gemsOnArrive, gemsOnZoneEnter, applyClearGains } from "./gem_effects.js";
 import { gemMaxHpMultiplier } from "../sim/essences.js";
 import { mirageDefaultOn, mirageRoomConfig } from "../sim/mirage_skin.js";
+import { rollSkillLevel, rollGemQuality } from "./loot_scaling.js";
+import { planZones, hardBossZonesFor, isHardBossZone, isLoopEnd, startLoop, banOncePerLoopMods } from "./loop.js";
+import { applyDejavu } from "./dejavu.js";
+import { lucidNewRun, lucidOnEnterNode, lucidOnZoneAdvance, lucidPopulation, lucidRoomConfig } from "./lucid_run.js"; // 清醒夢（沒選時什麼都不改）
+import { cursedEquipment } from "./curse_pool.js"; // 詛咒「失我」：建英雄時拿掉被動
+import { limboRunOptions, limboNewRun, limboCostMult, limboHunterSpread, limboRoomConfig } from "./limbo.js"; // 靈薄獄（沒選時什麼都不改）
 
 export const RUN_SCHEMA = 2;
 export const ZONE_ID = "zone.duskhusk";
 /** 舊存檔（沒有 zonePlan）的區域順序：區域資料 params.order。 */
 export const zoneOrder = (content) => content.all("zone").filter((z) => z.params.order !== undefined && !(z.params.tier < 0)).sort((a, b) => a.params.order - b.params.order).map((z) => z.id);
-const ZONE_TIERS = [0, 1, 2, 3];
-/**
- * 開局決定這一局的區域路線（規格 RUN_PROGRESSION「選下一區」：tier 0→1→2→3，每層配額 1）：
- * 每層的候選依規格資源順序（zone_selection.json：礦潮穴、熔脊、霜燧峰／靛痕庭、風桅群島）排好，用種子抽一個。
- * 某層還沒有任何區域就跳過那層。假設：規格用 DewRandom 洗牌＋Unity 全域亂數，本作用局種子的 hashSeed 抽（結果分布相同、序列不同）。
- */
-export function planZones(content, seed) {
-  const rng = createRng(hashSeed(`${seed}:zones`));
-  const byRef = (a, b) => (a.params.specOrder ?? 0) - (b.params.specOrder ?? 0) || a.id.localeCompare(b.id);
-  const plan = [];
-  for (const tier of ZONE_TIERS) {
-    const options = content.all("zone").filter((z) => z.params.tier === tier).sort(byRef);
-    if (options.length) plan.push(options[options.length === 1 ? 0 : int(rng, options.length)].id);
-  }
-  return plan;
-}
-/** 這一局的區域路線：新局存在 run.zonePlan；舊存檔沒有就用 params.order。 */
+export { planZones }; // 區域路線與週目：src/run/loop.js
+/** 這一週目的區域路線：run.zonePlan（每週目換一份）；舊存檔沒有就用 params.order。 */
 export const runZones = (content, run) => run.zonePlan ?? zoneOrder(content);
 export const ACTIVE_SLOTS = ["q", "w", "e", "r"];
 
 /**
  * 開新局。picks：{ q, r, identity } 各從角色的 slots 候選選一（規格：W、E 開局是空的）。
  * mirageSkin：幻膚（本作設計的整局選項；沒給就看難度，困難／夢魘開）。只有開的時候才寫進 run（舊存檔沒有這欄＝關）。
+ * limbo：靈薄獄深度 1–6（src/run/limbo.js：難度換成 diffLimbo、不帶既視感、只留惡清醒夢且數量要等於深度）；沒給＝一般開局。
  */
-export function newRun(content, { seed, heroId, picks = {}, difficulty = "normal", stars = [], mirageSkin }) {
+export function newRun(content, opts) {
+  const { seed, heroId, picks = {}, difficulty = "normal", stars = [], mirageSkin, dejavu = null, lucidDreams = [], limbo = 0 } = limboRunOptions(opts);
   const hero = content.get(heroId);
   const pick = (slot) => {
     const options = hero.slots[slot];
@@ -62,7 +58,9 @@ export function newRun(content, { seed, heroId, picks = {}, difficulty = "normal
   const run = {
     schema: RUN_SCHEMA,
     seed, difficulty, zoneId: ZONE_ID, zoneIndex: 0, heroId,
-    zonePlan: planZones(content, seed), // 這一局經過的區域（每個 tier 抽一區）
+    loopIndex: 0, // 週目（0＝第 1 週目；src/run/loop.js）
+    zonePlan: planZones(content, seed), // 這一週目經過的區域（每個 tier 抽一區）
+    hardBossZones: hardBossZonesFor(seed, difficulty, 0, -1), // 首領用困難招式池的區域索引（規格 SelectHardVariantBossZones）
     stars: validStars(content, stars, heroId), // 星座（局外成長）：[{ id, level }]
     equipment: {
       slots: { q: null, w: null, e: null, r: null },
@@ -97,6 +95,9 @@ export function newRun(content, { seed, heroId, picks = {}, difficulty = "normal
   run.hp = heroMaxHp(content, run); // 開局滿血（含星座的生命加成）
   starsOnNewRun(content, run); // 星座：起始金幣／夢塵等（src/run/star_effects.js）
   if (run.stars.length) run.hp = heroMaxHp(content, run); // 開局精華（金屬晶）會改最大生命：再算一次
+  if (dejavu && applyDejavu(content, run, dejavu)) run.hp = heroMaxHp(content, run); // 既視感：大廳選的一件記憶／精華（src/run/dejavu.js；沒選就完全不動，回放不變）
+  lucidNewRun(content, run, lucidDreams); // 清醒夢：大廳勾選的（src/run/lucid_run.js；沒選就不寫任何欄位，回放不變）
+  limboNewRun(run, limbo); // 靈薄獄：深度（src/run/limbo.js；沒選就不寫欄位）
   return run;
 }
 
@@ -118,11 +119,12 @@ export function heroMaxHp(content, run) {
   max *= gemMaxHpMultiplier(content, run.equipment, run.curses); // 引路針的詛咒、金屬晶（與 sim/hero.js 相同：在混沌的生命之前）
   max += run.chaos?.maxHp ?? 0;
   for (const c of run.curses ?? []) if (c.id === "brain_fog") max *= 1 - CURSES.brain_fog.hp[c.strength - 1] / 100;
+  if (run.lucidState?.fishScales) max = Math.max(1, max - run.lucidState.fishScales); // 清醒夢「魚鱗」（與 sim/lucid_dreams.js lucidOnHero 相同）
   return Math.round(max);
 }
 
 /** 傳給 createHero 的配裝（不含地上物品）。 */
-export const heroSetupOf = (run, hp) => ({ heroId: run.heroId, equipment: run.equipment, hp, level: run.level ?? 1, exp: run.exp ?? 0, stars: run.stars ?? [], smallSoul: run.smallSoul ?? 0, runFx: runFxOf(run), permStats: run.permStats ?? null, itemState: run.itemState ?? null, gemState: run.gemState ?? null }); // gemState：精華的跨房狀態（依 uid；御暴冠、虔信燈…） // itemState：跨房的技能狀態（persistKeys） // permStats：永久屬性（獵首牙等，run_events.js） // runFx：混沌祭壇屬性與詛咒（session 建英雄後套用）
+export const heroSetupOf = (run, hp) => ({ heroId: run.heroId, equipment: cursedEquipment(run), hp, level: run.level ?? 1, exp: run.exp ?? 0, stars: run.stars ?? [], smallSoul: run.smallSoul ?? 0, runFx: runFxOf(run), permStats: run.permStats ?? null, itemState: run.itemState ?? null, gemState: run.gemState ?? null, healRaw: DIFFICULTIES[run.difficulty]?.healRaw ?? 1 }); // healRaw：難度的受治療倍率（規格 healRawMultiplier） // gemState：精華的跨房狀態（依 uid；御暴冠、虔信燈…） // itemState：跨房的技能狀態（persistKeys） // permStats：永久屬性（獵首牙等，run_events.js） // runFx：混沌祭壇屬性與詛咒（session 建英雄後套用）
 
 /** 走向下一個節點（進房前的安全節點）。 */
 export function enterNode(content, run, nodeIndex, { direct = false } = {}) {
@@ -133,14 +135,16 @@ export function enterNode(content, run, nodeIndex, { direct = false } = {}) {
   if (!devTp && !isAdjacent(run.map, run.currentNode, nodeIndex)) throw new Error(`節點 ${nodeIndex} 不相鄰`);
   const firstVisit = !run.visited.includes(nodeIndex);
   // 規格旅行流程：獵人推進一回合、第一次抵達時抽房間、戰鬥房依曲線加小頭目
-  const { hunted, huntLevel } = arriveAt(run.map, content.get(run.zoneId), nodeIndex, { firstVisit, spreadChance: DIFFICULTIES[run.difficulty]?.hunterSpread ?? 0.8 });
+  const { hunted, huntLevel } = arriveAt(run.map, content.get(run.zoneId), nodeIndex, { firstVisit, spreadChance: DIFFICULTIES[run.difficulty]?.hunterSpread ?? 0.8, spreadMultiplier: limboHunterSpread(run), isMain: (id) => !!(content.has(id) && content.get(id).record?.isMain) });
   onArrive(content, run, run.map.nodes[nodeIndex], { firstVisit, hunted }); // 貪婪之壺的代價：下一個普通戰鬥房變成強敵試煉
-  run.liftedCurses = [...(run.liftedCurses ?? []), ...progressCurses(run, "travel", 1)]; // 詛咒：走過的房間數（session 顯示解除）
+  run.liftedCurses = [...(run.liftedCurses ?? []), ...progressCurses(run, "travel", firstVisit ? 1 : 0)]; // 詛咒：走過的房間數（規格 !isRevisit：回到走過的房間不算；session 顯示解除）
   run.currentNode = nodeIndex;
   run.visited.push(nodeIndex);
   run.phase = "room";
+  banOncePerLoopMods(content, run, run.map.nodes[nodeIndex]); // 規格 spawnOncePerLoop：這種修飾器本週目之後的區域不再出現
   run.items[nodeIndex] = run.items[nodeIndex] ?? [];
-  if (run.map.nodes[nodeIndex].type === "merchant" && !run.shops[nodeIndex]) stockShop(content, run, nodeIndex);
+  if (run.map.nodes[nodeIndex].type === "merchant" && !run.shops[nodeIndex] && !merchantFled(run.map.nodes[nodeIndex])) stockShop(content, run, nodeIndex);
+  placeBackpack(content, run, nodeIndex); // 被獵人佔領的商人房：商人撤離，原地留下背包（src/run/hunted_room.js）
   // 商人身旁的貓（本作設計；規格 Shrine_LoopCat）：每次造訪可以摸一次（星座「貓之友」給金幣夢塵）
   if (run.map.nodes[nodeIndex].type === "merchant") {
     const altar = content.get(run.map.nodes[nodeIndex].roomId).params.altar;
@@ -150,6 +154,8 @@ export function enterNode(content, run, nodeIndex, { direct = false } = {}) {
     if (cat) cat.used = false; else props.push({ kind: "cat", x: altar.x + 2.4, y: altar.y + 0.8, used: false });
   }
   if (firstVisit) placeRoomProps(content, run, nodeIndex);
+  lucidOnEnterNode(content, run, nodeIndex, firstVisit); // 清醒夢「宿命沼」：苦難之種、每房隨機詛咒；暫時詛咒到期（src/run/lucid_run.js）
+  if (placeFixedProps(content, run, nodeIndex) && !run.shops[nodeIndex]) stockShop(content, run, nodeIndex); // 房間固定設施（樞光庭起點房）；有無人商店就開店
   gemsOnArrive(content, run, run.map.nodes[nodeIndex], { firstVisit, hunted }); // 精華：遠途籌、引路針任務與詛咒、料理鍋（src/run/gem_effects.js）
   // clearedCount：本區已清節點數（不含起點），決定刷怪池的解鎖條件。visit：同一節點第幾次進入（房間種子用）
   const visit = run.visited.filter((v) => v === nodeIndex).length;
@@ -164,13 +170,13 @@ export function roomSetup(content, run) {
   const node = run.map.nodes[entry.nodeIndex];
   const zone = content.get(run.zoneId);
   const zoneIndex = run.zoneIndex ?? 0;
-  // 被獵人佔領的節點：就算清過也會再出現被強化的敵人（規格 Hunted 修飾器；強化幅度為假設：每級 +10% 生命與強度）
-  const hunted = !!entry.hunted && node.type === "combat";
-  const alreadyCleared = run.cleared.includes(node.index) && !hunted;
+  // 被獵人佔領：Hunted 修飾器（人口、獵人增益）與迎接波（含回訪）在 src/run/hunted_room.js withHunted；清過的房間回訪只有迎接波
+  const alreadyCleared = run.cleared.includes(node.index);
   const encOpts = {
     nodeType: node.type, roomSeed: entry.roomSeed, clearedCount: entry.clearedCount ?? 0,
     difficulty: run.difficulty ?? "normal", zoneIndex, miniBoss: node.modifier === "miniBoss" && !run.cleared.includes(node.index),
-    mods: hunted ? [] : node.mods ?? [],
+    mods: node.mods ?? [], hardBoss: isHardBossZone(run), population: huntedPopulation(node, entry.huntLevel ?? 0) * lucidPopulation(run), // ×清醒夢「繁殖過盛」
+    turnIndex: Math.max(1, run.visited.length - 1), // 本區第幾次房間旅行（規格 currentTurnIndex；人口回合曲線，src/run/encounters.js turnPopulation）
   };
   let encounter = alreadyCleared ? { kind: "none", scale: { hp: 1, damage: 1 } } : generateEncounter(content, zone, encOpts);
   // 原版房間：每個戰鬥區段一組波次（src/run/encounters.js withSectionWaves）
@@ -186,13 +192,10 @@ export function roomSetup(content, run) {
   // 測試控制台 fight（src/run/dev_tools.js）：這次進的房間換成指定首領的房間與首領
   if (entry.devFight) {
     roomId = entry.devFight.roomId; nodeType = "boss";
-    encounter = alreadyCleared ? encounter : { kind: "boss", boss: entry.devFight.boss, scale: generateEncounter(content, zone, { nodeType: "boss", roomSeed: entry.roomSeed, difficulty: run.difficulty ?? "normal", zoneIndex }).scale, initialDelay: 0.5 };
+    encounter = alreadyCleared ? encounter : { kind: "boss", boss: entry.devFight.boss, scale: generateEncounter(content, zone, { nodeType: "boss", roomSeed: entry.roomSeed, difficulty: run.difficulty ?? "normal", zoneIndex, hardBoss: isHardBossZone(run) }).scale, initialDelay: 0.5 };
   }
   if (encounter.kind === "waves") encounter = { ...encounter, huntLevel: run.map.hunter?.huntLevel ?? 0 }; // 伏擊的獵手加成
-  if (hunted && encounter.kind === "waves") {
-    const k = 1 + 0.1 * (entry.huntLevel ?? 1);
-    encounter = { ...encounter, hunted: true, scale: { ...encounter.scale, hp: encounter.scale.hp * k, damage: encounter.scale.damage * k } };
-  }
+  if (!entry.devFight) encounter = withHunted(content, run, zone, node, entry, encounter, encOpts); // 獵人增益機率、迎接波
   return {
     content,
     roomId,
@@ -203,6 +206,8 @@ export function roomSetup(content, run) {
     encounter,
     mods: node.mods ?? [], // 房間修飾器（房內效果：道具、光環、英雄加成）
     mirage: alreadyCleared ? null : mirageRoomConfig(content, run, node, entry), // 幻膚：機率與這一區的池（沒開＝null）
+    lucid: lucidRoomConfig(content, run, node, alreadyCleared), // 清醒夢（沒選＝null；src/run/lucid_run.js）
+    limbo: limboRoomConfig(run), // 靈薄獄（沒選＝null；src/run/limbo.js → src/sim/limbo.js）
     props: run.roomProps?.[node.index] ?? [],
     // 遭遇中重開：從進房時的生命、等級、經驗重來；已清的房間用目前的值
     heroSetup: alreadyCleared ? heroSetupOf(run, run.hp) : { ...heroSetupOf(run, entry.hp), level: entry.level ?? run.level, exp: entry.exp ?? run.exp },
@@ -226,15 +231,15 @@ export function onRoomCleared(content, run, summary, altar) {
   run.gold += summary.goldGained ?? 0; // 擊殺金幣（含金礦石）
   for (const i of summary.propsBroken ?? []) if (run.roomProps?.[node.index]?.[i]) run.roomProps[node.index][i].used = true;
   run.cleared.push(node.index);
-  run.liftedCurses = [...(run.liftedCurses ?? []), ...progressCurses(run, "kills", summary.kills ?? 0)]; // 詛咒：擊殺數
+  run.liftedCurses = [...(run.liftedCurses ?? []), ...progressCurses(run, "kills", (summary.kills ?? 0) + (node.type === "boss" ? 9 : 0))]; // 詛咒：擊殺數（規格 CurseStatusEffect.OnKill：首領算 10 個）
   if (node.type === "boss") {
     starsOnBossKill(content, run, 0); // 星座「知識之書」（Bismuth）
     const order = runZones(content, run);
     const next = order[order.indexOf(run.zoneId) + 1];
     const dream = next ? null : dreamZoneFor(content, run);
-    if (!next && !dream) return concludeRun(content, run, "victory");
+    if (!next && !dream && !isLoopEnd(content, run, order)) return concludeRun(content, run, "victory"); // 路線提早結束（測試只打暮穗林）
     run.zoneCleared = true; // 首領倒下：出口通往下一區（session 走出出口時呼叫 advanceZone）
-    // 最後一區（tier 3）的首領：出口＝結算勝利（leaveFinalZone）、出口旁多一道「初始之夢」裂隙＝前往樞光庭（enterDreamZone）。位置由 session 放（要讀房間格子）
+    // 週目最後一區（tier 3）的首領：一般出口＝下一週目（advanceZone → startLoop）、出口旁多一道「初始之夢」裂隙＝前往樞光庭（enterDreamZone）。位置由 session 放（要讀房間格子）
     if (dream) run.dreamRift = { node: node.index, zoneId: dream };
     // 首領靈魂祭壇（規格 BOSS_SOUL.md）：升級一件配裝＋金幣夢塵，機率掉首領專屬記憶
     run.shrines[node.index] = { type: "bossSoul", x: altar.x, y: altar.y, used: false, bossDrop: content.get(run.zoneId).params.bossDrop ?? null };
@@ -296,14 +301,13 @@ function pickByRarity(rng, rarity, poolOf) {
   return null;
 }
 
-/** 抽一個技能（記憶）：依稀有度表抽，常見池另含本角色未裝備的專屬候選（假設：規格角色專屬不進掉落池，本作讓它們能換到）；不出現已裝備的。 */
+/** 抽一個技能（記憶）：依稀有度表抽；角色專屬記憶不進掉落池（規格；2026-12-01 使用者確認，原本本作讓自己角色的專屬候選能掉）；不出現已裝備的。等級看區域索引。 */
 export function rollSkill(content, run, rng, high = false) {
-  const hero = content.get(run.heroId);
   const equipped = new Set(ACTIVE_SLOTS.map((s) => run.equipment.slots[s]?.id).filter(Boolean));
-  const own = [...hero.slots.q, ...hero.slots.r];
   const rarity = selectRarity(rng, LOOT_RARITY.skill[high ? "high" : "normal"]);
-  const def = pickByRarity(rng, rarity, (r) => content.all("skill").filter((d) => !equipped.has(d.id) && !d.excludeFromPool && ((d.slot === "any" && (d.rarity ?? "common") === r) || (r === "common" && own.includes(d.id)))));
-  return { kind: "skill", id: def.id, level: 1 };
+  const def = pickByRarity(rng, rarity, (r) => content.all("skill").filter((d) => !equipped.has(d.id) && !d.excludeFromPool && d.slot === "any" && (d.rarity ?? "common") === r));
+  // 等級隨區域索引成長（規格 SelectSkillLevel，src/run/loot_scaling.js）
+  return { kind: "skill", id: def.id, level: rollSkillLevel(rng, RARITY_ORDER.includes(def.rarity) ? def.rarity : "common", run.zoneIndex ?? 0) };
 }
 
 /** 抽一個精華：依稀有度表（指定最低稀有度時用 High 表、不低於該稀有度）＋規格品質範圍。 */
@@ -312,9 +316,8 @@ export function rollEssence(content, run, rng, minRarity = "common") {
   let rarity = selectRarity(rng, LOOT_RARITY.essence[high ? "high" : "normal"]);
   if (RARITY_ORDER.indexOf(rarity) < RARITY_ORDER.indexOf(minRarity)) rarity = minRarity;
   const def = pickByRarity(rng, rarity, (r) => content.all("essence").filter((d) => !d.excludeFromPool && d.rarity === r)); // excludeFromPool：規格不掉落
-  const [lo, hi] = ESSENCE_QUALITY[def.rarity] ?? [25, 30];
-  const quality = Math.round(range(rng, lo, hi) / 10) * 10;
-  return { kind: "essence", id: def.id, quality: Math.max(10, quality) };
+  // 品質隨區域索引成長（規格 SelectGemQuality：區域 0 就是 ESSENCE_QUALITY 的範圍，src/run/loot_scaling.js）
+  return { kind: "essence", id: def.id, quality: rollGemQuality(rng, def.rarity ?? "common", run.zoneIndex ?? 0) };
 }
 
 /** 使用祭壇（F）：標記已用並在旁邊掉出一個物品。 */
@@ -324,7 +327,8 @@ export function useShrine(content, run, nodeIndex, target = null) {
   shrine.used = true;
   if (shrine.type === "bossSoul") return useBossSoul(content, run, shrine, target);
   const rng = restoreRng(run.rng.loot);
-  const item = shrine.type === "skill" ? rollSkill(content, run, rng, !!shrine.high) : rollEssence(content, run, shrine.high ? rng : rng, shrine.high ? "rare" : "common");
+  const item = shrine.item ? { ...shrine.item } // 固定掉落（教學祭壇，src/run/tutorial_lessons.js；不抽亂數）
+    : shrine.type === "skill" ? rollSkill(content, run, rng, !!shrine.high) : rollEssence(content, run, shrine.high ? rng : rng, shrine.high ? "rare" : "common");
   if (item.kind === "skill") item.level += shrine.bonusLevel ?? 0;
   else item.quality += shrine.bonusQuality ?? 0;
   run.rng.loot = snapshotRng(rng);
@@ -338,7 +342,7 @@ export function useShrine(content, run, nodeIndex, target = null) {
 
 /**
  * 首領靈魂祭壇（規格 BOSS_SOUL.md）：升級一件配裝（精華依品質加權抽一顆品質 +80；沒有精華就依等級加權抽一個記憶 +1 級），
- * 再給金幣與夢塵（假設：金幣 30×(1+0.4×區域)、夢塵 40×(1+0.5×區域)），最後依機率（一般首領 0.1）掉首領專屬記憶。
+ * 再給金幣與夢塵（規格區域曲線＋隨機取整，見 useBossSoul），最後依機率（一般首領 0.1）掉首領專屬記憶。
  * 規格是玩家選要升級哪件；本作簡化為加權隨機（假設）。
  */
 /**
@@ -358,12 +362,17 @@ function useBossSoul(content, run, shrine, target = null) {
   else if (chosen) { chosen.quality += 80; upgraded = { kind: "essence", id: chosen.id, amount: 80 }; }
   else if (gems.length) { const g = pickW(gems); run.equipment.gems[g.slot][g.i].quality += 80; upgraded = { kind: "essence", id: run.equipment.gems[g.slot][g.i].id, amount: 80 }; }
   else if (skills.length) { const k = pickW(skills); run.equipment.slots[k.slot].level = (run.equipment.slots[k.slot].level ?? 1) + 1; upgraded = { kind: "skill", id: run.equipment.slots[k.slot].id, amount: 1 }; }
-  const gold = Math.round(30 * (1 + 0.4 * z)), dust = Math.round(40 * (1 + 0.5 * z));
+  // 規格 Shrine_BossSoul.Explode：金幣 RandomRoundToInt(Range(20+20z, 30+20z))、夢塵 RandomRoundToInt(Range(30+15z, 40+15z))
+  // （ges.bossRewardsGold／DreamDustMin／Max；DropGold 直接給這個數，不再乘經濟倍率）
+  const gold = randomRound(rng, range(rng, 20 + 20 * z, 30 + 20 * z));
+  const dust = randomRound(rng, range(rng, 30 + 15 * z, 40 + 15 * z));
   run.gold += gold; run.dust += dust;
   let item = null;
   if (shrine.bossDrop && content.has(shrine.bossDrop.id) && nextFloat(rng) <= shrine.bossDrop.chance) {
-    const kind = content.get(shrine.bossDrop.id).kind; // 首領專屬掉落可以是記憶或精華（礦潮穴首領掉魂燈精華）
-    item = dropItem(run, kind === "essence" ? { kind, id: shrine.bossDrop.id, quality: shrine.bossDrop.quality ?? 100 } : { kind: "skill", id: shrine.bossDrop.id, level: 1 + z }, shrine.x, shrine.y + 1.4);
+    const def = content.get(shrine.bossDrop.id); // 首領專屬掉落可以是記憶或精華（礦潮穴首領掉魂燈精華）
+    // 規格：記憶走 SelectSkillAndLevel（該稀有度的等級）、精華走 SelectGemQuality（src/run/loot_scaling.js）；資料的 quality 欄位不再使用
+    const rarity = rarityOf(def);
+    item = dropItem(run, def.kind === "essence" ? { kind: "essence", id: def.id, quality: rollGemQuality(rng, rarity, z) } : { kind: "skill", id: def.id, level: rollSkillLevel(rng, rarity, z) }, shrine.x, shrine.y + 1.4);
   }
   run.rng.loot = snapshotRng(rng);
   return { ok: true, item, upgraded, gold, dust, bossSoul: true };
@@ -371,27 +380,42 @@ function useBossSoul(content, run, shrine, target = null) {
 
 /** 小頭目掉落（規格：混沌獎勵；本作假設：稀有以上精華）。 */
 export function dropMiniBossReward(content, run, x, y) {
-  const rng = restoreRng(run.rng.loot);
-  const item = rollEssence(content, run, rng, "rare");
-  const placed = dropItem(run, item, x, y);
-  starsOnBossKill(content, run, placed.uid); // 星座「知識之書」：小頭目也算首領（規格 IsAnyBoss）
-  // 星座「小頭目掉精華」
+  // 規格 RoomMonsters.cs：小頭目倒下 → DropChaosReward(isHighQuality:false)＝混沌漩渦（3 選 1 屬性，src/run/room_props.js addChaosChoices）
+  // 本作假設：規格是死亡 1.5 秒後出現；本作照「清房前不改存檔」的規則，清房後才出現（遭遇中重打才會跟原本一致）
+  const k = run.uidSeq;
+  const group = addChaosChoices(content, run, run.currentNode, { x, y }, { high: false });
+  if (doubleChaos(content, run, run.currentNode, k)) addChaosChoices(content, run, run.currentNode, { x, y: y + 2.6 }); // 星座「太初之星」：多一座
+  starsOnBossKill(content, run, k); // 星座「知識之書」：小頭目也算首領（規格 IsAnyBoss）
+  // 星座「小頭目掉精華」：機率多掉一顆精華
+  let item = null;
   const extra = starValue(content, run.stars, "miniBossGemChance");
-  if (extra > 0 && nextFloat(rng) < extra) dropItem(run, rollEssence(content, run, rng), x + 1, y);
-  run.rng.loot = snapshotRng(rng);
-  return placed;
+  if (extra > 0) {
+    const rng = restoreRng(run.rng.loot);
+    if (nextFloat(rng) < extra) item = dropItem(run, rollEssence(content, run, rng), x + 1.5, y + 1.5);
+    run.rng.loot = snapshotRng(rng);
+  }
+  run.uidSeq++;
+  return { group, item };
 }
 
 /** 第一次抵達時擺房間修飾器的道具（金礦石、指引祭壇、升級之井）。位置在 world 建立時再推出障礙物。 */
 function placeRoomProps(content, run, nodeIndex) {
   const node = run.map.nodes[nodeIndex];
   const mods = node.mods ?? [];
-  if (!mods.length || node.type !== "combat") return;
+  run.roomProps = run.roomProps ?? {};
+  if (!mods.length || node.type !== "combat") { // 沒有修飾器：只放預設礦石（夢塵石、金礦石；src/run/room_stones.js）
+    if (node.type !== "combat" && node.type !== "start") return;
+    const props = run.roomProps[nodeIndex] ?? [];
+    if (placeStones(content, run, node, nodeIndex, props)) run.roomProps[nodeIndex] = props;
+    return;
+  }
   const room = content.get(node.roomId).params;
   const rng = createRng(hashSeed(`${run.seed}:props:${nodeIndex}`));
   const props = [];
-  // 位置：避開祭壇（3.5 格內會搶走 F 鍵）與其他道具（2.5 格）
+  // 位置：原版房間＝戰鬥區段的可走格，離出口／入口 ≥ 4.5、祭壇 ≥ 3.5、其他道具 ≥ 2.5（src/sim/prop_spots.js；審查 B1／O1）；舊矩形房照比例
   const spot = (i, n) => {
+    const at = pickPropSpot(room, rng, { props });
+    if (at) return at;
     let p = null;
     for (let tries = 0; tries < 10; tries++) {
       p = { x: Math.round((room.w * (0.25 + 0.5 * ((i + 0.5) / n)) + range(rng, -2, 2)) * 16) / 16, y: Math.round((room.h * range(rng, 0.25, 0.7)) * 16) / 16 };
@@ -412,7 +436,7 @@ function placeRoomProps(content, run, nodeIndex) {
     if (id === "roommod.small_soul") props.push({ kind: "smallSoul", ...spot(1, 2), used: false });
   }
   placeMoreProps(content, run, node, rng, spot, props); // 其餘修飾器的道具（src/run/room_props.js）
-  run.roomProps = run.roomProps ?? {};
+  if (!regularRewardsDisabled(mods)) placeStones(content, run, node, nodeIndex, props); // 預設礦石（規格 defaultProps；一般獎勵被關掉的修飾器房不放）
   run.roomProps[nodeIndex] = props;
 }
 
@@ -457,6 +481,11 @@ export function absorbSmallSoul(content, run, index) {
   return { ok: true, stacks: run.smallSoul };
 }
 
+/** 用升級之井升級過的物品，拆解時額外退還投入夢塵的 50%（本作設計，2026-11-30 使用者要求；不吃星座的拆解加成）。 */
+export const WELL_REFUND = 0.5;
+export const wellRefund = (item) => Math.floor((item?.wellDust ?? 0) * WELL_REFUND);
+const keepWell = (item) => (item.wellDust ? { wellDust: item.wellDust } : {}); // 技能放進槽時保留投入夢塵的紀錄
+
 /** 升級之井（規格 Shrine_UpgradeWell）：記憶 +1 級（30+10×等級 夢塵）、精華品質 +50（35+0.1×品質 夢塵）。 */
 export function upgradeCost(content, entry, ctx = EDIT_CONTEXT) {
   // 站在末日之口／昇華祭壇／命運祭壇旁：編輯面板的「升級」顯示那座祭壇的價格（room_props.js）
@@ -471,6 +500,7 @@ export function upgradeItem(content, run, target) {
   const cost = upgradeCost(content, { kind: target.kind, ...entry }, null); // 升級之井的價格（不看編輯面板的顯示用祭壇）
   if (run.dust < cost) return { ok: false, reason: "dust" };
   run.dust -= cost;
+  entry.wellDust = (entry.wellDust ?? 0) + cost; // 記下投入的夢塵：拆解時多退一半（wellRefund，2026-11-30 使用者）
   if (target.kind === "skill") entry.level = (entry.level ?? 1) + 1;
   else entry.quality += content.get("roommod.spawn_well").params.gemAddedQuality;
   return { ok: true, cost };
@@ -478,22 +508,30 @@ export function upgradeItem(content, run, target) {
 
 /** 物品的價值（金幣；規格：常見技能 115、常見精華 85；其他稀有度的倍率為假設）。賣給商人得 0.7 倍。 */
 const RARITY_VALUE = { common: 1, rare: 1.6, epic: 2.2, legendary: 3 };
+// 角色專屬（character）、被動（identity）、獨特（unique）：照規格 GSS-Default skillValue／gemValue 對常見的比例（技能 160／160／225 ÷ 115、精華 120／120／200 ÷ 85）
+const SPEC_VALUE = { skill: { common: 115, character: 160, identity: 160, unique: 225 }, essence: { common: 85, character: 120, identity: 120, unique: 200 } };
 export function itemValue(content, item) {
   const def = content.get(item.id);
   const base = item.kind === "skill" ? 115 : 85 + 0.3 * Math.max(0, (item.quality ?? 30) - 30);
-  return Math.round(base * (RARITY_VALUE[def.rarity ?? "common"] ?? 1));
+  const rarity = rarityOf(def), spec = SPEC_VALUE[item.kind === "skill" ? "skill" : "essence"];
+  return Math.round(base * (RARITY_VALUE[rarity] ?? (spec[rarity] ? spec[rarity] / spec.common : 1)));
 }
 /** 精華資料可以帶 sellGold（贈禮花、金屬晶的固定售價，規格 sellGoldOverride）。 */
 export const sellValue = (content, item) => (typeof item.sellGold === "number" ? item.sellGold : Math.round(itemValue(content, item) * 0.7));
 
-/** 第一次抵達商人時進貨：2 個記憶、2 顆精華（假設；規格商人貨架內容未提供）。 */
+/**
+ * 第一次抵達商人時進貨（規格 PropEnt_Merchant_Jonas：skillTypeCount 3、gemTypeCount 3，稀有度照一般掉落；
+ * 星座每多 1 件「加貨」＝記憶、精華各 +1）。順序：記憶在前、精華在後（攤位排法 shop_stands.js 依種類分兩排）。
+ */
+export const SHOP_BASE = { skill: 3, essence: 3 };
 function stockShop(content, run, nodeIndex) {
   const rng = restoreRng(run.rng.loot);
-  const goods = [rollSkill(content, run, rng), rollSkill(content, run, rng), rollEssence(content, run, rng), rollEssence(content, run, rng, "rare")];
-  // 星座：商人多進貨（記憶與精華各一）、價格倍率（折扣／加價）；沒有相關星座時不擲亂數、價格不變
-  for (let i = 0, extra = shopExtraCount(content, run, nodeIndex); i < extra; i++) goods.push(i % 2 ? rollEssence(content, run, rng) : rollSkill(content, run, rng));
+  // 星座：魅商之星（最高等級 100%）、挑剔客各 +2 件（記憶與精華各一）；沒有相關星座時不擲亂數
+  const extra = Math.floor(shopExtraCount(content, run, nodeIndex) / 2);
+  const skills = Array.from({ length: SHOP_BASE.skill + extra }, () => rollSkill(content, run, rng));
+  const goods = [...skills, ...Array.from({ length: SHOP_BASE.essence + extra }, () => rollEssence(content, run, rng))];
   run.rng.loot = snapshotRng(rng);
-  run.shops[nodeIndex] = goods.map((g) => ({ ...g, uid: run.uidSeq++, price: Math.round(itemValue(content, g) * shopPriceMultiplier(content, run, g, nodeIndex)), sold: false }));
+  run.shops[nodeIndex] = goods.map((g) => ({ ...g, uid: run.uidSeq++, price: Math.round(itemValue(content, g) * shopPriceMultiplier(content, run, g, nodeIndex) * limboCostMult(run)), sold: false }));
 }
 
 /**
@@ -507,8 +545,8 @@ export function refreshShop(content, run) {
   const rng = restoreRng(run.rng.loot);
   for (let i = 0; i < goods.length; i++) {
     if (goods[i].sold) continue;
-    const g = goods[i].kind === "skill" ? rollSkill(content, run, rng) : rollEssence(content, run, rng, i === 3 ? "rare" : undefined);
-    goods[i] = { ...g, uid: run.uidSeq++, price: Math.round(itemValue(content, g) * shopPriceMultiplier(content, run, g, run.currentNode)), sold: false };
+    const g = goods[i].kind === "skill" ? rollSkill(content, run, rng) : rollEssence(content, run, rng);
+    goods[i] = { ...g, uid: run.uidSeq++, price: Math.round(itemValue(content, g) * shopPriceMultiplier(content, run, g, run.currentNode) * limboCostMult(run)), sold: false };
   }
   run.rng.loot = snapshotRng(rng);
   run.platinum--;
@@ -526,9 +564,15 @@ export function buyItem(content, run, uid, at) {
   return { ok: true, item: dropItem(run, item, at.x, at.y + 1.2) };
 }
 
+/** 這裡有商人可以賣東西：商人房，或房間固定設施有無人商店（樞光庭起點房；規格 PropEnt_Merchant_Unmanned 繼承 Jonas）。 */
+export function hasMerchant(content, run) {
+  const node = run.map.nodes[run.currentNode];
+  return node.type === "merchant" || !!(node.roomId && content.has(node.roomId) && content.get(node.roomId).params.fixedProps?.some((f) => f.kind === "unmannedMerchant"));
+}
+
 /** 把手上的物品賣給商人（0.7 倍價值）。 */
 export function sellHeld(content, run) {
-  if (!run.held || run.map.nodes[run.currentNode].type !== "merchant") return { ok: false };
+  if (!run.held || !hasMerchant(content, run)) return { ok: false };
   const gained = sellValue(content, run.held);
   run.gold += gained;
   run.held = null;
@@ -562,7 +606,7 @@ export function pickUp(content, run, uid, heroPos) {
     const def = content.get(item.id);
     const own = ACTIVE_SLOTS.includes(def.slot) && !run.equipment.slots[def.slot] ? def.slot : null;
     const slot = own ?? ACTIVE_SLOTS.find((s) => !run.equipment.slots[s]);
-    if (slot) { run.equipment.slots[slot] = { uid: item.uid, id: item.id, level: item.level ?? 1 }; return { ok: true, placed: slot }; }
+    if (slot) { run.equipment.slots[slot] = { uid: item.uid, id: item.id, level: item.level ?? 1, ...keepWell(item) }; return { ok: true, placed: slot }; }
     run.held = strip(item);
     return { ok: true, held: true };
   }
@@ -573,6 +617,7 @@ export function pickUp(content, run, uid, heroPos) {
   if (existing) {
     const gem = run.equipment.gems[existing.slot][existing.index];
     gem.quality = Math.max(gem.quality + item.quality, Math.max(gem.quality, item.quality) + 1);
+    if (item.wellDust) gem.wellDust = (gem.wellDust ?? 0) + item.wellDust; // 合併：投入的夢塵一起算
     return { ok: true, merged: existing };
   }
   run.held = strip(item);
@@ -588,7 +633,7 @@ export function placeHeld(content, run, slot, heroPos) {
   if (!held || !ACTIVE_SLOTS.includes(slot)) return { ok: false, reason: "nothing-held" };
   if (held.kind === "skill") {
     const old = run.equipment.slots[slot];
-    run.equipment.slots[slot] = { uid: held.uid, id: held.id, level: held.level ?? 1 };
+    run.equipment.slots[slot] = { uid: held.uid, id: held.id, level: held.level ?? 1, ...keepWell(held) };
     run.held = null;
     if (old) dropItem(run, { kind: "skill", ...old, fromHero: true }, heroPos.x + 1, heroPos.y + 0.6);
     return { ok: true };
@@ -643,10 +688,11 @@ export function unequip(run, target, heroPos) {
   return { ok: true };
 }
 
-/** 拆解可得的夢塵（規格 skill／gemDismantleDreamDust）：技能 (30+1.5·等級)×稀有度倍率；精華 (30+0.07·品質)×稀有度倍率。 */
+/** 拆解可得的夢塵（規格 skill／gemDismantleDreamDust）：技能 (30+1.5·等級)×稀有度倍率；精華 (30+0.07·品質)×稀有度倍率（規格 *DismantleDreamDustMultiplier，含角色專屬 1.25、被動與獨特 2）。 */
+const DISMANTLE_MULT = { common: 0.75, rare: 1.25, epic: 1.5, legendary: 2, character: 1.25, identity: 2, unique: 2 };
 export function dustValue(content, item) {
   const def = content.get(item.id);
-  const mult = { common: 0.75, rare: 1.25, epic: 1.5, legendary: 2 }[def.rarity ?? "common"] ?? 1;
+  const mult = DISMANTLE_MULT[rarityOf(def)] ?? 1;
   if (typeof item.dustValue === "number") return item.dustValue; // 精華資料的固定拆解夢塵（金屬晶，規格 dismantleDreamDustOverride）
   return Math.round((item.kind === "skill" ? 30 + 1.5 * (item.level ?? 1) : 30 + 0.07 * item.quality) * mult);
 }
@@ -658,8 +704,10 @@ export function dismantle(content, run, uid) {
   removeGround(run, uid);
   const swap = starsDismantleReroll(content, run, item); // 星座「命運交易」：換成同稀有度的隨機物品（放在原地）
   if (swap) { dropItem(run, swap, item.x, item.y); return { ok: true, gained: 0, rerolled: swap }; }
-  const gained = starsOnDismantle(content, run, item, dustValue(content, item)); // 加進夢塵（含星座：拆解加成、換金幣…）
-  return { ok: true, gained };
+  const refund = wellRefund(item); // 升級之井投入的一半
+  run.dust += refund;
+  const gained = starsOnDismantle(content, run, item, dustValue(content, item)) + refund; // 加進夢塵（含星座：拆解加成、換金幣…）
+  return { ok: true, gained, refund };
 }
 
 /**
@@ -698,13 +746,15 @@ export function dismantleEquipped(content, run, target) {
   const swap = starsDismantleReroll(content, run, item); // 星座「命運交易」：換成同稀有度的隨機物品，放回同一個位置（本作設計）
   if (swap) { putBack(run, target, swap); return { ok: true, gained: 0, id: item.id, rerolled: swap }; }
   takeItem(run, target);
-  const gained = starsOnDismantle(content, run, item, dustValue(content, item));
-  return { ok: true, gained, id: item.id };
+  const refund = wellRefund(item); // 升級之井投入的一半
+  run.dust += refund;
+  const gained = starsOnDismantle(content, run, item, dustValue(content, item)) + refund;
+  return { ok: true, gained, id: item.id, refund };
 }
 
 /** 在商人房把配裝中或手上的物品賣掉換金幣（編輯面板）。 */
 export function sellEquipped(content, run, target) {
-  if (run.map.nodes[run.currentNode].type !== "merchant") return { ok: false, reason: "no-merchant" };
+  if (!hasMerchant(content, run)) return { ok: false, reason: "no-merchant" };
   const item = peekItem(run, target);
   if (!item) return { ok: false };
   takeItem(run, target);
@@ -717,8 +767,9 @@ export function sellEquipped(content, run, target) {
  * 這個區域可出現的房間修飾器（規格 filterWorldModifiers）：allowedZones 為空＝不限區（紀錄存區域名，例 Zone_Forest）、
  * 區域索引在 zoneIndexRange 內（沒寫＝不限）；依規格資源順序排列（同節點互斥時先放的贏）。
  */
-function roomModsFor(content, zoneId, zoneIndex = 0) {
+export function roomModsFor(content, zoneId, zoneIndex = 0, banned = []) {
   if (content.get(zoneId).params.disableRoomModifiers) return []; // 規格 disableRoomModifiers（樞光庭）
+  if (banned.length) return roomModsFor(content, zoneId, zoneIndex).filter((m) => !banned.includes(m.record.type)); // 規格 bannedRoomModifiersForCurrentLoop
   const zoneName = content.get(zoneId).params.specName;
   const order = (m) => { const i = SPEC_ORDER.indexOf(m.record.type); return i < 0 ? SPEC_ORDER.length : i; };
   return content.all("roommod")
@@ -727,18 +778,24 @@ function roomModsFor(content, zoneId, zoneIndex = 0) {
     .sort((a, b) => order(a) - order(b));
 }
 
-/** 進入下一個區域（規格：新區域重新生成世界、起點 0、獵人重新開始）。地上物品、祭壇、商人都屬於舊區域，清掉。 */
+/**
+ * 進入下一個區域（規格：新區域重新生成世界、起點 0、獵人重新開始）。地上物品、祭壇、商人都屬於舊區域，清掉。
+ * 週目最後一區（寂鐘原）之後：先開始下一週目（src/run/loop.js startLoop：重抽路線、清禁用修飾器、重選困難首領），再進新路線的第一區。
+ * 區域索引一直往上加（規格 currentZoneIndex 不歸零），怪物縮放跟著走 after 段（src/run/difficulty.js）。
+ */
 export function advanceZone(content, run) {
   const order = runZones(content, run);
-  const next = order[order.indexOf(run.zoneId) + 1];
+  let next = order[order.indexOf(run.zoneId) + 1];
+  if (!next && isLoopEnd(content, run, order)) { startLoop(content, run); next = run.zonePlan[0]; delete run.dreamRift; }
   if (!next) return false;
   run.zoneIndex++;
   run.smallSoul = 0; // 小魂只在靛痕庭有效
   run.anityaPrayers = 0;
   run.zoneId = next;
-  run.map = generateMap(hashSeed(`${run.seed}:world:${run.zoneIndex}`), content.get(next), { difficulty: run.difficulty, roomMods: roomModsFor(content, next, run.zoneIndex) });
+  run.map = generateMap(hashSeed(`${run.seed}:world:${run.zoneIndex}`), content.get(next), { difficulty: run.difficulty, zoneIndex: run.zoneIndex, roomMods: roomModsFor(content, next, run.zoneIndex, run.loopBannedMods ?? []) });
   run.currentNode = 0;
   run.visited = [0];
+  run.roomsClearedBefore = (run.roomsClearedBefore ?? 0) + run.cleared.length - 1; // 結算的「通過房間」跨區累計（cleared 每區重設）
   run.cleared = [0];
   run.items = {}; run.shrines = {}; run.shops = {}; run.roomProps = {};
   run.zoneCleared = false;
@@ -746,13 +803,14 @@ export function advanceZone(content, run) {
   run.roomEntry = null;
   starsOnZoneEnter(content, run); // 星座：每進一區的金幣／夢塵等
   gemsOnZoneEnter(content, run); // 精華：贈禮花售價上漲（src/run/gem_effects.js）
+  lucidOnZoneAdvance(content, run); // 清醒夢：魚鱗歸零、宿命沼的本區懲罰與本區詛咒解除、新地圖的獵人（src/run/lucid_run.js）
   return true;
 }
 
 /**
  * 「初始之夢」裂隙（規格 ROOM_TRAVEL_BINDINGS「支線確認、生成與返回」、sidetrack_reference selectSidetrackSpawns）：
  * 迴圈末區（zoneIndex % 每迴圈區數 = 最後一個）的 ExitBoss 節點清房後一定加這道裂隙，進去＝跨區旅行到 zone.0008（樞光庭）。
- * 本作沒有迴圈：目前區域的 tier 等於某區域 params.entry.afterTier（樞光庭：3＝寂鐘原那一層）、而且路線上沒有下一區時才有（假設）。
+ * 本作：目前區域的 tier 等於某區域 params.entry.afterTier（樞光庭：3＝寂鐘原那一層）、而且路線上沒有下一區時才有（每個週目都有）。
  * 規格的 Booth（展示版）分支本作沒有。回傳那個區域 id（沒有＝null）。
  */
 export function dreamZoneFor(content, run) {
@@ -771,7 +829,7 @@ export function enterDreamZone(content, run) {
   return advanceZone(content, run);
 }
 
-/** 最後一區的首領房從一般出口離開＝通關（沒有走裂隙；規格是進下一個迴圈，本作沒有迴圈）。呼叫前先 leaveRoom。 */
+/** 後備：首領房走一般出口但 advanceZone 走不下去（沒有下一區也不是週目最後一區）＝通關。正常的寂鐘原出口會進下一週目。呼叫前先 leaveRoom。 */
 export function leaveFinalZone(content, run) {
   if (!run.dreamRift || run.phase === "concluded") return false;
   delete run.dreamRift;
@@ -819,14 +877,17 @@ function concludeRun(content, run, outcome) {
   run.roomEntry = null;
   run.result = {
     outcome,
-    roomsCleared: run.cleared.length - 1,
+    roomsCleared: (run.roomsClearedBefore ?? 0) + run.cleared.length - 1, // 全部區域（含之前的週目）
+    scoreMultiplier: DIFFICULTIES[run.difficulty]?.score ?? 1, // 規格 scoreMultiplier（規格沒有讀它的分數系統，只記下來）
     depth: run.cleared.length - 1,
     equipment: structuredClone(run.equipment),
     dust: run.dust,
     gold: run.gold,
     level: run.level,
     stats: { ...run.stats },
+    loopIndex: run.loopIndex ?? 0, zoneIndex: run.zoneIndex ?? 0, // 抵達的週目與區域索引（結算畫面顯示「第 N 週目」）
   };
+  if (run.limbo) run.result.limboDepth = run.limbo.depth; // 規格 DewGameResult.limboDepth（結算畫面顯示深度、記錄最深通過）
 }
 
 function mergeStats(run, s) {
@@ -841,7 +902,8 @@ function mergeStats(run, s) {
 
 /** 從 world 擷取要寫回 run 的摘要。 */
 export function summarizeWorld(world) {
-  return { ...world.stats, heroHp: world.hero.hp, heroLevel: world.hero.level, heroExp: world.hero.exp, ticks: world.tick, propsBroken: world.flags.propsBroken ?? [], modRewardAt: world.flags.modRewardAt ?? null };
+  // heroHp：首領回血還在補時存檔當作已補滿（src/sim/boss_heal.js）
+  return { ...world.stats, heroHp: world.bossHeal?.left > 0 ? world.hero.maxHp : world.hero.hp, heroLevel: world.hero.level, heroExp: world.hero.exp, ticks: world.tick, propsBroken: world.flags.propsBroken ?? [], modRewardAt: world.flags.modRewardAt ?? null };
 }
 
 /** 清房時把英雄的生命、等級、經驗寫回 run。 */

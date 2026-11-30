@@ -11,10 +11,9 @@ import { emit, schedule } from "../world.js";
 import { dist } from "../geometry.js";
 import { killEntity } from "../combat.js";
 import { applyStatus } from "../statuses.js";
-import { startCutscene } from "../cutscene.js";
+import { startCutscene, cameraCue } from "../cutscene.js";
 import { cancelAreasFrom } from "../areas.js";
 import { rollRange, inRoom, displace } from "./zone_special_kit.js";
-import { restoreSlices } from "./zone_special_primus_arena.js";
 import { throwTwinBlades } from "./zone_special_primus_blades.js";
 
 const sec = (ticks) => ticks / 60;
@@ -69,7 +68,7 @@ function startPrimusDeath(world, e) {
   if (h) h.castLock = true; // 全能力施放鎖（普攻、迴避、Q/W/E/R）；走路可以
   world.flags.editLocked = true; // 技能編輯鎖（session.edit 讀）
   emit(world, "trioath.ending", { stage: "death" });
-  emit(world, "camera.cue", { focus: { entityId: e.id }, zoom: 1.3, seconds: E.whiteFade });
+  cameraCue(world, { focus: { entityId: e.id }, zoom: 1.3, seconds: E.whiteFade });
   schedule(world, E.whiteFade, (w) => {
     state.stage = "fade";
     state.fade = { on: w.tick, off: null };
@@ -82,9 +81,8 @@ function startPrimusDeath(world, e) {
 function recover(world, e, state) {
   const E = e.params.ending;
   state.stage = "threshold";
-  emit(world, "camera.cue", { focus: "hero", zoom: E.cameraZoom, seconds: E.walkArea, shape: "hold" });
+  cameraCue(world, { focus: "hero", zoom: E.cameraZoom, seconds: E.walkArea, shape: "hold" });
   world.flags.dropHeldRequested = true; // session：放下手上的記憶／精華
-  restoreSlices(world); // 本作：終局區＝復原後的開口環
   const until = world.tick + Math.round(E.deathGuard * 60);
   for (const x of party(world)) {
     if (x.type === "hero") { const prev = x.onFatal; x.onFatal = (w, self) => w.tick < until || !!prev?.(w, self); }
@@ -107,7 +105,7 @@ function recover(world, e, state) {
     state.stage = "walk";
     state.fade.off = w.tick;
     state.pillar.ready = true;
-    emit(w, "camera.cue", { focus: "hero", zoom: E.cameraZoom, seconds: E.cameraBack, shape: "out" }); // 5 秒 EaseInOutQuad 回原
+    cameraCue(w, { focus: "hero", zoom: E.cameraZoom, seconds: E.cameraBack, shape: "out" }); // 5 秒 EaseInOutQuad 回原
     emit(w, "trioath.ending", { stage: "walk" });
     watchPillar(w, e, state);
   });

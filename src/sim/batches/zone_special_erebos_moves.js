@@ -12,6 +12,7 @@ import {
   DEG, hero, face, circle, center, unitCircle, intRange, predict, clampToRange, useCharge, releaseCharge,
   hurt, hostiles, ringStrike,
 } from "./zone_special_erebos_kit.js";
+import { cameraCue } from "../cutscene.js"; // 推鏡（鏡頭離開英雄時給英雄無敵）
 
 // ================================================================ 普攻：弧列落星（At_Atk → AtkSpawner → AtkInstance）
 
@@ -72,7 +73,7 @@ function meteorFall(world, e, p) {
   });
   afterEnemy(world, e, m.delay, (w) => {
     emit(w, "area.hit", { areaId: 0, shape: circle(p.x, p.y, m.radius), style: "heavy", team: e.team, tag: "erebosMeteor" });
-    emit(w, "camera.cue", { focus: { x: p.x, y: p.y }, zoom: 1.2, seconds: 0.8 });
+    cameraCue(w, { focus: { x: p.x, y: p.y }, zoom: 1.2, seconds: 0.8 });
     for (const t of hostiles(w, e)) {
       if (dist(p.x, p.y, t.x, t.y) > m.radius + t.r) continue;
       // 規格：GetValue(dmgFactor)＋目標最大生命×0.15（相加，不是二選一）

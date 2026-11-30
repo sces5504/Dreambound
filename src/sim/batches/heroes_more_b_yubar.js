@@ -214,15 +214,21 @@ export const starCataclysm = {
     st.nextUse = world.tick + ticks(p.reuseGap);
     if (st.uses >= p.reuses) st.recastUntil = 0;
     const pt = aimPoint(hero, p.range);
-    emitFx(world, skill, "mark", { x: pt.x, y: pt.y, seconds: p.delay });
-    emit(world, "telegraph", { areaId: 0, sourceId: hero.id, shape: { kind: "circle", x: pt.x, y: pt.y, r: p.radius }, style: "hero", clock: "world", startTick: world.tick, hitTick: world.tick + ticks(p.delay) });
-    schedule(world, p.delay, (w) => {
-      if (!hero.alive) return;
-      strike(w, hero, skill, { kind: "circle", x: pt.x, y: pt.y, r: p.radius }, p.dmg.meteor, {
-        each: () => ({ hitstop: 0.06, tags: { unblockable: true } }), // 規格：不擊退、不派額外攻擊效果
-        onHit: (t) => applyStatus(w, t, "stun", { duration: p.stun, source: hero }),
+    const n = p.meteors, last = p.delay + (n - 1) * p.meteorGap;
+    emit(world, "telegraph", { areaId: 0, sourceId: hero.id, shape: { kind: "circle", x: pt.x, y: pt.y, r: p.radius }, style: "hero", clock: "world", startTick: world.tick, hitTick: world.tick + ticks(last) });
+    // 使用者指示（2026-11-30）：總傷害不變、分 3 下，每一下對上一顆落星（fall＝那顆星開始落下，meteorLead 秒後著地＝strike）
+    for (let i = 0; i < n; i++) {
+      const at = p.delay + i * p.meteorGap;
+      schedule(world, Math.max(0, at - p.meteorLead), (w) => { if (hero.alive) emitFx(w, skill, "fall", { x: pt.x, y: pt.y, seconds: p.meteorLead }); });
+      schedule(world, at, (w) => {
+        if (!hero.alive) return;
+        // 每下 1/n 的係數；觸發係數只給第一下（規格是一次命中，觸發次數不變；假設）
+        strike(w, hero, skill, { kind: "circle", x: pt.x, y: pt.y, r: p.radius }, { ...p.dmg.meteor, ap: p.dmg.meteor.ap / n, proc: i === 0 ? p.dmg.meteor.proc : 0 }, {
+          each: () => ({ hitstop: 0.06, tags: { unblockable: true } }), // 規格：不擊退、不派額外攻擊效果
+          onHit: (t) => applyStatus(w, t, "stun", { duration: p.stun, source: hero }),
+        });
       });
-    });
+    }
   },
   tick(world, hero, skill) {
     const p = skill.params;
@@ -284,7 +290,7 @@ export const exoticCore = {
       st.stacks = Math.min(p.maxStacks, st.stacks + n); // 規格 autoDecay 0：不會自動消失
       emitFx(w, skill, "stack", { x: h.x, y: h.y, stacks: st.stacks });
     };
-    hero.hooks.onCast.push((w, h, sk) => { if (ACTIVE.includes(sk.slot)) add(w, h, sk.def.skillType === "ultimate" ? p.ultStacks : 1); });
+    hero.hooks.onCast.push((w, h, sk) => { if (ACTIVE.includes(sk.slot)) add(w, h, sk.ultimate ? p.ultStacks : 1); });
     hero.hooks.onDodge.push((w, h) => add(w, h, p.dodgeStacks));
     hero.hooks.onBasicFire.push((w, h, info) => {
       if (info.extra || st.stacks <= 0) return;

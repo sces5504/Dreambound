@@ -42,7 +42,7 @@ const definitions = [
   skill("doomsday_meteor", "epDoomsdayMeteor", "skill.0040", {
     skillType: "ultimate",
     icon: { shape: "flame", hue: "#ff5020" }, fx: { color: "#ff6a30", style: "fire" },
-    params: { cooldown: 100, channel: 3, post: 0.25, range: 15, radius: 7, fallDelay: 2, stun: 3, knockback: 1.25, subCount: 16, subSpeed: 5, subRadius: 0.5, subRange: 35,
+    params: { cooldown: 50 /* 使用者調整：終極充能需求減半（規格 100） */, channel: 3, post: 0.25, range: 15, radius: 7, fallDelay: 2, stun: 3, knockback: 1.25, subCount: 16, subSpeed: 5, subRadius: 0.5, subRange: 35,
       dmg: { meteor: { ap: 16, element: "fire", attackEffect: 0, proc: 1 }, ember: { ap: 1.5, m: 0, element: "fire", attackEffect: 0, proc: 1 } } },
   }),
   // 殉光（本作命名）← St_E_FinalExplosion
@@ -66,7 +66,7 @@ const definitions = [
   skill("justice_guillotine", "epJusticeGuillotine", "skill.0044", {
     skillType: "ultimate",
     icon: { shape: "blade", hue: "#e8d080" }, fx: { color: "#ffe090", style: "steel" },
-    params: { cooldown: 100, range: 7.5, radius: 3.2 /* 規格 range 碰撞半徑（施放提示 3） */, dashTime: 0.6, destGap: 2.5, descendTime: 0.08, postDelay: 0.15, dmgAmplitude: 2, maxTotal: 4, critThreshold: 1.2,
+    params: { cooldown: 50 /* 使用者調整：終極充能需求減半（規格 100） */, range: 7.5, radius: 3.2 /* 規格 range 碰撞半徑（施放提示 3） */, dashTime: 0.6, destGap: 2.5, descendTime: 0.08, postDelay: 0.15, dmgAmplitude: 2, maxTotal: 4, critThreshold: 1.2,
       dmg: { slam: { ad: 8, type: "physical", attackEffect: 0, proc: 0.5 } } },
   }),
   // 鱗雷祝（本作命名）← St_E_LizardlyBlessing
@@ -78,7 +78,9 @@ const definitions = [
   // 淨域（本作命名）← St_E_MassCleanse
   skill("mass_cleanse", "epMassCleanse", "skill.0046", {
     icon: { shape: "heart", hue: "#fff0d0" }, fx: { color: "#fff6d8", style: "light" },
-    params: { cooldown: 10, range: 9, radius: 3.5, unstoppable: 1.5, healAp: 0.8, dmg: { cleanse: { ap: 3, element: "light", attackEffect: 0, proc: 1 } } },
+    params: { cooldown: 10, range: 9, radius: 3.5, unstoppable: 1.5, healAp: 0.8,
+      impactDelay: 0.39, // 假設（2026-11-30）：規格是立即命中；改成畫面 holy/smite 落地（HIT 0.54 ÷ speed 1.4）時才結算，傷害數值不變
+      dmg: { cleanse: { ap: 3, element: "light", attackEffect: 0, proc: 1 } } },
   }),
   // 祕匕（本作命名）← St_E_MysticDagger
   skill("mystic_dagger", "epMysticDagger", "skill.0047", {
@@ -89,7 +91,7 @@ const definitions = [
   skill("permafrost", "epPermafrost", "skill.0048", {
     skillType: "ultimate",
     icon: { shape: "frost", hue: "#a0e0ff" }, fx: { color: "#b0e8ff", style: "frost" },
-    params: { cooldown: 100, castDelay: 0.5, postDelay: 0.75, radius: 25, shieldAp: 3, armor: 100, maxLayers: 3, shieldTime: 10, chilledAmp: 1, stun: 15, dmg: { freeze: { ap: 5, element: "cold", attackEffect: 0, proc: 0.35 } } },
+    params: { cooldown: 50 /* 使用者調整：終極充能需求減半（規格 100） */, castDelay: 0.5, postDelay: 0.75, radius: 25, shieldAp: 3, armor: 100, maxLayers: 3, shieldTime: 10, chilledAmp: 1, stun: 15, dmg: { freeze: { ap: 5, element: "cold", attackEffect: 0, proc: 0.35 } } },
   }),
   // 回溯（本作命名）← St_E_Rewind
   skill("rewind_memory", "epRewind", "skill.0049", {
@@ -150,7 +152,7 @@ const locale = {
   "skill.crimson_lance.name": "赤曜長鋒",
   "skill.crimson_lance.desc": "{p.channel} 秒後擲出貫穿的巨大長槍（{p.length} 格）：{dmg.lance}。命中首領時額外造成其最大生命 {pct.bossHpRatio} 的傷害並暴擊，長槍插在首領身上、這個記憶隨即消失；首領倒下時掉出首領的專屬獎勵（沒有就還你這把長槍，等級不變）。冷卻 {p.cooldown} 秒。",
   "skill.doomsday_meteor.name": "劫火隕星",
-  "skill.doomsday_meteor.desc": "引導 {p.channel} 秒（可移動），{p.fallDelay} 秒後巨大火球砸向目標地點（{p.range} 格內、半徑 {p.radius} 格）：{dmg.meteor} 並暈眩 {p.stun} 秒，再向四周散出 {p.subCount} 顆小火球，各 {dmg.ember}。站在落點範圍內的自己也會受到同樣的傷害（不會致死）與暈眩。冷卻 {p.cooldown} 秒。",
+  "skill.doomsday_meteor.desc": "引導 {p.channel} 秒（可移動），{p.fallDelay} 秒後巨大火球砸向目標地點（{p.range} 格內、半徑 {p.radius} 格）：{dmg.meteor} 並暈眩 {p.stun} 秒，再向四周散出 {p.subCount} 顆小火球，各 {dmg.ember}。站在落點範圍內的自己也會受到同樣的傷害（不會致死）與暈眩。",
   "skill.final_explosion.name": "終局爆燃",
   "skill.final_explosion.desc": "蓄力 {p.duration} 秒：移速 +{p.speedBase}%（每級 +{p.speedPerLevel}%）、護甲 +{p.armorBase}（每級 +{p.armorPerLevel}）。之後犧牲 {pct.selfDamageRatio} 最大生命引發爆炸（半徑 {p.radius} 格）：{dmg.blast} 並暈眩 {p.stun} 秒。若爆炸時你已倒下，爆炸傷害 +{pct.deadAmp}（犧牲無視護盾與無敵，會致死，小心使用）。蓄力結束後才開始冷卻 {p.cooldown} 秒。",
   "skill.flame_jet.name": "烈焰噴流",
@@ -158,7 +160,7 @@ const locale = {
   "skill.harvest_mark.name": "收割時刻",
   "skill.harvest_mark.desc": "裝備時：攻擊效果會在敵人身上留下可無限疊加的印記。施放：引爆所有印記，造成 {dmg.detonate}，每多 1 點強度傷害 +{pct.ampPerStrength}（3 點以上暴擊），並緩速 {pct.slow} {p.slowTime} 秒；被引爆而死的敵人讓你回復 {p.healAd} AD 生命。沒有印記時無法施放。冷卻 {p.cooldown} 秒。",
   "skill.justice_guillotine.name": "裁罪斷台",
-  "skill.justice_guillotine.desc": "衝向 {p.range} 格內的目標敵人（不可阻擋），在它的位置砸下巨劍：半徑 {p.radius} 格內 {dmg.slam} 並擊飛。依目標失去的生命最多 ×{p.dmgAmplitude}、依自己失去的生命最多 ×{p.dmgAmplitude}（兩者相乘，最多 ×{p.maxTotal}；超過 ×1.2 暴擊）。冷卻 {p.cooldown} 秒。",
+  "skill.justice_guillotine.desc": "衝向 {p.range} 格內的目標敵人（不可阻擋），在它的位置砸下巨劍：半徑 {p.radius} 格內 {dmg.slam} 並擊飛。依目標失去的生命最多 ×{p.dmgAmplitude}、依自己失去的生命最多 ×{p.dmgAmplitude}（兩者相乘，最多 ×{p.maxTotal}；超過 ×1.2 暴擊）。",
   "skill.lizardly_blessing.name": "鱗雷祝",
   "skill.lizardly_blessing.desc": "{p.duration} 秒內：移速 +{p.speed}%、攻速 +{p.hasteBase}%（每級 +{p.hastePerLevel}%），但受到敵人的傷害 +{pct.takenBase}（每級 +{pct.takenPerLevel}）。期間第一次傷害每個敵人時放出電擊，造成 {dmg.shock}；每擊敗一個敵人得到 {p.goldBase} 金幣（每級 +{p.goldPerLevel}）。冷卻 {p.cooldown} 秒。",
   "skill.mass_cleanse.name": "群靈滌淨",
@@ -166,7 +168,7 @@ const locale = {
   "skill.mystic_dagger.name": "秘儀飛匕",
   "skill.mystic_dagger.desc": "擲出秘儀飛匕（{p.length} 格）：對第一個命中的敵人造成 {dmg.dagger} 並觸發攻擊效果；命中時所有記憶的冷卻減少 {p.cutBase} 秒（每級 +{p.cutPerLevel}）。冷卻 {p.cooldown} 秒。",
   "skill.permafrost.name": "萬年封凍",
-  "skill.permafrost.desc": "得到 {p.shieldAp} AP 護盾與 +{p.armor} 護甲 {p.shieldTime} 秒（效果中再施放：刷新時間、護甲最多疊 {p.maxLayers} 層、護盾補回首次的量），{p.castDelay} 秒後以自己為中心釋放極寒（半徑 {p.radius} 格）：{dmg.freeze}，已寒冷的敵人傷害 +{pct.chilledAmp}，並冰凍暈眩 {p.stun} 秒（期間持續寒冷）。冷卻 {p.cooldown} 秒。",
+  "skill.permafrost.desc": "得到 {p.shieldAp} AP 護盾與 +{p.armor} 護甲 {p.shieldTime} 秒（效果中再施放：刷新時間、護甲最多疊 {p.maxLayers} 層、護盾補回首次的量），{p.castDelay} 秒後以自己為中心釋放極寒（半徑 {p.radius} 格）：{dmg.freeze}，已寒冷的敵人傷害 +{pct.chilledAmp}，並冰凍暈眩 {p.stun} 秒（期間持續寒冷）。",
   "skill.rewind_memory.name": "回溯刻度",
   "skill.rewind_memory.desc": "上一個使用的記憶（Q/W/E/R）冷卻減少 {p.cutBase} 秒（每級 +{p.cutPerLevel}）；{p.duration} 秒內施放的下一個記憶被強化：第一次打到每個敵人時，{p.echoDelay} 秒後再造成 {dmg.echo}。還沒用過其他記憶時無法施放。冷卻 {p.cooldown} 秒。",
   "skill.searing_charge.name": "灼步突進",
@@ -224,16 +226,16 @@ const fx = {
   "skill.flame_jet": { cast: [], zone: [e("fire/flamethrower", { at: "hero", turn: true, follow: true, fit: "reach", life: 0.45, light: 0.35 })], strike: [] }, // 焰流：噴火
   "skill.harvest_mark": { cast: [], mark: [e("status/cursed", { life: 1.2 })], strike: [e("shadow/necro-skulls", { life: 0.5, speed: 1.5, light: 0.3 }), e("explosions/implosion", { speed: 1.5, light: 0.35 })] }, // 刈印：印記＋引爆
   "skill.justice_guillotine": { dash: [], strike: [e("melee/heavy-cleave", { turn: true, speed: 1.2 }), e("impacts/ground-slam", { fit: "reach", speed: 1.4, light: 0.4 })] }, // 斷罪巨劍：巨劍砸地
-  "skill.lizardly_blessing": { buff: [e("lightning/ball-lightning", { at: "hero", follow: true, life: 1, light: 0.25 }), e("lightning/electrified", { at: "hero", follow: true, hold: 1.2, light: 0.2 })], strike: [e("lightning/lightning-strike", { speed: 1.6, light: 0.3 })] }, // 鱗雷祝：帶電祝福＋電擊
-  "skill.mass_cleanse": { strike: [e("nature/healing-bloom", { speed: 1.4, light: 0.4 }), e("holy/smite", { speed: 1.4, light: 0.5 })], buff: [e("holy/feather-burst", { at: "hero", speed: 1.4 })] }, // 淨域：聖光淨化
+  "skill.lizardly_blessing": { buff: [e("lightning/ball-lightning", { at: "hero", follow: true, life: 1, light: 0.25 }), e("lightning/electrified", { at: "hero", follow: true, hold: 1.2, light: 0.2 })], strike: [e("lightning/lightning-strike", { skip: 0.7, speed: 1.6, light: 0.3 })] }, // 鱗雷祝：帶電祝福＋電擊（skip 0.7：略過前導，第一道雷 0.76 s 在傷害後約 0.04 秒落下；2026-11-30 時機修正）
+  "skill.mass_cleanse": { fall: [e("holy/smite", { speed: 1.4, light: 0.5 })], strike: [e("nature/healing-bloom", { speed: 1.4, light: 0.4 })], buff: [e("holy/feather-burst", { at: "hero", speed: 1.4 })] }, // 淨域：聖光落下（fall，按鍵時開始，impactDelay 後落地）→ 落地時傷害＋淨化之花
   "skill.mystic_dagger": { cast: [], proj: [e("projectiles/energy-disc", { turn: true, opts: { size: 5 } })], hit: [e("impacts/hit-flash")], proc: [e("arcane/mana-burst", { at: "hero", speed: 2, light: 0.3 })] }, // 祕匕：飛旋匕首＋冷卻回流
   "skill.permafrost": { cast: [e("arcane/spell-charge", { at: "hero", follow: true, life: 0.7, light: 0.3 })], strike: [e("ice/icicle-fall", { at: "hero", light: 0.4 }), e("ice/frost-nova", { at: "hero", opts: { reach: 220 }, light: 0.5 }), e("ice/freeze", { speed: 1.2 })] }, // 永霜境：暴風雪聚集＋冰爆
-  "skill.rewind_memory": { buff: [e("arcane/time-stop", { at: "hero", speed: 1.3, light: 0.3 })], strike: [e("arcane/arcane-missiles", { speed: 1.5 })] }, // 回溯：時間回捲＋強化追擊
+  "skill.rewind_memory": { buff: [e("arcane/time-stop", { at: "hero", speed: 1.3, light: 0.3 })], strike: [e("arcane/mana-burst", { speed: 2.2, life: 0.8, light: 0.35 })] }, // 回溯：時間回捲＋強化追擊（目標身上的迴響爆發；原本 arcane-missiles 永遠往右飛，稽核 C0）
   "skill.searing_charge": { cast: [], dash: [], strike: [e("melee/sword-slash", { turn: true, speed: 1.4 }), e("fire/fire-ring", { life: 0.4, speed: 2 })], "strike.secondary": [e("status/burning", { life: 0.5, speed: 1.5 })] }, // 焰刃突：火焰劍突進斬
   "skill.shadow_volley": { cast: [], proj: [e("shadow/void-orb", { life: 0.45 })], hit: [e("shadow/shadow-tendrils", { speed: 2.2 })] }, // 影連矢：暗影連射
   "skill.slice_throat": { cast: [e("shadow/curse", { at: "hero", speed: 1.6 })], strike: [e("melee/scythe-reap", { at: "hero", turn: true, speed: 1.2 }), e("impacts/crit-hit", { at: "tip" })], "strike.secondary": [] }, // 暗弧刃：暗影弧刃
   "skill.stygian_rush": { charge: [e("shadow/eclipse", { at: "hero", follow: true, hold: "charge", light: 0.2 })], release: [], dash: [], strike: [e("explosions/implosion", { speed: 1.5, light: 0.3 }), e("shadow/dark-explosion", { speed: 1.6, light: 0.3 })] }, // 冥衝：蓄暗＋衝撞
-  "skill.umbral_edge": { buff: [e("shadow/life-steal", { at: "hero", follow: true, life: 0.8, light: 0.2 })], strike: [e("melee/dagger-flurry", { speed: 1.6 })] }, // 幽鋒：暗影附刃＋追擊
+  "skill.umbral_edge": { buff: [e("shadow/hex-sigil", { at: "hero", follow: true, layer: "back", life: 0.8, speed: 1.4, light: 0.2 })] /* 暗影附刃（原本 life-steal 血球從右邊 6.5 格外飛來，稽核 C0） */, strike: [e("melee/dagger-flurry", { speed: 1.6 })] }, // 幽鋒：暗影附刃＋追擊
   "skill.vile_strike": { blink: [e("arcane/blink-out", { speed: 1.5 })], strike: [e("melee/spin-slash", { fit: "radius", speed: 1.4 }), e("shadow/dark-explosion", { speed: 1.8 })] }, // 隱斬：煙幕消失＋迴旋斬
   "skill.winter_dive": { cast: [], dash: [], blink: [], strike: [e("ice/ice-spikes", { opts: { reach: 120 }, light: 0.3 }), e("impacts/heavy-landing", { speed: 1.5 })] }, // 凜墜：躍空＋冰刺落地
 };

@@ -366,6 +366,7 @@ export const worldCracker = {
       hero.action = { kind: "charge", beam: true, slot, t: 0, allowMove: true, max: ticks(p.maxTime), botRelease: ticks(p.botTime), open: ticks(p.uncancellable), angle: hero.dir, nextCheck: 0, lastHit: {} };
       skill.state.recastUntil = w.tick + ticks(p.maxTime);
       emitFx(w, skill, "buff", { x: hero.x, y: hero.y, dir: hero.dir, seconds: p.botTime });
+      castComplete(w, hero, skill); // 讀條 0.6 秒結束＝施放完成（建立光束實例），在光束傷害之前（規格 OnCastComplete；B3）
     });
   },
   step(world, hero, skill) {
@@ -397,6 +398,5 @@ function endBeam(world, hero, skill) {
   skill.state.recastUntil = 0;
   emitFx(world, skill, "end", { x: hero.x, y: hero.y });
   startCooldown(world, skill, skill.params.cooldown);
-  castComplete(world, hero, skill);
 }
 

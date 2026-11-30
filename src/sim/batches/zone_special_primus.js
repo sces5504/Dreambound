@@ -1,12 +1,12 @@
 // 三誓斷界者（樞光庭首領，規格 Mon_Primus_BossPrimusAeron）的 AI 入口：建立、三相（Force 巨刃 → Adapt 術式 → Rage 雙刃）的招式鏈、每 tick 的更新。
 //   轉階與適應在 zone_special_primus_phase.js（OATH_PHASE_TRANSITIONS／OATH_ADAPTATION）；死亡與結局在 zone_special_primus_ending.js（OATH_ENDING_FLOW）；
-//   拋離的巨刃／雙刃在 zone_special_primus_blades.js；18 招在 zone_special_primus_moves.js；場地片塊在 zone_special_primus_arena.js。
+//   拋離的巨刃／雙刃在 zone_special_primus_blades.js；18 招在 zone_special_primus_moves.js。
+//   規格的場地片塊破碎（Primus_Pizza：墜刃與轉階打碎外圈、站在上面被救回）依使用者指示（2026-11-30「不要有那個破壞地形的機制」）整個拿掉。
 // 決策每 0.25 秒（首領）：每次決策的擲骰不乘 dt（規格），條件順序與短路照 BOSS_PRIMUS.md。招式 AI 裡的血量門檻不是轉階條件（轉階只靠致死攔截）。
 
 import { dist, angleTo } from "../geometry.js";
 import { ready, inRange, walkToward, enemySpeed } from "../enemies/common.js";
 import { roll, chargeReady, shieldOf, stepMovers } from "./zone_special_kit.js";
-import { createArena, tickArena } from "./zone_special_primus_arena.js";
 import { onFatal, installAdaptation, trackCombat, tickGuard, startPhaseChange, setForm } from "./zone_special_primus_phase.js";
 import { onTrioathDeath } from "./zone_special_primus_ending.js";
 import * as M from "./zone_special_primus_moves.js";
@@ -24,7 +24,6 @@ function init(world, e) {
   e.ai.used = {}; // 每招施放次數（測試與除錯看 AI 鏈是否走得到）
   e.onFatal = (w, self) => onFatal(w, self);
   e.onDeath = (w, self) => onTrioathDeath(w, self);
-  createArena(world, e);
   installAdaptation(world, e);
   e.dir = angleTo(e.x, e.y, world.hero.x, world.hero.y);
   M.spawnAttack(world, e); // 登場震擊
@@ -42,7 +41,6 @@ export const primusTrioath = {
   preUpdate(world, e) {
     init(world, e);
     stepMovers(world, e, 1 / 60);
-    tickArena(world, e);
     trackCombat(world, e);
     tickGuard(world, e);
     M.tickGoldRain(world, e);

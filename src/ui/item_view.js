@@ -4,7 +4,7 @@
 import { t } from "../content/locale.js";
 import { iconUrl } from "../render/icons.js";
 import { esc } from "./dom.js";
-import { describe } from "./describe.js";
+import { describe, skillCooldownAt, isUltimateDef } from "./describe.js";
 import { deriveTags } from "../content/content_tags.js";
 
 // 說明卡的數值依「目前英雄」計算：房間中由 ui.js 每幀設定，其他畫面用角色基礎屬性。
@@ -28,7 +28,10 @@ export function itemCard(content, entry, extra = "") {
   const sub = kind === "essence"
     ? `${t("item.essence")}・${t("rarity." + rarity)}・${t("ui.quality")} ${entry.quality ?? "—"}`
     : `${t("item.skill")}・${rarity === "hero" ? t("ui.heroSkill") : t("rarity." + rarity)}${entry.level ? `・${t("ui.level")} ${entry.level}` : ""}`;
-  const cd = def.params?.cooldown ? `<span class="cd">${t("ui.cooldown")} ${def.params.cooldown}s</span>` : "";
+  // 冷卻依等級縮短（規格每級 +6 技能急速）；2 級以上附上 1 級的冷卻
+  const cdNow = def.params?.cooldown ? skillCooldownAt(def.params.cooldown, entry.level ?? 1) : 0;
+  const cd = isUltimateDef(def) && def.params?.cooldown ? `<span class="cd">${t("ui.ultCharge")} ${def.params.cooldown}</span>` // 終極技：戰鬥充能，不隨等級變
+    : def.params?.cooldown ? `<span class="cd">${t("ui.cooldown")} ${cdNow}s${cdNow !== def.params.cooldown ? `<small>（${esc(t("ui.cooldownBase").replace("{v}", def.params.cooldown))}）</small>` : ""}</span>` : "";
   return `<div class="item-card r-${rarity}">
     <div class="ic-head">${iconImg(def, "big")}<div><div class="ic-name">${esc(t(def.nameKey))}</div><div class="ic-sub">${esc(sub)}</div></div></div>
     <div class="ic-desc">${describe(content, def, { stats: statSource ?? undefined, level: entry.level ?? 1, quality: entry.quality ?? 30 })}</div>

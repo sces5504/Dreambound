@@ -307,7 +307,7 @@ function* smiteLine(world, e, base, dir, line) {
 /** 殘留：0.05 秒後 27 跳／0.3 秒，0.25 AP 光；所有殘留共用 0.58 秒命中冷卻（規格 CooldownSharedByInstanceType）。 */
 function smiteResidue(world, e, x, y) {
   const m = e.moves.monsterSmite;
-  emit(world, "ink.zone", { x, y, r: m.radius, seconds: m.tickDelay + m.ticks * m.tickInterval });
+  emit(world, "ink.zone", { x, y, r: m.radius, seconds: m.tickDelay + m.ticks * m.tickInterval, style: "light", sourceId: e.id }); // style：畫面配色（光；稽核 B5）
   runSeq(world, e, (function* () {
     yield m.tickDelay;
     for (let k = 0; k < m.ticks; k++) {

@@ -160,7 +160,7 @@ function paintRingPrism(p) {
 
 /**
  * 首領房地面：同心石板與 8 塊片塊的接縫。paintFloor(ctx, room, toPx)：地面預繪時畫一次。
- * 原版首領房（ground_grid.js 會呼叫）：中心與片塊角度讀佈局 room.layout.arena（規格 Primus_Pizza；模擬的 sliceAt 用同一組值），正圓。
+ * 原版首領房（ground_grid.js 會呼叫）：中心與片塊角度讀佈局 room.layout.arena（規格 Primus_Pizza；片塊破碎已拿掉，接縫只是裝飾），正圓。
  * 舊的手做開口環（ground.js 不呼叫，提案中的掛點）：房間中心、片塊角度 0。
  */
 export function paintPivotFloor(ctx, room, toPx, px = 16) {
@@ -304,6 +304,15 @@ function dreamRiftFx(world, rc) {
   rc.addLight?.(r.x, r.y, 4.5, [0.95, 0.92, 1], 0.9, 0.06); // 光源（畫面回饋，非特效）
 }
 
+/** 神器給予者（樞光庭起點房，src/run/room_props.js）：祭壇上方浮著一枚琥珀晶片（pickups/crystal-shard），拿走後消失。 */
+function artifactFx(world, rc) {
+  for (const p of world.loot?.props ?? []) {
+    if (p.kind !== "artifactGiver" || p.used) continue;
+    const i = p.index, alive = () => world.loot?.props?.some((q) => q.index === i && !q.used);
+    once(rc, world, `artifact${i}`, () => rc.fx.spawn(FX.orb.hp, p.x * PX, p.y * PX - 26, { palette: AMBER_PAL }, { until: () => !alive() }));
+  }
+}
+
 function drawTop(sctx, ectx, c, world, rc) {
   if (!rc?.fx) return;
   if (!preloaded) preloaded = rc.fx.preload?.(NAMES) ?? true;
@@ -311,6 +320,7 @@ function drawTop(sctx, ectx, c, world, rc) {
   orbFx(world, rc);
   endingFx(world, rc);
   dreamRiftFx(world, rc);
+  artifactFx(world, rc);
 }
 
 /** 白幕（畫面轉場，同閃光；4.5 秒起淡入、12 秒淡出）、結局演出尾段轉白、光柱的互動提示（文字）。 */

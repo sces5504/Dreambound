@@ -28,7 +28,7 @@ export const riposte = {
       onBlock: (w, h, hit) => onBlock(w, h, skill, hit),
     };
     emit(world, "cast", { heroId: hero.id, skill: "riposte", x: hero.x, y: hero.y, dir });
-    emitFx(world, skill, "cast", { x: hero.x, y: hero.y, dir });
+    emitFx(world, skill, "cast", { x: hero.x, y: hero.y, dir, halfArc: hero.guard.halfArc }); // halfArc：畫面照真正的格擋角度畫扇形（custom/guard-arc）
     castComplete(world, hero, skill);
   },
 
@@ -43,7 +43,7 @@ export const riposte = {
 
 function onBlock(world, hero, skill, hit) {
   const g = hero.guard;
-  emit(world, "block", { heroId: hero.id, x: hero.x, y: hero.y, dir: g.dir, first: !g.succeeded });
+  emit(world, "block", { heroId: hero.id, entityId: hero.id, x: hero.x, y: hero.y, dir: g.dir, first: !g.succeeded }); // entityId：格擋閃光跟著英雄（fx_recipes block）
   if (g.succeeded) return; // 同一次格擋只反擊一次，但仍持續擋傷
   if (hit.tags?.dot) return; // 規格：元素狀態傷害（持續傷害）只擋不反擊
   g.succeeded = true;

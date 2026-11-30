@@ -170,8 +170,10 @@ const behaviors = Object.fromEntries(definitions.map((d) => [d.behavior, { kinds
 
 // 特效配方（docs/CONTENT_RULES.md「特效配方」）：依名稱與說明挑 pixelfx；空陣列＝這個階段只用通用光點。
 const fx = {
-  "skill.beam_of_light": { cast: [], release: [e("arcane/arcane-beam", { at: "hero", turn: true, fit: "length", life: 1.7, light: 0.3 })], strike: [e("impacts/bullet-impact", { speed: 1.6, light: 0.25 })], end: [] }, // 曙線：光束＋命中光點
-  "skill.corrosive_trail": { cast: [], buff: [e("nature/poison-cloud", { at: "hero", speed: 1.4, life: 1 })], zone: [e("nature/toxic-puddle", { fit: "radius", once: 4, layer: "back", light: 0.15 })] }, // 蝕霧行：腳下毒氣
+  // 曙線：每次判定延長同一道光束（sustain：從英雄射到目標、長度＝距離、跟著目標轉），停止引導 0.25 秒後消失＋命中光點。
+  //   原本 arcane/arcane-beam 是側視「手上」的特效（長度固定 168 px、從腳底偏 24 px，稽核 C0／C3）。
+  "skill.beam_of_light": { cast: [], release: [], strike: [e("custom/energy-beam", { at: "hero", dy: -8, turn: true, fit: "length", fitTo: "length", sustain: true, life: 0.25, light: 0.35, opts: { width: 7 } }), e("impacts/bullet-impact", { speed: 1.6, light: 0.25 })], end: [] },
+  "skill.corrosive_trail": { cast: [], buff: [e("nature/poison-cloud", { at: "hero", speed: 1.4, life: 1 })], zone: [e("nature/toxic-puddle", { fit: "radius", once: 4, perSpot: true, layer: "back", light: 0.15 })] }, // 蝕霧行：腳下毒氣
   "skill.ice_block": { cast: [e("ice/freeze", { at: "hero", follow: true, hold: 3, light: 0.25 })], strike: [e("ice/snowflake-burst", { at: "hero", speed: 1.6 }), e("ice/frost-nova", { fit: "radius", speed: 1.6, light: 0.35 })] }, // 冰殼：冰殼＋碎裂寒爆
   "skill.mass_protection": { cast: [], buff: [e("holy/divine-shield", { at: "hero", follow: true, life: 1.5 }), e("holy/feather-burst", { at: "hero", speed: 1.6, life: 0.8, light: 0.12 })] }, // 連環壁：石化般的護壁＋羽光
   "skill.pew": { charge: [e("arcane/spell-charge", { at: "hero", follow: true, hold: "charge", light: 0.3 })], release: [], proj: [e("fire/fireball", { turn: true })], hit: [] }, // 熾弦：手上蓄火＋火彈
@@ -183,16 +185,18 @@ const fx = {
   "skill.annoying_banner": { cast: [], zone: [e("status/confused", { once: 10, light: 0.1 })], strike: [e("scifi/emp-blast", { fit: "radius", speed: 1.6, light: 0.2 })], end: [] }, // 擾旗：煩人的旗幟（暈頭符號）＋噪音脈衝
   "skill.black_arbalest": { cast: [], dash: [], proj: [e("projectiles/arrow", { turn: true })], hit: [e("impacts/ricochet", { speed: 1.4 })] }, // 黯弩：弩箭
   "skill.bone_crusher": { dash: [e("nature/earth-spike", { at: "hero", turn: true, speed: 1.6 })], "strike.rect": [e("melee/uppercut", { at: "tip", turn: true, speed: 1.6 })], strike: [e("nature/quake", { fit: "radius", speed: 1.5, light: 0.3 })] }, // 裂骨衝：衝撞＋震波
-  "skill.chomp": { dash: [], strike: [e("shadow/life-steal", { speed: 1.6 }), e("impacts/crit-hit", { speed: 1.5 })] }, // 獠噬：咬下吸血
+  "skill.chomp": { dash: [], strike: [e("shadow/grasping-hands", { speed: 2.2, life: 0.6, light: 0.2 }), e("impacts/crit-hit", { speed: 1.5 }), e("nature/healing-bloom", { at: "hero", speed: 2.4, life: 0.6, light: 0.2 })] }, // 獠噬：咬住＋咬痕＋英雄回血（原本 life-steal 血球永遠從右邊 6.5 格外飛來，稽核 C0）
   "skill.blade_storm": { cast: [], zone: [], strike: [e("melee/spin-slash", { fit: "radius", speed: 1.8, light: 0.2 })] }, // 刃嵐：旋轉刀刃
   "skill.dark_grenade": { cast: [], release: [e("explosions/grenade", { speed: 1.5, light: 0.35 })], proj: [e("shadow/void-orb", { turn: true })], hit: [] }, // 黯雷：暗影手雷與碎片（暗色球）＋爆炸
   "skill.flaming_whip": { cast: [], strike: [e("nature/vine-whip", { at: "hero", turn: true, fit: "reach" }), e("status/burning", { speed: 1.6 })], proc: [] }, // 焰鞭：火焰長鞭
   "skill.frostbite": { buff: [], stack: [e("ice/snowflake-burst", { speed: 2.2, light: 0.3, opts: { count: 7 } }), e("impacts/hit-spark", { aim: true, speed: 1.4, light: 0.35, color: "#bfeaff", opts: { height: 14 } })], end: [] }, // 霜噬印記：按下時沒有特效（只是強化接下來的普攻；2026-11-30 使用者），強化普攻打中才爆霜花
-  "skill.glacial_hammer": { cast: [], strike: [e("melee/hammer-smash", { at: "tip", turn: true }), e("ice/snowflake-burst", { at: "tip", speed: 2, light: 0.3 })] }, // 凜槌：冰槌砸地
+  "skill.glacial_hammer": { cast: [], strike: [e("melee/hammer-smash", { at: "mid", face: true }), e("ice/snowflake-burst", { at: "tip", speed: 2, light: 0.3 })] }, // 凜槌：冰槌砸地
   "skill.great_frost_sword": { cast: [], strike: [e("melee/heavy-cleave", { at: "hero", turn: true, fit: "reach" }), e("ice/icicle-fall", { at: "tip", speed: 2 })] }, // 霜闊劍：巨劍橫掃
   "skill.ignite": { cast: [], "strike.small": [e("explosions/small-explosion", { speed: 2, light: 0.3 })], strike: [e("explosions/small-explosion", { fit: "radius", speed: 1.5, light: 0.45 })] }, // 點燼：點火／燃燒爆炸
   "skill.immolation": { buff: [e("status/burning", { at: "hero", follow: true, hold: 3.5, light: 0.3 }), e("fire/fire-ring", { at: "hero", speed: 1.5, light: 0.3 })], strike: [], end: [] }, // 焚身：全身著火＋火環
-  "skill.inspire": { buff: [e("status/rage", { at: "hero", follow: true, speed: 1.3 }), e("lightning/thunderclap", { at: "hero", speed: 1.6, light: 0.25 })] }, // 勵嘯：怒吼
+  // 勵嘯：整段增益（seconds＝p.duration）在英雄身後亮一圈金色光芒、跟著英雄（2026-11-30 使用者指示：按鍵不再雷鳴爆發，只要身上的增益特效）。
+  //   不用 status/rage：pixelfx 的 status/* 會畫出自己的假人（stock actor）的臉與身體像素，疊在英雄上。
+  "skill.inspire": { buff: [e("holy/sunburst", { at: "hero", follow: true, dy: -12, hold: "seconds", layer: "back", light: 0.2, opts: { rays: 6 } })] },
 };
 
 export default { definitions, locale, behaviors, fx, essenceFx: {} };

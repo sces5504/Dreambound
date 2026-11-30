@@ -4,6 +4,7 @@
 // 實際改動狀態的是 session.dev(op)（src/run/dev_tools.js）；這裡只有介面。呼叫者：src/main.js。
 // 控制台只給開發測試用，玩家可見文字直接寫在這裡（不進 locale）。
 
+import { SPAWN_KINDS } from "../run/dev_tools.js";
 import { t } from "../content/locale.js";
 import { ACTIVE_SLOTS } from "../run/run.js";
 import { el, esc } from "./dom.js";
@@ -49,6 +50,13 @@ export function createDevConsole({ content, getSession, refresh }) {
   const COMMANDS = {
     help: { usage: "help", desc: "顯示所有指令", fn: () => { for (const [k, c] of Object.entries(COMMANDS)) print(`${c.usage.padEnd(28)} ${c.desc}`); } },
     butcher: { usage: "butcher", desc: "殺死場上所有敵人", fn: () => report(run({ type: "butcher" }), (r) => `殺死 ${r.count} 個敵人`) },
+    spawn: {
+      usage: "spawn <種類>", desc: "在面前放一個互動要素測試（不帶參數＝列出全部：chaos 混沌漩渦、well 井、bossSoul 首領之魂、goldStone 金礦石…）",
+      fn: (a) => {
+        if (!a[0]) return print(Object.entries(SPAWN_KINDS).map(([k, v]) => `${k}＝${v}`).join("　"));
+        report(run({ type: "spawn", kind: a[0] }), (r) => `放了 ${r.name}`);
+      },
+    },
     clear: { usage: "clear", desc: "直接通關目前房間（剩下的區段一起清掉；祭壇、出口照常出現）", fn: () => report(run({ type: "clear" }), () => "房間通關") },
     nocd: { usage: "nocd [on|off]", desc: "記憶沒有冷卻（充能隨時補滿）", fn: (a) => report(run({ type: "nocd", on: a[0] === undefined ? undefined : a[0] !== "off" }), (r) => `nocd ${r.on ? "開" : "關"}`) },
     god: { usage: "god [on|off]", desc: "無敵：不會死，生命最少鎖 1", fn: (a) => report(run({ type: "god", on: a[0] === undefined ? undefined : a[0] !== "off" }), (r) => `god ${r.on ? "開" : "關"}`) },
@@ -146,9 +154,11 @@ export function createDevConsole({ content, getSession, refresh }) {
       } else if (tab === "res") {
         const r = getSession()?.run;
         body.innerHTML = `<div class="dm-res">${["gold", "dust"].map((k) => `<div class="dm-resrow"><span>${k === "gold" ? "金幣" : "夢塵"} <b>${r?.[k] ?? 0}</b></span><input type="number" value="1000" data-k="${k}"/><button data-k="${k}" data-s="1">＋</button><button data-k="${k}" data-s="-1">－</button></div>`).join("")}
-          <div class="dm-resrow"><button data-op="god">god ${getSession()?.devGod ? "（開）" : "（關）"}</button><button data-op="nocd">nocd ${getSession()?.devNoCd ? "（開）" : "（關）"}</button><button data-op="butcher">butcher</button><button data-op="clear">clear</button><button data-op="heal">heal</button><button data-op="freeTravel">自由傳送 ${r?.devFreeTravel ? "（開）" : "（關）"}</button></div></div>`;
+          <div class="dm-resrow"><button data-op="god">god ${getSession()?.devGod ? "（開）" : "（關）"}</button><button data-op="nocd">nocd ${getSession()?.devNoCd ? "（開）" : "（關）"}</button><button data-op="butcher">butcher</button><button data-op="clear">clear</button><button data-op="heal">heal</button><button data-op="freeTravel">自由傳送 ${r?.devFreeTravel ? "（開）" : "（關）"}</button></div>
+          <div class="dm-resrow"><span>放置</span><select data-spawn>${Object.entries(SPAWN_KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><button data-spawnbtn>放在面前</button></div></div>`;
         body.querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => { const n = Number(body.querySelector(`input[data-k="${b.dataset.k}"]`).value) || 0; report(run({ type: b.dataset.k, amount: n * Number(b.dataset.s) }), () => "OK"); draw(); }));
         body.querySelectorAll("button[data-op]").forEach((b) => (b.onclick = () => { report(run({ type: b.dataset.op }), () => b.dataset.op + " OK"); draw(); }));
+        body.querySelector("[data-spawnbtn]").onclick = () => { const kind = body.querySelector("[data-spawn]").value; report(run({ type: "spawn", kind }), (r) => `放了 ${r.name}`); };
       } else {
         const r = getSession()?.run;
         if (!r) { body.innerHTML = `<p class="dm-empty">先開始一局</p>`; return; }

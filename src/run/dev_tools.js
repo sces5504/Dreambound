@@ -2,6 +2,7 @@
 // 這些操作會改變一局的狀態，不屬於正常遊戲流程（回放與平衡測試不使用）。
 //   butcher          殺死場上所有敵人
 //   clear            直接通關目前房間（所有區段、祭壇、出口照常出現）
+//   spawn(kind)      在英雄前方放一個互動要素測試（SPAWN_KINDS：混沌漩渦、各種祭壇、井、礦石…）
 //   nocd(on)         記憶沒有冷卻（world.devNoCd，hero.js 每 tick 清冷卻、補滿充能）
 //   god(on)          無敵：生命最少鎖 1（world.devGod，combat.js 檢查）
 //   tp(node)         直接前往地圖上任一節點（不必相鄰）；freeTravel(on) 讓地圖可以點任何節點
@@ -11,9 +12,24 @@
 //   zone(id?)        跳到下一個區域（給 id＝指定區域，例 zone.pivotlight）；boss()：前往首領房
 //   fight(bossId)    直接打任何首領（含特殊首領）：用它的房間（params.specialBoss 或所屬區域的首領房）
 
+import { finishAntechamber } from "./boss_antechamber.js";
 import { killEntity } from "../sim/combat.js";
 import { forceClearRoom } from "../sim/encounter.js";
 import { ACTIVE_SLOTS, dropItem, advanceZone } from "./run.js";
+import { addChaosChoices, addCorruptedChoices, placeMoreProps } from "./room_props.js";
+import { STONE_KINDS } from "../content/room_stones.js";
+import { addEntity } from "../sim/world.js";
+import { createRng, hashSeed } from "../sim/rng.js";
+
+/** spawn 指令可以放的東西 → 怎麼放。mod：用房間修飾器的擺放函式（placeMoreProps）產生，欄位跟正常遊戲一樣。 */
+export const SPAWN_KINDS = {
+  chaos: "混沌漩渦（3 選 1）", chaosHigh: "高品質混沌漩渦", corrupted: "腐化的混沌漩渦",
+  skill: "記憶祭壇", essence: "精華祭壇", bossSoul: "首領之魂",
+  well: "升級之井", guidance: "指引祭壇", blessed: "祝福指引", ascension: "昇華祭壇", destiny: "命運祭壇", maw: "末日之口",
+  disintegration: "崩解祭壇", pot: "貪婪之壺", stash: "秘藏", hatred: "憎恨祭壇", strayMemory: "迷憶石", fallenStar: "墜星殘片",
+  anitya: "祈願祠", smallSoul: "小魂祠", cat: "商人的貓", goldStone: "金礦石", dreamStone: "夢塵石",
+};
+const MOD_OF = { blessed: "blessed_guidance", pot: "pot_of_greed", disintegration: "spawn_disintegration", stash: "hidden_stash", destiny: "spawn_destiny", maw: "maw_of_doom", ascension: "spawn_ascension", hatred: "spawn_hatred", strayMemory: "stray_memory", fallenStar: "fallen_star" };
 
 export function devOp(s, op, { commit, syncLoot, buildWorld }) {
   const run = s.run, w = s.world, content = s.content;
@@ -28,6 +44,35 @@ export function devOp(s, op, { commit, syncLoot, buildWorld }) {
     case "clear": {
       if (!w) return { ok: false, reason: "不在房間裡" };
       return forceClearRoom(w);
+    }
+    case "spawn": {
+      if (!w) return { ok: false, reason: "不在房間裡" };
+      const kind = op.kind;
+      if (!SPAWN_KINDS[kind]) return { ok: false, reason: `沒有「${kind}」；可以放：${Object.keys(SPAWN_KINDS).join("、")}` };
+      const h = w.hero, q = (v) => Math.round(v * 16) / 16;
+      const at = { x: q(h.x + Math.cos(h.dir) * 3), y: q(h.y + Math.sin(h.dir) * 3) };
+      const node = run.currentNode;
+      run.roomProps = run.roomProps ?? {};
+      const props = (run.roomProps[node] = run.roomProps[node] ?? []);
+      if (kind === "chaos" || kind === "chaosHigh") addChaosChoices(content, run, node, at, { high: kind === "chaosHigh" });
+      else if (kind === "corrupted") addCorruptedChoices(content, run, node, at);
+      else if (kind === "skill" || kind === "essence" || kind === "bossSoul") {
+        run.shrines[node] = { type: kind, x: at.x, y: at.y, used: false, ...(kind === "bossSoul" ? { bossDrop: content.get(run.zoneId).params.bossDrop ?? null } : {}) };
+      } else if (kind === "goldStone" || kind === "dreamStone") {
+        const k = STONE_KINDS[kind], z = run.zoneIndex ?? 0;
+        const p = { kind, ...at, hits: k.hits, gold: k.gold ? k.gold[0] + k.gold[1] * z : 0, dust: k.dust ? k.dust[0] + k.dust[1] * z : 0, used: false };
+        props.push(p);
+        addEntity(w, { type: "prop", kind, team: "enemy", hittable: true, body: true, mass: 999, x: p.x, y: p.y, r: 0.55, hp: p.hits, maxHp: p.hits, armor: 0, oneDamage: true, statuses: {}, shields: [], propIndex: props.length - 1, gold: p.gold, dust: p.dust, unstoppable: true });
+      } else if (MOD_OF[kind]) {
+        const made = [];
+        placeMoreProps(content, run, { mods: [`roommod.${MOD_OF[kind]}`] }, createRng(hashSeed(`${run.seed}:dev:${props.length}`)), () => at, made);
+        for (const p of made) props.push({ ...p, locked: false }); // 測試：不用先清房
+      } else {
+        const g = content.has("roommod.spawn_guidance") ? content.get("roommod.spawn_guidance").params : { cost: 30, healRatio: 0.5 };
+        props.push({ kind, ...at, ...(kind === "guidance" ? { cost: g.cost, healRatio: g.healRatio } : {}), used: false });
+      }
+      syncLoot();
+      return commit("dev.spawn", { ok: true, name: SPAWN_KINDS[kind] }, { kind });
     }
     case "nocd":
       s.devNoCd = op.on ?? !s.devNoCd;
@@ -91,9 +136,11 @@ export function devOp(s, op, { commit, syncLoot, buildWorld }) {
       s.store.save(run);
       return { ok: true, zoneId: run.zoneId };
     }
-    case "boss": {
+    case "boss": { // 直接進首領房（略過首領前廳，src/run/boss_antechamber.js）
       const i = run.map.nodes.findIndex((n) => n.type === "boss");
-      return devOp(s, { type: "tp", node: i }, { commit, syncLoot, buildWorld });
+      const r = devOp(s, { type: "tp", node: i }, { commit, syncLoot, buildWorld });
+      if (r.ok && s.world?.nodeType === "antechamber") { finishAntechamber(s.run); buildWorld(); }
+      return r;
     }
     case "fight": {
       const def = content.has(op.id) ? content.get(op.id) : null;

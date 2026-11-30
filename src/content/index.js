@@ -1,6 +1,8 @@
 // 預設內容的入口：把各資料檔合在一起交給登錄器。
 // 遊戲與測試都從這裡取得 content（extraDefinitions 讓測試能「只加資料」新增內容）。
 
+import { UNAVAILABLE_CONTENT } from "./unavailable.js";
+import { REMOVED_CONTENT } from "./removed.js";
 import { HEROES } from "./heroes.js";
 import { SKILLS } from "./skills.js";
 import { FLINTTRAIL_SKILLS } from "./skills_flinttrail.js";
@@ -26,7 +28,23 @@ export const CONTENT_VERSION = 1;
 const withFx = (def) => (def.kind === "skill" && SKILL_FX[def.id] ? { ...def, fx: { ...def.fx, pfx: SKILL_FX[def.id] } }
   : def.kind === "essence" && ESSENCE_FX[def.id] ? { ...def, fx: ESSENCE_FX[def.id] } : def);
 
-export const DEFAULT_DEFINITIONS = [...HEROES, ...SKILLS, ...FLINTTRAIL_SKILLS, ...RIMEFORGE_SKILLS, ...RIVETSHADE_SKILLS, ...ENEMIES, ...INK_ENEMIES, ...ROOMS, ...ZONES, ...ESSENCES, ...STARS, ...ROOM_MODS, ...MIRAGE_SKINS, ...BATCH_DEFINITIONS].map(withFx);
+const ALL_DEFINITIONS = [...HEROES, ...SKILLS, ...FLINTTRAIL_SKILLS, ...RIMEFORGE_SKILLS, ...RIVETSHADE_SKILLS, ...ENEMIES, ...INK_ENEMIES, ...ROOMS, ...ZONES, ...ESSENCES, ...STARS, ...ROOM_MODS, ...MIRAGE_SKINS, ...BATCH_DEFINITIONS];
+
+/** 濾掉使用者刪除的內容（src/content/removed.js）：定義本身、角色候選清單裡的 id、只對它們生效的彈性星。 */
+function withoutRemoved(defs) {
+  const refs = new Set(defs.filter((d) => REMOVED_CONTENT.has(d.id)).map((d) => d.sourceRef).filter(Boolean));
+  return defs.filter((d) => !REMOVED_CONTENT.has(d.id) && !(d.kind === "star" && d.skillRef && refs.has(d.skillRef)))
+    .map((d) => (d.kind === "hero" ? { ...d, slots: Object.fromEntries(Object.entries(d.slots).map(([k, list]) => [k, list.filter((id) => !REMOVED_CONTENT.has(id))])) } : d));
+}
+
+/** 使用者設為拿不到的內容（src/content/unavailable.js）：標 excludeFromPool＋unavailable，角色候選清單拿掉。 */
+const withUnavailable = (defs) => defs.map((d) => {
+  if (UNAVAILABLE_CONTENT.has(d.id)) d = { ...d, excludeFromPool: true, unavailable: true };
+  if (d.kind === "hero" && d.slots) d = { ...d, slots: Object.fromEntries(Object.entries(d.slots).map(([k, list]) => [k, d.unavailable ? list : list.filter((id) => !UNAVAILABLE_CONTENT.has(id))])) };
+  return d;
+});
+
+export const DEFAULT_DEFINITIONS = withUnavailable(withoutRemoved(ALL_DEFINITIONS)).map(withFx);
 
 export function createContent({ extraDefinitions = [], assets = null } = {}) {
   return loadContent({

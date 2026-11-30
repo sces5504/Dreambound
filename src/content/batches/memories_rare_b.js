@@ -42,13 +42,16 @@ const definitions = [
       dmg: { zap: { ap: 0.85, element: "light", attackEffect: 0 /* 芒童自己的攻擊：觸發芒童的攻擊效果，不觸發英雄的 */, proc: 1 } } }),
   // ================================================================ 傳說（legendary）
   memory("blizzard", "skill.0057", "legendary", "blizzard", { shape: "frost", hue: "#a8e0ff" }, { color: "#c0ecff", style: "frost" }, // 本作命名：霜暴（St_L_Blizzard）
-    { cooldown: 14.5, range: 12, radius: 4, wavesBase: 3.1, wavesPerLevel: 0.5, waveInterval: 0.7, hitDelay: 0.27, maxConcurrent: 10, shield: { ap: 0.6, m: 0.75 }, shieldTime: 3.5, dmg: { wave: { ap: 1.8, element: "cold", attackEffect: 0, proc: 1 } } }),
+    { cooldown: 14.5, range: 12, radius: 4, wavesBase: 3.1, wavesPerLevel: 0.5, waveInterval: 0.7, hitDelay: 0.27, maxConcurrent: 10, shield: { ap: 0.6, m: 0.75 }, shieldTime: 3.5,
+      // 規格 Ai_L_Blizzard_Instance：range＝DewCollider shape 0（圓）radius 4.0（portable/selected_content_parameters_10.json instance.0007、assets/by_type/DewCollider.json pathID 313123525461289326）、damageDelay 0.27
+      icicles: 6, // 假設（畫面）：每波落下的冰錐數（圓心 1＋半徑 0.6 處 5 根）
+      dmg: { wave: { ap: 1.8, element: "cold", attackEffect: 0, proc: 1 } } }),
   memory("butchers_strike", "skill.0058", "legendary", "butchersStrike", { shape: "blade", hue: "#e05a4a" }, { color: "#ff7a60", style: "steel" }, // 本作命名：屠刃（St_L_ButchersStrike）
     { cooldown: 8, channel: 0.05, post: 0.125, hitDelay: 0.05, length: 6, width: 1.5, slow: 30, slowTime: 2, killWindow: 3, meatLife: 30, pickRadius: 2 /* 規格：X/Z 距離嚴格 < 2 */, pickDelay: 0.65, ampPerMeat: 0.01, heal: { ap: 0.25, m: 0.75 }, dmg: { cleave: { ad: 2, attackEffect: 0, proc: 1 } } }),
   memory("coin_explosion", "skill.0059", "legendary", "coinExplosion", { shape: "gem", hue: "#ffd060" }, { color: "#ffe080", style: "light" }, // 本作命名：金爆（St_L_CoinExplosion）
     { cooldown: 5, channel: 0.1, goldCost: 0.01, speed: 20, coinRadius: 0.5, range: 8, radius: 2.5 /* 假設：爆炸範圍未提供 */, knockback: 0.5, stun: 1, dmg: { blast: { ap: 1.5, element: "light", attackEffect: 0, proc: 1 } } }),
   memory("heros_return", "skill.0142", "legendary", "herosReturn", { shape: "crown", hue: "#e8b070" }, { color: "#ffc080", style: "fire" }, // 歸炬（規格原創名，portable/HERO_RETURN.md）
-    { cooldown: 150, channel: 1, post: 0.75, aliveHeal: { ap: 4, m: 0.5 }, reviveHeal: { ap: 8, m: 0.5 }, statBase: 8, statPerLevel: 2, reviveInvuln: 6.5, reviveTime: 4.5, afterInvuln: 3 }, { skillType: "ultimate" }),
+    { cooldown: 75 /* 使用者調整：終極充能需求減半（規格 150） */, channel: 1, post: 0.75, aliveHeal: { ap: 4, m: 0.5 }, reviveHeal: { ap: 8, m: 0.5 }, statBase: 8, statPerLevel: 2, reviveInvuln: 6.5, reviveTime: 4.5, afterInvuln: 3 }, { skillType: "ultimate" }),
   memory("light_explosion", "skill.0060", "legendary", "lightExplosion", { shape: "star", hue: "#fff4b0" }, { color: "#fff8c8", style: "light" }, // 本作命名：輝爆（St_L_LightExplosion）
     { cooldown: 13, range: 8, delay: 1.5, radius: 4.5 /* 規格子爆發實際半徑（施法提示 3.5） */, burstDelay: 0.05, grace: 0.4, stun: 1, dmg: { burst: { ap: 4, element: "light", attackEffect: 0, proc: 1 } } }),
   memory("mental_corruption", "skill.0061", "legendary", "mentalCorruption", { shape: "eye", hue: "#9060d0" }, { color: "#a878e8", style: "shadow" }, // 本作命名：蝕心（St_L_MentalCorruption）
@@ -67,7 +70,7 @@ const definitions = [
 
   // ================================================================ 獨特（unique）
   memory("beam_of_balance", "skill.0127", "unique", "beamOfBalance", { shape: "crown", hue: "#fff0c0" }, { color: "#fff4d0", style: "light" }, // 本作命名：衡光（St_U_BeamOfBalance）
-    { cooldown: 100, channel: 0.65, range: 15, radius: 3, duration: 6, hitInterval: 0.25, checkInterval: 0.05, beamSpeed: 15, smoothTime: 0.5, heal: { ap: 2, m: 0.75 }, dmg: { beam: { ap: 4.6 /* 每秒；每擊 ×0.25 */, attackEffect: 0, proc: 0.25 /* 規格 ApplyStrength：預設 1 × hitInterval */ } } }, { skillType: "ultimate" }),
+    { cooldown: 50 /* 使用者調整：終極充能需求減半（規格 100） */, channel: 0.65, range: 15, radius: 3, duration: 6, hitInterval: 0.25, checkInterval: 0.05, beamSpeed: 15, smoothTime: 0.5, heal: { ap: 2, m: 0.75 }, dmg: { beam: { ap: 4.6 /* 每秒；每擊 ×0.25 */, attackEffect: 0, proc: 0.25 /* 規格 ApplyStrength：預設 1 × hitInterval */ } } }, { skillType: "ultimate" }),
   memory("big_chomp", "skill.0154", "unique", "bigChomp", { shape: "paw", hue: "#e07050" }, { color: "#ff9070", style: "steel" }, // 本作命名：巨噬（St_U_BigChomp）
     { cooldown: 8, channel: 0.5, hitDelay: 0.05, arcDeg: 180, radius: 4, allyReduction: 0.8,
       poly: [[-4, 0], [-3.7588, 1.3681], [-3.0642, 2.5712], [-2, 3.4641], [-0.6946, 3.9392], [0.6946, 3.9392], [2, 3.4641], [3.0642, 2.5712], [3.7588, 1.3681], [4, 0], [0, 0]], // 規格十一點前半圓
@@ -75,7 +78,7 @@ const definitions = [
   memory("burrow", "skill.0128", "unique", "burrow", { shape: "fist", hue: "#c09060" }, { color: "#d8a870", style: "steel" }, // 本作命名：遁土（St_U_Burrow）
     { cooldown: 12, channel: 0.15, duration: 2.5, speedBase: 25, speedPerLevel: 5, radius: 4, knockup: 1.5, stun: 1, dmg: { emerge: { ap: 5.5, attackEffect: 0, proc: 1 } } }),
   memory("her_world", "skill.0129", "unique", "herWorld", { shape: "orb", hue: "#e0d0ff" }, { color: "#e8dcff", style: "light" }, // 本作命名：淵核（St_U_HerWorld）
-    { cooldown: 100, channel: 0.7, duration: 7, armorBase: 100, armorPerLevel: 20, tickInterval: 0.25, touchRadius: 2.5, pullNear: 5, pullFar: 20, pullCurve: [0, 6.5, -1.5042, 0.9875, 12, 2.3415] /* 規格 attractStrengthByDist：Hermite 兩鍵（時間、值、斜率） */, blastRadius: 4.5, blastDelay: 0.05, stun: 2.5,
+    { cooldown: 50 /* 使用者調整：終極充能需求減半（規格 100） */, channel: 0.7, duration: 7, armorBase: 100, armorPerLevel: 20, tickInterval: 0.25, touchRadius: 2.5, pullNear: 5, pullFar: 20, pullCurve: [0, 6.5, -1.5042, 0.9875, 12, 2.3415] /* 規格 attractStrengthByDist：Hermite 兩鍵（時間、值、斜率） */, blastRadius: 4.5, blastDelay: 0.05, stun: 2.5,
       dmg: { touch: { ap: 1.25, element: "light", attackEffect: 0, proc: 0.5 }, blast: { ap: 12, element: "light", attackEffect: 0, proc: 1 } } }, { skillType: "ultimate" }),
   memory("hysteria", "skill.0130", "unique", "hysteria", { shape: "paw", hue: "#9050c0" }, { color: "#a868d8", style: "shadow" }, // 本作命名：狂爪（St_U_Hysteria）
     { cooldown: 15, channel: 0.5, duration: 6, clawInterval: 0.55, dashDistance: 1.6, dashTime: 0.125, hitDelay: 0.05, radius: 5, arcDeg: 120 /* 只給特效 */,
@@ -83,7 +86,7 @@ const definitions = [
       knockback: 1.25, closeDist: 2, closeMult: 2.5, healThreshold: 0.4, healAmp: 1.5,
       heal: { ad: 0.125, m: 0.35 }, dmg: { claw: { ad: 1, type: "magic", element: "dark", attackEffect: 1, proc: 0.6 } } }),
   memory("shout_of_oblivion", "skill.0131", "unique", "shoutOfOblivion", { shape: "eye", hue: "#8040b0" }, { color: "#9858c8", style: "shadow" }, // 本作命名：忘咆（St_U_ShoutOfOblivion）
-    { cooldown: 100, channel: 1, afterInvuln: 1, arcDeg: 60, radius: 20, hitDelay: 0.05, maxThreat: 5,
+    { cooldown: 50 /* 使用者調整：終極充能需求減半（規格 100） */, channel: 1, afterInvuln: 1, arcDeg: 60, radius: 20, hitDelay: 0.05, maxThreat: 5,
       poly: [[6.828, 18.8], [3.46, 19.699], [0, 20], [-3.46, 19.699], [-6.828, 18.8], [-10, 17.322], [-1, -1], [1, -1], [10, 17.322]], // 規格九點多邊形
       knockback: 2.5, knockTime: 0.5, closeDist: 8, closeMult: 2, stun: 3, ampPerThreat: 0.25, recoil: 4, recoilTime: 0.4,
       dmg: { shout: { ad: 13, type: "magic", element: "dark", attackEffect: 0, proc: 1 } } }, { skillType: "ultimate" }),
@@ -123,7 +126,7 @@ const locale = {
   "skill.coin_explosion.name": "金爆",
   "skill.coin_explosion.desc": "花掉目前金幣的 {pct.goldCost} 擲出金幣，碰到第一個敵人時爆炸（{p.radius} 格），造成 {dmg.blast} 並暈眩 {p.stun} 秒。每次爆炸後有 50% 機率讓此記憶的爆炸傷害翻倍（可一直累積，且會暴擊），否則累積歸零。沒有金幣時也能擲出。冷卻 {p.cooldown} 秒。",
   "skill.heros_return.name": "歸炬",
-  "skill.heros_return.desc": "讀條 {p.channel} 秒（期間無敵）後回復 {p.aliveHeal.ap} AP 的生命，並永久獲得 {p.statBase}＋{p.statPerLevel}/級 攻擊力與法力，然後此記憶銷毀。受到致命傷時自動施放：倒地 {p.reviveTime} 秒（無敵）後起身並回復 {p.reviveHeal.ap} AP 的生命，此記憶銷毀。冷卻 {p.cooldown} 秒。",
+  "skill.heros_return.desc": "讀條 {p.channel} 秒（期間無敵）後回復 {p.aliveHeal.ap} AP 的生命，並永久獲得 {p.statBase}＋{p.statPerLevel}/級 攻擊力與法力，然後此記憶銷毀。受到致命傷時自動施放：倒地 {p.reviveTime} 秒（無敵）後起身並回復 {p.reviveHeal.ap} AP 的生命，此記憶銷毀。",
   "skill.light_explosion.name": "耀光迸發",
   "skill.light_explosion.desc": "指定 {p.range} 格內的敵人（附近沒有敵人時指定自己），{p.delay} 秒後在其位置產生光爆（{p.radius} 格），造成 {dmg.burst} 並暈眩 {p.stun} 秒。若這次光爆打中的敵人有倒下的，就在原地重新預警、再爆一次（可一直連爆）。冷卻 {p.cooldown} 秒。",
   "skill.mental_corruption.name": "蝕心",
@@ -137,17 +140,17 @@ const locale = {
   "skill.spectre_bullet.name": "魂彈",
   "skill.spectre_bullet.desc": "對 {p.range} 格內的目標射出魂彈，造成 {dmg.shot} 並觸發攻擊效果。若這一擊讓目標死亡，獲得 {p.dustBase}＋{p.dustPerLevel}/級 夢塵。冷卻 {p.cooldown} 秒。",
   "skill.beam_of_balance.name": "均衡裁光",
-  "skill.beam_of_balance.desc": "讀條 {p.channel} 秒後升空 {p.duration} 秒並無敵，操控朝游標緩慢移動的平衡光柱（{p.radius} 格）：每秒對光柱內的敵人造成 {dmg.beam}；你站在光柱內時每秒回復 {p.heal.ap} AP 的生命。冷卻 {p.cooldown} 秒。",
+  "skill.beam_of_balance.desc": "讀條 {p.channel} 秒後升空 {p.duration} 秒並無敵，操控朝游標緩慢移動的平衡光柱（{p.radius} 格）：每秒對光柱內的敵人造成 {dmg.beam}；你站在光柱內時每秒回復 {p.heal.ap} AP 的生命。",
   "skill.big_chomp.name": "巨顎吞噬",
   "skill.big_chomp.desc": "讀條 {p.channel} 秒後咬向前方（{p.arcDeg}°、{p.radius} 格），造成 {dmg.bite}。每咬中一個目標回復 {p.heal.ad} AD 的生命、得到 {p.shield.ad} AD 的護盾 {p.shieldTime} 秒，並縮減冷卻 {p.cdPerHit} 秒；咬中首領時這些效果 +{pct.bossMult}。也會咬到你的召喚物（傷害減免 {pct.allyReduction}，同樣算一個目標）。冷卻 {p.cooldown} 秒。",
   "skill.burrow.name": "遁土",
   "skill.burrow.desc": "鑽入地下最多 {p.duration} 秒：無敵、可穿過敵人，移動速度 +{p.speedBase}%＋{p.speedPerLevel}%/級，期間不能施放其他記憶；再按可提早鑽出。鑽出時把 {p.radius} 格內的敵人擊飛並暈眩 {p.stun} 秒，造成 {dmg.emerge}。冷卻 {p.cooldown} 秒。",
   "skill.her_world.name": "彼方領域",
-  "skill.her_world.desc": "讀條 {p.channel} 秒後化為黑洞 {p.duration} 秒：護甲 +{p.armorBase}＋{p.armorPerLevel}/級、不可阻擋且不會死亡，期間不能施放其他記憶。所有敵人被拉向你，{p.touchRadius} 格內的敵人每 {p.tickInterval} 秒受到 {dmg.touch}。結束時黑洞爆炸（{p.blastRadius} 格），造成 {dmg.blast} 並暈眩 {p.stun} 秒。冷卻 {p.cooldown} 秒。",
+  "skill.her_world.desc": "讀條 {p.channel} 秒後化為黑洞 {p.duration} 秒：護甲 +{p.armorBase}＋{p.armorPerLevel}/級、不可阻擋且不會死亡，期間不能施放其他記憶。所有敵人被拉向你，{p.touchRadius} 格內的敵人每 {p.tickInterval} 秒受到 {dmg.touch}。結束時黑洞爆炸（{p.blastRadius} 格），造成 {dmg.blast} 並暈眩 {p.stun} 秒。",
   "skill.hysteria.name": "狂亂失序",
   "skill.hysteria.desc": "讀條 {p.channel} 秒後狂暴 {p.duration} 秒（不可阻擋，期間不能普攻與施放其他記憶，迴避可以）：持續朝游標前衝並揮爪（攻速越高越快），每爪造成 {dmg.claw}，每爪中一個敵人回復 {p.heal.ad} AD 的生命；生命低於 {pct.healThreshold} 時回復 +{pct.healAmp}。每爪的第一個目標觸發攻擊效果。冷卻 {p.cooldown} 秒。",
   "skill.shout_of_oblivion.name": "湮滅戰吼",
-  "skill.shout_of_oblivion.desc": "讀條 {p.channel} 秒（期間無敵）後向前方 {p.arcDeg}° 發出遺忘之咆（{p.radius} 格），對所有敵人造成 {dmg.shout} 並暈眩 {p.stun} 秒，自己向後退開。目前每一級獵殺威脅使傷害 +{pct.ampPerThreat} 並暴擊。冷卻 {p.cooldown} 秒。",
+  "skill.shout_of_oblivion.desc": "讀條 {p.channel} 秒（期間無敵）後向前方 {p.arcDeg}° 發出遺忘之咆（{p.radius} 格），對所有敵人造成 {dmg.shout} 並暈眩 {p.stun} 秒，自己向後退開。目前每一級獵殺威脅使傷害 +{pct.ampPerThreat} 並暴擊。",
   "skill.world_cracker.name": "裂界巨震",
   "skill.world_cracker.desc": "讀條 {p.channel} 秒後放出長 {p.length} 格的強力光束，每 {p.damageInterval} 秒對光束上的所有敵人造成 {dmg.beam}；光束會慢慢轉向游標。{p.uncancellable} 秒後再按停止，結束後才開始冷卻。冷卻 {p.cooldown} 秒。",
 };
@@ -173,22 +176,26 @@ const fx = {
   "skill.orb_of_light": { cast: [], proj: [e("arcane/arcane-orb", { light: 0.4 })], proc: [e("fire/spirit-flame", { speed: 1.5, life: 0.7, light: 0.4 })], buff: [e("holy/heal", { at: "hero", speed: 1.4 })] }, // 曦珠：光球＋飛回的生命之火
   "skill.phase_shift": { cast: [], blink: [e("scifi/warp-out", { at: "hero", speed: 2.2, life: 0.6 }), e("arcane/blink-in", { at: "end", speed: 1.6 })], "strike.secondary": [], strike: [e("scifi/emp-blast", { speed: 2.4, life: 0.9, light: 0.35 })] }, // 換影：易位＋衝擊波
   "skill.pillar_of_flame": { cast: [], mark: [], strike: [e("impacts/ground-slam", { fit: "reach", speed: 1.8, light: 0.3 }), e("fire/fire-ring", { speed: 1.4, life: 2.4, light: 0.45 })], zone: [] }, // 焚柱：火焰旋柱持續燃燒（不用高聳的 flame-pillar 以免擋視野）
-  "skill.repulsive_shield": { buff: [e("scifi/force-field", { at: "hero", follow: true, hold: "stance", light: 0.25 })], proc: [e("impacts/parry", { at: "hero", turn: true, speed: 2 })], proj: [e("projectiles/energy-disc", { turn: true, opts: { size: 6 } })], end: [] }, // 斥盾：力場盾＋斥力圓盤
+  // 斥盾：格擋範圍用 custom/guard-arc（正面 ±90°，照事件 halfArc；跟著英雄、收盾就收），原本的整圈力場看起來像全方位（使用者指示：盾類要正確顯示能擋的範圍）
+  "skill.repulsive_shield": { buff: [e("custom/guard-arc", { at: "hero", follow: true, aim: true, fit: true, size: 2, evOpts: ["halfArc"], hold: "action", action: "guard", layer: "back", light: 0.25 })], proc: [e("impacts/parry", { at: "hero", turn: true, speed: 2 })], proj: [e("projectiles/energy-disc", { turn: true, opts: { size: 6 } })], end: [] }, // 斥盾：力場盾＋斥力圓盤
   "skill.scattershot": { cast: [], release: [e("impacts/bullet-impact", { at: "hero", turn: true, speed: 2, life: 0.5 })], proj: [e("projectiles/plasma-shot", { turn: true, opts: { size: 3 } })] }, // 散影彈：散射暗彈
   "skill.shadow_overdrive": { cast: [e("shadow/shadow-flames", { at: "hero", follow: true, hold: 0.7, layer: "back", light: 0.3 })] }, // 影馳：暗焰蓄勢＋追蹤暗彈
-  "skill.smite": { cast: [], mark: [e("arcane/rune-circle", { fit: "radius", hold: 0.5, layer: "back", light: 0.2 })], strike: [e("holy/smite", { speed: 1.6, light: 0.5 })] }, // 霆罰：預警符環＋落雷
+  // 霆罰（2026-11-30 時機修正）：holy/smite 從預警（mark，傷害前 p.delay＝0.5 秒）就開始落下，speed 1.08 → 落地（HIT 0.54 s）剛好是傷害那一刻；strike 不再重播一次。
+  "skill.smite": { cast: [], mark: [e("arcane/rune-circle", { hold: 0.5, layer: "back", light: 0.2 }), e("holy/smite", { speed: 1.08, light: 0.5 })], strike: [] }, // 霆罰：預警符環＋落雷
   "skill.somersault": { buff: [e("arcane/blink-out", { at: "hero", speed: 2 })], end: [e("impacts/heavy-landing", { at: "hero", speed: 2 })] }, // 騰翻：躍起與落地
   "skill.static_discharge": { charge: [e("lightning/electrified", { at: "hero", follow: true, hold: "charge", light: 0.35 })], release: [], strike: [e("lightning/thunderclap", { at: "hero", fit: "reach", speed: 1.5, light: 0.45 })] }, // 積霆：蓄電＋雷鳴爆發
   "skill.little_baam": { zone: [e("critters/wisp", { life: 1.2, light: 0.35 }), e("holy/heal", { speed: 1.8, light: 0.3 })], "strike.secondary": [e("projectiles/laser-bolt", { at: "tip", turn: true, fit: "length", life: 0.2, light: 0.3 }), e("lightning/zap-hit", { at: "tip", speed: 1.8 })] }, // 芒童：召喚光＋芒童射向敵人的光束
   // ===== 傳說 =====
-  "skill.blizzard": { zone: [e("nature/poison-cloud", { once: 2.8, layer: "back", light: 0.2 })], strike: [e("ice/icicle-fall", { speed: 2.2, light: 0.3 })] }, // 霜暴：暴風雪旋渦＋每波冰錐
+  // 霜暴（2026-11-30 修正）：場地＝俯視的冰色旋渦（圓心＝目標點，寬約 4 格＝判定半徑）整段持續；每波 fall＝圓內 6 根冰錐開始掉（skip 0.58 從斷裂前開始，speed 1.35 → 0.27 秒後著地＝傷害）；
+  //   命中 strike＝貼地冰霜衝擊環（大小＝判定半徑）＋雪花。原本 poison-cloud 固定大小、icicle-fall 在傷害那一刻才開始掉（晚 0.43 秒）、只有一根。
+  "skill.blizzard": { zone: [e("water/whirlpool", { hold: "seconds", layer: "back", light: 0.15, pal: ["#0c1430", "#162c5c", "#1f4f94", "#2f7fcc", "#58b4ec", "#9bdcff", "#d8f4ff", "#ffffff"] })], fall: [e("ice/icicle-fall", { skip: 0.58, speed: 1.35, light: 0.3 })], strike: [e("impacts/ground-slam", { fit: "reach", k: 1, speed: 1.6, light: 0.2, pal: ["#0c1430", "#162c5c", "#2f7fcc", "#58b4ec", "#9bdcff", "#d8f4ff", "#ffffff"] }), e("ice/snowflake-burst", { speed: 1.8, light: 0.3 })] }, // 霜暴：暴風雪旋渦＋每波冰錐
   "skill.butchers_strike": { cast: [], "strike.rect": [e("melee/heavy-cleave", { at: "mid", turn: true, speed: 1.6 })], strike: [], mark: [e("nature/healing-bloom", { speed: 1.2, light: 0.3 })], buff: [e("holy/heal", { at: "hero", speed: 1.4 })] }, // 屠刃：重劈＋肉塊
   "skill.coin_explosion": { cast: [], strike: [e("explosions/cartoon-pow", { speed: 1.8, light: 0.45 }), e("impacts/hit-spark")], stack: [e("impacts/crit-hit", { speed: 1.5 })], end: [] }, // 金爆：金幣炸開
   "skill.heros_return": { cast: [e("fire/spirit-flame", { at: "hero", follow: true, hold: 1, light: 0.35 })], charge: [e("fire/spirit-flame", { at: "hero", follow: true, hold: 4.5, light: 0.35 })], release: [e("holy/feather-burst", { at: "hero", speed: 1.5, light: 0.4 })] }, // 歸炬：腳下燈芯之火＋起身
   "skill.light_explosion": { cast: [], mark: [e("holy/halo", { life: 1.5, light: 0.3 })], strike: [e("holy/sunburst", { speed: 2.5, life: 0.8, light: 0.55 }), e("impacts/ground-slam", { fit: "reach", speed: 1.8, light: 0.3 })] }, // 輝爆：光環預警＋光爆
   "skill.mental_corruption": { cast: [], mark: [e("shadow/hex-sigil", { speed: 2.2, life: 1.2, light: 0.3 })], hit: [e("shadow/curse", { speed: 2, life: 1.2 })] }, // 蝕心：咒印
   "skill.multishot": { buff: [e("status/haste", { at: "hero", follow: true, hold: 1.2, speed: 1.4 })], proj: [e("projectiles/arrow", { turn: true })] }, // 連羽：追蹤箭
-  "skill.pyrana_fireball": { buff: [e("status/burning", { at: "hero", follow: true, hold: "stance", light: 0.3 }), e("fire/fireball", { at: "hero", follow: true, hold: "stance", light: 0.45 })], strike: [], end: [] }, // 化焰球：化身火球
+  "skill.pyrana_fireball": { buff: [e("status/burning", { at: "hero", follow: true, hold: "action", action: "fireball", light: 0.3 }), e("fire/fireball", { at: "hero", follow: true, hold: "action", action: "fireball", light: 0.45 })], strike: [], end: [] }, // 化焰球：化身火球（hold "action"：火球型態被命中延長、或再按提早結束，外觀都跟著；原本只看按鍵時的 3 秒，稽核 B14）
   "skill.small_molten_core": { buff: [e("explosions/implosion", { speed: 1.6, light: 0.4 })], zone: [e("status/burning", { life: 1, light: 0.3 })], proc: [], proj: [e("fire/fireball", { turn: true })], "strike.small": [], strike: [e("explosions/small-explosion", { speed: 2, light: 0.3 })] }, // 熔心龍：幼龍吐火
   "skill.spectre_bullet": { cast: [], proj: [e("projectiles/bullet-tracer", { turn: true, opts: { length: 30 } })], hit: [e("critters/ghost", { speed: 2, life: 0.8 })], proc: [e("spawn/soul-rise", { speed: 1.6 })] }, // 魂彈：幽魂子彈
   // ===== 獨特 =====
@@ -198,7 +205,7 @@ const fx = {
   "skill.her_world": { cast: [], buff: [e("shadow/black-hole", { at: "hero", follow: true, hold: "stance", layer: "back", light: 0.35 })], strike: [e("shadow/dark-explosion", { fit: "reach", speed: 1.3, light: 0.5 }), e("impacts/ground-slam", { fit: "reach", speed: 1.5, light: 0.3 })] }, // 淵核：黑洞＋爆炸
   "skill.hysteria": { cast: [], buff: [e("status/rage", { at: "hero", follow: true, hold: "stance", speed: 1.4 })], strike: [e("melee/claw-swipe", { at: "tip", turn: true, speed: 1.6 })], end: [] }, // 狂爪：連續爪擊
   "skill.shout_of_oblivion": { cast: [e("shadow/eclipse", { at: "hero", follow: true, hold: 1, light: 0.3 })], strike: [e("shadow/shadow-tendrils", { at: "mid", turn: true, speed: 1.6, light: 0.3 })], dash: [] }, // 忘咆：蝕日讀條＋暗影觸手
-  "skill.world_cracker": { cast: [e("lightning/charge-up", { at: "hero", follow: true, hold: 0.6 })], buff: [], strike: [e("arcane/arcane-beam", { at: "hero", turn: true, life: 0.25, light: 0.4 })], end: [] }, // 裂界光：持續光束
+  "skill.world_cracker": { cast: [e("lightning/charge-up", { at: "hero", follow: true, hold: 0.6 })], buff: [], strike: [e("custom/energy-beam", { at: "hero", dy: -8, follow: true, ahead: 1.25, turn: true, fit: "length", sustain: true, life: 0.15, light: 0.45, opts: { width: 12 } })], end: [] }, // 裂界光：持續光束（sustain：每 0.05 秒的判定延長同一道光束，長度＝判定長度、跟著英雄；原本 arcane-beam 長度固定且偏離，稽核 C0）
 };
 
 // 跨房保留的技能狀態（src/sim/hero.js 讀、src/run/session.js 寫回 run.itemState）：屠刃的肉增傷、金爆的倍率

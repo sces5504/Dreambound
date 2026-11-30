@@ -66,7 +66,7 @@ export const parryGuard = {
     hero.dodgeInvuln = true;
     hero.perfectThisDodge = false;
     hero.parryUntil = world.tick + duration;
-    emitFx(world, skill, "buff", { x: hero.x, y: hero.y, seconds: p.duration });
+    emitFx(world, skill, "buff", { x: hero.x, y: hero.y, seconds: p.duration, r: hero.r, halfArc: Math.PI }); // r：放大後的身體半徑＝截得到攻擊的範圍（畫面 custom/guard-arc 整圈）
     emit(world, "dodge", { heroId: hero.id, x: hero.x, y: hero.y, dir: hero.dir, distance: 0, skillId: skill.id });
     for (const fn of hero.hooks.onDodge) fn(world, hero, { x: hero.x, y: hero.y, dir: hero.dir, distance: 0, parry: true });
   },

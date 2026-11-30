@@ -4,20 +4,32 @@
 
 import { ticks } from "../world.js";
 import { dealDamage } from "../combat.js";
+import { startUltimateCharge, syncUltimate, reduceUltimate } from "../ultimate_charge.js"; // 終極技：戰鬥充能（規格 ChargeUltimate）
 
 /** SkillDefault 等級成長。 */
 export const growth = (skill, m = 1) => 1 + 0.25 * m * ((skill.level ?? 1) - 1);
 
-/** 技能目前的冷卻倍率（等級急速＋精華「循刻」等）。 */
+/**
+ * 等級帶來的冷卻倍率（規格 SkillTrigger.GetCooldownMultiplierOfSkillHastePerLevelBonus：1/(1+6×(等級−1)/100)，
+ * gainedSkillHastePerSkillLevel 6、cooldownFloorRatioBySkillUpgrade 0）。它是獨立的 SkillBonus，跟其他冷卻加成「相乘」。
+ * 介面（describe.js、item_view.js、圖鑑）也用這個算顯示的冷卻。
+ * 終極技（skill.ultimate）每級 0 急速（規格 GameManager.GetGainedSkillHastePerSkillLevel），冷卻改用戰鬥充能（src/sim/ultimate_charge.js）。
+ */
+export const levelCooldownMultiplier = (level = 1) => 1 / (1 + (Math.max(1, level) - 1) * 0.06);
+
+/** 技能目前的冷卻倍率：等級倍率 × 急速（精華「循刻」、星座、房間修飾器加總）× 獨立倍率。 */
 export function cooldownMultiplier(skill) {
-  const haste = ((skill.level ?? 1) - 1) * 6 + (skill.haste ?? 0);
-  let k = 1;
+  let k = skill.ultimate ? 1 : levelCooldownMultiplier(skill.level ?? 1); // 終極技沒有等級急速。規格：等級加成是自己一個 SkillBonus（SkillTrigger.cs 1474 各加成相乘；2026-11-30 從「跟急速相加」改成相乘）
+  const f = skill.cdFloor; // 清醒夢「慎水母」：等級與急速的冷卻縮減各有下限（規格 floor＋(1−floor)×倍率；Mathf.Lerp 夾住 t）
+  if (f && !skill.ultimate) k = f.level + (1 - f.level) * k;
   for (const m of Object.values(skill.cdMults ?? {})) k *= m; // 規格的獨立冷卻倍率（SkillBonus：危弦核、逆序法環、餘燼長尾、疑影纏心；與急速相乘，2026-11-30 F 組）
-  return k / (1 + haste / 100);
+  if (f) return k * (f.haste + (1 - f.haste) * Math.min(1, 1 / (1 + (skill.haste ?? 0) / 100)));
+  return k / (1 + (skill.haste ?? 0) / 100);
 }
 
 /** 開始冷卻（有充能的技能改為扣一格充能，冷卻在背景補充）。 */
 export function startCooldown(world, skill, seconds) {
+  if (skill.ultimate) { startUltimateCharge(world, skill, seconds); return; } // 終極技：不隨時間冷卻，改靠戰鬥充能（需求＝seconds）
   const total = Math.max(1, Math.round(ticks(seconds) * cooldownMultiplier(skill)));
   skill.cooldownTotal = total;
   if (skill.maxCharges > 1) {
@@ -31,6 +43,7 @@ export function startCooldown(world, skill, seconds) {
 
 /** 每 tick：充能技能的補充（refillAll＝一次冷卻補滿，規格：凝霜扇）。 */
 export function tickCharges(world, skill) {
+  if (skill.ultimate) syncUltimate(world, skill);
   if (!(skill.maxCharges > 1) || !skill.rechargeAt || world.tick < skill.rechargeAt) return;
   skill.charges = skill.refillAll ? skill.maxCharges : Math.min(skill.maxCharges, skill.charges + 1);
   skill.rechargeAt = skill.charges < skill.maxCharges ? world.tick + skill.cooldownTotal : 0;
@@ -40,6 +53,9 @@ export function tickCharges(world, skill) {
 /** 減少冷卻 seconds 秒（被動、精華用）。 */
 export function cutCooldown(world, skill, seconds) {
   if (!skill) return;
+  if (skill.cdrStrength !== undefined) seconds *= skill.cdrStrength; // 清醒夢「慎水母」：減少冷卻（ApplyCooldownReduction）的量 ×0.5；比例減冷卻不受影響
+  // 終極技：規格 ApplyCooldownReduction 的秒數 ÷ 終極技的冷卻倍率（100／需求）＝「減 N 秒」等於充能 N%
+  if (skill.ultimate) { reduceUltimate(world, skill, (seconds * (skill.state.ultReq ?? 0)) / 100); return; }
   const n = ticks(seconds);
   if (skill.maxCharges > 1 && skill.rechargeAt) skill.rechargeAt -= n;
   if (skill.cooldownUntil > world.tick) skill.cooldownUntil = Math.max(world.tick, skill.cooldownUntil - n);
@@ -48,6 +64,7 @@ export function cutCooldown(world, skill, seconds) {
 /** 依比例縮減「剩餘」冷卻（規格的 cooldown reduction ratio）。 */
 export function cutCooldownRatio(world, skill, ratio) {
   if (!skill) return;
+  if (skill.ultimate) { reduceUltimate(world, skill, (skill.state.ultLeft ?? 0) * ratio); return; } // 終極技：剩餘充能 × 比例
   const left = Math.max(0, skill.cooldownUntil - world.tick);
   skill.cooldownUntil -= Math.round(left * ratio);
   if (skill.rechargeAt) skill.rechargeAt -= Math.round(Math.max(0, skill.rechargeAt - world.tick) * ratio);
@@ -59,6 +76,7 @@ export function cutCooldownRatio(world, skill, ratio) {
  */
 export function cutCooldownMaxRatio(world, skill, ratio) {
   if (!skill) return;
+  if (skill.ultimate) { reduceUltimate(world, skill, (skill.state.ultReq ?? 0) * ratio); return; } // 終極技：規格 ApplyCooldownReductionByRatio＝需求 × 比例
   const n = Math.round((skill.cooldownTotal ?? 0) * ratio);
   if (n <= 0) return;
   if (skill.maxCharges > 1 && skill.rechargeAt) skill.rechargeAt -= n;

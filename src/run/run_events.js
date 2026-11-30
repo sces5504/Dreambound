@@ -4,12 +4,14 @@
 //   essenceEvents       精華的 run 層事件：break（贈禮花破碎變形）、
 //                       consume（魂燈用完消失）、statGain（獵首牙：永久屬性 → run.permStats）、compassCurse（引路針：加上詛咒「惶惶」）
 //                       事件帶 uid 時依 uid 找精華（沒有就依 id）。quiet:true＝不必在戰鬥中重建英雄（例：贈禮花破碎，處理器自己記得已破碎）。
+//   cleanseCurses       淨域（規格 Ai_E_MassCleanse）：解除身上所有詛咒
 // 回傳 true 表示 run 有變（session 要提交：存檔＋重建英雄）；out.quiet＝這次的變更全部是 quiet（session 只存檔、不重建）。
 // 清房時才寫回的收穫（食材、品質變化）走 world.stats → src/run/gem_effects.js applyClearGains。呼叫者：src/run/session.js。
 
 import { ACTIVE_SLOTS, dropItem, rollSkill } from "./run.js";
 import { restoreRng, snapshotRng } from "../sim/rng.js";
 import { ANXIETY } from "../sim/essences.js";
+import { emit } from "../sim/world.js";
 
 /** 找某個精華在配裝中的位置：有 uid 先依 uid，否則依 id。 */
 function gemSlot(run, id, uid = 0) {
@@ -78,6 +80,12 @@ export function applyWorldFlags(content, run, world, out = {}) {
       run.equipment.gems[at.slot][at.i] = null;
       mark();
     }
+  }
+  // 淨域（規格 Ai_E_MassCleanse）：身上的詛咒全部解除
+  if (f.cleanseCurses) {
+    f.cleanseCurses = false;
+    for (const c of run.curses ?? []) emit(world, "rmm.curseLifted", { x: world.hero.x, y: world.hero.y, id: c.id });
+    if (run.curses?.length) { run.curses = []; mark(); }
   }
   out.quiet = changed && !loud;
   return changed;

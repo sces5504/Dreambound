@@ -12,7 +12,7 @@ import { nextFloat, range as randRange } from "../rng.js";
 import { spawnArea, cancelAreasFrom } from "../areas.js";
 import { dealDamage, killEntity, addShield } from "../combat.js";
 import { applyStatus } from "../statuses.js";
-import { startCutscene } from "../cutscene.js";
+import { startCutscene, cameraCue } from "../cutscene.js";
 import { startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, channelOf, enemySpeed, createEnemy } from "../enemies/common.js";
 import { predictHero, predictionStrength } from "../enemies/ink_enemies.js";
 import { DEG, easeOutQuad, center, kitInit, runTimers, later, setCharges, canCast, useCharge, resetCooldown, curve, clampRoom, validPoint, randomRoomPoint, insideCircle, placeAt, movePhase, hitOf, unionStrike } from "./zone_sky_kit.js";
@@ -100,7 +100,7 @@ function phaseChange(world, e) {
       onStart: (w, self, a) => {
         a.data.sx = self.x; a.data.sy = self.y; self.phasing = true;
         spawnArea(w, { source: self, shape: { kind: "circle", x: self.x, y: self.y, r: m.radius }, delay: m.prepare, ...hitOf(self, m), style: "ink", tags: { skill: "nyxPhase" }, knockback: { dist: m.knockback, time: m.kbTime }, hitstop: 0.12, follow: true,
-          onResolve: (w2) => { emit(w2, "boss.land", { x: self.x, y: self.y }); emit(w2, "camera.cue", { focus: { entityId: self.id }, zoom: 1.2, seconds: 0.7 }); } });
+          onResolve: (w2) => { emit(w2, "boss.land", { x: self.x, y: self.y }); cameraCue(w2, { focus: { entityId: self.id }, zoom: 1.2, seconds: 0.7 }); } });
         emit(w, "boss.charge", { entityId: self.id, seconds: m.prepare });
       },
       onTick: (w, self, a) => { const k = easeOutQuad(Math.min(1, a.t / m.displace)); self.x = a.data.sx + (c.x - a.data.sx) * k; self.y = a.data.sy + (c.y - a.data.sy) * k; self.dir = Math.PI / 2; },
@@ -326,17 +326,17 @@ const MOVES = {
     const c = center(world);
     emit(world, "boss.ultimate", { entityId: e.id, kind: "nyxBlackhole" });
     startAction(world, e, "blackhole", [
-      movePhase("charge", m.displace, () => c, { cross: true, onStart: (w, self) => emit(w, "camera.cue", { focus: { x: c.x, y: c.y }, zoom: 0.9, seconds: 1.6 }) }),
+      movePhase("charge", m.displace, () => c, { cross: true, onStart: (w, self) => cameraCue(w, { focus: { x: c.x, y: c.y }, zoom: 0.9, seconds: 1.6 }) }),
       {
         name: "hole", seconds: m.duration,
         onStart: (w, self) => {
           self.hidden = true;
           self.ai.hole = { start: w.enemyClock, lastTick: -Infinity };
           emit(w, "ink.zone", { x: self.x, y: self.y, r: m.tickRadius, seconds: m.duration, style: "hole", sourceId: self.id });
-          spawnArea(w, { source: self, visualOnly: true, style: "ink", delay: m.duration, shape: { kind: "circle", x: self.x, y: self.y, r: m.tickRadius } });
+          spawnArea(w, { source: self, visualOnly: true, lasting: true, style: "ink", delay: m.duration, shape: { kind: "circle", x: self.x, y: self.y, r: m.tickRadius } }); // lasting：7 秒的持續範圍（不填滿、不閃白；稽核 B7）
           const h = w.hero;
           spawnArea(w, { source: self, shape: { kind: "circle", x: self.x, y: self.y, r: m.explodeRadius }, delay: m.duration, damage: h.maxHp * m.explodeRatio, type: "magic", style: "boss", tags: { skill: "nyxHoleBurst" }, hitstop: 0.12,
-            onResolve: (w2) => { emit(w2, "boss.land", { x: self.x, y: self.y }); emit(w2, "camera.cue", { focus: { entityId: self.id }, zoom: 1.2, seconds: 0.6 }); } });
+            onResolve: (w2) => { emit(w2, "boss.land", { x: self.x, y: self.y }); cameraCue(w2, { focus: { entityId: self.id }, zoom: 1.2, seconds: 0.6 }); } });
           for (let i = 0; i < m.starfalls; i++) later(self, (i * m.duration) / m.starfalls, (w2) => MOVES.starfall(w2, self, { waves: 1, count: m.starfallCount, cast: false }));
         },
         onEnd: (w, self) => { self.hidden = false; self.ai.hole = null; },

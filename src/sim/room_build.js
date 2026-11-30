@@ -116,6 +116,7 @@ function buildSpecLayout(roomDef, layout) {
     walls: [], doorBlocks: [], exitBlock: null,
     exitTrigger: { x: -1e6, y: -1e6, w: 0, h: 0 }, // 原版房間不是走進出口就離開（改按 F，room_sections.js）
     exitAt, exitInteract: true, entryAt: pt(layout.hero),
+    exitKind: exit?.kind ?? null, exitConfirm: !!exit?.confirm, // exitConfirm：離開前要確認（樞光庭起點房，規格「是／取消」）； // "roomExit"；樞光庭門廊是 "primusDoor"（按 F＝敲門演出，src/sim/batches/zone_special_primus_door.js）
     links: (layout.links ?? []).map((l) => ({ from: pt(l.from), to: pt(l.to), kind: l.kind })),
     edgeTrees: edgeTrees(layout, grid), // 邊界上靠地板的樹位置（林火修飾器點燃用；畫面上是邊界樹冠）
     circleObstacles, rectObstacles,

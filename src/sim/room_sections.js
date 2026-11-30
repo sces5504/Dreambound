@@ -108,4 +108,4 @@ export function tickSectionRoom(world) {
 }
 
 /** 英雄離出口夠近、可以按 F 離開（HUD 提示、機器人用）。 */
-export const nearExit = (world) => !!world.room.exitAt && world.flags.exitOpen && Math.hypot(world.hero.x - world.room.exitAt.x, world.hero.y - world.room.exitAt.y) <= EXIT_RANGE;
+export const nearExit = (world) => !!world.room.exitAt && world.flags.exitOpen && !world.flags.exitLocked && Math.hypot(world.hero.x - world.room.exitAt.x, world.hero.y - world.room.exitAt.y) <= EXIT_RANGE;

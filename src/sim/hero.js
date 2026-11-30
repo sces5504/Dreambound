@@ -17,6 +17,8 @@ import { applyStars } from "./stars.js";
 import { applyRoomModsToHero } from "./room_mods.js";
 import { slowFactor } from "./statuses.js";
 import { tickCharges, skillReady } from "./skills/skill_common.js";
+import { initUltimate } from "./ultimate_charge.js"; // 終極技戰鬥充能（跨房保存）
+import { slotLocked } from "./curses.js"; // 詛咒的技能封鎖
 
 const BUFFER_TICKS = 12; // 按鍵緩衝 0.2 秒：忙碌時按下的技能，空出來會自動放出
 export const ACTIVE_SLOTS = ["q", "w", "e", "r"];
@@ -31,6 +33,7 @@ function makeSkill(world, slot, skillId, level = 1, uid = 0) {
     cooldownUntil: 0, cooldownTotal: 1,
     maxCharges: p.charges ?? 1, charges: p.charges ?? 1, rechargeAt: 0, refillAll: def.behavior === "frostFan",
     haste: 0, hitMods: [], onCast: [], onSkillHit: [],
+    ultimate: def.skillType === "ultimate", // 終極技：靠戰鬥充能（src/sim/ultimate_charge.js）；星座可改（stars_more_skill.js skillType）
   };
 }
 
@@ -54,7 +57,7 @@ export function createHero(world, setup) {
       critChance: base.critChance, critMultiplier: base.critMultiplier, moveSpeed: base.moveSpeed, attackSpeed: base.attackSpeed,
     },
     statuses: {}, shields: [], buffs: [], permanentMoveBonus: 0,
-    invulnUntil: 0, dodgeInvuln: false, hurtTick: -999,
+    invulnUntil: 0, dodgeInvuln: false, hurtTick: -999, cameraInvulnFrom: 0, cameraInvulnUntil: 0, // 首領推鏡拉走鏡頭時的無敵區間（src/sim/cutscene.js）
     input: { mx: 0, my: 0, ax: spawn.x, ay: spawn.y - 3, attack: false },
     buffer: Object.fromEntries(PRESS_KEYS.map((k) => [k, -999])),
     action: null, // 目前動作：{ kind, slot, ... }，null = 自由
@@ -91,9 +94,11 @@ export function createHero(world, setup) {
   applyRoomModsToHero(world, hero, setup); // 房間修飾器（加速時空…、小魂）
   applyEssences(world, hero, eq, setup.gemState); // gemState：精華跨房狀態（run.gemState，依 uid）
   hero.stats.maxHp *= gemMaxHpMultiplier(world.content, eq, setup.runFx?.curses); // 引路針的詛咒、金屬晶（run.js heroMaxHp 用同一個函式）
+  if (setup.healRaw !== undefined && setup.healRaw !== 1) hero.healAmp = (hero.healAmp ?? 1) * setup.healRaw; // 難度的受治療倍率（規格 healRawMultiplier：夢魘 ×0.55，src/run/difficulty.js）
 
   // 招式初始化（例如迴避充能數）
   for (const [slot, skill] of Object.entries(hero.skills)) SKILL_HANDLERS[skill.def.behavior].init?.(world, hero, skill, slot);
+  for (const skill of Object.values(hero.skills)) initUltimate(world, hero, skill); // 終極技：跨房的充能進度（run.itemState）
 
   hero.maxHp = Math.round(hero.stats.maxHp);
   hero.armor = hero.stats.armor;
@@ -114,7 +119,7 @@ export function rebuildHero(world, setup) {
   hero.id = old.id;
   world.entities.push(hero);
   Object.assign(hero, {
-    x: old.x, y: old.y, dir: old.dir, shields: old.shields, statuses: old.statuses, invulnUntil: old.invulnUntil, hurtTick: old.hurtTick,
+    x: old.x, y: old.y, dir: old.dir, shields: old.shields, statuses: old.statuses, invulnUntil: old.invulnUntil, hurtTick: old.hurtTick, cameraInvulnFrom: old.cameraInvulnFrom ?? 0, cameraInvulnUntil: old.cameraInvulnUntil ?? 0,
     buffs: old.buffs, hasteUntil: old.hasteUntil, haste: old.haste, forcedCrits: old.forcedCrits, bleedEmpowerUntil: old.bleedEmpowerUntil,
     combo: old.combo, regenTicks: old.regenTicks, input: old.input, buffer: old.buffer, moving: old.moving, lastMoveDir: old.lastMoveDir, lastMoveTick: old.lastMoveTick,
     mirageHits: old.mirageHits, // 幻膚・碎岳的擊退／碎盾冷卻（src/sim/mirage_skin.js）
@@ -168,6 +173,7 @@ export function currentMoveSpeed(world, hero) {
 export function currentAttackSpeed(world, hero) {
   let s = hero.stats.attackSpeed + buffTotal(world, hero, "attackSpeed") + (hero.attackHaste ?? 0);
   if (hero.statuses.el_cold) s *= 1 - 0.25 * 0.6;
+  if (hero.statuses.cripple) s *= 1 - hero.statuses.cripple.amount; // 攻速降低（詛咒「痛滯」，src/sim/curses.js）
   // 攻速上限（鉚影「鋒勢」：超過的部分另外轉成攻擊力）
   if (hero.attackSpeedCap) { hero.attackSpeedExcess = Math.max(0, s - hero.attackSpeedCap); s = Math.min(s, hero.attackSpeedCap); }
   s += hero.uncappedHaste ?? 0; // 上限之後才加的攻速（規格：斷潮架式優先序 11，在鋒勢轉換之後）
@@ -199,14 +205,14 @@ export function updateHero(world, hero, command, dt) {
     // 動作可自帶處理器（例如架式替換的普攻）；否則用動作所屬技能的處理器
     const handler = hero.action.handler ?? SKILL_HANDLERS[hero.skills[hero.action.slot]?.def.behavior];
     // 迴避可以取消普攻（讓操作更跟手）
-    if (hero.action.cancelableByDodge && !stunned && !castLocked && world.tick - hero.buffer.dodge <= BUFFER_TICKS) {
+    if (hero.action.cancelableByDodge && !stunned && !castLocked && !(world.slotLocks && slotLocked(world, "movement")) && world.tick - hero.buffer.dodge <= BUFFER_TICKS) {
       if (SKILL_HANDLERS.dodgeDash.canUse(world, hero, hero.skills.movement)) hero.action = null;
     }
     // 普攻判定之後，可以直接接技能
     if (hero.action?.kind === "swing" && hero.action.hit && !stunned && !silenced && !castLocked) {
       for (const slot of ACTIVE_SLOTS) {
         const skill = hero.skills[slot];
-        if (skill && world.tick - hero.buffer[slot] <= BUFFER_TICKS && SKILL_HANDLERS[skill.def.behavior].canUse(world, hero, skill)) { hero.action = null; break; }
+        if (skill && world.tick - hero.buffer[slot] <= BUFFER_TICKS && !(world.slotLocks && slotLocked(world, slot)) && SKILL_HANDLERS[skill.def.behavior].canUse(world, hero, skill)) { hero.action = null; break; }
       }
     }
     if (hero.action) {
@@ -222,6 +228,7 @@ export function updateHero(world, hero, command, dt) {
     const tryUse = (slot, key) => {
       const skill = hero.skills[slot];
       if (!skill || (silenced && slot !== "movement")) return false;
+      if (world.slotLocks && slotLocked(world, slot)) return false; // 詛咒封住的槽（淡憶、靜夜、僵夢病；src/sim/curses.js）
       if (hero.stanceSkillLock?.until > world.tick && ACTIVE_SLOTS.includes(slot) && slot !== hero.stanceSkillLock.except) return false; // 架式鎖住主要技能（冰拳架式，規格 CETUS_R）
       const handler = SKILL_HANDLERS[skill.def.behavior];
       if (world.tick - hero.buffer[key] > BUFFER_TICKS) return false;
@@ -275,7 +282,7 @@ export function updateHero(world, hero, command, dt) {
 
   // 走出出口
   const exit = world.room.exitTrigger;
-  if (world.flags.exitOpen && hero.x > exit.x && hero.x < exit.x + exit.w && hero.y < exit.y + exit.h) {
+  if (world.flags.exitOpen && !world.flags.exitLocked && hero.x > exit.x && hero.x < exit.x + exit.w && hero.y < exit.y + exit.h) {
     world.flags.exitReached = true;
   }
 }

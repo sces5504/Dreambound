@@ -130,7 +130,8 @@ const ENEMIES = [
       moves: {
         // ======== pool 0（普通）========
         // 普攻：通道 0.8 → 前方 5.66 的圓 r3.5（延遲 0.05）1 AD、擊飛 1.5；同時從該點依 −45°、+45°、0° 放出三條地震鏈：
-        //   每段先等 0.275 秒，朝最近英雄最多轉 20°，前進 3 格，圓 r1.65（延遲 0.05）0.5 AD、擊飛 1.25；共 5 段
+        //   每段先等 0.275 秒，前進 3 格，圓 r1.65（延遲 0.05）0.5 AD、擊飛 1.25；共 5 段。規格每段朝最近英雄最多轉 chainTurnDeg 20°；
+        //   使用者指示（2026-11-30）不追蹤：本作沿起手方向直線前進，chainTurnDeg 保留但不使用
         atk: { cooldown: 3, channel: 0.8, post: 1, offset: 5.66, radius: 3.5, delay: 0.05, coef: 1, stat: "ad", knockup: 1.5, knockback: { dist: 0.25, time: 1 },
           chainAngles: [-45, 45, 0], chainCount: 5, chainInterval: 0.275, chainTurnDeg: 20, chainGap: 3, subRadius: 1.65, subDelay: 0.05, subCoef: 0.5, subKnockup: 1.25, subKnockback: { dist: 0.125, time: 0.5 } },
         // 召喚穿行獸：通道 0.65 → 0.1 秒後半徑 20 內所有單位暈眩 1.7 → 1.4 秒後兩波各 round(3＋多人因子) 隻（英雄附近 ≤5 格），每隻間隔 Range(0.2, 0.4)，兩波之間 7.5 秒

@@ -56,9 +56,9 @@ export function checkContentRules(def, strings) {
   }
   const text = strings && def.descKey ? strings[def.descKey] : null;
   if (text) {
-    for (const [, kind, path] of text.matchAll(/\{(dmg|p|pct|g|gpct|s|spct)\.([\w.]+)\}/g)) {
+    for (const [, kind, path] of text.matchAll(/\{(dmg|p|pct|zp|g|gpct|s|spct)\.([\w.]+)\}/g)) {
       if (kind === "dmg" && path !== "basic" && !get(p.dmg ?? {}, path)) problems.push(`說明的 {dmg.${path}} 在 params.dmg 找不到`);
-      if ((kind === "p" || kind === "pct") && typeof get(p, path) !== "number") problems.push(`說明的 {${kind}.${path}} 不是數字參數`);
+      if ((kind === "p" || kind === "pct" || kind === "zp") && typeof get(p, path) !== "number") problems.push(`說明的 {${kind}.${path}} 不是數字參數`);
       if (kind === "g" || kind === "gpct") { const v = get(p, path); if (!(typeof v === "number" || (v && typeof v.base === "number"))) problems.push(`說明的 {${kind}.${path}} 不是精華數值`); }
     }
   }

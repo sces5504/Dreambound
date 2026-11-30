@@ -2,6 +2,7 @@
 // 也負責：鏡頭（跟隨、震動、縮放衝擊）、事件→特效對應（handleEvents）、素材清單查找與缺檔替代。
 // 只讀模擬狀態，不改它。
 
+import { drawHalos, drawMarkers, chaosVortices, drawChaosVortex, drawHoldRing } from "./interact_marks.js";
 import { createCameraDirector } from "./camera_director.js";
 import { makeCanvas, PixelBuffer } from "./pixel.js";
 import { createPost } from "./post.js";
@@ -14,6 +15,8 @@ import { clockNow } from "../sim/areas.js";
 import { createAmbient } from "./ambient.js";
 import { createEventFx } from "./event_fx.js";
 import { createMirageFx } from "./mirage_fx.js";
+import { createLimboFx } from "./limbo_fx.js"; // 靈薄獄：房間外圍裝飾、首領光環
+import { createCurseFx } from "./curse_fx.js"; // 詛咒與清醒夢（心錨、事件特效）
 import { createWorldDrawer } from "./draw_world.js";
 import { createLighting } from "./lighting.js";
 import { createOverlay } from "./overlay.js";
@@ -27,14 +30,15 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
   const post = createPost(canvas);
   const vfx = createVfx();
   const fx = createFxBridge();
-  if (content) fx.preload(fxNamesIn(content)); // 技能／精華特效配方用到的 pixelfx
-  fx.preload(assets.bindings.filter((b) => b.asset?.type === "effect").map((b) => b.asset.effect)); // 素材清單的特效（營火、祭壇、狀態…）
+  const extraFx = [...(content ? fxNamesIn(content) : []), ...assets.bindings.filter((b) => b.asset?.type === "effect").map((b) => b.asset.effect)]; // 技能／精華配方＋素材清單（營火、祭壇、狀態…）的特效
+  fx.preload(extraFx);
   const spriteCache = new Map();
   let W = 0, H = 0, scale = 1;
   let scene, light, emissive, overlay;
   let ground = null, groundWorld = null, props = [], ambient = null;
   const cam = { x: 0, y: 0, tx: 0, ty: 0, shake: 0, zoom: 1 };
   let shakeScale = 1;
+  let holdMarker = null; // { x, y, p }：按住 G 分解的物品與進度
   const director = createCameraDirector({ dom: !box }); // 運鏡（過場演出、推鏡），src/render/camera_director.js
   const juice = { flash: 0, flashColor: [1, 1, 1], aberration: 0, wave: null, desat: 0, zoomKick: 0, time: 0 };
   const flashUntil = new Map(); // 實體受擊白閃
@@ -142,7 +146,7 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
 
 
   // ---------- 共用畫面狀態（交給拆出去的模組）----------
-  const sustains = []; // 每幀持續繪製的效果（例：刻輪光掃的旋轉光楔）：{ until, fn(dt) }
+  const sustains = []; // 每幀持續繪製的效果（例：刻輪光掃的旋轉光楔）：{ until, fn(dt), end?() }（end：到期時呼叫一次）
   const rc = {
     sustains,
     vfx, fx, juice, cam, markers, flashUntil, transientLights, afterimages, ghosts, looping, corpses, recoil,
@@ -151,6 +155,8 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
   };
   rc.fxp = createFxPlayer(rc); // 特效配方播放器（src/render/fx_player.js）：所有戰鬥特效都經過它
   rc.mirage = createMirageFx(rc); // 幻膚的標記與特效（src/render/mirage_fx.js）
+  rc.limboFx = createLimboFx(rc); // 靈薄獄的房間裝飾與首領光環（src/render/limbo_fx.js；沒選靈薄獄時什麼都不畫）
+  rc.curseFx = createCurseFx(rc); // 詛咒與清醒夢（src/render/curse_fx.js）
   const roomFx = createRoomFx(rc); // 原版房間的房門、出口、傳送祭壇特效（src/render/room_fx.js）
   const { handleEvents: eventFx } = createEventFx(rc);
   function handleEvents(events, world) {
@@ -165,13 +171,14 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
 
   // ---------- 每幀繪製 ----------
   function render(world, dt, view) {
+    rc.noText = view === "title"; // 標題示範戰鬥：不畫浮空字（overlay.js）
     if (lastWin !== sizeKey()) resize();
     juice.time += dt;
     vfx.update(dt);
     fx.update(dt);
     for (let i = transientLights.length - 1; i >= 0; i--) { transientLights[i].t += dt; if (transientLights[i].t >= transientLights[i].life) transientLights.splice(i, 1); }
     for (let i = markers.length - 1; i >= 0; i--) { markers[i].t += dt; if (markers[i].t >= markers[i].life) markers.splice(i, 1); }
-    for (let i = sustains.length - 1; i >= 0; i--) { if (juice.time > sustains[i].until) sustains.splice(i, 1); else sustains[i].fn(dt); }
+    for (let i = sustains.length - 1; i >= 0; i--) { if (juice.time > sustains[i].until) { sustains[i].end?.(); sustains.splice(i, 1); } else sustains[i].fn(dt); }
     juice.flash = Math.max(0, juice.flash - dt * 3.5);
     juice.aberration = Math.max(0, juice.aberration - dt * 4);
     juice.zoomKick = Math.max(0, juice.zoomKick - dt * 0.25);
@@ -211,12 +218,14 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
     });
     fx.draw(sctx, ectx, camX, camY, W, H, "back");
 
-    // 3. 草叢
+    // 3. 草叢；可互動東西腳下的光圈（src/render/interact_marks.js）
     drawTufts(sctx, world, c);
+    drawHalos(ectx, world, c, juice.time);
 
     // 4. 影子＋排序物件
     const drawables = [];
     for (const p of props) drawables.push({ y: p.y + (p.h ?? 0), draw: () => drawProp(sctx, ectx, p, c, world) });
+    for (const d of rc.limboFx.shards(world)) drawables.push({ y: d.y, draw: () => rc.limboFx.drawShard(sctx, ectx, d, c) }); // 靈薄獄的外圍結晶
     for (const e of world.entities) {
       if (!e.alive) continue;
       if (e.type === "hero") drawables.push({ y: e.y, draw: () => drawHero(sctx, ectx, e, c, world) });
@@ -230,8 +239,9 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
     for (const item of world.loot.items) drawables.push({ y: item.y, draw: () => drawGroundItem(sctx, ectx, item, c, world) });
     for (const goods of world.loot.shop ?? []) drawables.push({ y: goods.y, draw: () => draw.drawShopGoods(sctx, ectx, goods, c, world) });
     for (const p of world.loot.props ?? []) drawables.push({ y: p.y, draw: () => draw.drawRoomProp(sctx, ectx, p, c) });
+    for (const v of chaosVortices(world)) drawables.push({ y: v.y, draw: () => drawChaosVortex(sctx, ectx, v, c, juice.time) }); // 混沌漩渦（3 選 1 的上方）
     for (const t of world.burningTrees ?? []) drawables.push({ y: t.y + 0.1, draw: () => draw.drawTreeFire(sctx, ectx, t, c) });
-    if (world.loot.merchant) drawables.push({ y: world.loot.merchant.y, draw: () => draw.drawMerchant(sctx, ectx, world.loot.merchant, c, world) });
+    if (world.loot.merchant && !world.loot.merchantHidden) drawables.push({ y: world.loot.merchant.y, draw: () => draw.drawMerchant(sctx, ectx, world.loot.merchant, c, world) }); // 無人商店（樞光庭起點房）不畫商人
     for (let i = corpses.length - 1; i >= 0; i--) {
       const cp = corpses[i];
       if (juice.time - cp.born > cp.life) { corpses.splice(i, 1); continue; }
@@ -239,6 +249,8 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
     }
     drawables.sort((a, b) => a.y - b.y);
     for (const d of drawables) d.draw();
+    drawMarkers(ectx, world, c, juice.time); // 沒用過的祭壇／道具頭上的小菱形
+    if (holdMarker) drawHoldRing(ectx, holdMarker, c, juice.time); // 按住 G 分解的進度圈
     drawHeldItem(sctx, ectx, world, c);
     drawDoors(sctx, ectx, world, c);
     roomFx.update(world);
@@ -246,13 +258,14 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
     // 5. 前景特效（pixelfx）、預警以外的 vfx 只剩傷害數字（覆蓋層）
     fx.draw(sctx, ectx, camX, camY, W, H, "front");
     rc.mirage.drawTop(sctx, ectx, c, world, dt);
+    rc.curseFx.drawTop(sctx, ectx, c, world); // 心錨的錨與錨鍊
     for (const d of ZONE_DRAWS) d.top?.(sctx, ectx, c, world, rc); // 區域包的額外畫面（例：三誓斷界者的適應球、終局光柱）
 
     // 6. 樹冠（英雄在下方時半透明）、光柱、飄葉、螢火蟲
     drawCanopies(sctx, world, c);
     ambient.update(dt, c, W, H);
     ambient.drawTop(sctx, ectx, c, juice.time);
-    ambient.drawFireflies(ectx, c, juice.time);
+    if (!rc.limboFx.decorated(world)) ambient.drawFireflies(ectx, c, juice.time); // 靈薄獄裝飾：關掉其他環境粒子（規格 disableOtherEnvParticles）
 
     // 7. 光照圖
     drawLighting(lctx, world, c);
@@ -328,9 +341,18 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
   return {
     setWorld, render, handleEvents, screenToWorld, resize, tickCamera,
     setShakeScale(k) { shakeScale = k; },
+    /** 按住分解的進度圈（main.js 每幀設；null＝不畫）。 */
+    setHoldMarker(m) { holdMarker = m; },
     setAssets(manifest) { bindings = indexBindings(manifest); spriteCache.clear(); fx.preload(manifest.bindings.filter((b) => b.asset?.type === "effect").map((b) => b.asset.effect)); },
     get size() { return { W, H, scale }; },
     fxReady: fx.load,
+    /** 讀取畫面：載入所有會用到的 pixelfx 模組，每載完一個呼叫 onEach(done, total)。 */
+    preloadAllFx(onEach = () => {}) {
+      const names = [...new Set([...fx.allNames(), ...extraFx])];
+      let done = 0;
+      onEach(0, names.length);
+      return Promise.all(names.map((n) => fx.preload([n]).then(() => onEach(++done, names.length)))).then(() => fx.load);
+    },
     camera: cam,
     get corpseCount() { return corpses.length; }, // 除錯用
   };

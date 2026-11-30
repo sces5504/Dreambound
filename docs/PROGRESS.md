@@ -1,3 +1,273 @@
+## 第十二輪（2026-12-01，主線）：按住分解、統一捲軸、兩份交接
+- **按住 G 分解**：src/input/input.js 只在輸入層計時（按住 0.45 秒才送出原本的 dismantle 指令，中途放開取消；模擬、回放、機器人不變）。按住時：HUD 的 G 鍵外圈金色進度（#hud --hold）、物品上的金色進度圈（interact_marks.js drawHoldRing）、按住音效（音檔槽 dismantle_hold，沒檔用合成上升音）；分解成功：破碎音效（dismantle_break，沒檔用合成碎晶聲）。提示改「按住拆解」。
+- **統一捲軸**：style.css 最後一段——全遊戲同一款像素金色捲軸（暗色軌道＋金色帶高光方形滑塊，滑過變亮；Firefox 用 scrollbar-color）；各面板只允許垂直捲動（拿掉跑出來的白色水平捲軸）。
+- **聲音層掛點**（讓之後做音效的人不必改 main.js）：audio.handleEvents(events, world) 多傳房間；新增 audio.update({ view, session, world, paused }) 每幀掛點（目前空）。
+- **AGENTS.md**（專案根目錄）：給 Codex 等代理的規範——黃金準則、通用規則、音效任務只能改 src/audio／assets/audio／音效測試與文件，需要別處配合寫 docs/AUDIO_REQUESTS.md。
+- 兩份交接文件放在系統暫存資料夾：dreambound_handoff_audio_codex.md（音效重做）、dreambound_handoff_multiplayer.md（GitHub Pages＋WebRTC 多人）。
+
+## 第十一輪回饋（2026-12-01，主線）
+- **開新局確認框**跑版：一般 .btn 最小寬 260px，兩顆並排撐出對話框 → `.confirm-actions .btn` 改成均分、較小字。
+- **拿不到的內容**（使用者：不用真的刪，讓它拿不到、選不到）：`src/content/unavailable.js`——截擊律、伊芮（角色＋專屬 Q/R/被動、普攻、迴避）、刻鋒砂、反芒環、返鋒珠、靜準針、終刻片、驚羽、淨潮盤、裂紋核、遠準釘、懸輝錨、寒漠鱗、鐵償片、紛爭果、金心砂（使用者寫「金心殺」，沒有這個名字，取最接近的金心砂）、純白羽。index.js 標 excludeFromPool＋unavailable、角色候選清單拿掉；大廳／選角／標題示範不出現伊芮；圖鑑照常看得到；舊存檔照常讀。
+- **角色專屬記憶不進掉落池**（使用者確認；規格本來如此）：原本本作「假設」讓自己角色的 Q/R 專屬候選能從祭壇、商人掉 → 拿掉（run.js rollSkill、room_props.js rollSkillOf 只抽任何槽可裝的記憶）。本作沒有角色專屬精華（獨特精華只從首領掉）。測試 tests/availability.test.mjs。
+- **冰拳架式**：重拳出擊——拳勁衝向落點、冰色衝擊環（大小＝打擊半徑）、白色重擊星芒、碎冰；畫面回饋 heavy（較大震動、波紋、冰色閃光，暴擊更重）。霜爆圓頂太白、拿掉。
+- **大廳右欄**（既視感／靈薄獄／清醒夢）內容長時自己捲動（窄畫面時跟著整個大廳捲）。
+- **靈薄獄**保留「第 N 層要剛好 N 個惡性清醒夢」（使用者：是）。
+- 教學擴充（換記憶／精華、分解、升級之井、拖到地上）：完成，見下一節。
+
+## 教學：配裝課程（2026-12-01，背景代理）
+使用者：「教學還要教換記憶／精粹、分解等等機制」。玩家看到的字照遊戲現有用語寫「精華」。
+- **流程**（`src/sim/tutorial.js`）：第一區打完 → `lesson1`（記憶課，第一道門關著）→ 開門 → 第二區兩波 → `lesson2`（精華課，兩道門關著）→ 開門 → 裂隙。課程完成由 run 層設 `tu.lessonDone`。
+- **課程腳本** 新檔 `src/run/tutorial_lessons.js`（session.afterStep 只在 `run.tutorial` 呼叫）：每步一個提示（locale `tutorial.*`）＋檢查玩家真的做到（讀 run 配裝／手上／地上、session.log 的編輯操作），沒做到不前進：
+  記憶課：記憶祭壇（F）→ 撿起進空槽 → 按那一槽施放（提示帶變數 `{slot}`＝實際按鍵）→ 編輯面板拖曳互換 → 槽滿撿起拿在手上 → 按技能鍵／點槽放進去（舊的掉地上）→ G 拆解地上的。
+  精華課：精華祭壇 → 撿起（手上）→ 鑲進技能 → 再互換記憶（精華留在槽）→ 撿同種精華合併 → 編輯面板拆解 → 升級之井升級（夢塵不夠升級最便宜的一件時補到「價格＋10」）→ 拖到面板外丟地上（提示裡說明升級投入夢塵拆解退一半）。
+  課程物品被拆掉／弄丟會再放一個（不會卡住）。物品：E 槽開局放疾掠（假設：讓槽會滿）、祭壇墨矢、手上凝霜扇、燼脈砂×2、滯環（都是常見、任何槽可裝、不在 unavailable 清單）。
+- **小改動**：run.js `useShrine` 支援 `shrine.item`（固定掉落、不抽亂數；一般祭壇沒有這欄＝行為不變）；同一個節點用完的祭壇再出現新的一座時光柱會重新亮（draw_world.js：looping 播完才重生）；
+  教學英雄保護改成每 tick 檢查重掛（換配裝 rebuildHero 會換新英雄，以前保護會掉）；HUD 的教學提示改成一直顯示在最上面、互動提示接在下面（以前靠近祭壇／物品時教學提示會消失）。
+- **測試**：新檔 `tests/tutorial_lessons.test.mjs`（教學物品拿得到；記憶課、精華課每一步用 session 按鍵／edit 走完，含閒置不前進、弄丟再補、離井太遠不能升級、整個教學不寫存檔）；hunted_rooms 的教學流程測試改成跳過課程（設 lessonDone）。瀏覽器逐步驗過（真的 Ctrl 開面板、拖曳互換、拖到面板外、點升級）。
+- `npm test`：800 過、7 失敗（replay 6、assets 1，同一個錯「現在不能選路（phase=room）」＝回放分岔）。原因是同時進行的掉落池改動（rollSkill 不再抽角色專屬 Q/R，上面一節）：在副本把本次的 useShrine 與 afterStep 掛點拿掉一樣失敗；本次的其他改動只在 run.tutorial／world.tutorial 時執行。基準沒有重生（交給那邊決定）。
+
+## 靈薄獄（Limbo，深度 1–6）（2026-12-01，背景代理）
+使用者：「實作靈薄獄；ui 入口放在既視感下面，選擇後會取代掉『難度』的選擇」。規格：GameMod_Limbo.cs、Se_LimboBossDecorator.cs、RoomMod_Limbo_Decorator.cs、LimboDepthState.cs、UI_Lobby_Limbo_*／UI_LimboDepthIcon／UI_InGame_(Result_)Difficulty、diffLimbo；摘要 **docs/spec/LIMBO.md**。
+- **數值**：官方覆寫的 GameMod_Limbo 是 null → 用 assets 預製值（每層攻速移速 +2%（≤10%）、急速 +40、獵人 ×1.2、強度 +15%、護甲 +45、金幣花費 ×1.25、經驗 ×0.8、護盾 ×0.65、幻膚 +10%、元素持續 ×1.4、首領攻速移速 +20%、首領打人給迷惘 30／90），不是 C# 預設。資料 `src/content/limbo.js`。
+- **難度 diffLimbo**：`src/run/difficulty.js DIFFICULTIES.limbo`（＝夢魘，只有首領／小頭目護甲 45）；每張按難度查的表都補了 limbo（LOOP_FACTORS、NODE_MULTIPLIER、幻膚 defaultOn（開）、熔燈獸 COMPANION_LOOP、三誓斷界者 difficultyStardust）。不在大廳的難度清單裡。
+- **一局層** `src/run/limbo.js`：newRun opts.limbo（limboRunOptions：難度換 limbo、不帶既視感、只留惡清醒夢、**惡清醒夢數量 ≠ 深度就丟錯誤**＝規格開局條件）；run.limbo＝{ depth }（沒選不寫）；
+  金幣花費 ×1.25（商人價格 run.js、指引祭壇 star_effects.js guidanceCost、末日之口／昇華 room_props.js editShrineCost）；獵人擴散（mapgen.js arriveAt 新參數 spreadMultiplier）；房間設定 roomSetup().limbo；結算 result.limboDepth；
+  紀錄 recordLimbo → `profile.heroes[id].limboDepth`（只在勝利且更深時更新；mastery.js recordResult 回傳 limbo、歷史紀錄多存 limbo）。session 開局紀錄多 limbo 欄位（有選才有）。
+- **房內** `src/sim/limbo.js`（world.limbo，沒選＝null、每個掛點第一行返回）：createEnemy（攻速、移速、急速、強度、護甲、首領裝飾標記 e.limboBoss）、applyRunEffects（護盾 ×0.65）、combat.js（深度 6 迷惘，燃燒除外）、progression.js（經驗）、statuses.js applyElement（元素持續）、initLimbo（幻膚機率）。
+- **介面**：大廳小卡 `src/ui/limbo_card.js`（不進入／1–6 按鈕、已通過＝金色、這位角色的最深通過、所選深度的懲罰清單、「需要啟用剛好 N 個惡清醒夢（x/N）」）；選了深度：選角面板的難度欄換成「靈薄獄・第 N 層」（screen_select.js repaintDifficulty）、
+  既視感按鈕停用並清掉、清醒夢視窗非惡的變灰不能點、數量不合「出發」停用。徽章列（HUD／地圖／暫停）第一個是靈薄獄（滑過看懲罰）；地圖標題的難度字改成深度；結算畫面顯示深度與紀錄（新紀錄金色）。
+- 順手修：HUD 指引祭壇的提示改顯示實際扣的價格（guidanceCost：星座折扣＋靈薄獄；以前顯示原價）。召喚物用「母體 AD」當倍率時不再乘強度比值（母體已含），急速只加 +40。
+- **畫面** `src/render/limbo_fx.js`：首領與小頭目腳下暗紅旋轉環＋餘燼（Se_LimboBossDecorator）；首領房以外的房間外圍放暗紅結晶、不畫螢火蟲（RoomMod_Limbo_Decorator，depthOverride 6＝每層同一套）。
+- **沒做**（本作沒有的系統）：星塵、成就、外觀商店條件、名牌、多人、任務（Quest_Limbo）、LimboObject 場景開關、分難度勝場統計；解鎖條件（使用者：全部解鎖）。**假設**見 docs/spec/LIMBO.md（幻膚預設開、AD/AP 與急速換算、移速、金幣花費點、裝飾密度）。
+- **測試** `tests/limbo.test.mjs`（12 項：數值、難度表、開局規則、價格與獵人、怪物加成每層（含召喚物不重複乘強度）、護盾與經驗、元素與幻膚、深度 6 迷惘（直接打＋實際首領戰的範圍／投射物）、紀錄、介面與續玩、深度 5 機器人兩次一致且比夢魘難）。`npm test` **802 通過、0 失敗**，**沒有重生 goldens**（沒選靈薄獄時重播完全相同）。
+- 瀏覽器（?mute=1，自開分頁）看過：大廳選第 3 層 → 難度欄換掉、既視感停用、出發停用＋紅字 → 視窗裡勾 3 個惡夢（善／混沌變灰）→ 出發 → 地圖標題「靈薄獄・第 3 層」＋徽章 → 房內外圍結晶、HUD 徽章、首領紅環 → 倒下結算顯示深度與「還沒有通過」；console 無錯。預覽分頁的續玩存檔被覆蓋。
+
+## 詛咒補齊（22 種）＋清醒夢（15 種）（2026-11-30 深夜，背景代理）
+使用者：「先補齊所有缺少的詛咒，再實作完整的 15 種清醒夢」。規格：Se_Curse_*.cs、CurseStatusEffect.cs、Shrine_Hatred.cs、LucidDream_*.cs、Se_FishScales、Se_HarmlessWhispers*、Shrine_MarshOfDestiny_SeedOfTorment；數值＝official_parameter_overrides（Curses/*、LucidDreams/*）＞assets＞C#。
+- **詛咒**（資料 `src/content/batches/curses.js`，舊的 CURSES 從 roommods_more.js 搬來、那邊改轉出；房內 `src/sim/curses.js`；詛咒池 `src/run/curse_pool.js`）。新增 14 種（本作命名）：
+  痛滯 AmplifiedPain（受傷→攻速 −50%，2/4/8 秒，重設計時）、心錨 AnchorOfMind（1.25 秒後落錨，SmoothDamp 1.4 跟隨；>5.7 格→純傷害＝目前生命 12/18/24%（無視無敵）＋緩速）、
+  無知之福 BlissOfIgnorance（HUD 生命顯示「? / ?」）、暗慾 DarkUrge（多人限定，單人權重 0）、誘夢病 DreamAfflictionInductive（戰鬥中每 4–7/3–6/2–4 秒在預測位置光擊：半徑 3、1.25 秒、最大生命 15/25/35% 光傷害）、
+  僵夢病 DreamAfflictionParalytic（只有極；無法迴避）、帶電 Electrified（受傷暈 0.5/1/1.5，冷卻 1.75）、永劫 EternalLoop（永久迷惘 90 層）、淡憶 FaintMemory（每 8 秒封一個 Q/W/E/R 3/5/7 秒，不連續同一個；封住的槽也不能編輯）、
+  間歇爆裂 IntermittentExplosion（多人限定）、失我 LossOfIdentity（只有極；建英雄時不裝被動，解除後裝回；run 配裝不動）、靜夜 SilentNight（用了 Q/W/E/R → 全部封 1/2/3 秒）、
+  軟膚 SoftSkin（重／極；敵方傷害無視護甲與護盾；只在護甲 >20 或帶護盾類記憶／精華時抽得到）、夢遊 Somnambulism（戰鬥中每 8/5.5/3×Random(0.7,1.3) 秒自動朝隨機點施放一個能用的 Q/W/E/R／迴避）。
+  - 詛咒池（`pickCurse`）：照規格 availableStrengths（1/2/4 旗標）、chanceWeight（暗慾 2、軟膚 1.5、永劫與僵夢病 0.5）、IsViable；**假設**：身上已有的不再抽（舊做法保留；規格允許重複）。來源：憎恨祭壇（不變，只換抽法）、宿命沼（新）；惶惶照舊由引路針給。
+  - 解除：走過的房間數只算**第一次**去的房間（規格 !isRevisit；以前回訪也算）；擊殺數在首領房多算 9（規格首領＝10 次）。新類型 `travelZone`（進下一區解除）、`transient`（下一個房間就消失）。
+  - 封鎖：`world.slotLocks[槽]`（hero.js tryUse／揮刀接技能／迴避取消都檢查；session.edit 用 `editLocked`）。HUD 封住的槽變暗。永劫的迷惘 HUD 顯示「∞」。
+  - 計時狀態在 `world.curseState`、亂數 `world.curseRng`（房間種子衍生，沒有詛咒時不建）。
+  - 解除來源補上**淨域**（記憶 skill.mass_cleanse，規格 Ai_E_MassCleanse 會銷毀所有 CurseStatusEffect）：施放時英雄在範圍內 → `world.flags.cleanseCurses` → run_events.js 清空 run.curses 並提示。規格 Primus_Ending／北辰首領戰也會清詛咒，但都在結局或專屬流程（本作結局後就結算），沒做。
+  - 假設：淡憶的第一次封鎖在進房時就發生（規格的協程從詛咒建立起每 8 秒，跨房不中斷；本作每個房間重新計時）。
+  - 假設：夢遊一律瞄準射程內隨機點（本作技能讀英雄瞄準點，不分規格的錐形／點／目標施放）；心錨的「100% 衰減緩速」以平均 50%、2.5 秒近似；誘夢病傷害型別用魔法（規格 Default）。
+- **清醒夢**（資料 `src/content/batches/lucid_dreams.js`；房內 `src/sim/lucid_dreams.js`＝world.lucidFx；一局層 `src/run/lucid_run.js`＝run.lucidDreams／run.lucidState）。名稱全部本作命名：
+  善：淡星湯 BlandStarSoup（怪物傷害不帶元素，在逆印之後）、一路順風 BonVoyage（hunter.disabled：獵人不出現）、虛命繩 FalseLifeline（第一次清房 0.4 秒後回復已損失生命 25%；多人倒地部分沒做）、溫甲犰狳 KindArmadillo（幻膚一律換堅殼，護盾不變、生命上限不降）。
+  惡：魚鱗 FishScales（被怪物打傷→最大生命 −傷害×0.3（首領／小頭目 0.4；近戰 ×0.7）；護盾總量 ≤ 最大生命；指引祭壇恢復 20%（祝福 60%）×(累積＋最大生命)；進下一區歸零；跨房存 run.lucidState.fishScales、run.js heroMaxHp 同步扣）、
+  深創 GrievousWounds（治療／護盾 ×0.5）、狂命 MadLife（所有 predictionStrength＝0.8+0.2×亂數；獵人增益的 AI 覆寫優先）、宿命沼 MarshOfDestiny（見下）、繁殖過盛 Overpopulation（每波人口與同時在場上限 ×1.5）、
+  慎水母 PrudentJellyfish（覆寫 0.5/0.5/0.5：急速與等級冷卻縮減下限 50%（Lerp 夾住）、cutCooldown 的量 ×0.5，比例減冷卻與終極充能不受影響；敵人的急速倍率也有下限）。
+  混沌：擁抱凡軀 EmbraceMortality（**確認規格**：任何實體打「別的」實體 ApplyAmplification(1)＝傷害 ×2，英雄怪物都一樣；打自己與沒有來源的環境傷害不變）、
+  無害低語 HarmlessWhispers（出生完、會動的首領／小頭目：拿掉不可阻擋、生命 +15%、AD/AP +10%、韌性 50（控場時間 ÷1.5、緩速強度 ×0.5，statuses.js）；每 0.75 秒被控場 +1 怒氣，>6 → 生命 >35% 時 1.35 秒後扣 14% 生命換等量堅殼護盾）、
+  閃夢瓶 SparklingDreamFlask（回復球改給 特殊夢塵×Random(0.9,1.1)×0.4、指引祭壇改給 ×1.2 的夢塵，不回血）、
+  至暗衝動 TheDarkestUrge（怪物的範圍攻擊／投射物也打其他怪物（world.js victimsOf）；非首領怪物擊殺怪物→繼承對方加成＋135% 基礎生命、AD/AP +25%、攻速／移速 +10%、急速 +15、回滿）、
+  狂野 WILD（非首領／小頭目的怪物都帶獵人增益＋獵人屬性（依獵殺等級），照樣掉金幣經驗；新地圖 skippedTurns 歸零、獵人立刻起步；每區獵殺等級本來就歸零）。
+  - **宿命沼的苦難之種**：每區「第一個走進的房間」（**假設**：規格放在起點房，本作開局在地圖上沒有起點房；樞光庭不放）放 3 顆選項珠（source "marsh"，戰鬥房清房後才能選；選前出口鎖住 `flags.exitLocked`）。
+    選項照 PopulateChoices：強或極強／中／弱，隨機一個本區限定（×2）；懲罰權重（護甲、生命 0.55，其他 1；幻膚滿了不出幻膚類；已開每房詛咒不再出）、
+    護甲／生命懲罰＝(clamp(5÷擊殺時間, 1.4, 21)−1)×100×[0.25,0.5,1,1.25]（護甲 ×0.8，取 5 的倍數；擊殺時間＝最近 200 隻非首領非弱小怪的存活秒數，去頭尾 20% 平均×0.5＋中位數×0.5，存 run.lucidState.marsh.kills）；
+    攻速／移速 +10/15/25/30%、幻膚 +5/10/15/20%（任意＝加到房間幻膚機率，只在幻膚開著時有用；指定幻膚＝出生後另外擲，本區表先、永久表後）、本區每房隨機詛咒、本區詛咒（強＝重、極強＝極，進下一區解除）。
+    獎勵：混沌祭壇／記憶／精華（稀有度依強度）、金幣與夢塵（特殊金幣量 ×[0.3,0.75,1,1.2]±10%，夢塵也用金幣量＝規格原樣）、白金幣 1–4。
+    **沒做**：首領的小頭目特技懲罰（本作沒有規格的 MiniBossEffect 系統，權重 0）；Evil 清醒夢的首領星塵 +3（本作沒有星塵）。幻膚關著時「幻膚機率 +N%」選項權重 0（假設，避免無效選項）。
+  - 掛點全部「沒選就返回、不碰亂數」：world.js（initLucid、tickCurses、tickLucid、victimsOf）、combat.js（增傷、無元素、軟膚、護盾上限、擊殺）、enemies/common.js（生成、cdTicks 下限）、
+    skill_common.js（冷卻下限、減冷卻）、statuses.js（韌性、cripple）、hero.js（封鎖、cripple 攻速）、progression.js（回復球）、mirage_skin.js（溫甲犰狳、customAmount）、5 個 predictionStrength、encounter.js populationCap、
+    run.js（newRun opts.lucidDreams、heroSetupOf、heroMaxHp、enterNode、roomSetup、advanceZone）、session.js（新局紀錄、syncPersist 寫回、指引祭壇、編輯鎖）、room_props.js（pickChoice marsh、addCurse）。
+  - 其他區域的相容性（腳本檢查，沒放進測試）：至暗衝動＋全部 60 多種敵人各跑 25 秒（旁邊站兩隻怪）沒有例外、怪物確實互傷；無害低語＋14 隻首領每 0.75 秒暈一次跑 15 秒後打死，結束情形（倒下／轉階段沒死）與沒選時相同；失我＋夢遊＋淡憶＋靜夜下 9 位角色都能清房。
+    狂野＋伏擊：伏擊召來的獵手生成時已帶狂野的獵人增益，不再加第二次（假設；規格會不會重複不確定）。至暗衝動下怪物殺怪物不觸發英雄的擊殺效果。
+- **介面**：大廳右欄「清醒夢」小卡（既視感下面，中間留了 `TODO(靈薄獄 Limbo)` 位置）＋勾選視窗（`src/ui/lucid_window.js`：善／惡／混沌三組、點一下切換、全部取消、右邊說明）；開局把 `lucidDreams` 交給 newRun（沒選不帶欄位）。
+  徽章 `src/ui/run_badges.js`：HUD 左上（取代以前接在波次文字後面的詛咒字串）、地圖標題列、暫停選單；滑過看名稱、類型、說明、解除條件。苦難之種的選項珠提示「懲罰 → 獎勵」（清房前也看得到）。心錨的錨與錨鍊、curse.*／lucid.* 特效在 `src/render/curse_fx.js`（配方 fx_recipes.js EVENT_FX）。
+  瀏覽器（?mute=1，自開分頁）看過：大廳勾 3 個 → 地圖標題列 3 個圖示 → 房內徽章、淡憶封住的槽、無知之福「? / ?」、苦難之種 3 顆珠與提示、暫停選單徽章；console 無錯。預覽分頁的續玩存檔被覆蓋。
+- **測試**：新增 `tests/curses.test.mjs`（17 項：淨域解除、22 種對照規格池與覆寫值、詛咒池強度／權重／可行性、每個新詛咒的效果、第一批照舊、回訪不算房間數）、`tests/lucid_dreams.test.mjs`（22 項：資料與類型、開局欄位與存讀檔、15 種各自的效果、宿命沼流程與數值公式、宿命沼的詛咒懲罰與 session 獎勵（混沌／記憶）、幻膚關著時的指定幻膚、全部勾選機器人跑兩次完全一致）。
+  `npm test`：783 通過、7 失敗＝replay 6 項＋assets 重播 1 項，**開工前就失敗**（基準過期，另一工作階段的 S18／獵人改動）；**沒有重生 goldens**。沒選清醒夢時：3 個種子（16／7／33）機器人跑 8 房的摘要雜湊改前改後完全相同。
+  會讓舊重播不同的只有：憎恨祭壇抽詛咒（新池、強度與可行性）、詛咒走過房間數不算回訪、首領房擊殺數 +9——這些只在重播裡有詛咒時才有差。
+
+## 第十輪回饋（2026-11-30 深夜，主線）
+- **S18 人口曲線（使用者：規格從 50% 開始，我們從 70%）**：`src/run/encounters.js turnPopulation`＝Clamp(0.7+0.08×(本區第幾次房間旅行−1), 0, 1)，乘在每波預算上（run.js roomSetup 傳 turnIndex＝本區旅行次數）；同時在場人口上限 `src/sim/encounter.js populationCap`＝全域 4.5（原版房間的區段 3.75）×Clamp(1+0.03×區域索引, 1, 1.15)×難度 maxPopulation，嚴格小於才生成下一隻（小頭目不受限）。flow「首領勝利」改用簡單難度（驗證流程，不是勝率；S18 改了房間內容後種子 16 的機器人在普通難度會輸）。
+- **結算畫面**：多一個「回主畫面」按鈕（再入夢境＝大廳）。
+- **標題閒置**：`src/ui/title_idle.js`——10 秒沒操作，介面化灰（灰燼粒子從標題與按鈕飄起、元素褪灰淡出），底下脈動「按任意鍵開始」；按任何鍵／點滑鼠介面浮回（這一下不觸發按鈕；滑鼠移動只延後計時）。
+- **高難度首領多出來的招式**：不是本作自創——全部是規格的首領第二招式池（abilityPools[1]／BOSS_POOL_RULES，高難變體區域；困難每週目 1 區、夢魘 2 區），各首領檔案都有出處註解。不改。
+- **讀取畫面**（使用者：開遊戲先把該載入、該下載的弄好，要有進度條、風格符合遊戲）：畫面寫在 index.html（#loading，程式下載中就看得到；暗色暖光底、金色徽線、夢縛標題、金色進度條＋火花、飄起的像素餘燼、輪播小提示），`src/ui/loading_screen.js runLoading` 依權重合計：①所有 pixelfx 模組（renderer.preloadAllFx＝配方表＋素材清單＋直接用名稱的特效）②音檔（`src/audio/prefetch.js`：sounds.json／music.json 列到的檔案先下載成位元組，sfx.js／music.js 改用 cachedFetch，第一次點擊後直接解碼）③字型 ④先畫幾幀標題示範戰鬥暖快取；完成後淡出、主迴圈才開始。
+- 背景代理：詛咒補齊＋15 種清醒夢（進行中）；之後是靈薄獄（Limbo）。
+
+## 審查 B1／O1、S8、S9、S10、M5、M6（首領前廳＋教學房）（2026-11-30 深夜，背景代理）
+- **S8 小頭目抵達擲骰**：`src/run/mapgen.js arriveAt` 改呼叫原樣移植的 `applyArrivalMiniboss`（room_assignment.js）：有主要修飾器（含 Hunted）的房只累計不擲；被佔領的房照規格累計（以前跳過不計）。
+- **S9／S10 獵人**：地圖存規格原始座標 `map.points`（舊存檔沒有就退回正規化座標），傳給 advanceHunter；抵達順序照 ZoneManager 1340–1450：抽房 → 小頭目 → 獵人推進（currentIndex 仍是出發節點）→ 更新修飾器 → currentIndex＝目的地 → 已佔領就獵殺等級 +1。
+- **M5 被獵人佔領的房間**（規格 HUNTER_PROGRESSION.md、RoomMod_Hunted、Se_HunterBuff、RoomMonsters.WelcomingSpawnRoutine、RoomMod_MerchantBackpack；數值＝assets＋官方覆寫，`src/content/hunted.js`）：
+  - 修飾器（`updateModifiersByHunterStatus`，逐字照規格）：佔領（含非目的地的 AboutToBeTaken）→ 從末端拿掉一個主要修飾器（含抵達加的小頭目）、加 `roommod.hunted`；商人 → 加 `merchant_backpack`、`no_merchant`；狀態回到 None／AboutToBeTaken 拿掉 Hunted。三個新修飾器紀錄（chance −1／0，不會隨機放）。
+  - 房內（`src/run/hunted_room.js`、`src/sim/hunted.js`）：波次人口 ×Clamp(1+0.075x,1,2)；每隻波次怪 Clamp01(0.2+0.125x) 機率帶獵人增益（移速 +10%、攻速 +15%、急速 +40；生命 +(0.2+0.035x)、攻擊／能力強度 +(0.2+0.06x)、體型 ×Clamp(1+0.065x,1,1.35)、Clamp(0.1(x−1),0,0.6) 機率 AI 預判覆寫；不掉金幣經驗＝PickupManager.HandleDeathDrop）；幻象機率沿用 mirage_skins.js。
+  - 迎接波：已佔領節點每次進房（含回訪）延遲 0.5–1 秒（第一次再 +1.25），一般刷怪規則、人口 × 面積曲線（welcomingSpawnPopMultiplierByArea，面積＝可走格面積）× Hunted 倍率；迎接中出口鎖住（`flags.exitLocked`），迎接怪不擋區段清除。回訪清過的房間只有迎接波（取代以前「整房重刷＋10%×等級」）。
+  - 商人撤離：不開店、商人不見，原地留下背包（清房後 F：40% 記憶、否則精華）。伏擊的獵手改用同一份 applyHunterBuff（多了體型、預判、急速、不掉錢；移速改乘法）。
+  - 畫面：`src/render/hunter_fx.js` 紅色外框＋腳下紅環＋頭上紅三角，體型 `renderScale`；迎接開始／結束橫幅；地圖說明 `ui.map.huntedDesc` 改寫成真實行為；地圖修飾器清單不重複列 Hunted。
+  - **假設／沒做**：規格的波次獵人照字面拿不到生命／攻擊／體型加成（onAfterSpawn 早於擲 HunterBuff，規格標「待驗收」），本作照指示給（`HUNTED.statBonusOnWaveHunters`，改 false＝字面）；AI 預判覆寫只對有用 `predictionStrength` 的 AI 有效（森林五種沒有預判）；獵人砲擊（Artillery）與暗影步（ShadowWalk）規格標待契約化，沒做；回訪的迎接怪沒有幻膚。
+- **B1／O1 道具擺位**：新檔 `src/sim/prop_spots.js`：原版房間從戰鬥區段（離牆 ≥3 格）的可走格挑，離出口與入口 ≥4.5、祭壇 ≥3.5、彼此 ≥2.5；40 次都不合格取最不違規的。用在修飾器道具（run.js placeRoomProps 的 spot）、礦石（room_stones.js，出口距離從 3.5 提到 4.5）、伏擊召喚陣（末區段候選點）與夢魘之石（末區段、出口附近但 ≥4.5）。舊矩形房照舊比例。
+  **出口 F 優先**（session.js nearbyTarget）：站在出口 1.8 格內、離出口比離道具／商人／裂隙近 → F＝離開，HUD 顯示「離開」。假設：地上物品與還沒用的獎勵祭壇照舊優先（原版首領房的首領之魂、掉落物與出口都在場地中心，誤按會直接離開這一區）；G 拆解不看出口。
+- **M6 首領前廳與教學房**（docs/ROOM_LAYOUTS.md「首領前廳與教學房」）：轉換器 `--extra` 只寫新的 `room_layouts/extra.js`（7 間前廳＋教學房；各區域檔逐位元組不變）。
+  - 前廳流程 `src/run/boss_antechamber.js`：進首領節點 → 前廳（沒怪、出口開著）→ 走進觸發圈 → 記 `roomEntry.anteDone`、存檔 → 首領房；續玩直接首領房。測試控制台 `boss` 直接進首領房（略過前廳）。
+  - **教學入口：`session.startTutorial({ heroId?, seed? })`**（預設燧痕＝規格 Lacerta）：建教學專用 run（`run.tutorial`，存檔包一層永不寫入、不動原本的續玩存檔）、房間 room.spec_0147；腳本 `src/sim/tutorial.js`：甦醒（F，雕像回滿）→ 第一區關門刷 2 苔囊 → 第二區關兩道門刷磐鉗＋2 苔囊 → 再 2 磐鉗 → 開門 → 走進裂隙區段開裂隙 → F 離開＝`view "title"`、`tutorialDone true`。英雄保護（半血以下減傷、致命鎖 1）。提示文字 locale `tutorial.*`，HUD 在沒有其他提示時顯示 `world.tutorial.prompt`。假設：甦醒時沒有鎖移動、補血一次補滿；第二、三段教學（技能與精華、獵人）沒做。
+- **測試**：新檔 `tests/hunted_rooms.test.mjs`（10 項：S9／S10 逐步對照規格順序＋原始座標、S8、修飾器替換、迎接波與出口鎖、獵人增益數值、商人背包、134 間戰鬥房道具距離、出口 F 優先、前廳（機器人走得到、續玩）、教學整段）；boss_heal 的整局測試改成先走過前廳。
+  **goldens 已重生**：原因＝前廳（每個首領節點多一個 world）、獵人順序與座標（S9／S10 改變佔領的節點）、Hunted 改成拿掉一個主要修飾器＋迎接波、道具擺位與礦石位置。重生後 `npm test` 748 通過、0 失敗。
+
+## 終極技充能、迎刃殘留特效、B3 施放完成順序、S11 雙衡劍半圓（2026-11-30 深夜，背景代理）
+- **終極技充能**（使用者：「把終極技充能的機制做進去，並且所有終極技充能所需的降到一半」；**改掉了以前「終極技能維持時間冷卻」的決定**）。
+  規格（`behavior/csharp/SkillTrigger.cs`）：終極技（SkillType.Ultimate）主配置 `ShouldTickCooldown` 回 false＝不隨時間冷卻；`ChargeUltimate(x)` 扣未縮放冷卻 x 單位
+  （x ÷ sbCooldownMultiplier ÷ 能力急速倍率；`*100/cd` 與 `*cd/100` 互相抵消）；需求＝`configs[0].cooldownTime`；四個來源 `EntityEventOnAttackHit`（只有普攻 DoBasicAttackHit，0.2125×強度）、
+  `ActorEventOnDealDamage`（對怪物 0.2125／元素狀態 0.0425 ＋傷害÷最大生命×類型係數）、`ActorEventOnKill`（次級／一般／小頭目／首領 0.1275／0.6375／12.75／42.5）、
+  `EntityEventOnTakeDamage`（0.2125／0.0425 ＋25.5×傷害÷不含加成最大生命）；常數已含 Ult_GlobalChargeMultiplier 0.85。等級急速 0（GameManager.GetGainedSkillHastePerSkillLevel）；
+  鎖冷卻（實例存續）時不充能；減冷卻 `ApplyCooldownReduction` 對終極技 ÷(100/需求)＝「減 N 秒」充 N%，`ByRatio`＝需求×比例。星座 Se_Star_D_UltimateChargeSpeed＝所有終極技 SkillBonus 1/(1+v)。
+  - 新檔 `src/sim/ultimate_charge.js`；`skill.ultimate`（hero.js makeSkill；星座 `skillType` 可改：日常意志、常備架式→一般；拳意終章→終極）；`startCooldown`／`cutCooldown*`／`tickCharges` 對終極技改走充能；
+    三個 `lockCooldown`、迴響圈、蛇紋祝禱的「+= 存續時間」改成 `ultLockUntil`（不充能）；外部把冷卻設成現在（nocd、預覽、星座重置）＝充滿；反過來已充滿卻被寫回「充能中」（首領鎖槽解鎖還原舊值）＝維持可施放。混沌精華（elDiscord）的暫代記憶不沿用原記憶的終極旗標。`monsterType` 從 progression.js 共用。combat.js 在每段傷害與擊殺呼叫充能。
+  - **需求減半（使用者調整，資料標註）**：凜決 35、斷潮架式 50、歸炬 75、均衡裁光／彼方領域／湮滅戰吼／裁罪斷台／迴響圈 50、蛇紋祝禱 40、護爐境 60、崩星幕 40；已刪的劫火隕星、萬年封凍也改 50；拳意終章 100→50。
+  - 跨房保存：`skill.state.ultLeft` 加進 `params.persistKeys`（session.syncPersist 原有機制寫 run.itemState，依 uid）；新局／新撿到的終極技是充滿的（規格 startCharges −1）。
+  - 介面：HUD 終極技由下往上填金色＋已充百分比（style.css `.ult-charging`）；說明卡「戰鬥充能 N」、說明文字自動加一行「不隨時間冷卻，靠戰鬥充能…」（describe.js `isUltimateDef`、locale `ui.ultCharge`／`ui.ultChargeDesc`），各終極技說明拿掉「冷卻 N 秒」；
+    天穹之星說明改「所有終極技能的充能速度」（以前只加 R 槽急速）。開隙鏡、回光槽對終極技改用需求×比例。解縛翼、雨芭的終極判斷改看 `skill.ultimate`。
+  - 假設：本作普攻強度一律 1；召喚物（ownerId）的傷害／擊殺算英雄的；只有燃燒跳傷算「元素狀態」。沒做：戰意不止（Husk）的「每次命中終極充能 0.5%」仍是舊的固定延長。
+- **迎刃原地殘留**：施放時 event_fx 另外在施放位置播 `cast.riposte`（impacts/shield-block，不跟隨）→ 刪掉（配方一起刪）；只留跟著英雄的 guard-arc。格擋閃光 `block` 改成跟著格擋者（迎刃事件多帶 `entityId`；敵人也會發 block：寒峰敵人帶 entityId＝跟著敵人，寂鐘原首領沒帶＝照事件位置）、反擊 `parry`（只有迎刃發）跟著英雄。瀏覽器看過：施放後移動 4 格，原地沒有東西；格擋反擊的閃光跟著英雄。
+- **B3（施放完成在傷害之前）**：規格 `AbilityTrigger.OnCastComplete` → `OnCastCompleteBeforePrepare` 在建立實例的當下（channel 結束），迴響鉚（Gem_C_Responsibility）就是在那時開始收這個實例的傷害。
+  用新測試逐一施放所有主動記憶，找出 **23 個「先命中才 castComplete」**：躍刺、斷風進、裂冰踏、雙衡劍、震壁拳、疾掠、燼口砲、交鋒（衝刺與旋轉）、裂顎撕咬、引燃烈性、電光步舞、換影、靜電逸散、裂界巨震、燼閃、裁罪斷台、灼步突進、沉默割喉、冥衝、蝕心重擊、寒潮俯衝、暖裂、封爐律。
+  全部改成在實例建立時（channel 0 → use()；有 channel → 讀條結束那一刻；灼步突進 schedule 在 channel 0.125 秒）呼叫，傷害照舊。順序改變的副作用：這些記憶的「施放後」精華效果（增益、元素轉換…）現在會套到這一次的傷害（＝規格）。
+- **S11 雙衡劍**：arcDeg 120 → 180（規格 11 點輪廓＝半徑 5 的半圓，原點在施放者）。特效從側視的 double-slash 改成新自製模組 `custom/arc-sweep`（俯視扇形掃斬，半徑與角度照判定、物理暖白／魔法冷青）；模擬在 strike 事件帶 `halfArc`。瀏覽器看過半圓蓋住判定範圍。
+- **測試**：新增 `tests/ultimate_charge.test.mjs`（8 項：資料減半、11 個終極技 200 秒不回、來源數值、急速與天穹之星、鎖住不充能、N 秒＝N%、跨房、星座改類型、說明）、`tests/cast_complete_order.test.mjs`（所有主動記憶命中不早於施放完成；23 個修過的記憶鑲迴響鉚都會追擊；把舊 common_skills.js 換回去會抓到 4 個）；
+  ultimate_charge 另有實際流程（戰鬥中換槽、清房走出去、存檔續玩都保留 ultLeft）、首領鎖槽不卡住、拳意終章放完進充能／日常意志是 14 秒時間冷卻；required_a 加 S11（側面 75° 打得到、後方 125° 打不到、特效事件帶 halfArc）；required_c／d／f 的終極冷卻斷言改成充能。
+  **goldens 已重生**：原因＝終極技不再隨時間回復（機器人放完 R 之後要靠戰鬥充能）、需求減半、23 個記憶的施放完成提早（迴響鉚等觸發時機）、雙衡劍範圍變大、跨房存 ultLeft（存檔雜湊）。重生前只剩回放類失敗；只關掉充能（保留減半資料）時回放仍不同，所以改動確實來自本次。其他工作階段同時在改檔，沒有完全隔離驗證。`npm test` 750 通過、0 失敗（含其他工作階段的新測試）。
+- 其他行為差異：天穹之星不再加快非終極的 R 槽記憶（例：迎刃）；`cutCooldownRatio`（剩餘×比例）對終極技是「剩餘充能×比例」（挨揍有理＋拳意終章時；規格 ByRatio 是需求×比例，沒改）；靜電逸散、冥衝的施放完成在按下時、開始冷卻仍在放出時。
+- 預覽分頁（localhost:5174）開了一局新遊戲測 HUD，該分頁的續玩存檔被覆蓋。
+
+## 規格經濟與難度（GAME_AUDIT S2 S3 S5 S6 S7 S15 S17 B4 B5 B6 B7 M3；2026-11-30 深夜，背景代理）
+- **S2**：拆解夢塵倍率補角色專屬 1.25、被動 2、獨特 2；物品價值補角色專屬 160、獨特 225（精華 120／200），照規格 GSS-Default 對常見的比例（S1 的完整價值公式不在這次）。稀有度用 `room_props.js rarityOf`（改成 export；資料沒寫稀有度、slot≠any＝character）。
+- **S3**：首領之魂 金幣 `randomRound(Range(20+20z, 30+20z))`、夢塵 `randomRound(Range(30+15z, 40+15z))`（Shrine_BossSoul.Explode；DropGold 給原數，不乘經濟倍率）；專屬掉落：記憶 `rollSkillLevel`、精華 `rollGemQuality`（loot_scaling.js，規格 SelectSkillAndLevel／SelectGemQuality），資料的 `bossDrop.quality: 100`（假設）不再使用。`randomRound` 移到 `src/sim/rng.js` 共用（progression.js 改用它；room_props.js 還有一份私有的，沒動）。
+- **S5**：擊殺金幣 ×(1+0.15×區域索引)（GetAdjustedGoldAmount_Income → globalGoldEconomyMultiplierByZoneIndex）。
+- **S6**：`difficulty.js` 補 healRaw（夢魘 0.55）、abilityHaste（−10／0／10／25）、miniBossArmor／bossArmor（夢魘 25）、maxPopulation（1／1／1.1／1.2）、score（1／1.5／2／4）。接線：
+  - 治療：`heroSetupOf.healRaw` → `createHero` 乘進 `hero.healAmp`（規格 takenHealProcessor ApplyRawMultiplier）。首領戰後回滿（boss_heal.js，本作假設）不經 heal，不受影響。
+  - 急速：`cooldownMultByHaste`＝Lerp(0, 1, 1/(1+h/100))，**Mathf.Lerp 夾 t，所以簡單的 −10 等於沒效果**（冷卻不會變長）；普通 1、困難 1/1.1、夢魘 0.8。`createEnemy` 存 `e.cooldownMult`，`setCooldown` 與新的 `cdTicks(e, 秒)` 乘上它；區域包自己的充能系統也改用 cdTicks（霜燧首領、礦潮首領、寂鐘原敵人、風桅 kit、熔脊 common、特殊首領 kit、Erebos 兩處＝與首領自己的急速相乘，近似）。最短間隔（minDelay）、SetCooldownTime、取消時的冷卻沒乘。
+  - 護甲：`createEnemy` 首領＝bossArmor、小頭目＝miniBossArmor（規格 heroicBossArmor／miniBossArmor，依怪物類型）。
+  - 沒接到的：用固定 `scale: { hp: 1, … }` 生成的召喚物（裂冠的增援、一般怪的召喚、Erebos／Obliviax 的幻影）沒有難度急速（規格它們也是 Monster，會吃難度）。
+  - 人口：規格 maxPopulationMultiplier 只乘「場上人口上限」（GameManager.maxSpawnedPopulation＝4.5×…×難度倍率、At_Summon），不是刷怪預算。本作接到唯一有人口上限的地方：光元素首領召喚冷卻（zone_special_light_moves.js summonCooldownMult）。**全域人口閘門本作沒有**（S18 的一部分：還要回合曲線、區段上限 3.75、每條 MonsterSpawnRule 的 onOverPopulation Stall／Ignore、stallCancelTimeout 90），所以難度人口倍率在一般戰鬥房目前沒有作用，等 S18 一起做。
+  - 分數：規格程式沒有讀 scoreMultiplier 的地方（沒有分數系統）；本作記在 `run.result.scoreMultiplier`，沒顯示。
+- **S7**：選角難度四種（`screen_select.js` DIFFICULTY_ORDER），locale `ui.difficulty.nightmare`。規格夢魘數值（diffNightmare）**齊全**；規格包**沒有**的只有夢魘解鎖條件（使用者：預設全解鎖，不用）。規格有但本作沒用的（每個難度都一樣沒用）：predictionStrengthCurve（敵人預判，本作一條固定曲線）、positionSample*、bossKillBonusStardust（沒有星塵）、enableBleedOuts／lostSoulDistance（多人）。
+- **B6**：難度說明改成照實際數值，由 `DIFFICULTIES` 填入（生命／傷害 %、每輪強化首領區數 hardBossZones：困難 1、夢魘 2；夢魘護甲 +25、受到治療 −45%）。
+- **B7**：說明模板新佔位 `{zp.參數}`＝怪物生命參數 × 區域／難度生命倍率（describe.js；content_rules 認得）。伏擊說明改用它：地圖節點卡傳 `zoneHp`＝`difficultyScale(難度, 區域索引, 區域).hp`（與 mod_ambush 同一個倍率、同樣 Math.round）；圖鑑沒有區域 → 「1500（隨區域成長）」。房內沒有顯示修飾器說明的地方。
+- **B4**：`run.roomsClearedBefore` 在 advanceZone 累計前幾區的 `cleared.length−1`，結算 roomsCleared 跨區（含週目）；`clearedCount`（刷怪池解鎖）照舊每區。
+- **B5**：熟練度保底拿掉小頭目擊殺×1.5（使用者：不用記錄小頭目擊殺）；其他照規格。偏離寫在 mastery.js 檔頭。
+- **S15**：全倒後 4 秒才結算（session.js DEFEAT_DELAY；規格 RUN_PROGRESSION「失敗與結局」）。
+- **S17（只做「途中存檔要求已清房」；冷卻、充能不還原）**：`session.commit` 只在 `world.flags.cleared`（或不在房間）時寫存檔（`midRunSaveAllowed`，規格 IsEligibleForMidRunSave）。
+  **戰鬥中的編輯現在怎麼運作**：戰鬥房／首領房還沒清房時，提交（編輯配裝、拆解、撿取、放槽、房內道具、worldFlags…）照樣立刻套用到記憶體裡的 run、記錄、重建英雄，只是不寫存檔；
+  清房的那一刻（afterStep 清房分支的 store.save）連同這些編輯一起存。被獵人佔領的回訪房不走清房分支，`s.unsavedCommits` 會在 flags.cleared 後補存一次。
+  戰鬥中重新整理＝讀回進房存檔、整間房重打，這場戰鬥裡的編輯／拆解／撿取跟戰鬥一起退回（全有或全無；存檔裡沒有半套用的狀態，uid 不會重複套用，「一次提交＝套用＋標記＋存檔」在清房那次存檔成立）。
+  商人房、起點房、已清的房一進來就是 cleared，照常每次提交都存。結局與死亡的存檔（結算）不受影響。`restartRoom` 也一樣回到進房狀態。
+- **M3**：新檔 `src/ui/confirm_dialog.js`（`confirmDialog`、`confirmNewRun(actions, start)`）：有續玩存檔時按「開始」先問「開始新的夢境？」覆蓋並開始／取消，**預設焦點在取消**，Esc／點背景＝取消。選角面板的開始按鈕呼叫（大廳包著同一個面板，瀏覽器看過：夢魘說明、對話框、Esc 取消後存檔不變）；main.js actions 加一行 `hasContinue`。
+- **測試**：新檔 `tests/difficulty_economy.test.mjs`（10 項）；mastery、loop（死亡等 5 秒）跟著改。`npm test`：728 通過、7 失敗＝replay 6 項＋assets 重播 1 項（基準過期）。
+  **goldens 沒有重生**：開工時基準是過的，但在我改模擬之前，另一個工作階段的獵人佔領房改動（hunted_room.js、encounters population）就讓 riposte_route_seed7 第 3 房（room.spec_0172）跑不完（「現在不能選路」）——把我的 S2 改動（一次）、敵人護甲／冷卻改動（另一次）分別暫時還原後都一樣失敗。我的改動也一定會改基準（S2 夢塵、S3／S5 金幣、S17 存檔序列、S15 多 2 秒、B4／scoreMultiplier 結算欄位）。
+  用目前程式重錄兩個案例自我比對（重播、每個選路前重新整理、3 個房間戰鬥中重新整理）全部一致（full_run_seed16：25 房、跨到區域 2；riposte：14 房）。等獵人那邊收尾後再 `npm run goldens`。
+
+## 大廳（M1）＋背景音樂槽（M7）（2026-11-30 深夜，背景代理）
+- **大廳**（標題「新的夢境」／結算「再來一局」→ 大廳 → 開局）：新檔 `src/ui/screen_lobby.js` 把原本的選角面板（`screen_select.js`，沒改它）整個包進來，外加：上方大廳標題＋隊伍區（1/4，你＝房主＋3 個空位；**建立房間／加入房間按鈕停用**＝多人入口，TODO 指向 docs/MULTIPLAYER_HANDOFF.md 第 4 階段）、右側既視感、**教學按鈕（停用；`actions.startTutorial` 存在時自動啟用）**。`main.js` 的 view 改名 `lobby`（`actions.toLobby`；`toSelect` 保留為別名，標題與 M3 確認框照舊呼叫）；`ui.js` 的 `select()` 改 `lobby()`。選角面板的「出發」照舊呼叫 `actions.newRun`，大廳包一層補上 `dejavu`。不做解鎖、成就、星塵、清醒夢、禁用清單、2.1 秒開局延遲（使用者指示）。
+- **既視感（免費）**：新檔 `src/run/dejavu.js`。規格 PlayGameManager.DoDejavuSpawn：記憶等級 1、精華品質 100；排除角色專屬／被動（本作 slot ≠ any）與 excludeFromPool。清單記憶、精華兩組各依稀有度排序；同一件點兩次取消（CONTROL_AND_LOBBY.md）。**假設**：規格掉在起點房間英雄腳邊；本作開局在地圖上沒有起點房間，所以直接裝上（記憶＝第一個空技能槽，開局是 W；精華＝第一個空插槽，在星座開局精華之後；都滿就拿在手上），同 star_effects 開局精華的做法。`newRun(opts.dejavu)`；沒選＝開局完全不變（回放不受影響）；`run.dejavu` 記 id。規格的成本表（Common 75…Legendary 350）、勝場解鎖（wins≤0 鎖住）、禁用確認都沒做。
+- **清醒夢：沒做，等使用者決定**（規格 15 種、數值齊全；只有 MarshOfDestiny、FalseLifeline 碰到詛咒；詳見本次回報）。
+- **背景音樂槽**：新檔 `src/audio/music.js`（槽位、退回順序、`pickMusicSlot` 選曲、播放器：循環、淡入淡出 `_crossfadeSeconds`、loopStart／loopEnd、同一首不重頭；沒填＝不發請求、讀不到＝警告一次後安靜）＋ `assets/audio/music.json`（23 格全空）＋ `assets/audio/music/` 資料夾。`sfx.js` 建獨立的音樂音量節點（不經過音效 master）並提供 `playMusic`／`setMusicVolume`／`musicState`；`main.js` 每幀 `audio.playMusic(pickMusicSlot({ view, session }))`。Esc → 設定加「音樂音量」（settings.js `music` 預設 0.5）。`?mute=1` 時音效、音樂都 0，改設定也不會打開。`sounds.json` 補上程式有用但清單漏的 `shot`、`levelup`、`shrine`、`pickup`。`assets/audio/README.md` 重寫：音樂槽表（檔名建議、何時播放、退回）、全部音效鍵。
+- **測試**：新增 `tests/lobby.test.mjs`（6 項：清單範圍與排序、記憶進 W、精華品質 100、沒選／不合法＝開局不變、滿了拿手上、session 開局＋存讀檔）、`tests/audio_slots.test.mjs`（5 項：music.json＝程式槽位且 README 有列、sounds.json＝sfx.js 的 sample 鍵、選曲、退回、播放器在全空／清單讀不到／檔案 404／正常／換曲各情況）。瀏覽器（?mute=1）走過：標題 → 大廳 → 換角色 → 困難 → 既視感選精華 → 出發，開局精華鑲在 Q 第一格品質 100、音樂槽依序 lobby → zone_duskhusk、只有 music.json／sounds.json 兩個請求；1024 寬時右欄移到下方、沒有橫向捲動。
+
+## 第九輪回饋（2026-11-30 深夜，主線）
+- 使用者從 docs/GAME_AUDIT.md 選修：B1 B3 B4 B5（不記小頭目擊殺）B6 B7、S2 S3 S5 S6 S7 S8 S9 S10 S11 S15（4 秒）S17（只做「途中存檔要求已清房」）、M1（大廳；解鎖全開、既視感免費、清醒夢先查規格不做）M3 M5 M6（只做教學房、首領前廳）M7（音樂／音效空位）、終極技充能（所需減半）、迎刃原地殘留特效。四個背景代理分工進行中。
+- **S18（先不改，等使用者決定）**：規格 `monsterSpawnPopulationMultiplierByTurnIndex＝Clamp(0.5+0.08×回合, 0, 1)`（catalogs/settings_and_pools.json；GameManager.GetAdjustedMonsterSpawnPopulation 乘在每波人口上；ZoneManager 每次房間旅行 currentTurnIndex+1、進新區域歸 0）。也就是每一區第 1 間房的怪只有一半，之後每間 +8%，第 7 間才滿。另有同時在場人口上限（全域 4.5、區段 3.75，×(1+0.03×環境等級) 最多 1.15）。本作的每波預算直接用規格刷怪規則的原始值（zones.js `budget`），沒有乘回合倍率、也沒有同時在場上限 → 每區前幾間房怪比規格多（第 1 間約 2 倍）。
+- **O7（已修，不影響玩法）**：`world.events` 是「發生過但還沒被畫面取走」的事件清單；瀏覽器每幀取走，但無頭模擬／測試／之後的伺服器不取就會一直長（每房數萬筆、吃記憶體）。emit 加上限：超過 4000 筆只留最近 2000 筆。模擬裡唯一讀它的是星座擊殺金幣（只看同 tick 最後 12 筆），不受影響；回放測試全過。
+- **多人開工指引**：docs/MULTIPLAYER_HANDOFF.md（鐵則、現況、P1–P5、五個階段、規格出處、連線方式比較：推薦自架 Node 權威伺服器＋WebSocket）。
+
+## 回復球／首領回血／升級減冷卻／商人 6 件／星座（2026-11-30 深夜，背景代理）
+- **回復球（規格有，本作數值修正＋看得見）**：掉落機率本來就照規格（GameplayExperienceSettings regenOrbDropChanceOn{Max,Low}Health：一般怪 滿血 2.5%→空血 5%、次級 0.25%→0.5%、小頭目／首領 100%，× 難度 簡單 1.6／普通 1／困難·夢魘 0.9 × 甘露之星）。
+  修正：回復量照官方參數 `official_parameter_overrides.json` Ai_RegenOrb_Projectile **healRatio 0.125、ticks 1**（以前用 C# 預設 15%／6 次）；Pickup_RegenOrb 預製物：**出生 0.5 秒後才能撿、英雄 5 格內加速飛過去（10→30、最高 8 格／秒）、0.75 格撿起、沒人靠近累計 16 秒消失**（以前沒有吸引、1.1+半徑就撿）。
+  看得見：`orb.drop` 配方＝holy/heal 一圈＋跟著球的 `pickups/heart-pickup` 跳動愛心（WORLD_OK 例外，回復球本身就是道具）；`orb.expire` 小煙。`dropRegenOrb()`（progression.js）給買賣藥香共用；藥錢星改成一筆＝一顆球。熔脈立柱照規格 type＝Lesser（以前算一般怪）。
+- **打倒首領回滿血（假設，規格沒有）**：規格只有首領必掉回復球、換區時倒地隊友回滿（ZoneManager.cs）。新檔 `src/sim/boss_heal.js`：encounter.js 偵測 bossDefeated 時開始，3 秒內每 tick 補「缺少÷剩餘 tick」、最後補滿（不經 combat.heal、不吃治療減少、不觸發治療類效果），狀態在 world（撿首領之魂重建英雄也接著補；清房存檔時還在補就存滿血），結束發一次 heal 數字；事件 `hero.bossHeal` → `nature/healing-bloom` 跟著英雄（前景，dy 6：花開那 3 秒會蓋住英雄，放背景會被英雄擋住看不到）。瀏覽器看過花開。
+- **記憶升級減冷卻**：模擬本來就有（每級 +6 急速）；全部 115 個主動技能 1 級 vs 11 級逐一施放比對，冷卻都有縮短。使用者看不到的原因是**說明卡與說明文字一律顯示資料冷卻**。修正：`levelCooldownMultiplier`（skill_common.js）＝規格 1/(1+0.06(L−1))，**改成跟其他急速相乘**（規格 SkillTrigger.cs 1474 各 SkillBonus 相乘；以前同一個分母相加），亂時帷換算跟著改；describe.js 的 `{p.cooldown}` 與 item_view 說明卡用 `skillCooldownAt`（卡片附「1 級 Xs」）；memories_common_rare_a_kit 的 lockCooldown 保底值也縮短（以前鎖住期間 HUD 顯示未縮短的總冷卻）。
+  其他等級／品質成長稽核（對規格 catalogs/skills.json、essences.json 的 rawDescVars，**只比資料**）：技能 74 個「每級加值」變數都在 params 找得到數值、且參數名在 src/sim 有被讀（沒有逐一讀處理器）；183 個傷害係數的 m 全部＝規格 basicAddedMultiplierPerLevel÷0.25，回血／護盾係數寫死在處理器的 growth(skill, m) 抽查都吻合；精華 G(m) 品質成長的資料全部吻合（處理器有沒有用品質沒逐一查）。
+  沒對到／沒查：還原（銅芒）規格給友軍回血 0.18 AP（單人只影響召喚物，未做）；燃拳 adBonusDmg（規格成長 0）找不到對應參數；規格 scalingType "unknown" 的 40 個技能、28 個精華變數是由其他變數算出來的運算式（例 ticks×interval），沒有獨立檢查。
+  **規格差異沒改（請使用者決定）**：規格終極技（SkillType.Ultimate：R 槽角色大招、斷罪巨劍、萬年封凍、末日隕星、英雄歸來等）每級 0 急速，冷卻改用戰鬥充能（SkillTrigger.ChargeUltimate：攻擊命中、擊殺、造成／受到傷害充能）；本作沒有終極充能，所以終極技照樣每級 +6 急速。
+- **商人 6 件、魅商之星 8 件**：規格 PropEnt_Merchant_Jonas skillTypeCount 3、gemTypeCount 3，Se_Star_I_MoreShopItems 每次加貨＝記憶、精華各 +1，最高等級 addChance 1（必定）。stockShop 改 3+3（記憶在前、精華在後；拿掉以前固定的一顆稀有精華、refreshShop 的 `i === 3` 耦合），魅商之星 8、再加挑剔客（燧痕）10。攤位：新檔 `src/run/shop_stands.js`（原本 4 個不動，其餘排外圈可走格），session.syncLoot 用它；沒有重跑房間轉換器（另一個工作階段在改）。
+- **星座**：305 顆的等級數都＝規格 maxStarLevel；有 StarScalingValue（或說明 star 變數）的 188 顆 values 都吻合，**唯一錯的是奇點逆轉（星躍）[12,16,20] → [12,14,16]**；彈性星（1 級、數值在技能欄位）抽對規格欄位 97 個吻合，其餘多是開關（值 1）或本作換算，沒逐顆追：鍊金（Aurena）金幣 0.5（規格每秒 2）、燃燒彈爆炸、快手攻擊效果、乙太衝刺距離；耐火補上燃燒持續傷害的 burnDamageReduction（以前燃燒不減傷；starMods 的 takenAmp 可以是陣列、多 skill 條件）。越走越快把規格固定 ×1.3 乘進 values、健步 bonus＝values×0.5（照規格 amp 0.5），都對。戰意不止（Husk）規格是「每次命中延長 0.2 秒＋終極充能」，本作固定延長（舊假設，未改）。
+  **夢屑之星內建**：資料 `builtIn: true`；applyStars 一律套用最高等級（18%／2 夢塵）且去掉 run.stars 裡的同一顆（舊存檔不重複）；fitStars 拒絕（不佔想像格）、starsForRun／星座盤略過，星座盤上方提示「所有角色內建：夢屑之星（…）」。
+- **測試**：新增 cooldown_level、shop、boss_heal、stars_builtin（有規格包時逐顆比對星座數值）、progression 回復球三項；flow 拆解夢塵改看差值（內建夢屑之星會在清房時給夢塵）；fx_recipes WORLD_OK 加 heart-pickup。
+  **goldens 已重生**：原因＝內建夢屑之星讓每次擊殺多擲一次 world.rng（所有回放後續戰鬥都變）、回復球數值與吸引、首領回血、商人貨架改 3+3、冷卻倍率改相乘、熔脈立柱改次級。注意：重生時其他工作階段也在改檔，「只因本次改動」是從改之前 687 通過／0 失敗的基準推斷，沒有隔離驗證。之後又加：清房存檔在首領回血中當作滿血（summarizeWorld）、攤位避開出生點／出口／商人／貓、orb.drop 愛心只給回復球（獵首牙的力量寶珠也用 orb.drop）——基準不變。`npm test` 706 通過、0 失敗。
+
+## 首領與戰鬥回饋（2026-11-30 深夜，背景代理）
+- **三誓斷界者：拿掉破壞地形**（使用者：「不要有那個破壞地形的機制」）：刪除 `src/sim/batches/zone_special_primus_arena.js`（8 塊片塊、打碎、救回扣半血、腳下受保護、倒下後復原）。轉換序列等 2 秒後直接進適應球／起身（不再落墜刃，轉換短約 1 秒、少用幾次 RNG）；斷域墜刃一律落在目標位置；拋離的刃只看房間可走格；資料拿掉 arena、keepUnbroken 等。場地、終局走廊、地板接縫（裝飾）照舊。交接：docs/zones/special.md「場地片塊（已拿掉）」、special_primus.md 開頭註記。
+- **聚式光彈躲得掉**（傷害數值不變）：通道中畫瞄準線（跟著英雄、最後 0.3 秒鎖定）→ 直線光彈（速 10、半徑 0.35、射程 14，不追蹤），**碰到才算**，迴避無敵穿過；連鎖先畫 0.45 秒瞄準線，同一人時從命中點後方 4 格彈回；打空且 r2.75 內沒人就結束（規格會飛向隨機點）。新參數在資料標假設；`projectiles.js` 加 `onEnd(world, p, reason)`。
+- **裂地冠龍・裂地震鏈不追蹤**：三條鏈沿起手方向直線前進（＝通道中的瞄準線），`chainTurnDeg` 保留不用（偏離規格，寫在資料與 docs/zones/despair.md）。
+- **青鋒被動震動變小**：event_fx.js `PASSIVE_SHAKE`（守鋒 guardedge、先鋒權 vanguardStack／vanguard 的命中，與 vanguard.finish）：shake × 0.58（位移＝shake²，約 1/3），暴擊／重擊附帶的畫面推近 zoomKick 與色差 × 1/3。其他技能不變。瀏覽器量過 camera.shake：守鋒暴擊 0.28→0.162、先鋒終結 0.5→0.29，其他技能暴擊 0.28、重擊暴擊 0.5、迎刃 parry 0.5 不變。
+- **鏡頭被拉走時無敵**（使用者指示）：`src/sim/cutscene.js` 新增 `cameraCue`（取代所有首領的 `emit("camera.cue")`，49 處、21 個檔）。焦點不是英雄（首領、座標點；看英雄的拉遠鏡頭不算）→ `hero.cameraInvulnFrom/Until`：從 0.1 秒後（`CAMERA_LEAVE`：鏡頭真的離開；推鏡同一刻落下的判定是鏡頭還看著英雄時預警的，照常命中）到 推鏡秒數＋0.4（`CAMERA_RETURN`：renderer 每 tick 追 14%，鏡頭追回英雄）＋0.2 秒。
+  演出（startCutscene）的鏡頭離開英雄的，結束（含略過）時補 0.6 秒（演出中本來就無敵）。`cameraProtected` 在 combat.js（傷害）與 statuses.js（敵方控場）檢查；不動迴避的無敵（不觸發迴避成功）。**不擋**沒有傷害的位移（拉人、擊退）。假設：0.1／0.4 秒。測試：新檔 tests/camera_invuln.test.mjs（含「模擬裡不能直接 emit camera.cue」守門）。
+  **平衡影響**：首領大招前搖推鏡期間的命中會被擋掉，例如寂鐘原全場環弧踐踏第一波、翻滾起手 2.8 秒、空殼陣針反擊、熔脊與各特殊首領的推鏡招式。zone_despair／lavaland／obliviax 三個測試改成先斷言有鏡頭無敵、再清掉驗招式本身。
+- **汲取之星沒有花**：stars.js 的回血原因改成 `starHealOnAttack`，event_fx.js 遇到它只顯示數字（其他回血照舊有花）。
+- **盾類技能顯示真正的格擋範圍**：新自製模組 `src/render/fx_custom/guard-arc.js`（扇形光盾，邊線＝格擋分界、外面點線＝不看距離；halfArc ≥ π 畫整圈）。迎刃、震退屏障（正面 ±90°，模擬把 `halfArc` 帶在 skill.fx 事件）、截刃步（放大後身體半徑整圈）；fx_player 新欄位 `evOpts`。規則寫在 docs/FX_PIPELINE.md「盾類（格擋）技能的範圍」。
+- **瀏覽器看過**（?mute=1）：迎刃上下左右＋斜 45°（送事件）、迎刃與斥盾**實際施放**（扇形朝施放方向、格擋結束就收）、斥盾跟著英雄移動、截刃步整圈、汲取之星（無花）對照一般星座回血（有花）、聚式光彈的瞄準線與飛行中的光彈、被動震動數值。鏡頭無敵只有測試驗證。
+- **新測試**：camera_invuln（5 項）、聚式光彈（不動會中、鎖定後橫移躲掉、迴避穿過、打空後在終點附近找到英雄先畫線再彈回）、裂地震鏈 15 個落點都在起手直線上；oath_flow「衰減護盾」改成量測時英雄無敵、首領不出招（轉階時間變了，招式的無敵與命中停頓會混進來）。
+- **goldens 已重生**：熔脊首領房（room.spec_0026，full_run_seed16 第 24 房）的 hitTotal 差 1——鏡頭無敵規則改了（另一個工作階段 20:53 重生基準時是這個功能的中間版本）。其他房間逐字相同。harness 的 KEY_EVENTS 沒有 skill.fx，格擋事件多帶 halfArc 不影響基準。`npm test` 706 通過、0 失敗。
+
+## 第八輪回饋（2026-11-30 深夜，主線）
+- **Esc 選單**：三個按鈕（繼續、設定、回到標題）一樣寬；移除「重打此房」（session.restartRoom 留給測試）。
+- **拖到地板**：編輯面板裡把記憶或精華拖到面板外面放開＝卸下丟到地上（edit_panel.js 的 document dragover/drop；面板內拖曳照舊交換）。
+- **地圖「危險」**：使用者說明——走太慢，獵人會一路佔領，後面的節點就變危險。不改移動速度（使用者：不要亂改）。地圖節點加滑鼠停留說明卡（房型、每個修飾器名稱＋類別＋效果說明、小頭目、獵人佔領／即將佔領）。
+  - 規格 HUNTER_PROGRESSION.md 的被佔領房間：進房時迎接波（回訪也有）、依整局獵人等級機率給怪物「獵人增益」（生命／攻擊／能力強度 %、體型變大、AI 預判）、人口倍率、幻象機率、商人撤離；本作目前簡化成生命與強度 +10%×獵人等級（假設）。等使用者決定要不要照規格做。
+- **即將被佔領的節點**（獵人下一回合會佔領，狀態 AboutToBeTaken）：橘色脈動光圈＋警示三角（迷霧中的節點也會標），圖例「即將危險」，說明卡寫「再走一步就會變成被佔領的危險房」。
+- 三個背景代理進行中：規格玩法（血包、首領後回滿、記憶升級減冷卻與等級成長稽核、商人 6／8、星座滿級數值、夢屑之星內建）、首領與戰鬥（終局首領拿掉破壞地形、聚式光彈可躲、裂地震鏈不追蹤、青鋒被動震動、鏡頭被拉走時無敵、汲取之星無花、盾類範圍）、全遊戲稽核（docs/GAME_AUDIT.md）。
+
+## 特效稽核修正（2026-11-30 深夜，背景代理）
+- 依使用者對 `docs/FX_TIMING_AUDIT.md` 的逐項決定修正；每項狀態寫在該檔最上面「處理結果」。規則與新機制寫進 `docs/FX_PIPELINE.md`（「手上偏移的補正」「持續型攻擊與時機」）。
+- **A（時機）**：崩星幕分 3 顆星、封爐律分 2 下（總傷害不變，只有第一下有觸發／攻擊效果）；群靈滌淨、洞明眼、召雷鈴的傷害改到特效落地（schedule，延遲寫在 params 標假設）；
+  天罰落槌、鱗雷祝、暴雪降臨改特效時機（暴雪降臨查規格：判定本來就是半徑 4 的圓，改的是畫面）；落頁改成丟出的飛盤、鈍感外殼從英雄丟出；勵嘯改成持續增益光、火芯裝填命中小火花、回澤輪拿掉特效。
+  新的特效階段 `fall`（開始落下，seconds 後著地）。刪除中的 7 個記憶／精華不動。測試 required_c（0094、0074）、required_e（群靈滌淨）跟著改。
+- **B（持續）**：新事件 `enemy.rush`（奔燧）、`enemy.roarPulse`（地龍咆哮）、`enemy.beamGrow`（聚光浮標）、`beast.bite`（燼角伏獸每口）；`boss.beam` 可帶 seconds＋laneId（凝視整段）；
+  `ink.zone` 依 style 選地面（新自製模組 `src/render/fx_custom/ground-zone.js`：依半徑縮放）＋整段的 zone 外框；`spawnArea({ lasting: true })`＝持續範圍（不填滿、不閃白、到期不播命中）；
+  吞星渦黑洞 7 秒、範圍命中先查傷害標籤（落星不再播黑洞）；配方 `perSpot`＝once 去重含位置（蝕霧行、暮雨）；化焰球 `hold: "action"`；精華觸發傳 seconds／r（反芒環）；緋痕流血跟著目標。
+- **C（位置）**：`fx_player.handShift`＋`FX_ADJUST.hand` 補正側視手上特效（thrust、whip-crack、spell-charge、charge-up、sword-slash 整段；交叉斬、爪擊、連刺只補高度；槌擊轉不了→改 face）；
+  arcane-beam → energy-beam（`sustain` 延長、長度＝距離）、arcane-missiles／life-steal 換掉、shield-block 改 `face`；槍口火花 dy、噴發從槍口、疾掠斬光跟著英雄。
+  新配方欄位：`face`、`fitTo`、`sustain`、`hold: "action"`＋`action`。fx_bridge 的 follow 可以回傳 `opts`；renderer 的 sustains 可帶 `end()`。
+- **瀏覽器看過**：刺擊四方向、鞭擊兩方向、敵人／首領蓄力光球、普攻刀光四方向＋鏡像、爪擊兩方向、交叉斬上下、連刺朝下、盾（朝左）、曙線光束、四種持續地面、奔燧地面、聚光浮標光束、黑洞（dy 66 置中）。
+- 群靈滌淨：只有傷害延後到聖光落地，自己的淨化／回血／不可阻擋維持按鍵當下（代理原本連淨化一起延後，改回）。
+- **請使用者手動確認**：盾朝上／下、交叉斬／連刺／槌擊、槍口火花、噴發位置、疾掠、裂界巨震光束、凝視光束整段、黑洞置中、換掉的吸血／飛彈特效外觀、勵嘯／暴雪的大小。
+- **測試**：除了另一個工作階段正在改的流程造成的 8 個重播／流程失敗（「現在不能選路」、房間超時）外全過；把本次模擬改動還原後同樣失敗，所以沒有重生回放基準。
+  **未決**：重播在比對前就丟錯，所以「傷害時機改動會不會讓基準變」還沒驗。重播恢復後重跑 `npm test`：只有用到群靈滌淨、洞明眼、召雷鈴、暴雪降臨、鈍感外殼、崩星幕、封爐律的回放可能變（新事件都不是 harness 的 KEY_EVENTS），變了才 `npm run goldens`。
+- 已知小事：`ink.zone` 的地面與外框在出手者死後仍播完（凜冬獵王冰柱以前的預警會跟著首領死亡取消）。
+
+## 第七輪回饋（2026-11-30 深夜，主線）
+- **影連矢讓遊戲當掉**：原因在 vendor pixelfx `shadow/shadow-tendrils`（影連矢的命中特效）：某些隨機種子下觸手只露出尖端，尖端寬度 `Math.pow(1−u, 0.75)` 的 u 略大於 1 → NaN，畫池面邊線 `Painter.line(NaN…)` 的 Bresenham `for(;;)` 永遠不結束（種子 124611 必現）。修法不改 vendor：`src/render/pixelfx_guard.js` 包一層，座標非有限或超過 1e5 的線直接跳過（所有特效受保護）。用真實 painter 對全部 127 個用到的特效各跑 120 個種子掃過：只有這一個會卡（whirlpool、big-explosion 只是比較重，每幀 1.4／3 ms）。
+- **夢塵石／金礦石（規格 defaultProps）**：每個戰鬥房第一次進入依區域擲骰（森林、靛痕、風桅、霜燧、熔脊、礦潮：金礦 35% 1–3、夢塵石 75% 1–2；寂鐘原固定 2–3＋2；暮穗林起點房各 1），金礦 2 下 10+3×區域、夢塵石 3 下 16+2×區域；放在戰鬥區段離牆夠遠的可走格（`src/run/room_stones.js`，獨立亂數）；一般獎勵被關的修飾器房不放。漆黑礦石（礦潮穴 5%）沒有內容，未做。
+- **看得出來**：`src/render/interact_marks.js`——新的礦石畫法（金晶岩塊、紫色晶簇、閃光、裂痕）、礦石光源、所有可互動東西（祭壇、井、指引、商人的貓、選項…）腳下呼吸光圈＋頭上浮動小菱形。
+- **小頭目 → 混沌漩渦**：照規格 DropChaosReward（3 選 1 屬性，CHAOS 表），星座太初之星多一座；外觀是浮空的混沌漩渦（直立橢圓門、旋臂、吸入的光點），選項珠浮在下方。假設：規格死亡後 1.5 秒出現，本作清房後才出現（清房前不改存檔）。伏擊／遙憶的混沌也是同一個漩渦。
+- **測試指令 spawn**：`spawn <種類>`（不帶參數列出全部）在英雄前方放：混沌漩渦（一般／高品質／腐化）、記憶／精華祭壇、首領之魂、升級之井、指引、祝福指引、昇華、命運、末日之口、崩解、貪婪之壺、秘藏、憎恨、迷憶石、墜星、祈願祠、小魂祠、貓、金礦石、夢塵石。debug 浮動選單也有下拉選單。
+- **刪除的記憶／精華**（使用者：「刪除就是從遊戲中刪除」）：劫火隕星、黯雷、蝕心、凝域脈、熾日瞳、霜闊劍、萬年封凍 → `src/content/removed.js`，index.js 濾掉（連帶從霜鑄的被動候選拿掉凝域脈），舊存檔讀檔時移除（被動換回角色第一個候選）。定義檔保留，要加回來從清單拿掉就好。兩個只測它們的測試刪除。
+- room_props.js 的 rollSkillOf／rollEssenceOf 改用 loot_scaling（等級、品質隨區域索引成長；週目代理的交接）。
+- **標題示範（使用者第二次指示，只限標題）**：不連續兩場同角色、同區域、兩場首領戰；首領 4 倍血（scale.bossHp；一開始誤乘了 hp 與 bossHp 兩次）；英雄 world.devGod 無敵、每 tick 補滿；**不再把最大生命設成 999999**（霜鑄的迴避等依最大生命的傷害會一下打掉 10 萬血＝之前「秒殺首領」的原因）；首領登場演出直接略過、cutscene／camera.cue 事件不交給畫面（沒有黑邊、名字卡）；renderer `rc.noText`（view＝title）時 overlay 不畫浮空字、橫幅、準星（傷害數字保留）；英雄直接站進第一個戰鬥區段；一般房最多 30 秒、首領 35 秒。
+- 機器人修正：出口旁有自己換下來的物品時 F 會先撿（撿了又換、換了又掉的無限循環）→ 先拆掉再按 F（flow 測試卡在 room.spec_0166 的原因，礦石讓掉落位置變了才觸發）。回放基準已重生（房間多了礦石、特效稽核改了幾個技能的傷害時間）；686 通過。
+- **標題畫面示範戰鬥**（使用者：不要永遠同一隻角色、同一張圖）：main.js randomDemoSetup——每場隨機角色（9 位）、記憶（Q/R 從角色候選、W/E 從常見池，等級 1–4）、被動、每槽 0–3 顆隨機精華、7 個一般區域隨機一間原版戰鬥房，約 1/4 是該區首領戰（一般血量）；英雄等級 2–5、不會倒下；清房或 70 秒換下一場。機器人無頭跑 20 場：0 錯誤，戰鬥房 10–40 秒清完、首領 26–70 秒。
+- 週目代理完成（見下一段）；特效稽核修正代理還在做。
+
+## 週目與難度成長照規格（2026-11-30 深夜，背景代理）
+- 使用者要求「循環跟難度成長按照規格包做好」＝多週目。交接：**docs/spec/LOOPS.md**（數值、來源、假設、沒做的）。
+- **週目**（新檔 `src/run/loop.js`）：寂鐘原（tier 3）首領走一般出口 → 按兩次 F 確認（「再按一次：進入第 N 週目」）→ `advanceZone` 呼叫 `startLoop`：loopIndex+1、重抽 4 區路線（`planZones(content, seed, loop)`，第 1 週目種子鍵不變）、清 spawnOncePerLoop 禁用名單、重選困難首領區域；區域索引繼續加（第 2 週目暮穗林＝4）。「初始之夢」裂隙每週目都在，樞光庭仍是結局。只打暮穗林的測試路線照舊直接結算。`leaveFinalZone` 只剩後備。
+- **縮放**（difficulty.js）：zh／zd ＝ min(zi,4)×before ＋ max(zi−4,0)×after（float32），四種難度 before／after 係數照 settings_and_pools.json；係數改用 C# 全精度；超過 linearStart 改用規格的割線外插（以前是切線）。zi ≤ 4 的值與舊版差 < 1e−7。
+- **困難首領區域**（規格 hardVariantBossZones：困難 1、夢魘 2，每週目選）：`run.hardBossZones` → `scale.hardBoss`。**行為改變**：以前困難／夢魘每個首領都用困難招式池，現在每週目只有 1／2 區。riftcrown 不再直接看 `difficulty === "hard"`。
+- **掉落成長**（新檔 `src/run/loot_scaling.js`，規格 LootManager）：記憶等級 1+x … 1+2.2x、精華品質 25+5x … 80+40x＋隨機曲線；接在 run.js rollSkill／rollEssence。區域 0 的記憶仍是 1 級。room_props.js 的 rollSkillOf／rollEssenceOf 另一個 session 在改，**還沒接**。
+- **其他**：mapgen 把區域索引傳給 assignZoneNodes（規格：區域 0 商人靠近起點，之後隨機；以前每區都當區域 0）；迷憶石 spawnOncePerLoop（進過就本週目不再生成）；森林三顆星座改看區域 id（`params.zone`），第 2 週目回到暮穗林也有效；encounter 多帶 `zoneId`。
+- **介面**：地圖標題旁「第 N 週目」徽章（第 2 週目起）、區域進度點改看路線位置；HUD 房名後綴「・第 N 週目」；結算畫面多一行「抵達週目：第 N 週目・區域名」；`run.result.loopIndex／zoneIndex`。文字在 locale（ui.loop、ui.prompt.loopExit／loopConfirm、ui.results.loop／loopValue）。
+- **存檔**：SAVE_SCHEMA 2 → 3（遷移：loopIndex 0、補選 hardBossZones）；RUN_SCHEMA 不變。
+- **測試**：新增 tests/loop.test.mjs（10 項：zi 0..8 × 四難度對獨立實作的規格公式、打倒寂鐘原首領走出口進第 2 週目 zi 4、zi 5 after 段與存讀檔、結算週目、困難首領區域、spawnOncePerLoop、舊存檔遷移、掉落成長、森林星座）；pivotlight「不走裂隙」改成進第 2 週目；combat 困難首領測試改給 `scale.hardBoss`。**goldens 已重生**：原因＝run 多了 loopIndex／hardBossZones（存檔雜湊）、區域 1 起掉落等級品質與地圖商人位置改變、區域 0 史詩／傳說精華品質分布照曲線改變；兩個案例前 11／7 房的關鍵事件與舊基準逐字相同。`npm test` 689 通過、0 失敗。瀏覽器目視：地圖徽章、HUD 房名、結算畫面（預覽分頁的玩家檔案多了一局除錯紀錄；續玩存檔已還原）。
+- **沒做**（規格有、本作沒有對應內容）：黑貓 Forest_LoopCat_Spawner（在各區起點房，本作不進起點房）、每週目一個神器（RoomMod_Artifact）、支線裂隙禁用；另外兩個 spawnOncePerLoop 修飾器本作沒有。規格沒有結局後的下一輪解鎖或跨局週目計數。
+- **注意**：精華品質曲線在 u < 約 0.032 時略小於 0 → 剛好最小值 → 常見精華約 3% 是品質 20（RoundToInt(2.5)＝2，照規格）。結算的「通過房間」只算最後一區（`cleared` 每區重設，舊問題）。
+
+## 第六輪回饋（2026-11-30 深夜，主線）
+- **圖鑑支援階段**：codex_preview 多「戳」情境（每 0.5 秒 1 點真實傷害，受傷才檢查門檻的轉階）；致死才轉階的首領在資料寫 `params.codexPhases`（三誓斷界者 adapt／rage、晝蝕雙相者 monster：開場真的打倒 kills 次、等 wait 秒）。每招記錄出招時的階段（phaseOf：e.ai.phase → e.form → e.ai.stage），圖鑑依階段分組（名稱讀 `<id>.form.<階段>`），找不到的放「轉換中／特定條件」。首領招式 107 → 124／163（三誓 6→15／19、雙相者 5→13／19）。剩下的要特定條件（距離、場地、召喚物、困難池機率…），見下面待辦。
+- **升級之井退還**：用井升級時記 `wellDust`（投入夢塵），拆解（地上或配裝）多退 50%（`wellRefund`，不吃星座拆解加成）；放進槽、卸下、精華合併都保留紀錄；HUD／編輯面板的拆解數字含退還。
+- **斷風進只有一次**：重現不了（右鍵＝q 槽；三下 3→2→1→0、12 秒全回）。最可能是星座「綻夢」（斷風進充能 −2、冷卻 −6 秒）裝在星座盤上 → 剩 1 充能（照規格）。請使用者確認。
+- **特效盤點完成**：`docs/FX_TIMING_AUDIT.md`（A 時機 11＋12 項預備延遲、B 持續 10 敵人＋7 記憶精粹、C 側視手部偏移約 85 處）。等使用者逐項看過再改。
+- **規格查詢結果**（使用者問，還沒做）：
+  1. 夢塵石／金礦石：規格每個戰鬥房都會依區域 defaultProps 放（森林等 35% 1–3 金礦、75% 1–2 夢塵石；寂鐘原固定 2–3＋2）；金礦 2 下、夢塵石 3 下；金 10+3×區域、夢塵 16+2×區域。本作只在遍地黃金／純夢才有，金礦被當 3 下、金 10 固定；礦潮穴漆黑礦石沒做。
+  2. 小頭目獎勵規格是混沌祭壇（3 選 1 屬性，表已在 roommods_more.js CHAOS），本作目前掉稀有精華（假設）→ 應改成 addChaosChoices，死亡 1.5 秒後。
+  3. 週目：~~本作走出口就結算勝利、zoneScaling 沒有 after 段~~ → **已做**（見最上面「週目與難度成長照規格」）。
+  4. 多人：規格有 co-op 數值（F＝存活人數＋0.55×倒地−1；怪物生命 +35%/人、首領 +85%/人…、倒地與復活規則），本作完全沒有。
+
 ## 終局首領的配套房間與正常入口（2026-11-30 夜，背景代理）
 - 使用者要求「最終boss+配套的房間做好」。交接：**docs/zones/special_primus.md「房間與正常入口」**、docs/ROOM_LAYOUTS.md「樞光庭」。
 - **原版房間**：轉換器加 zone.0008 → `src/content/room_layouts/pivotlight.js`：起點 room.0057（刻度柱前庭）、門廊 room.0055（折面門廊，出口＝Shrine_PrimusDoor、disableRewards、沒有刷怪）、首領 room.0054（開口環：只留場地高度那層＋**終局區走廊平移到場地右邊**，門檻—光柱 51.98 照規格）。其他 7 區輸出逐位元組不變。`zone.pivotlight` 房間池改用它們，手做房間留在 legacyRoomPools。
@@ -5,7 +275,12 @@
 - **入口**（假設見交接）：tier 3（寂鐘原）首領清房且路線沒有下一區 → 不立刻結算；首領靈魂祭壇照常、出口照常（離開＝通關，沒有結局名），出口旁 6 格多一道「初始之夢」裂隙：F 一次要求確認、3 秒內再按 → 樞光庭起點房。樞光庭內不經地圖（3 節點同座標）：起點出口 → 門廊 → 敲門 → 首領房（`enterNode` 的 `direct`）。只打暮穗林的測試路線不受影響。
 - **結算畫面**：有 `run.result.ending` 時多一行「結局・純白之夢」＋副標（batch locale）。HUD 裂隙提示。主題 pivotlight：`paintCanopy`（漂浮折面石板）、`glow: null`、ground_grid 呼叫主題 `paintFloor`（首領房同心環＋片塊接縫）。
 - **測試**：新增 tests/pivotlight_rooms.test.mjs（4 項）；oath_flow 整局測試改走原版首領房；spec_rooms／zone_special 調整。`npm test` 678 通過、0 失敗；回放基準沒變（沒有重生 goldens）。瀏覽器目視：寂鐘原首領房的裂隙、樞光庭三間房、片塊碎裂、終局走廊的門檻與光柱、結算畫面結局名。
-- **沒做**：起點房的設施（無人商店、升級之井、指引／昇華祭壇、神器給予者）；敲門演出（暈 10 秒、擊退、director）；起點出口的「是／取消」確認。（首領之魂甦醒提示缺的 locale 鍵已由主線補上。）
+- **補做（同日，第二段）**：場地片塊偏移與外圈截斷確認完成（arena.js：偏移 19.37°、外半徑＋2 以外不算片塊、預警扇形半徑＝外半徑＋1）。
+  1. 起點房設施（規格 level150）：無人商店（4 格攤位、可賣）、升級之井、祝福指引、昇華祭壇、神器給予者（拿走＝星塵 60 → 夢塵 24，假設）、兩根刻度柱；`room_props.js placeFixedProps`。
+  2. 敲門（Shrine_PrimusDoor）：Daze → 暈 10 秒、推離門 1.25 → 1 秒後 4 秒演出（可略過）→ 解除暈眩、進首領房；`src/sim/batches/zone_special_primus_door.js`。
+  3. 起點出口「是／取消」→ 按兩次 F（3 秒內），HUD「再按一次：前往折面門廊」。
+  `npm test` 680 通過、0 失敗；回放基準沒變。其他 7 區的佈局檔逐位元組不變。瀏覽器目視起點房設施、門廊符文圈→敲門演出，無錯誤。
+- 另外發現（不是這次造成）：首領靈魂祭壇甦醒時 HUD 左上顯示 `ui.shrineHere.bossSoul`（locale 缺這個鍵）。預覽分頁的玩家檔案多了幾局除錯通關紀錄（熟練度）。
 - **使用者要求先收尾（2026-11-30 夜）**：本代理在最後微調（片塊偏移與外圈截斷）時被停止；停止時 `npm test` 678 全過。上面「沒做」的三項留待之後。
 
 ## 使用者 12 項回饋（2026-11-30 夜，主線）
@@ -28,7 +303,7 @@
 - **測試**：goldens 已重生（舊回放腳本在新的分區段房間裡會卡在「現在不能選路」）；672 通過、0 失敗。
 - 主線修正：房內被地板包住的不可走區（導航網格的洞）原本畫成純黑 → ground_grid.js enclosedMask 用區域樹冠／岩柱填滿；星座「附咒射」改回規格（逐隙射子彈觸發攻擊效果，強度 0.15）。
 - 瀏覽器目視：暮穗林規格房（多區段、樹叢障礙、門）、戰鬥特效（pixelfx）、圖鑑地圖分頁（小地圖）、首領點招式演示；無錯誤。
-- **使用者已決定（不用再問）**：精華品質顯示照舊；終極技能維持時間冷卻；不可碰撞顯示同無敵；技能不給自身減速／移動鎖。pixelfx 限定範圍只有攻擊、記憶、精粹的特效；白色轉場等其他畫面沒有限制。
+- **使用者已決定（不用再問）**：精華品質顯示照舊；~~終極技能維持時間冷卻~~（2026-11-30 使用者改決定：照規格做終極充能、需求減半，見最上面「終極技充能」）；不可碰撞顯示同無敵；技能不給自身減速／移動鎖。pixelfx 限定範圍只有攻擊、記憶、精粹的特效；白色轉場等其他畫面沒有限制。
 - **待處理／待使用者決定**：
   1. 合綴雙頁／未綴雙頁：非綴頁持有者每次邏輯更新 10% 機率扣 1.5% 最大生命（規格明說不乘 dt）；本作 60Hz → 約每秒 9% 最大生命。規格沒寫邏輯更新頻率，維持照規格、等使用者決定。
   2. 暮雨按鍵放開才發射（需要輸入層的放開事件＋命令格式）；環羽羽毛跨房保留（身份槽沒有 uid）；蛇紋祝禱 ×1.4 大小。

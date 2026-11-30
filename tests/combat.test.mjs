@@ -18,7 +18,7 @@ function equipmentOf(hero, i = 0) {
 function makeWorld({ roomId = "room.grove_crossing", nodeType = "combat", waves = [], loadout = 0, boss = null, difficulty = "normal" } = {}) {
   const hero = content.get("hero.verdedge");
   const encounter = boss
-    ? { kind: "boss", boss, scale: { hp: 1, damage: 1 }, difficulty }
+    ? { kind: "boss", boss, scale: { hp: 1, damage: 1, hardBoss: difficulty === "hard" }, difficulty } // 困難招式池看 scale.hardBoss（src/run/loop.js 選的困難首領區域）
     : { kind: "waves", waves: waves.map((w) => ({ nextAtPopulation: 0, timeout: 999, spawnInterval: 0.2, ...w })), scale: { hp: 1, damage: 1 }, difficulty };
   const w = createWorld({ content, roomId, roomSeed: 1234, nodeType, depth: 1, encounter, heroSetup: { heroId: hero.id, equipment: equipmentOf(hero, loadout), hp: null } });
   w.eventLog = [];

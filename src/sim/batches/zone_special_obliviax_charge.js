@@ -6,7 +6,7 @@
 import { emit, ticks, schedule } from "../world.js";
 import { dist } from "../geometry.js";
 import { dealDamage } from "../combat.js";
-import { startCutscene } from "../cutscene.js";
+import { startCutscene, cameraCue } from "../cutscene.js";
 import { createEnemy, startAction, setCooldown, channelOf } from "../enemies/common.js";
 import { spawnProjectile } from "../projectiles.js";
 import { warnArea, afterEnemy, setVanished, banner, arenaOf } from "./zone_special_kit.js";
@@ -55,7 +55,7 @@ export function chargeSequence(world, e) {
         a.data.shield = shield;
         emit(w, "shield", { targetId: self.id, amount: Math.round(shield.amount) });
         emit(w, "boss.charge", { entityId: self.id, seconds: m.charge });
-        emit(w, "camera.cue", { focus: { entityId: self.id }, zoom: 1.3, seconds: 1.2 });
+        cameraCue(w, { focus: { entityId: self.id }, zoom: 1.3, seconds: 1.2 });
         banner(w, "obliviaxPhantom");
       },
       onTick: (w, self, a) => {
@@ -147,7 +147,7 @@ export function startSpawner(world, e) {
     setMode(e, "land");
     banner(w, "obliviaxLanding");
     emit(w, "boss.land", { x: e.x, y: e.y });
-    emit(w, "camera.cue", { focus: { entityId: e.id }, zoom: 1.35, seconds: 1.2 });
+    cameraCue(w, { focus: { entityId: e.id }, zoom: 1.35, seconds: 1.2 });
   });
   // 擴散環：預警每 0.2 秒一道，全部預警後 1 秒，每 0.1 秒一道環判定
   for (let k = 0; k < m.rings; k++) {

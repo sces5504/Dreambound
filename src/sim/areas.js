@@ -2,7 +2,7 @@
 // 敵人的近戰、首領的落點／直線、英雄的爆裂都用它。建立時發 telegraph 事件，
 // 顯示層據此畫出「形狀＋倒數填滿」，玩家才能判讀危險。
 
-import { addEntity, emit, ticks, enemiesOf } from "./world.js";
+import { addEntity, emit, ticks, victimsOf } from "./world.js";
 import { arcHitsCircle, circleHitsCircle, rectHitsCircle } from "./geometry.js";
 import { dealDamage } from "./combat.js";
 
@@ -55,7 +55,7 @@ export function spawnArea(world, o) {
   if (o.warn !== false && delayTicks > 0) {
     emit(world, "telegraph", {
       areaId: area.id, sourceId: area.sourceId, shape: area.shape, style: area.style, team, element: area.element,
-      clock, startTick: clockNow(world, clock), hitTick: area.hitTick,
+      clock, startTick: clockNow(world, clock), hitTick: area.hitTick, ...(o.lasting ? { zone: true } : {}), // lasting：持續中的危險範圍（畫面不填滿、不閃白、到期不播命中）
     });
   }
   if (delayTicks === 0) resolveArea(world, area);
@@ -87,7 +87,7 @@ function resolveArea(world, area) {
     return;
   }
   emit(world, "area.hit", { areaId: area.id, shape: area.shape, style: area.style, team: area.team, tag: area.tags.skill ?? "", element: area.element }); // element：顯示層配色
-  const victims = enemiesOf(world, area.team).filter((t) => shapeHits(area.shape, t.x, t.y, t.r));
+  const victims = victimsOf(world, area.team, area.sourceId).filter((t) => shapeHits(area.shape, t.x, t.y, t.r));
   for (const target of victims) {
     const result = dealDamage(world, {
       source, target, base: area.damage, type: area.dmgType, element: area.element, tags: area.tags, canCrit: area.canCrit,

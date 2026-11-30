@@ -194,6 +194,8 @@ export function autopilot(world, options = {}) {
     if (world.flags.exitOpen && world.flags.cleared && world.room.exitAt) { // 原版房間：走到出口旁按 F
       const ex = world.room.exitAt;
       if (dist(hero.x, hero.y, ex.x, ex.y) > 1.2) { const m = navigate(world, hero, ex.x, ex.y); return command(m.mx, m.my, ex.x, ex.y); }
+      // 出口旁有自己換下來的物品：F 會先撿它（撿了又換、換了又掉，永遠走不出去）→ 先拆掉
+      if (loot.items.some((i) => dist(hero.x, hero.y, i.x, i.y) <= 1.6)) return command(0, 0, ex.x, ex.y, { dismantle: pulse });
       return command(0, 0, ex.x, ex.y, { interact: pulse });
     }
     if (nextSection && !sealedYet && !world.flags.cleared) { const m = navigate(world, hero, nextSection.goal.x, nextSection.goal.y); return command(m.mx, m.my, nextSection.goal.x, nextSection.goal.y); }

@@ -14,6 +14,7 @@ import { predictHero, predictionStrength } from "../enemies/ink_enemies.js";
 import {
   DEG, dmgOf, inRoom, warnShape, pointInPoly, trapezoidTelegraph, applyVenom, arenaCenter, specialSkill, insideCircle, spawnMinion,
 } from "./zone_despair_kit.js";
+import { cameraCue } from "../cutscene.js"; // 推鏡（鏡頭離開英雄時給英雄無敵）
 
 const LOCK = 99999; // 規格 lockCooldownUntilKilled
 const inside = (world, x, y, m = 0.5) => x > m && y > m && x < world.room.w - m && y < world.room.h - m;
@@ -130,7 +131,7 @@ export const AZURAK_HARD = {
         },
         onTick: (w, self) => { if (w.hero.alive) self.dir = turnToward(self.dir, angleToHero(w, self), 2 * DT); },
       },
-      { name: "recover", seconds: m.postDelay + m.post, onStart: (w, self) => emit(w, "camera.cue", { focus: { x: self.x, y: self.y }, zoom: 1.06, seconds: 0.5 }), onEnd: (w, self) => setCooldown(w, self, "doubleStomp", m.cooldown) },
+      { name: "recover", seconds: m.postDelay + m.post, onStart: (w, self) => cameraCue(w, { focus: { x: self.x, y: self.y }, zoom: 1.06, seconds: 0.5 }), onEnd: (w, self) => setCooldown(w, self, "doubleStomp", m.cooldown) },
     ]);
   },
 
@@ -184,7 +185,7 @@ export const AZURAK_HARD = {
           const all = m.jumpDelay + (m.atkDelay - m.jumpDelay);
           warnShape(w, self, { kind: "circle", x: self.x, y: self.y, r: Math.hypot(w.room.w, w.room.h) }, all, "boss");
           for (const z of st.zones) { if (!z.src.alive) continue; const g = safeZoneOf(self, z.src, m.safeZone); z.areas = trapezoidTelegraph(w, self, g.x, g.y, g.dir, g.length, g.halfNear, g.halfFar, all + m.pulses * m.pulseGap, "safe"); }
-          emit(w, "camera.cue", { focus: { x: self.x, y: self.y }, zoom: 0.82, seconds: 4 });
+          cameraCue(w, { focus: { x: self.x, y: self.y }, zoom: 0.82, seconds: 4 });
         },
         onTick: (w, self) => markHero(w, self),
       },
@@ -196,11 +197,14 @@ export const AZURAK_HARD = {
       {
         name: "roar", seconds: m.pulses * m.pulseGap,
         onStart: (w, self) => {
+          // 畫面：咆哮的 3 秒內全房都是危險色（持續範圍：不填滿、不閃白；綠色安全影畫在上面）（稽核 B3）
+          spawnArea(w, { source: self, visualOnly: true, lasting: true, style: "boss", delay: m.pulses * m.pulseGap, shape: { kind: "circle", x: self.x, y: self.y, r: Math.hypot(w.room.w, w.room.h) } });
           for (let i = 0; i < m.pulses; i++) {
             schedule(w, i * m.pulseGap, (w2) => {
               if (!self.alive) return;
               markHero(w2, self);
               emit(w2, i % 4 === 0 ? "boss.land" : "enemy.land", { x: self.x, y: self.y });
+              emit(w2, "enemy.roarPulse", { entityId: self.id, x: self.x, y: self.y }); // 畫面：每一下的震波
               for (const t of w2.entities.slice()) {
                 if (!t.alive || t === self || !t.hittable || t.spawning || !(t.type === "hero" || t.type === "enemy") || dist(t.x, t.y, self.x, self.y) > m.radius) continue;
                 if (t.type === "hero") {

@@ -147,6 +147,7 @@ export const glacierStomp = {
     const p = skill.params;
     startCooldown(world, skill, p.cooldown);
     cast(world, hero, skill, slot, p.channel, "glacierStomp", (w) => {
+      castComplete(w, hero, skill); // 施放完成＝建立實例的當下、傷害之前（規格 AbilityTrigger.OnCastComplete → OnCastCompleteBeforePrepare；B3：迴響鉚等「施放後」精華才收得到這次的命中）
       const shape = { kind: "circle", x: hero.x, y: hero.y, r: p.radius };
       emitFx(w, skill, "strike", { shape });
       for (const t of victimsIn(w, hero, shape)) {
@@ -154,7 +155,6 @@ export const glacierStomp = {
         applyStatus(w, t, "stun", { duration: p.stun, source: hero });
         addShield(w, hero, (hero.stats.abilityPower * p.shieldApRatio + Math.max(0, hero.maxHp - hero.baseMaxHp) * p.shieldBonusHp) * growth(skill, 0.75), p.shieldTime);
       }
-      castComplete(w, hero, skill);
     }, { post: ticks(p.post) });
   },
   step: stepCast,
@@ -215,7 +215,7 @@ function applyBleed(world, hero, skill, target, strength) {
   const p = skill.params;
   const n = roundEven(p.bleedTicksBase + skill.level);
   if (!target.unstoppable) applyStatus(world, target, "slow", { duration: p.bleedGap * n, amount: p.slow, source: hero });
-  emitFx(world, skill, "strike", { shape: { kind: "circle", x: target.x, y: target.y, r: target.r + 0.6 } });
+  emitFx(world, skill, "strike", { shape: { kind: "circle", x: target.x, y: target.y, r: target.r + 0.6 }, targetId: target.id, seconds: p.bleedGap * n }); // targetId／seconds：流血畫面跟著目標、持續整段（稽核 B16）
   emit(world, "status", { targetId: target.id, status: "bleed", on: true });
   for (let i = 0; i < n; i++) {
     schedule(world, p.bleedGap * (i + 1), (w) => {
@@ -272,7 +272,7 @@ function stage(world, hero, skill, slot, index) {
 
 /**
  * 雙衡劍（skill.0011，規格 COMMON_MELEE_GUARD.md）：施放時 2 AD ≥ 2 AP → 物理分支（攻擊效果 1），否則魔法分支（0）；無元素。
- * 建立後沿施放方向位移 2.25 格 0.15 秒（EaseOutQuad），實例建立 0.05 秒後判定 120° 扇形（半徑 5，跟著角色當下位置）。
+ * 建立後沿施放方向位移 2.25 格 0.15 秒（EaseOutQuad），實例建立 0.05 秒後判定 180° 半圓（半徑 5，跟著角色當下位置；規格 11 點輪廓）。
  */
 export const twinBalance = {
   ...ready,
@@ -283,11 +283,11 @@ export const twinBalance = {
     const physical = specDamage(hero, skill, p.dmg.physical) >= specDamage(hero, skill, p.dmg.magic);
     emit(world, "cast", { heroId: hero.id, skill: "twinBalance", x: hero.x, y: hero.y, dir, physical });
     dashAction(world, hero, skill, slot, dir, p.dash, p.dashTime);
+    castComplete(world, hero, skill); // 施放完成＝建立實例的當下、傷害之前（規格 AbilityTrigger.OnCastComplete → OnCastCompleteBeforePrepare；B3：迴響鉚等「施放後」精華才收得到這次的命中）
     schedule(world, p.delay, (w2) => {
       const shape = { kind: "arc", x: hero.x, y: hero.y, r: p.radius, dir, halfArc: (p.arcDeg * Math.PI) / 360 };
-      emitFx(w2, skill, "strike", { shape, physical });
+      emitFx(w2, skill, "strike", { shape, physical, halfArc: shape.halfArc }); // halfArc：畫面照真正的判定角度畫（custom/arc-sweep）
       for (const t of victimsIn(w2, hero, shape)) skillDamage(w2, hero, skill, t, { ...(physical ? p.dmg.physical : p.dmg.magic), dir, hitstop: 0.05 });
-      castComplete(w2, hero, skill);
     });
   },
   step: stepDash,
@@ -300,6 +300,7 @@ export const wallBreaker = {
     hero.dir = aimAngle(hero);
     startCooldown(world, skill, p.cooldown);
     cast(world, hero, skill, slot, p.channel, "wallBreaker", (w) => {
+      castComplete(w, hero, skill); // 施放完成＝建立實例的當下、傷害之前（規格 AbilityTrigger.OnCastComplete → OnCastCompleteBeforePrepare；B3：迴響鉚等「施放後」精華才收得到這次的命中）
       const dir = hero.dir;
       const shape = { kind: "rect", x: hero.x, y: hero.y, dir, offset: p.offset + p.length / 2, length: p.length, width: p.width };
       emitFx(w, skill, "strike", { shape });
@@ -309,7 +310,6 @@ export const wallBreaker = {
         applyStatus(w, t, "stun", { duration: p.stun, source: hero });
         t.knock = { dir, remaining: p.knockback, speed: p.knockbackSpeed, onWall: (w2) => { emit(w2, "wall.slam", { x: t.x, y: t.y }); skillDamage(w2, hero, skill, t, { ...p.dmg.slam, dir, hitstop: 0.06 }); } };
       }
-      castComplete(w, hero, skill);
     }, { post: ticks(p.post) });
   },
   step: stepCast,
@@ -337,10 +337,11 @@ export const swiftSlash = {
         if (r && !refunded) { refunded = true; cutCooldownMaxRatio(w, skill, p.firstHitCooldownCut); }
       }
     };
+    castComplete(world, hero, skill); // 施放完成＝建立實例的當下、傷害之前（規格 AbilityTrigger.OnCastComplete → OnCastCompleteBeforePrepare；B3：迴響鉚等「施放後」精華才收得到這次的命中）
     sweep(world); // 寬限 0：開始位移就判定
     dashAction(world, hero, skill, slot, dir, p.distance, p.duration, {
       onTick: sweep,
-      onEnd: (w) => { emit(w, "thrust", { heroId: hero.id, x: hero.x - Math.cos(dir) * p.distance, y: hero.y - Math.sin(dir) * p.distance, dir, length: p.distance + 1, width: p.boxWidth, hits: hitIds.length }); castComplete(w, hero, skill); },
+      onEnd: (w) => { emit(w, "thrust", { heroId: hero.id, x: hero.x - Math.cos(dir) * p.distance, y: hero.y - Math.sin(dir) * p.distance, dir, length: p.distance + 1, width: p.boxWidth, hits: hitIds.length }); },
     });
   },
   step: stepDash,

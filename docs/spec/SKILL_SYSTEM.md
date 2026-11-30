@@ -26,7 +26,18 @@
 
 - **重複的技能不會升級**（只有精華會合併）。
 - 等級 1–100 在掉落時決定，依區域縮放。升級在「升級之井」：+1 級花 `30+10×等級` 夢塵。
-- 每級：SkillDefault 成長（+25%×倍率）並 **+6 技能急速**。英雄等級上限 30。
+- 每級：SkillDefault 成長（+25%×倍率）並 **+6 技能急速**（終極技 0）。英雄等級上限 30。
+
+## 終極技充能（2026-11-30 實作，`src/sim/ultimate_charge.js`）
+
+- 規格 `SkillTrigger.cs`：`SkillType.Ultimate` 的主配置 **不隨時間冷卻**（ShouldTickCooldown false），只靠 `ChargeUltimate(x)` 扣「未縮放冷卻」x 單位；
+  需求＝`configs[0].cooldownTime`（例 100）。x 先 ÷ 技能冷卻倍率（SkillBonus、能力急速；星座「天穹之星」Se_Star_D_UltimateChargeSpeed ×(1+v)）。
+  等級急速對終極技是 0（GameManager.GetGainedSkillHastePerSkillLevel）。效果存續中（lockCooldownUntilKilled）不充能。
+- 來源（常數已含 ×0.85）：普攻命中怪物 0.2125×強度；對怪物造成傷害 0.2125（元素狀態跳傷 0.0425）＋傷害÷怪物最大生命×（次級 0.1275／一般 0.255／小頭目 12.75／首領 25.5）；
+  擊殺（次級 0.1275／一般 0.6375／小頭目 12.75／首領 42.5）；受到傷害 0.2125（元素 0.0425）＋25.5×傷害÷不含加成的最大生命。
+- 減冷卻效果對終極技：「減 N 秒」＝充能 N%（÷ 100／需求）、「比例減」＝需求 × 比例（開隙鏡、回光槽）。
+- **使用者調整**：所有終極技的需求減半（資料 `params.cooldown` 標「使用者調整」；拳意終章 100 → 50）。
+- 本作：充能進度存在 `skill.state.ultLeft`，走 persistKeys 跨房保存；HUD 由下往上填滿＋百分比；說明自動加一行「靠戰鬥充能」。
 
 ## 獎勵流程
 

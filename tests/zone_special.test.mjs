@@ -7,7 +7,6 @@ import { createWorld, stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { MOVES } from "../src/sim/batches/zone_special_primus_moves.js";
 import { adaptationPlan } from "../src/sim/batches/zone_special_primus.js";
-import { sliceAt, unbrokenSlices, breakSlice } from "../src/sim/batches/zone_special_primus_arena.js";
 import { paintTrioath } from "../src/render/zone_packs/zone_special_primus.js";
 
 const content = createContent();
@@ -111,26 +110,24 @@ const tests = {
     t.ok(w.eventLog.some((ev) => ev.kind === "boss.land"), "收尾躍擊");
     t.ok(!b.hidden && b.hittable, "現形");
   },
-  "斷域墜刃：未破碎片塊 > 4 時綁定離英雄最近的片塊，判定後打碎；站在上面的英雄被救回並扣 (生命＋護盾)×50%"(t) {
+  "斷域墜刃：落在英雄位置（圓 r4、預警 1.5 秒）；沒有片塊破碎（使用者指示）：外圈的英雄不會被救回、不扣半血"(t) {
     const w = ring();
     const b = ready(w);
     b.action = null;
     const h = w.hero;
-    h.x = 23; h.y = 23 + 14; // 正下方的片塊（i=2）
-    const s = sliceAt(w, h.x, h.y);
-    t.ok(s && !s.broken);
+    h.x = 23; h.y = 23 + 14; // 外圈（規格的片塊 i=2）
+    w.eventLog.length = 0;
     MOVES.castDrop(w, b);
+    const tele = w.eventLog.find((ev) => ev.kind === "telegraph" && ev.sourceId === b.id);
+    t.ok(tele && tele.shape.kind === "circle" && tele.shape.r === 4 && Math.hypot(tele.shape.x - 23, tele.shape.y - 37) < 0.5, "落點＝英雄位置");
     h.invulnUntil = 0; h.hp = h.maxHp;
-    h.x = 23.1; h.y = 42.4; // 移出落刃圈（中心 r14.24、半徑 4），但還在片塊上
-    let hpAtBreak = null;
-    for (let i = 0; i < 120 && !s.broken; i++) { h.x = 23.1; h.y = 42.4; h.invulnUntil = 0; hpAtBreak = h.hp; stepWorld(w, idle()); }
-    t.ok(s.broken, "片塊碎了");
-    t.ok(h.hp <= Math.ceil(hpAtBreak * 0.5) + 1, `救回扣半血 ${hpAtBreak}→${h.hp}`);
-    steps(w, 100, false);
-    t.ok(Math.hypot(h.x - 23, h.y - 23) < 9.2, "被移回中央平台");
-    t.eq(unbrokenSlices(w).length, 7);
+    for (let i = 0; i < 150; i++) { h.x = 23.1; h.y = 42.4; stepWorld(w, idle()); } // 移出落刃圈，還在外圈
+    t.ok(w.eventLog.some((ev) => ev.kind === "boss.land"), "落下");
+    t.eq(h.hp, h.maxHp, "沒被打到也沒被救回扣血");
+    t.ok(!w.eventLog.some((ev) => ev.kind === "enemy.blink" && ev.entityId === h.id), "沒有被移回中央");
+    t.ok(!w.primusArena, "沒有片塊狀態");
   },
-  "轉階 Force→Adapt：致死鎖 1、爆震與運鏡、打碎到剩 4 塊、適應球、回滿、換術式"(t) {
+  "轉階 Force→Adapt：致死鎖 1、爆震與運鏡、適應球、回滿、換術式（沒有片塊破碎）"(t) {
     const w = ring();
     const b = ready(w);
     for (let i = 0; i < 60 * 6; i++) { stepWorld(w, idle()); w.hero.hp = w.hero.maxHp; b.hp = Math.max(b.hp, 1000); } // 累計一點戰鬥時間
@@ -143,7 +140,6 @@ const tests = {
     steps(w, 60 * 16);
     t.eq(b.ai.phase, "adapt");
     t.eq(b.form, "spells");
-    t.eq(unbrokenSlices(w).length, 4, "片塊剩 4");
     const plan = b.ai.adaptationResult;
     t.ok(plan.hp > 0 && plan.orbs.length > 0, `適應：最大生命 +${plan.hp.toFixed(0)}%`);
     t.ok(b.maxHp > b.ai.base.maxHp, "最大生命變多");
@@ -151,7 +147,7 @@ const tests = {
     t.ok(!b.ai.inTransition && b.invulnUntil <= w.tick, "解除無敵");
     t.eq(b.charges.dash?.max, 2, "斷步 2 充能");
   },
-  "轉階 Adapt→Rage：生命 5%、最大生命 +80%、缺少的生命變成衰減護盾、片塊全碎；Rage 用 (生命＋護盾) 比例選招"(t) {
+  "轉階 Adapt→Rage：生命 5%、最大生命 +80%、缺少的生命變成衰減護盾；Rage 用 (生命＋護盾) 比例選招"(t) {
     const w = ring();
     const b = ready(w);
     fatal(w, b); steps(w, 60 * 16);
@@ -164,12 +160,49 @@ const tests = {
     t.ok(b.hp <= maxBefore * 0.06, `生命 ${b.hp}`);
     const shield = b.shields.reduce((s, x) => s + x.amount, 0);
     t.ok(shield > b.maxHp * 0.8, `護盾 ${shield.toFixed(0)}`);
-    t.ok(unbrokenSlices(w).length <= 1, "片塊全碎（首領腳下那塊受保護，見 OATH_PHASE_TRANSITIONS）");
     steps(w, 60 * 5);
     t.ok(b.shields.reduce((s, x) => s + x.amount, 0) < shield, "護盾衰減");
     w.eventLog.length = 0;
     steps(w, 60 * 15);
     t.ok(from(w, b, "telegraph").length > 0, "Rage 會出招");
+  },
+  "聚式光彈（使用者指示：躲得掉）：站著不動會被打（每次碰撞才算、最多 6 次、重複 ×0.15）；鎖定後橫移躲得掉；迴避無敵中穿過去"(t) {
+    const run = (setup, each) => {
+      const w = ring({ damage: 1 });
+      const b = ready(w);
+      b.action = null; b.ai.phase = "adapt";
+      b.x = 23; b.y = 15; w.hero.x = 23; w.hero.y = 23; // 正下方 8 格
+      w.hero.hp = w.hero.maxHp; w.hero.invulnUntil = 0;
+      setup?.(w, b);
+      w.eventLog.length = 0;
+      MOVES.adaptAtk(w, b);
+      b.cooldowns.adaptAtk = Infinity; b.ai.nextThink = Infinity; // 只看這一發
+      const hits = [];
+      const bx = b.x, by = b.y;
+      for (let i = 0; i < 60 * 9; i++) {
+        b.x = bx; b.y = by;
+        stepWorld(w, each?.(w, i) ?? idle());
+      }
+      for (const ev of w.eventLog) if (ev.kind === "hit" && ev.targetId === w.hero.id && ev.tag === "trioathBolt") hits.push(ev);
+      return { w, b, hits };
+    };
+    const still = run(null, (w) => { w.hero.hp = w.hero.maxHp; return idle(); });
+    t.ok(still.hits.length >= 2 && still.hits.length <= 6, `不動：被打 ${still.hits.length} 次（≤ 6）`);
+    t.ok(still.hits[1].amount < still.hits[0].amount * 0.5, `重複命中 ×0.15：${still.hits[0].amount}→${still.hits[1].amount}`);
+    t.ok(still.w.eventLog.filter((ev) => ev.kind === "telegraph" && ev.style === "aim" && ev.shape.kind === "rect").length >= 2, "起手與每次連鎖都有瞄準線");
+    const lockAt = Math.round((0.9 - 0.3) * 60); // 瞄準線鎖定後才開始橫移
+    const side = run(null, (w, i) => idle({ mx: i >= lockAt && i < lockAt + 40 ? 1 : 0 }));
+    t.eq(side.hits.length, 0, "鎖定後橫移 40 tick（約 3.5 格）就躲掉");
+    const roll = run(null, (w, i) => { if (i >= 60 && i < 60 * 3) { w.hero.invulnUntil = w.tick + 2; w.hero.dodgeInvuln = true; } return idle(); });
+    const bolts = roll.w.eventLog.filter((ev) => ev.kind === "projectile.end" && ev.style === "bossBolt");
+    t.ok(roll.hits.every((ev) => ev.tick >= 60 * 3 + 30), "迴避無敵期間沒有被打");
+    t.ok(bolts.length >= 1 && bolts[0].reason === "range", `第一發穿過去飛完（${bolts[0]?.reason}）`);
+    // 打空的分支：首領 12 格外，英雄橫移 1 格躲掉第一發；終點在英雄 2.75 格內 → 先畫瞄準線再彈回來打（站著不動才會中），總次數仍 ≤ 6
+    const miss = run((w, b) => { b.y = 11; }, (w, i) => idle({ mx: i >= lockAt && i < lockAt + 12 ? 1 : 0 }));
+    const missBolts = miss.w.eventLog.filter((ev) => ev.kind === "projectile.end" && ev.style === "bossBolt");
+    t.ok(missBolts[0]?.reason === "range", "第一發打空");
+    t.ok(miss.hits.length >= 1 && miss.hits.length <= 5, `打空後在終點附近找到英雄、彈回來：${miss.hits.length} 次（第一發沒算）`);
+    t.ok(miss.hits[0].tick > missBolts[0].tick + 0.45 * 60, "彈回來之前有 0.45 秒瞄準線");
   },
   "映界擾視：迷惘 90 層 16 秒；封式脈衝：封式 5 秒"(t) {
     const w = ring();
@@ -198,7 +231,6 @@ const tests = {
     t.ok(!b.alive && w.flags.bossDefeated, "倒下");
     t.eq(w.primusEnding?.stage, "death");
     steps(w, 60 * 13.2); // 12 秒可用光柱、13 秒 Daze 結束
-    t.eq(unbrokenSlices(w).length, 8, "片塊復原");
     t.ok(!w.flags.ending, "還沒用光柱");
     w.hero.x = w.primusEnding.pillar.x; w.hero.y = w.primusEnding.pillar.y + 1;
     stepWorld(w, idle({ interact: true }));
@@ -220,7 +252,6 @@ const tests = {
       const s = paintTrioath({ form, armorBroken, action: "idle", frame: 0, facingLeft: false });
       t.ok(s.buf.w === 72 && s.buf.h === 88 && s.lights.length > 0, form);
     }
-    void breakSlice;
   },
 };
 

@@ -1,15 +1,26 @@
 // 地圖選路畫面（星圖風格，使用者 2026-11-27 指定外觀；2026-11-29：直線連接、不寫文字改用圖示、目前位置用金色）：
 //   深藍紫星空底、直線連接、圓形節點＋線條圖示；目前位置金色發光、可前往的節點與路徑青色發光、首領是紫色菱形。
-//   房間修飾器（升級之井、祭壇、危險…）在節點旁用小徽章圖示表示（MOD_BADGE），滑鼠停留顯示完整名稱。
+//   房間修飾器（升級之井、祭壇、危險…）在節點旁用小徽章圖示表示（MOD_BADGE）；滑鼠停在節點上顯示說明卡（房型、每個修飾器的名稱與效果、小頭目、獵人）。
 //   規格世界生成的節點圖（可點相鄰節點，含走過的）＋獵人佔領、目前配裝、生命、金幣、夢塵。
 // 呼叫者：src/ui/ui.js（map 畫面）。
 
 import { t } from "../content/locale.js";
 import { heroMaxHp, runZones } from "../run/run.js";
 import { hunterStatus } from "../run/mapgen.js";
+/** 地圖上不另外列出的修飾器：小頭目（有自己的圖示）、獵人佔領（有獵人記號與說明）。 */
+const MAP_HIDDEN_MODS = ["roommod.spawn_miniboss", "roommod.hunted"];
 import { nodeRevealed } from "../run/map_fog.js";
-import { el, esc, hoverSounds } from "./dom.js";
+import { el, esc, fmt, hoverSounds } from "./dom.js";
+import { describe } from "./describe.js";
+import { difficultyScale } from "../run/difficulty.js";
+
+/** 標題旁的區域進度點：這一週目的路線（run.zonePlan 每週目換一份），以目前區域在路線上的位置判斷走過／現在／還沒到。 */
+function zoneSteps(content, run) {
+  const plan = runZones(content, run), cur = Math.max(0, plan.indexOf(run.zoneId));
+  return plan.map((z, i) => `<i class="${i < cur ? "done" : i === cur ? "now" : ""}" title="${esc(i <= cur ? t(content.get(z).nameKey) : "？")}"></i>`).join("");
+}
 import { loadoutStrip } from "./loadout_strip.js";
+import { badgesHtml } from "./run_badges.js"; // 清醒夢與詛咒的徽章（滑過看說明）
 
 /** 節點圖示（24×24 線條，畫在節點中心）。 */
 const ICON = {
@@ -93,6 +104,7 @@ export function mapScreen({ content, audio, actions }, run) {
       if (open) edges += `<path class="map-edge-flow" d="${d}"/>`;
     }
   }
+  const labels = [];
   for (const n of nodes) {
     const p = pos(n);
     const hunt = hunterStatus(run.map, n.index);
@@ -101,16 +113,17 @@ export function mapScreen({ content, audio, actions }, run) {
     const seen = nodeRevealed(run, n.index); // 地圖迷霧（src/run/map_fog.js）：沒揭露的節點只顯示「？」
     const kind = isCur ? "current" : n.type === "boss" ? "boss" : !seen ? "unknown" : n.modifier === "miniBoss" && !cleared ? "miniBoss" : cleared && n.type !== "merchant" ? "start" : n.type;
     const cls = ["map-node", seen ? `t-${n.type}` : "t-unknown", `k-${kind}`, run.visited.includes(n.index) ? "visited" : "", cleared ? "cleared" : "", isCur ? "current" : "", reach.has(n.index) ? "reachable" : "", hunt >= 100 ? "hunted" : hunt === 1 ? "hunt-soon" : ""].join(" ");
-    const modNames = (n.mods ?? []).filter((id) => id !== "roommod.spawn_miniboss" && content.has(id)).map((id) => t(content.get(id).nameKey));
-    const label = !seen ? t("node.unknown") + (hunt >= 100 ? `・${t("node.hunted")}` : "") : t("node." + n.type) + (modNames.length && !cleared ? `・${modNames.join("・")}` : "") + (n.modifier === "miniBoss" && !cleared ? `・${t("node.miniBoss")}` : "") + (hunt >= 100 ? `・${t("node.hunted")}` : "");
+    const modNames = (n.mods ?? []).filter((id) => !MAP_HIDDEN_MODS.includes(id) && content.has(id)).map((id) => t(content.get(id).nameKey));
+    const label = !seen ? t("node.unknown") + (hunt >= 100 ? `・${t("node.hunted")}` : hunt === 1 ? `・${t("node.huntSoon")}` : "") : t("node." + n.type) + (modNames.length && !cleared ? `・${modNames.join("・")}` : "") + (n.modifier === "miniBoss" && !cleared ? `・${t("node.miniBoss")}` : "") + (hunt >= 100 ? `・${t("node.hunted")}` : "");
     // 修飾器徽章（揭露後才顯示；清掉的房間不顯示）
-    const mods = seen && !cleared ? (n.mods ?? []).filter((id) => id !== "roommod.spawn_miniboss" && MOD_BADGE[id]) : [];
+    const mods = seen && !cleared ? (n.mods ?? []).filter((id) => !MAP_HIDDEN_MODS.includes(id) && MOD_BADGE[id]) : [];
     const badges = (r) => mods.map((id, i) => {
       const [g, cat] = MOD_BADGE[id];
       const a = -Math.PI / 4 + i * 0.85, bx = p.x + Math.cos(a) * (r + 9), by = p.y + Math.sin(a) * (r + 9);
       return `<g class="mod-badge c-${cat}"><circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="8.5"/><g transform="translate(${(bx - 6).toFixed(1)} ${(by - 6).toFixed(1)}) scale(.5)">${G[g]}</g></g>`;
     }).join("");
-    const tip = `<title>${esc(label)}</title>`;
+    const tip = ""; // 說明改用滑鼠停留的說明卡（下面 nodeCard）；label 留給說明卡標題
+    labels[n.index] = label;
     const iconAt = (k, size) => `<g class="icon" transform="translate(${p.x - size / 2} ${p.y - size / 2}) scale(${size / 24})">${ICON[k] ?? ICON.combat}</g>`;
     let body;
     if (n.type === "boss") {
@@ -123,6 +136,7 @@ export function mapScreen({ content, audio, actions }, run) {
       body = `${isCur ? `<circle class="glow" cx="${p.x}" cy="${p.y}" r="${r + 16}"/><circle class="orbit" cx="${p.x}" cy="${p.y}" r="${r + 8}"/>` : ""}
         ${reach.has(n.index) ? `<circle class="reach-ring" cx="${p.x}" cy="${p.y}" r="${r + 6}"/>` : ""}
         <circle class="ring" cx="${p.x}" cy="${p.y}" r="${r}"/>${iconAt(kind, isCur ? 22 : 15)}
+        ${hunt === 1 ? `<circle class="hunt-soon-halo" cx="${p.x}" cy="${p.y}" r="${r + 7}"/><g class="hunt-soon-mark" transform="translate(${p.x + r - 4} ${p.y - r - 10})"><path d="M7 0L14 12H0Z"/><path class="ex" d="M7 4V8M7 9.6V10.4"/></g>` : ""}
         ${hunt >= 100 ? `<g class="hunter-mark"><circle cx="${p.x - r + 1}" cy="${p.y - r + 1}" r="6"/><g transform="translate(${p.x - r - 5} ${p.y - r - 5}) scale(.5)">${ICON.hunter}</g></g>` : ""}
         ${badges(r)}${tip}`;
     }
@@ -132,8 +146,8 @@ export function mapScreen({ content, audio, actions }, run) {
   const node = el(`
     <div class="map-screen">
       <div class="map-inner starmap">
-        <div class="map-head"><h2>${esc(t(content.get(run.zoneId).nameKey))}</h2><span class="zone-steps">${runZones(content, run).map((z, i) => `<i class="${i < (run.zoneIndex ?? 0) ? "done" : i === (run.zoneIndex ?? 0) ? "now" : ""}" title="${esc(i <= (run.zoneIndex ?? 0) ? t(content.get(z).nameKey) : "？")}"></i>`).join("")}</span>
-          <div class="meta"><span class="hp"><i></i>${Math.round(run.hp)} / ${maxHp}</span><span class="gold"><i></i>${run.gold ?? 0} ${esc(t("ui.gold"))}</span><span class="dust"><i></i>${run.dust} ${esc(t("ui.dust"))}</span><span>${esc(t("ui.map.toBoss"))} ${nodes[run.currentNode].toExit}</span><span>${esc(t("difficulty." + (run.difficulty ?? "normal")))}</span><span>${esc(t("ui.seed"))} ${esc(run.seed)}</span></div></div>
+        <div class="map-head"><h2>${esc(t(content.get(run.zoneId).nameKey))}</h2>${(run.loopIndex ?? 0) > 0 ? `<span class="loop-badge">${esc(fmt(t("ui.loop"), { n: run.loopIndex + 1 }))}</span>` : ""}<span class="zone-steps">${zoneSteps(content, run)}</span>
+          <div class="meta"><span class="hp"><i></i>${Math.round(run.hp)} / ${maxHp}</span><span class="gold"><i></i>${run.gold ?? 0} ${esc(t("ui.gold"))}</span><span class="dust"><i></i>${run.dust} ${esc(t("ui.dust"))}</span><span>${esc(t("ui.map.toBoss"))} ${nodes[run.currentNode].toExit}</span><span>${esc(run.limbo ? fmt(t("limbo.badge"), { n: run.limbo.depth }) : t("difficulty." + (run.difficulty ?? "normal")))}</span><span>${esc(t("ui.seed"))} ${esc(run.seed)}</span></div>${badgesHtml(run)}</div>
         <svg class="map-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
           <defs>
             <radialGradient id="mapGlowCur"><stop offset="0" stop-color="#ffc860" stop-opacity=".6"/><stop offset="1" stop-color="#ffc860" stop-opacity="0"/></radialGradient>
@@ -146,10 +160,38 @@ export function mapScreen({ content, audio, actions }, run) {
           <path class="frame-dot" d="M10 10l4-4 4 4-4 4zM${W - 18} 10l4-4 4 4-4 4zM10 ${H - 10}l4-4 4 4-4 4zM${W - 18} ${H - 10}l4-4 4 4-4 4z"/>
           ${edges}${circles}
         </svg>
-        <div class="map-foot">${loadoutStrip(content, run.equipment)}<span style="flex:1"></span><span class="map-legend"><span class="lg-cur"><svg viewBox="0 0 24 24">${ICON.current}</svg>${esc(t("ui.map.here"))}</span>${["combat", "merchant", "miniBoss", "hunter"].map((k) => `<span><svg viewBox="0 0 24 24">${ICON[k]}</svg>${esc(t(k === "hunter" ? "node.hunted" : k === "miniBoss" ? "node.miniBoss" : "node." + k))}</span>`).join("")}${["reward", "altar", "danger", "boon"].map((c) => `<span class="lg-badge c-${c}"><i></i>${esc(t("ui.map.mod." + c))}</span>`).join("")}</span><button class="btn small ghost" data-a="menu">${esc(t("ui.menu"))}</button></div>
+        <div class="map-foot">${loadoutStrip(content, run.equipment)}<span style="flex:1"></span><span class="map-legend"><span class="lg-cur"><svg viewBox="0 0 24 24">${ICON.current}</svg>${esc(t("ui.map.here"))}</span>${["combat", "merchant", "miniBoss", "hunter"].map((k) => `<span><svg viewBox="0 0 24 24">${ICON[k]}</svg>${esc(t(k === "hunter" ? "node.hunted" : k === "miniBoss" ? "node.miniBoss" : "node." + k))}</span>`).join("")}<span class="lg-soon"><svg viewBox="0 0 14 13"><path d="M7 0L14 12H0Z"/><path class="ex" d="M7 4V8M7 9.6V10.4"/></svg>${esc(t("node.huntSoon"))}</span>${["reward", "altar", "danger", "boon"].map((c) => `<span class="lg-badge c-${c}"><i></i>${esc(t("ui.map.mod." + c))}</span>`).join("")}</span><button class="btn small ghost" data-a="menu">${esc(t("ui.menu"))}</button></div>
       </div>
     </div>`);
   node.querySelectorAll(".map-node.reachable").forEach((g) => g.addEventListener("click", () => { audio.ui("click"); actions.chooseNode(Number(g.dataset.i)); }));
+  // 節點說明卡：房型＋每個修飾器的名稱（依類別上色）與效果說明、小頭目、獵人（「危險」到底會怎樣）
+  const card = el(`<div class="map-card hidden"></div>`);
+  node.querySelector(".map-inner").appendChild(card);
+  const zoneHp = difficultyScale(run.difficulty ?? "normal", run.zoneIndex ?? 0, content.get(run.zoneId)).hp; // 修飾器說明的 {zp.…}（伏擊召喚陣生命，跟模擬同一個倍率）
+  const nodeCard = (i) => {
+    const n = nodes[i], seen = nodeRevealed(run, i), cleared = run.cleared.includes(i), hunt = hunterStatus(run.map, i);
+    const rows = [];
+    if (seen && !cleared) for (const id of (n.mods ?? []).filter((m) => !MAP_HIDDEN_MODS.includes(m) && content.has(m))) {
+      const def = content.get(id), cat = MOD_BADGE[id]?.[1] ?? "boon";
+      rows.push(`<div class="mc-mod c-${cat}"><b>${esc(t(def.nameKey))}</b><span class="mc-cat">${esc(t("ui.map.mod." + cat))}</span><p>${describe(content, def, { zoneHp })}</p></div>`);
+    }
+    if (seen && n.modifier === "miniBoss" && !cleared) rows.push(`<div class="mc-mod c-danger"><b>${esc(t("node.miniBoss"))}</b><p>${esc(t("ui.map.miniBossDesc"))}</p></div>`);
+    if (hunt >= 100) rows.push(`<div class="mc-mod c-danger"><b>${esc(t("node.hunted"))}</b><p>${esc(t("ui.map.huntedDesc"))}</p></div>`);
+    else if (hunt === 1) rows.push(`<div class="mc-mod c-soon"><b>${esc(t("node.huntSoon"))}</b><p>${esc(t("ui.map.huntSoonDesc"))}</p></div>`);
+    if (!rows.length) rows.push(`<p class="mc-none">${esc(t(seen ? (cleared ? "ui.map.clearedDesc" : "ui.map.plainDesc") : "ui.map.unknownDesc"))}</p>`);
+    return `<h4>${esc(labels[i].split("・")[0])}</h4>${rows.join("")}`;
+  };
+  node.querySelectorAll(".map-node").forEach((g) => {
+    g.addEventListener("mouseenter", () => {
+      card.innerHTML = nodeCard(Number(g.dataset.i));
+      card.classList.remove("hidden");
+      const r = g.getBoundingClientRect(), host = card.parentElement.getBoundingClientRect();
+      const left = r.right - host.left + 12, right = host.right - r.left + 12;
+      if (r.right + 300 < host.right) { card.style.left = `${left}px`; card.style.right = "auto"; } else { card.style.right = `${right}px`; card.style.left = "auto"; }
+      card.style.top = `${Math.max(8, Math.min(host.height - card.offsetHeight - 8, r.top - host.top - 10))}px`;
+    });
+    g.addEventListener("mouseleave", () => card.classList.add("hidden"));
+  });
   node.querySelector('[data-a="menu"]').onclick = () => actions.pause();
   hoverSounds(node, audio, ".map-node.reachable, button");
   return node;

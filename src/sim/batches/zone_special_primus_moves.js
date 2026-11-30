@@ -15,7 +15,7 @@ import {
   DEG, easeOutQuad, linear, clamp, lerp, roll, rollRange, insideCircle, arenaOf, inRoom, randomArenaPoint, pathable,
   pack, strike, warnArea, afterEnemy, sharedStrike, movePhase, displace, useCharge, resetCooldown, setVanished, addMover, cancel, banner,
 } from "./zone_special_kit.js";
-import { unbrokenSlices, sliceCenter, sliceShape, breakSlice } from "./zone_special_primus_arena.js";
+import { cameraCue } from "../cutscene.js"; // 推鏡（鏡頭離開英雄時給英雄無敵）
 
 const hero = (world) => world.hero;
 const alive = (world) => world.hero?.alive;
@@ -130,26 +130,23 @@ export function jump(world, e, point = null) {
   ]);
 }
 
-/** 斷域墜刃：在 point 落下巨刃（圓 r4 預警 1.5 秒、1.65×AD）；綁定的片塊沒碎就在判定之後打碎它。 */
-export function dropSword(world, e, point, slice = null) {
+/** 斷域墜刃：在 point 落下巨刃（圓 r4 預警 1.5 秒、1.65×AD）。 */
+export function dropSword(world, e, point) {
   const m = e.moves.drop;
-  if (slice && !slice.broken) warnArea(world, e, sliceShape(world, slice), m.delay, "boss");
   strike(world, e, {
     shape: circle(point.x, point.y, m.radius), delay: m.delay, coef: m.coef, stat: m.stat, tag: "trioathDrop", style: "boss", hitstop: 0.06,
-    onResolve: (w) => { emit(w, "boss.land", { x: point.x, y: point.y }); if (slice && !slice.broken) breakSlice(w, slice, e); },
+    onResolve: (w) => emit(w, "boss.land", { x: point.x, y: point.y }),
   });
 }
 
-/** Force AI 的墜刃分支：未破碎片塊 > 4 時，直接落在離目標最近的片塊中心並綁定它（規格：手動 SetCharge(0,0)）；否則一般施放（目標位置）。 */
+/**
+ * Force AI 的墜刃分支：落在目標位置。
+ * 偏離規格（使用者 2026-11-30「不要有那個破壞地形的機制」）：規格在未破碎片塊 > 4 時改落在離目標最近的片塊中心並在判定後打碎它，本作沒有片塊破碎。
+ */
 export function castDrop(world, e) {
   const m = e.moves.drop, h = hero(world);
   setCooldown(world, e, "drop", m.cooldown);
-  const open = unbrokenSlices(world);
-  if (open.length > m.minUnbroken) {
-    let best = null, bestD = Infinity;
-    for (const s of open) { const c = sliceCenter(world, s, e); const d = dist(c.x, c.y, h.x, h.y); if (d < bestD) { best = s; bestD = d; } }
-    dropSword(world, e, sliceCenter(world, best, e), best);
-  } else dropSword(world, e, inRoom(world, h.x, h.y));
+  dropSword(world, e, inRoom(world, h.x, h.y));
 }
 
 /**
@@ -216,42 +213,83 @@ export function tickGoldRain(world, e) {
 // ================================================================ Adapt（術式）
 
 /**
- * 聚式光彈（普攻）：通道 0.9 → 光彈飛向目標；抵達時選下一個目標（打到人 r7、打空 r2.75；原目標分 −1、其他 1，模糊 0.1）
- * 並立刻造成 0.5×AP 光（已打過 ×0.15）；之後 0.05 秒飛向下一個；最多 6 次傷害嘗試。
+ * 聚式光彈（普攻）。規格：通道 0.9 → 光彈（速 160、追蹤）抵達時選下一個目標（打到人 r7、打空 r2.75；原目標分 −1、其他 1，模糊 0.1）
+ * 並立刻造成 0.5×AP 光（已打過 ×0.15）；之後 0.05 秒飛向下一個；最多 6 次傷害嘗試。單人時 6 次全打在英雄身上、抵達就算命中，躲不掉。
+ * 偏離規格（使用者 2026-11-30「聚式光彈目前躲不到，改成能躲掉的」，傷害數值不變）：
+ *   通道中畫瞄準線（跟著英雄轉，最後 lock 秒鎖定）→ 沿瞄準線射出直線慢速光彈（boltSpeed、半徑 boltRadius、不追蹤），**只有真的碰到才算命中**；
+ *   迴避無敵中穿過去。命中後照規格選下一個目標；下一個還是同一人（單人）時，光彈先彈到命中點後方 rebound 格，
+ *   每次連鎖都先畫 relink 秒的瞄準線（鎖定當下位置）再射出。打空就在終點 r2.75 內找目標，沒有就結束。
  */
 export function adaptAtk(world, e) {
   const m = e.moves.adaptAtk, h = hero(world);
   setCooldown(world, e, "adaptAtk", m.cooldown);
   face(e, h.x, h.y);
   const ch = channelOf(e, m.channel);
+  const lock = Math.min(m.lock, ch);
+  const muzzle = (self) => ({ x: self.x + Math.cos(self.dir) * 0.5, y: self.y + Math.sin(self.dir) * 0.5 });
   startAction(world, e, "adaptAtk", [
-    { name: "windup", seconds: ch, onStart: (w, self) => { emit(w, "boss.mark", { targetId: h.id, seconds: ch }); emit(w, "boss.charge", { entityId: self.id, seconds: ch }); },
-      onEnd: (w, self) => chainBolt(w, self, self.x + Math.cos(self.dir) * 0.5, self.y + Math.sin(self.dir) * 0.5, w.hero, null, 0, new Set()) },
+    {
+      name: "windup", seconds: ch,
+      onStart: (w, self, a) => {
+        emit(w, "boss.charge", { entityId: self.id, seconds: ch });
+        const shape = boltLane(muzzle(self), self.dir, m.boltRange, m.boltRadius);
+        a.data.area = warnArea(w, self, shape, ch, "aim");
+        a.data.mover = addMover(self, {
+          area: a.data.area,
+          step: (w2) => {
+            if (a.t >= ch - lock || !w2.hero?.alive) return; // 最後 lock 秒鎖定方向（玩家看得到要往哪躲）
+            face(self, w2.hero.x, w2.hero.y);
+            Object.assign(shape, boltLane(muzzle(self), self.dir, m.boltRange, m.boltRadius));
+          },
+        });
+      },
+      onEnd: (w, self, a) => {
+        cancel(w, a.data.area);
+        const o = muzzle(self);
+        fireBolt(w, self, o.x, o.y, self.dir, m.boltRange, null, 0, new Set());
+      },
+    },
     { name: "recover", seconds: postOf(e, m.post) },
   ]);
 }
-function chainBolt(world, e, fx, fy, target, point, done, hitList) {
+
+/** 光彈的瞄準線（從 from 沿 dir 長 length、寬＝光彈直徑）。 */
+const boltLane = (from, dir, length, r) => ({ kind: "rect", x: from.x, y: from.y, dir, offset: length / 2, length, width: r * 2 });
+
+/** 射出一發直線光彈；碰到人才算命中（done：已用掉的傷害嘗試次數；last：上一發命中的人）。 */
+function fireBolt(world, e, x, y, dir, length, last, done, hitList) {
   const m = e.moves.adaptAtk;
-  const tx = target?.alive ? target.x : point.x, ty = target?.alive ? target.y : point.y;
-  const d = dist(fx, fy, tx, ty), dir = angleTo(fx, fy, tx, ty);
-  spawnProjectile(world, { source: e, x: fx, y: fy, dir, speed: m.speed, maxDist: d + 0.3, r: 0.25, passWalls: true, style: "bossBolt", homingId: target?.alive ? target.id : 0, turnRate: 40, onHitRaw: () => true });
-  afterEnemy(world, e, Math.max(0.017, d / m.speed), (w) => {
-    const px = target?.alive ? target.x : tx, py = target?.alive ? target.y : ty;
-    const radius = target ? m.entityRadius : m.groundRadius;
-    const cands = enemiesOf(w, e.team).filter((t) => dist(px, py, t.x, t.y) <= radius + t.r);
-    let next = null, best = -Infinity;
-    for (const c of cands) { const s = (c === target ? -1 : 1) + rollRange(w, -0.1, 0.1); if (s > best) { best = s; next = c; } }
-    if (done >= m.hits) return; // 計數已滿：只消失
-    if (next) {
-      const repeat = hitList.has(next.id);
-      hitList.add(next.id);
+  let resolved = false;
+  spawnProjectile(world, {
+    source: e, x, y, dir, speed: m.boltSpeed, maxDist: length, r: m.boltRadius, passWalls: true, style: "bossBolt",
+    onHitRaw: (w, t) => {
+      const repeat = hitList.has(t.id);
       const p = pack(e, m.coef * (repeat ? m.repeat : 1), m.stat, m.element);
-      dealDamage(w, { source: e, target: next, base: p.damage, type: p.type, element: p.element, tags: { skill: "trioathBolt" }, origin: { x: e.x, y: e.y }, hitstop: 0.02 });
-    }
-    afterEnemy(w, e, m.interval, (w2) => {
-      if (next) chainBolt(w2, e, px, py, next, null, done + 1, hitList);
-      else { const a = angleTo(e.x, e.y, px, py), o = insideCircle(w2, 1.5); chainBolt(w2, e, px, py, null, inRoom(w2, px + Math.cos(a) * 2 + o.x, py + Math.sin(a) * 2 + o.y), done + 1, hitList); }
-    });
+      const r = dealDamage(w, { source: e, target: t, base: p.damage, type: p.type, element: p.element, tags: { skill: "trioathBolt" }, origin: { x: e.x, y: e.y }, hitstop: 0.02 });
+      if (!r && t.invulnUntil > w.tick) return false; // 迴避／無敵中：穿過去
+      resolved = true;
+      hitList.add(t.id);
+      relink(w, e, t.x, t.y, dir, t, m.entityRadius, done + 1, hitList);
+      return true;
+    },
+    onEnd: (w, p, reason) => { if (!resolved && reason !== "hit") relink(w, e, p.x, p.y, dir, null, m.groundRadius, done + 1, hitList); },
+  });
+}
+
+/** 連鎖：在 (px, py) 的 radius 內照規格分數選下一個目標，畫 relink 秒瞄準線後從彈點射出；同一人時先彈到後方 rebound 格。 */
+function relink(world, e, px, py, dir, last, radius, done, hitList) {
+  const m = e.moves.adaptAtk;
+  if (done >= m.hits || !e.alive) return; // 計數已滿：只消失
+  const cands = enemiesOf(world, e.team).filter((t) => dist(px, py, t.x, t.y) <= radius + t.r);
+  let next = null, best = -Infinity;
+  for (const c of cands) { const s = (c === last ? -1 : 1) + rollRange(world, -0.1, 0.1); if (s > best) { best = s; next = c; } }
+  if (!next) return; // 打空且附近沒人：結束（規格會繼續飛向隨機點；本作直接消失）
+  const from = next === last || dist(px, py, next.x, next.y) < m.rebound ? inRoom(world, px + Math.cos(dir) * m.rebound, py + Math.sin(dir) * m.rebound, 1) : { x: px, y: py };
+  afterEnemy(world, e, m.interval, (w) => {
+    if (!next.alive) return;
+    const a = angleTo(from.x, from.y, next.x, next.y), length = dist(from.x, from.y, next.x, next.y) + m.overshoot;
+    warnArea(w, e, boltLane(from, a, length, m.boltRadius), m.relink, "aim");
+    afterEnemy(w, e, m.relink, (w2) => fireBolt(w2, e, from.x, from.y, a, length, next, done, hitList));
   });
 }
 
@@ -365,7 +403,7 @@ export function smiteStorm(world, e) {
   const travel = Math.min(m.lead, e.moves.dash.duration);
   startAction(world, e, "smiteStorm", [
     movePhase("dash", travel, { x: A.x, y: A.y }, easeOutQuad, { phasing: true }),
-    { name: "charge", seconds: m.lead - travel, onStart: (w) => emit(w, "camera.cue", { focus: { x: A.x, y: A.y }, zoom: 0.85, seconds: 2.5 }) },
+    { name: "charge", seconds: m.lead - travel, onStart: (w) => cameraCue(w, { focus: { x: A.x, y: A.y }, zoom: 0.85, seconds: 2.5 }) },
     {
       name: "charge", seconds: m.waves * (m.count * m.gap + m.waveGap),
       onStart: (w, self, a) => {
@@ -438,7 +476,7 @@ export function doom(world, e) {
     {
       name: "charge", seconds: ongoing,
       onStart: (w, self, a) => {
-        emit(w, "camera.cue", { focus: { x: A.x, y: A.y }, zoom: 0.8, seconds: 3 });
+        cameraCue(w, { focus: { x: A.x, y: A.y }, zoom: 0.8, seconds: 3 });
         const plan = [];
         for (let r = 0; r < m.rounds; r++) for (let k = 0; k < m.perRound; k++) plan.push(m.initDelay + r * (m.perRound * m.gap + m.interval) + k * m.gap);
         a.data.plan = plan; a.data.i = 0;

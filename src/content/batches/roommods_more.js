@@ -11,7 +11,8 @@ const ANY = [0, Infinity]; // zoneIndexRange（規格 x..y，y＝int.MaxValue）
 
 const definitions = [
   // ---- 任務起點與它生成的房間 ----
-  mod("stray_memory", { type: "RoomMod_StrayMemory_StartProp", spawnType: 1, chance: 0.017, difficultyScaling: 0, isMain: 0, modifiesRewards: 0, disallowOtherModifiers: 0, visibilityOnWorld: 2, zoneIndexRange: ANY },
+  // spawnOncePerLoop：進過一次，本週目之後的區域就不再放（src/run/loop.js banOncePerLoopMods）
+  mod("stray_memory", { type: "RoomMod_StrayMemory_StartProp", spawnType: 1, chance: 0.017, difficultyScaling: 0, isMain: 0, modifiesRewards: 0, disallowOtherModifiers: 0, visibilityOnWorld: 2, zoneIndexRange: ANY, spawnOncePerLoop: 1 },
     { distance: [2, 4] }, { shape: "star", hue: "#b8c8ff" }),
   mod("fallen_star", { type: "RoomMod_FallenStar", spawnType: 0, chance: 0, difficultyScaling: 0, isMain: 1, modifiesRewards: 0, disallowOtherModifiers: 0, visibilityOnWorld: 1, zoneIndexRange: ANY },
     // hp／power／population 由 encounters.js 套到敵人（規格 Se_FallenStar_MonsterReinforcement、spawnPopMultiplier）
@@ -24,7 +25,7 @@ const definitions = [
     {
       spawnerHp: 1500, interval: 12, firstCast: 1.5 /* 假設：開房 1.5 秒後第一次召喚 */, waveCounts: [3, 3, 2, 2, 2, 2], spawnDistance: [5, 10], daze: 0.7,
       perWave: { hp: 6, hpGrowth: 1.03, ad: 8, attackSpeed: 8, moveSpeed: 4, moveSpeedMax: 120 },
-      hunterBuff: { moveSpeed: 10, attackSpeed: 15 }, hunterHp: [0.2, 0.035], hunterDamage: [0.2, 0.06],
+      // 獵人增益（Se_HunterBuff、Hunted 生命／攻擊／體型）共用 src/content/hunted.js
       aliveCap: 12, // 假設：規格以「已生成人口 > 上限×1.5」停止召喚；本作用場上隻數
       rewardDelay: 1.5,
     }, { shape: "eye", hue: "#8790d1" }),
@@ -104,17 +105,8 @@ export const CORRUPTED = {
   pool: [["dodgeHaste", 1, 20], ["dodgeCharge", 0.7, 1], ["critChance", 1, 0.25], ["fireAmp", 1, 0.3], ["maxLevel", 1, 3], ["moveHaste", 1, 5]], // [種類, 權重, 數值]
 };
 
-/** 詛咒（規格 Se_Curse_*，數值依強度 輕／重／極）：憎恨祭壇。本作只收錄能套用的 8 種，其餘見交接文件。 */
-export const CURSES = {
-  brain_fog: { weight: 1, hp: [7, 10, 15], ad: [7, 10, 15], ap: [7, 10, 15], armor: [7, 12, 20], attackSpeed: [7, 10, 15] },
-  lethargy: { weight: 1, dealt: [0.1, 0.2, 0.3] },
-  fragmented_being: { weight: 1, taken: [0.4, 0.8, 2] },
-  fragility: { weight: 1, threshold: [0.3, 0.4, 0.6] },
-  unstable_energy: { weight: 1, selfDamage: [0.02, 0.05, 0.08] },
-  hallucinatory: { weight: 1, healCut: [0.4, 0.6, 0.9] },
-  fate_of_greed: { weight: 1, goldLoss: [0.03, 0.06, 0.1], cooldown: 2 },
-  vain_dream: { weight: 1, dustLoss: [0.03, 0.06, 0.1], cooldown: 2 },
-};
+/** 詛咒：資料與文字搬到 src/content/batches/curses.js（2026-11-30 補齊 22 種）；這裡轉出給舊的 import 用。 */
+export { CURSES } from "./curses.js";
 
 const KEYS = definitions.map((d) => d.id.slice("roommod.".length));
 const behaviors = Object.fromEntries(KEYS.map((k) => [`mod_${k}`, { kinds: ["roommod"], validate: () => [] }]));
@@ -127,7 +119,7 @@ const locale = {
   "roommod.challenging_fight.name": "強敵試煉", // 本作命名
   "roommod.challenging_fight.desc": "最後一波改為 {p.miniBossCount} 隻小頭目，敵人數量 ×{p.population}（貪婪之壺的代價）。",
   "roommod.ambush.name": "伏擊", // 本作命名
-  "roommod.ambush.desc": "房間深處有一座伏擊召喚陣（生命 {p.spawnerHp}）：每 {p.interval} 秒召來越來越強的獵手。打碎它就清房，掉出混沌祭壇；沒有一般祭壇。",
+  "roommod.ambush.desc": "房間深處有一座伏擊召喚陣（生命 {zp.spawnerHp}）：每 {p.interval} 秒召來越來越強的獵手。打碎它就清房，掉出混沌祭壇；沒有一般祭壇。",
   "roommod.distant_memories.name": "遙憶", // 本作命名
   "roommod.distant_memories.desc": "沒有戰鬥：房裡遊蕩著打不倒的幻影（移速 −50%）。打碎出口旁的夢魘之石，幻影消散，出現腐化的混沌祭壇；沒有一般祭壇。",
   "roommod.pure_dream.name": "純夢", // 本作命名
@@ -176,11 +168,7 @@ const locale = {
   "rmm.corrupted.fireAmp": "燃燒傷害 +{pct}", "rmm.corrupted.maxLevel": "立刻升 {n} 級", "rmm.corrupted.moveHaste": "移速 +{n}%、技能急速 +{n}",
   "rmm.hatred.0": "不受詛咒（普通獎賞）", "rmm.hatred.1": "輕度詛咒（較好的獎賞）", "rmm.hatred.2": "重度詛咒（高稀有度獎賞）", "rmm.hatred.3": "極度詛咒（史詩以上獎賞）",
   "rmm.identity": "換成被動「{name}」",
-  // 詛咒
-  "rmm.curse.brain_fog": "腦霧", "rmm.curse.lethargy": "倦怠", "rmm.curse.fragmented_being": "碎身", "rmm.curse.fragility": "易碎",
-  "rmm.curse.unstable_energy": "亂能", "rmm.curse.hallucinatory": "幻夢病", "rmm.curse.fate_of_greed": "貪婪宿命", "rmm.curse.vain_dream": "虛夢",
-  "rmm.curse.strength.1": "輕", "rmm.curse.strength.2": "重", "rmm.curse.strength.3": "極",
-  "rmm.curse.kills": "再擊殺 {n} 個敵人解除", "rmm.curse.travel": "再走過 {n} 個房間解除",
+  // 詛咒的名稱與說明：src/content/batches/curses.js
   "ui.toast.rmm.hp": "生命不夠", "ui.toast.rmm.empty": "已經領過了", "ui.toast.rmm.invalid": "這座祭壇不能對它使用", "ui.toast.rmm.noPool": "沒有更高稀有度的同類", "ui.toast.rmm.used": "已經用完了",
   // 畫面浮字
   "fx.rmm.curse": "詛咒：{name}", "fx.rmm.curseLifted": "詛咒解除：{name}", "fx.rmm.devoured": "被吞掉了！", "fx.rmm.ascended": "昇華！",

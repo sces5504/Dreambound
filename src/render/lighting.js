@@ -1,5 +1,6 @@
 // 光照圖：暮色環境光 → 樹冠陰影 → 加法疊上各種光源（陽光光池、英雄、營火、投射物、法術、螢火蟲…）。
 // 0.5 = 原色；post.js 會把它乘到畫面上。
+import { stoneLights } from "./interact_marks.js";
 import { PX } from "./ground.js";
 import { ZONE_THEMES } from "./zone_packs/index.js";
 
@@ -62,6 +63,7 @@ export function createLighting(rc) {
     }
     for (const e of world.entities) if (e.type === "pickup" && e.alive) lightAt(e.x, e.y - 0.4, 1.6, [1, 0.35, 0.35], 0.6);
     for (const p of world.loot.props ?? []) if (!p.used) lightAt(p.x, p.y - 0.8, 3, p.kind === "well" ? [0.5, 0.85, 1] : [0.55, 1, 0.65], 0.7);
+    stoneLights(world, lightAt, juice.time); // 夢塵石、金礦石
     for (const t of world.burningTrees ?? []) lightAt(t.x, t.y - 0.5, 4, [1, 0.55, 0.25], 0.9);
     for (const g of world.loot.shop ?? []) lightAt(g.x, g.y - 0.5, 1.8, [1, 0.85, 0.5], 0.45);
     if (world.loot.merchant) lightAt(world.loot.merchant.x + 0.5, world.loot.merchant.y - 0.6, 4, [1, 0.72, 0.4], 0.9);

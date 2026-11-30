@@ -21,6 +21,7 @@ const POLARIS = {
     // 規格 Se_..._Holy_PhaseShifter（canonical：cutsceneInitialDelay 3.5、explodeDelayInCutscene 7）、HealOverTime（8 跳、間隔 0.75/8、總量＝當時最大生命）
     //   演出長度 cutsceneSeconds 規格沒有（DewCutsceneDirector 時間軸未收錄）→ 本作設計 9 秒（fade 0.35＋爆發前 7＋爆發後 1.65）
     phaseChange: { initialDelay: 3.5, explodeDelay: 7, nearCenter: 4, nearCenterTime: 0.7, dashMin: 1, fadeLead: 0.35, cutsceneSeconds: 9, postDaze: 0.75, healTicks: 8 },
+    codexPhases: [{ id: "monster", kills: 1, wait: 16 }], // 圖鑑預覽：致死才轉形 → 開場真的打倒一次走完轉場（src/run/codex_preview.js）
     // 本作設計：死亡演出（規格 StartPolarisDeath：死亡光 4.5 → 白 fade 4＋0.5 → 戰後整理 → 3 秒後 AfterFight；名目 12 秒）
     death: { cutsceneSeconds: 9, afterFight: 12 },
     // 召喚池（規格 Holy_Summon.spawnPool：熔地／洞窟／雪地各四型；順序照規格）→ 本作對應各區域包的敵人 id；缺的 id 會換成 summonFallback

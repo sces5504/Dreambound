@@ -9,8 +9,9 @@ const vendor = new URL("../src/vendor/pixelfx/fx/", import.meta.url);
 const custom = new URL("../src/render/fx_custom/", import.meta.url);
 const render = new URL("../src/render/", import.meta.url);
 const exists = (name) => (name.startsWith("custom/") ? fs.existsSync(new URL(`${name.slice(7)}.js`, custom)) : fs.existsSync(new URL(`${name}.js`, vendor)));
-// 記憶的禁用表之外，場景事件可以用的：碎裂死亡（用敵人自己的精靈當身體，不會畫出假人）、收集光點（是爆散，不是道具）
-const WORLD_OK = ["spawn/shatter-death", "pickups/collect-burst"];
+// 記憶的禁用表之外，場景事件可以用的：碎裂死亡（用敵人自己的精靈當身體，不會畫出假人）、收集光點（是爆散，不是道具）、
+// 回復球上的愛心（回復球本身就是地上的道具，orb.drop 跟著球、球被撿就停，2026-11-30）
+const WORLD_OK = ["spawn/shatter-death", "pickups/collect-burst", "pickups/heart-pickup"];
 const walk = (v, fn) => { if (Array.isArray(v)) v.forEach((x) => walk(x, fn)); else if (v && typeof v === "object") { if (typeof v.fx === "string") fn(v); for (const [k, x] of Object.entries(v)) if (k !== "fx") walk(x, fn); } };
 const files = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? (d.name === "vendor" ? [] : files(new URL(`${d.name}/`, dir))) : d.name.endsWith(".js") ? [new URL(d.name, dir)] : []));
 

@@ -11,7 +11,7 @@
 | 資料 | `zone_special_primus.js`、`_polaris.js`、`_maw.js`、`_obliviax.js`、`_erebos.js`、`_light.js`（都在 `src/content/batches/`） |
 | AI 總表 | `src/sim/batches/zone_special.js` |
 | AI 共用工具 | `src/sim/batches/zone_special_kit.js`（strike／warnArea／afterEnemy＝敵方時鐘計時／sharedStrike＝共用命中冷卻／movePhase／displace／充能／clearTransient／可移動預警 addMover／banner；充能可設 added＝每次回復幾格） |
-| 三誓斷界者 AI | `zone_special_primus.js`（建立、三相招式鏈）、`_phase.js`（轉階、適應、衰減護盾）、`_ending.js`（死亡、光柱、結局）、`_blades.js`（拋離的巨刃／雙刃）、`_moves.js`（18 招）、`_arena.js`（8 塊場地片塊）；終局流程契約交接見 `special_primus.md` |
+| 三誓斷界者 AI | `zone_special_primus.js`（建立、三相招式鏈）、`_phase.js`（轉階、適應、衰減護盾）、`_ending.js`（死亡、光柱、結局）、`_blades.js`（拋離的巨刃／雙刃）、`_moves.js`（18 招）；（`_arena.js` 場地片塊已依使用者指示刪除，2026-11-30）；終局流程契約交接見 `special_primus.md` |
 | 其他首領 AI | `zone_special_<首領>*.js`（maw：kit／moves／moves_b；obliviax：kit／moves／charge；erebos：kit／moves／moves_b；light：moves；polaris：kit／holy／monster） |
 | 畫面總表 | `src/render/zone_packs/zone_special.js` |
 | 畫面 | `src/render/zone_packs/zone_special_<首領>.js`（繪製器＋主題） |
@@ -49,9 +49,9 @@
 | | 橫掃裂陣 Force_Swipe → `swipe` | 圓 r5.6（3.75×局部 1.5）通道 1，1×AD、擊退 2 |
 | | 鉗刃牽引 Force_Grab → `grab` | 扇形 r15 70° 預警 0.35；拉到身前 2–4 格（近距離時落在身邊 1 格內），緩速；無傷害；重設普攻與橫掃 |
 | | 躍刃震陣 Force_JumpAttack → `jump` | 落點圓 r4 預警整段起跳；0.75 秒躍到點前 2 格；原點圓 1×AD 擊飛 1；5 道扇 r16.7 半角 10°（標最後角度）0.7 秒 1.6×AD、擊退 6、共用 0.25 秒命中冷卻；落地後定身 2 |
-| | 斷域墜刃 Force_DropGiantSword → `castDrop`／`dropSword` | 圓 r4 預警 1.5 秒 1.65×AD；未破碎 > 4 塊時綁定離英雄最近的片塊（片塊同時預警），判定後打碎；AI 分支不 return |
+| | 斷域墜刃 Force_DropGiantSword → `castDrop`／`dropSword` | 目標處圓 r4 預警 1.5 秒 1.65×AD；AI 分支不 return。**偏離規格**：規格未破碎 > 4 塊時改落片塊中心並打碎，本作沒有片塊破碎（使用者指示） |
 | | 裂空刃雨 Force_GoldRain → `goldRain` | 消失 3 秒 → 4 波（3＋1 玩家）中心外 6 格現身，目標處圓 r4（1×AD 擊飛 2.5）＋沿線 7 圓 r3（0.65×AD），走不到就停 → 收尾向中心躍刃震陣；全程刃雨每 0.1–0.2 秒圓 r1.5（15% 落在英雄 5 格內） |
-| Adapt | 聚式光彈 Adapt_Atk（普攻）→ `adaptAtk` | 通道 0.9（標記英雄）→ 光彈連鎖 6 次，抵達即傷 0.5×AP 光、重複目標 ×0.15 |
+| Adapt | 聚式光彈 Adapt_Atk（普攻）→ `adaptAtk` | 通道 0.9 → 光彈連鎖最多 6 次，0.5×AP 光、重複目標 ×0.15。**偏離規格（使用者 2026-11-30「目前躲不到，改成能躲掉的」）**：規格速 160 追蹤、抵達即傷；本作通道中畫瞄準線（最後 0.3 秒鎖定）→ 直線光彈速 10、半徑 0.35、射程 14，碰到才算、迴避無敵穿過；連鎖先畫 0.45 秒瞄準線（同一人從命中點後方 4 格彈回）；打空且 r2.75 內沒人就結束 |
 | | 環軌弩陣 Adapt_Arbalest → `arbalest` | 4 輪瞄準 1.2 秒：瞄準線每 tick 跟著預測點轉（60×lerp(3,1,d/5) 度／秒＋0.1 秒平滑）→ 穿透光栓 1×AP 暗 |
 | | 折晶冰障 Adapt_IceBlock → `iceBlock` | 5% 最大生命護盾 3 秒（腳下圓 r3.5 跟隨預警）；盾破或到期 → 圓 r3.5 1×AD 寒 |
 | | 霜爪旋域 Adapt_IceClaw → `iceClaw` | **規格主 AI 沒派送**：實作並直接測試，不放進 AI 鏈 |
@@ -67,11 +67,13 @@ AI 鏈照 BOSS_PRIMUS.md：Force（刃雨 → 墜刃[不 return] → 躍擊／�
 
 ### 轉階、適應、結局（2026-11-30 依 OATH_* 流程契約重做）
 
-詳見 **`special_primus.md`**（逐份契約結果、簡化、共用檔改動）。重點：雙刃相致死是真正死亡；新相位寫入後鎖到 postDaze 結束；首領腳下片塊受保護；適應附加傷害在護甲前（首領 `globalHitMods`）、轉換中 0 傷害；巨刃／雙刃拋離是無傷投射物；死亡後白幕 → 門檻 → 光柱 → 結局演出完成才由 session 結算勝利（`run.result.ending = "pureWhiteDream"`）。
+詳見 **`special_primus.md`**（逐份契約結果、簡化、共用檔改動）。重點：雙刃相致死是真正死亡；新相位寫入後鎖到 postDaze 結束；（片塊破碎已拿掉）；適應附加傷害在護甲前（首領 `globalHitMods`）、轉換中 0 傷害；巨刃／雙刃拋離是無傷投射物；死亡後白幕 → 門檻 → 光柱 → 結局演出完成才由 session 結算勝利（`run.result.ending = "pureWhiteDream"`）。
 
-### 場地片塊（本作設計的部分）
+### 場地片塊（已拿掉）
 
-8 塊 45° 扇環（內 9.2、外 20，中心點半徑 14.24），i×45°。碎的瞬間站在上面的人「救回」（暈眩、(生命＋護盾)×50% 純傷害、1.5 秒移到中心＋6 格；不可阻擋者 0.5 秒無傷）。**本作設計**：已碎片塊＝虛空，走進去同樣被救回（規格靠導航網格）；墜落無視受擊後 0.3 秒無敵（迴避無敵仍有效）；首領倒下後片塊復原（出口在上方片塊）。畫面：碎片塊＝長效 aim 樣式（淡紅）扇形預警（顯示層沒有動態地板，見掛點 6；其他預警樣式會被 lighting.js 打成紅光，所以不用 safe／ink）。
+使用者指示（2026-11-30）：「不要有那個破壞地形的機制」。規格的 8 塊 Primus_Pizza 扇環（墜刃與轉階打碎、站在上面被救回扣 (生命＋護盾)×50%、首領腳下受保護、倒下後復原）整個刪除：
+`src/sim/batches/zone_special_primus_arena.js` 刪掉，轉換序列不再落下墜刃（轉換因此短約 1 秒），斷域墜刃一律落在目標位置，拋離的刃線性掃掠只看房間可走格。
+場地本身、終局走廊、地板的片塊接縫（只是裝飾）照舊。
 
 ## 主線要接的共用檔掛點
 
@@ -80,7 +82,7 @@ AI 鏈照 BOSS_PRIMUS.md：Force（刃雨 → 墜刃[不 return] → 躍擊／�
 3. **進入樞光庭**（規格 RoomRifts／Rift_Sidetrack_TheDream）：最後一區（tier 3 寂鐘原）首領房清房後，出口旁多一道「初始之夢」支線裂隙 → `TravelToZone("zone.pivotlight")`（run.js advanceZone 要能指定區域，或 `nextZoneOverride`）。`zone.pivotlight.params.entry` 有資料。
 4. **`src/run/run.js`**：`roomModsFor` 讀 `params.disableRoomModifiers` 時回傳 []；`zoneOrder`（舊存檔路線）排除 tier < 0 的區域（樞光庭為了驗證寫了 `order: 99`）；首領靈魂祭壇：樞光庭、暮顎、雙相 `skipBossSoulFlow`（不出），其他隱藏首領用房間的獨特獎勵、機率 1（見各首領文件：skill.big_chomp、skill.shout_of_oblivion、essence.last_starlight、skill.world_cracker）。
 5. **結局**（`session.js`）：**已接**（2026-11-30，見 special_primus.md）：world.flags.ending → `run.js concludeEnding` 結算勝利；雙相讀 `world.flags.polarisAfterFight`（戰後出口互動後才 StarlessPath，見 special_polaris.md）。
-6. **地面**：`src/render/ground.js` 呼叫主題的 `paintFloor(ctx, room, toPx)`（pivotlight、mawden、obliviaxNest…都有提供）；`draw_world.js` 若要更好看的破碎片塊，可讀 `world.primusArena.slices[i].broken` 畫地板裂口（現在以長效預警代替）。
+6. **地面**：`src/render/ground.js` 呼叫主題的 `paintFloor(ctx, room, toPx)`（pivotlight、mawden、obliviaxNest…都有提供）。（片塊破碎已拿掉，沒有動態地板的需求。）
 7. **門廊「敲門」**（Shrine_PrimusDoor）：房間 `params.primusDoor`；互動後英雄定身、擊退、播演出，結束後直接前往首領節點（目前門廊進房即清、走出口回地圖）。
 8. **地圖畫面**：特殊生成的 3 個節點座標相同（mapgen 正規化後都在 0），`screen_map.js` 需要把它們排成一列。
 9. **其他首領的入口流程**（詳見各文件）：暮顎＝末日之口吞記憶 → Ge_CallOfTheRavenous 任務 → 支線；空殼＝獵人等級綁架；無晝＝渡鴉事件 3 次 → 暮星織者 <51% 介入（sky 包的 skyNyx）；曙核＝光之碎片祭壇 → 神秘之地 → 支線；雙相＝約拿斯密室 → 無星之徑（對話接受／拒絕）。

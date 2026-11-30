@@ -250,7 +250,9 @@ const tests = {
     t.eq(b.action?.name, "needleBurst");
     w.hero.hp = w.hero.maxHp; w.hero.invulnUntil = 0;
     const hp0 = w.hero.hp;
-    for (let i = 0; i < ticks(0.85); i++) { stepWorld(w, idle()); w.hero.invulnUntil = Math.min(w.hero.invulnUntil, w.tick); }
+    t.ok(w.hero.cameraInvulnUntil > w.tick, "推鏡拉到 15 格外的首領：英雄有鏡頭無敵（cutscene.js cameraCue，使用者指示）");
+    // 這裡只驗反擊本身：拿掉鏡頭無敵（遊戲裡英雄在 4 格外時這一下會被鏡頭無敵擋掉）
+    for (let i = 0; i < ticks(0.85); i++) { w.hero.cameraInvulnUntil = 0; stepWorld(w, idle()); w.hero.invulnUntil = Math.min(w.hero.invulnUntil, w.tick); }
     const hitEv = w.eventLog.find((ev) => ev.kind === "hit" && ev.targetType === "hero" && ev.tag === "obliviaxNeedle");
     t.ok(hitEv, "反擊命中（不看距離）");
     t.ok(hitEv.amount <= Math.ceil(Math.max(b.ap * 2.5, hp0 * 0.5)), "原始傷害有上限");

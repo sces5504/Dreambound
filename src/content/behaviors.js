@@ -14,7 +14,7 @@ export const BEHAVIORS = {
   duelist: { kinds: ["hero"], validate: (p) => need(p, ["maxHp", "attackDamage", "abilityPower", "moveSpeed", "radius"]) },
 
   // 房間修飾器（record＝規格放置欄位）
-  ...Object.fromEntries(["accelerated_time", "gold_everywhere", "harder_fight", "spawn_guidance", "spawn_well", "engulfed_in_flame", "leaf_puppies", "lingering_guidance", "spawn_miniboss", "anitya", "small_soul", "black_rain", "ink_strike"]
+  ...Object.fromEntries(["accelerated_time", "gold_everywhere", "harder_fight", "spawn_guidance", "spawn_well", "engulfed_in_flame", "leaf_puppies", "lingering_guidance", "spawn_miniboss", "anitya", "small_soul", "black_rain", "ink_strike", "hunted", "no_merchant", "merchant_backpack"]
     .map((k) => [`mod_${k}`, { kinds: ["roommod"], validate: () => [] }])),
   // 星座（params.values＝各等級數值）
   ...Object.fromEntries(["starStatFlat", "starAttackSpeed", "starBossAmp", "starCritDamage", "starElementAmp", "starStackAmp", "starUltimateHaste", "starLowerAsHigherAd", "starScalingStat", "starHealOnKill", "starHealOnAttack", "starDodgeCooldown", "starHealAmp", "starHealthUpHealDown", "starFatalProtection", "starHitImmune", "starDustOnKill", "starRegenChance", "starRegenHeal", "starRun"]

@@ -2,7 +2,7 @@
 // 顯示通用星＋這位角色的專屬星；點選裝上／卸下，滑過看數值。放不進自己類別的星會佔彈性格（規則見 content/stars.js fitStars）。
 // 彈性星只在裝著指定技能時生效（卡片上寫「需裝備：技能名」）；unavailable 的星（本作還沒有那個系統）灰掉不能選。
 // 選擇存在 localStorage 的玩家檔案（dreambound.profile）：starsByHero[角色 id]＝這位角色的星；舊版的 profile.stars 當作沒設定過的角色的預設。
-// 開新局時用 starsForRun 帶進 run.stars（全部最高等級，使用者指示：預設全部解鎖）。
+// 開新局時用 starsForRun 帶進 run.stars（全部最高等級，使用者指示：預設全部解鎖）。內建星（builtIn：夢屑之星）不顯示、不能選，只在上方提示。
 // 呼叫者：src/ui/screen_select.js。
 
 import { t } from "../content/locale.js";
@@ -30,12 +30,19 @@ export function starIdsFor(profile, heroId) {
  */
 export function starsForRun(content, idsOrProfile, heroId = null) {
   const ids = Array.isArray(idsOrProfile) ? idsOrProfile : starIdsFor(idsOrProfile ?? {}, heroId);
-  const known = ids.filter((id) => content.has(id) && content.get(id).kind === "star");
+  const known = ids.filter((id) => content.has(id) && content.get(id).kind === "star" && !content.get(id).builtIn); // 內建星（夢屑之星）不從星座盤帶，模擬一律套用
   const placed = heroId ? fitStars(content, heroId, known).placed.map((p) => p.id) : known;
   return placed.map((id) => ({ id, level: content.get(id).params.values.length }));
 }
 
 const CAT_COLOR = { D: "#ffa07a", L: "#8fe0a0", I: "#b8a8ff", F: "#f0d080" };
+
+/** 內建星的提示：「所有角色內建：夢屑之星（擊殺時 18% 機率得到 2 夢塵）」。 */
+function builtInNote(content) {
+  const list = content.all("star").filter((s) => s.builtIn);
+  if (!list.length) return "";
+  return `<span class="sb-hint">${esc(t("ui.stars.builtIn"))}${list.map((s) => `<b>${esc(t(s.nameKey))}</b>（${describe(content, s)}）`).join("、")}</span>`;
+}
 
 /** 彈性星指定的技能名稱（找 sourceRef 相同的技能）。 */
 function skillNameOf(content, star) {
@@ -47,7 +54,7 @@ function skillNameOf(content, star) {
 export function openStarBoard({ content, audio, heroId = null }, profile, onClose) {
   const host = el(`<div class="star-board-host"></div>`);
   document.body.appendChild(host);
-  let chosen = starIdsFor(profile, heroId).filter((id) => content.has(id) && starFitsHero(content, content.get(id), heroId));
+  let chosen = starIdsFor(profile, heroId).filter((id) => content.has(id) && !content.get(id).builtIn && starFitsHero(content, content.get(id), heroId)); // 舊檔案選過的內建星拿掉
   const save = () => {
     if (heroId) { profile.starsByHero = { ...(profile.starsByHero ?? {}), [heroId]: chosen }; }
     profile.stars = chosen; // 舊版欄位：最後編輯的角色（選角畫面顯示數量用）
@@ -56,7 +63,7 @@ export function openStarBoard({ content, audio, heroId = null }, profile, onClos
   const render = () => {
     const fit = fitStars(content, heroId, chosen);
     const placedSlot = Object.fromEntries(fit.placed.map((p) => [p.id, p.slot]));
-    const usable = content.all("star").filter((s) => starFitsHero(content, s, heroId));
+    const usable = content.all("star").filter((s) => !s.builtIn && starFitsHero(content, s, heroId)); // 內建星不能選（下方提示）
     const cols = STAR_CATEGORIES.map((cat) => {
       // 專屬星排前面、還不能用的排最後
       const rank = (s) => (s.unavailable ? 2 : s.heroRef ? 0 : 1);
@@ -78,7 +85,7 @@ export function openStarBoard({ content, audio, heroId = null }, profile, onClos
     }).join("");
     host.innerHTML = "";
     const heroName = heroId && content.has(heroId) ? `・${esc(t(content.get(heroId).nameKey))}` : "";
-    const node = el(`<div class="star-board panel"><div class="sb-top"><h2>${esc(t("ui.stars"))}${heroName}</h2><span class="sb-hint">${esc(t("ui.stars.hint"))}</span><button class="btn small primary" data-a="close">${esc(t("ui.edit.close"))}</button></div><div class="sb-cols" style="grid-template-columns:repeat(4,1fr);max-height:72vh;overflow:auto">${cols}</div></div>`);
+    const node = el(`<div class="star-board panel"><div class="sb-top"><h2>${esc(t("ui.stars"))}${heroName}</h2><span class="sb-hint">${esc(t("ui.stars.hint"))}</span>${builtInNote(content)}<button class="btn small primary" data-a="close">${esc(t("ui.edit.close"))}</button></div><div class="sb-cols" style="grid-template-columns:repeat(4,1fr);max-height:72vh;overflow:auto">${cols}</div></div>`);
     host.appendChild(node);
     node.querySelectorAll(".sb-star").forEach((n) => n.onclick = () => {
       const id = n.dataset.id;

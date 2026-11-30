@@ -15,7 +15,7 @@ import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
 import { startAction, angleToHero, walkToward, inRange, enemySpeed, createEnemy } from "../enemies/common.js";
 import { predictHero, clampRoom } from "../enemies/ink_enemies.js";
-import { startCutscene } from "../cutscene.js";
+import { startCutscene, cameraCue } from "../cutscene.js";
 import { DEG, later, charges, dmgOf, daze, dazed, specialMult, wallStun, dashPhase, insideCircle } from "./zone_lavaland_common.js";
 import { pillarFire } from "./zone_lavaland_enemies.js";
 
@@ -60,7 +60,7 @@ function checkShield(world, e) {
   e.ai.shieldRing = null;
   charges.unlock(world, e, "titanShield", e.moves.titanShield);
   emit(world, "boss.land", { x: e.x, y: e.y, entityId: e.id, shieldBreak: true });
-  emit(world, "camera.cue", { focus: { entityId: e.id }, zoom: 1.22, seconds: 0.8 });
+  cameraCue(world, { focus: { entityId: e.id }, zoom: 1.22, seconds: 0.8 });
   emit(world, "lava.shieldBreak", { entityId: e.id, x: e.x, y: e.y });
 }
 
@@ -204,7 +204,7 @@ const MOVES = {
           self.jumpHeight = 0; self.hittable = true; self.phasing = false;
           self.ai.inv.jump = false; syncInvuln(self);
           emit(w, "boss.land", { x: self.x, y: self.y, entityId: self.id });
-          emit(w, "camera.cue", { focus: { entityId: self.id }, zoom: 1.18, seconds: 0.55 });
+          cameraCue(w, { focus: { entityId: self.id }, zoom: 1.18, seconds: 0.55 });
           // 困難池：value < 0.5 接咆哮，否則隕石（規格 Jump 結尾分支）
           if (hardPool(w) && nextFloat(w.rng) < 0.5) {
             a.phases.splice(a.index + 1, a.phases.length, ...roarPhases(self));
@@ -256,7 +256,7 @@ const MOVES = {
     const m = e.moves.titanShield;
     charges.use(world, e, "titanShield", m);
     startAction(world, e, "titanShield", [
-      { name: "charge", seconds: m.channel, onStart: (w, self) => { emit(w, "enemy.charge", { entityId: self.id, seconds: m.channel }); emit(w, "camera.cue", { focus: { entityId: self.id }, zoom: 1.15, seconds: m.channel }); } },
+      { name: "charge", seconds: m.channel, onStart: (w, self) => { emit(w, "enemy.charge", { entityId: self.id, seconds: m.channel }); cameraCue(w, { focus: { entityId: self.id }, zoom: 1.15, seconds: m.channel }); } },
       {
         name: "call", seconds: m.post,
         onStart: (w, self) => {
@@ -340,7 +340,7 @@ const MOVES = {
         name: "charge", seconds: m.channel + m.damageDelay,
         onStart: (w, self) => {
           emit(w, "enemy.charge", { entityId: self.id, seconds: m.channel });
-          emit(w, "camera.cue", { focus: { entityId: self.id }, zoom: 1.2, seconds: m.channel + 0.4 });
+          cameraCue(w, { focus: { entityId: self.id }, zoom: 1.2, seconds: m.channel + 0.4 });
           spawnArea(w, { source: self, shape: { kind: "circle", x: self.x, y: self.y, r: m.radius }, delay: m.channel + m.damageDelay, follow: true, ...hit(self, m.coef, m.stat, "fire"), style: "boss", tags: { skill: "infernusPowerBomb" }, hitstop: 0.12, onHit: (w2, t) => wallStun(w2, self, t, angleTo(self.x, self.y, t.x, t.y), self.moves.titanWallStun, { distMul: 2, speedMul: 1.5, dmgMul: 2 }) });
         },
       },
@@ -436,7 +436,7 @@ function roarPhases(e) {
       name: "recover", seconds: m.post,
       onStart: (w, self) => {
         emit(w, "lava.roar", { entityId: self.id, x: self.x, y: self.y });
-        emit(w, "camera.cue", { focus: { entityId: self.id }, zoom: 1.12, seconds: 0.5 });
+        cameraCue(w, { focus: { entityId: self.id }, zoom: 1.12, seconds: 0.5 });
         const start = nextFloat(w.rng) * 360, step = Math.floor(360 / m.count); // 規格：整數 360/count 增角
         for (let i = 0; i < m.count; i++) {
           const dir = (start + step * i) * DEG;

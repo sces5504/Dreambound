@@ -5,7 +5,7 @@
 import { ticks, schedule, enemiesOf, solidRects } from "../world.js";
 import { dist, dist2 } from "../geometry.js";
 import { int } from "../rng.js";
-import { cutCooldown } from "../skills/skill_common.js";
+import { cutCooldown, cutCooldownMaxRatio } from "../skills/skill_common.js";
 
 /** rebuildHero 之後英雄是新物件（同 id）：排程裡用這個拿到目前的英雄。 */
 export const curHero = (w, hero) => (w.hero && w.hero.id === hero.id ? w.hero : hero);
@@ -51,6 +51,7 @@ export function shuffled(world, list) {
 
 /** 規格 ApplyCooldownReductionByRatio：縮減「最大冷卻 × 比例」秒。 */
 export function cutByMaxRatio(world, skill, ratio) {
+  if (skill.ultimate) { cutCooldownMaxRatio(world, skill, ratio); return; } // 終極技：需求 × 比例（src/sim/ultimate_charge.js）
   cutCooldown(world, skill, (skill.cooldownTotal / 60) * ratio);
 }
 

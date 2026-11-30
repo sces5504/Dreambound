@@ -11,6 +11,7 @@ import { elementStacks } from "../statuses.js";
 import { nextFloat } from "../rng.js";
 import { val, applyMods, modsMaxHp, countElementSkills, every, onHurt, cutDodge, hpRatio, hasShield } from "./stars_more_kit.js";
 import { starSkillMods } from "./stars_more_skill.js";
+import { dropRegenOrb } from "../progression.js";
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const ELEMENT_KEYS = ["el_fire", "el_cold", "el_light", "el_dark"];
@@ -55,7 +56,7 @@ function hitCondition(world, hero, def, level, c, target, element) {
  * params：
  *   mods（永久）、perSkill { element, mods }（每個某元素技能再套一次）、
  *   while { cond, mods }（條件成立期間）、on { event, mods, duration, maxStacks?, loseOnHurt?, cooldown? }（事件後一段時間）、
- *   hitAmp { amp, ...條件 }（造成傷害倍率）、takenAmp { amp, fromChilled?, element? }（受到傷害倍率，負值＝減傷）。
+ *   hitAmp { amp, ...條件 }（造成傷害倍率）、takenAmp { amp, fromChilled?, element?, skill?, dot? }（受到傷害倍率，負值＝減傷；可以是陣列）。
  */
 function starMods(world, hero, def, v, { level }) {
   const p = def.params;
@@ -78,12 +79,12 @@ function starMods(world, hero, def, v, { level }) {
     const c = p.hitAmp;
     hero.globalHitMods.push((w, h, t, hit, element) => (hitCondition(w, h, def, level, c, t, element) ? { amp: val(def, level, c.amp) } : null));
   }
-  if (p.takenAmp) {
-    const c = p.takenAmp;
+  for (const c of p.takenAmp ? [].concat(p.takenAmp) : []) { // 可以是陣列（耐火：火焰命中、燃燒持續傷害各自的減傷）
     hero.incomingMods = hero.incomingMods ?? [];
     hero.incomingMods.unshift((w, h, hit, amount) => {
       if (c.fromChilled && !(hit.source?.statuses?.chill || hit.source?.statuses?.el_cold)) return amount;
       if (c.element && hit.element !== c.element) return amount;
+      if (c.skill && hit.tags?.skill !== c.skill) return amount; // 例：skill "burn"＝燃燒狀態的持續傷害（statuses.js）
       if (c.dot !== undefined && !!hit.tags?.dot !== c.dot) return amount;
       return amount * Math.max(0, 1 + val(def, level, c.amp));
     });
@@ -221,8 +222,7 @@ export const STAR_MORE_HANDLERS = {
       if (st.gold !== null && gold !== st.gold && st.uses < v) {
         st.uses++;
         const at = w.loot.merchant ?? w.room.altar ?? hero;
-        addEntity(w, { type: "pickup", kind: "regenOrb", team: "neutral", x: at.x, y: at.y + 1.2, r: 0.3 });
-        emit(w, "orb.drop", { x: at.x, y: at.y + 1.2 });
+        dropRegenOrb(w, at.x, at.y + 1.2);
       }
       st.gold = gold;
     });
@@ -292,6 +292,7 @@ export const STAR_MORE_HANDLERS = {
   /** 擊殺夢塵（Nachia ForestKillDreamDust）：每次擊殺 +v 夢塵（zone 指定區域才生效）；另可加移速 mods。 */
   starKillDust(world, hero, def, v, { level }) {
     if (def.params.zoneIndex !== undefined && (world.encounter?.zoneIndex ?? 0) !== def.params.zoneIndex) return;
+    if (def.params.zone !== undefined && world.encounter?.zoneId !== def.params.zone) return; // 指定區域（暮穗林；encounters.js 帶 zoneId）
     applyMods(world, hero, def, level, def.params.mods ?? []);
     hero.hooks.onKill.push((w, h, t) => addDust(w, h, v, t));
   },
@@ -330,7 +331,7 @@ export const STAR_MORE_HANDLERS = {
       for (const r of fresh) seen.add(r);
       const total = fresh.reduce((s, r) => s + r.amount, 0);
       if (def.params.shieldRatio) addShield(w, h, total * val(def, level, "shieldRatio"), 6); // 規格：持續護盾（PersistentShield）；本作 6 秒（假設）
-      if (def.params.gold) addGold(w, h, val(def, level, "gold") * Math.max(1, Math.round(fresh.length / 6)));
+      if (def.params.gold) addGold(w, h, val(def, level, "gold") * fresh.length); // 回復球照規格一次回復（ticks 1）：一筆＝一顆球
     });
   },
 

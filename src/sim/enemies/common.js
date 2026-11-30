@@ -8,11 +8,14 @@ import { cancelAreasFrom } from "../areas.js";
 import { slowFactor } from "../statuses.js";
 import { MINIBOSS_RULES } from "../../content/enemies.js";
 import { rollMirageSkin } from "../mirage_skin.js";
+import { lucidOnEnemySpawn } from "../lucid_dreams.js"; // 清醒夢（宿命沼、狂野、慎水母）
+import { limboOnEnemySpawn } from "../limbo.js"; // 靈薄獄（怪物加成、首領裝飾）
 import { nextWaypoint } from "../room_path.js";
 
 /**
  * 生成敵人。
- * scale: { hp, damage, moveSpeed?, attackSpeed? } —— 生命倍率、AD/AP 倍率、移速／攻速加成（見 run/difficulty.js）。
+ * scale: { hp, damage, moveSpeed?, attackSpeed?, cooldownMult?, bossArmor?, miniBossArmor? } —— 生命倍率、AD/AP 倍率、移速／攻速加成、
+ *   技能冷卻倍率（難度急速）、首領／小頭目護甲（見 run/difficulty.js）。
  * miniBoss: 小頭目（MINIBOSS_RULES 的通用加成＋個別修改）。
  * mirage: 生成後擲幻膚（src/sim/mirage_skin.js；召喚物、雕像、幻影傳 false）。
  */
@@ -32,7 +35,8 @@ export function createEnemy(world, contentId, x, y, { scale = { hp: 1, damage: 1
   const e = addEntity(world, {
     type: "enemy", team: "enemy", contentId, behavior: def.behavior, boss: !!def.boss, miniBoss, elite: miniBoss, monsterType: def.monsterType ?? "normal",
     x, y, r: p.radius * size, mass: p.mass * size, body: true, hittable: true,
-    hp, maxHp: hp, armor: 0,
+    hp, maxHp: hp, armor: (def.boss ? scale.bossArmor : miniBoss ? scale.miniBossArmor : 0) ?? 0, // 規格難度 heroicBossArmor／miniBossArmor（夢魘 +25）
+    cooldownMult: scale.cooldownMult ?? 1, // 規格難度 enemyAbilityHasteFlat → 冷卻倍率（src/run/difficulty.js）
     ad: p.ad * power, ap: p.ap * power,
     speed: p.speed * (1 + (scale.moveSpeed ?? 0)), speedBonus: 0, speedBonusUntil: 0,
     attackSpeed: 1 + (scale.attackSpeed ?? 0) + (mb ? mb.attackSpeedBonus + (own.attackSpeedBonus ?? 0) : 0),
@@ -47,6 +51,8 @@ export function createEnemy(world, contentId, x, y, { scale = { hp: 1, damage: 1
   });
   e.interrupt = (w, self) => interruptEnemy(w, self);
   emit(world, "spawn", { entityId: e.id, contentId, x, y, elite: miniBoss, miniBoss, boss: e.boss, spawnTicks: ticks(spawnTime) });
+  if (world.lucidFx) lucidOnEnemySpawn(world, e); // 規格 ClientEvent_OnEntityAdd（擲幻膚之前；沒選清醒夢時不呼叫）
+  if (world.limbo) limboOnEnemySpawn(world, e, scale); // 規格 GameMod_Limbo.OnActorAdd（沒選靈薄獄時不呼叫）
   if (mirage) rollMirageSkin(world, e); // 規格 GameMod_MirageSkin.OnAfterSpawn（沒開幻膚時什麼都不做）
   return e;
 }
@@ -91,7 +97,10 @@ export function interruptEnemy(world, e) {
 
 // 敵人用自己的時鐘 world.enemyClock（見切慢動作時走得比較慢）
 export const ready = (world, e, move) => world.enemyClock >= (e.cooldowns[move] ?? 0);
-export const setCooldown = (world, e, move, seconds) => { e.cooldowns[move] = world.enemyClock + ticks(seconds); };
+/** 技能冷卻秒數 → tick（乘難度的敵人技能急速 e.cooldownMult；各區域包自己的充能系統也用這個）。 */
+// cdFloor：清醒夢「慎水母」的急速下限（規格 Lerp(floor, 1, 1/(1+急速/100))；cooldownMult 就是 1/(1+急速/100)）
+export const cdTicks = (e, seconds) => ticks(seconds * (e.cdFloor ? e.cdFloor + (1 - e.cdFloor) * Math.min(1, e.cooldownMult ?? 1) : e.cooldownMult ?? 1));
+export const setCooldown = (world, e, move, seconds) => { e.cooldowns[move] = world.enemyClock + cdTicks(e, seconds); };
 
 export function distToHero(world, e) {
   const h = world.hero;

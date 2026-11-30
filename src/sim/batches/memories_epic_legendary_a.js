@@ -9,6 +9,7 @@ import { nextFloat } from "../rng.js";
 import { applyStatus } from "../statuses.js";
 import { dealDamage, heal, killEntity } from "../combat.js";
 import { startCooldown, castComplete, skillDamage, cutCooldownRatio, growth, specDamage, skillReady } from "../skills/skill_common.js";
+import { startUltimateCharge } from "../ultimate_charge.js";
 import { victimsIn, ready, cast, stepCast, dashAction, stepDash, emitFx, strike, skillProjectile } from "../skills/skill_kit.js";
 
 // ---------------------------------------------------------------- 共用小工具（本批次）
@@ -75,8 +76,8 @@ export function armorBonusSurvivesLevelUp(hero, skill, key = "armor") {
  */
 export function lockCooldown(world, skill, seconds) {
   const n = Math.max(1, ticks(seconds));
-  skill.cooldownUntil = world.tick + n;
-  skill.cooldownTotal = n;
+  if (skill.ultimate) startUltimateCharge(world, skill, skill.params.cooldown, seconds); // 終極技：鎖住期間不充能（src/sim/ultimate_charge.js）
+  else { skill.cooldownUntil = world.tick + n; skill.cooldownTotal = n; }
   skill.state.cdLockUntil = world.tick + n;
   skill.state.activeUntil = world.tick + n;
 }
@@ -135,12 +136,12 @@ export const epBlinkBurst = {
     const pt = targetPoint(hero, p.range);
     hero.dir = pt.dir;
     startCooldown(world, skill, p.cooldown);
+    castComplete(world, hero, skill); // 施放完成＝建立實例的當下、傷害之前（規格 channel 0；OnCastComplete → OnCastCompleteBeforePrepare；B3：迴響鉚等才收得到這次的命中）
     cast(world, hero, skill, slot, p.blinkDelay, "blinkBurst", (w) => {
       emitFx(w, skill, "blink", { x: hero.x, y: hero.y, dir: angleTo(hero.x, hero.y, pt.x, pt.y), distance: dist(hero.x, hero.y, pt.x, pt.y) });
       teleport(w, hero, pt.x, pt.y);
       const hits = strike(w, hero, skill, { kind: "circle", x: hero.x, y: hero.y, r: p.radius }, p.dmg.burst, { each: () => ({ hitstop: 0.04 }) });
       if (hits.length) cutCooldownRatio(w, skill, Math.min(1, p.cooldownCutPerEnemy * hits.length));
-      castComplete(w, hero, skill);
     });
   },
   step: stepCast,
@@ -446,6 +447,7 @@ export const epJusticeGuillotine = {
     const wasUnstoppable = !!hero.unstoppable;
     hero.unstoppable = true;
     emit(world, "cast", { heroId: hero.id, skill: "justiceGuillotine", x: hero.x, y: hero.y, dir });
+    castComplete(world, hero, skill); // 施放完成＝建立實例的當下、傷害之前（規格 channel 0；OnCastComplete → OnCastCompleteBeforePrepare；B3：迴響鉚等才收得到這次的命中）
     dashAction(world, hero, skill, slot, dir, travel, p.dashTime, {
       onEnd: (w) => {
         const at = t.alive ? { x: t.x, y: t.y } : start;
@@ -454,7 +456,6 @@ export const epJusticeGuillotine = {
           strike(w2, hero, skill, { kind: "circle", x: at.x, y: at.y, r: p.radius, dir }, p.dmg.slam, {
             each: () => ({ amp: mult - 1, critFlag: mult > p.critThreshold, knockup: 3, hitstop: 0.18, origin: start }),
           });
-          castComplete(w2, hero, skill);
         });
         schedule(w, p.descendTime + p.postDelay, (w2) => { if (w2.hero === hero && !wasUnstoppable) hero.unstoppable = false; });
       },

@@ -11,6 +11,7 @@ import { applyStatus } from "../statuses.js";
 import { startAction, setCooldown, channelOf, postOf, enemyDamage } from "../enemies/common.js";
 import { DEG, easeOutQuad, easeInOutQuad, linear, lerp, clamp, roll, rollRange, insideCircle, inRoom, randomArenaPoint, warnArea, afterEnemy, movePhase, displace, useCharge, addMover, cancel, banner } from "./zone_special_kit.js";
 import { hero, face, circle, box, along, intRange, randomDir, predict, zone, lockCooldown, releaseCooldown, setForm, resetForm } from "./zone_special_maw_kit.js";
+import { cameraCue } from "../cutscene.js"; // 推鏡（鏡頭離開英雄時給英雄無敵）
 
 // ================================================================ 普攻：雙段裂擊（At_Atk）
 
@@ -177,7 +178,7 @@ export function precisionShot(world, e) {
         self.dir = dir;
         zone(w, self, { shape: box(self.x, self.y, dir, m.front + m.dist / 2, m.dist, m.r * 2), delay: 0.05, warn: false, coef: m.coef, stat: m.stat, stun: m.stun, knockback: { dist: m.knockback, time: m.knockbackTime, dir }, style: "aim", tag: "mawPrecision", hitstop: 0.08 });
         spawnProjectile(w, { source: self, x: self.x + Math.cos(dir) * m.front, y: self.y + Math.sin(dir) * m.front, dir, speed: m.speed, maxDist: m.dist, r: m.r, passWalls: true, pierce: true, style: "bossBolt", onHitRaw: () => false });
-        emit(w, "camera.cue", { focus: { entityId: self.id }, zoom: 1.2, seconds: 0.5 });
+        cameraCue(w, { focus: { entityId: self.id }, zoom: 1.2, seconds: 0.5 });
       },
     },
     { name: "recover", seconds: postOf(e, m.post), onEnd: (w, self) => { resetForm(self); releaseCooldown(w, self, "precisionShot"); } },
@@ -260,7 +261,7 @@ export function annihilation(world, e) {
   lockCooldown(world, e, "annihilation", m.channel + m.post + 2);
   setForm(world, e, "stance", m.channel + m.post);
   banner(world, "mawAnnihilation");
-  emit(world, "camera.cue", { focus: { entityId: e.id }, zoom: 1.35, seconds: m.channel });
+  cameraCue(world, { focus: { entityId: e.id }, zoom: 1.35, seconds: m.channel });
   const angles = [];
   const pick = (w, self, i) => {
     const h = hero(w);

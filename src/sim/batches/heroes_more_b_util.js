@@ -6,7 +6,8 @@
 import { emit, ticks, enemiesOf, moveEntity } from "../world.js";
 import { angleTo, wrapAngle, dist, dist2, clamp } from "../geometry.js";
 import { nextFloat } from "../rng.js";
-import { cutCooldown, startCooldown, cooldownMultiplier } from "../skills/skill_common.js";
+import { cutCooldown, startCooldown, cooldownMultiplier, cutCooldownMaxRatio } from "../skills/skill_common.js";
+import { startUltimateCharge } from "../ultimate_charge.js";
 
 export const ACTIVE = ["q", "w", "e", "r"];
 export const lerp = (a, b, k) => a + (b - a) * k;
@@ -69,13 +70,14 @@ export function rollBasicCrit(world, hero, index = hero.combo.index) {
 }
 
 /** 依「最長未縮放冷卻」比例減冷卻（規格 ApplyCooldownReductionByRatio：資料冷卻秒數 × ratio，不先乘技能急速）。 */
-export const cutByMaxRatio = (world, skill, ratio) => cutCooldown(world, skill, ratio * (skill.params.cooldown ?? 0));
+export const cutByMaxRatio = (world, skill, ratio) => (skill.ultimate ? cutCooldownMaxRatio(world, skill, ratio) : cutCooldown(world, skill, ratio * (skill.params.cooldown ?? 0))); // 終極技：需求 × 比例
 
 /**
  * 規格 lockCooldownUntilKilled：冷卻鎖到實例（增益、場地、蓄力）結束才開始算。
  * 做法同 memories_common_rare_a_kit.js：冷卻結束時間＝現在＋實例秒數＋（急速後的）冷卻；提早結束就呼叫 releaseCooldownLock。
  */
 export function lockCooldown(world, skill, effectSeconds) {
+  if (skill.ultimate) { startUltimateCharge(world, skill, skill.params.cooldown, effectSeconds); skill.state.cdLockUntil = world.tick + ticks(effectSeconds); return; } // 終極技：鎖住期間不充能
   const total = Math.max(1, Math.round(ticks(skill.params.cooldown) * cooldownMultiplier(skill)));
   skill.cooldownTotal = total;
   skill.cooldownUntil = world.tick + ticks(effectSeconds) + total;

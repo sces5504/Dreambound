@@ -33,7 +33,7 @@ const BASE_STAR_HANDLERS = {
   starCritDamage(world, hero, def, v) { hero.stats.critMultiplier *= 1 + v; },
   starElementAmp(world, hero, def, v) { hero.globalHitMods.push((w, h, t, hit, element) => (elementOf({ element }, def.params.element) ? { amp: v } : null)); },
   starStackAmp(world, hero, def, v) { hero.elementAmp = hero.elementAmp ?? {}; hero.elementAmp[def.params.element] = (hero.elementAmp[def.params.element] ?? 0) + v; },
-  starUltimateHaste(world, hero, def, v) { if (hero.skills.r) hero.skills.r.haste += v * 100; hero.ultimateHaste = v * 100; },
+  starUltimateHaste(world, hero, def, v) { hero.ultChargeSpeed = (hero.ultChargeSpeed ?? 0) + v; }, // 規格 Se_Star_D_UltimateChargeSpeed：所有終極技充能速度 ×(1+v)（src/sim/ultimate_charge.js）
   starLowerAsHigherAd(world, hero, def, v) { hero.stats.attackSpeed *= 1 - def.params.penalty / 100; hero.stats.attackDamage += v; },
   starScalingStat(world, hero, def, v) {
     // 毀滅：每 5 個英雄等級 +v；生命：每個英雄等級 +v（等級 1 起算）
@@ -49,7 +49,7 @@ const BASE_STAR_HANDLERS = {
   },
   starHealOnKill(world, hero, def, v) { hero.hooks.onKill.push((w, h) => heal(w, h, h.maxHp * v, "star")); },
   starHealOnAttack(world, hero, def, v) {
-    hero.hooks.onHit.push((w, h, t, hit, result) => { if (hit.tags?.basic) heal(w, h, h.maxHp * v * (result?.crit ? def.params.critAmp : 1), "star"); });
+    hero.hooks.onHit.push((w, h, t, hit, result) => { if (hit.tags?.basic) heal(w, h, h.maxHp * v * (result?.crit ? def.params.critAmp : 1), "starHealOnAttack"); }); // 原因獨立：畫面不播回血花（使用者指示，event_fx.js）
   },
   starDodgeCooldown(world, hero, def, v) {
     const mv = hero.skills.movement;
@@ -88,9 +88,13 @@ const BASE_STAR_HANDLERS = {
   starRun() {}, // run 層效果（src/run/run.js 讀 starValue）
 };
 
-/** 建英雄時套用全部星座（別的角色的專屬星略過；彈性星的技能沒裝就略過）。 */
+/** 內建星座（builtIn：夢屑之星）：每位角色都有、最高等級。 */
+export const builtInStars = (content) => content.all("star").filter((d) => d.builtIn).map((d) => ({ id: d.id, level: d.params.values.length }));
+
+/** 建英雄時套用全部星座（別的角色的專屬星略過；彈性星的技能沒裝就略過）。內建星一律套用一次（舊存檔裡選過的同一顆略過，不會重複）。 */
 export function applyStars(world, hero, stars = []) {
-  for (const entry of stars) {
+  const list = (stars ?? []).filter((s) => !(world.content.has(s.id) && world.content.get(s.id).builtIn)).concat(builtInStars(world.content));
+  for (const entry of list) {
     const { id, level } = entry;
     if (!world.content.has(id)) continue;
     const def = world.content.get(id);

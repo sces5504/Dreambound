@@ -30,6 +30,7 @@ export const lunge = {
     hero.skills.basic.cooldownUntil = 0;
     emit(world, "cast", { heroId: hero.id, skill: "lunge", x: hero.x, y: hero.y, dir, distance: d });
     emitFx(world, skill, "dash", { x: hero.x, y: hero.y, dir, distance: d, seconds: travel / 60 }); // 演出：位移殘影（pixelfx 配方）
+    castComplete(world, hero, skill); // 施放完成＝建立實例的當下、傷害之前（規格 AbilityTrigger.OnCastComplete → OnCastCompleteBeforePrepare；B3：迴響鉚等「施放後」精華才收得到這次的命中）
   },
 
   step(world, hero, skill) {
@@ -55,7 +56,7 @@ function thrust(world, hero, skill, travelDir) {
   const len = p.thrustLength, wid = p.thrustWidth, off = len / 2;
   const nearest = nearestEnemyOf(world, hero.team, hero.x, hero.y, p.seekRadius);
   // 規格：落地後 r3.5 內沒有敵人 → 不刺擊，直接結束
-  if (!nearest) { castComplete(world, hero, skill); return; }
+  if (!nearest) return;
   let dir = travelDir;
   {
     const center = angleTo(hero.x, hero.y, nearest.x, nearest.y);
@@ -78,5 +79,4 @@ function thrust(world, hero, skill, travelDir) {
   for (const target of victims) skillDamage(world, hero, skill, target, { ...p.dmg.thrust, dir, origin: { x: hero.x, y: hero.y }, hitstop: 0.08 });
   // 規格：比例縮減（最大冷卻 × 0.6），忽略配置的縮減限制
   if (victims.length && hero.skills.movement) cutCooldownMaxRatio(world, hero.skills.movement, p.movementCooldownCut);
-  castComplete(world, hero, skill);
 }

@@ -223,6 +223,13 @@ const essences = {
       schedule(w, nextFloat(w.rng) * 0.15, (w2) => {
         const z = nextFloat(w2.rng) * 2 - 1, a = nextFloat(w2.rng) * Math.PI * 2, rr = Math.sqrt(1 - z * z); // Random.onUnitSphere 的水平分量
         const bx = cx + Math.cos(a) * rr, by = cy + Math.sin(a) * rr;
+        // 畫面（2026-11-30 使用者指示）：炸彈從英雄身上丟出去，飛 delay 秒剛好落在放彈點＝爆炸（傷害）那一刻。
+        //   只是看得見的投射物：damage 0、不碰撞（onHitRaw 回 false）；外觀＝投射物 style "skill" 用這個精華的顏色。
+        const d = dist(h.x, h.y, bx, by);
+        if (d > 0.2) {
+          const shot = spawnProjectile(w2, { source: h, team: h.team, x: h.x, y: h.y, dir: angleTo(h.x, h.y, bx, by), speed: d / p.delay, r: 0.25, maxDist: d, passWalls: true, damage: 0, style: "skill", onHitRaw: () => false, tags: { slot: skill.slot } });
+          shot.skillId = "essence.ember_step_mine";
+        }
         schedule(w2, p.delay, (w3) => {
           if (!h.alive) return;
           emit(w3, "essence.proc", { kind: "elEmberMine", x: bx, y: by, r: p.radius });
@@ -267,7 +274,8 @@ const essences = {
         schedule(w, p.startDelay + p.interval * i, (w2) => {
           if (!h.alive || !e.alive) return;
           emit(w2, "essence.proc", { kind: "elInsightLight", x: e.x, y: e.y });
-          gemDamage(w2, h, e, apR * h.stats.abilityPower, { element: "light", proc: p.proc, origin: { x: h.x, y: h.y }, tag: "insightEye" });
+          // 2026-11-30 使用者指示：傷害在光擊落下那一刻（impactDelay 秒後）；鎖定同一個目標（還活著才打）
+          schedule(w2, p.impactDelay, (w3) => { if (h.alive && e.alive) gemDamage(w3, h, e, apR * h.stats.abilityPower, { element: "light", proc: p.proc, origin: { x: h.x, y: h.y }, tag: "insightEye" }); });
         });
       });
       const token = (h.elInsightToken ?? 0) + 1;
@@ -522,7 +530,11 @@ const essences = {
           const t = pool[int(w2.rng, pool.length)];
           const x = t.x + (nextFloat(w2.rng) - 0.5) * 2 * p.offset, y = t.y + (nextFloat(w2.rng) - 0.5) * 2 * p.offset;
           emit(w2, "essence.proc", { kind: "elThunderStrike", x, y });
-          for (const e of enemiesNear(w2, h, x, y, p.radius)) gemDamage(w2, h, e, apR * h.stats.abilityPower, { element: "light", origin: { x, y }, tag: "thunderBell" });
+          // 2026-11-30 使用者指示：傷害在雷落地那一刻（strikeDelay 秒後），打落點（x, y）當下範圍內的敵人
+          schedule(w2, p.strikeDelay, (w3) => {
+            if (!h.alive) return;
+            for (const e of enemiesNear(w3, h, x, y, p.radius)) gemDamage(w3, h, e, apR * h.stats.abilityPower, { element: "light", origin: { x, y }, tag: "thunderBell" });
+          });
         });
       }
     });
@@ -604,6 +616,7 @@ const essences = {
     const temp = {
       ...skill, uid: `${skill.uid}:chaos:${st.id}`, id: st.id, def, params: prm, state: {}, cooldownUntil: 0, // 自己的 uid：rebuildHero 依 uid 沿用 state，不能和原記憶混在一起 cooldownTotal: 1,
       maxCharges: prm.charges ?? 1, charges: prm.charges ?? 1, rechargeAt: 0, refillAll: def.behavior === "frostFan", haste: 0, hitMods: [], onCast: [], onSkillHit: [],
+      ultimate: def.skillType === "ultimate", // 不沿用原記憶的類型（src/sim/ultimate_charge.js）
     };
     temp.onCast.push((w, h) => {
       st.left--;
@@ -711,7 +724,7 @@ const essences = {
   /** 解縛翼（Gem_L_Liberty）：施放完成 → AD／AP／最大生命 +N 2.5 秒；終極技能 ×3 且不可阻擋。 */
   elLiberty(world, hero, skill, p, q) {
     if (!skill) return;
-    const ult = skill.def.skillType === "ultimate", k = ult ? 1 + p.ultMult : 1;
+    const ult = !!skill.ultimate, k = ult ? 1 + p.ultMult : 1;
     const ad = gv(p.ad, q) * k, ap = gv(p.ap, q) * k, hp = gv(p.hp, q) * k, seconds = p.duration * k;
     skill.onCast.push((w, h) => {
       setStatBonus(w, h, "liberty", { attackDamage: ad, abilityPower: ap, maxHp: hp }, seconds);

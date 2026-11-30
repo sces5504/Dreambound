@@ -44,6 +44,7 @@ export const fleche = {
     hero.action = { kind: "lunge", slot, targetId: target.id, t: 0, windup: far ? ticks(p.windupIfFar) : 0, phase: far ? "windup" : "chase", allowMove: false, dir: angleTo(hero.x, hero.y, target.x, target.y) };
     if (!far) startDash(world, hero, skill, target);
     emit(world, "cast", { heroId: hero.id, skill: "fleche", x: hero.x, y: hero.y, dir: hero.action.dir, targetId: target.id });
+    castComplete(world, hero, skill); // 施放完成＝建立衝刺實例（遠距的 0.2 秒蓄力在實例裡，FLECHE_SYSTEM.md）；B3：在傷害之前
   },
 
   tick(world, hero, skill) {
@@ -104,5 +105,4 @@ function finish(world, hero, skill, target) {
   hero.buffer.attack = world.tick;
   // 追蹤：命中後再保留 0.5 秒（trackerAttachTime）
   if (target) for (const tr of skill.state.trackers) if (tr.targetId === target.id) tr.until = world.tick + ticks(p.trackerTime);
-  castComplete(world, hero, skill);
 }

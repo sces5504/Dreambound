@@ -15,8 +15,8 @@ import { spawnArea, shapeHits, cancelArea } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { dealDamage, killEntity } from "../combat.js";
 import { applyStatus, applyElement } from "../statuses.js";
-import { startCutscene } from "../cutscene.js";
-import { startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, postOf, channelOf, enemySpeed, createEnemy } from "../enemies/common.js";
+import { startCutscene, cameraCue } from "../cutscene.js";
+import { startAction, ready, setCooldown, cdTicks, angleToHero, walkToward, inRange, enemyDamage, postOf, channelOf, enemySpeed, createEnemy } from "../enemies/common.js";
 import { predictHero, clampRoom } from "../enemies/ink_enemies.js";
 
 const THINK = 0.25;
@@ -113,7 +113,7 @@ function consume(world, e, name) {
   if (!m.charges) { setCooldown(world, e, name, m.cooldown); return; }
   e.charges[name]--;
   e.ai.recharge = e.ai.recharge ?? {};
-  if (e.ai.recharge[name] === undefined) e.ai.recharge[name] = world.enemyClock + ticks(m.cooldown);
+  if (e.ai.recharge[name] === undefined) e.ai.recharge[name] = world.enemyClock + cdTicks(e, m.cooldown);
   if (m.minimumDelay) (e.ai.minDelay = e.ai.minDelay ?? {})[name] = world.enemyClock + ticks(m.minimumDelay);
 }
 
@@ -243,7 +243,7 @@ const MOVES = {
         onStart: (w, self) => spawnArea(w, {
           source: self, shape: { kind: "circle", x: p.x, y: p.y, r: m.radius }, delay: cast + m.delay, ...hitOf(self, m), style: "boss", tags: { skill: "redFissure" }, hitstop: 0.08,
           onHit: (w2, t) => { applyElement(w2, t, "fire", 1, self); applyStatus(w2, t, "stun", { duration: m.stun, source: self }); },
-          onResolve: (w2) => emit(w2, "camera.cue", { focus: { x: p.x, y: p.y }, zoom: 1.08, seconds: 0.35 }),
+          onResolve: (w2) => cameraCue(w2, { focus: { x: p.x, y: p.y }, zoom: 1.08, seconds: 0.35 }),
         }),
       },
       { name: "recover", seconds: postOf(e, m.post) },
@@ -344,7 +344,7 @@ const MOVES = {
           vanish(self);
           emit(w, "boss.ultimate", { entityId: self.id, kind: "hallucination" });
           emit(w, "enemy.blink", { entityId: self.id, fromX: self.x, fromY: self.y, toX: c.x, toY: c.y, style: "ink" });
-          emit(w, "camera.cue", { focus: { x: c.x, y: c.y }, zoom: 0.88, seconds: 3 });
+          cameraCue(w, { focus: { x: c.x, y: c.y }, zoom: 0.88, seconds: 3 });
         },
         onEnd: (w, self, a) => {
           // 本體傳送到中央半徑 8 的隨機角度，朝向中央
@@ -400,7 +400,7 @@ const MOVES = {
           vanish(self);
           w.flags.darkness = 1; // 規格：全場變暗、只剩玩家身邊的光（顯示層 lighting.js 讀 world.flags.darkness）
           emit(w, "boss.ultimate", { entityId: self.id, kind: "tunnelVision" });
-          emit(w, "camera.cue", { focus: "hero", zoom: 1.22, seconds: 2.4 });
+          cameraCue(w, { focus: "hero", zoom: 1.22, seconds: 2.4 });
         },
       },
     ];
@@ -544,7 +544,7 @@ function orbExplode(world, e, orb, m) {
   if (orb.warnArea) cancelArea(world, orb.warnArea);
   if (orb.alive) { orb.alive = false; emit(world, "projectile.end", { projId: orb.id, style: orb.style, x: orb.x, y: orb.y, reason: "hit", team: orb.team }); }
   spawnArea(world, { source: e, shape: { kind: "circle", x: orb.x, y: orb.y, r: m.radius * strength }, delay: m.delay, damage: enemyDamage(e, m.coef, m.stat) * strength, type: "magic", style: "heavy", tags: { skill: "greenOrb" }, knockback: { dist: m.knockback, time: m.knockbackTime }, hitstop: 0.06 });
-  emit(world, "camera.cue", { focus: { x: orb.x, y: orb.y }, zoom: 1.06, seconds: 0.3 });
+  cameraCue(world, { focus: { x: orb.x, y: orb.y }, zoom: 1.06, seconds: 0.3 });
 }
 
 /** 生成迴聲幻軀：生命＝首領當下生命比例 × 幻軀上限；退場門檻＝設血後比例 − threshold。 */
@@ -609,7 +609,7 @@ function initSeeker(world, e) {
   e.onFatal = (w, self) => {
     if (!self.ai.deathCue) {
       self.ai.deathCue = true;
-      emit(w, "camera.cue", { focus: { x: self.x, y: self.y }, zoom: 1.3, seconds: 1.6 });
+      cameraCue(w, { focus: { x: self.x, y: self.y }, zoom: 1.3, seconds: 1.6 });
     }
     return false;
   };
@@ -630,7 +630,7 @@ function trackStage(world, e) {
   if (stage === 1 && !e.ai.stageCut) {
     // 第一次跌破 75%：短暫運鏡提示新招式解鎖（不鎖操作、不改判定）
     e.ai.stageCut = true;
-    emit(world, "camera.cue", { focus: { entityId: e.id }, zoom: 1.2, seconds: 0.9 });
+    cameraCue(world, { focus: { entityId: e.id }, zoom: 1.2, seconds: 0.9 });
   }
 }
 

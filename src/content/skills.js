@@ -37,7 +37,7 @@ export const SKILLS = [
     fx: { color: "#7fe8e0", style: "light" },
     icon: { shape: "crown", hue: "#e8d28a" },
     params: {
-      cooldown: 70, duration: 12, invulnerable: 0.63, channel: 0.5, openingRadius: 4,
+      cooldown: 35 /* 使用者調整：終極充能需求減半（規格 70） */, duration: 12, invulnerable: 0.63, channel: 0.5, openingRadius: 4,
       openingDelay: 0.1, echoRadius: 2, dmg: { opening: { ap: 4, attackEffect: 0, proc: 1 }, echo: { ap: 0.9, attackEffect: 0, proc: 0.4, chain: true } }, echoDelay: 0.05,
       hasteBase: 20, hastePerLevel: 5, // Haste/100 加到攻速
       openingSpeed: 1.5, openingSpeedTime: 0.45, healMinimum: 10, healMissingRatio: 0.04,
@@ -120,7 +120,7 @@ export const SKILLS = [
     id: "skill.twin_balance", kind: "skill", slot: "any", rarity: "common", behavior: "twinBalance", nameKey: "skill.twin_balance.name", descKey: "skill.twin_balance.desc", sourceRef: "skill.0011",
     fx: { color: "#f0f0d0", style: "light" },
     icon: { shape: "blade", hue: "#e8f0d8" },
-    params: { cooldown: 5.5, post: 0.05, arcDeg: 120, radius: 5, delay: 0.05, dash: 2.25, dashTime: 0.15, dmg: { physical: { ad: 2, attackEffect: 1, proc: 1 }, magic: { ap: 2, type: "magic", attackEffect: 0, proc: 1 } } },
+    params: { cooldown: 5.5, post: 0.05, arcDeg: 180 /* 規格 DewCollider 11 點輪廓＝半徑 5 的半圓（portable/common_melee_guard.json skill.0011；GAME_AUDIT S11） */, radius: 5, delay: 0.05, dash: 2.25, dashTime: 0.15, dmg: { physical: { ad: 2, attackEffect: 1, proc: 1 }, magic: { ap: 2, type: "magic", attackEffect: 0, proc: 1 } } },
   },
   {
     id: "skill.wall_breaker", kind: "skill", slot: "any", rarity: "common", behavior: "wallBreaker", nameKey: "skill.wall_breaker.name", descKey: "skill.wall_breaker.desc", sourceRef: "skill.0014",

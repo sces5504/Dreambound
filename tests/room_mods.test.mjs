@@ -1,8 +1,13 @@
 // 房間修飾器（規格 world_modifier_inventory.json＋RoomMod_*.cs）：放置、敵人加成、獎勵、道具互動。
 import { createContent } from "../src/content/index.js";
 import { createSession } from "../src/run/session.js";
-import { createMemoryStorage } from "../src/run/save.js";
-import { newRun, onRoomCleared, useShrine, upgradeItem, upgradeCost, advanceZone } from "../src/run/run.js";
+import { createMemoryStorage, dropRemovedContent } from "../src/run/save.js";
+import { dropMiniBossReward } from "../src/run/run.js";
+import { SPAWN_KINDS } from "../src/run/dev_tools.js";
+import { rollStones } from "../src/run/room_stones.js";
+import { ZONE_STONES } from "../src/content/room_stones.js";
+import { createRng } from "../src/sim/rng.js";
+import { newRun, onRoomCleared, useShrine, upgradeItem, upgradeCost, advanceZone, wellRefund, unequip, pickUp, dustValue, dismantleEquipped } from "../src/run/run.js";
 import { useRoomProp, useEditShrine, onArrive, progressCurses, editShrineCost, EDIT_CONTEXT } from "../src/run/room_props.js";
 import { generateEncounter } from "../src/run/encounters.js";
 import { autopilot } from "../src/bot/autopilot.js";
@@ -75,6 +80,83 @@ export default {
     const cost = upgradeCost(content, { kind: "skill", ...run.equipment.slots.q });
     t.ok(upgradeItem(content, run, { kind: "skill", slot: "q" }).ok);
     t.eq([run.equipment.slots.q.level, run.dust], [before + 1, 100 - cost]);
+  },
+
+  "升級之井投入的夢塵：拆解時多退一半（卸下再撿回、精華合併都保留紀錄）"(t) {
+    const run = newRun(content, { seed: 3, heroId: "hero.verdedge" });
+    run.phase = "room"; run.dust = 1000;
+    const c1 = upgradeCost(content, { kind: "skill", ...run.equipment.slots.q });
+    upgradeItem(content, run, { kind: "skill", slot: "q" });
+    const c2 = upgradeCost(content, { kind: "skill", ...run.equipment.slots.q });
+    upgradeItem(content, run, { kind: "skill", slot: "q" });
+    t.eq(run.equipment.slots.q.wellDust, c1 + c2, "記下投入");
+    t.eq(wellRefund(run.equipment.slots.q), Math.floor((c1 + c2) / 2));
+    // 卸下 → 撿回 → 拆解
+    unequip(run, { kind: "skill", slot: "q" }, { x: 10, y: 10 });
+    const ground = run.items[run.currentNode].find((i) => i.kind === "skill");
+    t.eq(ground.wellDust, c1 + c2, "掉到地上還在");
+    pickUp(content, run, ground.uid, { x: ground.x, y: ground.y });
+    t.eq(run.equipment.slots.q.wellDust, c1 + c2, "撿回槽裡還在");
+    const base = dustValue(content, { kind: "skill", ...run.equipment.slots.q });
+    const dust0 = run.dust;
+    const r = dismantleEquipped(content, run, { kind: "skill", slot: "q" });
+    t.eq(r.refund, Math.floor((c1 + c2) / 2));
+    t.eq(run.dust - dust0, base + r.refund, "一般拆解夢塵＋一半投入");
+  },
+
+  "預設礦石：照規格機率（金礦 35% 1–3、夢塵石 75% 1–2；寂鐘原固定）；進戰鬥房就有、打碎給夢塵並記為用過"(t) {
+    let gold = 0, dust = 0, n = 4000;
+    for (let i = 0; i < n; i++) { const k = rollStones(ZONE_STONES["zone.duskhusk"], createRng(i + 1)); gold += k.includes("goldStone"); dust += k.includes("dreamStone"); }
+    t.ok(Math.abs(gold / n - 0.35) < 0.03 && Math.abs(dust / n - 0.75) < 0.03, `金礦 ${gold / n}、夢塵石 ${dust / n}`);
+    const despair = rollStones(ZONE_STONES["zone.hushbell"], createRng(3));
+    t.ok(despair.filter((k) => k === "goldStone").length === 2 && despair.filter((k) => k === "dreamStone").length >= 2, "寂鐘原固定 2–3 夢塵石＋2 金礦");
+    // 實際進房：找一個有夢塵石的戰鬥房，打碎它
+    for (let seed = 1; seed < 40; seed++) {
+      const s = createSession({ content, storage: createMemoryStorage() });
+      s.newRun({ seed, heroId: "hero.verdedge" });
+      const first = s.run.map.nodes[s.run.currentNode].edges.find((e) => s.run.map.nodes[e].type === "combat");
+      if (first === undefined) continue;
+      s.chooseNode(first);
+      const stone = s.world.entities.find((e) => e.alive && e.type === "prop" && e.kind === "dreamStone");
+      if (!stone) continue;
+      t.eq(stone.maxHp, 3, "夢塵石打 3 下");
+      const dust0 = s.world.stats.dustGained ?? 0;
+      for (let i = 0; i < 3; i++) { dealDamage(s.world, { source: s.world.hero, target: stone, base: 999, type: "physical" }); stone.invulnUntil = 0; s.step(idle()); }
+      t.ok(!stone.alive, "打碎");
+      t.eq((s.world.stats.dustGained ?? 0) - dust0, 16, "區域 0：16 夢塵");
+      t.ok(s.world.flags.propsBroken.includes(stone.propIndex), "記為打碎");
+      return;
+    }
+    t.ok(false, "40 個種子都沒有夢塵石");
+  },
+
+  "小頭目倒下：掉混沌漩渦（3 個選項珠，同一組），不是精華"(t) {
+    const run = newRun(content, { seed: 4, heroId: "hero.verdedge" });
+    run.phase = "room"; run.currentNode = run.map.nodes.find((n) => n.type === "combat").index; run.roomProps = {};
+    const r = dropMiniBossReward(content, run, 10, 10);
+    const choices = run.roomProps[run.currentNode].filter((p) => p.kind === "choice" && p.group === r.group);
+    t.eq(choices.length, 3);
+    t.ok(choices.every((c) => c.source === "chaos"), "混沌來源");
+    t.eq((run.items[run.currentNode] ?? []).length, 0, "沒有掉精華");
+  },
+
+  "測試指令 spawn：每一種都放得出來"(t) {
+    const s = createSession({ content, storage: createMemoryStorage() });
+    s.newRun({ seed: 2, heroId: "hero.verdedge" });
+    s.chooseNode(s.run.map.nodes[s.run.currentNode].edges[0]);
+    for (const kind of Object.keys(SPAWN_KINDS)) t.ok(s.dev({ type: "spawn", kind }).ok, kind);
+    t.ok(!s.dev({ type: "spawn", kind: "nope" }).ok, "不認得的種類");
+  },
+
+  "使用者刪除的記憶／精華：內容裡沒有；舊存檔裡的會被拿掉"(t) {
+    t.ok(!content.has("skill.dark_grenade") && !content.has("essence.blaze_sun_eye"));
+    t.ok(!content.get("hero.rimeforge").slots.identity.includes("skill.ice_cold_presence"), "霜鑄被動候選拿掉凝域脈");
+    const run = newRun(content, { seed: 1, heroId: "hero.rimeforge" });
+    run.equipment.slots.w = { uid: 77, id: "skill.dark_grenade", level: 1 };
+    run.equipment.gems.q[0] = { uid: 78, id: "essence.blaze_sun_eye", quality: 100 };
+    run.equipment.identity = "skill.ice_cold_presence";
+    dropRemovedContent(content, run);
+    t.eq([run.equipment.slots.w, run.equipment.gems.q[0], run.equipment.identity], [null, null, "skill.frost_vein"]);
   },
 
   // ---------------- 批次 roommods_more ----------------

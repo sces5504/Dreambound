@@ -11,8 +11,12 @@ import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
 import { createEnemy } from "../enemies/common.js";
 import { rollMirageSkin } from "../mirage_skin.js";
+import { applyHunterBuff } from "../hunted.js";
+import { pickPropSpot } from "../prop_spots.js";
 import { ENEMY_AI, updateEnemy } from "../enemies/index.js";
-import { CURSES } from "../../content/batches/roommods_more.js";
+import { applyCurses } from "../curses.js";
+import { lucidOnHero } from "../lucid_dreams.js";
+import { limboOnHero } from "../limbo.js"; // 靈薄獄深度 3：護盾 ×0.65
 
 const ACTIVE = ["q", "w", "e", "r"];
 const ELEMENTS = ["fire", "cold", "light", "dark"]; // 規格 ElementalType 順序
@@ -23,6 +27,9 @@ const fresh = (world) => world.encounter.kind !== "none"; // 已清的房間（�
 function ensureInertAI() {
   ENEMY_AI.modInert ??= { think: () => false, act: () => {} };
 }
+
+/** 房間裡已經擺好的道具（run.roomProps，room_mods.js initRoomMods 記下）：修飾器的不動實體要和它們保持距離。 */
+const propsOf = (world) => world.roomPropSpots ?? [];
 
 /** 房間內隨機可走的位置（推出障礙物）。 */
 function randomSpot(world, { minHero = 0, margin = 2, r = 0.6 } = {}) {
@@ -88,9 +95,9 @@ export const ROOMMODS_MORE = {
       if (!slots.length) return;
       const lucky = slots[Math.floor(world.veilRoll * slots.length)];
       for (const s of slots) {
-        const sk = hero.skills[s], k = s === lucky ? p.good : p.bad, L = ((sk.level ?? 1) - 1) * 6;
-        // 冷卻倍率 1/(1+(L+haste)/100) 乘 k：換算成等效急速（之後精華再加的急速照常疊加，假設）
-        sk.haste = (100 + L + (sk.haste ?? 0)) / k - 100 - L;
+        const sk = hero.skills[s], k = s === lucky ? p.good : p.bad;
+        // 冷卻倍率（等級倍率另外相乘）× 1/(1+haste/100) 乘 k：換算成等效急速（之後精華再加的急速照常疊加，假設）
+        sk.haste = (100 + (sk.haste ?? 0)) / k - 100;
         sk.veil = s === lucky ? "good" : "bad";
       }
     },
@@ -212,7 +219,10 @@ export const ROOMMODS_MORE = {
       if (!fresh(world)) return;
       const p = def.params, room = world.room;
       holdEncounter(world);
-      const sx = room.w / 2 + (nextFloat(world.rng) < 0.5 ? -1 : 1) * range(world.rng, 3, 6), probe = { x: sx, y: Math.min(room.h * 0.3, 6), r: 0.8 };
+      // 規格：末區段裡出口附近的遊走點（GetFinalSection().GetGoodWanderPosition(portal)）；離出口仍 ≥ 4.5 格（打碎後的獎勵會在這裡，不能搶出口的 F；src/sim/prop_spots.js）
+      const params = world.content.get(world.roomId).params, ex = room.exitAt;
+      const at = pickPropSpot(params, world.rng, { finalOnly: true, near: ex ? { x: ex.x, y: ex.y, max: 9 } : null, props: propsOf(world) });
+      const sx = room.w / 2 + (nextFloat(world.rng) < 0.5 ? -1 : 1) * range(world.rng, 3, 6), probe = at ? { ...at, r: 0.8 } : { x: sx, y: Math.min(room.h * 0.3, 6), r: 0.8 };
       moveEntity(world, probe, 0, 0);
       world.dm = { stone: spawnInert(world, { x: probe.x, y: probe.y, r: 0.8, hp: p.stoneHits, look: "nightmareStone", oneDamage: true }), phantoms: [], done: false, pending: true };
     },
@@ -237,7 +247,9 @@ export const ROOMMODS_MORE = {
       if (!fresh(world)) return;
       const p = def.params, room = world.room;
       holdEncounter(world);
-      const probe = { x: room.w / 2 + range(world.rng, -4, 4), y: Math.max(3, room.h * 0.28), r: 1 };
+      // 規格：末區段的祭壇候選點（_final.TryGetGoodNodePosition）；離出口／入口 ≥ 4.5、祭壇 ≥ 3.5（打碎後的混沌祭壇會在這裡；src/sim/prop_spots.js）
+      const at = pickPropSpot(world.content.get(world.roomId).params, world.rng, { finalOnly: true, props: propsOf(world) });
+      const probe = at ? { ...at, r: 1 } : { x: room.w / 2 + range(world.rng, -4, 4), y: Math.max(3, room.h * 0.28), r: 1 };
       moveEntity(world, probe, 0, 0);
       const hp = Math.round(p.spawnerHp * (world.encounter.scale?.hp ?? 1));
       world.ambush = { spawner: spawnInert(world, { x: probe.x, y: probe.y, r: 1, hp, look: "ambushSpawner" }), wave: 0, nextAt: ticks(p.firstCast), done: false };
@@ -307,17 +319,17 @@ function spawnPhantoms(world, p) {
   }
 }
 
-/** 伏擊召來的獵手：第 w 波的成長（規格 Ai_Mon_Special_AmbushSpawner_Projectile）＋獵人加成（Se_HunterBuff、Hunted 生命／傷害放大）。 */
+/** 伏擊召來的獵手：第 w 波的成長（規格 Ai_Mon_Special_AmbushSpawner_Projectile）＋獵人增益（Se_HunterBuff＋Hunted 生命／攻擊／體型／預判，src/sim/hunted.js）。 */
 function spawnHunter(world, p, id, x, y, wave) {
   const L = world.encounter.huntLevel ?? 0;
   const e = createEnemy(world, id, x, y, { scale: world.encounter.scale, spawnTime: 0.1, mirage: false }); // 幻膚等獵人加成算完再擲（下面）
-  const hpK = (1 + Math.min(wave * p.perWave.hp * Math.pow(p.perWave.hpGrowth, wave), 100000) / 100) * (1 + p.hunterHp[0] + p.hunterHp[1] * L);
+  const hpK = 1 + Math.min(wave * p.perWave.hp * Math.pow(p.perWave.hpGrowth, wave), 100000) / 100;
   e.maxHp = e.hp = Math.round(e.maxHp * hpK);
-  const dmgK = (1 + (wave * p.perWave.ad) / 100) * (1 + p.hunterDamage[0] + p.hunterDamage[1] * L);
+  const dmgK = 1 + (wave * p.perWave.ad) / 100;
   e.ad *= dmgK; e.ap *= dmgK;
-  e.attackSpeed += (wave * p.perWave.attackSpeed + p.hunterBuff.attackSpeed) / 100;
-  e.speed *= 1 + (Math.min(wave * p.perWave.moveSpeed, p.perWave.moveSpeedMax) + p.hunterBuff.moveSpeed) / 100;
-  e.hunter = true;
+  e.attackSpeed += (wave * p.perWave.attackSpeed) / 100;
+  e.speed *= 1 + Math.min(wave * p.perWave.moveSpeed, p.perWave.moveSpeedMax) / 100;
+  if (!e.wildHunter) applyHunterBuff(world, e, L); // 規格 RoomMod_Ambush：CreateStatusEffect<Se_HunterBuff> → ApplyHunterStatBonusAndAIPrediction（清醒夢「狂野」生成時已經加過就不重複）
   applyStatus(world, e, "stun", { duration: p.daze });
   rollMirageSkin(world, e); // 幻膚（src/sim/mirage_skin.js）：用加成後的生命算護盾
   emit(world, "rmm.hunterArrive", { x, y, id: e.id });
@@ -345,36 +357,9 @@ export function applyRunEffects(world, hero, fx = {}, hp = hero.hp) {
   if (mv && c.dodgeHaste) mv.haste = (mv.haste ?? 0) + c.dodgeHaste;
   if (mv && c.dodgeCharge && mv.maxCharges) { mv.maxCharges += c.dodgeCharge; if (fx.fillCharges) mv.charges = mv.maxCharges; } // 進房時補滿；重建時不補（避免每次提交都退回一次迴避）
 
-  for (const curse of fx.curses ?? []) {
-    const def = CURSES[curse.id], i = Math.max(0, Math.min(2, curse.strength - 1));
-    if (!def) continue;
-    if (curse.id === "brain_fog") {
-      st.maxHp *= 1 - def.hp[i] / 100; st.attackDamage *= 1 - def.ad[i] / 100; st.abilityPower *= 1 - def.ap[i] / 100;
-      st.attackSpeed -= def.attackSpeed[i] / 100; st.armor *= 1 - def.armor[i] / 100;
-    }
-    if (curse.id === "lethargy") hero.outgoingAmp = (1 + (hero.outgoingAmp ?? 0)) * (1 - def.dealt[i]) - 1;
-    if (curse.id === "hallucinatory") hero.healAmp = (hero.healAmp ?? 1) * (1 - def.healCut[i]);
-    const fromEnemy = (hit) => hit.source && hit.source.team !== hero.team;
-    if (curse.id === "fragmented_being") (hero.incomingMods ??= []).push((w, h, hit, d) => (fromEnemy(hit) ? d * (1 + def.taken[i]) : d));
-    if (curse.id === "fragility") (hero.incomingMods ??= []).push((w, h, hit, d) => (fromEnemy(hit) && h.hp / h.maxHp < def.threshold[i] ? 9999999 : d));
-    if (curse.id === "unstable_energy") hero.hooks.onCast.push((w, h, sk) => {
-      if (!ACTIVE.includes(sk.slot)) return;
-      dealDamage(w, { source: null, target: h, base: h.maxHp * def.selfDamage[i], type: "true", tags: { self: true, skill: "curse" } });
-    });
-    if (curse.id === "fate_of_greed" || curse.id === "vain_dream") {
-      const gold = curse.id === "fate_of_greed", key = gold ? "goldGained" : "dustGained", ratio = (gold ? def.goldLoss : def.dustLoss)[i];
-      (hero.incomingMods ??= []).push((w, h, hit, d) => {
-        if (!fromEnemy(hit) || d <= 0) return d;
-        const cd = (w.curseCd ??= {});
-        if (w.tick - (cd[curse.id] ?? -1e9) < ticks(def.cooldown)) return d;
-        const have = (gold ? w.loot.gold ?? 0 : w.loot.dust ?? 0) + (w.stats[key] ?? 0);
-        let lost = Math.round(have * ratio);
-        if (lost <= 0 && have > 0) lost = 1;
-        if (lost > 0) { cd[curse.id] = w.tick; w.stats[key] = (w.stats[key] ?? 0) - lost; emit(w, gold ? "rmm.goldLoss" : "rmm.dustLoss", { x: h.x, y: h.y, amount: lost }); }
-        return d;
-      });
-    }
-  }
+  applyCurses(world, hero, fx.curses ?? []); // 詛咒（src/sim/curses.js）
+  lucidOnHero(world, hero); // 清醒夢：深創、魚鱗、慎水母（src/sim/lucid_dreams.js；沒選時什麼都不做）
+  limboOnHero(world, hero); // 靈薄獄：護盾 ×0.65（src/sim/limbo.js；沒選時什麼都不做）
   hero.maxHp = Math.max(1, Math.round(st.maxHp));
   hero.armor = st.armor;
   hero.hp = Math.max(1, Math.min(hero.maxHp, hp ?? hero.maxHp));

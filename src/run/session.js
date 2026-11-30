@@ -21,19 +21,32 @@ import { applyWorldFlags } from "./run_events.js";
 import { useRoomProp, useEditShrine, placeHatredChaos, EDIT_CONTEXT, EDIT_SHRINES } from "./room_props.js";
 import { applyRunEffects } from "../sim/batches/roommods_more.js";
 import { nearExit } from "../sim/room_sections.js";
+import { shopStandPositions } from "./shop_stands.js";
+import { merchantFled } from "./hunted_room.js";
+import { withAntechamber, antechamberReached, finishAntechamber } from "./boss_antechamber.js";
+import { tutorialRun, tutorialSetup } from "./tutorial.js";
+import { tickTutorialLessons } from "./tutorial_lessons.js";
+import { knockPrimusDoor } from "../sim/batches/zone_special_primus_door.js";
+import { isLoopEnd } from "./loop.js";
+import { runZones } from "./run.js";
+import { syncLucidFromWorld, lucidGuidance } from "./lucid_run.js"; // 清醒夢：魚鱗／宿命沼寫回、指引祭壇
+import { editLocked } from "../sim/curses.js"; // 詛咒「淡憶」：封住的槽不能編輯
 
 export const INTERACT_RANGE = 2.6; // 祭壇／營火
 export const PICKUP_RANGE = 1.6; // 地上物品
 const SHRINE_DELAY = 0.5; // 規格：互動後 0.5 秒掉出物品
 const RIFT_OFFSET = 6; // 「初始之夢」裂隙：放在出口旁這麼多格（離出口與祭壇都超過互動距離，F 不會搶到；假設）
-const RIFT_CONFIRM = 3; // 裂隙要在這幾秒內再按一次 F 才進去（代替規格的「是／取消」確認視窗；假設）
+const DEFEAT_DELAY = 4; // 全倒後幾秒才進結算（規格 RUN_PROGRESSION「失敗與結局」：≥ 4 秒）
+const RIFT_CONFIRM = 3; // 裂隙（與要確認的出口）要在這幾秒內再按一次 F 才走（代替規格的「是／取消」確認視窗；假設）
 /** 用 room_props.js useRoomProp 處理的道具種類（F）。 */
-const MORE_PROPS = ["choice", "pot", "disintegration", "stash", "destiny", "strayMemory", "hatred", "fallenStar", "hatredReward"];
+const MORE_PROPS = ["choice", "pot", "disintegration", "stash", "destiny", "strayMemory", "hatred", "fallenStar", "hatredReward", "artifactGiver", "backpack"]; // backpack：獵人佔領的商人房（src/run/hunted_room.js） // artifactGiver：樞光庭起點房的神器給予者
 /** 英雄是用哪份配裝＋局內效果建的（這些變了才重建英雄）。 */
 const equipKeyOf = (run) => JSON.stringify([run.equipment, run.smallSoul ?? 0, run.chaos ?? null, (run.curses ?? []).map((c) => [c.id, c.strength])]); // permStats 不在這裡：房內已經加過，只記錄給下一次建英雄
 
 export function createSession({ content, storage, onWorldCreated = null, chooseBossUpgrade = false }) {
   const store = createSaveStore(storage);
+  const saveRun = store.save;
+  store.save = (run) => (run?.tutorial ? undefined : saveRun(run)); // 教學（run.tutorial）永遠不寫續玩存檔（src/run/tutorial.js）
   const s = {
     content, store,
     run: null,
@@ -53,7 +66,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       s.run = newRun(content, opts);
       s.world = null;
       s.view = "map";
-      s.log.push({ type: "newRun", seed: opts.seed, heroId: opts.heroId, picks: opts.picks ?? null, mirageSkin: !!s.run.mirageSkin });
+      s.log.push({ type: "newRun", seed: opts.seed, heroId: opts.heroId, picks: opts.picks ?? null, mirageSkin: !!s.run.mirageSkin, ...(s.run.lucidDreams ? { lucidDreams: s.run.lucidDreams } : {}), ...(s.run.limbo ? { limbo: s.run.limbo.depth } : {}) });
       store.save(s.run); // 安全節點：選角開局
     },
 
@@ -74,6 +87,18 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       const setup = enterNode(content, s.run, index, opts);
       s.log.push({ type: "enter", node: index, roomId: setup.roomId, nodeType: setup.nodeType });
       store.save(s.run); // 安全節點：進房前
+      buildWorld();
+    },
+
+    /**
+     * 教學（規格教學房 room.0147）：獨立入口，大廳／標題可以直接呼叫。不經地圖、不寫存檔；走進裂隙離開後 view 回到 "title"、tutorialDone＝true。
+     * opts：{ heroId（預設燧痕，規格教學角色）, seed }。
+     */
+    startTutorial(opts = {}) {
+      s.run = tutorialRun(content, opts);
+      s.world = null;
+      s.tutorialDone = false;
+      s.log.push({ type: "tutorial", heroId: s.run.heroId });
       buildWorld();
     },
 
@@ -113,6 +138,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       const run = s.run, hero = s.world?.hero;
       if (!run || run.phase !== "room" || !hero?.alive) return { ok: false, reason: "not-in-room" };
       if (s.world.flags.editLocked) return { ok: false, reason: "locked" }; // 終局：技能編輯鎖（三誓斷界者死亡後）
+      if (editLocked(s.world, op)) return { ok: false, reason: "locked" }; // 詛咒「淡憶」：被封住的槽不能編輯（src/sim/curses.js）
       const r = op.type === "swapSkills" ? swapSkills(run, op.a, op.b)
         : op.type === "swapGems" ? swapGems(run, op.from, op.to)
         : op.type === "unequip" ? unequip(run, op.target, hero)
@@ -133,6 +159,10 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       return devOp(s, op, { commit, syncLoot, buildWorld });
     },
 
+    /** 出口等待確認中（樞光庭起點房按過一次 F；HUD 換提示）。 */
+    exitConfirming: () => !!s.world && s.exitConfirmUntil > s.world.tick,
+    loopExit: () => !!s.world && loopExitHere(), // 這個出口通往下一週目（HUD 提示「再按一次：進入第 N 週目」）
+
     /** 目前英雄附近可互動的東西（UI 提示與機器人用）。 */
     nearby() {
       const w = s.world;
@@ -142,7 +172,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
   };
 
   function buildWorld() {
-    const setup = roomSetup(content, s.run);
+    const setup = s.run.tutorial ? tutorialSetup(content, s.run) : withAntechamber(content, s.run, roomSetup(content, s.run)); // 教學房（src/run/tutorial.js）；首領節點先走前廳（src/run/boss_antechamber.js）
     s.world = createWorld(setup);
     s.world.devGod = !!s.devGod; // 測試控制台的 god
     s.world.devNoCd = !!s.devNoCd; // 測試控制台的 nocd
@@ -151,7 +181,9 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     s.deathTimer = 0;
     s.victoryTimer = 0;
     s.riftConfirmUntil = -1;
+    s.exitConfirmUntil = -1;
     s.shrineAt = -1;
+    s.unsavedCommits = false; // 戰鬥中有沒有被擋下、還沒寫進存檔的提交（midRunSaveAllowed）
     s.equipKey = equipKeyOf(s.run);
     s.clearMark = setup.alreadyCleared ? { dust: 0, gold: 0, broken: 0 } : null; // 清房後撿到的夢塵／金幣（星塵、清房後才打的礦石）也要寫回
     s.view = "room";
@@ -169,12 +201,15 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     const node = run.currentNode;
     const shrine = run.shrines[node] ?? null;
     // 商人貨架：依房間的 shopStands 擺位置（已賣出的不顯示）
-    const stands = w.room.def?.params?.shopStands ?? content.get(w.roomId).params.shopStands ?? [];
-    const shop = (run.shops[node] ?? []).map((g, i) => ({ ...g, x: stands[i]?.x ?? 15, y: stands[i]?.y ?? 12 })).filter((g) => !g.sold);
+    const fled = merchantFled(run.map.nodes[node]); // 被獵人佔領：商人撤離（src/run/hunted_room.js）
+    const goods = fled ? [] : run.shops[node] ?? [];
+    const stands = shopStandPositions(w.room.def?.params?.shopStands ? w.room.def.params : content.get(w.roomId).params, goods.length); // 6–10 件：多的攤位排在外圈（shop_stands.js）
+    const shop = goods.map((g, i) => ({ ...g, x: stands[i]?.x ?? 15, y: stands[i]?.y ?? 12 })).filter((g) => !g.sold);
     // 房間修飾器的道具（指引祭壇、升級之井；金礦石是模擬實體）
-    const props = (run.roomProps?.[node] ?? []).map((p, index) => ({ ...p, index, lockedNow: !!p.locked && !run.cleared.includes(node) })).filter((p) => p.kind !== "goldStone");
+    const props = (run.roomProps?.[node] ?? []).map((p, index) => ({ ...p, index, lockedNow: !!p.locked && !run.cleared.includes(node) })).filter((p) => p.kind !== "goldStone" && p.kind !== "dreamStone"); // 礦石是模擬實體（src/sim/room_mods.js），不是 F 互動的道具
     const rift = run.dreamRift?.node === node && run.dreamRift.x !== undefined ? { x: run.dreamRift.x, y: run.dreamRift.y, confirm: s.riftConfirmUntil > w.tick } : null; // 「初始之夢」裂隙（畫面、HUD 讀）
-    w.loot = { node, shrine, dreamRift: rift, items: run.items[node] ?? [], held: run.held, dust: run.dust, gold: run.gold, equipment: run.equipment, shop, merchant: w.nodeType === "merchant" ? w.room.altar : null, props, mods: run.map.nodes[node].mods ?? [] };
+    const unmanned = content.get(w.roomId).params.fixedProps?.find((f) => f.kind === "unmannedMerchant"); // 無人商店（樞光庭起點房）：看不見的商人，一樣能賣東西
+    w.loot = { node, shrine, dreamRift: rift, items: run.items[node] ?? [], held: run.held, dust: run.dust, gold: run.gold, equipment: run.equipment, shop, merchant: w.nodeType === "merchant" && !fled ? w.room.altar : unmanned ? { x: unmanned.x, y: unmanned.y } : null, merchantHidden: !!unmanned && w.nodeType !== "merchant", props, mods: run.map.nodes[node].mods ?? [] };
     w.flags.altarReady = !!(shrine && !shrine.used && s.shrineAt < 0);
     w.flags.altarClaimed = !!shrine?.used;
   }
@@ -183,6 +218,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
   /** 把技能的跨房狀態（技能資料 persistKeys）寫回 run.itemState、精華的狀態（gem.state）寫回 run.gemState（都依 uid）。 */
   function syncPersist(w) {
     if (!w?.hero) return;
+    syncLucidFromWorld(s.run, w); // 清醒夢：魚鱗量、宿命沼的擊殺時間（沒選時什麼都不做）
     for (const sk of Object.values(w.hero.skills)) {
       const keys = sk?.params?.persistKeys ?? sk?.def?.persistKeys; // params.persistKeys：星座加的（stars_more_skill.js set）
       if (!keys || !sk.uid) continue;
@@ -221,9 +257,20 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       if (dodge !== undefined && w.hero.skills.movement) w.hero.skills.movement.charges = Math.min(w.hero.skills.movement.maxCharges ?? dodge, Math.max(w.hero.skills.movement.charges, dodge));
       emit(w, "loadout.change", { kind: type });
     }
-    store.save(s.run);
+    if (midRunSaveAllowed(w)) store.save(s.run); // 戰鬥中（還沒清房）不寫續玩存檔：清房時一起存（規格 IsEligibleForMidRunSave）
+    else s.unsavedCommits = true;
     syncLoot();
     return result;
+  }
+
+  /**
+   * 規格 RUN_CONTINUATION「IsEligibleForMidRunSave」：途中存檔要已清房（也不在獵人迎接波中）。
+   * 本作：戰鬥房／首領房的 world.flags.cleared 還是 false 時，提交只改記憶體裡的 run（照樣套用、記錄、重建英雄），
+   * 不寫存檔；清房時（afterStep 的清房分支）連同戰鬥中的編輯一起存。這時重新整理＝回到進房存檔重打整間房，
+   * 戰鬥中的編輯、拆解、撿取跟這場戰鬥一起退回（全有或全無，uid 不會重複套用）。商人房、起點房一進來就是已清，照常存。
+   */
+  function midRunSaveAllowed(w) {
+    return !w || w.flags.cleared;
   }
 
   /** 道具位置推出障礙物（第一次進房後寫回 run，之後固定）。 */
@@ -287,15 +334,21 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     }
   }
 
-  function nearbyTarget(w) {
+  /**
+   * 英雄附近可互動的目標。站在出口的 F 範圍內、而且離出口比離道具／商人／裂隙都近時，回傳 { kind: "exit" }（審查 B1：出口不會被旁邊的道具搶走）。
+   * 例外（假設）：地上物品與還沒用的獎勵祭壇照舊優先——原版首領房的首領之魂與出口都在場地中心，掉落物也在旁邊，誤按會直接離開這一區。
+   * noExit：只找物品與道具（G 拆解用，不讓出口吃掉 G）。
+   */
+  function nearbyTarget(w, { noExit = false } = {}) {
     const h = w.hero;
+    const exitD = !noExit && nearExit(w) ? dist(h.x, h.y, w.room.exitAt.x, w.room.exitAt.y) : Infinity;
     let best = null, bestD = PICKUP_RANGE;
     for (const item of w.loot.items) {
       const d = dist(h.x, h.y, item.x, item.y);
       if (d <= bestD) { best = item; bestD = d; }
     }
     if (best) return { kind: "item", item: best };
-    for (const g of w.loot.shop ?? []) if (dist(h.x, h.y, g.x, g.y) <= PICKUP_RANGE) return { kind: "buy", goods: g };
+    for (const g of w.loot.shop ?? []) { const d = dist(h.x, h.y, g.x, g.y); if (d <= PICKUP_RANGE) return exitD < d ? { kind: "exit" } : { kind: "buy", goods: g }; }
     // 道具、商人、祭壇：取最近的一個（避免重疊時某個永遠按不到）
     const cands = [];
     for (const p of w.loot.props ?? []) {
@@ -309,13 +362,19 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     const rift = w.loot.dreamRift;
     if (rift) cands.push({ d: dist(h.x, h.y, rift.x, rift.y), t: { kind: "dreamRift", confirm: s.riftConfirmUntil > w.tick } });
     const near = cands.filter((c) => c.d <= INTERACT_RANGE).sort((x, y) => x.d - y.d)[0];
+    if (exitD < (near?.d ?? Infinity) && near?.t.kind !== "shrine") return { kind: "exit" };
     return near?.t ?? null;
   }
 
   function onInteract(w) {
     const run = s.run;
     const target = nearbyTarget(w);
-    if (!target && nearExit(w)) { w.flags.exitReached = true; return; } // 原版房間：出口按 F 離開（旁邊沒有別的東西可互動時；src/sim/room_sections.js）
+    if (target?.kind === "exit" || (!target && nearExit(w))) { // 原版房間：出口按 F 離開（離出口比離其他互動目標近時；src/sim/room_sections.js）
+      if (w.room.exitKind === "primusDoor") { knockPrimusDoor(w); return; } // 樞光庭門廊：敲門演出，完成後才離開
+      if ((w.room.exitConfirm || loopExitHere()) && !(s.exitConfirmUntil > w.tick)) { s.exitConfirmUntil = w.tick + ticks(RIFT_CONFIRM); emit(w, "exit.confirm", { x: w.room.exitAt.x, y: w.room.exitAt.y }); return; } // 樞光庭起點房：再按一次才走
+      s.exitConfirmUntil = -1;
+      w.flags.exitReached = true; return;
+    }
     if (target?.kind === "dreamRift") { // 「初始之夢」裂隙：第一次 F 要求確認，RIFT_CONFIRM 秒內再按才進去（規格預設選否）
       if (!target.confirm) { s.riftConfirmUntil = w.tick + ticks(RIFT_CONFIRM); emit(w, "dreamRift.confirm", { x: w.loot.dreamRift.x, y: w.loot.dreamRift.y }); syncLoot(); return; }
       s.riftConfirmUntil = -1;
@@ -349,7 +408,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     }
     if (target?.kind === "guidance") {
       const r = useGuidance(content, run, target.prop.index, w.hero.maxHp);
-      if (r.ok) { w.hero.hp = Math.min(w.hero.maxHp, w.hero.hp + r.heal); emit(w, "guidance.use", { x: target.prop.x, y: target.prop.y, heal: Math.round(r.heal) }); }
+      if (r.ok) { const heal = lucidGuidance(content, run, w, target.prop, r.heal); w.hero.hp = Math.min(w.hero.maxHp, w.hero.hp + heal); emit(w, "guidance.use", { x: target.prop.x, y: target.prop.y, heal: Math.round(heal) }); } // 清醒夢：魚鱗恢復、閃夢瓶改給夢塵（src/run/lucid_run.js）
       else emit(w, "loadout.denied", { reason: r.reason });
       commit("guidance", r);
       return;
@@ -392,7 +451,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
 
   function onDismantle(w) {
     const run = s.run;
-    const target = nearbyTarget(w);
+    const target = nearbyTarget(w, { noExit: true });
     let uid = target?.kind === "item" ? target.item.uid : null;
     if (!uid && run.held) { dropHeld(run, w.hero); uid = run.items[run.currentNode].at(-1).uid; }
     if (!uid) return;
@@ -406,13 +465,14 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     // 房內直接給 run 的金幣（星座「敲竹槓」打商人）
     if (w.flags.runGold) { run.gold += w.flags.runGold; w.flags.runGold = 0; commit("runGold", { ok: true }); }
     // 房內留給 run 層的事件（歸炬銷毀、赤冥槍、精華成長／破碎／消耗、永久屬性）
-    if (run.phase === "room" && (w.flags.consumedSkills?.length || w.flags.crimsonLanceLodged || w.flags.essenceEvents?.length)) {
+    if (run.phase === "room" && (w.flags.consumedSkills?.length || w.flags.crimsonLanceLodged || w.flags.essenceEvents?.length || w.flags.cleanseCurses)) { // cleanseCurses：淨域解除詛咒
       const out = {};
       if (applyWorldFlags(content, run, w, out)) {
         if (out.quiet) s.equipKey = equipKeyOf(run); // 只有 quiet 的變更（贈禮花破碎）：存檔但不在戰鬥中重建英雄（重建會打斷動作）
         commit("worldFlags", { ok: true });
       }
     }
+    if (run.phase === "room" && antechamberReached(w)) { finishAntechamber(run); s.log.push({ type: "antechamber", node: run.currentNode, tick: w.tick }); store.save(run); buildWorld(); return; } // 首領前廳走完 → 首領房
     if (w.flags.interactRequested) { w.flags.interactRequested = false; if (run.phase === "room") onInteract(w); }
     if (w.flags.dismantleRequested) { w.flags.dismantleRequested = false; if (run.phase === "room") onDismantle(w); }
     // 祭壇啟動 0.5 秒後掉出物品
@@ -423,12 +483,16 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       if (r.ok && r.bossSoul) emit(w, "bossSoul.burst", { x: w.loot.shrine.x, y: w.loot.shrine.y, gold: r.gold, dust: r.dust, upgraded: r.upgraded });
       commit("shrine", r, { node: run.currentNode });
     }
+    if (run.tutorial) tickTutorialLessons(s, w, syncLoot); // 教學的配裝課程（祭壇、編輯、拆解、升級之井；src/run/tutorial_lessons.js）
     // 小頭目倒下：清房後在倒下處掉一個物品（清房前不改存檔，遭遇中重開才會跟原本一致）
     while (w.flags.miniBossDrops.length && run.phase === "room" && w.hero.alive && run.cleared.includes(run.currentNode)) {
       const at = w.flags.miniBossDrops.shift();
-      const item = dropMiniBossReward(content, run, at.x, at.y);
-      emit(w, "item.drop", { x: item.x, y: item.y, kind: item.kind, id: item.id, miniBoss: true });
-      commit("miniBossDrop", { ok: true }, { uid: item.uid });
+      const r = dropMiniBossReward(content, run, at.x, at.y); // 混沌漩渦（3 選 1）
+      settleProps(w); // 選項珠推出牆外
+      syncLoot();
+      emit(w, "chaos.appear", { x: at.x, y: at.y });
+      if (r.item) emit(w, "item.drop", { x: r.item.x, y: r.item.y, kind: r.item.kind, id: r.item.id, miniBoss: true });
+      commit("miniBossDrop", { ok: true }, { group: r.group });
     }
     // 清房：從祭壇佇列決定有沒有祭壇，並存檔
     if (w.flags.cleared && run.phase === "room" && ["combat", "boss"].includes(w.nodeType) && !run.cleared.includes(run.currentNode)) {
@@ -439,9 +503,12 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       s.log.push({ type: "cleared", node: run.currentNode, tick: w.tick, hp: Math.round(w.hero.hp), shrine: run.shrines[run.currentNode]?.type ?? null });
       if (run.shrines[run.currentNode]) emit(w, "shrine.appear", { x: w.room.altar.x, y: w.room.altar.y, type: run.shrines[run.currentNode].type });
       if (placeDreamRift(w)) emit(w, "dreamRift.appear", { x: run.dreamRift.x, y: run.dreamRift.y });
-      store.save(run);
+      store.save(run); // 連同戰鬥中被擋下的提交一起存
+      s.unsavedCommits = false;
       syncLoot();
     }
+    // 戰鬥中被擋下的提交：清房後補存（被獵人佔領的回訪房不走上面的清房分支，也要存）
+    if (s.unsavedCommits && w.flags.cleared && run.phase === "room") { s.unsavedCommits = false; store.save(run); }
     syncAfterClear(w);
     // 終局（樞光庭：三誓斷界者死亡後的光柱演出完成）：放下手持物、成功結算（只提交一次）
     if (w.flags.dropHeldRequested) { w.flags.dropHeldRequested = false; if (run.held && run.phase === "room") commit("dropHeld", dropHeld(run, w.hero)); }
@@ -454,17 +521,22 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       if (++s.victoryTimer > ticks(2.5)) finish();
       return;
     }
-    // 英雄倒下：等 2 秒（死亡演出）後結算
+    // 英雄倒下（全倒）：等 4 秒（規格 RUN_PROGRESSION「失敗與結局」至少 4 秒）後結算
     if (w.flags.heroDead) {
       if (run.phase !== "concluded") {
         onHeroDied(content, run, summarizeWorld(w));
         s.log.push({ type: "death", node: run.currentNode, tick: w.tick });
         store.save(run);
       }
-      if (++s.deathTimer > ticks(2)) finish();
+      if (++s.deathTimer > ticks(DEFEAT_DELAY)) finish();
       return;
     }
     // 走出出口（或走進「初始之夢」裂隙）→ 地圖（手上的東西自動放回地上，不帶出房間）
+    if (w.flags.exitReached && run.tutorial) { // 教學完成：回標題（沒有結算、沒有存檔）
+      s.log.push({ type: "tutorialDone", tick: w.tick });
+      s.tutorialDone = true; s.run = null; s.world = null; s.view = "title";
+      return;
+    }
     if (w.flags.exitReached || w.flags.dreamRiftEntered) {
       const dream = !!w.flags.dreamRiftEntered;
       w.flags.exitReached = false; w.flags.dreamRiftEntered = false;
@@ -484,6 +556,12 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
         s.view = "map";
       }
     }
+  }
+
+  /** 週目最後一區的首領房、首領已倒：一般出口＝開始下一週目（規格「普通版在迴圈最後區顯示開始下一輪確認」，預設否 → 本作再按一次 F）。 */
+  function loopExitHere() {
+    const run = s.run;
+    return !!run && run.phase === "room" && !!run.zoneCleared && run.map.nodes[run.currentNode]?.type === "boss" && isLoopEnd(content, run, runZones(content, run));
   }
 
   /**

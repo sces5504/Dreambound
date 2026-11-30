@@ -6,6 +6,7 @@ import { createContent } from "../src/content/index.js";
 import { createWorld, stepWorld, ticks } from "../src/sim/world.js";
 import { killEntity } from "../src/sim/combat.js";
 import { growth } from "../src/sim/skills/skill_common.js";
+import { ultimateCharging } from "../src/sim/ultimate_charge.js";
 import { newRun } from "../src/run/run.js";
 import { polyArea, circleHitsPolygon } from "../src/sim/batches/memories_rare_b_kit.js";
 import { staticPush } from "../src/sim/batches/memories_rare_b_rare.js";
@@ -398,7 +399,7 @@ export default {
     const w = arena("skill.beam_of_balance");
     keepOne(w);
     run(w, 1, { 0: { q: true } });
-    t.ok(q(w).cooldownUntil > w.tick + ticks(100), "冷卻鎖住");
+    t.ok(ultimateCharging(w, q(w)), "放完進入終極充能（不隨時間回復）");
     run(w, 420);
     const hits = hitsOf(w, "beamOfBalance");
     t.ok(hits.length >= 20 && hits.length <= 25, `每 0.25 秒一擊（6 秒 ${hits.length} 擊）`);
@@ -410,7 +411,7 @@ export default {
     t.ok(attractStrength(c, 0.5) > 6.5 && attractStrength(c, 0.5) < 12, "中間單調");
     const w = arena("skill.her_world", { d: 4.2 });
     run(w, 1, { 0: { q: true } });
-    t.ok(q(w).cooldownUntil > w.tick + ticks(100), "冷卻鎖住");
+    t.ok(ultimateCharging(w, q(w)) && q(w).state.ultLockUntil > w.tick + ticks(5), "效果期間鎖住（終極充能不累積）");
     w.pinAt = () => null;
     const e = foe(w);
     const d0 = Math.hypot(e.x - w.hero.x, e.y - w.hero.y);
@@ -420,7 +421,7 @@ export default {
     run(w, 430);
     const blast = hitsOf(w, "herWorld").filter((h) => h.amount >= 1200); // 12 AP（光層數會再放大）
     t.eq(blast.length, 1, "4.3 格的敵人吃終爆（半徑 4.5）");
-    t.ok(near(q(w).cooldownUntil - w.tick, q(w).cooldownTotal, 400), "結束後才開始冷卻");
+    t.ok(ultimateCharging(w, q(w)) && w.tick >= q(w).state.ultLockUntil, "結束後才開始充能");
   },
   "skill.0130 狂亂失序：出爪間隔 0.55/max(攻速,1)（攻速 2＝0.275）；第一爪也要等；六點多邊形 1 AD 魔法暗；狂暴中仍能用移動槽、Q 與普攻鎖住"(t) {
     t.ok(near(clawCadence(0.55, 2), 0.275) && near(clawCadence(0.55, 0.5), 0.55), "規格案例");

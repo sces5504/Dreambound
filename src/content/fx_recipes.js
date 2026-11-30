@@ -42,11 +42,11 @@ export const HERO_FX = {
   "*": {
     swing: [e("melee/sword-slash", { turn: true, fit: true, k: 0.9, light: 0.4 })],
     "swing.heavy": [e("melee/sword-slash", { turn: true, fit: true, k: 1.0, light: 0.5 }), e("impacts/blunt-hit", { at: "tip", speed: 1.5, light: 0.3 })],
-    "shot.bullet": [e("impacts/hit-spark", { aim: true, speed: 2, light: 0.45, color: "#ffd890", opts: { height: 4 } }), e("spawn/poof", { speed: 2.6, life: 0.4, light: 0.15, pal: PAL.ash })], // 槍口火花＋硝煙
-    "shot.iceShard": [e("ice/snowflake-burst", { speed: 3, light: 0.25, color: "#aae6ff", opts: { count: 5 } })],
-    "shot.skill": [e("pickups/collect-burst", { speed: 2, light: 0.3, dy: -4 })],
-    shot: [e("impacts/hit-spark", { aim: true, speed: 1.5, opts: { height: 4 } })],
-    "shot.crit": [e("impacts/crit-hit", { aim: true, speed: 1.8, light: 0.3, opts: { height: 6 } })],
+    "shot.bullet": [e("impacts/hit-spark", { aim: true, dy: -6, speed: 2, light: 0.45, color: "#ffd890", opts: { height: 4 } }), e("spawn/poof", { dy: -6, speed: 2.6, life: 0.4, light: 0.15, pal: PAL.ash })], // 槍口火花＋硝煙（dy -6＝子彈本體的高度，稽核 C1）
+    "shot.iceShard": [e("ice/snowflake-burst", { dy: -6, speed: 3, light: 0.25, color: "#aae6ff", opts: { count: 5 } })],
+    "shot.skill": [e("pickups/collect-burst", { dy: -6, speed: 2, light: 0.3 })],
+    shot: [e("impacts/hit-spark", { aim: true, dy: -6, speed: 1.5, opts: { height: 4 } })],
+    "shot.crit": [e("impacts/crit-hit", { aim: true, dy: -6, speed: 1.8, light: 0.3, opts: { height: 6 } })],
     hit: [e("impacts/hit-spark", { aim: true, light: 0.4, opts: { height: 12 } })],
     "hit.color": "#7ff0e0",
     dodge: [e("status/haste", { at: "hero", follow: true, speed: 2, life: 0.3, light: 0.2, native: true })],
@@ -81,14 +81,13 @@ export const EVENT_FX = {
   "thrust.hit": [e("impacts/hit-spark", { at: "tip", aim: true, speed: 1.4, opts: { height: 10 } })],
   "cast.lunge": [e("impacts/heavy-landing", { speed: 2.2, light: 0.15, pal: PAL.dust })], // 躍起的塵土
   "cast.resolve": [e("arcane/rune-circle", { at: "hero", follow: true, layer: "back", hold: "event", pal: PAL.teal })], // 凜決：持續期間腳下符文
-  "cast.riposte": [e("impacts/shield-block", { at: "hero", turn: true, speed: 1.6, color: "#e0b060", light: 0.3 })],
   "area.resolve": [e("explosions/implosion", { light: 0.5, pal: PAL.teal }), e("lightning/thunderclap", { fit: "reach", k: 0.9, speed: 1.4, light: 0.3, pal: PAL.teal })],
   "area.resolveEcho": [e("lightning/zap-hit", { speed: 1.6, light: 0.3, pal: PAL.teal })],
   "area.meteor": [e("impacts/ground-slam", { fit: "reach", speed: 1.8, light: 0.35, pal: PAL.lava }), e("fire/fire-ring", { skip: 0.25, fit: "reach", k: 0.8, speed: 2.2, light: 0.3 })],
   "area.windTrail": [e("nature/leaf-storm", { life: 0.5, speed: 1.6, light: 0.2, color: "#aae6c8" })],
   perfectDodge: [e("arcane/time-stop", { speed: 3, life: 0.5, light: 0.25, color: "#aaf0ff" })],
-  parry: [e("impacts/parry", { ahead: 0.6, light: 0.45, native: true })],
-  block: [e("impacts/shield-block", { turn: true, ahead: 0.6, speed: 1.6, light: 0.3, color: "#e8e0c8" })],
+  parry: [e("impacts/parry", { at: "hero", follow: true, ahead: 0.6, light: 0.45, native: true })], // 跟著英雄（迎刃不鎖移動，反擊閃光不留在原地）
+  block: [e("impacts/shield-block", { at: "entity", follow: "entity", face: true, ahead: 0.6, speed: 1.6, light: 0.3, color: "#e8e0c8" })], // 跟著格擋者（事件帶 entityId：迎刃期間可以自由移動，閃光不留在原地；敵人也會發 block，沒帶 entityId 的照事件位置）
   stagger: [e("impacts/blunt-hit", { native: true, light: 0.35 }), e("status/stunned", { dy: -18, life: 0.8, native: true })],
   "vanguard.finish": [e("impacts/crit-hit", { light: 0.4, pal: ["#3a2408", "#8a5a16", "#d49a3a", "#ffd27a", "#fff4d0", "#ffffff", "#ffffff"] })],
   phantom: [e("melee/thrust", { turn: true, fit: "reach", light: 0.35, color: "#aae6ff" })], // 幻影突刺
@@ -130,7 +129,10 @@ export const EVENT_FX = {
   "enemy.jump.land": [e("impacts/ground-slam", { at: "to", speed: 2.2, light: 0.2, pal: PAL.dust, opts: { reach: 28 } })],
   "enemy.land": [e("impacts/heavy-landing", { speed: 1.8, light: 0.2, pal: PAL.dust })],
   "enemy.rage": [e("status/rage", { at: "entity", follow: "entity", actor: "required", life: 1.1, speed: 1.2, light: 0.3, native: true })],
-  "enemy.charge": [e("arcane/spell-charge", { at: "entity", follow: "entity", hold: "seconds", light: 0.22, color: "#ffb060", dy: -6 })],
+  "enemy.roarPulse": [e("lightning/thunderclap", { at: "entity", speed: 1.7, light: 0.25, color: "#ffb070", opts: { reach: 200 } })], // 裂冠地龍・咆哮：12 下全房震波，每一下一圈（稽核 B3）
+  "enemy.beamGrow": [e("custom/energy-beam", { turn: true, fit: "length", follow: "event", hold: "seconds", light: 0.45, pal: PAL.holy, opts: { width: 6 } })], // 聚光浮標的光束：0.8 秒內長到 9.5 格（event_fx 每幀改長度；稽核 B8）
+  "enemy.rush": [e("custom/ground-zone", { at: "entity", follow: "entity", ahead: 1.5, fit: true, hold: "seconds", layer: "back", light: 0.25, pal: PAL.ember, opts: { motes: 1.4 } })], // 燧紋守者・奔燧：6 秒衝撞期間，身前判定區的灼燒地面跟著首領（稽核 B1）
+  "enemy.charge": [e("arcane/spell-charge", { at: "entity", follow: "entity", hold: "seconds", light: 0.22, color: "#ffb060", dy: -12 })],
   "enemy.summon": [e("spawn/spawn-portal", { at: "entity", layer: "back", speed: 2.5, life: 0.9, light: 0.25, color: "#ffc878" })],
   "enemy.stalk": [e("shadow/shadow-flames", { at: "entity", follow: "entity", layer: "back", hold: "seconds", light: 0.1, pal: PAL.mist })], // 霜狼慢行潛近：腳下霧影
   "enemy.camo.on": [e("spawn/poof", { at: "entity", speed: 1.4, light: 0.2, pal: PAL.mist })],
@@ -139,7 +141,7 @@ export const EVENT_FX = {
   // ---- 首領通用 ----
   "boss.intro": [e("arcane/rune-circle", { layer: "back", hold: 2.4, light: 0.35, pal: PAL.ember })],
   "boss.phase": [e("lightning/thunderclap", { speed: 1.3, light: 0.35, color: "#ff8a50", opts: { reach: 110 } }), e("fire/fire-ring", { skip: 0.25, speed: 2, light: 0.3, color: "#ff7040", opts: { reach: 60 } })],
-  "boss.charge": [e("arcane/spell-charge", { at: "entity", follow: "entity", hold: "seconds", light: 0.3, color: "#ff9050", dy: -20 })],
+  "boss.charge": [e("arcane/spell-charge", { at: "entity", follow: "entity", hold: "seconds", light: 0.3, color: "#ff9050", dy: -30 })],
   "boss.mark": [e("shadow/hex-sigil", { at: "target", follow: "target", layer: "back", hold: "seconds", speed: 1.5, light: 0.2, color: "#ff7050" })],
   "boss.jump": [e("impacts/heavy-landing", { at: "entity", speed: 1.8, light: 0.2, pal: PAL.dust })],
   "boss.land": [e("impacts/ground-slam", { fit: "reach", speed: 1.8, light: 0.35, color: "#ffaa5a" }), e("nature/quake", { speed: 1.8, life: 1, light: 0.25, pal: PAL.dust, opts: { reach: 90 } })],
@@ -153,11 +155,20 @@ export const EVENT_FX = {
   "boss.sealStrike": [e("lightning/thunderclap", { speed: 1.4, light: 0.35, pal: PAL.holy, opts: { reach: 220 } }), e("holy/smite", { skip: 0.45, speed: 2, light: 0.3, pal: PAL.holy })],
   "inkStrike.hit": [e("shadow/dark-explosion", { speed: 2, light: 0.3, pal: PAL.ink }), e("impacts/ground-slam", { fit: "reach", speed: 2.2, light: 0.2, pal: PAL.ink })],
   "ink.phantom": [e("spawn/poof", { speed: 1.6, light: 0.25, pal: PAL.ink }), e("shadow/shadow-flames", { layer: "back", hold: "seconds", light: 0.2, pal: PAL.ink })],
-  "ink.zone": [e("nature/poison-cloud", { layer: "back", hold: "seconds", light: 0.15, pal: PAL.ink })],
+  // 持續區域（ink.zone，依事件 style 選 "ink.zone.<style>"）：依半徑縮放的地面（custom/ground-zone）＋ event_fx 另畫一圈不填滿、不閃白的外框，整段時間都在。
+  //   原本是固定大小（約 13 格寬）的側視毒霧、沒有外框，誇大或縮小範圍（稽核 B5／B6／B10）。
+  "ink.zone": [e("custom/ground-zone", { fit: true, hold: "seconds", layer: "back", light: 0.15, pal: PAL.ink })],
+  "ink.zone.rain": [e("custom/ground-zone", { fit: true, hold: "seconds", layer: "back", light: 0.15, pal: PAL.ink, opts: { motes: 0.5 } })], // 墨簷哨箭雨（另有落點）
+  "ink.zone.light": [e("custom/ground-zone", { fit: true, hold: "seconds", layer: "back", light: 0.2, pal: PAL.holy })], // 晝蝕雙相者・蝕相天擊的殘留（光）
+  "ink.zone.fire": [e("custom/ground-zone", { fit: true, hold: "seconds", layer: "back", light: 0.25, pal: PAL.lava, opts: { motes: 1.6 } })], // 晝蝕雙相者・煉淨聖域的燃燒地面
+  "ink.zone.frost": [e("custom/ground-zone", { fit: true, hold: "seconds", layer: "back", light: 0.15, pal: PAL.ice, opts: { motes: 0.7 } })], // 凜冬獵王・冰箭柱的冰地
+  "ink.zone.hole": [e("shadow/black-hole", { hold: "seconds", layer: "back", dy: 66 /* 黑洞中心在原點上方 70 像素：拉回到區域中心 */, light: 0.3, pal: PAL.star })], // 暮星織者・吞星渦：黑洞整整 7 秒（稽核 B7）
   "ink.zone.drop": [e("arcane/star-fall", { speed: 2.4, life: 0.9, light: 0.25, pal: PAL.ink })], // 箭雨落點（持續期間每 0.5 秒一陣）
   "ink.volley": [e("arcane/mana-burst", { speed: 2.4, life: 0.5, light: 0.25, pal: PAL.ink, dy: -14 })],
   "ink.spear": [e("shadow/shadow-tendrils", { speed: 2, life: 1, light: 0.25, pal: PAL.ink }), e("impacts/ground-slam", { speed: 2.2, light: 0.2, pal: PAL.ink, opts: { reach: 30 } })], // 返矛印落地
-  "beast.grab": [e("melee/claw-swipe", { dy: -8, light: 0.4, pal: PAL.ember })],
+  "beast.bite": [e("impacts/hit-spark", { aim: true, dy: -8, speed: 1.3, light: 0.4, pal: PAL.ember, opts: { height: 14 } }), e("impacts/blunt-hit", { dy: -8, speed: 1.6, light: 0.25, pal: PAL.ember })], // 燼角伏獸：抓住後的每一口（稽核 B9）
+  "beast.bite.big": [e("impacts/crit-hit", { aim: true, dy: -8, speed: 1.4, light: 0.45, pal: PAL.ember, opts: { height: 14 } }), e("impacts/blunt-hit", { dy: -8, speed: 1.4, light: 0.3, pal: PAL.ember })],
+  "beast.grab": [e("melee/claw-swipe", { at: "entity", face: true, dy: -8, light: 0.4, pal: PAL.ember })],
   "cat.pet": [e("status/charmed", { speed: 1.4, light: 0.25, native: true })],
   "bossSoul.burst": [e("holy/feather-burst", { speed: 1.4, light: 0.35, pal: ["#7a3010", "#e07a2a", "#ffc070", "#fff0d0"], dy: -10 }), e("pickups/collect-burst", { speed: 1.3, light: 0.35, pal: ["#2a0e06", "#7a3010", "#e07a2a", "#ffc070", "#fff0d0"], dy: -6 })],
   "anitya.pray": [e("arcane/rune-circle", { layer: "back", hold: 1, speed: 1.6, light: 0.3, pal: PAL.ink }), e("holy/feather-burst", { speed: 1.6, light: 0.3, pal: PAL.ink })],
@@ -178,7 +189,12 @@ export const EVENT_FX = {
   "gold.gain": [e("spawn/coin-drop", { speed: 2.2, life: 0.9, light: 0.25, native: true })],
   "dust.gain": [e("ice/snowflake-burst", { speed: 2.6, light: 0.25, color: "#c8b8ff", opts: { count: 5 }, dy: -6 })],
   "prop.break": [e("spawn/coin-drop", { speed: 1.6, light: 0.3, native: true }), e("impacts/blunt-hit", { speed: 1.6, light: 0.25 })],
+  "prop.break.dust": [e("ice/snowflake-burst", { speed: 1.8, light: 0.4, color: "#b8a8ff", opts: { count: 8 } }), e("arcane/mana-burst", { speed: 1.8, light: 0.35, color: "#c8b8ff", dy: -4 })], // 夢塵石碎裂：紫色晶屑
   "orb.pickup": [e("pickups/collect-burst", { speed: 1.4, light: 0.3, color: "#ff8c8c", dy: -6 })],
+  // 回復球：掉落時一圈治療光；球上方一直跳動的愛心（跟著球飛向英雄，球被撿或消失就停）——以前只有小紅點，玩家看不出來（2026-11-30）
+  "orb.drop": [e("holy/heal", { speed: 1.6, life: 0.8, light: 0.3, color: "#ff8c8c" }), e("pickups/heart-pickup", { at: "entity", follow: "entity", hold: "alive", light: 0.35, dy: 4 })],
+  "orb.expire": [e("spawn/poof", { speed: 1.6, light: 0.2, color: "#ffb0b0" })],
+  "hero.bossHeal": [e("nature/healing-bloom", { at: "hero", follow: true, hold: "seconds", dy: 6, light: 0.45 })], // 打倒首領：英雄腳下一朵療癒之花綻放（src/sim/boss_heal.js，3 秒補滿）
   "item.drop": [e("spawn/poof", { speed: 1.4, light: 0.35, color: "#fff0c8" })],
   "item.pickup": [e("pickups/collect-burst", { speed: 1.3, light: 0.35, dy: -8 })],
   "item.dismantle": [e("spawn/poof", { speed: 1.5, light: 0.3, color: "#c8b8ff" }), e("pickups/collect-burst", { speed: 1.6, light: 0.3, color: "#d8c8ff", dy: -6 })],
@@ -202,6 +218,16 @@ export const EVENT_FX = {
   "rmm.stash": [e("holy/sunburst", { dy: -6, speed: 1.6, life: 1.2, light: 0.4 })],
   "rmm.rune": [e("arcane/rune-circle", { speed: 1.8, life: 1.4, light: 0.35 })],
   "rmm.curse": [e("shadow/curse", { speed: 1.8, light: 0.35, actor: "required" }), e("shadow/hex-sigil", { speed: 1.8, life: 1.4, light: 0.3 })],
+  // ---- 詛咒（src/sim/curses.js）與清醒夢（src/sim/lucid_dreams.js）；播放：src/render/curse_fx.js ----
+  "curse.anchorSnap": [e("shadow/dark-explosion", { speed: 2, light: 0.3, pal: PAL.ink, actor: "required" })],
+  "curse.smite": [e("holy/sunburst", { speed: 2.2, life: 0.7, light: 0.3 }), e("impacts/ground-slam", { fit: "reach", speed: 2.2, light: 0.2 })],
+  "curse.zap": [e("lightning/zap-hit", { dy: -10, speed: 1.8, light: 0.3, actor: "required" })],
+  "curse.seal": [e("shadow/hex-sigil", { dy: -14, speed: 2, life: 0.9, light: 0.25, actor: "required" })],
+  "curse.sleepwalk": [e("status/sleep", { dy: -18, speed: 2, life: 1, light: 0.2, actor: "required" })],
+  "lucid.lifeline": [e("holy/heal", { dy: -10, speed: 1.6, light: 0.3, actor: "required" })],
+  "lucid.levelUp": [e("status/rage", { dy: -14, speed: 2, life: 0.9, light: 0.3 })],
+  "lucid.marsh": [e("arcane/rune-circle", { speed: 1.8, life: 1.4, light: 0.35, color: "#ffa59e" })],
+  "lucid.whispersAnger": [e("arcane/spell-charge", { dy: -12, speed: 1.6, life: 1.3, light: 0.25, color: "#c8d4e0" })],
   "rmm.ascend": [e("holy/sunburst", { dy: -8, speed: 1.8, life: 1.2, light: 0.35 })],
   "rmm.mana": [e("arcane/mana-burst", { dy: -8, speed: 1.8, light: 0.35 })],
   "rmm.devoured": [e("explosions/implosion", { dy: -8, speed: 1.6, light: 0.3, pal: PAL.violet }), e("shadow/shadow-tendrils", { speed: 2, life: 1, light: 0.2, pal: PAL.violet })],
@@ -298,7 +324,7 @@ export const ENEMY_FX = {
   // ---- 暮穗林 ----
   "enemy.slatepincer": { area: { arc: [claw(PAL.dust)], circle: [e("impacts/heavy-landing", { speed: 1.6, light: 0.2, pal: PAL.dust }), e("impacts/blunt-hit", { speed: 1.4, light: 0.3 })] } }, // 磐鉗：鉗擊、跳躍落地
   "enemy.mossbladder": { area: { circle: [e("nature/acid-splash", { speed: 2, life: 0.9, light: 0.25, pal: PAL.sap }), e("nature/poison-cloud", { layer: "back", life: 0.8, light: 0.15, pal: PAL.sap })] }, death: [e("nature/acid-splash", { speed: 2, life: 0.9, light: 0.25, pal: PAL.sap }), ...deathBurn(PAL.sap)] }, // 苔囊：孢子
-  "enemy.burlmaul": { area: { arc: [e("melee/hammer-smash", { turn: true, at: "mid", speed: 1.6, light: 0.35 })], circle: [e("impacts/ground-slam", { fit: "reach", speed: 1.8, light: 0.3 }), e("nature/quake", { speed: 2, life: 0.8, light: 0.2, pal: PAL.dust, opts: { reach: 70 } })] } }, // 榆槌：槌擊
+  "enemy.burlmaul": { area: { arc: [e("melee/hammer-smash", { face: true, at: "mid", speed: 1.6, light: 0.35 })], circle: [e("impacts/ground-slam", { fit: "reach", speed: 1.8, light: 0.3 }), e("nature/quake", { speed: 2, life: 0.8, light: 0.2, pal: PAL.dust, opts: { reach: 70 } })] } }, // 榆槌：槌擊
   "enemy.riftcrown": { area: { arc: [e("melee/sword-slash", { turn: true, fit: true, k: 1.0, speed: 0.85, light: 0.45 }), e("impacts/ground-slam", { at: "mid", speed: 2.2, light: 0.25, opts: { reach: 34 } })], circle: [e("impacts/ground-slam", { fit: "reach", speed: 1.8, light: 0.35 }), e("nature/quake", { speed: 1.8, life: 0.9, light: 0.25, pal: PAL.ember, opts: { reach: 80 } })] } }, // 裂冠
   // ---- 靛痕庭 ----
   "enemy.rentsleeve": { area: { arc: [e("melee/double-slash", { turn: true, at: "mid", light: 0.35, pal: PAL.ink })] } }, // 裂袖刀影：近身雙斬
@@ -327,7 +353,7 @@ export const ENEMY_FX = {
   "enemy.driftshard": { area: { circle: [e("ice/snowflake-burst", { speed: 2, light: 0.35 }), e("ice/icicle-fall", { skip: 0.85, speed: 2.4, life: 0.8, light: 0.25, native: true })] }, death: [e("spawn/shatter-death", { actor: "required", speed: 1.6, light: 0.4, pal: PAL.ice })] }, // 遊離晶簇：寒晶落點
   "enemy.notchaxe": { area: { arc: [e("melee/sword-slash", { turn: true, fit: true, k: 1.0, speed: 0.85, light: 0.45, pal: PAL.ice }), e("impacts/ground-slam", { at: "mid", speed: 2.2, light: 0.25, pal: PAL.ice, opts: { reach: 34 } })], circle: [e("melee/hammer-smash", { speed: 1.6, light: 0.35, pal: PAL.ice }), e("impacts/ground-slam", { fit: "reach", speed: 2.2, light: 0.25, pal: PAL.ice })] } }, // 裂牙斧客：缺口斧劈、跳劈
   "enemy.rimestalker": { area: { arc: [claw(PAL.ice)], rect: [claw(PAL.ice, { at: "tip" })] } }, // 霜徑獵手：霜爪撕咬、撲擊
-  "enemy.northoath": { area: { arc: [e("impacts/shield-block", { at: "mid", turn: true, speed: 1.4, light: 0.35, pal: PAL.ice }), e("impacts/blunt-hit", { at: "mid", speed: 1.3, light: 0.3 })], circle: [e("ice/icicle-fall", { skip: 0.85, speed: 2.2, life: 0.9, light: 0.25, native: true }), e("impacts/ground-slam", { fit: "reach", speed: 2.2, light: 0.2, pal: PAL.ice })] } }, // 北境鐵誓：盾擊、召劍
+  "enemy.northoath": { area: { arc: [e("impacts/shield-block", { at: "mid", face: true, speed: 1.4, light: 0.35, pal: PAL.ice }), e("impacts/blunt-hit", { at: "mid", speed: 1.3, light: 0.3 })], circle: [e("ice/icicle-fall", { skip: 0.85, speed: 2.2, life: 0.9, light: 0.25, native: true }), e("impacts/ground-slam", { fit: "reach", speed: 2.2, light: 0.2, pal: PAL.ice })] } }, // 北境鐵誓：盾擊、召劍
   "enemy.winterking": { area: { arc: [claw(PAL.ice, { speed: 0.9 }), e("melee/sword-slash", { turn: true, fit: true, light: 0.3, pal: PAL.ice })], rect: [e("melee/thrust", { at: "start", turn: true, fit: "reach", light: 0.35, pal: PAL.ice }), e("ice/snowflake-burst", { at: "tip", speed: 2.4, light: 0.2 })], circle: [e("ice/snowflake-burst", { speed: 1.8, light: 0.35 }), e("ice/icicle-fall", { skip: 0.85, speed: 2.2, life: 0.9, light: 0.25, native: true })] }, whirlwind: [e("melee/spin-slash", { fit: true, speed: 1.2, light: 0.35, pal: PAL.ice }), e("ice/snowflake-burst", { speed: 1.6, light: 0.3 })] }, // 凜冬獵王
   // ---- 風桅群島 ----
   "enemy.prismrunner": { area: { rect: [e("melee/thrust", { at: "start", turn: true, fit: "reach", light: 0.45, pal: PAL.prism })], circle: [e("lightning/thunderclap", { fit: "reach", speed: 1.5, light: 0.35, pal: PAL.prism })] } }, // 折光奔影
@@ -335,7 +361,7 @@ export const ENEMY_FX = {
   "enemy.vinehulk": { area: { rect: [e("custom/energy-beam", { at: "start", turn: true, fit: "length", life: 0.4, light: 0.4, pal: PAL.sap, opts: { width: 7 } })], circle: [e("nature/root-snare", { speed: 1.6, life: 1, light: 0.25, native: true })] } }, // 藤縛雲軀：根縛
   "enemy.gustling": { shake: 0.3, area: { circle: [e("lightning/zap-hit", { speed: 1.4, light: 0.35, pal: PAL.prism }), e("nature/leaf-storm", { life: 0.4, speed: 1.6, light: 0.2, color: "#c8f0e6" })] } }, // 逐風幼影：連環爆點
   "enemy.starseed": { area: { circle: [e("arcane/mana-burst", { speed: 2, light: 0.4, pal: PAL.star })] }, death: [e("arcane/mana-burst", { speed: 1.8, light: 0.35, pal: PAL.star }), e("spawn/shatter-death", { actor: "required", speed: 1.6, light: 0.35, pal: PAL.star })] }, // 墜星核心：星爆
-  "enemy.duskweaver": { area: { circle: [e("arcane/star-fall", { speed: 2.2, life: 1, light: 0.35, pal: PAL.star })], rect: [e("custom/energy-beam", { at: "start", turn: true, fit: "length", life: 0.4, light: 0.45, pal: PAL.star, opts: { width: 8 } })] }, blackhole: [e("shadow/black-hole", { life: 1, speed: 1.4, light: 0.3, pal: PAL.star })] }, // 暮星織者
+  "enemy.duskweaver": { area: { circle: [e("arcane/star-fall", { speed: 2.2, life: 1, light: 0.35, pal: PAL.star })], rect: [e("custom/energy-beam", { at: "start", turn: true, fit: "length", life: 0.4, light: 0.45, pal: PAL.star, opts: { width: 8 } })] }, nyxHoleBurst: [e("explosions/implosion", { speed: 1.8, light: 0.4, pal: PAL.star }), e("shadow/dark-explosion", { speed: 1.6, light: 0.35, pal: PAL.star })] }, // 暮星織者（吞星渦：黑洞本體在 ink.zone.hole 持續 7 秒；最後的爆發用傷害標籤 nyxHoleBurst 查。原本鍵名 blackhole＝招式名，整招期間 90 顆落星也播黑洞，稽核 B7）
   // ---- 寂鐘原 ----
   "enemy.despair_displacer": { area: { rect: [claw(PAL.violet, { at: "tip" })], arc: [claw(PAL.violet)] } }, // 裂隙穿行獸：利爪
   "enemy.despair_dreadbug": { area: { rect: [e("melee/thrust", { at: "start", turn: true, fit: "reach", light: 0.35, pal: PAL.sap })] } }, // 躍棘甲蟲：棘甲突刺
@@ -356,7 +382,7 @@ export const MIRAGE_FX = {
   apply: [{ fx: "arcane/rune-circle", layer: "back", life: 0.6, speed: 1.8, light: 0.3 }, { fx: "spawn/poof", speed: 1.6, light: 0.25 }], // 披上幻膚
   break: [{ fx: "impacts/shield-block", dy: -8, speed: 1.6, light: 0.2 }, { fx: "impacts/crit-hit", speed: 1.4, light: 0.25, opts: { height: 10 } }], // 護盾碎掉（小、不刺眼）
   missile: [{ fx: "projectiles/plasma-shot", follow: "event", hold: "seconds", light: 0.45, opts: { size: 4 } }], // 迷惘飛彈（拋物線）
-  charge: [{ fx: "arcane/spell-charge", at: "entity", follow: "entity", hold: "seconds", light: 0.25, color: "#ffb050", dy: -6 }], // 重壓蓄力
+  charge: [{ fx: "arcane/spell-charge", at: "entity", follow: "entity", hold: "seconds", light: 0.25, color: "#ffb050", dy: -12 }], // 重壓蓄力（手上偏移由 fx_player.handShift 補正：光球在身體中央）
   stomp: [{ fx: "impacts/heavy-landing", at: "entity", speed: 2, light: 0.15, pal: ["#1c1610", "#33281c", "#4f3f2c", "#6e5a40", "#927a58", "#b89f78", "#dcc8a2"] }],
   protect: [{ fx: "holy/halo", at: "entity", follow: "entity", actor: "required", life: 0.6, speed: 1.4, light: 0.25, color: "#ffe696" }], // 聖庇
   protectedHit: [{ fx: "impacts/shield-block", dy: -8, speed: 2, light: 0.25 }],

@@ -105,6 +105,7 @@ export const emberMuzzle = {
     hero.dir = aimAngle(hero);
     startCooldown(world, skill, p.cooldown);
     cast(world, hero, skill, slot, p.channel, "emberMuzzle", (w) => {
+      castComplete(w, hero, skill); // 施放完成＝建立實例的當下、傷害之前（規格 AbilityTrigger.OnCastComplete → OnCastCompleteBeforePrepare；B3：迴響鉚等「施放後」精華才收得到這次的命中）
       const dir = hero.dir;
       const ox = hero.x, oy = hero.y;
       // 規格：先啟動後座，再擷取近區與遠區清單（以施放位置為準）
@@ -116,7 +117,6 @@ export const emberMuzzle = {
       strike(w, hero, skill, { kind: "arc", x: ox, y: oy, r: p.farLength, dir, halfArc: Math.atan2(p.farHalfWidth, p.farLength) }, p.dmg.far, {
         filter: (t) => !near.includes(t), fx: { secondary: true },
       });
-      castComplete(w, hero, skill);
     });
   },
   step: stepCast,

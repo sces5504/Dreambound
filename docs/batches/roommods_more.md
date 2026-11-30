@@ -61,7 +61,7 @@
 - 純夢的雕像是不會動的敵人，也要打碎才清房（規格人口 0，但本作清房條件是場上沒有敵人）。
 - 伏擊：獵手由召喚陣附近 0.6 秒後出現（規格是飛行投射物落地生成）。
 - 腐化混沌沒收錄的 6 種：多一個精華插槽（存檔驗證要求每槽 3 格）、普攻第幾下加成（EveryFourAttack）、普攻射程、寒冷效果增幅、暗／光層數上限 +3（本作沒有對應數值）。
-- 詛咒沒收錄的：AmplifiedPain、AnchorOfMind、BlissOfIgnorance、DarkUrge（只在多人有效）、DreamAfflictionInductive／Paralytic、Electrified、EternalLoop、FaintMemory、IntermittentExplosion、LossOfIdentity、SilentNight、SoftSkin、Somnambulism。
+- 詛咒：2026-11-30 補齊規格主池 22 種（資料搬到 `src/content/batches/curses.js`、房內 `src/sim/curses.js`、詛咒池 `src/run/curse_pool.js`；見 docs/PROGRESS.md「詛咒補齊＋清醒夢」）。
 
 ## 機制備註（給接手的人）
 

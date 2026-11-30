@@ -14,6 +14,7 @@ import { nextFloat } from "../rng.js";
 import { aimAngle } from "../hero.js";
 import { dodgeDash } from "../skills/dodge_dash.js";
 import { startCooldown, castComplete, cutCooldown, cooldownMultiplier, skillReady } from "../skills/skill_common.js";
+import { lockUltimateCharge } from "../ultimate_charge.js";
 import { ready, cast, stepCast, strike, skillProjectile, emitFx, easeOutQuad } from "../skills/skill_kit.js";
 import { aimPoint, walkablePoint, enemiesNear, pointShot, buffAny, heroHeal, heroShield, notifyBenefit } from "./heroes_more_common.js";
 import { spawnSummon, summonsOf, ownerSkill } from "./heroes_more_summons.js";
@@ -349,7 +350,8 @@ export const nachiaSerpentBlessing = {
     blessTarget(world, hero, skill, primary);
     if (second) blessTarget(world, hero, skill, second);
     startCooldown(world, skill, p.cooldown);
-    skill.cooldownUntil += ticks(p.duration); // 規格：冷卻在祝禱存續時鎖定
+    if (skill.ultimate) lockUltimateCharge(world, skill, p.duration); // 規格：冷卻在祝禱存續時鎖定（終極技＝不充能）
+    else skill.cooldownUntil += ticks(p.duration);
     skill.state.activeUntil = world.tick + ticks(p.duration);
     hero.dir = aimAngle(hero);
     castComplete(world, hero, skill);

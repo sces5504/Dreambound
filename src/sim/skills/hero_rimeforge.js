@@ -387,7 +387,7 @@ function iceFistBasic(skill) {
         a.hit = true; a.hitTick = world.tick;
         const cx = hero.x + Math.cos(a.dir) * (p.fistRange - p.fistRadius * 0.5), cy = hero.y + Math.sin(a.dir) * (p.fistRange - p.fistRadius * 0.5);
         const shape = { kind: "circle", x: cx, y: cy, r: p.fistRadius };
-        emitFx(world, skill, "strike", { shape });
+        emitFx(world, skill, "strike", { shape, dir: a.dir, heavy: true, crit: !!a.crit }); // heavy：畫面回饋加重（重拳）
         const victims = enemiesOf(world, hero.team).filter((e) => dist(e.x, e.y, cx, cy) <= p.fistRadius + e.r)
           .sort((x, y) => dist(hero.x, hero.y, x.x, x.y) - dist(hero.x, hero.y, y.x, y.y));
         victims.forEach((t, i) => {

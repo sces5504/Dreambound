@@ -93,7 +93,7 @@ const definitions = [
     }),
   // 迴響圈 skill.0095（終極）：冷卻 100、通道 0.25、點選 12、半徑 5.5；15 次 × 0.4 秒、0.6 AP；bossAmp 2（首領權重 3）；每敵治療 0.175 AP
   skill("echo_ring", "r", "aurenaEchoRing", "skill.0095", { shape: "crown", hue: "#e0b878" }, COPPER,
-    { cooldown: 100, channel: 0.25, range: 12, radius: 5.5, ticks: 15, interval: 0.4, bossAmp: 2, healAp: 0.175, dmg: { tick: { ap: 0.6, attackEffect: 0, proc: 1 } } },
+    { cooldown: 50 /* 使用者調整：終極充能需求減半（規格 100） */, channel: 0.25, range: 12, radius: 5.5, ticks: 15, interval: 0.4, bossAmp: 2, healAp: 0.175, dmg: { tick: { ap: 0.6, attackEffect: 0, proc: 1 } } },
     { skillType: "ultimate" }),
 
   // ═════════════ 綴頁 ═════════════
@@ -172,7 +172,7 @@ const definitions = [
   //   攻擊效果 → 追蹤彈 初速 30→90（加速 90）、半徑 0.25、暈眩 0.5×強度、1 AP×強度、治療受益者 (0.02+0.005L) 最大生命×強度。選目標的游標半徑本作設計（1.5）
   skill("serpent_blessing", "r", "nachiaSerpentBlessing", "skill.0118", { shape: "crown", hue: "#4a8a5a" }, { color: "#6ad08a", style: "light" },
     {
-      cooldown: 80, range: 13, pickRadius: 1.5, secondRadius: 10, duration: 12, armorBase: 50, armorPerLevel: 5, hasteBase: 20, hastePerLevel: 5, summonHeal: 0.25,
+      cooldown: 40 /* 使用者調整：終極充能需求減半（規格 80） */, range: 13, pickRadius: 1.5, secondRadius: 10, duration: 12, armorBase: 50, armorPerLevel: 5, hasteBase: 20, hastePerLevel: 5, summonHeal: 0.25,
       boltSpeed: 30, boltAccel: 90, boltMaxSpeed: 90, boltRadius: 0.25, boltStun: 0.5, boltHealBase: 0.02, boltHealPerLevel: 0.005,
       dmg: { bolt: { ap: 1, attackEffect: 0, proc: 1, chain: true } },
     },
@@ -202,7 +202,7 @@ const locale = {
   "skill.pressing_pulse.name": "迫脈",
   "skill.pressing_pulse.desc": "以羽步衝向點選位置（{p.range} 格內），重置普攻並給一次必定暴擊。{p.duration} 秒內下一次普攻命中時擊退目標並追加 {dmg.pulse}（首領 +{pct.bossAmp} 並暴擊）。生命低於 {pct.threshold}（施放時再放寬 2%）時強化：本招冷卻 −{pct.cutRatio}，追加傷害 +{pct.lowAmp} 並暴擊，且回復 {p.healAp} AP 生命。冷卻 {p.cooldown} 秒。",
   "skill.echo_ring.name": "迴響圈",
-  "skill.echo_ring.desc": "終極。點選 {p.range} 格內展開半徑 {p.radius} 的迴響圈，{p.ticks} 次 × 每 {p.interval} 秒造成 {dmg.tick}（首領 ×3 並暴擊）。每次依圈內敵人數（首領算 3）治療圈內的你與友方 {p.healAp} AP×人數。冷卻 {p.cooldown} 秒（持續期間不計）。",
+  "skill.echo_ring.desc": "終極。點選 {p.range} 格內展開半徑 {p.radius} 的迴響圈，{p.ticks} 次 × 每 {p.interval} 秒造成 {dmg.tick}（首領 ×3 並暴擊）。每次依圈內敵人數（首領算 3）治療圈內的你與友方 {p.healAp} AP×人數。迴響圈持續期間不充能。",
   // ---- 綴頁 ----
   "skill.page_stone.name": "稜石", // 本作命名
   "skill.page_stone.desc": "書頁送出一顆稜石：1 AD 物理（{dmg.basic}）。射程 {p.range} 格。裝備「稜瞳」時改為自動施放。",
@@ -234,7 +234,7 @@ const locale = {
   "skill.grove_command.name": "林息令",
   "skill.grove_command.desc": "點選 {p.range} 格內下令：{p.searchRadius} 格內有敵人時所有召喚物集中攻擊它，否則移動到該處。你與召喚物 {p.buffTime} 秒 Haste +{p.hasteBase}＋{p.hastePerLevel}/級。冷卻 {p.cooldown} 秒。",
   "skill.serpent_blessing.name": "蛇紋祝禱",
-  "skill.serpent_blessing.desc": "終極。祝福游標處的召喚物（沒有就祝福自己，並分給 {p.secondRadius} 格內最近的召喚物）{p.duration} 秒：護甲 +{p.armorBase}＋{p.armorPerLevel}/級、Haste +{p.hasteBase}＋{p.hastePerLevel}/級，召喚物立即回復 {pct.summonHeal} 生命。受祝福者每次普攻類攻擊效果命中都射出蛇紋彈：{dmg.bolt}（依強度）並暈眩 {p.boltStun} 秒，再為受祝福者回復 {pct.boltHealBase}＋{pct.boltHealPerLevel}/級 最大生命。冷卻 {p.cooldown} 秒（祝福期間不計）。",
+  "skill.serpent_blessing.desc": "終極。祝福游標處的召喚物（沒有就祝福自己，並分給 {p.secondRadius} 格內最近的召喚物）{p.duration} 秒：護甲 +{p.armorBase}＋{p.armorPerLevel}/級、Haste +{p.hasteBase}＋{p.hastePerLevel}/級，召喚物立即回復 {pct.summonHeal} 生命。受祝福者每次普攻類攻擊效果命中都射出蛇紋彈：{dmg.bolt}（依強度）並暈眩 {p.boltStun} 秒，再為受祝福者回復 {pct.boltHealBase}＋{pct.boltHealPerLevel}/級 最大生命。祝福期間不充能。",
 };
 
 const behaviors = {
@@ -267,24 +267,26 @@ const e = (fx, o = {}) => ({ fx, ...o });
 const fx = {
   // 伊芮
   "skill.rending_claw": { strike: [e("melee/claw-swipe", { turn: true, speed: 1.6 })] }, // 裂甲：爪擊追加
-  "skill.ring_feathers": { stack: [e("arcane/arcane-missiles", { at: "hero", follow: true, speed: 1.6, life: 0.4, light: 0.15 })], proc: [e("holy/heal", { speed: 1.6 })], proj: [e("projectiles/magic-missile", { turn: true, opts: { size: 3 } })], hit: [] }, // 環羽：追蹤羽
+  "skill.ring_feathers": { stack: [e("holy/halo", { at: "hero", follow: true, speed: 2.2, life: 0.6, light: 0.15 })] /* 原本 arcane-missiles 永遠往右飛 8.5 格（稽核 C0） */, proc: [e("holy/heal", { speed: 1.6 })], proj: [e("projectiles/magic-missile", { turn: true, opts: { size: 3 } })], hit: [] }, // 環羽：追蹤羽
   "skill.warm_rift": { cast: [], stack: [], strike: [e("holy/sunburst", { at: "mid", fit: "radius", k: 0.6, speed: 1.8, light: 0.3 })] }, // 暖裂：暖光扇
   "skill.copper_glint": { cast: [], proj: [e("projectiles/laser-bolt", { turn: true })], hit: [e("impacts/ricochet", { speed: 1.5 })] }, // 銅芒：三連飛芒
   "skill.pressing_pulse": { dash: [e("holy/feather-burst", { at: "hero", speed: 1.6 })], buff: [], strike: [e("holy/feather-burst", { speed: 1.8, life: 0.8 }), e("impacts/hit-spark")] }, // 迫脈：羽步＋強化一擊
   "skill.echo_ring": { cast: [], zone: [e("arcane/rune-circle", { fit: "radius", once: 6, light: 0.2 })], strike: [] }, // 迴響圈：淡銅外環
   // 綴頁
   "skill.prism_eyes": { cast: [], proj: [e("projectiles/energy-disc", { turn: true, opts: { size: 3 } })], hit: [e("lightning/zap-hit", { speed: 1.6 })] }, // 稜瞳：稜彈
-  "skill.falling_pages": { cast: [], proj: [e("arcane/arcane-orb", { opts: { size: 3 } })], strike: [e("holy/smite", { speed: 1.8, light: 0.3 })] }, // 落頁：淡金光頁飛向落點＋光頁爆炸
+  // 落頁：淡金光頁從英雄飛到落點（旋轉的光片）→ 到點時（傷害那一刻）光頁散開成羽片＋小火花。
+  //   2026-11-30 使用者指示：不要從天而降的雷擊（holy/smite 在傷害後 0.3 秒才落下），要「丟出去、飛過去」的東西；arcane-orb 沒有 size 選項、太小看不出來。
+  "skill.falling_pages": { cast: [], proj: [e("projectiles/energy-disc", { light: 0.45, opts: { size: 6, teeth: 4 } })], strike: [e("holy/feather-burst", { speed: 1.4, light: 0.35, opts: { glow: "#ffe6a8" } }), e("impacts/hit-spark", { speed: 1.4, light: 0.3, opts: { height: 14 } })] },
   "skill.ember_ring": { zone: [e("fire/fire-ring", { at: "hero", follow: true, fit: "reach", once: 3, light: 0.3 })], strike: [] }, // 燼環：繞身火環
   "skill.open_slash": { cast: [], strike: [e("melee/spear-sweep", { at: "mid", turn: true, fit: "reach", speed: 1.5 })] }, // 開卷斬：書頁斬面
-  "skill.dusk_rain": { charge: [e("arcane/spell-charge", { at: "hero", follow: true, life: 1.2 })], release: [], zone: [e("shadow/hex-sigil", { fit: "radius", once: 0.2, layer: "back" })], strike: [e("water/ripples", { speed: 1.5 })] }, // 暮雨：墨點落下（落點預兆）＋地面墨圈
+  "skill.dusk_rain": { charge: [e("arcane/spell-charge", { at: "hero", follow: true, life: 1.2 })], release: [], zone: [e("shadow/hex-sigil", { fit: "radius", once: 0.2, perSpot: true, layer: "back" })], strike: [e("water/ripples", { speed: 1.5 })] }, // 暮雨：墨點落下（落點預兆）＋地面墨圈
   // 蘚語
   "skill.pack_heart": { stack: [], mark: [], strike: [e("explosions/plasma-explosion", { speed: 1.6, light: 0.3 })] }, // 群心：暖白爆發圈
   "skill.life_circle": {}, // 生息環：只有治療事件（由舊事件處理）
   "skill.leaf_hound_call": { cast: [], zone: [e("nature/leaf-storm", { once: 0.5, fit: "radius" })], strike: [e("melee/claw-swipe", { at: "tip", turn: true, speed: 1.4, light: 0.25 })], "strike.rect": [e("melee/uppercut", { at: "mid", turn: true, speed: 1.6 })] }, // 葉犬令：落地＋葉犬撲咬
   "skill.moon_pact_leap": { cast: [], zone: [e("water/ripples", { once: 0.5 })], "strike.big": [e("explosions/dirt-explosion", { speed: 1.6, light: 0.2 }), e("impacts/heavy-landing", { speed: 1.5 })], "strike.rect": [e("nature/thorns", { at: "mid", turn: true, speed: 1.8 }), e("melee/claw-swipe", { at: "mid", turn: true, speed: 1.6 })] }, // 月契躍：落地波紋＋月獸爪擊
   "skill.grove_command": { proj: [e("nature/vine-whip", { turn: true })], mark: [], zone: [], buff: [e("status/haste", { speed: 1.6 })] }, // 林息令：指令光路
-  "skill.serpent_blessing": { buff: [e("critters/snake", { speed: 1.5, life: 0.9 })], proj: [e("shadow/life-steal", { turn: true })], hit: [e("nature/acid-splash", { speed: 1.6 })] }, // 蛇紋祝禱：蛇紋環與追擊彈
+  "skill.serpent_blessing": { buff: [e("critters/snake", { speed: 1.5, life: 0.9 })], proj: [e("projectiles/laser-bolt", { turn: true })] /* 原本 life-steal 當彈體：血球從前方 6.5 格外飛回（稽核 C0） */, hit: [e("nature/acid-splash", { speed: 1.6 })] }, // 蛇紋祝禱：蛇紋環與追擊彈
 };
 
 export default {

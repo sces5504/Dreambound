@@ -13,7 +13,7 @@
 export const MIRAGE_RULES = {
   specChanceByZone: [0, 0.005, 0.02, 0.1, 0.15, 0.2], // 規格單人：zone0–zone5（≥5 都用 zone5）
   zoneIndexWhenOn: [3, 9], // 本作設計：本作第 n 區 → 規格區域索引（超出取最後一個）
-  defaultOn: { easy: false, normal: false, hard: true, nightmare: true }, // 本作設計
+  defaultOn: { easy: false, normal: false, hard: true, nightmare: true, limbo: true }, // 本作設計（靈薄獄：開，深度 4 的幻膚機率才有作用）
   // 房間修飾器加的機率（規格 RoomMonsters.addedMirageChance）；gated＝規格只有基礎機率 > 0.001 時才加（強敵試煉不限）
   roomModChance: {
     "roommod.fallen_star": { chance: 0.1, gated: true },

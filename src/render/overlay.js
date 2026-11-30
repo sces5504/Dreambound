@@ -37,6 +37,7 @@ export function createOverlay(rc) {
       }
     }
     rc.mirage?.drawOverlay(octx, world, c, rc.W, rc.H); // 幻膚護盾條、迷惘的畫面邊緣
+    if (rc.noText) return; // 標題畫面的示範戰鬥：不畫浮空字、橫幅、首領準星（使用者 2026-11-30）
     for (const mk of markers) {
       const k = mk.t / mk.life;
       if (mk.kind === "reticle") {

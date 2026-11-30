@@ -20,6 +20,7 @@ import {
   arenaCenter, isHard, specialSkill, flatSphere, insideCircle, spawnMinion,
 } from "./zone_despair_kit.js";
 import { AZURAK_HARD } from "./zone_despair_boss_hard.js";
+import { cameraCue } from "../cutscene.js"; // 推鏡（鏡頭離開英雄時給英雄無敵）
 
 const THINK = 0.25;
 const LOCK = 99999; // 規格 lockCooldownUntilKilled：實例存活時冷卻不開始（結束時才設真正的冷卻）
@@ -82,7 +83,7 @@ export function burrowPhases(m, x, y, post = 0) {
       onStart: (w, self) => {
         self.x = x; self.y = y; self.hidden = false;
         self.dir = Math.PI / 2; // 規格：轉向鏡頭（entityCamAngle＋180＝朝畫面下方）
-        emit(w, "boss.land", { x, y }); emit(w, "camera.cue", { focus: { x, y }, zoom: 1.08, seconds: 0.7 });
+        emit(w, "boss.land", { x, y }); cameraCue(w, { focus: { x, y }, zoom: 1.08, seconds: 0.7 });
       },
     },
     ...(post > 0 ? [{ name: "recover", seconds: post }] : []),
@@ -91,7 +92,7 @@ export function burrowPhases(m, x, y, post = 0) {
 
 // ================================================================ pool 0 招式
 const POOL0 = {
-  /** 普攻：前方圓 r3.5 ＋ 三條追蹤你的地震鏈（每段 0.275 秒、最多轉 20°、前進 3 格）。 */
+  /** 普攻：前方圓 r3.5 ＋ 三條地震鏈（每段 0.275 秒、沿起手方向直線前進 3 格；使用者指示不追蹤）。 */
   atk(world, e) {
     const m = e.moves.atk;
     setCooldown(world, e, "atk", m.cooldown / e.attackSpeed);
@@ -192,7 +193,7 @@ const POOL0 = {
     const waves = m.waveCount + (int(world.rng, m.waveCountMagnitude * 2) - m.waveCountMagnitude); // 整數 Range(−2, 2) → −2…1
     let prev = 0;
     const windup = channelOf(e, m.channel);
-    const phases = [{ name: "call", seconds: windup, onStart: (w, self) => { emit(w, "boss.ultimate", { kind: "despairGlobal" }); emit(w, "boss.charge", { entityId: self.id, seconds: windup }); emit(w, "camera.cue", { focus: { x: self.x, y: self.y }, zoom: 0.86, seconds: 2.4 }); } }];
+    const phases = [{ name: "call", seconds: windup, onStart: (w, self) => { emit(w, "boss.ultimate", { kind: "despairGlobal" }); emit(w, "boss.charge", { entityId: self.id, seconds: windup }); cameraCue(w, { focus: { x: self.x, y: self.y }, zoom: 0.86, seconds: 2.4 }); } }];
     for (let i = 0; i < waves; i++) {
       let idx;
       do { idx = int(world.rng, m.patterns.length); } while (idx === prev); // 第一波也排除圖案 0（waveIndex 初值 0）
@@ -230,13 +231,15 @@ const POOL0 = {
   roll(world, e) { rollMove(world, e); },
 };
 
-/** 地震鏈：每段先等 0.275 秒，朝最近英雄最多轉 20°，前進 3 格，圓 r1.65（延遲 0.05）。綁首領死亡。 */
+/**
+ * 地震鏈：每段先等 0.275 秒，沿施放當下決定的方向前進 3 格，圓 r1.65（延遲 0.05）。綁首領死亡。
+ * 使用者指示（2026-11-30，偏離規格）：「裂地震鏈不要追蹤玩家位置」——規格每段朝最近英雄最多轉 20°（資料 chainTurnDeg 保留未用），
+ * 本作整條鏈照起手的方向直線前進，落點和通道中畫的三條瞄準線一致。
+ */
 function quakeChain(world, e, x, y, ang, m) {
   const cur = { x, y, ang };
   const step = (k) => (w) => {
     if (!e.alive) return;
-    const h = w.hero;
-    if (h.alive) cur.ang = turnToward(cur.ang, angleTo(cur.x, cur.y, h.x, h.y), m.chainTurnDeg * DEG);
     cur.x += Math.cos(cur.ang) * m.chainGap; cur.y += Math.sin(cur.ang) * m.chainGap;
     spawnArea(w, { source: e, shape: { kind: "circle", x: cur.x, y: cur.y, r: m.subRadius }, delay: m.subDelay, ...dmgOf(e, m.subCoef, m.stat), style: "boss", tags: { skill: "azurakQuake" }, knockup: m.subKnockup, knockback: { ...m.subKnockback, dir: cur.ang }, hitstop: 0.02 });
     emit(w, "enemy.land", { x: cur.x, y: cur.y });
@@ -315,7 +318,7 @@ function rollMove(world, e) {
       name: "call", seconds: m.channel,
       onStart: (w, self) => {
         emit(w, "boss.ultimate", { kind: "despairRoll" });
-        emit(w, "camera.cue", { focus: { x: center.x, y: center.y }, zoom: 0.84, seconds: 2.2 });
+        cameraCue(w, { focus: { x: center.x, y: center.y }, zoom: 0.84, seconds: 2.2 });
         self.armor += m.armorBonus; // 死亡中斷狀態：不可阻擋＋護甲 +100（規格；保命 1 血只在路徑不可達時，本作房間全可達所以沒有）
         self.phasing = true; self.ai.keepPhasing = true;
         const a0 = nextFloat(w.rng) * 360;

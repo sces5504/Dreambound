@@ -2,13 +2,15 @@
 // 瀏覽器用 localStorage；測試用 createMemoryStorage()。兩邊跑的是同一份程式。
 // 讀檔流程：解析 → 逐版遷移 → 完整驗證 → 才交給遊戲。任何一步失敗都不動原本的存檔。
 
+import { REMOVED_CONTENT } from "../content/removed.js";
 import { RUN_SCHEMA, ACTIVE_SLOTS } from "./run.js";
 import { SOCKETS_PER_SLOT } from "../content/essences.js";
 import { CONTENT_VERSION } from "../content/index.js";
+import { hardBossZonesFor } from "./loop.js";
 
 export const SAVE_KEY = "dreambound.continue";
 export const RESULT_KEY = "dreambound.lastResult";
-export const SAVE_SCHEMA = 2;
+export const SAVE_SCHEMA = 3;
 
 export function createMemoryStorage(initial = {}) {
   const data = { ...initial };
@@ -25,6 +27,15 @@ export function createMemoryStorage(initial = {}) {
 const MIGRATIONS = {
   0: () => { throw new Error("舊版存檔（配裝系統已改版），請開新局"); },
   1: () => { throw new Error("舊版存檔（配裝系統已改版），請開新局"); },
+  // 2 → 3：週目（src/run/loop.js）。舊存檔都在第 1 週目；困難首領區域照新規則補選（規格 SelectHardVariantBossZones，第 1 週目候選 0..3）。
+  2: (env) => {
+    const run = env.run && typeof env.run === "object" ? { ...env.run } : env.run;
+    if (run && typeof run === "object") {
+      run.loopIndex = run.loopIndex ?? 0;
+      if (!Array.isArray(run.hardBossZones)) run.hardBossZones = hardBossZonesFor(run.seed, run.difficulty ?? "normal", run.loopIndex, -1);
+    }
+    return { ...env, schemaVersion: 3, run };
+  },
 };
 
 export function validateRun(content, run) {
@@ -57,7 +68,23 @@ export function validateRun(content, run) {
   need(run.map?.nodes?.[run.currentNode], "currentNode 無效");
   if (run.phase === "room") need(run.roomEntry && Number.isInteger(run.roomEntry.roomSeed), "進房節點缺少房間種子");
   need(typeof run.hp === "number" && run.hp >= 0, "hp 無效");
+  need(Number.isInteger(run.loopIndex ?? 0) && (run.loopIndex ?? 0) >= 0, "週目無效");
   return problems;
+}
+
+/** 舊存檔裡被刪除的記憶／精華：配裝、手上、地上、商店、被動都拿掉（被動換回角色的第一個候選）。 */
+export function dropRemovedContent(content, run) {
+  if (!run) return;
+  const gone = (x) => x && REMOVED_CONTENT.has(x.id);
+  const eq = run.equipment;
+  if (eq) {
+    for (const k of Object.keys(eq.slots ?? {})) if (gone(eq.slots[k])) eq.slots[k] = null;
+    for (const k of Object.keys(eq.gems ?? {})) eq.gems[k] = eq.gems[k].map((g) => (gone(g) ? null : g));
+    if (REMOVED_CONTENT.has(eq.identity)) eq.identity = content.has(run.heroId) ? content.get(run.heroId).slots.identity?.[0] ?? null : null; // 換成角色的第一個被動候選
+  }
+  if (gone(run.held)) run.held = null;
+  for (const k of Object.keys(run.items ?? {})) run.items[k] = run.items[k].filter((i) => !gone(i));
+  for (const k of Object.keys(run.shops ?? {})) run.shops[k] = run.shops[k].map((g) => (gone(g) ? { ...g, sold: true } : g));
 }
 
 export function createSaveStore(storage) {
@@ -92,6 +119,7 @@ export function createSaveStore(storage) {
         return { ok: false, error: `遷移失敗：${err.message}` };
       }
       if (env.schemaVersion > SAVE_SCHEMA) return { ok: false, error: "存檔來自較新的版本" };
+      dropRemovedContent(content, env.run); // 使用者刪除的記憶／精華（src/content/removed.js）：從存檔裡拿掉
       const problems = validateRun(content, env.run);
       if (problems.length) return { ok: false, error: `存檔驗證失敗：${problems.join("；")}` };
       saveCount = env.saveIndex ?? 0;

@@ -17,5 +17,11 @@
   "room_clear": "",
   "claim": "",
   "ui_click": "",
+  "shot": "",
+  "levelup": "",
+  "shrine": "",
+  "pickup": "",
+  "dismantle_hold": "",
+  "dismantle_break": "",
   "ambience_loop": ""
 }

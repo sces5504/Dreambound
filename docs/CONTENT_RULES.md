@@ -59,6 +59,7 @@
 | `{dmg.basic}` | 普攻 1 AD 物理 |
 | `{p.路徑}` | 參數值，例 `{p.cooldown}`、`{p.dmg.shot.apFull}` |
 | `{pct.路徑}` | 參數 ×100%，例 `{pct.movementCooldownCut}` → 60% |
+| `{zp.路徑}` | 怪物生命類參數 × 區域／難度生命倍率（呼叫者傳 `ctx.zoneHp`＝`difficultyScale(難度, 區域索引, 區域).hp`，跟模擬同一個倍率）；沒有區域（圖鑑）顯示基礎值加「（隨區域成長）」。例：伏擊 `{zp.spawnerHp}` |
 | `{g.路徑}`／`{gpct.路徑}` | 精華依品質成長後的值（GemDefault） |
 
 佔位對不到資料時載入失敗，所以說明一定和實際數值一致。

@@ -5,6 +5,7 @@
 // 純顯示層：特效自己的隨機數不影響模擬。呼叫者：renderer.js（rc.fx），播放一律經過 fx_player.js。
 
 import { createFx, createFrame } from "../vendor/pixelfx/core/index.js";
+import "./pixelfx_guard.js"; // 擋下 vendor Painter.line 遇到 NaN 座標時的無限迴圈
 import { makeCanvas } from "./pixel.js";
 import { allFxNames } from "../content/fx_recipes.js";
 
@@ -46,6 +47,8 @@ export function createFxBridge() {
     meta: (name) => modules.get(name)?.meta ?? null,
     /** 預先載入一批特效（例如 skill_fx.fxNamesIn(content) 列出的配方特效）。 */
     preload: (names) => Promise.all([...new Set(names)].map(loadOne)),
+    /** 這座橋預設會載入的全部特效名稱（配方表＋直接用名稱的環境特效）。 */
+    allNames: () => [...FX_NAMES],
     /** 特效預設色盤的長度（重新上色時用）。 */
     paletteSize: (name) => modules.get(name)?.meta?.options?.palette?.length ?? 6,
 
@@ -70,7 +73,7 @@ export function createFxBridge() {
         const inst = live[i];
         if (inst.follow) {
           const p = inst.follow();
-          if (p) { inst.x = p.x; inst.y = p.y; if (p.angle !== undefined) inst.fx.options.angle = p.angle; } else inst.fx.stop();
+          if (p) { inst.x = p.x; inst.y = p.y; if (p.angle !== undefined) inst.fx.options.angle = p.angle; if (p.opts) Object.assign(inst.fx.options, p.opts); } else inst.fx.stop(); // opts：每幀改特效選項（例：長出來的光束 length）
         }
         if (inst.until?.()) inst.fx.stop();
         inst.fx.update(dt * inst.speed); // speed：加快太長的特效（戰鬥節奏）

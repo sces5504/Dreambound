@@ -9,6 +9,16 @@ import { hexToRgb } from "./fx_player.js";
 import { createSkillFx } from "./skill_fx.js";
 import { playAreaHit } from "./area_hit_fx.js";
 
+// 持續區域（ink.zone 的 style）→ 外框顏色（vfx 的預警色；zone: true＝不填滿、不閃白，只標出範圍）
+const ZONE_STYLE = { ink: "ink", rain: "ink", hole: null, light: "holy", fire: "heavy", frost: "frost" }; // null＝模擬自己有持續範圍（lasting 區域），不重複畫
+let zoneSeq = 0;
+
+// 青鋒被動（守鋒的破綻追擊、先鋒權的進度與終結）造成的震動倍率。使用者指示（2026-11-30）：「青峰被動造成的震動，小一點（不要影響別的招式）」。
+// 震動位移＝shake²（renderer.js shakeOffset），倍率 0.58 ≈ 位移的三分之一；暴擊／重擊附帶的畫面推近（zoomKick）與色差（aberration）是線性的，×1/3。
+// 只看這幾個命中標籤，其他技能不變。
+const PASSIVE_SHAKE = { guardedge: 0.58, vanguardStack: 0.58, vanguard: 0.58 };
+const PASSIVE_KICK = 1 / 3;
+
 // 洞燈司祭的六色燈火（lampseer.stage 依階段換色）
 const LAMP_COLORS = ["#ff6a50", "#7aff9a", "#ffe070", "#b890ff", "#70c8ff", "#ffffff"];
 
@@ -41,9 +51,10 @@ export function createEventFx(rc) {
           if (ev.targetTeam === "enemy") {
             const heroHit = ev.sourceId === world.hero.id;
             const at = { x: ev.x, y: ev.y, dir: ev.dir, targetId: ev.targetId };
+            const sk = PASSIVE_SHAKE[ev.tag] ?? 1, kk = PASSIVE_SHAKE[ev.tag] ? PASSIVE_KICK : 1;
             if (ev.crit) {
               run("hit.enemy.crit", at, world);
-              shake(0.28); juice.aberration = Math.max(juice.aberration, 0.8); juice.zoomKick = Math.max(juice.zoomKick, 0.035);
+              shake(0.28 * sk); juice.aberration = Math.max(juice.aberration, 0.8 * kk); juice.zoomKick = Math.max(juice.zoomKick, 0.035 * kk);
               addLight(ev.x, ev.y, 3.5, [1, 0.85, 0.5], 0.9, 0.18);
             } else if (ev.dmgType === "magic" && !ev.tag) {
               run("hit.enemy.magic", at, world);
@@ -55,7 +66,7 @@ export function createEventFx(rc) {
               run("hit.enemy.other", at, world, ev.dmgType === "magic" ? [150, 230, 255] : null);
             }
             // 一般命中不震動鏡頭（避免畫面晃），只有重擊／暴擊才震
-            if (ev.heavy) { run("hit.enemy.heavy", at, world); shake(0.22); juice.zoomKick = Math.max(juice.zoomKick, 0.025); }
+            if (ev.heavy) { run("hit.enemy.heavy", at, world); shake(0.22 * sk); juice.zoomKick = Math.max(juice.zoomKick, 0.025 * kk); }
             vfx.number(ev.x, ev.y, ev.amount, { crit: ev.crit, color: ev.dmgType === "magic" ? (ev.crit ? "#9ff4ff" : "#a8e8ff") : undefined });
           } else if (ev.targetType === "summon") {
             run("hit.summon", { x: ev.x, y: ev.y, dir: ev.dir }, world);
@@ -74,7 +85,7 @@ export function createEventFx(rc) {
         case "telegraph.cancel": {
           // 只有預警的區域到期（傷害由出手者自己判定，例：衝鋒路線、首領自己結算的招式）：播輕量命中特效
           const tele = ev.expired ? vfx.telegraphs.get(ev.areaId) : null;
-          if (tele && tele.team !== "hero" && tele.style !== "safe" && tele.style !== "aim") playAreaHit(rc, { shape: tele.shape, style: tele.style, element: tele.element, areaId: ev.areaId, sourceId: tele.sourceId }, { light: true, world });
+          if (tele && tele.team !== "hero" && tele.style !== "safe" && tele.style !== "aim" && !tele.zone) playAreaHit(rc, { shape: tele.shape, style: tele.style, element: tele.element, areaId: ev.areaId, sourceId: tele.sourceId }, { light: true, world });
           vfx.removeTelegraph(ev.areaId);
           break;
         }
@@ -109,7 +120,7 @@ export function createEventFx(rc) {
             const until = () => !Object.values(world.hero.skills).some((sk) => sk.def.behavior === "resolve" && sk.state.activeUntil > world.tick);
             run("cast.resolve", { ...ev, until }, world);
           }
-          if (ev.skill === "riposte") run("cast.riposte", ev, world);
+          // 迎刃：只有跟著英雄的扇形光盾（skill_fx_recipes.js skill.riposte → custom/guard-arc）；以前另外在原地播一個 shield-block，會留在原地（使用者：不要）
           break;
         }
         case "resolve.end": break;
@@ -131,7 +142,7 @@ export function createEventFx(rc) {
           flash(0.2); shake(0.45); wave(ev.x, ev.y, 1);
           markers.push({ kind: "text", text: t("fx.stagger"), x: ev.x, y: ev.y - 1, t: 0, life: 1.0, color: "#ffd27a" });
           break;
-        case "vanguard.finish": run("vanguard.finish", ev, world); wave(ev.x, ev.y, 1.3); shake(0.5); flash(0.15, [1, 0.9, 0.6]); break;
+        case "vanguard.finish": run("vanguard.finish", ev, world); wave(ev.x, ev.y, 1.3); shake(0.5 * PASSIVE_SHAKE.vanguard); flash(0.15, [1, 0.9, 0.6]); break;
         case "phantom": run("phantom", { ...ev, length: 3.4 }, world); break;
         case "windTrail": run("windTrail", ev, world); break;
         case "chain":
@@ -144,7 +155,8 @@ export function createEventFx(rc) {
         case "empower": run("empower", ev, world); flash(0.12, [1, 0.85, 0.5]); break;
         case "heal": {
           vfx.number(ev.x, ev.y, ev.amount, { color: "#8dff9a" });
-          if ((lastHeal.get(ev.targetId) ?? -9) + 0.5 < juice.time) { lastHeal.set(ev.targetId, juice.time); run("heal", ev, world); }
+          const noBloom = ev.reason === "starHealOnAttack"; // 汲取之星（普攻命中回血）：使用者指示不要花的特效，只留數字
+          if (!noBloom && (lastHeal.get(ev.targetId) ?? -9) + 0.5 < juice.time) { lastHeal.set(ev.targetId, juice.time); run("heal", ev, world); }
           break;
         }
         case "shield": run("shield", ev, world); break;
@@ -185,10 +197,14 @@ export function createEventFx(rc) {
           break;
         }
         case "ink.zone": {
-          // 箭雨等持續區域：地面墨霧＋一陣陣落下的箭影
-          run("ink.zone", ev, world);
-          const until = juice.time + ev.seconds;
-          sustains.push({ until, acc: 0.5, fn(dt) { this.acc += dt; while (this.acc > 0.5) { this.acc -= 0.5; const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * ev.r * 0.7; run("ink.zone.drop", { x: ev.x + Math.cos(a) * r, y: ev.y + Math.sin(a) * r }, world); } } });
+          // 持續區域（箭雨、返矛印、天擊殘留、燃燒地面、冰地、黑洞）：依 style 選地面特效（依半徑縮放）＋整段時間的外框；
+          // 墨色箭雨另有一陣陣落下的箭影
+          const style = ev.style in ZONE_STYLE ? ev.style : "ink";
+          run(EVENT_FX[`ink.zone.${style}`] ? `ink.zone.${style}` : "ink.zone", ev, world);
+          const id = `zone${++zoneSeq}`;
+          if (ZONE_STYLE[style]) vfx.addTelegraph({ areaId: id, shape: { kind: "circle", x: ev.x, y: ev.y, r: ev.r }, style: ZONE_STYLE[style], zone: true });
+          const until = juice.time + ev.seconds, drops = style === "ink" || style === "rain";
+          sustains.push({ until, acc: 0.5, end: () => vfx.removeTelegraph(id), fn(dt) { if (!drops) return; this.acc += dt; while (this.acc > 0.5) { this.acc -= 0.5; const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * ev.r * 0.7; run("ink.zone.drop", { x: ev.x + Math.cos(a) * r, y: ev.y + Math.sin(a) * r }, world); } } });
           break;
         }
         case "cat.pet":
@@ -217,6 +233,7 @@ export function createEventFx(rc) {
         case "ink.volley": run("ink.volley", ev, world); break;
         case "ink.spear": run("ink.spear", ev, world); shake(0.25); break;
         case "beast.grab": run("beast.grab", ev, world); shake(0.4); break;
+        case "beast.bite": run(ev.big ? "beast.bite.big" : "beast.bite", ev, world); shake(ev.big ? 0.35 : 0.15); break;
         case "boss.sweep": {
           // 刻輪光掃：從首領腳下伸出的白金長光束，依 EaseInOutQuad 旋轉（光束跟著角度轉）
           const t0 = juice.time;
@@ -248,11 +265,21 @@ export function createEventFx(rc) {
           break;
         }
         case "boss.mark": markers.push({ kind: "reticle", id: ev.targetId, t: 0, life: ev.seconds }); run("boss.mark", ev, world); break;
-        case "boss.beam": run("boss.beam", ev, world); shake(0.4); addLight(ev.x + Math.cos(ev.dir) * ev.length * 0.5, ev.y + Math.sin(ev.dir) * ev.length * 0.5, ev.length * 0.4, [1, 0.7, 0.35], 0.8, 0.5); break;
+        case "boss.beam": // 持續光束（ev.seconds，例：無晝引路者的凝視）亮完整段；有 laneId 時範圍被取消就一起收掉
+          if (ev.seconds) { const lane = ev.laneId; fxp.play(EVENT_FX["boss.beam"].map((it) => ({ ...it, life: undefined, hold: "event" })), { ...ev, until: () => (lane ? !vfx.telegraphs.has(lane) : false) }, world, null, "boss.beam"); }
+          else run("boss.beam", ev, world);
+          shake(0.4); addLight(ev.x + Math.cos(ev.dir) * ev.length * 0.5, ev.y + Math.sin(ev.dir) * ev.length * 0.5, ev.length * 0.4, [1, 0.7, 0.35], 0.8, 0.5); break;
         case "boss.land": run("boss.land", { ...ev, r: 3.5 }, world); shake(0.6); wave(ev.x, ev.y, 1); break;
         case "boss.blink": run("boss.blink", { ...ev, x: ev.toX, y: ev.toY }, world); break;
         case "boss.burst": break;
         case "enemy.whirl": run("enemy.whirl", ev, world); break;
+        case "enemy.rush": run("enemy.rush", ev, world); break;
+        case "enemy.beamGrow": { // 會長出來的光束（聚光浮標）：長度 from → to（seconds 秒）
+          const t0 = juice.time, len = () => (ev.from + (ev.to - ev.from) * Math.min(1, (juice.time - t0) / ev.seconds)) * PX;
+          run("enemy.beamGrow", { ...ev, length: ev.from, follow: () => ({ x: ev.x * PX, y: ev.y * PX - 6, angle: ev.dir, opts: { length: Math.max(4, len()) } }) }, world);
+          break;
+        }
+        case "enemy.roarPulse": run("enemy.roarPulse", ev, world); shake(0.3); juice.aberration = Math.max(juice.aberration, 0.6); break;
         case "enemy.whirlTick": run("enemy.whirlTick", ev, world); shake(0.05); break;
         case "boss.roar": run("boss.roar", ev, world); shake(0.6); wave(ev.x, ev.y, 1.8); juice.aberration = Math.max(juice.aberration, 1.2); break;
         case "enemy.charge": {
@@ -342,7 +369,13 @@ export function createEventFx(rc) {
         case "gold.gain": run("gold.gain", ev, world); break;
         case "dust.gain": run("dust.gain", ev, world); break;
         case "item.sell": markers.push({ kind: "text", text: `+${ev.gained}`, x: ev.x, y: ev.y - 1.5, t: 0, life: 1.0, color: "#ffe08a" }); break;
-        case "prop.break": run("prop.break", ev, world); markers.push({ kind: "text", text: `+${ev.gold}`, x: ev.x, y: ev.y - 1.4, t: 0, life: 1.0, color: "#ffe08a" }); shake(0.2); break;
+        case "prop.break": {
+          run(ev.kind === "dreamStone" ? "prop.break.dust" : "prop.break", ev, world);
+          if (ev.gold) markers.push({ kind: "text", text: `+${ev.gold}`, x: ev.x, y: ev.y - 1.4, t: 0, life: 1.0, color: "#ffe08a" });
+          if (ev.dust) markers.push({ kind: "text", text: `+${ev.dust}`, x: ev.x, y: ev.y - (ev.gold ? 2.2 : 1.4), t: 0, life: 1.0, color: "#b8a8ff" });
+          shake(0.2);
+          break;
+        }
         // ---- 房間修飾器（批次 roommods_more）----
         case "rmm.warp": run("rmm.warp", { x: ev.x, y: ev.y, dir: ev.dir, distance: ev.d }, world); break;
         case "rmm.stardust": run("rmm.stardust", ev, world); break;
@@ -360,6 +393,8 @@ export function createEventFx(rc) {
           break;
         case "rmm.ambushShot": run("rmm.ambushShot", ev, world); break;
         case "rmm.hunterArrive": run("rmm.hunterArrive", ev, world); break;
+        case "hunter.welcome": markers.push({ kind: "banner", text: t("ui.toast.welcoming"), t: 0, life: 1.8, color: "#ff7a6a" }); break; // 獵人佔領的迎接波（src/sim/hunted.js）
+        case "hunter.welcomeDone": markers.push({ kind: "banner", text: t("ui.toast.welcomingDone"), t: 0, life: 1.4, color: "#ffd0a0" }); break;
         case "rmm.pot": case "rmm.gold": case "rmm.disintegrate":
           run("rmm.coins", ev, world);
           if (ev.gold) markers.push({ kind: "text", text: `+${ev.gold}`, x: ev.x, y: ev.y - 1.6, t: 0, life: 1.2, color: "#ffd27a" });
@@ -388,7 +423,9 @@ export function createEventFx(rc) {
           break;
         case "rmm.goldLoss": case "rmm.dustLoss": markers.push({ kind: "text", text: `-${ev.amount}`, x: ev.x, y: ev.y - 2, t: 0, life: 1, color: ev.kind === "rmm.goldLoss" ? "#e0a040" : "#70b0e0" }); break;
         case "guidance.use": run("guidance.use", ev, world); addLight(ev.x, ev.y, 6, [0.6, 1, 0.7], 1.1, 0.6); break;
-        case "orb.drop": addLight(ev.x, ev.y, 2, [1, 0.4, 0.4], 0.8, 0.3); break;
+        case "orb.drop": addLight(ev.x, ev.y, 2, [1, 0.4, 0.4], 0.8, 0.3); if (ev.regen) run("orb.drop", ev, world); break; // 愛心＋治療光只給回復球
+        case "orb.expire": run("orb.expire", ev, world); break;
+        case "hero.bossHeal": run("hero.bossHeal", ev, world); break;
         case "orb.pickup": run("orb.pickup", ev, world); break;
 
         // ---- 常見技能與精華 ----
@@ -460,7 +497,10 @@ export function createEventFx(rc) {
           flash(0.6, [0.5, 0.05, 0.05]); shake(0.8); juice.desat = 0.01; wave(ev.x, ev.y, 1.5);
           break;
         case "pip": if (ev.pips < 3) run("pip", ev, world); break;
-        default: if (ev.kind.startsWith("mirage.")) rc.mirage.handle(ev, world); break; // 幻膚（src/render/mirage_fx.js）
+        default:
+          if (ev.kind.startsWith("mirage.")) rc.mirage.handle(ev, world); // 幻膚（src/render/mirage_fx.js）
+          else if (ev.kind.startsWith("curse.") || ev.kind.startsWith("lucid.")) rc.curseFx?.handle(ev, world); // 詛咒與清醒夢（src/render/curse_fx.js）
+          break;
       }
     }
   }

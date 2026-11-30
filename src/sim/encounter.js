@@ -9,8 +9,10 @@ import { killEntity } from "./combat.js";
 import { startCutscene } from "./cutscene.js";
 import { ENEMY_AI } from "./enemies/index.js";
 import { startSectionIfEntered, finishSection } from "./room_sections.js";
+import { startBossHeal } from "./boss_heal.js";
+import { rollHunter } from "./hunted.js";
 
-const aliveEnemies = (world) => world.entities.filter((e) => e.alive && e.type === "enemy");
+const aliveEnemies = (world) => world.entities.filter((e) => e.alive && e.type === "enemy" && !e.welcome); // welcome：獵人的迎接波（不屬於區段，src/sim/hunted.js）
 /** 場上剩餘人口（規格以人口而非隻數判斷下一波）。 */
 const population = (world) => aliveEnemies(world).reduce((sum, e) => sum + (e.params.cost ?? 1), 0);
 
@@ -25,6 +27,17 @@ export function startEncounterIfReady(world) {
   enc.waveDelay = Math.max(1, ticks(enc.initialDelay ?? 0.5));
   emit(world, "door.seal", {});
   emit(world, "encounter.start", { kind: enc.kind, waves: enc.waves?.length ?? 1 });
+}
+
+/**
+ * 同時在場的人口上限（規格 maxSpawnedPopulation）：全域 4.5（原版房間的區段 3.75）×環境等級倍率 Clamp(1+0.03×區域索引, 1, 1.15)×難度 maxPopulation。
+ * 人口＝場上敵人的 cost 總和；嚴格小於上限才生成下一隻（小頭目不受限）。
+ */
+const POPULATION = { global: 4.5, section: 3.75 };
+export function populationCap(world) {
+  const enc = world.encounter, zi = enc.zoneIndex ?? 0;
+  const base = world.room.sections ? POPULATION.section : POPULATION.global;
+  return base * Math.min(1.15, 1 + 0.03 * zi) * (enc.scale?.maxPopulation ?? 1) * (world.lucidFx?.popMultiplier ?? 1); // 清醒夢「繁殖過盛」×1.5（規格 maxAndSpawnedPopulationMultiplier）
 }
 
 function startWave(world, index) {
@@ -50,13 +63,15 @@ export function updateEncounter(world, dt) {
       }
       return;
     }
-    // 依序生成（每隻間隔一點時間，避免同時冒出）
-    while (enc.spawnQueue.length && enc.spawnQueue[0].at <= world.tick) {
+    // 依序生成（每隻間隔一點時間，避免同時冒出）；場上人口到上限就先等（規格 GameManager.isSpawnOverPopulation）
+    const cap = populationCap(world);
+    while (enc.spawnQueue.length && enc.spawnQueue[0].at <= world.tick && (enc.spawnQueue[0].miniBoss || population(world) < cap)) {
       const spec = enc.spawnQueue.shift();
       const def = world.content.get(spec.id);
       // 規格：一般生成距離 3–10；小頭目距玩家 6–9
       const pos = pickSpawnPoint(world, def.params.radius * (spec.miniBoss ? 1.3 : 1), spec.miniBoss ? 6 : 3, spec.miniBoss ? 9 : 10);
       const enemy = createEnemy(world, spec.id, pos.x, pos.y, { scale: enc.scale, miniBoss: !!spec.miniBoss, spec });
+      if (!spec.miniBoss) rollHunter(world, enemy, enc.hunterChance, enc.hunterLevel); // 被獵人佔領的房間：獵人增益（src/sim/hunted.js；機率 0 不擲）
       if (spec.miniBoss) emit(world, "miniboss.spawn", { entityId: enemy.id, contentId: spec.id, x: pos.x, y: pos.y });
     }
     enc.timer += dt;
@@ -66,6 +81,7 @@ export function updateEncounter(world, dt) {
     if (enc.kind === "boss") {
       if (world.flags.bossDefeated) {
         for (const e of aliveEnemies(world)) killEntity(world, e, null);
+        startBossHeal(world); // 使用者指示：打倒首領後一朵花在 3 秒內把生命補滿（假設，boss_heal.js）
         beginClearing(world, 2.2);
       }
       return;

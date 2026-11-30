@@ -49,7 +49,9 @@ export function createSkillFx(rc) {
       const big = s.kind === "circle" && s.r >= 2.5;
       const a = fxp.anchor({ at: "tip" }, ev, world);
       addLight(a.x, a.y, Math.max(1.5, (s.r ?? s.length ?? 2) * 0.5), light, 0.4, 0.2);
-      if (big) { shake(0.35); wave(s.x, s.y, 0.6); } else if (!ev.secondary) shake(0.2);
+      if (ev.heavy) { // 重拳（冰拳架式）：比一般命中重很多，暴擊再加重
+        shake(ev.crit ? 0.55 : 0.4); wave(s.x, s.y, ev.crit ? 0.9 : 0.6); flash(ev.crit ? 0.06 : 0.03, [0.75, 0.9, 1]); juice.zoomKick = Math.max(juice.zoomKick, ev.crit ? 0.03 : 0.015);
+      } else if (big) { shake(0.35); wave(s.x, s.y, 0.6); } else if (!ev.secondary) shake(0.2);
       return;
     }
     const x = ev.x ?? world.hero.x, y = ev.y ?? world.hero.y;
@@ -80,7 +82,8 @@ export function createSkillFx(rc) {
     const def = world.content.all("essence").find((d) => d.fx?.procKind === ev.subKind);
     if (!def?.fx?.proc) return false;
     const col = hexToRgb(def.fx.color);
-    fxp.play(def.fx.proc, { phase: "proc", x: ev.x, y: ev.y, dir: ev.dir ?? world.hero.dir }, world, col, `${def.id}:proc`);
+    // seconds／r／entityId／targetId 也傳下去：精華配方才能用 hold "seconds"、fit、跟隨（原本只傳位置與方向，稽核 B15）
+    fxp.play(def.fx.proc, { phase: "proc", x: ev.x, y: ev.y, dir: ev.dir ?? world.hero.dir, seconds: ev.seconds, r: ev.r, entityId: ev.entityId, targetId: ev.targetId }, world, col, `${def.id}:proc`);
     addLight(ev.x, ev.y, 2.5, col.map((v) => v / 255), 0.7, 0.25);
     return true;
   }

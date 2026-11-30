@@ -65,7 +65,7 @@ export function clampToRange(e, p, range) {
 
 // ---------------------------------------------------------------- 充能與冷卻（規格 AbilityTrigger.configs[0]）
 
-const cdTicks = (e, seconds) => ticks(seconds / (1 + (e.ai.haste ?? 0))); // 規格 abilityHaste：冷卻 ÷ (1＋急速%)（假設，同英雄的技能急速）
+const cdTicks = (e, seconds) => ticks(seconds * (e.cooldownMult ?? 1) / (1 + (e.ai.haste ?? 0))); // 規格 abilityHaste：冷卻 ÷ (1＋急速%)（假設，同英雄的技能急速）；cooldownMult＝難度的敵人技能急速（src/run/difficulty.js，相乘、近似）
 
 /** 建立一招的充能：max／added（每次冷卻好補幾格）、startEmpty（規格 startCharges＝0：先走冷卻）、minDelay（規格 _minimumDelay：兩次施放最短間隔）。 */
 export function setupCharge(world, e, move, { max = 1, added = 1, cooldown, startEmpty = false, minDelay = 0 }) {

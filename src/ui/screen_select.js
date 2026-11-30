@@ -1,25 +1,35 @@
 // 選角畫面：角色（目前可玩青鋒，其他角色顯示尚未甦醒的剪影）、
-// 每個起始槽各選一個技能（規格：技能槽 1、技能槽 4、被動各從候選選一；槽 2、3 開局是空的）、難度、幻膚開關、種子。
+// 每個起始槽各選一個技能（規格：技能槽 1、技能槽 4、被動各從候選選一；槽 2、3 開局是空的）、難度（四種）、幻膚開關、種子。
+// 「開始」：有續玩存檔時先確認會覆蓋（src/ui/confirm_dialog.js）。
+// 靈薄獄（大廳選了深度，state.limbo）：難度欄換成「靈薄獄・第 N 層」（不能選），幻膚預設跟著靈薄獄難度（開）；大廳用 node.repaintDifficulty() 重畫。
 import { t } from "../content/locale.js";
 import { KEY_LABELS as K } from "../input/input.js";
 import { paintHero } from "../render/sprites/characters.js";
 import { HERO_LOOKS, paintHeroFigure } from "../render/sprites/heroes.js";
-import { el, esc, hoverSounds } from "./dom.js";
+import { el, esc, fmt, hoverSounds } from "./dom.js";
 import { iconImg } from "./item_view.js";
 import { describe } from "./describe.js";
 import { loadProfile, openStarBoard, starsForRun } from "./star_board.js";
 import { mirageDefaultOn } from "../sim/mirage_skin.js";
+import { DIFFICULTIES } from "../run/difficulty.js";
+import { confirmNewRun } from "./confirm_dialog.js";
 
-const DIFFICULTIES = ["easy", "normal", "hard"];
+const DIFFICULTY_ORDER = ["easy", "normal", "hard", "nightmare"]; // 規格大廳難度組四種（使用者：預設全解鎖）
+/** 難度說明：數值直接讀 src/run/difficulty.js（敵人生命／傷害、困難首領區域數、夢魘的護甲與治療），不會跟實際行為對不上。 */
+const diffText = (d) => {
+  const v = DIFFICULTIES[d], sign = (n) => (n > 0 ? `+${n}` : `${n}`.replace("-", "−"));
+  return fmt(t("ui.difficulty." + d), { hp: sign(v.hp), power: sign(v.power), zones: v.hardBossZones, armor: v.bossArmor, heal: Math.round((1 - v.healRaw) * 100) });
+};
 
 export function selectScreen({ content, audio, actions }, state) {
-  const heroes = content.all("hero");
-  const hero = content.get(state.heroId ?? heroes[0].id);
+  const heroes = content.all("hero").filter((h) => !h.unavailable); // 使用者設為拿不到的角色（src/content/unavailable.js）不能選
+  const hero = content.get(heroes.some((h) => h.id === state.heroId) ? state.heroId : heroes[0].id);
   state.picks = state.picks ?? {};
   for (const slot of Object.keys(hero.slots)) state.picks[slot] = hero.slots[slot].includes(state.picks[slot]) ? state.picks[slot] : hero.slots[slot][0];
   state.difficulty = state.difficulty ?? "normal";
-  // 幻膚（本作設計的整局選項）：沒手動切過就跟著難度（困難預設開）
-  const mirageOn = () => state.mirageSkin ?? mirageDefaultOn(state.difficulty);
+  const effDifficulty = () => (state.limbo ? "limbo" : state.difficulty); // 靈薄獄取代難度（src/run/limbo.js）
+  // 幻膚（本作設計的整局選項）：沒手動切過就跟著難度（困難預設開；靈薄獄開＝假設，深度 4 的幻膚機率才有作用）
+  const mirageOn = () => state.mirageSkin ?? mirageDefaultOn(effDifficulty());
   const p = hero.params;
   const slotLabel = { q: `${t("ui.slot")} 1・${K.q}`, r: `${t("ui.slot")} 4・${K.r}`, identity: t("ui.passive") };
   const pickers = ["q", "r", "identity"].map((slot) => `
@@ -52,7 +62,7 @@ export function selectScreen({ content, audio, actions }, state) {
           ${pickers}
           <div class="picker">
             <div class="picker-label">${esc(t("ui.difficulty"))}</div>
-            <div class="difficulty">${DIFFICULTIES.map((d) => `<button class="btn small diff ${state.difficulty === d ? "selected" : ""}" data-d="${d}">${esc(t("difficulty." + d))}<small>${esc(t("ui.difficulty." + d))}</small></button>`).join("")}</div>
+            <div class="difficulty"></div>
           </div>
           <div class="picker mirage-picker">
             <div class="picker-label">${esc(t("ui.mirage"))}</div>
@@ -87,15 +97,25 @@ export function selectScreen({ content, audio, actions }, state) {
     audio.ui("click");
     pk.querySelectorAll(".pick").forEach((m) => m.classList.toggle("selected", m === n));
   }));
-  node.querySelectorAll(".diff").forEach((b) => b.onclick = () => {
-    state.difficulty = b.dataset.d;
-    audio.ui("click");
-    node.querySelectorAll(".diff").forEach((m) => m.classList.toggle("selected", m === b));
-    paintMirage();
-  });
+  const diffBox = node.querySelector(".difficulty");
+  const paintDifficulty = () => {
+    if (state.limbo) { // 靈薄獄：取代難度選擇（規格 UI_Lobby_DifficultyGroup.OnLimboGame：只剩 diffLimbo 一個）
+      diffBox.innerHTML = `<div class="btn small diff limbo selected">${esc(fmt(t("limbo.badge"), { n: state.limbo }))}<small>${esc(t("limbo.difficultyReplaced"))}・${esc(diffText("limbo"))}</small></div>`;
+      return;
+    }
+    diffBox.innerHTML = DIFFICULTY_ORDER.map((d) => `<button class="btn small diff ${state.difficulty === d ? "selected" : ""}" data-d="${d}">${esc(t("difficulty." + d))}<small>${esc(diffText(d))}</small></button>`).join("");
+    diffBox.querySelectorAll(".diff").forEach((b) => b.onclick = () => {
+      state.difficulty = b.dataset.d;
+      audio.ui("click");
+      diffBox.querySelectorAll(".diff").forEach((m) => m.classList.toggle("selected", m === b));
+      paintMirage();
+    });
+  };
   const mirageBtn = node.querySelector('[data-a="mirage"]');
   const paintMirage = () => { mirageBtn.classList.toggle("selected", mirageOn()); mirageBtn.textContent = t(mirageOn() ? "ui.mirage.on" : "ui.mirage.off"); };
   mirageBtn.onclick = () => { audio.ui("click"); state.mirageSkin = !mirageOn(); paintMirage(); };
+  paintDifficulty();
+  node.repaintDifficulty = () => { paintDifficulty(); paintMirage(); }; // 大廳切換靈薄獄時呼叫
   node.querySelector('[data-a="stars"]').onclick = () => {
     audio.ui("open");
     const profile = loadProfile();
@@ -106,7 +126,8 @@ export function selectScreen({ content, audio, actions }, state) {
     audio.ui("start");
     const seedText = node.querySelector('[data-a="seed"]').value.trim();
     const seed = /^\d+$/.test(seedText) ? Number(seedText) : seedText || 1;
-    actions.newRun({ seed, heroId: hero.id, picks: { ...state.picks }, difficulty: state.difficulty, mirageSkin: mirageOn(), stars: starsForRun(content, loadProfile(), hero.id) });
+    // 有續玩存檔時先確認（規格：失去舊進度 Yes／Cancel，預設 Cancel；src/ui/confirm_dialog.js）
+    confirmNewRun(actions, () => actions.newRun({ seed, heroId: hero.id, picks: { ...state.picks }, difficulty: state.difficulty, mirageSkin: mirageOn(), stars: starsForRun(content, loadProfile(), hero.id) }));
   };
   hoverSounds(node, audio);
   return node;

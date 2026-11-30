@@ -337,6 +337,8 @@ export default {
     hero.statuses.el_cold = { stacks: 1, until: w.tick + 300 };
     hero.hp = 1;
     castQ(w, hero.x + 1, hero.y, 2);
+    t.ok(!hitsOn(w, (x) => x.slot === "q" && x.targetId === e.id).length, "聖光還沒落地前不傷害（impactDelay，2026-11-30 對齊畫面）");
+    steps(w, Math.round(content.get("skill.mass_cleanse").params.impactDelay * 60) + 1);
     t.ok(hitsOn(w, (x) => x.slot === "q" && x.targetId === e.id && x.element === "light").length === 1, "敵人受光傷");
     t.ok(!e.knock, "沒有水平擊退");
     t.ok(!hero.statuses.slow && !hero.statuses.el_fire && !hero.statuses.el_cold, "淨化");
@@ -355,27 +357,6 @@ export default {
     t.eq(hitsOn(w, (x) => x.slot === "q").length, 1);
     t.eq(wEnd - hero.skills.w.cooldownUntil, 60, "W 減 1 秒（1 級）");
     t.eq(mEnd, hero.skills.movement.cooldownUntil, "迴避不減");
-  },
-
-  "萬年封凍 skill.0048：給 3 AP 盾＋100 護甲；效果中再施放 → 護甲疊到 200、盾只補回首次量；英雄沒有不可阻擋；寒冷目標 ×2"(t) {
-    const { w, hero } = setup({ q: "skill.permafrost" });
-    const cold = dummy(w, 6, 0), plain = dummy(w, -6, 0);
-    steps(w, 3);
-    cold.statuses.el_cold = { stacks: 1, until: w.tick + 999 };
-    const armor0 = hero.armor;
-    castQ(w, hero.x, hero.y - 3, 2);
-    t.ok(!hero.unstoppable, "沒有不可阻擋（規格只有 Daze）");
-    t.eq(hero.armor - armor0, 100);
-    const shield0 = hero.shields.find((s) => s.epPermafrost).amount;
-    hero.shields.find((s) => s.epPermafrost).amount = shield0 / 2;
-    steps(w, 80);
-    const [hc, hp] = [hitsOn(w, (x) => x.targetId === cold.id)[0], hitsOn(w, (x) => x.targetId === plain.id)[0]];
-    t.ok(Math.abs(hc.amount / hp.amount - 2) < 0.05, `寒冷 ×2（${hc.amount}/${hp.amount}）`);
-    hero.skills.q.cooldownUntil = w.tick; hero.skills.q.state.cdLockUntil = 0;
-    castQ(w, hero.x, hero.y - 3, 2);
-    t.eq(hero.armor - armor0, 200, "第二層");
-    t.eq(hero.shields.filter((s) => s.epPermafrost).length, 1, "不另加一份盾");
-    t.ok(near(hero.shields.find((s) => s.epPermafrost).amount, shield0), "補回首次盾量");
   },
 
   "回溯刻度 skill.0049：沒有記錄的槽不能施放；記錄 Q 後施放 → Q 減冷卻 4+1.5×等級，下一個 Q/W/E/R 命中每個敵人追加一次 1.6 AP"(t) {

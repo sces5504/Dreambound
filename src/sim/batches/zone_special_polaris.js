@@ -8,7 +8,7 @@
 
 import { emit, ticks, schedule } from "../world.js";
 import { killEntity, heal } from "../combat.js";
-import { startCutscene } from "../cutscene.js";
+import { startCutscene, cameraCue } from "../cutscene.js";
 import { ready, inRange, walkToward, enemySpeed, startAction } from "../enemies/common.js";
 import { easeOutQuad, clearTransient, chargeReady, setCharges, banner } from "./zone_special_kit.js";
 import {
@@ -227,7 +227,7 @@ function finishPhase(world, e) {
   e.action = null;
   startAction(world, e, "daze", [{ name: "recover", seconds: P.postDaze }]);
   e.hittable = true; e.ai.uncollidable = false; e.phasing = false;
-  emit(world, "camera.cue", { focus: { entityId: e.id }, zoom: 1.35, seconds: 1.2 });
+  cameraCue(world, { focus: { entityId: e.id }, zoom: 1.35, seconds: 1.2 });
   const total = e.maxHp, n = P.healTicks, gap = P.postDaze / n;
   const tick = (i) => {
     if (!e.alive) return;

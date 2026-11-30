@@ -17,8 +17,10 @@ import zonesky from "./zone_sky.js";
 import zonedespair from "./zone_despair.js";
 import zonespecial from "./zone_special.js";
 import specRooms from "./spec_rooms.js"; // 原版房間（規格佈局，src/content/room_layouts/）
+import curses from "./curses.js"; // 詛咒（22 種＋惶惶的說明）
+import lucidDreams from "./lucid_dreams.js"; // 清醒夢（15 種）
 
-export const BATCHES = [memoriesCommonRareA, memoriesRareB, memoriesEpicLegendary, essencesCommonRare, essencesEpicLegendary, heroesMore, heroesMoreB, starsMore, roommodsMore, zonedarkcave, zonelavaland, zonesnowmountain, zonesky, zonedespair, zonespecial, specRooms];
+export const BATCHES = [memoriesCommonRareA, memoriesRareB, memoriesEpicLegendary, essencesCommonRare, essencesEpicLegendary, heroesMore, heroesMoreB, starsMore, roommodsMore, zonedarkcave, zonelavaland, zonesnowmountain, zonesky, zonedespair, zonespecial, specRooms, curses, lucidDreams];
 export const BATCH_DEFINITIONS = BATCHES.flatMap((b) => b.definitions ?? []);
 export const BATCH_LOCALE = Object.assign({}, ...BATCHES.map((b) => b.locale ?? {}));
 export const BATCH_BEHAVIORS = Object.assign({}, ...BATCHES.map((b) => b.behaviors ?? {}));

@@ -54,6 +54,7 @@ export function predictSelf(world, e, t, strength = 1) {
 /** 規格 GameManager.GetPredictionStrength（普通難度曲線；同 src/sim/mirage_skin.js 的表，這裡用世界亂數）。 */
 export function predictionStrength(world) {
   const x = roll(world);
+  if (world.lucidFx?.madLife) return world.lucidFx.madLife.base + x * world.lucidFx.madLife.random; // 清醒夢「狂命」
   const pts = [[0, 0], [0.33, 0], [0.921, 0.41], [1, 1]];
   for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0); }
   return 1;

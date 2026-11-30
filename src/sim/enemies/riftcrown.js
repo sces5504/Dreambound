@@ -18,7 +18,7 @@ export const riftcrown = {
   think(world, e) {
     const m = e.moves;
     if (e.ai.mainInit === undefined) { e.ai.mainInit = true; setCooldown(world, e, "mainSkill", m.mainSkill.initialCooldown); }
-    const hard = !!world.encounter.scale?.hardBoss || world.encounter.difficulty === "hard";
+    const hard = !!world.encounter.scale?.hardBoss; // 困難招式池（pool 1）：只在被選為困難首領的區域（規格 isCurrentZoneHardVariant，src/run/loop.js）
     const pool = hard
       ? [["blink", m.blink], ["spawn", m.spawn], ["altSkill", m.altSkill], ["specialAttack", m.specialAttack]]
       : [["blink", m.blink], ["delayedAttack", m.delayedAttack], ["mainSkill", m.mainSkill]];

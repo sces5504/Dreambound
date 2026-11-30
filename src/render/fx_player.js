@@ -23,11 +23,19 @@ export function fxRamp(col, n = 6) {
  * angleOffset＝原圖方向偏移（pixelfx 刀光是側視「面向右」、弧形偏上，轉一點才對準）、maxLight＝亮度上限。
  */
 export const FX_ADJUST = {
-  "melee/sword-slash": { size: "radius", k: 0.85, angleOffset: 0.75 },
-  "melee/double-slash": { angleOffset: 0.4 },
+  "melee/sword-slash": { size: "radius", k: 0.85, angleOffset: 0.75, hand: [6, -26], lift: -6 },
+  // 交叉斬、爪擊、連刺：只補「垂直於方向」的那段高度（交叉點／爪痕／大斬在原點前方 24–39 像素：配方把這段當成往前的打擊距離，保留）。
+  //   turnOnly＝只在旋轉時補（不旋轉的用法本來就是側視的手高，例：燼角伏獸抓住）。
+  //   槌擊（hammer-smash）不補：它砸在地面線上、碎石往下掉，旋轉後重力方向也跟著轉，偏移補不回來 → 配方改用 face（只左右鏡像）。
+  "melee/double-slash": { angleOffset: 0.4, hand: [0, -23], lift: -6, turnOnly: true },
+  "melee/claw-swipe": { hand: [0, -21], lift: -6, turnOnly: true },
+  "melee/dagger-flurry": { hand: [0, -26], lift: -6, turnOnly: true },
   "melee/spin-slash": { size: "radius", k: 0.9 },
-  "melee/thrust": { size: "reach", k: 1 },
-  "melee/whip-crack": { size: "length", k: 1 },
+  // hand＝側視人物「手上」的發射點（pixelfx 程式裡的 HX/HY，相對原點的像素）；lift＝補正後往上抬幾像素（沒寫 dy 時用）。見 handShift。
+  "melee/thrust": { size: "reach", k: 1, hand: [9, -20], lift: -6 },
+  "melee/whip-crack": { size: "length", k: 1, hand: [11, -21], lift: -6 },
+  "arcane/spell-charge": { hand: [15, -22], lift: -10 },
+  "lightning/charge-up": { hand: [15, -21], lift: -10 },
   "fire/fire-ring": { size: "reach", k: 1 },
   "lightning/thunderclap": { size: "reach", k: 1 },
   "impacts/ground-slam": { size: "reach", k: 1 },
@@ -39,7 +47,21 @@ export const FX_ADJUST = {
   "custom/energy-beam": { size: "length", k: 1 },
   "custom/bolt-link": { size: "length", k: 1 },
   "custom/blade-cyclone": { size: "radius", k: 1 },
+  "custom/ground-zone": { size: "radius", k: 1 },
+  "custom/guard-arc": { size: "radius", k: 1 },
 };
+
+/**
+ * 側視「手上」特效的位置補正（2026-11-30 稽核 C0）：pixelfx 把手放在原點右 hx、上 hy 像素，painter 先鏡像再旋轉，
+ * 所以這段偏移會跟著角度轉（朝左時掛到腳下、朝上下時偏到側邊）。回傳要加到產生位置的像素位移：
+ * 把手轉到同樣的角度後扣掉 → 發射點正好落在錨點（判定形狀的起點／中心），再由 lift／dy 統一往上抬到手的高度。
+ */
+export function handShift(name, angle = 0, flip = false, turned = true) {
+  const adj = FX_ADJUST[name], h = adj?.hand;
+  if (!h || (adj.turnOnly && !turned)) return { x: 0, y: 0 };
+  const hx = (flip ? -1 : 1) * h[0], c = Math.cos(angle), s = Math.sin(angle);
+  return { x: -(hx * c - h[1] * s), y: -(hx * s + h[1] * c) };
+}
 
 /** 一份配方（或 { 變體: 配方 } 表）用到的所有特效名稱（預先載入用）。 */
 export function fxNamesOf(value, out = []) {
@@ -104,7 +126,7 @@ export function createFxPlayer(rc) {
     const cx = Math.cos(dir), cy = Math.sin(dir);
     let { x, y } = basePos(ev, world);
     const rect = s?.kind === "rect";
-    const reach = rect ? s.length : s?.r ?? ev.r ?? ev.length ?? it.size ?? 1;
+    const reach = it.fitTo ? ev[it.fitTo] ?? 1 : rect ? s.length : s?.r ?? ev.r ?? ev.length ?? it.size ?? 1; // fitTo：大小改看事件的某個欄位（例：distance）
     const off = rect ? (s.offset ?? 0) : 0;
     switch (it.at ?? "origin") {
       case "hero": x = h.x; y = h.y; break;
@@ -147,7 +169,8 @@ export function createFxPlayer(rc) {
     }
     const e = entity(world, it.follow === "target" ? ev.targetId : ev.entityId ?? ev.targetId);
     if (!e) return null;
-    return () => (e.alive !== false ? { x: e.x * PX, y: e.y * PX + dy, angle: it.turn ? e.dir + angleOffset : undefined } : null);
+    const k = it.ahead ?? 0; // ahead：跟著實體面向往前（例：燧紋守者奔燧的身前判定區）
+    return () => (e.alive !== false ? { x: (e.x + Math.cos(e.dir ?? 0) * k) * PX, y: (e.y + Math.sin(e.dir ?? 0) * k) * PX + dy, angle: it.turn ? e.dir + angleOffset : undefined } : null);
   }
 
   /**
@@ -162,9 +185,11 @@ export function createFxPlayer(rc) {
       let it = it0;
       if (!it?.fx) return;
       if (it.chance !== undefined && Math.random() > it.chance) return;
-      const key = `${keyBase}:${i}`;
-      if (it.once && looping.get(key) && !looping.get(key).fx.done()) return; // 持續區域：已經在播就不重播
       const a = anchor(it, ev, world);
+      // 持續區域：已經在播就不重播。perSpot：鍵含位置（沿路留下的毒霧、四處落下的墨點不會被第一個擋掉，稽核 B11／B12；
+      //   只給「每次落在不同地方」的配方用：跟著英雄重複發的區域若含位置，每走一格就會多一份）
+      const key = it.once && it.perSpot ? `${keyBase}:${i}@${Math.round(a.x)},${Math.round(a.y)}` : `${keyBase}:${i}`;
+      if (it.once && looping.get(key) && !looping.get(key).fx.done()) return;
       const adj = FX_ADJUST[it.fx] ?? {};
       const palette = paletteFor(it, col);
       const opts = { light: Math.min(adj.maxLight ?? 0.45, it.light ?? 0.3), ...(palette ? { palette, ...sparksOf(it.fx, palette) } : {}), ...groundTone(it.fx), ...(it.opts ?? {}) };
@@ -174,26 +199,52 @@ export function createFxPlayer(rc) {
         opts.angle = mirrored ? a.dir + Math.PI - (adj.angleOffset ?? 0) : a.dir + (adj.angleOffset ?? 0);
         if (mirrored) opts.flip = true;
         if (it.rot) opts.angle += it.rot;
-      } else if (it.flip) opts.flip = true;
+      } else if (it.face) { if (Math.cos(a.dir) < -0.01) opts.flip = true; } // face：不旋轉、只依左右面向鏡像（側視的盾牌：轉成俯視會橫躺）
+      else if (it.flip) opts.flip = true;
       if (it.aim) opts.aim = a.dir;
+      for (const k of it.evOpts ?? []) if (ev[k] !== undefined) opts[k] = ev[k]; // evOpts：把事件欄位原樣交給特效選項（例：格擋範圍的 halfArc）
       const sizeKey = it.fit === true ? adj.size : typeof it.fit === "string" ? it.fit : null;
       if (sizeKey) opts[sizeKey] = Math.max(4, a.reach * PX * (it.k ?? adj.k ?? 1));
       if (it.actor) { const act = actorOf(it.actor === "target" ? entity(world, ev.targetId) : entity(world, ev.entityId ?? ev.targetId)); if (act) opts.actor = act; else if (it.actor === "required") return; }
-      const dy = it.dy ?? 0;
+      const handOn = adj.hand && (!adj.turnOnly || it.turn);
+      const dy = it.dy ?? (handOn ? adj.lift : 0) ?? 0;
+      const shift = handShift(it.fx, opts.angle ?? 0, !!opts.flip, !!it.turn);
+      // sustain：事件一直來（引導光束每次判定）就延長同一個實例、更新長度與角度，停了 life 秒後才淡出（不會每次重播起手）
+      if (it.sustain) {
+        const cur = looping.get(key);
+        if (cur && !cur.fx.done() && cur.keepUntil !== undefined) {
+          if (sizeKey) cur.fx.options[sizeKey] = opts[sizeKey];
+          if (opts.angle !== undefined) cur.fx.options.angle = opts.angle;
+          if (!cur.follow) { cur.x = a.x * PX + shift.x; cur.y = a.y * PX + dy + shift.y; }
+          cur.keepUntil = juice.time + (it.life ?? 0.3);
+          out.push(cur);
+          return;
+        }
+      }
       const extra = { speed: it.speed ?? 1, skip: it.skip ?? 0, layer: it.layer ?? "front" };
       // 持續多久：once／hold 指定；循環特效（loop）沒指定就用 life（預設 0.6 秒）自動結束，一次性特效可用 life 提早淡出
       const meta = fx.meta(it.fx), loop = !!meta?.loop;
       // 一次性但很長（> 3 秒）的特效沒指定 life 時，2.2 秒後淡出（戰鬥節奏；不讓煙柱、火海殘留遮畫面）
       if (!loop && (meta?.duration ?? 0) / (it.speed ?? 1) > 3 && it.life === undefined && !it.once && !it.hold) it = { ...it, life: 2.2 };
-      const hold = it.once === "seconds" ? (ev.seconds ?? 0.6) : it.once ?? (it.hold === "stance" || it.hold === "seconds" ? (ev.seconds ?? 0.6) : typeof it.hold === "number" ? it.hold : it.life ?? (loop && !["charge", "alive", "event"].includes(it.hold) ? 0.6 : null));
+      const hold = it.once === "seconds" ? (ev.seconds ?? 0.6) : it.once ?? (it.hold === "stance" || it.hold === "seconds" ? (ev.seconds ?? 0.6) : typeof it.hold === "number" ? it.hold : it.life ?? (loop && !["charge", "alive", "event", "action"].includes(it.hold) ? 0.6 : null));
       const follow = followFn(it, ev, world, dy, adj.angleOffset ?? 0);
-      if (follow) extra.follow = follow;
+      if (follow) extra.follow = handOn ? () => { const p = follow(); if (!p) return null; const sh = handShift(it.fx, p.angle ?? opts.angle ?? 0, !!opts.flip, !!it.turn); return { ...p, x: p.x + sh.x, y: p.y + sh.y }; } : follow;
       if (it.hold === "charge") extra.until = () => hero.action?.kind !== "charge";
+      else if (it.hold === "action") extra.until = () => hero.action?.kind !== it.action; // 英雄動作（it.action）還在就持續：時間會被延長的型態（化焰球，稽核 B14）
       else if (it.hold === "event") extra.until = ev.until ?? null;
       else if (it.hold === "alive") { const e = entity(world, ev.entityId ?? ev.targetId); extra.until = () => !e || e.alive === false || (ev.status && !e.statuses?.[ev.status]); }
       else if (hold) { const until = juice.time + hold; extra.until = () => juice.time > until; }
-      const inst = fx.spawn(it.fx, a.x * PX, a.y * PX + dy, opts, extra);
-      if (inst) { out.push(inst); if (it.once || it.hold === "alive") looping.set(key, inst); }
+      let made = null;
+      if (it.sustain) extra.until = () => juice.time > (made?.keepUntil ?? 0);
+      const inst = fx.spawn(it.fx, a.x * PX + shift.x, a.y * PX + dy + shift.y, opts, extra);
+      if (inst) {
+        out.push(inst);
+        if (it.sustain) { made = inst; inst.keepUntil = juice.time + (it.life ?? 0.3); }
+        if (it.once || it.sustain || it.hold === "alive") {
+          looping.set(key, inst);
+          if (looping.size > 400) for (const [k, v] of looping) if (v.fx.done()) looping.delete(k); // 位置鍵會越來越多：清掉播完的
+        }
+      }
     });
     return out;
   }
@@ -225,9 +276,10 @@ export function createFxPlayer(rc) {
       const ang = () => (it.turn ? p.dir + (adj.angleOffset ?? 0) + (it.rot ?? 0) : 0);
       const opts = { light: it.light ?? 0.5, ...(palette ? { palette } : {}), ...(it.opts ?? {}), angle: ang() };
       if (it.fit === "radius" || it.fit === "size") opts[it.fit] = Math.max(2, (p.r ?? 0.3) * PX * (it.k ?? 1));
-      const inst = fx.spawn(it.fx, p.x * PX, p.y * PX + dy, opts, {
+      const sh = () => handShift(it.fx, opts.angle ?? 0, false, !!it.turn); // 手上特效當本體：發射點對到投射物位置（C0）
+      const inst = fx.spawn(it.fx, p.x * PX + sh().x, p.y * PX + dy + sh().y, opts, {
         speed: it.speed ?? 1, layer: it.layer ?? "front",
-        follow: () => (p.alive === false || !world.entities.includes(p) ? null : { x: p.x * PX, y: p.y * PX + dy, angle: it.turn ? ang() : undefined }),
+        follow: () => (p.alive === false || !world.entities.includes(p) ? null : { x: p.x * PX + sh().x, y: p.y * PX + dy + sh().y, angle: it.turn ? ang() : undefined }),
       });
       b.insts[i] = inst ?? undefined;
     });

@@ -1,14 +1,20 @@
 // 房間修飾器的道具與獎勵（批次 roommods_more，純資料、可存檔）：祝福指引、貪婪之壺、崩解祭壇、秘藏、命運祭壇、末日之口、
 // 昇華祭壇、憎恨祭壇（＋詛咒）、迷憶石→墜星、混沌祭壇／腐化混沌祭壇（3 選 1 的「選項珠」）。
 // 道具放在 run.roomProps[節點]（只往後加，用索引定位）；選項珠 { kind:"choice", group, source, option }，選一個整組消失。
+// 另外：房間固定的設施（房間 params.fixedProps，樞光庭起點房 room.0057：無人商店、升級之井、祝福指引、昇華祭壇、神器給予者）＝placeFixedProps。
 // 呼叫者：run.js（placeRoomProps、onRoomCleared、enterNode、upgradeCost）、session.js（F 互動、編輯面板「升級」）。
 // 規格：behavior/csharp/Shrine_*.cs、RoomMod_*.cs、portable/CHAOS_REWARDS.md；數值在 src/content/batches/roommods_more.js。
 
 import { restoreRng, snapshotRng, nextFloat, int, range } from "../sim/rng.js";
 import { ESSENCE_QUALITY } from "../content/essences.js";
-import { CHAOS, CORRUPTED, CURSES } from "../content/batches/roommods_more.js";
+import { CHAOS, CORRUPTED } from "../content/batches/roommods_more.js";
+import { pickCurse } from "./curse_pool.js"; // 詛咒池（強度、權重、可行性）
+import { applyMarshChoice } from "./lucid_run.js"; // 清醒夢「宿命沼」
 import { rollSkill, rollEssence, dropItem, ACTIVE_SLOTS } from "./run.js";
 import { cookDish } from "./gem_effects.js";
+import { MERCHANT_BACKPACK } from "../content/hunted.js";
+import { rollSkillLevel, rollGemQuality } from "./loot_scaling.js";
+import { limboCostMult } from "./limbo.js"; // 靈薄獄深度 3：金幣花費 ×1.25（規格 GetAdjustedGoldAmount_Cost_Service）
 import { chaosExtraChoices, chaosGoldOnUse, doubleChaos, mawPriceMultiplier, mawProtects, disintegrateDust } from "./star_effects.js"; // 星座的掛點（沒有相關星座時都不改東西）
 
 const P = (content, key) => content.get(`roommod.${key}`).params;
@@ -19,7 +25,7 @@ const roundEven = (v) => { const f = Math.floor(v), d = v - f; return d > 0.5 ||
 const RARITY_ORDER = ["common", "rare", "epic", "legendary", "unique"];
 const NEXT_RARITY = { common: "rare", rare: "epic", epic: "legendary", legendary: "unique" };
 /** 物品的稀有度：角色專屬記憶（Q/R/被動，資料沒寫稀有度）＝ character（規格：昇華祭壇不能對它用）。 */
-const rarityOf = (def) => def.rarity ?? (def.kind === "skill" && def.slot !== "any" ? "character" : "common");
+export const rarityOf = (def) => def.rarity ?? (def.kind === "skill" && def.slot !== "any" ? "character" : "common"); // run.js 的價值／拆解表也用
 
 /** 用掉落亂數流做一件事（像 useShrine：restore → fn → snapshot）。 */
 function withLoot(run, fn) {
@@ -44,20 +50,18 @@ export function specialDust(content, run) {
 
 /** 依稀有度清單抽記憶（不出現已裝備的；清單為空或池空就退回一般抽法）。 */
 export function rollSkillOf(content, run, rng, rarities) {
-  const hero = content.get(run.heroId);
   const equipped = new Set(ACTIVE_SLOTS.map((s) => run.equipment.slots[s]?.id).filter(Boolean));
-  const own = [...hero.slots.q, ...hero.slots.r];
-  const pool = content.all("skill").filter((d) => (d.slot === "any" || own.includes(d.id)) && !equipped.has(d.id) && rarities.includes(rarityOf(d)));
+  const pool = content.all("skill").filter((d) => d.slot === "any" && !d.excludeFromPool && !equipped.has(d.id) && rarities.includes(rarityOf(d))); // 角色專屬不進池（規格）
   if (!pool.length) return rollSkill(content, run, rng);
-  return { kind: "skill", id: pool[int(rng, pool.length)].id, level: 1 };
+  const def = pool[int(rng, pool.length)], r = rarityOf(def);
+  return { kind: "skill", id: def.id, level: rollSkillLevel(rng, RARITY_ORDER.includes(r) ? r : "common", run.zoneIndex ?? 0) }; // 等級隨區域索引成長（規格 LootManager.SelectSkillLevel）
 }
 /** 依稀有度清單抽精華（品質照規格範圍）。exclude：不要抽到的 id。 */
 export function rollEssenceOf(content, run, rng, rarities, exclude = []) {
   const pool = content.all("essence").filter((d) => rarities.includes(d.rarity ?? "common") && !exclude.includes(d.id) && !d.excludeFromPool); // excludeFromPool：規格不掉落（黯裂扣等）
   if (!pool.length) return rollEssence(content, run, rng);
   const def = pool[int(rng, pool.length)];
-  const [lo, hi] = ESSENCE_QUALITY[def.rarity] ?? [25, 30];
-  return { kind: "essence", id: def.id, quality: Math.max(10, Math.round(range(rng, lo, hi) / 10) * 10) };
+  return { kind: "essence", id: def.id, quality: rollGemQuality(rng, def.rarity ?? "common", run.zoneIndex ?? 0) }; // 品質隨區域索引成長（規格 LootManager.SelectGemQuality）
 }
 /** 「高稀有度」抽法（規格 SelectSkillRarity(isHigh)；權重為假設：稀有 0.6、史詩 0.3、傳說 0.1）。 */
 function highRarity(rng) {
@@ -66,6 +70,31 @@ function highRarity(rng) {
 }
 
 // ---------------------------------------------------------------- 放置
+
+/** 神器給予者（規格 Shrine_ArtifactGiver＋Artifact.grantedStardust 60）：本作沒有神器收藏，拿起時給星塵 60 換成夢塵（×0.4，同「星塵遍地」；假設）。 */
+const ARTIFACT_STARDUST = 60, DUST_PER_STARDUST = 0.4;
+
+/**
+ * 房間固定的設施（房間 params.fixedProps；樞光庭起點房，位置照規格場景）：第一次進房時放進 run.roomProps（之後照存檔，不重複放）。
+ * 回傳這間房有沒有無人商店（run.js enterNode 接著開店；攤位在房間 shopStands）。
+ */
+export function placeFixedProps(content, run, nodeIndex) {
+  const node = run.map.nodes[nodeIndex];
+  const fixed = node.roomId && content.has(node.roomId) ? content.get(node.roomId).params.fixedProps : null;
+  if (!fixed) return false;
+  run.roomProps = run.roomProps ?? {};
+  const props = (run.roomProps[nodeIndex] = run.roomProps[nodeIndex] ?? []);
+  if (!props.some((p) => p.fixed)) {
+    for (const f of fixed) {
+      const at = { x: f.x, y: f.y, used: false, fixed: true };
+      if (f.kind === "guidance") { const q = P(content, f.blessed ? "blessed_guidance" : "spawn_guidance"); props.push({ kind: "guidance", ...at, cost: q.cost, healRatio: q.healRatio, ...(f.blessed ? { blessed: true } : {}) }); }
+      if (f.kind === "well") props.push({ kind: "well", ...at });
+      if (f.kind === "ascension") props.push({ kind: "ascension", ...at, uses: 0, locked: true }); // 起點房進房即清，所以一進來就能用
+      if (f.kind === "artifactGiver") props.push({ kind: "artifactGiver", ...at, artifact: f.artifact });
+    }
+  }
+  return fixed.some((f) => f.kind === "unmannedMerchant");
+}
 
 /** 第一次抵達：擺這批修飾器的道具（run.js placeRoomProps 呼叫；spot(i,n) 是那邊的避讓擺位函式）。 */
 export function placeMoreProps(content, run, node, rng, spot, props) {
@@ -191,6 +220,7 @@ function pickChoice(content, run, prop, ctx) {
     list.push({ kind: "hatredReward", x: prop.x, y: Math.round((prop.y - 1.6) * 16) / 16, strength, used: false });
     return { ok: true, event: "rmm.hatredChoose", strength, curse };
   }
+  if (prop.source === "marsh") return applyMarshChoice(content, run, prop); // 清醒夢「宿命沼」的苦難之種（src/run/lucid_run.js）
   if (prop.source === "cooking") return cookDish(content, run, prop); // 廚藝香的料理鍋（src/run/gem_effects.js）
   if (prop.source === "identity") {
     run.equipment.identity = o.id;
@@ -201,18 +231,14 @@ function pickChoice(content, run, prop, ctx) {
 
 // ---------------------------------------------------------------- 詛咒
 
-/** 加一個詛咒（規格 Shrine_Hatred.DoCurse：依權重選、50% 擊殺數／50% 走過的房間數）。 */
+/** 加一個詛咒（規格 Shrine_Hatred.DoCurse：依權重選（強度可用、可行；src/run/curse_pool.js）、50% 擊殺數／50% 走過的房間數）。 */
 function addCurse(content, run, rng, strength) {
   const p = P(content, "spawn_hatred");
-  const owned = new Set((run.curses ?? []).map((c) => c.id));
-  const ids = Object.keys(CURSES).filter((id) => !owned.has(id));
-  if (!ids.length) return null;
-  const total = ids.reduce((s, id) => s + CURSES[id].weight, 0);
-  let r = nextFloat(rng) * total, k = 0;
-  while (k < ids.length - 1 && r >= CURSES[ids[k]].weight) { r -= CURSES[ids[k]].weight; k++; }
+  const id = pickCurse(content, run, rng, strength);
+  if (!id) return null;
   const z = run.zoneIndex ?? 0, i = strength - 1;
   const kills = nextFloat(rng) < 0.5;
-  const curse = { id: ids[k], strength, type: kills ? "kills" : "travel", need: kills ? p.curseKills[i][0] + z * p.curseKills[i][1] : p.curseTravel[i], progress: 0 };
+  const curse = { id, strength, type: kills ? "kills" : "travel", need: kills ? p.curseKills[i][0] + z * p.curseKills[i][1] : p.curseTravel[i], progress: 0 };
   run.curses = [...(run.curses ?? []), curse];
   return curse;
 }
@@ -304,6 +330,11 @@ export function useRoomProp(content, run, index, ctx) {
         return { ok: true, event: "rmm.stash", items: placed, gold, dust, jackpot: score >= p.jackpot };
       });
     }
+    case "backpack": { // 商人的背包（規格 Shrine_Merchant_Backpack：40% 一個記憶、否則一個精華；src/content/hunted.js）
+      prop.used = true;
+      const item = withLoot(run, (rng) => (nextFloat(rng) <= MERCHANT_BACKPACK.spawnSkillRatio ? rollSkill(content, run, rng) : rollEssence(content, run, rng)));
+      return { ok: true, event: "item.drop", items: [dropItem(run, item, prop.x, prop.y + 1.4)] };
+    }
     case "destiny": { // 規格 Shrine_Destiny：領取展示中的精華（每人一次；獻祭後會再出現新的）
       if (!prop.offer) return { ok: false, reason: "empty" };
       const def = content.get(prop.offer);
@@ -333,6 +364,11 @@ export function useRoomProp(content, run, index, ctx) {
       return { ok: true, event: "rmm.open" };
     }
     case "hatredReward": return useHatredReward(content, run, prop);
+    case "artifactGiver": { // 神器給予者：看一看＝拿起神器（一次），星塵換夢塵
+      const dust = Math.round(ARTIFACT_STARDUST * DUST_PER_STARDUST);
+      run.dust += dust; prop.used = true;
+      return { ok: true, event: "rmm.artifact", dust, id: prop.artifact };
+    }
     default: return { ok: false };
   }
 }
@@ -374,10 +410,10 @@ export function destinyCost(content, prop) {
 }
 /** 這座祭壇對這個物品的價格（末日之口：金幣；昇華：金幣；命運：品質）。null＝不能對它用。 */
 export function editShrineCost(content, prop, entry, run = EDIT_CONTEXT.run) {
-  if (prop.kind === "maw") return Math.round(P(content, "maw_of_doom").costPerUse * prop.uses * mawPriceMultiplier(content, run)); // 星座「淨口之星」折扣
+  if (prop.kind === "maw") return Math.round(P(content, "maw_of_doom").costPerUse * prop.uses * mawPriceMultiplier(content, run) * limboCostMult(run)); // 星座「淨口之星」折扣；×靈薄獄
   if (prop.kind === "ascension") {
     const p = P(content, "spawn_ascension"), rarity = rarityOf(content.get(entry.id));
-    return NEXT_RARITY[rarity] ? roundEven((p.cost[rarity] ?? 30) * (1 + p.costPerUse * prop.uses)) : null;
+    return NEXT_RARITY[rarity] ? roundEven((p.cost[rarity] ?? 30) * (1 + p.costPerUse * prop.uses) * limboCostMult(run)) : null; // ×靈薄獄
   }
   if (prop.kind === "destiny") return entry.kind === "essence" ? destinyCost(content, prop) : null;
   return null;

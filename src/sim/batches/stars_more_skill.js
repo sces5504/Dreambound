@@ -32,7 +32,8 @@ const bump = (p, key, fn) => { if (typeof p[key] === "number") p[key] = fn(p[key
  *   identityScale { 參數: 比例 }（改角色被動）、singleTarget（每次施放只打第一個目標）、takenWhileCasting（施放期間受傷倍率）、
  *   mods（角色屬性，同 starMods）、hitAmp（同 starMods 的條件增傷，只算這個技能）、resetOnDodge、channelAura、packAp、
  *   onHit [{ type, ... }]、onCast [{ type, ... }]、onHurt [{ type: "cdrRatio", ratio }]、
- *   dmgField { 傷害段名: { 欄位: 值 } }（只改那一段）、flags { 名稱: 值 }（寫進 skill.params.star，給技能處理器的 opt-in 掛點讀）。
+ *   dmgField { 傷害段名: { 欄位: 值 } }（只改那一段）、flags { 名稱: 值 }（寫進 skill.params.star，給技能處理器的 opt-in 掛點讀）、
+ *   skillType（"ultimate"／"normal"：改技能類型；終極技靠戰鬥充能、沒有等級急速，src/sim/ultimate_charge.js）。
  */
 export function starSkillMods(world, hero, def, v, { level, skill }, hitCondition) {
   if (!skill) return;
@@ -41,6 +42,7 @@ export function starSkillMods(world, hero, def, v, { level, skill }, hitConditio
   if (p.cooldown !== undefined) bump(sp, "cooldown", (c) => Math.max(0.5, c + V(p.cooldown)));
   if (p.cooldownRatio !== undefined) bump(sp, "cooldown", (c) => Math.max(0.5, c * (1 + V(p.cooldownRatio))));
   if (p.setCooldown !== undefined && typeof sp.cooldown === "number") sp.cooldown = V(p.setCooldown);
+  if (p.skillType) skill.ultimate = p.skillType === "ultimate"; // 規格 NonUltimate／ChangeToUlt 星：SkillTrigger.type
   if (p.charges !== undefined) {
     const n = Math.round(V(p.charges));
     sp.charges = Math.max(1, (sp.charges ?? 1) + n);

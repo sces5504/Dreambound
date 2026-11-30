@@ -252,7 +252,7 @@ const BASE_ESSENCE_HANDLERS = {
     const apR = gemValue(p.apRatio, q), hpR = gemValue(p.bonusHpRatio, q);
     skill.onCast.push((w, h) => {
       h.auraUntil = w.tick + ticks(p.duration);
-      emit(w, "essence.proc", { kind: "aura", x: h.x, y: h.y, seconds: p.duration });
+      emit(w, "essence.proc", { kind: "aura", x: h.x, y: h.y, seconds: p.duration, r: p.radius }); // r：畫面的光環大小
       const n = Math.round(p.duration / p.interval);
       for (let i = 1; i <= n; i++) {
         schedule(w, p.interval * i, (w2) => {

@@ -37,9 +37,17 @@ export const ROOM_MODS = [
     { initDelay: [2, 4], interval: [5, 12], baseChance: 0.7, spread: 4, warn: 2.8, radius: 7, slow: 0.65, slowTime: 5 }, { shape: "bolt", hue: "#9a86e0" }),
   mod("spawn_miniboss", { type: "RoomMod_SpawnMiniBoss", spawnType: 1, chance: 0.04, difficultyScaling: 0, isMain: 1, modifiesRewards: 0, disallowOtherModifiers: 0, visibilityOnWorld: 0 },
     {}, { shape: "crown", hue: "#ffcf7a" }),
+  // 被獵人佔領（src/content/hunted.js）：不會隨機放置（規格 chance −1／0），只由獵人佔領時加上（src/run/mapgen.js）
+  mod("hunted", { type: "RoomMod_Hunted", spawnType: 0, chance: -1, difficultyScaling: 0, isMain: 1, modifiesRewards: 0, disallowOtherModifiers: 0, visibilityOnWorld: 2 },
+    {}, { shape: "eye", hue: "#8790d1" }),
+  mod("no_merchant", { type: "RoomMod_NoMerchant", spawnType: 0, chance: 0, difficultyScaling: 0, isMain: 0, modifiesRewards: 0, disallowOtherModifiers: 0, visibilityOnWorld: 0 },
+    {}, { shape: "eye", hue: "#c8a070" }),
+  mod("merchant_backpack", { type: "RoomMod_MerchantBackpack", spawnType: 2, chance: 0, difficultyScaling: 0, isMain: 0, modifiesRewards: 0, disallowOtherModifiers: 0, visibilityOnWorld: 2 },
+    {}, { shape: "eye", hue: "#c8a070" }),
 ];
 
 /** 規格難度的「有利節點倍率」（beneficialNodeMultiplier）與「不利節點倍率」。 */
 export const NODE_MULTIPLIER = {
   easy: { beneficial: 1.5, harmful: 1 }, normal: { beneficial: 1, harmful: 1 }, hard: { beneficial: 0.8, harmful: 1 }, nightmare: { beneficial: 0.6, harmful: 1 },
+  limbo: { beneficial: 0.6, harmful: 1 }, // diffLimbo（同夢魘）
 };

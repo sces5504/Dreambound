@@ -12,6 +12,7 @@ import { addBuff } from "../essences.js";
 import { aimAngle } from "../hero.js";
 import { rangedBasic } from "../skills/ranged_basic.js";
 import { startCooldown, castComplete, cutCooldownRatio, skillReady, growth } from "../skills/skill_common.js";
+import { lockUltimateCharge } from "../ultimate_charge.js";
 import { ready, cast, stepCast, strike, skillProjectile, emitFx, dashAction, stepDash, victimsIn } from "../skills/skill_kit.js";
 import { aimPoint, heroHeal, payHealth, lifeRatio } from "./heroes_more_common.js";
 
@@ -130,6 +131,7 @@ export const aurenaWarmRift = {
     const dir = (hero.dir = aimAngle(hero));
     cast(world, hero, skill, slot, p.channel, "warmRift", (w) => {
       const h = w.hero, st = skill.state;
+      castComplete(w, h, skill); // 施放完成在傷害之前（規格 OnCastComplete；B3：迴響鉚等才收得到這次的命中）
       const wither = witherOf(w, skill);
       payHealth(w, h, burstCost(w, h, skill), 1e-5); // 規格：最多付到「當前生命 − 0.00001」
       const shape = { kind: "arc", x: h.x, y: h.y, r: p.radius * (1 + p.rangePerStack * wither), dir, halfArc: (p.arcDeg * Math.PI) / 360 };
@@ -142,7 +144,6 @@ export const aurenaWarmRift = {
       st.wither = Math.min(p.maxStacks, wither + 1);
       st.witherUntil = w.tick + ticks(p.witherTime);
       emitFx(w, skill, "stack", { x: h.x, y: h.y, stacks: st.wither });
-      castComplete(w, h, skill);
     });
   },
   step: stepCast,
@@ -264,7 +265,8 @@ export const aurenaEchoRing = {
 function lockEchoCooldown(world, skill, delay) {
   const p = skill.params, total = ticks(p.ticks * p.interval);
   startCooldown(world, skill, p.cooldown);
-  skill.cooldownUntil += total;
+  if (skill.ultimate) lockUltimateCharge(world, skill, p.ticks * p.interval + delay); // 終極技：圈存續期間不充能
+  else skill.cooldownUntil += total;
   skill.state.activeUntil = world.tick + total + ticks(delay);
 }
 

@@ -21,6 +21,7 @@ export const TELEGRAPH_COLORS = {
   holy: { fill: [255, 220, 120], edge: [255, 245, 200] }, // 光屬性招式
   safe: { fill: [90, 255, 160], edge: [180, 255, 210] }, // 安全圈（站進去才不會被打）
   mirage: { fill: [255, 100, 190], edge: [255, 170, 220] }, // 幻膚的特殊攻擊（src/sim/mirage_skin.js）
+  frost: { fill: [110, 180, 255], edge: [190, 230, 255] }, // 冰地（持續區域）
 };
 
 export function createVfx() {
@@ -48,7 +49,9 @@ export function createVfx() {
 
     /** 地面層：預警（在角色下面）。progressOf(tele) 回傳 0..1。 */
     drawGround(ctx, em, cam, progressOf) {
-      for (const tele of telegraphs.values()) drawTelegraph(ctx, em, cam, tele, Math.max(0, Math.min(1, progressOf(tele))));
+      // 持續範圍（zone）先畫，一般預警與安全圈畫在上面（例：裂冠地龍咆哮的全房危險色上看得到綠色安全影）
+      for (const tele of telegraphs.values()) if (tele.zone) drawTelegraph(ctx, em, cam, tele, 0);
+      for (const tele of telegraphs.values()) if (!tele.zone) drawTelegraph(ctx, em, cam, tele, Math.max(0, Math.min(1, progressOf(tele))));
     },
 
     /** 不受光照影響的覆蓋層：傷害數字。 */
@@ -94,6 +97,7 @@ function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
 /** 預警：外框＋隨時間填滿（填滿＝命中瞬間）。 */
 function drawTelegraph(ctx, em, cam, tele, p) {
   const s = tele.shape;
+  if (tele.zone) p = 0.3; // 持續區域的外框（event_fx 的 ink.zone）：固定淡底、不填滿、不閃白（不像要爆炸）
   const col = TELEGRAPH_COLORS[tele.style] ?? TELEGRAPH_COLORS.danger;
   const pulse = 0.75 + 0.25 * Math.sin(performance.now() / 60);
   const x = s.x * PX - cam.x, y = s.y * PX - cam.y;
@@ -118,7 +122,8 @@ function drawTelegraph(ctx, em, cam, tele, p) {
   ctx.fillStyle = rgba(col.fill, fillA * 0.6);
   ctx.fill();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  // 逐漸填滿的內層
+  // 逐漸填滿的內層（持續區域沒有）
+  if (tele.zone) ctx.globalAlpha = 0;
   ctx.beginPath();
   if (s.kind === "circle") ctx.ellipse(x, y, s.r * PX * p, s.r * PX * 0.8 * p, 0, 0, Math.PI * 2);
   else if (s.kind === "rect") {
@@ -132,13 +137,14 @@ function drawTelegraph(ctx, em, cam, tele, p) {
   }
   ctx.fillStyle = rgba(col.fill, tele.style === "aim" ? 0.1 : 0.32);
   ctx.fill();
+  ctx.globalAlpha = 1;
   // 發光外框（進 emissive 會 bloom）
   paths(em);
   em.strokeStyle = rgba(col.edge, edgeA * (tele.style === "aim" ? 0.5 : 0.85));
   em.lineWidth = tele.style === "boss" ? 2 : 1;
   em.stroke();
   // 即將命中時外框閃白
-  if (p > 0.82 && tele.style !== "aim") {
+  if (p > 0.82 && tele.style !== "aim" && !tele.zone) {
     em.strokeStyle = rgba([255, 255, 255], (p - 0.82) * 4);
     em.stroke();
   }

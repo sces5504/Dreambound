@@ -17,7 +17,7 @@ for (const difficulty of difficulties) for (const skill of [1, 0.75, 0.55]) {
     for (let seed = 1; seed <= seeds; seed++) {
       const { summary } = recordRun({ seed: seed * 101, picks, difficulty, botOptions: { skill } });
       const r = summary.result;
-      if (r.outcome === "victory") wins++;
+      if (r.outcome === "victory" || (r.loopIndex ?? 0) >= 1) wins++; // 打完寂鐘原走一般出口會進第 2 週目（src/run/loop.js）：進到第 2 週目也算通關
       else deaths.push(summary.roomOrder.at(-1).replace("room.", ""));
       const boss = summary.rooms.find((x) => x.roomId === "room.riftcrown_clearing");
       if (boss) { bossTicks += boss.ticks; bossFights++; }

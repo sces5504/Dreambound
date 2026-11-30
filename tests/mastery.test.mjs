@@ -8,7 +8,7 @@ export default {
     t.ok(Math.abs(rewardedMasteryPoints(60) - (20 * 1.55 + 20 * 1.35 + 20 * 1.2) * 1600) <= 2);
   },
   "首領擊殺下限：時間很短也至少有 首領×7 分鐘"(t) {
-    t.eq(runMastery({ combatSeconds: 10, bossKills: 2, miniBossKills: 0 }), rewardedMasteryPoints(14));
+    t.eq(runMastery({ combatSeconds: 10, bossKills: 2 }), rewardedMasteryPoints(14));
   },
   "等級門檻與升級"(t) {
     const m = { level: 0, current: 0, total: 0 };

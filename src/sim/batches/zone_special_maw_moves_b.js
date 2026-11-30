@@ -7,7 +7,7 @@ import { angleTo, dist } from "../geometry.js";
 import { spawnProjectile } from "../projectiles.js";
 import { shapeHits } from "../areas.js";
 import { dealDamage, heal, addShield } from "../combat.js";
-import { startCutscene } from "../cutscene.js";
+import { startCutscene, cameraCue } from "../cutscene.js";
 import { createEnemy, startAction, setCooldown, channelOf, postOf, enemyDamage, inRange, ready, walkToward, enemySpeed } from "../enemies/common.js";
 import { DEG, easeOutQuad, easeInOutQuad, lerp, roll, rollRange, insideCircle, arenaOf, inRoom, pathable, warnArea, afterEnemy, movePhase, displace, useCharge, banner, cancel } from "./zone_special_kit.js";
 import {
@@ -53,7 +53,7 @@ export function summonBeast(world, e, p) {
   b.hover = true; // 懸浮：靜止時也輪播影格（繪製器）
   e.ai.pact = b.id;
   emit(world, "enemy.summon", { entityId: b.id });
-  emit(world, "camera.cue", { focus: { entityId: b.id }, zoom: 1.35, seconds: 1.1 });
+  cameraCue(world, { focus: { entityId: b.id }, zoom: 1.35, seconds: 1.1 });
   return b;
 }
 
@@ -94,7 +94,7 @@ export function purgatory(world, e) {
   const m = e.moves.purgatory, A = arenaOf(world);
   lockCooldown(world, e, "purgatory", m.channel + m.post + 3);
   banner(world, "mawPurgatory");
-  emit(world, "camera.cue", { focus: { x: A.x, y: A.y }, zoom: 0.82, seconds: m.channel + 1.5 });
+  cameraCue(world, { focus: { x: A.x, y: A.y }, zoom: 0.82, seconds: m.channel + 1.5 });
   const ch = channelOf(e, m.channel);
   startAction(world, e, "purgatory", [
     movePhase("charge", ch, { x: A.x, y: A.y }, easeInOutQuad, { phasing: true }),
@@ -195,7 +195,7 @@ export function cataclysm(world, e) {
       id: "maw.cataclysm", seconds: m.transform, aiResumeDelay: 0.2,
       shots: [{ t: 0, focus: { entityId: e.id }, zoom: 1.7, ease: 0.25 }, { t: m.transform * 0.6, focus: { entityId: e.id }, zoom: 0.85, ease: 0.3 }],
     });
-  } else emit(world, "camera.cue", { focus: { entityId: e.id }, zoom: 0.85, seconds: 3 });
+  } else cameraCue(world, { focus: { entityId: e.id }, zoom: 0.85, seconds: 3 });
   for (let k = 0; k < m.count; k++) afterEnemy(world, e, m.transform + m.interval * k, (w) => meteor(w, e));
   afterEnemy(world, e, main, (w) => {
     releaseCooldown(w, e, "cataclysm");

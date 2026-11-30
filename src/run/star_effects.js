@@ -12,14 +12,16 @@ import { starValue, starParam } from "../sim/stars.js";
 import { hashSeed, createRng, nextFloat, int, restoreRng, snapshotRng } from "../sim/rng.js";
 import { CHAOS } from "../content/batches/roommods_more.js";
 import { hiddenNodes } from "./map_fog.js";
+import { limboCostMult } from "./limbo.js"; // 靈薄獄深度 3：金幣花費 ×1.25
 
 const CHAOS_COMMON = CHAOS.pools.common; // 知識之書的屬性池（規格 Shrine_Chaos.poolByRarity[Common]）
 
 const has = (content, run, effect) => starValue(content, run.stars, effect) !== 0;
 
-/** 只算 params.zoneIndex 符合目前區域（或沒指定）的星。 */
+/** 只算 params.zoneIndex／params.zone（區域 id）符合目前區域（或沒指定）的星。 */
 function zoneValue(content, run, effect, zoneIndex) {
-  const ok = (run.stars ?? []).filter(({ id }) => content.has(id) && (content.get(id).params.zoneIndex === undefined || content.get(id).params.zoneIndex === zoneIndex));
+  const fits = (p) => (p.zoneIndex === undefined || p.zoneIndex === zoneIndex) && (p.zone === undefined || p.zone === run.zoneId);
+  const ok = (run.stars ?? []).filter(({ id }) => content.has(id) && fits(content.get(id).params));
   return starValue(content, ok, effect);
 }
 
@@ -124,7 +126,7 @@ export function starsOnDismantle(content, run, item, baseDust) {
 }
 
 /** 指引祭壇的價格（GuidanceShrineDiscount）。 */
-export const guidanceCost = (content, run, cost) => Math.max(0, Math.round(cost * (1 - Math.min(1, starValue(content, run.stars, "guidanceDiscount")))));
+export const guidanceCost = (content, run, cost) => Math.max(0, Math.round(cost * (1 - Math.min(1, starValue(content, run.stars, "guidanceDiscount"))) * limboCostMult(run))); // ×靈薄獄（規格 GetAdjustedGoldAmount_Cost_Service）
 
 /** 用了指引祭壇：記在「指引增生」星的紀錄上（英雄最大生命 +v／次，見 sim 處理器 starEntryStacks）。 */
 export function starsOnGuidance(content, run) {

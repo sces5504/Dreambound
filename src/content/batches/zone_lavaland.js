@@ -81,8 +81,8 @@ const ENEMIES = [
     },
   },
   {
-    // 熔脊柱｜熔脈立柱（Mon_LavaLand_InfernusPillar）：首領的無敵柱，人口 0、不可阻擋、不會動；障礙半徑 0.7（NavMeshObstacle extents）
-    id: "enemy.lava_pillar", kind: "enemy", behavior: "lavaPillar", nameKey: "enemy.lava_pillar.name", sourceRef: "enemy.0036",
+    // 熔脊柱｜熔脈立柱（Mon_LavaLand_InfernusPillar）：首領的無敵柱，人口 0、不可阻擋、不會動；障礙半徑 0.7（NavMeshObstacle extents）；規格 type＝Lesser（次級：經驗、金幣、回復球機率都照次級，2026-11-30 補）
+    id: "enemy.lava_pillar", kind: "enemy", behavior: "lavaPillar", monsterType: "lesser", nameKey: "enemy.lava_pillar.name", sourceRef: "enemy.0036",
     params: {
       hp: 250, ad: 20, ap: 20, speed: 0, radius: 0.7, mass: 999, cost: 0, unstoppable: true, spawnTime: 1,
       moves: { pillarBolt: { interval: 0.6, speed: 30, radius: 0.4 } }, // 每 0.6 秒（嚴格超過）朝首領射追蹤彈（純表現）

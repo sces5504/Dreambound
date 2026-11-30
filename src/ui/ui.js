@@ -1,9 +1,9 @@
-// DOM 介面的總管：決定現在顯示哪個畫面（標題、選角、地圖、結算、暫停），並每幀更新 HUD 與編輯配裝面板。
+// DOM 介面的總管：決定現在顯示哪個畫面（標題、大廳、地圖、結算、暫停），並每幀更新 HUD 與編輯配裝面板。
 // 各畫面在 screen_*.js；HUD 在 hud.js；編輯面板在 edit_panel.js；技能／精華的圖示與說明卡在 item_view.js。
 // 只讀 session 的狀態，按鈕呼叫 actions（由 main.js 提供）。文字一律從 locale 取。
 
 import { titleScreen } from "./screen_title.js";
-import { selectScreen } from "./screen_select.js";
+import { lobbyScreen } from "./screen_lobby.js";
 import { mapScreen } from "./screen_map.js";
 import { resultsScreen } from "./screen_results.js";
 import { pauseScreen } from "./screen_pause.js";
@@ -37,9 +37,10 @@ export function createUi({ content, audio, actions }) {
   return {
     title: (hasSave) => show(`title${hasSave}`, () => titleScreen(ctx, hasSave)),
     codex: () => show(`codex${codexState.tab}${codexState.sel}`, () => codexScreen({ ...ctx, actions: { ...actions, refresh: () => {} } }, codexState)),
-    select: () => {
-      if (!screenKey.startsWith("select")) selectState.seed = rollSeed(); // 每次進選角都重新骰種子（同一次開網頁連玩好幾局不會一直是同一張地圖、同樣的掉落）
-      show(`select${selectState.heroId ?? ""}`, () => selectScreen(ctx, selectState));
+    /** 大廳（screen_lobby.js：選角面板＋既視感＋多人／教學空位）。 */
+    lobby: () => {
+      if (!screenKey.startsWith("lobby")) selectState.seed = rollSeed(); // 每次進大廳都重新骰種子（同一次開網頁連玩好幾局不會一直是同一張地圖、同樣的掉落）
+      show(`lobby${selectState.heroId ?? ""}`, () => lobbyScreen(ctx, selectState));
     },
     map: (run) => show(`map${run.zoneId}${run.currentNode}${run.phase}${run.devFreeTravel ? 1 : 0}`, () => mapScreen(ctx, run)),
     results: (run) => show("results", () => resultsScreen(ctx, run)),

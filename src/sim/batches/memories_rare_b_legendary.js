@@ -42,6 +42,14 @@ export const blizzard = {
     st.fields = st.fields.filter((f) => f.alive).concat(field);
     emit(world, "cast", { heroId: hero.id, skill: "blizzard", x: hero.x, y: hero.y, dir: aimAngle(hero) });
     emitFx(world, skill, "zone", { x: pt.x, y: pt.y, shape: circle(pt.x, pt.y, p.radius), seconds: waves * p.waveInterval });
+    // 畫面：每波開始時在圓內幾個固定點落下冰錐（hitDelay 秒後著地＝傷害那一刻；2026-11-30 使用者指示「時機對上傷害、範圍是有圓心半徑的圓」）
+    for (let i = 0; i < waves; i++) schedule(world, p.waveInterval * i, (w) => {
+      if (!curHero(w, hero).alive || !field.alive) return;
+      for (let k = 0; k < p.icicles; k++) {
+        const a = (k / p.icicles) * Math.PI * 2 + i * 0.9, d = k === 0 ? 0 : p.radius * 0.6; // 第一根在圓心，其餘繞一圈；每波轉一點
+        emitFx(w, skill, "fall", { x: pt.x + (k === 0 ? 0 : Math.cos(a) * d), y: pt.y + (k === 0 ? 0 : Math.sin(a) * d), seconds: p.hitDelay });
+      }
+    });
     for (let i = 0; i < waves; i++) schedule(world, p.waveInterval * i + p.hitDelay, (w) => {
       const h = curHero(w, hero);
       if (!h.alive || !field.alive) return;
@@ -477,7 +485,7 @@ const monsterDamageCurve = (x) => {
 };
 // 規格 diff*.damageFactorBeforeLoop／AfterLoop（同 src/run/difficulty.js LOOP_FACTORS 的傷害欄）。
 // 假設：模擬裡不知道難度（world.difficulty 沒人設定）→ 用普通難度；總區域數取 5、循環後係數與循環前相同。
-const COMPANION_LOOP = { easy: 0.7, normal: 0.75, hard: 0.8875, nightmare: 0.95 };
+const COMPANION_LOOP = { easy: 0.7, normal: 0.75, hard: 0.8875, nightmare: 0.95, limbo: 0.95 }; // limbo＝diffLimbo（同夢魘）
 /** 熔燈獸最大生命：基礎 250 × f(x)，z＝(技能等級−1)/3，x＝min(z,總區域數)×循環前係數＋max(z−總區域數,0)×循環後係數。 */
 export function moltenCompanionHp(base, level, difficulty = "normal", totalZones = 5) {
   const k = COMPANION_LOOP[difficulty] ?? COMPANION_LOOP.normal, z = (level - 1) / 3;

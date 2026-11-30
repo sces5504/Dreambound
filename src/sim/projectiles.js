@@ -1,14 +1,15 @@
 // 投射物：直線飛行（可加速）、可追蹤、撞牆消散、命中後消失（或穿透）。
 // 建立時發 projectile.spawn，結束時發 projectile.end；顯示層用實體位置畫彈心與拖尾。
 
-import { addEntity, emit, enemiesOf, solidRects } from "./world.js";
+import { addEntity, emit, victimsOf, solidRects } from "./world.js";
 import { circleRectPush, dist2, angleTo, turnToward } from "./geometry.js";
 import { dealDamage } from "./combat.js";
 import { isSolidForShots } from "./room_grid.js";
 
 /**
  * @param {object} o { source, team, x, y, dir, speed, maxSpeed, accel, r, maxDist, damage, type, tags,
- *                     homingId, turnRate, pierce, passWalls, onHit, style, knockback, hitstop }
+ *                     homingId, turnRate, pierce, passWalls, onHit, onHitRaw, onEnd, style, knockback, hitstop }
+ *   onEnd(world, p, reason)：投射物結束時呼叫（reason：range 飛完、wall 撞牆、hit 命中消失），例：聚式光彈打空後在終點找下一個目標。
  */
 export function spawnProjectile(world, o) {
   const p = addEntity(world, {
@@ -21,7 +22,7 @@ export function spawnProjectile(world, o) {
     damage: o.damage ?? 0, dmgType: o.type ?? "physical", tags: o.tags ?? {},
     homingId: o.homingId ?? 0, turnRate: o.turnRate ?? 0,
     pierce: !!o.pierce, passWalls: !!o.passWalls, hitIds: [],
-    onHit: o.onHit ?? null, onHitRaw: o.onHitRaw ?? null, style: o.style ?? "spit", element: o.element ?? null,
+    onHit: o.onHit ?? null, onHitRaw: o.onHitRaw ?? null, onEnd: o.onEnd ?? null, style: o.style ?? "spit", element: o.element ?? null,
     knockback: o.knockback ?? null, hitstop: o.hitstop ?? 0, canCrit: !!o.canCrit,
   });
   emit(world, "projectile.spawn", { projId: p.id, style: p.style, x: p.x, y: p.y, dir: p.dir, team: p.team });
@@ -31,6 +32,7 @@ export function spawnProjectile(world, o) {
 function endProjectile(world, p, reason) {
   p.alive = false;
   emit(world, "projectile.end", { projId: p.id, style: p.style, x: p.x, y: p.y, reason, team: p.team });
+  p.onEnd?.(world, p, reason);
 }
 
 function hitsWall(world, p) {
@@ -56,7 +58,7 @@ export function updateProjectiles(world, heroDt, enemyDt) {
     p.traveled += step;
     if (p.traveled >= p.maxDist) { endProjectile(world, p, "range"); continue; }
     if (!p.passWalls && hitsWall(world, p)) { endProjectile(world, p, "wall"); continue; }
-    for (const target of enemiesOf(world, p.team)) {
+    for (const target of victimsOf(world, p.team, p.sourceId)) { // 清醒夢「至暗衝動」：怪物的投射物也打其他怪物（world.js victimsOf）
       if (p.hitIds.includes(target.id)) continue;
       if (dist2(p.x, p.y, target.x, target.y) > (p.r + target.r) ** 2) continue;
       p.hitIds.push(target.id);

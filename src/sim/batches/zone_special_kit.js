@@ -8,7 +8,7 @@ import { nextFloat } from "../rng.js";
 import { spawnArea, shapeHits, cancelAreasFrom, cancelArea } from "../areas.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
-import { enemyDamage, ready, setCooldown } from "../enemies/common.js";
+import { enemyDamage, ready, setCooldown, cdTicks } from "../enemies/common.js";
 import { isWalkable, nearestOpen } from "../room_grid.js";
 
 export const DEG = Math.PI / 180;
@@ -79,8 +79,8 @@ export function strike(world, e, o) {
 }
 
 /** 純預警（不造成傷害，到時間收起）：給「傷害由別處判定」的招式畫出範圍。可以之後改 area.shape 的位置／方向（預警會跟著畫）。 */
-export function warnArea(world, e, shape, seconds, style = "boss") {
-  return spawnArea(world, { source: e, team: e?.team ?? "enemy", shape, delay: Math.max(0.05, seconds), damage: 0, visualOnly: true, style });
+export function warnArea(world, e, shape, seconds, style = "boss", { lasting = false } = {}) {
+  return spawnArea(world, { source: e, team: e?.team ?? "enemy", shape, delay: Math.max(0.05, seconds), damage: 0, visualOnly: true, style, lasting }); // lasting：持續範圍（畫面只標範圍，見 areas.js）
 }
 
 /**
@@ -163,17 +163,17 @@ export function useCharge(world, e, move, cooldown) {
   const c = e.charges[move];
   if (!c) return setCooldown(world, e, move, cooldown);
   refill(world, e, move);
-  if (c.count === c.max) c.next = world.enemyClock + ticks(cooldown);
+  if (c.count === c.max) c.next = world.enemyClock + cdTicks(e, cooldown);
   c.count--;
   c.cooldown = cooldown;
 }
 function refill(world, e, move) {
   const c = e.charges[move];
-  while (c.count < c.max && world.enemyClock >= c.next) { c.count = Math.min(c.max, c.count + (c.added ?? 1)); c.next += ticks(c.cooldown); } // added：規格 addedCharges（預設 1）
+  while (c.count < c.max && world.enemyClock >= c.next) { c.count = Math.min(c.max, c.count + (c.added ?? 1)); c.next += cdTicks(e, c.cooldown); } // added：規格 addedCharges（預設 1）
 }
 /** 設定充能上限（規格 PhaseSwitcher：Adapt／Rage 的斷步 maxCharges=2、addedCharges=2）。 */
 export function setCharges(world, e, move, max, cooldown) {
-  e.charges[move] = { max, count: max, next: world.enemyClock + ticks(cooldown), cooldown };
+  e.charges[move] = { max, count: max, next: world.enemyClock + cdTicks(e, cooldown), cooldown };
 }
 /** 重設冷卻（規格 ResetCooldown）。 */
 export const resetCooldown = (e, move) => { e.cooldowns[move] = 0; if (e.charges[move]) e.charges[move].count = e.charges[move].max; };

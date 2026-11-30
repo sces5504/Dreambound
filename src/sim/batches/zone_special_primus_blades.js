@@ -8,10 +8,9 @@ import { schedule } from "../world.js";
 import { dist, angleTo } from "../geometry.js";
 import { spawnProjectile } from "../projectiles.js";
 import { insideCircle, rollRange, pathable } from "./zone_special_kit.js";
-import { sliceAt } from "./zone_special_primus_arena.js";
 
-/** 可走的地面（規格導航網格的近似）：房間內、沒有障礙、不在已碎的片塊上。 */
-const walkable = (world, x, y) => pathable(world, x, y, 0.3) && !sliceAt(world, x, y)?.broken;
+/** 可走的地面（規格導航網格的近似）：房間內、沒有障礙。 */
+const walkable = (world, x, y) => pathable(world, x, y, 0.3);
 
 /** 規格 LinearSweep：從 (x0,y0) 往 (x1,y1) 走，停在最後一個可走的點（每 0.2 格檢查一次）。 */
 export function linearSweep(world, x0, y0, x1, y1) {
