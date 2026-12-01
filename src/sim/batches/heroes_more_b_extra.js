@@ -40,7 +40,6 @@ export const parryGuard = {
   ...dodgeBase,
   init(world, hero, skill) {
     dodgeBase.init(world, hero, skill);
-    const evade = hero.onEvade;
     hero.onEvade = (w, h, hit) => {
       if (h.parryUntil > w.tick) {
         h.parryUntil = 0; // 一次截擊只成功一次（防同一事件返還兩次）
@@ -50,7 +49,6 @@ export const parryGuard = {
         emitFx(w, h.skills.movement ?? skill, "buff", { x: h.x, y: h.y, seconds: 0.4, success: true });
         h.onParry?.(w, h);
       }
-      evade(w, h, hit);
     };
   },
   use(world, hero, skill, slot) {
@@ -64,7 +62,6 @@ export const parryGuard = {
     hero.action = hero.parryAction = { kind: "parry", slot, t: 0, duration, allowMove: true, baseR };
     hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + duration);
     hero.dodgeInvuln = true;
-    hero.perfectThisDodge = false;
     hero.parryUntil = world.tick + duration;
     emitFx(world, skill, "buff", { x: hero.x, y: hero.y, seconds: p.duration, r: hero.r, halfArc: Math.PI }); // r：放大後的身體半徑＝截得到攻擊的範圍（畫面 custom/guard-arc 整圈）
     emit(world, "dodge", { heroId: hero.id, x: hero.x, y: hero.y, dir: hero.dir, distance: 0, skillId: skill.id });

@@ -36,7 +36,7 @@ export function init(world, e) {
   drive(world, e);
 }
 
-/** 驅動器：每 tick 看敵方時鐘走了幾步，就推進幾步實例與召喚冷卻（見切慢動作時跟著變慢；首領死了就停）。 */
+/** 驅動器：每 tick 看敵方時鐘走了幾步，就推進幾步實例與召喚冷卻（首領死了就停）。 */
 function drive(world, e) {
   if (!e.alive) return;
   const n = world.enemyClock - e.ai.clock;

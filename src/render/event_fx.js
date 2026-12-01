@@ -125,11 +125,6 @@ export function createEventFx(rc) {
         }
         case "resolve.end": break;
         case "dodge": fxp.play(heroFx(world, "dodge"), ev, world, null, "dodge"); addAfterimages(0.2); break;
-        case "perfectDodge":
-          run("perfectDodge", ev, world);
-          flash(0.18, [0.6, 0.95, 1]); wave(ev.x, ev.y, 0.9); juice.aberration = Math.max(juice.aberration, 1.2);
-          markers.push({ kind: "text", text: t("fx.perfect"), x: ev.x, y: ev.y, t: 0, life: 0.8, color: "#bff6ff" });
-          break;
         case "parry":
           run("parry", ev, world);
           flash(0.35, [1, 0.95, 0.8]); wave(ev.x, ev.y, 1.6); shake(0.5); juice.aberration = 1.6;

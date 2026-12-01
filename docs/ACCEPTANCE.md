@@ -13,7 +13,7 @@
 ## 回放案例格式
 
 - `tests/cases/<案例>.json`：腳本 `{ seed, heroId, picks, difficulty, steps }`。`steps` 依序為 `node`（選路）、`room`（`ticks` 與壓縮的每 tick 命令 `[tick, mx, my, ax, ay, 按鍵位元]`；撿取、放槽、拆解都在命令裡；可選的 `ops: [[tick, 編輯操作]]` 給編輯模式）。按鍵位元見 `src/run/commands.js`。
-- `tests/goldens/<案例>.json`：比對基準：房間順序、每房關鍵事件（生成、死亡、清房、首領階段、格擋、見切…）、命中總量、房間 RNG 最終狀態、每個安全節點的存檔雜湊、最後存檔雜湊、結算。
+- `tests/goldens/<案例>.json`：比對基準：房間順序、每房關鍵事件（生成、死亡、清房、首領階段、格擋…）、命中總量、房間 RNG 最終狀態、每個安全節點的存檔雜湊、最後存檔雜湊、結算。
 - 案例由確定性機器人（`src/bot/autopilot.js`）產生；改動平衡或流程後執行 `npm run goldens` 重生，並在 `docs/PROGRESS.md` 記錄原因。
 
 ## 新增一個回放案例

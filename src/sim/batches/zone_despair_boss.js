@@ -175,7 +175,7 @@ const POOL0 = {
         },
         onTick: (w, self, a) => {
           if (w.hero.alive) self.dir = turnToward(self.dir, angleToHero(w, self), 1.2 * DT); // 格擋中慢慢轉向（繞到背後就打得到）
-          if (self.guard) { self.guard.dir = self.dir; self.guard.until = w.tick + 2; } // 格擋跟著階段（敵方時鐘）走，見切慢動作時也不會提早失效
+          if (self.guard) { self.guard.dir = self.dir; self.guard.until = w.tick + 2; } // 格擋跟著階段（敵方時鐘）走，不會提早失效
           if (w.enemyClock > a.data.nextShot) { a.data.nextShot = w.enemyClock + ticks(randRange(w.rng, m.shootInterval[0], m.shootInterval[1])); guardShell(w, self, m); }
         },
         onEnd: (w, self) => { self.guard = null; },

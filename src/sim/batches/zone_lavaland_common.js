@@ -15,7 +15,7 @@ export const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
 export const easeOutCubic = (t) => 1 - (1 - t) ** 3;
 
 /**
- * 依「敵方時鐘」延遲 seconds 秒執行 fn（見切慢動作時跟敵人一起變慢；預警圈也用敵方時鐘，兩者才會對得上）。
+ * 依「敵方時鐘」延遲 seconds 秒執行 fn（預警圈也用敵方時鐘，兩者才會對得上）。
  * 每 tick 用 world.schedule 輪詢一次，重播一致。
  */
 export function later(world, seconds, fn) {

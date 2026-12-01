@@ -117,8 +117,6 @@ export const LOCALE = {
     "reward.resolve_wildfire.desc": "凜決爆裂範圍與傷害提升，每次命中延長架式 0.25 秒。",
     "reward.gale_step.name": "疾風步",
     "reward.gale_step.desc": "追風步 +1 充能，迴避路徑留下切割風刃。",
-    "reward.clean_read.name": "見切",
-    "reward.clean_read.desc": "完美迴避時時間變慢，接下來 3 擊必定暴擊。",
     "reward.blood_pact.name": "血契",
     "reward.blood_pact.desc": "暴擊時回復 2.5% 最大生命。",
     "reward.starfall.name": "星墜",
@@ -218,7 +216,7 @@ export const LOCALE = {
     "ui.edit.rightClick": "拖曳交換・右鍵卸下",
     "ui.toast.socketsFull": "這個技能槽的精華插槽已滿",
     // ---- 畫面上的浮字與橫幅（render/event_fx.js）----
-    "fx.perfect": "見切", "fx.parry": "迎刃", "fx.stagger": "破勢", "fx.bossRage": "裂冠震怒", "fx.rage": "狂怒",
+    "fx.parry": "迎刃", "fx.stagger": "破勢", "fx.bossRage": "裂冠震怒", "fx.rage": "狂怒",
     "fx.merged": "合併", "fx.rest": "休整", "fx.cleared": "清除", "fx.sealed": "封鎖",
     "el.fire": "火焰", "el.cold": "寒冷", "el.light": "光", "el.dark": "暗",
     "dmgtype.physical": "物理", "dmgtype.magic": "魔法", "dmgtype.true": "純粹", "stat.bonusHp": "額外生命",
@@ -335,7 +333,7 @@ export const LOCALE = {
     "stat.maxHp": "生命", "stat.attackDamage": "攻擊", "stat.abilityPower": "法力", "stat.armor": "護甲", "stat.moveSpeed": "移速", "stat.critChance": "暴擊",
     // ---- 結算、暫停 ----
     "ui.results.win": "裂冠倒下，暮穗林的夢醒了", "ui.results.lose": "夢在林間碎裂……",
-    "ui.results.time": "戰鬥時間", "ui.results.rooms": "通過房間", "ui.results.kills": "擊倒敵人", "ui.results.perfect": "完美迴避",
+    "ui.results.time": "戰鬥時間", "ui.results.rooms": "通過房間", "ui.results.kills": "擊倒敵人",
     "ui.results.dealt": "造成傷害", "ui.results.taken": "承受傷害",
     "ui.pause": "暫停", "ui.resume": "繼續", "ui.toTitle": "回到標題（進度已存）", "ui.volume": "音效音量", "ui.settings": "設定", "ui.settings.shake": "鏡頭震動", "ui.settings.shake.light": "輕", "ui.settings.shake.normal": "正常", "ui.settings.shake.heavy": "重",
     "ui.musicVolume": "音樂音量",

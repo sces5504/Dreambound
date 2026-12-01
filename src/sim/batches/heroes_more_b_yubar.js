@@ -28,7 +28,7 @@ function endProj(world, p) {
   emit(world, "projectile.end", { projId: p.id, style: p.style, x: p.x, y: p.y, reason: "skill", team: p.team });
 }
 
-/** 閃星：朝游標瞬移（0.35 秒、無敵、不受碰撞）；迴避共用流程（充能、onDodge、見切）。 */
+/** 閃星：朝游標瞬移（0.35 秒、無敵、不受碰撞）；迴避共用流程（充能、onDodge）。 */
 export const starFlicker = {
   ...dodgeBase,
   use(world, hero, skill, slot) {

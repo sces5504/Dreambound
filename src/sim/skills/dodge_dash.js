@@ -1,6 +1,5 @@
 // 迴避（規格 skill.0067 快步）：往移動方向（0.4 秒內有移動）或游標方向衝刺，距離 4.25（最短 2）、速度 22、
 // 時長 T＝距離/22、smoothstep 曲線；期間不可碰撞（以無敵表示）；2 充能、每 3.25 秒補 1；重置普攻冷卻。
-// 「見切」只是顯示回饋（剛好穿過攻擊時的特效），沒有遊戲效果（規格沒有這個機制）。
 
 import { emit, ticks } from "../world.js";
 import { moveEntity } from "../world.js";
@@ -16,7 +15,6 @@ export const dodgeDash = {
     const p = skill.params;
     skill.maxCharges = p.charges + (p.extraCharges ?? 0);
     skill.charges = skill.maxCharges;
-    hero.onEvade = (w, h, hit) => onEvade(w, h, hit);
   },
 
   canUse(world, hero, skill) {
@@ -39,7 +37,6 @@ export const dodgeDash = {
     hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + Math.max(1, Math.round(duration * (p.uncollidableRatio ?? 1)))); // 規格 uncollidableRatio（側掠 0.8）
     hero.dodgeInvuln = true;
     hero.dodgeStartTick = world.tick;
-    hero.perfectThisDodge = false;
     hero.phasing = true;
     if (!p.keepFacing) hero.dir = dir;
     if (p.resetsBasic) hero.skills.basic.cooldownUntil = 0;
@@ -71,10 +68,3 @@ export const dodgeDash = {
     }
   },
 };
-
-function onEvade(world, hero) {
-  if (hero.perfectThisDodge) return;
-  hero.perfectThisDodge = true;
-  world.stats.perfectDodges++;
-  emit(world, "perfectDodge", { heroId: hero.id, x: hero.x, y: hero.y });
-}

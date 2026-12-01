@@ -1,3 +1,11 @@
+## 多人 M0-①：刪除「見切」（2026-12-01，分支 mp/framework）
+使用者指示：見切不在規格裡就刪掉（查過規格包 behavior/csharp、portable：只有選單慢動作與特效停格，沒有完美迴避）。
+- 刪掉：`world.slowmo` 慢動作管線（world.js、roommods_more.js；本來就沒有任何地方會觸發）、`perfectDodge` 事件與 `hero.perfectThisDodge`（dodge_dash.js、heroes_more_b_util.js、heroes_more_b_extra.js）、`stats.perfectDodges`（world、run）、畫面特效與「見切」浮字（event_fx.js、fx_recipes.js）、結算「完美迴避」、locale 的 `fx.perfect`／`ui.results.perfect`／`reward.clean_read.*`、文件裡的說明。
+- 留著：`hero.onEvade` 掛點（截刃步用它判定截擊成功）、`world.enemyClock`（打擊停頓時不走，很多敵人計時用它）、icons.js 的眼睛圖示（詛咒、伏擊在用）。
+- 沒動：`src/audio/sfx.js` 的 perfectDodge 音效（音效工作的範圍）→ 寫進 docs/AUDIO_REQUESTS.md。
+- **破例重生一次回放基準**（使用者同意，R2）。重生前用舊腳本驗證：兩個案例的房間順序、每房 hitTotal／rngState／ticks、結算都相同；關鍵事件只少了 perfectDodge；存檔雜湊因為少了 stats 欄位而不同。回放腳本（tests/cases）沒有變。`npm test` 807 通過、0 失敗。
+- 舊存檔：`run.stats.perfectDodges` 多一個沒人讀的欄位，不影響讀檔。
+
 ## 多人合作：開工討論（2026-12-01；紀錄與計劃）
 - 使用者要求先討論再實作。三輪逐題確認完（共 27 題），使用者 2026-12-01 說「開工」；授權在 `mp/framework` 分支每階段自行提交（不 push）。
 - **決策全文**：docs/MULTIPLAYER_HANDOFF.md 第 6 節（6.2 第一輪、6.4 第二輪、6.3 現況調查、6.5 網路查證、6.6 第三輪）。**階段計劃與延後清單**：docs/PLAN.md「多人合作」章節（M0–M7）。

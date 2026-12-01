@@ -84,7 +84,7 @@ export function warnArea(world, e, shape, seconds, style = "boss", { lasting = f
 }
 
 /**
- * 用敵方時鐘延遲執行（見切慢動作時跟敵人的預警一起變慢；出手者死掉就不執行）。
+ * 用敵方時鐘延遲執行（跟敵人的預警同一個時鐘；出手者死掉就不執行）。
  * 作法：一個看不到、打不到人的判定區，到時間時呼叫 fn。
  */
 export function afterEnemy(world, e, seconds, fn) {

@@ -60,10 +60,9 @@ export function createWorld({ content, roomId, roomSeed, encounter, heroSetup, d
     hero: null,
     encounter: { ...encounter, waveIndex: -1, state: "idle", timer: 0, spawnQueue: [] },
     hitstop: 0,
-    slowmo: 0,
-    enemyClock: 0, // 敵方時鐘：平時每 tick +1，見切慢動作時每 3 tick 才 +1
+    enemyClock: 0, // 敵方時鐘：每個有更新的 tick +1（打擊停頓時不走）
     flags: { sealed: false, cleared: false, exitOpen: false, altarReady: false, heroDead: false, bossDefeated: false, miniBossDrops: [] },
-    stats: { damageDealt: 0, damageTaken: 0, kills: 0, perfectDodges: 0, maxCombo: 0 },
+    stats: { damageDealt: 0, damageTaken: 0, kills: 0, maxCombo: 0 },
   };
   world.room = buildRoomLayout(world, roomDef);
   initMirage(world, mirage); // 幻膚（要在修飾器之前：修飾器可能生成敵人）
@@ -273,14 +272,7 @@ export function stepWorld(world, command) {
     return;
   }
 
-  // 見切慢動作：敵方（敵人、敵方投射物與預警）每 3 tick 才走一步，英雄照常
-  let enemyTurn = true;
-  if (world.slowmo > 0) {
-    world.slowmo--;
-    enemyTurn = world.tick % 3 === 0;
-  }
-  if (enemyTurn) world.enemyClock++;
-  const enemyDt = enemyTurn ? DT : 0;
+  world.enemyClock++;
 
   if (hero.alive) {
     updateHero(world, hero, command, DT);
@@ -288,23 +280,23 @@ export function stepWorld(world, command) {
   }
   for (const e of world.entities.slice()) {
     if (!e.alive || e === hero) continue;
-    if (e.type === "enemy" && enemyTurn) {
+    if (e.type === "enemy") {
       world.actingEnemy = e; // 正在行動的敵人（獵人 AI 預判覆寫讀，src/sim/hunted.js）
-      updateEnemy(world, e, enemyDt);
+      updateEnemy(world, e, DT);
       world.actingEnemy = null;
-      updateKnockback(world, e, enemyDt);
+      updateKnockback(world, e, DT);
     }
   }
-  if (enemyTurn) tickMirage(world); // 幻膚的特殊攻擊與聖庇（敵方時鐘）
+  tickMirage(world); // 幻膚的特殊攻擊與聖庇（敵方時鐘）
   runTimers(world);
   tickRoomMods(world);
   tickCurses(world); // 詛咒（心錨、誘夢病、淡憶、夢遊；沒有詛咒時什麼都不做）
   tickLucid(world); // 清醒夢（沒選時什麼都不做）
   tickTutorial(world); // 教學房腳本（沒有就什麼都不做）
   updatePickups(world);
-  updateProjectiles(world, DT, enemyDt);
-  updateAreas(world, DT, enemyDt);
-  updateStatuses(world, DT, enemyDt);
+  updateProjectiles(world, DT, DT);
+  updateAreas(world, DT, DT);
+  updateStatuses(world, DT, DT);
   separateBodies(world);
   keepOnWalkable(world); // 原版房間：被推進牆裡的拉回來
   tickSectionRoom(world); // 原版房間：傳送祭壇（出口按 F 在 session.js）

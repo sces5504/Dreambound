@@ -1,4 +1,4 @@
-// 結算畫面（勝利或倒下）：時間、房間、擊倒、完美迴避、傷害、最終配裝與夢塵；角色熟練度（規格 RESULTS_AND_MASTERY，src/run/mastery.js）。
+// 結算畫面（勝利或倒下）：時間、房間、擊倒、傷害、最終配裝與夢塵；角色熟練度（規格 RESULTS_AND_MASTERY，src/run/mastery.js）。
 // 靈薄獄：顯示這局的深度（規格 UI_InGame_Result_Difficulty 用深度圖示取代難度）與這位角色的最深通過（勝利且更深＝新紀錄）。
 import { t } from "../content/locale.js";
 import { recordResult } from "../run/mastery.js";
@@ -27,7 +27,6 @@ export function resultsScreen({ content, audio, actions }, run) {
           <div>${esc(t("ui.results.rooms"))}<b>${r.roomsCleared}</b></div>
           <div>${esc(t("ui.results.loop"))}<b>${esc(fmt(t("ui.results.loopValue"), { n: (r.loopIndex ?? run.loopIndex ?? 0) + 1, zone: content.has(run.zoneId) ? t(content.get(run.zoneId).nameKey) : "" }))}</b></div>
           <div>${esc(t("ui.results.kills"))}<b>${r.stats.kills}</b></div>
-          <div>${esc(t("ui.results.perfect"))}<b>${r.stats.perfectDodges}</b></div>
           <div>${esc(t("ui.results.dealt"))}<b>${Math.round(r.stats.damageDealt)}</b></div>
           <div>${esc(t("ui.results.taken"))}<b>${Math.round(r.stats.damageTaken)}</b></div>
         </div>

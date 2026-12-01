@@ -73,7 +73,7 @@ export function timedCrit(world, hero, amount, seconds) {
   schedule(world, seconds, (w) => { if (w.hero === hero) hero.stats.critChance -= amount; });
 }
 
-/** 無敵 seconds 秒（不算迴避，不會觸發見切）。 */
+/** 無敵 seconds 秒（不算迴避）。 */
 export function invuln(world, hero, seconds) {
   hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + ticks(seconds));
   hero.dodgeInvuln = false;

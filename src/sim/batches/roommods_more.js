@@ -230,8 +230,7 @@ export const ROOMMODS_MORE = {
       const dm = world.dm;
       if (!dm) return;
       if (dm.pending) { dm.pending = false; spawnPhantoms(world, def.params); } // 幻影是敵人 AI，要等英雄建好
-      const enemyTurn = !(world.slowmo > 0) || world.tick % 3 === 0;
-      if (!dm.done && enemyTurn) for (const e of dm.phantoms) if (e.alive) updateEnemy(world, e, DT);
+      if (!dm.done) for (const e of dm.phantoms) if (e.alive) updateEnemy(world, e, DT);
       if (dm.done || dm.stone.alive) return;
       dm.done = true;
       for (const e of dm.phantoms) vanish(world, e);

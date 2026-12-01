@@ -14,7 +14,7 @@ src/run/run.js（純資料，可 JSON 化）
 ```
 
 - **模擬（src/sim）是權威**：誰受傷、誰死、出口何時開，全由模擬裁決。顯示層只讀狀態與事件。
-- **確定性**：固定 60Hz；所有抽樣走 `sim/rng.js`（xoshiro128**）；瞄準座標量化到 1/16 格；打擊停頓與見切慢動作都是模擬 tick 的一部分。
+- **確定性**：固定 60Hz；所有抽樣走 `sim/rng.js`（xoshiro128**）；瞄準座標量化到 1/16 格；打擊停頓是模擬 tick 的一部分。
 - **內容登錄（src/content/registry.js）**：所有資料用穩定 ID 引用；載入時檢查重複 ID、未登錄行為、參數、跨內容引用、在地化鍵、素材綁定。行為由處理器表執行（招式 `sim/skills/index.js`、敵人 `sim/enemies/index.js`、精華 `sim/essences.js`）。
 - **素材介面（src/content/assets.js）**：以 `contentId + event` 綁定繪製器或 pixelfx 特效。缺素材時改用替代畫法（色塊、圓環），玩法資訊保留。
 

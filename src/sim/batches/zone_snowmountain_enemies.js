@@ -62,7 +62,7 @@ export function syncTelegraph(world, a) {
 
 /**
  * 時間軸階段：seconds 秒內依 at（秒）觸發事件；build(world, self, a) 在階段開始時回傳 [{ at, fn }]（會排序）。
- * 用敵人時鐘（見切慢動作會一起變慢）；施放者被打斷或死亡時整個階段跟著消失（＝規格「綁施放者死亡」）。
+ * 用敵人時鐘；施放者被打斷或死亡時整個階段跟著消失（＝規格「綁施放者死亡」）。
  */
 export function timeline(name, seconds, build) {
   const fire = (w, self, a, upTo) => {

@@ -85,7 +85,7 @@ export function newRun(content, opts) {
     shops: {}, // nodeIndex → 商人貨架 [{ uid, kind, id, level|quality, price, sold }]
     phase: "map",
     roomEntry: null,
-    stats: { rooms: 0, kills: 0, damageDealt: 0, damageTaken: 0, perfectDodges: 0, ticks: 0 },
+    stats: { rooms: 0, kills: 0, damageDealt: 0, damageTaken: 0, ticks: 0 },
     result: null,
   };
   const startLevel = Math.max(1, starValue(content, run.stars, "startSkillLevel")); // 星座：起始技能等級
@@ -896,7 +896,6 @@ function mergeStats(run, s) {
   run.stats.kills += s.kills ?? 0;
   run.stats.damageDealt += s.damageDealt ?? 0;
   run.stats.damageTaken += s.damageTaken ?? 0;
-  run.stats.perfectDodges += s.perfectDodges ?? 0;
   run.stats.ticks += s.ticks ?? 0;
 }
 

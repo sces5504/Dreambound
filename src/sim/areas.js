@@ -6,7 +6,7 @@ import { addEntity, emit, ticks, victimsOf } from "./world.js";
 import { arcHitsCircle, circleHitsCircle, rectHitsCircle } from "./geometry.js";
 import { dealDamage } from "./combat.js";
 
-/** 預警用哪個時鐘：敵方用 enemyClock（會被見切放慢），我方用 world.tick。 */
+/** 預警用哪個時鐘：敵方用 enemyClock（打擊停頓時不走），我方用 world.tick。 */
 export const clockNow = (world, clock) => (clock === "enemy" ? world.enemyClock : world.tick);
 
 /** 形狀是否碰到目標圓。shape: {kind:'circle',x,y,r} | {kind:'rect',x,y,dir,offset,length,width} | {kind:'arc',x,y,r,dir,halfArc} */

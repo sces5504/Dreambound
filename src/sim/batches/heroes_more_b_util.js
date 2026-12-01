@@ -131,7 +131,7 @@ export function polyStrike(points, ox, oy, dir) {
 const EASE = { smoothstep: (t) => t * t * (3 - 2 * t), linear: (t) => t, sine: (t) => Math.sin((t * Math.PI) / 2), outQuad: (t) => 1 - (1 - t) * (1 - t) };
 
 /**
- * 迴避共用流程（同 dodge_dash.js）：扣充能、補充計時、無敵、見切回呼、dodge 事件、onDodge／onDisplace 鉤子。
+ * 迴避共用流程（同 dodge_dash.js）：扣充能、補充計時、無敵、dodge 事件、onDodge／onDisplace 鉤子。
  * dirInfo：{ dir, distance } 指定方向與距離；沒給就照迴避規則（移動方向，否則游標）。回傳建立的 hero.action。
  */
 export function startDodge(world, hero, skill, slot, dirInfo = null, { duration = null, ease = null } = {}) {
@@ -154,7 +154,6 @@ export function startDodge(world, hero, skill, slot, dirInfo = null, { duration 
   hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + time);
   hero.dodgeInvuln = true;
   hero.dodgeStartTick = world.tick;
-  hero.perfectThisDodge = false;
   hero.phasing = true;
   hero.dir = dir;
   if (p.resetsBasic) hero.skills.basic.cooldownUntil = 0;
@@ -176,18 +175,12 @@ export function stepDodge(world, hero) {
   return false;
 }
 
-/** 迴避的 init／canUse（同 dodge_dash.js）：充能數與見切回呼。只有 1 充能時 tickCharges 不補充，tickOneCharge 補。 */
+/** 迴避的 init／canUse（同 dodge_dash.js）：充能數。只有 1 充能時 tickCharges 不補充，tickOneCharge 補。 */
 export const dodgeBase = {
   init(world, hero, skill) {
     const p = skill.params;
     skill.maxCharges = p.charges + (p.extraCharges ?? 0);
     skill.charges = skill.maxCharges;
-    hero.onEvade = (w, h) => {
-      if (h.perfectThisDodge) return;
-      h.perfectThisDodge = true;
-      w.stats.perfectDodges++;
-      emit(w, "perfectDodge", { heroId: h.id, x: h.x, y: h.y });
-    };
   },
   canUse: (world, hero, skill) => skill.charges > 0,
   tick(world, hero, skill) {

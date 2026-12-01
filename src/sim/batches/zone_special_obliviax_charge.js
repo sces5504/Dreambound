@@ -152,7 +152,7 @@ export function startSpawner(world, e) {
   // 擴散環：預警每 0.2 秒一道，全部預警後 1 秒，每 0.1 秒一道環判定
   for (let k = 0; k < m.rings; k++) {
     const teleAt = T.ringTele + k * m.ringTelegraphGap, hitAt = T.firstRing + (k * m.ringTelegraphGap) / 2;
-    // 預警與命中用同一個敵方時鐘（afterEnemy）：打擊停頓／見切慢動作時命中不會比預警填滿早
+    // 預警與命中用同一個敵方時鐘（afterEnemy）：打擊停頓時命中不會比預警填滿早
     schedule(world, teleAt, (w) => {
       if (!live() || !target) return;
       ringWarn(w, e, target, k, hitAt - teleAt);

@@ -95,7 +95,7 @@ export function interruptEnemy(world, e) {
   e.action = null;
 }
 
-// 敵人用自己的時鐘 world.enemyClock（見切慢動作時走得比較慢）
+// 敵人用自己的時鐘 world.enemyClock（打擊停頓時不走）
 export const ready = (world, e, move) => world.enemyClock >= (e.cooldowns[move] ?? 0);
 /** 技能冷卻秒數 → tick（乘難度的敵人技能急速 e.cooldownMult；各區域包自己的充能系統也用這個）。 */
 // cdFloor：清醒夢「慎水母」的急速下限（規格 Lerp(floor, 1, 1/(1+急速/100))；cooldownMult 就是 1/(1+急速/100)）

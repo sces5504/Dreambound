@@ -85,7 +85,6 @@ export const EVENT_FX = {
   "area.resolveEcho": [e("lightning/zap-hit", { speed: 1.6, light: 0.3, pal: PAL.teal })],
   "area.meteor": [e("impacts/ground-slam", { fit: "reach", speed: 1.8, light: 0.35, pal: PAL.lava }), e("fire/fire-ring", { skip: 0.25, fit: "reach", k: 0.8, speed: 2.2, light: 0.3 })],
   "area.windTrail": [e("nature/leaf-storm", { life: 0.5, speed: 1.6, light: 0.2, color: "#aae6c8" })],
-  perfectDodge: [e("arcane/time-stop", { speed: 3, life: 0.5, light: 0.25, color: "#aaf0ff" })],
   parry: [e("impacts/parry", { at: "hero", follow: true, ahead: 0.6, light: 0.45, native: true })], // 跟著英雄（迎刃不鎖移動，反擊閃光不留在原地）
   block: [e("impacts/shield-block", { at: "entity", follow: "entity", face: true, ahead: 0.6, speed: 1.6, light: 0.3, color: "#e8e0c8" })], // 跟著格擋者（事件帶 entityId：迎刃期間可以自由移動，閃光不留在原地；敵人也會發 block，沒帶 entityId 的照事件位置）
   stagger: [e("impacts/blunt-hit", { native: true, light: 0.35 }), e("status/stunned", { dy: -18, life: 0.8, native: true })],

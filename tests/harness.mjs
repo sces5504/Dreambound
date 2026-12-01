@@ -13,7 +13,7 @@ import { encodeCommand, decodeCommand } from "../src/run/commands.js";
 
 const KEY_EVENTS = new Set([
   "room.enter", "door.seal", "wave.start", "spawn", "death", "room.clear", "exit.open",
-  "boss.intro", "boss.phase", "hero.death", "parry", "perfectDodge", "stagger", "vanguard.finish",
+  "boss.intro", "boss.phase", "hero.death", "parry", "stagger", "vanguard.finish",
   "shrine.appear", "shrine.use", "item.drop", "item.pickup", "item.dismantle", "loadout.change", "miniboss.spawn",
 ]);
 

@@ -70,7 +70,7 @@ const SHAPES = {
   wind(b, c) { // 風／迴避
     for (let i = 0; i < 3; i++) { for (let x = 4; x < 20; x++) b.set(x, 7 + i * 5 + Math.round(Math.sin(x / 2.5 + i) * 1.2), i === 1 ? c[4] : c[3]); }
   },
-  eye(b, c) { // 見切
+  eye(b, c) { // 眼（詛咒、伏擊等）
     b.ellipse(12, 12, 9, 5, c[2]); b.ellipse(12, 12, 3, 3, c[0]); b.set(13, 11, c[4]);
   },
   crown(b, c) { // 終極
