@@ -1,0 +1,72 @@
+{
+ "view": "results",
+ "rooms": [
+  {
+   "roomId": "room.spec_0092",
+   "ticks": 3701,
+   "events": 1212,
+   "final": "141a7uv.12kz5or",
+   "chunks": [
+    "dt9d3y.d1fcvi",
+    "lzkvuz.vmiryv",
+    "eounkc.13vg6kw",
+    "1yawkqm.1getwre",
+    "jyxr6t.j4vg3r",
+    "uqsfzd.19eg95r",
+    "9erjw9.uulihr",
+    "rv1gdr.aekrqh",
+    "1fswi09.1x154sf",
+    "19gv5k5.1axuz3b",
+    "lezycp.1wfsm4h",
+    "94sm9t.iwfxm3"
+   ]
+  },
+  {
+   "roomId": "room.spec_0095",
+   "ticks": 2281,
+   "events": 695,
+   "final": "wxm3ck.nzfvfy",
+   "chunks": [
+    "hn2arl.11ukgbl",
+    "1j9mjcy.glez6e",
+    "1mn0x39.i8bb1x",
+    "7m5701.1dzzwm5",
+    "120o1cw.16em88k",
+    "1lvuppu.1fzuwoq",
+    "1xhsizi.149812e"
+   ]
+  },
+  {
+   "roomId": "room.spec_0097",
+   "ticks": 1705,
+   "events": 701,
+   "final": "1ij0194.p9hhfw",
+   "chunks": [
+    "1ov6g7c.1f6z204",
+    "ivg8e2.r2r50i",
+    "asuhau.1vsmtck",
+    "btb91n.a8gu4h",
+    "9j0k6s.4ty7vu"
+   ]
+  }
+ ],
+ "flow": "19olvvq.m0l3s6",
+ "saves": [
+  722216723,
+  4199281184,
+  777121634,
+  2522423635,
+  1457416652,
+  781157278,
+  1776373246,
+  2476732226,
+  1823616527,
+  479976533,
+  2248035943
+ ],
+ "finalRun": "csth4d.cho6v",
+ "result": {
+  "outcome": "defeat",
+  "level": 3
+ }
+}

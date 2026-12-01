@@ -1,3 +1,16 @@
+## 多人 M0-②：凍結更廣的單人逐 tick 基準（2026-12-01，分支 mp/framework）
+目的：之後改 `world.hero` → 多英雄、玩家狀態拆分時，證明單人行為完全沒變（規格 CLAUDE_COOP_HANDOFF「先凍結單人行為基準」）。原本的回放基準只有 2 個案例、比每房摘要。
+- **新檔**：`tests/sp_trace.mjs`（recordScenario 機器人錄腳本；traceScript 重播並把每個 tick 的「全部事件（照順序、含所有欄位）、房間裡每個亂數產生器的狀態、每個實體的位置／生命、英雄的生命／護盾／等級／狀態／每個技能的冷卻與充能、world.flags」滾進雜湊，每 300 tick 記一次方便定位）、
+  `tests/sp_scenarios.mjs`（27 個情境）、`tests/sp_baseline.test.mjs`（比對；失敗會說「第幾間房、哪 300 個 tick 開始不同」）、`tools/freeze_sp_baseline.mjs`（凍結；已有的不覆蓋）、`tests/baseline/`（腳本 .json.gz＋摘要，共 480K）。
+  harness.mjs 的 playFrames 多一個可選的 onTick 參數（其他測試不受影響）。
+- **情境**（共約 19 萬 tick）：8 位可選角色各在不同區域、不同難度玩 4–5 間；靈薄獄第 3 層＋3 個惡清醒夢；混沌類清醒夢 6 個；惡性清醒夢；6 個詛咒；星座＋既視感；8 個區域首領（含靛痕庭夢魘、三誓斷界者）與 5 個特殊首領各打 45 秒（機器人無敵）。
+  沒放：宿命沼（機器人不會選苦難之種）、教學、編輯面板操作（各有自己的測試）。
+- **靈敏度檢查**：把 `angleToHero` 加 1e-12 → 27 個情境有 21 個失敗（其餘 6 個沒用到它）、原本的 replay 測試 6 個裡 3 個失敗；還原後全過。
+- **過程中發現（既有行為，沒有改）**：機器人的命令會有「-0」，存成 JSON 變 0，而 `Math.atan2` 對兩者結果不同 → 「錄製當下那一局」跟「照檔案重播」可能差一點點。基準一律以檔案裡的腳本為準（recordScenario 回傳存檔後的樣子）。
+  多人時命令經過網路（JSON）也會把 -0 變 0，房主是唯一權威所以沒問題，但寫測試時不要拿「本機直接跑」跟「經過編碼」的兩局互比。
+- **規則**：這份基準凍結後不重生。`IGNORED_EVENT_FIELDS`（sp_trace.mjs）目前是空的；之後多人若要在事件加欄位（例如 playerId），只能把「封裝欄位」加進去並在這裡寫原因。
+- `npm test`：834 通過、0 失敗（807＋27）。
+
 ## 多人 M0-①：刪除「見切」（2026-12-01，分支 mp/framework）
 使用者指示：見切不在規格裡就刪掉（查過規格包 behavior/csharp、portable：只有選單慢動作與特效停格，沒有完美迴避）。
 - 刪掉：`world.slowmo` 慢動作管線（world.js、roommods_more.js；本來就沒有任何地方會觸發）、`perfectDodge` 事件與 `hero.perfectThisDodge`（dodge_dash.js、heroes_more_b_util.js、heroes_more_b_extra.js）、`stats.perfectDodges`（world、run）、畫面特效與「見切」浮字（event_fx.js、fx_recipes.js）、結算「完美迴避」、locale 的 `fx.perfect`／`ui.results.perfect`／`reward.clean_read.*`、文件裡的說明。

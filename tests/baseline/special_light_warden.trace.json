@@ -1,0 +1,29 @@
+{
+ "view": "room",
+ "rooms": [
+  {
+   "roomId": "room.light_jail",
+   "ticks": 2700,
+   "events": 1363,
+   "final": "1smmkbx.1wo1xv1",
+   "chunks": [
+    "mgdc77.tw5jlv",
+    "1r2s8ho.vbixra",
+    "fn5hf3.dvgxzv",
+    "1wwi8jv.1s8k6xz",
+    "16flq11.1v0m0s3",
+    "315n4s.1c19pd2",
+    "melxus.blw0dg",
+    "cw08kj.1uuauzx",
+    "1smmkbx.1wo1xv1"
+   ]
+  }
+ ],
+ "flow": "1qpso3p.1cim1wl",
+ "saves": [
+  1328838445,
+  1744324246
+ ],
+ "finalRun": "suix7a.1i4yp54",
+ "result": null
+}

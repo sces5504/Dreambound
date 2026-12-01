@@ -1,0 +1,29 @@
+{
+ "view": "room",
+ "rooms": [
+  {
+   "roomId": "room.polaris_starless",
+   "ticks": 2700,
+   "events": 531,
+   "final": "1akah24.103wzns",
+   "chunks": [
+    "1mgsvkd.1bkvhyx",
+    "1dz0qu7.1f14zhn",
+    "12j7wn9.3ub1gj",
+    "1d63o16.1764hq2",
+    "ntk45x.bm6d5z",
+    "prby4q.1o6z6ee",
+    "ah97ce.1yi0duq",
+    "ttcwte.10iq9h0",
+    "1akah24.103wzns"
+   ]
+  }
+ ],
+ "flow": "iu08px.12ppt3z",
+ "saves": [
+  232435686,
+  3674584960
+ ],
+ "finalRun": "1orr3wg.1dtb0cs",
+ "result": null
+}

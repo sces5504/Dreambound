@@ -1,0 +1,30 @@
+{
+ "view": "room",
+ "rooms": [
+  {
+   "roomId": "room.spec_0058",
+   "ticks": 2700,
+   "events": 1000,
+   "final": "au69y5.rsccyx",
+   "chunks": [
+    "1fyzemu.pw93nc",
+    "y19r6x.grwnq5",
+    "ki1tfd.1bd6mit",
+    "1te3o84.o1y414",
+    "60849z.ht40kj",
+    "18y8eby.14upn22",
+    "wxw6w6.124h5ai",
+    "12sg2oy.g6y9pc",
+    "au69y5.rsccyx"
+   ]
+  }
+ ],
+ "flow": "11xxb7x.z6u5bj",
+ "saves": [
+  2752058991,
+  1994378872,
+  3553451551
+ ],
+ "finalRun": "mbic01.7luil5",
+ "result": null
+}

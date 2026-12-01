@@ -37,6 +37,7 @@ index.html                 進入點（載入 src/main.js）
 package.json               npm start / npm test / npm run goldens
 tools/serve.mjs            本機靜態伺服器（埠被占用會自動換）
 tools/required_content_worklist.mjs  必做記憶／精粹對照工作表（規格 ID → 本作定義、處理器、規格文件）→ docs/required_content_worklist.json
+tools/freeze_sp_baseline.mjs 凍結單人逐 tick 基準（tests/baseline/；已凍結的不覆蓋；多人工作期間不要 --force）
 tools/balance.mjs          平衡模擬：node tools/balance.mjs 6 easy,normal（不同技巧的機器人勝率）
 tools/import_spec_rooms.mjs 原版房間轉換器（規格包導航網格＋場景錨點 → src/content/room_layouts/；--extra 只產生首領前廳＋教學房 extra.js；docs/ROOM_LAYOUTS.md）
 src/main.js                瀏覽器入口：遊戲迴圈、控制器 actions、網址參數（?replay= ?assets= ?demo=1 ?mute=1）、除錯 window.__db
@@ -160,7 +161,8 @@ src/ui/                    ── DOM 介面 ──
   style.css                全部樣式
 src/bot/autopilot.js       確定性機器人（測試與示範）；route.js 機器人選路（自由地圖）
 src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
-tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）
+tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
+                           單人逐 tick 基準（多人改造的安全網）：sp_scenarios.mjs（27 個情境）、sp_trace.mjs（錄製＋逐 tick 雜湊）、sp_baseline.test.mjs、baseline/（凍結的腳本與摘要）
 docs/                      PROGRESS、PLAN、MULTIPLAYER_HANDOFF（多人開工指引＋連線方式比較）、GAME_AUDIT（全遊戲稽核）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
                            ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要、LOOPS.md 週目與難度成長、LIMBO.md 靈薄獄）
 assets/audio/              自訂音檔：sounds.json（音效）、music.json＋music/（背景音樂）；README 有全部槽位

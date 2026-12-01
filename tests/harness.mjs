@@ -111,14 +111,19 @@ export function replayRun(script, { content = createContent(), storage = createR
   return { session, storage, summary: summarizeRun(session, storage, sink) };
 }
 
-/** 播放一個房間步驟的命令。step.ops（可選）：[[tick, 編輯操作]]，在該 tick 前套用 session.edit。 */
-export function playFrames(session, step, upTo = step.ticks) {
+/**
+ * 播放一個房間步驟的命令。step.ops（可選）：[[tick, 編輯操作]]，在該 tick 前套用 session.edit。
+ * onTick（可選）：每個 tick 走完後呼叫 onTick(session, world)（world＝這個 tick 開始時的房間）——逐 tick 基準用（tests/sp_trace.mjs）。
+ */
+export function playFrames(session, step, upTo = step.ticks, onTick = null) {
   let fi = 0, oi = 0, cmd = null;
   const ops = step.ops ?? [];
   for (let t = 0; t < upTo; t++) {
     while (fi < step.frames.length && step.frames[fi][0] <= t) cmd = decodeCommand(step.frames[fi++].slice(1));
     while (oi < ops.length && ops[oi][0] <= t) session.edit(ops[oi++][1]);
+    const world = session.world;
     session.step(cmd);
+    if (onTick) onTick(session, world);
   }
 }
 

@@ -1,0 +1,94 @@
+{
+ "view": "map",
+ "rooms": [
+  {
+   "roomId": "room.spec_0032",
+   "ticks": 1801,
+   "events": 351,
+   "final": "1c9igxa.119o4re",
+   "chunks": [
+    "1szxvvm.nfg134",
+    "oyru07.oa48st",
+    "1xn0csu.1l64u6a",
+    "tu45o8.1aul03a",
+    "5geax4.1e7z8o4",
+    "123wmmm.mlw1rm"
+   ]
+  },
+  {
+   "roomId": "room.spec_0036",
+   "ticks": 1381,
+   "events": 299,
+   "final": "sxfcma.1gzuy6",
+   "chunks": [
+    "1lih2gf.197lgod",
+    "yemlvv.1cdil03",
+    "gpjqtp.t8na89",
+    "1gueaei.1o6bba4"
+   ]
+  },
+  {
+   "roomId": "room.spec_0027",
+   "ticks": 2221,
+   "events": 461,
+   "final": "g3nzo8.15gtaq8",
+   "chunks": [
+    "fyqcse.tifurw",
+    "1s3navj.1yyk0ix",
+    "e8s4un.7bkl3",
+    "10b8q9y.be68vo",
+    "1oc3dh0.77309q",
+    "oeam7w.m8j0uw",
+    "xy2tct.1qdpenh"
+   ]
+  },
+  {
+   "roomId": "room.spec_0028",
+   "ticks": 5341,
+   "events": 1364,
+   "final": "hdq0x1.zf8bhp",
+   "chunks": [
+    "1aqcnat.1ovcaez",
+    "1nomkkn.175tdt7",
+    "1odpncs.yfmzm",
+    "n8arva.1y0qdo2",
+    "17pi0ol.b33t1z",
+    "g25e9b.10ijr2z",
+    "4yocz5.76ith5",
+    "z3u5s8.1di48q2",
+    "1roq1r.htc83d",
+    "q3rgua.1b2h9w2",
+    "6zdwdw.15yzitw",
+    "wyehnl.3ksap5",
+    "90tl50.fmmci4",
+    "1lolz6.5bool6",
+    "j9oudl.tnyc71",
+    "1j64sx3.1l3e5h7",
+    "14bxkbw.1seszgs"
+   ]
+  }
+ ],
+ "flow": "19r2ql3.1x785zb",
+ "saves": [
+  1769220819,
+  3982280247,
+  4118999040,
+  4051066351,
+  526913706,
+  20528535,
+  2391656503,
+  3741801021,
+  1801895132,
+  3546492461,
+  3224460930,
+  3412481120,
+  81046809,
+  536106591,
+  690696832,
+  3647179711,
+  2553476251,
+  1328437833
+ ],
+ "finalRun": "lyx16x.yk9fmn",
+ "result": null
+}
