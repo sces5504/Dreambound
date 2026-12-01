@@ -108,14 +108,15 @@ export function createDevConsole({ content, getSession, refresh }) {
     boss: { usage: "boss", desc: "直接前往這一區的首領房", fn: () => report(run({ type: "boss" }), () => "前往首領房") },
     // ── 多人測試（只在多人遊戲中有用；drop／back／lag／mp 房主與客端都能用，其餘只有房主）──
     mp: {
-      usage: "mp", desc: "多人：顯示連線狀態（房間、座位、每位玩家多久沒消息、模擬速度、收到幾份狀態）",
+      usage: "mp", desc: "多人：顯示連線狀態（房間、座位、每位玩家多久沒消息、模擬速度、收到幾份狀態、輸入排隊與畫面緩衝的數字）",
       fn: () => {
         const d = mpDebug();
         const st = d.status();
         if (st.role === "host") {
           print(`房主　房間 ${st.room}　模擬 ${st.rate === null ? "-" : st.rate.toFixed(0)}/秒　房間世代 ${st.epoch}　tick ${st.tick ?? "-"}`);
-          for (const s of st.seats) print(`  座位 ${s.seat}${s.host ? "（房主）" : ""} ${s.name}　${{ ok: "連線中", away: "失聯", left: "已離開" }[s.state]}${s.host ? "" : `　${(s.silentMs / 1000).toFixed(1)} 秒沒消息　排隊輸入 ${s.queued}`}`);
-        } else print(`客端　房間 ${st.room}　座位 ${st.seat}　${st.status}　房主 ${(st.silentMs / 1000).toFixed(1)} 秒沒消息　狀態 ${st.stats.snaps} 份／跳號 ${st.stats.gaps}／完整 ${st.stats.keyframes}　未確認輸入 ${st.unacked}`);
+          for (const s of st.seats) print(`  座位 ${s.seat}${s.host ? "（房主）" : ""} ${s.name}　${{ ok: "連線中", away: "失聯", left: "已離開" }[s.state]}${s.host ? "" : `　${(s.silentMs / 1000).toFixed(1)} 秒沒消息　排隊輸入 ${s.queued}`}${s.input ? `　等不到輸入 ${s.input.starved} 次／補走 ${s.input.caughtUp} 筆／放棄 ${s.input.skipped} 筆／緩衝 ${s.input.target} 筆` : ""}`);
+        } else print(`客端　房間 ${st.room}　座位 ${st.seat}　${st.status}　房主 ${(st.silentMs / 1000).toFixed(1)} 秒沒消息　狀態 ${st.stats.snaps} 份／跳號 ${st.stats.gaps}／完整 ${st.stats.keyframes}　未確認輸入 ${st.unacked}（約 ${Math.round(st.unacked * 16.7)} 毫秒來回）`);
+        if (st.role !== "host" && st.net) print(`  畫面：別人的位置晚 ${Math.round(st.net.buffer * 16.7)} 毫秒　到達時間抖動 ${st.net.jitterMs} 毫秒　房主速度 ${st.net.hostRate}/秒　往前推 ${st.net.extrapolated} 幀　停住等 ${st.net.underruns} 幀（卡頓時請把這兩行貼給開發者）`, "dim");
         const c = d.controls;
         if (c) print(`  這一邊：${c.muted ? "模擬斷線中" : "正常"}　延遲 ${c.lag}ms ±${c.jitter}`, "dim");
       },

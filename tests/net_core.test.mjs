@@ -45,9 +45,86 @@ export default {
     t.ok((hero().skills.q.cooldownUntil ?? 0) > before || hero().skills.q.charges < hero().skills.q.maxCharges, "Q 有放出來");
   },
 
-  "房主沒收到新輸入時沿用上一筆，但按一下的鍵要放開；積太多時併成一筆、按過的鍵不掉"(t) {
+  "命令的小工具：放開「按一下」的鍵；把幾筆併成一筆時移動與瞄準用最新的、按過的鍵不掉"(t) {
     t.eq(releasePresses({ ...idle, mx: 1, attack: true, q: true, dismantle: true }), { ...idle, mx: 1, attack: true });
     t.eq(mergeCommands([{ ...idle, mx: 1, dodge: true }, { ...idle, mx: -1, ax: 5 }]), { ...idle, mx: -1, ax: 5, dodge: true });
+  },
+
+  "輸入排隊：沒收到新輸入的 tick 英雄站著等（不多走）；輸入一次湧到時補走、一步都不丟；湧到的那批裡按過的鍵照樣生效"(t) {
+    const m = match({ net: { latency: 20 } }).run(90, { hostCmd: idle, clientCmd: idle });
+    const real = () => m.session.world.heroes[1];
+    const walk = { ...idle, mx: -1, my: 0, ax: real().x - 5, ay: real().y }; // 往左有 8 格空地（往右 4 格就撞牆）
+    m.run(10, { hostCmd: idle, clientCmd: walk });
+    const step = (m.client.mirror.entities[m.client.mirror.heroes[1]].net.speed) / 60;
+    // 斷 12 個 tick（客端照樣每 tick 產生輸入，只是送不到）→ 房主那邊英雄停住
+    m.hub.options.latency = 20 + 12 * TICK; // 這段時間送出的訊息全部晚 12 個 tick 到
+    const sent0 = m.host.inputStats(1).used;
+    m.run(3, { hostCmd: idle, clientCmd: walk });
+    const xStall = real().x;
+    m.run(8, { hostCmd: idle, clientCmd: walk });
+    t.ok(Math.abs(real().x - xStall) < step * 1.5, "等不到輸入：英雄停在原地（沒有沿用上一筆繼續走）");
+    t.ok(m.host.inputStats(1).starved >= 6, "房主有記到等不到輸入的 tick");
+    // 網路恢復：積著的輸入一起到 → 補走；最後走的步數＝送出的輸入數
+    m.hub.options.latency = 20;
+    const x0 = real().x, usedAtStall = m.host.inputStats(1).used + m.host.inputStats(1).caughtUp;
+    m.run(40, { hostCmd: idle, clientCmd: walk });
+    const st = m.host.inputStats(1);
+    t.ok(st.caughtUp >= 6 && st.skipped === 0, `輸入湧到：補走了 ${st.caughtUp} 筆，沒有放棄任何一筆`);
+    const usedNow = st.used + st.caughtUp;
+    t.ok(Math.abs((x0 - real().x) - (usedNow - usedAtStall) * step) < step * 0.5, `每一筆輸入都剛好走一步（走了 ${(x0 - real().x).toFixed(3)} 格＝${usedNow - usedAtStall} 筆 × ${step.toFixed(4)}）`);
+    t.ok(sent0 > 0 && st.queued <= 4, "排隊消化掉了，沒有越積越多");
+    m.run(10, { hostCmd: idle, clientCmd: walk });
+    t.ok(Math.hypot(m.frame.world.hero.x - real().x, m.frame.world.hero.y - real().y) < 1.2, "客端的預測位置跟房主對得上");
+    // 卡住的那段時間裡按了一下閃避：那筆輸入之後跟別的一起湧到、被「補走」掉——按鍵不能跟著不見
+    const still = { ...idle, ax: real().x + 5, ay: real().y };
+    m.run(30, { hostCmd: idle, clientCmd: still });
+    const charges = real().skills.movement.charges;
+    m.hub.options.latency = 20 + 10 * TICK;
+    m.run(2, { hostCmd: idle, clientCmd: still });
+    m.run(1, { hostCmd: idle, clientCmd: { ...still, dodge: true } });
+    m.run(6, { hostCmd: idle, clientCmd: still });
+    m.hub.options.latency = 20;
+    let dodged = false;
+    m.run(60, { hostCmd: idle, clientCmd: still, until: () => { dodged ||= real().action?.kind === "dash" || real().skills.movement.charges < charges; } });
+    t.ok(dodged, "湧到的那批輸入裡的閃避照樣放出來了");
+  },
+
+  "網路偶爾卡一下（2% 的訊息多卡 150 毫秒）：自己走路的畫面不倒退、不忽快忽慢；別人的移動不會一頓一頓"(t) {
+    const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+    // 自己：沒有戰鬥干擾，繞小圈走 20 秒，量畫面上每幀的位移
+    const m = match({ net: { latency: 40, jitter: 20, spike: { chance: 0.02, ms: 150 }, seed: 7 } }).run(90, { hostCmd: idle, clientCmd: idle });
+    let prev = null, back = 0, rough = 0, frames = 0;
+    for (let i = 0; i < 60 * 20; i++) {
+      const d = DIRS[Math.floor(i / 30) % 4], h = m.frame.world.hero;
+      m.run(1, { hostCmd: idle, clientCmd: { ...idle, mx: d[0], my: d[1], ax: h.x + d[0] * 3, ay: h.y + d[1] * 3 } });
+      const me = m.frame.world.hero, step = m.client.mirror.entities[m.client.mirror.heroes[1]].net.speed / 60;
+      if (prev && i % 30 > 4) {
+        frames++;
+        const along = (me.x - prev.x) * d[0] + (me.y - prev.y) * d[1];
+        if (along < -0.005) back++;
+        if (Math.abs(along - step) > step * 0.6) rough++;
+      }
+      prev = { x: me.x, y: me.y };
+    }
+    t.ok(m.host.inputStats(1).starved > 20, "這個網路真的讓房主常常等不到輸入");
+    t.eq([back, rough], [0, 0], `自己走路：${frames} 幀裡沒有倒退、沒有忽快忽慢`);
+    // 別人：房主的機器人打怪（敵人會追著跑），量客端畫面上敵人「上一幀還在動、這一幀突然完全停住」的次數
+    const f = match({ net: { latency: 40, jitter: 20, spike: { chance: 0.02, ms: 150 }, seed: 7 } }).run(90, { hostCmd: idle, clientCmd: idle });
+    const last = new Map();
+    let freeze = 0, moving = 0;
+    for (let i = 0; i < 60 * 20; i++) {
+      const d = DIRS[Math.floor(i / 40) % 4], h = f.frame.world.hero;
+      f.run(1, { clientCmd: { ...idle, mx: d[0], my: d[1], ax: h.x + d[0] * 3, ay: h.y + d[1] * 3 } });
+      for (const e of f.frame.world.entities) {
+        if (e.type !== "enemy" || !e.alive) continue;
+        const p = last.get(e.id), sp = p ? Math.hypot(e.x - p.x, e.y - p.y) : 0;
+        if (p && p.sp > 0.03) { moving++; if (sp < 0.004) freeze++; }
+        last.set(e.id, { x: e.x, y: e.y, sp });
+      }
+    }
+    t.ok(moving > 500, `量到夠多敵人在動的畫面（${moving} 幀）`);
+    t.ok(freeze / moving < 0.03, `敵人急停 ${freeze} 次／${moving} 幀（改之前同樣的網路是一成以上）`);
+    t.ok(f.client.net.buffer >= 3 && f.client.net.buffer <= 12 && f.client.net.extrapolated > 0, `畫面緩衝 ${f.client.net.buffer} tick；狀態來不及時有往前推（${f.client.net.extrapolated} 幀）`);
   },
 
   "掉包 10%、不保序：客端發現跳號 → 要完整一份 → 之後又接得上，最後鏡像＝房主"(t) {
@@ -95,6 +172,31 @@ export default {
     t.eq(m.frame.world.loot.ui.travel?.dest, dest, "客端的橫幅資料帶著目的地");
     m.run(60 * 7, { hostCmd: idle, clientCmd: idle, until: (x) => x.session.world !== w });
     t.ok(m.session.world !== w && run.currentNode === dest, "倒數結束：全隊進了客端選的房間");
+  },
+
+  "房主的電腦跑不滿 60 次／秒（每 8 輪少跑 1 次）：客端的畫面時鐘跟著房主實際的速度走，不會一直超前；自己走路照樣不倒退，房主那邊補走跟得上"(t) {
+    const DIRS = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+    const m = match({ net: { latency: 40, jitter: 15, seed: 3 } }).run(90, { hostCmd: idle, clientCmd: idle });
+    let k = 0, prev = null, back = 0, rough = 0;
+    const slow = () => k++ % 8 === 7;
+    for (let i = 0; i < 60 * 15; i++) {
+      const d = DIRS[Math.floor(i / 30) % 4], h = m.frame.world.hero;
+      m.run(1, { hostCmd: idle, clientCmd: { ...idle, mx: d[0], my: d[1], ax: h.x + d[0] * 3, ay: h.y + d[1] * 3 }, hostSkip: slow });
+      const me = m.frame.world.hero, step = m.client.mirror.entities[m.client.mirror.heroes[1]].net.speed / 60;
+      if (prev && i % 30 > 4 && i > 120) {
+        const along = (me.x - prev.x) * d[0] + (me.y - prev.y) * d[1];
+        if (along < -0.005) back++;
+        if (Math.abs(along - step) > step * 0.6) rough++;
+      }
+      prev = { x: me.x, y: me.y };
+    }
+    const net = m.client.net, st = m.host.inputStats(1);
+    t.ok(net.hostRate > 50 && net.hostRate < 55, `估到房主實際的速度（${net.hostRate}／秒；真正的是 52.5）`);
+    t.ok(net.underruns === 0 && net.extrapolated < 60, `畫面時鐘沒有一直超前（停住等 ${net.underruns} 幀、往前推 ${net.extrapolated} 幀／900）`);
+    t.eq([back, rough], [0, 0], "自己走路沒有倒退、沒有忽快忽慢");
+    t.ok(st.caughtUp > 60 && st.skipped === 0 && st.queued <= 6, `房主每少跑一次就補走一筆（補了 ${st.caughtUp} 筆），輸入沒有越積越多（排隊 ${st.queued} 筆）`);
+    const real = m.session.world.heroes[1];
+    t.ok(Math.hypot(m.frame.world.hero.x - real.x, m.frame.world.hero.y - real.y) < 1.2, "客端的位置跟房主對得上");
   },
 
   "同樣的網路設定與種子 → 兩場結果一樣（可重現）"(t) {

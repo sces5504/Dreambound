@@ -5,8 +5,11 @@
 
 import { createRng, nextFloat } from "../sim/rng.js";
 
-/** options：{ latency 毫秒, jitter 毫秒（0–jitter 隨機加上去）, loss 掉包機率 0–1, seed, ordered（預設 true：同一對端點之間保持順序，像可靠通道）} */
-export function createHub({ latency = 0, jitter = 0, loss = 0, seed = 1, ordered = true } = {}) {
+/**
+ * options：{ latency 毫秒, jitter 毫秒（0–jitter 隨機加上去）, loss 掉包機率 0–1, seed, ordered（預設 true：同一對端點之間保持順序，像可靠通道）,
+ *   spike: { chance, ms }（每則訊息有 chance 的機率多卡 ms 毫秒：模擬可靠通道掉包後重傳——後面的訊息會被它擋住，然後一起到）}
+ */
+export function createHub({ latency = 0, jitter = 0, loss = 0, seed = 1, ordered = true, spike = null } = {}) {
   const rng = createRng(seed);
   const endpoints = new Map();
   let now = 0, order = 0;
@@ -19,11 +22,13 @@ export function createHub({ latency = 0, jitter = 0, loss = 0, seed = 1, ordered
     endpoint(id) {
       const ep = {
         id, onMessage: null,
+        lossy: loss > 0 || !ordered, // 會掉包／不保序：客端要把還沒確認的輸入重送（真的傳輸都是可靠有序的，沒有這個欄位）
         send(to, msg) {
           const text = JSON.stringify(msg); // 真的網路會把物件變成文字：這裡也一樣，才抓得到不能 JSON 的東西
           hub.sent++; hub.bytes += text.length;
           if (hub.options.loss > 0 && nextFloat(rng) < hub.options.loss) { hub.dropped++; return; }
           let at = now + hub.options.latency + (hub.options.jitter > 0 ? nextFloat(rng) * hub.options.jitter : 0);
+          if (spike && nextFloat(rng) < spike.chance) at += spike.ms;
           const key = `${id}>${to}`;
           if (ordered) { at = Math.max(at, lastAt.get(key) ?? 0); lastAt.set(key, at); }
           queue.push({ at, order: order++, from: id, to, text });

@@ -111,7 +111,7 @@ export function clientFacade(client, meta = {}) {
     restartRoom: () => false, continueRun: () => ({ ok: false, error: "multiplayer" }),
     debug: {
       role: "client", controls: meta.controls ?? null,
-      status: () => ({ role: "client", room: meta.room, seat: client.seat, status: client.status, silentMs: Math.round(client.silentMs), epoch: client.epoch, stats: client.stats, unacked: client.pending }),
+      status: () => ({ role: "client", room: meta.room, seat: client.seat, status: client.status, silentMs: Math.round(client.silentMs), epoch: client.epoch, stats: client.stats, unacked: client.pending, net: client.net }),
     },
     local: (world, fn) => fn(), // 觀看世界的 world.hero 本來就是自己的英雄
     drawEvents(world, events, draw) {

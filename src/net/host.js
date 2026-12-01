@@ -11,10 +11,19 @@ import { decodeCommand } from "../run/commands.js";
 import { captureState, diffState, plainValue } from "./snapshot.js";
 import { SNAP_EVERY, PROTOCOL_VERSION, CHAT_MAX, releasePresses, mergeCommands } from "./protocol.js";
 import { flatRun } from "../run/players.js";
-import { setHeroPresence } from "../sim/heroes.js";
+import { setHeroPresence, isActiveHero } from "../sim/heroes.js";
+import { currentMoveSpeed } from "../sim/hero.js";
+import { moveEntity, DT } from "../sim/world.js";
 import { AWAY_MS, LEAVE_MS } from "./protocol.js";
 
-const MAX_BACKLOG = 4; // 某個座位積了超過這麼多筆輸入就併起來追進度
+// 輸入排隊（2026-12-01 真實網路實測後改）：客端每個 tick 送一筆輸入，房主每個 tick 用一筆——「一筆輸入＝英雄走一步」這個對應不能破，
+// 客端的預測（從房主位置重走還沒確認的輸入）才會跟房主一致。真實網路的到達時間忽快忽慢，所以：
+//   沒有新輸入的 tick → 英雄**站著等**（不沿用上一筆繼續走：多走的那幾步客端沒有對應的輸入，畫面會被往前推再拉回來）；
+//   輸入一次湧到 → 一個 tick **多補走幾筆**（只補移動，按鍵併進這個 tick 的命令），不丟掉任何一筆的移動（丟掉＝客端被拉回去）；
+//   排隊裡留 target 筆當緩衝（常常「差一點」等不到輸入就自動加大，最多 4 筆；穩定後慢慢縮回 1 筆）。
+const INPUT_TARGET_MIN = 1, INPUT_TARGET_MAX = 4;
+const CATCHUP_MAX = 2; // 一個 tick 最多多補走幾筆
+const BACKLOG_SKIP = 24; // 積超過這麼多筆（客端跑得比房主快、房主卡了很久）才放棄舊的，只留最新幾筆
 
 // 斷線（規格 COOP_RULES 第 9 節）：AWAY_MS 沒訊息＝失聯（英雄留在場上、不動、會挨打；不參與發獎與提案）；
 //   LEAVE_MS 內用同一個玩家 id 報到＝坐回原座位、拿到完整狀態（不回滿、不重領）；超過＝離開這一局。時間用實際時鐘（now），不受遊戲暫停影響。
@@ -127,14 +136,44 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
     for (const s of remoteSeats()) transport.send(s.peer, idleMessage(s.index));
   }
 
-  /** 這個 tick 第 i 個座位要用的命令：排隊中最舊的一筆；積太多就併起來；沒有新的就沿用上一筆（按鍵放開）。 */
+  /** 排隊裡多出來的輸入：只把它的「走一步」補上（跟模擬的移動同一個公式與碰撞）。英雄現在不能自由移動就不補。 */
+  function catchUpMove(hero, cmd) {
+    let mx = cmd.mx ?? 0, my = cmd.my ?? 0;
+    const len = Math.hypot(mx, my);
+    if (len <= 0.01) return;
+    if (len > 1) { mx /= len; my /= len; }
+    const speed = currentMoveSpeed(world, hero);
+    moveEntity(world, hero, mx * speed * DT, my * speed * DT);
+    hero.moving = true; hero.lastMoveDir = Math.atan2(my, mx); hero.lastMoveTick = world.tick;
+  }
+  const canWalk = (hero) => !!hero && isActiveHero(hero) && !hero.statuses?.stun && (!hero.action || hero.action.allowMove);
+
+  /** 這個 tick 第 i 個座位要用的命令（規則見檔頭「輸入排隊」）。 */
   function commandFor(i) {
     const s = seats[i];
     if (s.state !== "ok") return { ...IDLE, ax: s.last?.ax ?? 0, ay: s.last?.ay ?? 0 }; // 失聯：站著不動（規格：清掉移動與按住的輸入）
-    if (!s.queue.length) return (s.last = releasePresses(s.last));
-    const take = s.queue.length > MAX_BACKLOG ? s.queue.splice(0, s.queue.length - 1) : [s.queue.shift()];
-    s.consumed = take[take.length - 1].seq;
-    return (s.last = take.length > 1 ? mergeCommands(take.map((x) => x.cmd)) : take[0].cmd);
+    const st = (s.stats ??= { starved: 0, caughtUp: 0, skipped: 0, used: 0 });
+    s.target = Math.max(INPUT_TARGET_MIN, (s.target ?? INPUT_TARGET_MIN) - 0.002); // 緩衝慢慢縮回去（約 4 秒縮半筆）
+    if (!s.queue.length) { // 沒有新輸入：站著等（按住的攻擊與瞄準照舊）
+      if (s.last) { st.starved++; s.starving = (s.starving ?? 0) + 1; }
+      return (s.last = s.last ? { ...releasePresses(s.last), mx: 0, my: 0 } : s.last);
+    }
+    // 剛才等了幾個 tick 才等到：短的（≤ 3 個 tick，多留幾筆就接得上）→ 緩衝加大半筆；長的（整段卡住）加大也沒用，不動
+    if (s.starving > 0 && s.starving <= INPUT_TARGET_MAX - 1) s.target = Math.min(INPUT_TARGET_MAX, s.target + 0.5);
+    s.starving = 0;
+    const extra = []; // 這個 tick 多用掉的輸入（它們的按鍵併進主命令）
+    if (s.queue.length > BACKLOG_SKIP) { const drop = s.queue.splice(0, s.queue.length - 2); st.skipped += drop.length; extra.push(...drop.map((x) => x.cmd)); }
+    const hero = world?.heroes[i], target = Math.round(s.target);
+    for (let n = 0; n < CATCHUP_MAX && s.queue.length - 1 > target && canWalk(hero); n++) {
+      const more = s.queue.shift();
+      catchUpMove(hero, more.cmd);
+      extra.push(more.cmd);
+      st.caughtUp++;
+    }
+    const take = s.queue.shift();
+    s.consumed = take.seq;
+    st.used++;
+    return (s.last = extra.length ? mergeCommands([...extra, take.cmd]) : take.cmd);
   }
 
   transport.onPeerClose = (peer) => { const i = seatOf(peer); if (i > 0 && seats[i].state === "ok") { seats[i].state = "away"; seats[i].queue = []; applyPresence(i); chat({ seat: i, system: "away" }); } }; // 連線斷了：馬上算失聯（保留期照最後一則訊息算）
@@ -149,10 +188,13 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
     } else if (msg.t === "in") {
       const s = seats[seatOf(from)];
       if (!s) return;
-      for (const [seq, enc] of msg.list) { // 一包會重複帶還沒確認的輸入：只收比上次新的
-        if (seq <= s.received) continue;
-        s.received = seq;
-        s.queue.push({ seq, cmd: decodeCommand(enc) });
+      for (const [seq, enc] of msg.list) { // 用過的、已經在排隊的不收；晚到的（順序亂了）插回它該在的位置
+        if (seq <= (s.consumed ?? 0) || s.queue.some((q) => q.seq === seq)) continue;
+        s.received = Math.max(s.received ?? 0, seq);
+        const item = { seq, cmd: decodeCommand(enc) };
+        let at = s.queue.length;
+        while (at > 0 && s.queue[at - 1].seq > seq) at--;
+        s.queue.splice(at, 0, item);
       }
     } else if (msg.t === "chat") {
       const seat = seatOf(from), text = String(msg.text ?? "").trim().slice(0, CHAT_MAX);
@@ -199,7 +241,9 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
       for (const s of remoteSeats()) transport.send(s.peer, msg);
     },
     /** 測試控制台：每個座位的狀態。 */
-    seatInfo: () => seats.map((s, i) => ({ seat: i, name: names[i] ?? "", host: s.peer === null, state: s.state ?? "ok", silentMs: s.peer === null ? 0 : Math.round(now() - s.lastSeen), queued: s.queue?.length ?? 0, consumed: s.consumed ?? 0 })),
+    seatInfo: () => seats.map((s, i) => ({ seat: i, name: names[i] ?? "", host: s.peer === null, state: s.state ?? "ok", silentMs: s.peer === null ? 0 : Math.round(now() - s.lastSeen), queued: s.queue?.length ?? 0, consumed: s.consumed ?? 0, ...(s.stats ? { input: { ...s.stats, target: Math.round((s.target ?? 1) * 10) / 10 } } : {}) })),
+    /** 第 i 個座位的輸入排隊統計（量測用）：starved＝等不到輸入的 tick、caughtUp＝多補走的筆數、skipped＝放棄的筆數。 */
+    inputStats: (i) => (seats[i]?.stats ? { ...seats[i].stats, target: Math.round((seats[i].target ?? 1) * 10) / 10, queued: seats[i].queue.length } : null),
     /** 測試控制台：假裝第 i 個座位斷線 seconds 秒（這段時間房主不理他的訊息；之後自然走失聯→回來／離開的流程）。 */
     silenceSeat(i, seconds) { const s = seats[i]; if (!s || s.peer === null) return false; s.deafUntil = now() + seconds * 1000; return true; },
     /** 房主自己說話。 */

@@ -168,14 +168,14 @@ src/ui/                    ── DOM 介面 ──
 src/net/                   ── 多人連線（docs/MULTIPLAYER_HANDOFF.md、docs/spec/COOP.md）──
   protocol.js              訊息格式與共用常數（房主與客端）
   snapshot.js              房間狀態 → 純資料、差異、套用、還原（只處理資料，不碰網路）
-  host.js                  房主端：跑多人 session、每個座位的輸入佇列與 ack、送完整狀態／差異／事件
-  client.js                客端：套差異、掉包重要完整狀態、別人位置平滑、自己的移動預測、事件照畫面時間播放
+  host.js                  房主端：跑多人 session、每個座位的輸入排隊（一筆輸入＝走一步：等不到就站著等、湧到就補走）與 ack、送完整狀態／差異／事件
+  client.js                客端：套差異、掉包重要完整狀態、別人位置平滑（估房主時鐘、buffer 依抖動自動調、來不及時短暫外推）、自己的移動預測、事件照畫面時間播放
   client_view.js           客端的觀看世界（長得像 world，給畫面與介面讀；同一個 id 的實體一直是同一個物件）
   chunks.js                大訊息切段／組回（WebRTC 通道單一訊息約 16 KB 的上限）
   client_predict.js        客端對自己英雄的預測：移動、面向、攻擊起手、標準閃避、技能（Q/W/E/R 與特殊位移）；本機先播的事件不重播
   predict_sandbox.js       技能預演的沙盒：拿房主狀態的複本試跑真正的 updateHero＋技能處理器（起手姿勢、起手特效、位移、冷卻；只給畫面用）
   net_debug.js             連線測試開關（模擬斷線、加延遲；測試控制台的 drop／back／lag 用）
-  transport_memory.js      測試用假網路（延遲、抖動、掉包）
+  transport_memory.js      測試用假網路（延遲、抖動、掉包、偶爾卡一下 spike）
   transport_local.js       同機兩分頁的傳輸（BroadcastChannel；開發用，可加延遲）
   transport_webrtc.js      跨電腦的傳輸（WebRTC 資料通道，PeerJS＋公開信令；網址 &net=rtc）；ice_config.js＝STUN／TURN 清單（預留 TURN）
   host_clock.js            房主的模擬時鐘（背景 Worker 計時器＋網頁鎖；分頁在背景也照跑）

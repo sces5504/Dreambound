@@ -33,7 +33,7 @@ export function match({ net = {}, seed = 21, players = PLAYERS } = {}) { // play
   client.hello();
   const m = { hub, session, host, client, frame: null, maxError: 0, sumError: 0, frames: 0, clientCmd: null, hostCmd: null, eventsSeen: 0 };
   /** 推進 n 個 tick。hostCmd／clientCmd 可以是函式（每 tick 算）或固定命令；沒給＝機器人。 */
-  m.run = (n, { hostCmd = null, clientCmd = null, until = null } = {}) => {
+  m.run = (n, { hostCmd = null, clientCmd = null, until = null, hostSkip = null } = {}) => { // hostSkip(i)＝這一輪房主不跑（模擬房主的電腦跑不滿 60 次／秒）
     for (let i = 0; i < n; i++) {
       const w = session.world;
       if (session.view !== "room" || !w) break;
@@ -43,7 +43,7 @@ export function match({ net = {}, seed = 21, players = PLAYERS } = {}) { // play
         const cc = clientCmd ? (typeof clientCmd === "function" ? clientCmd(view) : clientCmd) : view.hero?.alive ? autopilot(view) : idle;
         m.client.sendInput(cc);
       }
-      host.tick(hc);
+      if (!hostSkip?.(i)) host.tick(hc);
       // 過房提案：機器人在出口按了 F → 被請去選目的地（房主直接選；客端看到 mapReq 變大就送一次性操作）
       if (!hostCmd && session.view === "room" && session.forPlayer(0, () => session.requestMap)) session.forPlayer(0, () => { session.requestMap = false; session.proposeNode(chooseNextNode(session.run, { targetRooms: 7 })); });
       const mreq = m.frame?.world.loot?.ui?.mapReq;

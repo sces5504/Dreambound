@@ -56,7 +56,7 @@ export function startMultiplayer({ params, content, storage }) {
     return hostGame({ session, host, transport, room });
   }
   const transport = transportFor("client", `c${Math.random().toString(36).slice(2, 8)}`);
-  const client = createClient({ transport, hostId: "host", content, refs });
+  const client = createClient({ clock: () => performance.now(), transport, hostId: "host", content, refs });
   client.hello();
   return clientGame({ client, transport, room });
 }
@@ -102,7 +102,7 @@ export function createLobbyController({ content, storage, params }) {
     globalThis.addEventListener?.("pagehide", save); // 記下離開的時間（保留期從這時候算）
   };
   function startClient(code, transport) {
-    const client = createClient({ transport, hostId: "host", content, refs, name, playerId });
+    const client = createClient({ clock: () => performance.now(), transport, hostId: "host", content, refs, name, playerId });
     client.hello();
     remember(code);
     return clientGame({ client, transport, room: code });
