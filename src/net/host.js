@@ -14,6 +14,8 @@ import { flatRun } from "../run/players.js";
 import { setHeroPresence, isActiveHero } from "../sim/heroes.js";
 import { currentMoveSpeed } from "../sim/hero.js";
 import { moveEntity, DT } from "../sim/world.js";
+import { autopilot } from "../bot/autopilot.js";
+import { chooseNextNode } from "../bot/route.js";
 import { AWAY_MS, LEAVE_MS } from "./protocol.js";
 
 // 輸入排隊（2026-12-01 真實網路實測後改）：客端每個 tick 送一筆輸入，房主每個 tick 用一筆——「一筆輸入＝英雄走一步」這個對應不能破，
@@ -41,6 +43,8 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
   const seats = [{ peer: null, state: "ok" }]; // 座位 → { peer（null＝房主自己）, queue: [{ seq, cmd }], received（收到的最新序號）, consumed（用掉的最新序號）, last }
   let world = null, epoch = 0, n = 0, prev = null, pending = [], lastEvents = [];
   const editRequests = [], mapRequests = []; // 每個座位被請求打開編輯面板／地圖的次數（refreshUiHints）
+  const opSeats = new Set(); // 房主給了測試控制台權限的座位（控制台指令 op）
+  const botSeats = new Set(); // 由電腦代打的座位（控制台指令 bot <座位>；玩家不在、想讓他的英雄繼續打的時候用）
 
   const seatOf = (peer) => seats.findIndex((s) => s.peer === peer);
   const remoteSeats = () => seats.map((s, i) => ({ ...s, index: i })).filter((s) => s.peer !== null && s.state !== "left");
@@ -109,6 +113,12 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
       const r = session.forPlayer(seat, () => session.edit(msg.data));
       return { ok: !!r?.ok, reason: r?.reason ?? null };
     }
+    if (msg.kind === "dev") { // 測試控制台的指令：房主給過權限（op）的座位才能用
+      if (!opSeats.has(seat)) return { ok: false, reason: "no-op" };
+      if (!session.run) return { ok: false, reason: "not-in-run" };
+      const r = session.forPlayer(seat, () => session.dev(msg.data));
+      return { ok: r?.ok !== false, reason: r?.reason ?? null };
+    }
     if (msg.kind === "travel") { // 在出口選好了下一個房間 → 過房提案（session.proposeNode 會重新檢查位置與節點）
       if (session.view !== "room" || !session.world) return { ok: false, reason: "not-in-room" };
       const r = session.forPlayer(seat, () => session.proposeNode(Number(msg.data?.node)));
@@ -126,7 +136,7 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
         // 「請打開編輯面板」（首領之魂）：其他座位的請求換成一個只會增加的數字送過去，客端看到數字變大就打開（房主自己的介面直接讀 session.requestEdit）
         if (i > 0 && session.requestEdit) { session.requestEdit = false; editRequests[i] = (editRequests[i] ?? 0) + 1; }
         if (i > 0 && session.requestMap) { session.requestMap = false; mapRequests[i] = (mapRequests[i] ?? 0) + 1; } // 「請打開地圖選下一個房間」也一樣
-        return { near: session.nearby(), well: session.nearWell(), editShrine: session.editShrine(), exitConfirming: session.exitConfirming(), loopExit: session.loopExit(), travel: session.travelInfo?.() ?? null, editReq: editRequests[i] ?? 0, mapReq: mapRequests[i] ?? 0 };
+        return { near: session.nearby(), well: session.nearWell(), editShrine: session.editShrine(), exitConfirming: session.exitConfirming(), loopExit: session.loopExit(), travel: session.travelInfo?.() ?? null, editReq: editRequests[i] ?? 0, mapReq: mapRequests[i] ?? 0, op: opSeats.has(i) };
       });
     });
   }
@@ -154,6 +164,11 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
   /** 這個 tick 第 i 個座位要用的命令（規則見檔頭「輸入排隊」）。 */
   function commandFor(i) {
     const s = seats[i];
+    if (botSeats.has(i)) { // 電腦代打：用機器人算這個 tick 的命令（玩家送來的輸入丟掉）
+      s.queue.length = 0;
+      const hero = world?.heroes[i];
+      return hero && isActiveHero(hero) ? session.forPlayer(i, () => autopilot(world)) : { ...IDLE };
+    }
     if (s.state !== "ok") return { ...IDLE, ax: s.last?.ax ?? 0, ay: s.last?.ay ?? 0 }; // 失聯：站著不動（規格：清掉移動與按住的輸入）
     const st = (s.stats ??= { starved: 0, caughtUp: 0, skipped: 0, used: 0 });
     if (world?.hitstop > 0) return s.last ? releasePresses(s.last) : s.last; // 打擊停頓：這個 tick 英雄不會更新 → 輸入先留著
@@ -231,9 +246,13 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
       const commands = seats.map((s, i) => (s.peer === null ? localCommand : commandFor(i)));
       while (commands.length < w.heroes.length) commands.push(null); // 座位還沒坐滿的英雄：不動
       session.step(commands);
+      // 電腦代打的座位在出口按了 F → 被請去選下一個房間：機器人自己選
+      for (const i of botSeats) if (session.view === "room" && session.forPlayer(i, () => session.requestMap)) session.forPlayer(i, () => { session.requestMap = false; session.proposeNode(chooseNextNode(session.run)); });
       lastEvents = drainEvents(w);
       for (const ev of lastEvents) pending.push(plainValue(ev, refs));
-      if (session.world !== w) { if (session.view !== "room") leaveRoom(); return; } // 這個 tick 離開房間了：新房間下個 tick 再處理
+      // 這個 tick 離開房間了（回地圖、結算）：馬上告訴大家。結算時房間還留著（world 沒換），所以要看 view——
+      // 主程式在離開房間後就不再呼叫 tick 了，等下一個 tick 才通知的話客端永遠收不到（戰敗時客端卡在房間裡、顯示「房主沒有回應」）。
+      if (session.world !== w || session.view !== "room") { if (session.view !== "room") leaveRoom(); return; } // 換了新房間：下個 tick 再處理
       if (w.tick % SNAP_EVERY) return;
       refreshUiHints(w);
       const state = captureState(w, refs);
@@ -245,9 +264,13 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
       for (const s of remoteSeats()) transport.send(s.peer, msg);
     },
     /** 測試控制台：每個座位的狀態。 */
-    seatInfo: () => seats.map((s, i) => ({ seat: i, name: names[i] ?? "", host: s.peer === null, state: s.state ?? "ok", silentMs: s.peer === null ? 0 : Math.round(now() - s.lastSeen), queued: s.queue?.length ?? 0, consumed: s.consumed ?? 0, ...(s.stats ? { input: { ...s.stats, target: Math.round((s.target ?? 1) * 10) / 10 } } : {}) })),
+    seatInfo: () => seats.map((s, i) => ({ seat: i, name: names[i] ?? "", host: s.peer === null, state: s.state ?? "ok", silentMs: s.peer === null ? 0 : Math.round(now() - s.lastSeen), queued: s.queue?.length ?? 0, consumed: s.consumed ?? 0, op: opSeats.has(i), bot: botSeats.has(i), ...(s.stats ? { input: { ...s.stats, target: Math.round((s.target ?? 1) * 10) / 10 } } : {}) })),
     /** 第 i 個座位的輸入排隊統計（量測用）：starved＝等不到輸入的 tick、caughtUp＝多補走的筆數、skipped＝放棄的筆數。 */
     inputStats: (i) => (seats[i]?.stats ? { ...seats[i].stats, target: Math.round((seats[i].target ?? 1) * 10) / 10, queued: seats[i].queue.length } : null),
+    /** 測試控制台 op：給（或收回）第 i 個座位用測試指令的權限。 */
+    setOp(i, on = true) { if (!seats[i] || seats[i].peer === null) return false; if (on) opSeats.add(i); else opSeats.delete(i); return true; },
+    /** 測試控制台 bot <座位>：第 i 個座位改由電腦代打（或交還給玩家）。房主自己的座位由主程式的自動示範處理，這裡不管。 */
+    setBot(i, on = true) { if (!seats[i] || seats[i].peer === null) return false; if (on) botSeats.add(i); else botSeats.delete(i); return true; },
     /** 測試控制台：假裝第 i 個座位斷線 seconds 秒（這段時間房主不理他的訊息；之後自然走失聯→回來／離開的流程）。 */
     silenceSeat(i, seconds) { const s = seats[i]; if (!s || s.peer === null) return false; s.deafUntil = now() + seconds * 1000; return true; },
     /** 房主自己說話。 */

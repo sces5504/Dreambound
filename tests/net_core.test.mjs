@@ -10,6 +10,7 @@ import { match, settle, deepEq, wire, idle, refs, content, TICK } from "./net_ha
 import { createClient } from "../src/net/client.js";
 import { splitMessage, createAssembler, CHUNK_CHARS } from "../src/net/chunks.js";
 import { isActiveHero } from "../src/sim/heroes.js";
+import { knockOut } from "../src/sim/knockout.js";
 import { coopFactor } from "../src/sim/coop_scaling.js";
 
 export default {
@@ -221,6 +222,54 @@ export default {
     t.ok(st.caughtUp >= 10 && st.starved === 0, `停頓的 12 個 tick 沒吃輸入，結束後補走（補了 ${st.caughtUp} 筆）`);
     t.ok(Math.abs((x0 - real().x) - used * step) < step * 0.5, "房主那邊每一筆輸入還是剛好走一步");
     t.ok(m.frame.world.heroes[1] && m.client.mirror.entities[m.client.mirror.heroes[1]].net.free, "打擊停頓不算「不能動」");
+  },
+
+  "戰敗：全員倒地 4 秒後房主進結算的那個 tick 就通知客端（之後房主不再推進房間）；客端的畫面換成結算、拿得到結果"(t) {
+    const m = match({ net: { latency: 40 } }).run(60, { hostCmd: idle, clientCmd: idle });
+    const w = m.session.world;
+    for (const h of w.heroes) knockOut(w, h, null);
+    m.run(60 * 6, { hostCmd: idle, clientCmd: idle }); // 這個迴圈跟主程式一樣：房主不在房間裡就不再呼叫 host.tick
+    t.eq(m.session.view, "results", "房主進了結算");
+    settle(m);
+    t.eq([m.client.status, m.client.idleView], ["waiting", "results"], "客端知道房主在結算畫面");
+    t.eq([m.client.run?.phase, m.client.run?.result?.outcome], ["concluded", "defeat"], "客端拿到這一局的結果（結算畫面用）");
+  },
+
+  "控制台 op：沒有權限的客端送測試指令會被拒絕；房主給了權限之後就能用（作用在他自己身上）；收回後又不行"(t) {
+    const m = match({ net: { latency: 30 } }).run(60, { hostCmd: idle, clientCmd: idle });
+    const gold = () => m.session.forPlayer(1, () => m.session.run.gold), hostGold = () => m.session.forPlayer(0, () => m.session.run.gold);
+    const g0 = gold(), h0 = hostGold();
+    m.client.act("dev", { type: "gold", amount: 50 });
+    m.run(30, { hostCmd: idle, clientCmd: idle });
+    t.ok(!m.client.lastResult.ok && gold() === g0, "沒有權限：拒絕，金幣沒變");
+    t.ok(!m.frame.world.loot.ui.op, "客端知道自己沒有權限");
+    t.ok(m.host.setOp(1, true) && !m.host.setOp(0, true), "房主給第 1 個座位權限（房主自己的座位不用給）");
+    m.run(10, { hostCmd: idle, clientCmd: idle });
+    t.ok(m.frame.world.loot.ui.op, "客端知道自己有權限了");
+    m.client.act("dev", { type: "gold", amount: 50 });
+    m.run(30, { hostCmd: idle, clientCmd: idle });
+    t.eq([gold() - g0, hostGold() - h0], [50, 0], "有權限：指令作用在送出的人自己身上");
+    m.host.setOp(1, false);
+    m.client.act("dev", { type: "gold", amount: 50 });
+    m.run(30, { hostCmd: idle, clientCmd: idle });
+    t.eq(gold() - g0, 50, "收回之後又被拒絕");
+  },
+
+  "控制台 bot <座位>：那個座位改由電腦代打（玩家送來的輸入不用）；交還之後又聽玩家的"(t) {
+    const m = match({ net: { latency: 30 } }).run(60, { hostCmd: idle, clientCmd: idle });
+    const real = () => m.session.world.heroes[1];
+    const p0 = { x: real().x, y: real().y };
+    m.run(60, { hostCmd: idle, clientCmd: idle });
+    t.ok(Math.hypot(real().x - p0.x, real().y - p0.y) < 0.01, "玩家沒有操作：英雄站著");
+    t.ok(m.host.setBot(1, true));
+    m.run(180, { hostCmd: idle, clientCmd: idle });
+    t.ok(Math.hypot(real().x - p0.x, real().y - p0.y) > 1, "電腦代打：英雄自己動起來了");
+    t.ok(m.host.seatInfo()[1].bot, "連線狀態看得到這個座位是電腦代打");
+    m.host.setBot(1, false);
+    m.run(20, { hostCmd: idle, clientCmd: idle });
+    const p1 = { x: real().x, y: real().y };
+    m.run(60, { hostCmd: idle, clientCmd: idle });
+    t.ok(Math.hypot(real().x - p1.x, real().y - p1.y) < 0.6, "交還之後：玩家不動，英雄就停下來");
   },
 
   "同樣的網路設定與種子 → 兩場結果一樣（可重現）"(t) {

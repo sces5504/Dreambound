@@ -18,7 +18,7 @@ export function createUi({ content, audio, actions }) {
   const ctx = { content, audio, actions };
   const hud = createHud(ctx);
   const editPanel = createEditPanel(ctx);
-  const coopHud = createCoopHud();
+  const coopHud = createCoopHud({ actions });
   const rollSeed = () => Math.floor(Math.random() * 99999); // 顯示層亂數（不影響模擬）
   const selectState = { seed: rollSeed() };
   const codexState = {};

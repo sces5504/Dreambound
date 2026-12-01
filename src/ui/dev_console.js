@@ -1,6 +1,7 @@
 // 測試用控制台（使用者要求）：按 ~（` 鍵）開關。輸入指令後 Enter；↑↓ 翻歷史、Tab 補完指令名。
 // 指令（help 會列出）：butcher、clear（通關房間）、nocd、god、tp、debug、gold、dust、give、up、heal、zone、boss、cls（清空控制台）；
-// 多人測試：mp（連線狀態）、drop／back（模擬這一邊斷線）、lag（加延遲）、dropseat（房主：假裝某位玩家斷線）、down／revive（房主：倒地／救起）。
+// 多人測試：mp（連線狀態）、drop／back（模擬這一邊斷線）、lag（加延遲）、dropseat（房主：假裝某位玩家斷線）、down／revive（房主：倒地／救起）、
+//   op（房主：給其他玩家測試指令的權限）、bot（電腦代為操作：自己，或房主指定座位）。
 // debug 叫出可拖曳的浮動選單：拿任何記憶／精華、加任意金幣夢塵、升降配裝的記憶等級與精華品質。
 // 實際改動狀態的是 session.dev(op)（src/run/dev_tools.js）；這裡只有介面。呼叫者：src/main.js。
 // 控制台只給開發測試用，玩家可見文字直接寫在這裡（不進 locale）。
@@ -11,7 +12,8 @@ import { ACTIVE_SLOTS } from "../run/run.js";
 import { el, esc } from "./dom.js";
 import { iconImg } from "./item_view.js";
 
-export function createDevConsole({ content, getSession, refresh }) {
+/** bot（可選）：{ get(), set(開關) }＝主程式的「電腦代打自己」開關（指令 bot 用）。 */
+export function createDevConsole({ content, getSession, refresh, bot = null }) {
   let open = false, menu = null;
   const history = [];
   let hIndex = 0;
@@ -39,7 +41,7 @@ export function createDevConsole({ content, getSession, refresh }) {
     refresh();
     return r ?? { ok: false, reason: "沒有回應" };
   };
-  const report = (r, okText) => (r.ok ? print(okText(r), "ok") : print(`✗ ${r.reason ?? "失敗"}`, "err"));
+  const report = (r, okText) => (r.pending ? print("✓ 已送給房主執行（結果看畫面）", "ok") : r.ok ? print(okText(r), "ok") : print(`✗ ${r.reason ?? "失敗"}`, "err"));
 
   /** 用 id 或名稱（完全相同優先，其次包含）找記憶／精華。 */
   function findItem(q) {
@@ -114,7 +116,7 @@ export function createDevConsole({ content, getSession, refresh }) {
         const st = d.status();
         if (st.role === "host") {
           print(`房主　房間 ${st.room}　模擬 ${st.rate === null ? "-" : st.rate.toFixed(0)}/秒　房間世代 ${st.epoch}　tick ${st.tick ?? "-"}`);
-          for (const s of st.seats) print(`  座位 ${s.seat}${s.host ? "（房主）" : ""} ${s.name}　${{ ok: "連線中", away: "失聯", left: "已離開" }[s.state]}${s.host ? "" : `　${(s.silentMs / 1000).toFixed(1)} 秒沒消息　排隊輸入 ${s.queued}`}${s.input ? `　等不到輸入 ${s.input.starved} 次／補走 ${s.input.caughtUp} 筆／放棄 ${s.input.skipped} 筆／緩衝 ${s.input.target} 筆` : ""}`);
+          for (const s of st.seats) print(`  座位 ${s.seat}${s.host ? "（房主）" : ""} ${s.name}　${{ ok: "連線中", away: "失聯", left: "已離開" }[s.state]}${s.host ? "" : `　${(s.silentMs / 1000).toFixed(1)} 秒沒消息　排隊輸入 ${s.queued}`}${s.op ? "　［有指令權限］" : ""}${s.bot ? "　［電腦代打］" : ""}${s.input ? `　等不到輸入 ${s.input.starved} 次／補走 ${s.input.caughtUp} 筆／放棄 ${s.input.skipped} 筆／緩衝 ${s.input.target} 筆` : ""}`);
         } else print(`客端　房間 ${st.room}　座位 ${st.seat}　${st.status}　房主 ${(st.silentMs / 1000).toFixed(1)} 秒沒消息　狀態 ${st.stats.snaps} 份／跳號 ${st.stats.gaps}／完整 ${st.stats.keyframes}　未確認輸入 ${st.unacked}（約 ${Math.round(st.unacked * 16.7)} 毫秒來回）`);
         if (st.role !== "host" && st.net) print(`  畫面：別人的位置晚 ${Math.round(st.net.buffer * 16.7)} 毫秒　到達時間抖動 ${st.net.jitterMs} 毫秒　房主速度 ${st.net.hostRate}/秒　往前推 ${st.net.extrapolated} 幀　停住等 ${st.net.underruns} 幀（卡頓時請把這兩行貼給開發者）`, "dim");
         const c = d.controls;
@@ -141,6 +143,24 @@ export function createDevConsole({ content, getSession, refresh }) {
     revive: {
       usage: "revive [座位]", desc: "多人（房主）：救起倒地的英雄（滿血）",
       fn: (a) => { const d = hostDebug(); if (!d.revive(Number(a[0]) || 0)) throw new Error("他沒有倒地"); print("✓ 救起", "ok"); },
+    },
+    op: {
+      usage: "op <座位> [off]", desc: "多人（房主）：給某位玩家測試控制台的權限（他就能用 clear、give、god…；加 off 收回）。座位編號用 mp 看",
+      fn: (a) => { const d = hostDebug(); const i = Number(a[0]), on = a[1] !== "off"; if (!Number.isInteger(i) || !d.op(i, on)) throw new Error("沒有這個座位（房主自己本來就有權限）"); print(on ? `✓ 座位 ${i} 可以用測試指令了` : `✓ 已收回座位 ${i} 的權限`, "ok"); },
+    },
+    bot: {
+      usage: "bot [on|off]｜bot <座位> [off]", desc: "電腦代為操作。不給座位＝自己（再輸入一次或 bot off 關掉；F9 也可以切換）；多人的房主可以指定座位（玩家不在時讓他的英雄繼續打）",
+      fn: (a) => {
+        if (a[0] !== undefined && /^\d+$/.test(a[0]) && Number(a[0]) > 0) { // 指定別人的座位（房主）
+          const d = hostDebug(), i = Number(a[0]), on = a[1] !== "off";
+          if (!d.bot(i, on)) throw new Error("沒有這個座位");
+          return print(on ? `✓ 座位 ${i} 由電腦代打（bot ${i} off 交還）` : `✓ 座位 ${i} 交還給玩家`, "ok");
+        }
+        if (!bot) throw new Error("這裡不能切換電腦代打");
+        const on = a[0] === "on" ? true : a[0] === "off" ? false : !bot.get();
+        bot.set(on);
+        print(on ? "✓ 電腦代為操作：開（bot off 關掉）" : "✓ 電腦代為操作：關", "ok");
+      },
     },
     cls: { usage: "cls", desc: "清空控制台", fn: () => { log.innerHTML = ""; } },
   };

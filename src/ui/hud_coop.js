@@ -12,7 +12,8 @@ import { KEY_LABELS } from "../input/input.js";
 const CHAT_SHOW_MS = 9000; // 一則訊息顯示多久
 const CHAT_KEEP = 8; // 輸入時最多顯示幾則
 
-export function createCoopHud() {
+/** actions.toTitle：連不上房主、房主不見了的時候，橫幅上的「回到主畫面」按鈕用。 */
+export function createCoopHud({ actions = null } = {}) {
   let root = null, partyKey = "", bannerKey = "";
   let chat = null, chatOpen = false, activeSession = null; // chat＝{ log, input, hint }
   const lines = []; // { node, at }
@@ -49,6 +50,7 @@ export function createCoopHud() {
     root = el(`<div id="hud-coop" class="hud-layer"><div class="coop-party"><div class="coop-room"></div><div class="coop-mates"></div></div><div class="coop-banner hidden"></div><div class="coop-tags"></div>
       <div class="coop-chat"><div class="log"></div><input class="mp-input hidden" maxlength="120" placeholder="${esc(t("mp.chat.placeholder"))}"><div class="hint"><span class="kbd">T</span>${esc(t("mp.chat.hint"))}</div></div></div>`);
     document.body.appendChild(root);
+    root.querySelector(".coop-banner").addEventListener("click", (ev) => { if (ev.target.closest('[data-a="leave"]')) actions?.toTitle?.(); });
     chat = { log: root.querySelector(".coop-chat .log"), input: root.querySelector(".coop-chat input"), hint: root.querySelector(".coop-chat .hint") };
   }
 
@@ -123,10 +125,12 @@ export function createCoopHud() {
   function bannerFor(info, session) {
     const line = (text, cls = "") => `<div class="prompt-line ${cls}">${text}</div>`;
     const keys = (pairs) => `<div class="prompt-keys">${pairs.map(([k, label]) => `<span><span class="kbd">${esc(k)}</span>${esc(label)}</span>`).join("")}</div>`;
-    if (info.net?.error) return { key: `err${info.net.error}`, html: line(esc(fmt(t("mp.hud.netError"), { why: info.net.error })), "warn") };
-    if (info.denied) return { key: "denied", html: line(esc(t("mp.hud.denied")), "warn") };
-    if (info.role === "client" && info.status === "connecting") return { key: "conn", html: line(esc(t("mp.hud.connecting"))) };
-    if (info.role === "client" && info.silentMs > 3000) return { key: "silent", html: line(esc(t("mp.hud.hostSilent")), "warn") };
+    // 連不上／房主不見了：給一顆「回到主畫面」（不然會一直卡在這裡；使用者 2026-12-01）
+    const leave = `<div class="prompt-keys"><button class="btn small" data-a="leave">${esc(t("mp.hud.leave"))}</button></div>`;
+    if (info.net?.error) return { key: `err${info.net.error}`, html: line(esc(fmt(t("mp.hud.netError"), { why: info.net.error })), "warn") + leave };
+    if (info.denied) return { key: "denied", html: line(esc(t("mp.hud.denied")), "warn") + leave };
+    if (info.role === "client" && info.status === "connecting") return { key: "conn", html: line(esc(t("mp.hud.connecting"))) + leave };
+    if (info.role === "client" && info.silentMs > 3000) return { key: "silent", html: line(esc(t("mp.hud.hostSilent")), "warn") + leave };
     if (info.role === "client" && session.view === "map") return { key: "hostmap", html: line(esc(t("mp.hud.hostChoosing"))) };
     const tr = info.travel;
     if (tr?.waiting?.length) {

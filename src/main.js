@@ -283,7 +283,7 @@ const actions = {
 };
 const ui = createUi({ content, audio, actions });
 // 測試控制台（~ 鍵，src/ui/dev_console.js）
-const devConsole = createDevConsole({ content, getSession: () => session, refresh: () => { ui.invalidate(); if (session.view === "room" || session.view === "map") view = "game"; } });
+const devConsole = createDevConsole({ content, getSession: () => session, bot: { get: () => demo, set: (v) => { demo = !!v; } }, refresh: () => { ui.invalidate(); if (session.view === "room" || session.view === "map") view = "game"; } });
 
 function toast(text) {
   const el = document.createElement("div");

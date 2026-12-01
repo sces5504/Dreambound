@@ -795,6 +795,7 @@ b.val { color: var(--gold-hi); font-weight: 600; }
 
 /* ── 多人 HUD（src/ui/hud_coop.js）：隊友框、房間碼、上方橫幅。沿用 .hp-bar、.prompt-line、.prompt-keys、.kbd ── */
 #hud-coop { position: fixed; inset: 0; pointer-events: none; }
+.coop-banner .btn { pointer-events: auto; } /* 橫幅上的按鈕（回到主畫面）要點得到；橫幅其餘部分不擋滑鼠 */
 .coop-party { position: fixed; left: 20px; top: 34%; width: 190px; display: flex; flex-direction: column; gap: 6px; }
 .coop-room { font-size: 11px; color: var(--muted); letter-spacing: .16em; text-shadow: 0 1px 0 #000; }
 .coop-mates { display: flex; flex-direction: column; gap: 6px; }

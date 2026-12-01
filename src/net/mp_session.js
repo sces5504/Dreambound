@@ -51,6 +51,9 @@ export function hostFacade(session, host, seat = 0, meta = {}) {
       role: "host", controls: meta.controls ?? null,
       status: () => ({ role: "host", room: meta.room, rate: meta.rate?.() ?? null, epoch: host.epoch, seats: host.seatInfo(), tick: session.world?.tick ?? null }),
       silenceSeat: (i, seconds) => host.silenceSeat(i, seconds),
+      /** 給（收回）第 i 個座位測試指令的權限；第 i 個座位改由電腦代打（交還）。 */
+      op: (i, on) => host.setOp(i, on),
+      bot: (i, on) => host.setBot(i, on),
       /** 讓第 i 位的英雄倒地／救起（測試倒地、遺魂、復活）。 */
       down(i) { const w = session.world, h = w?.heroes[i]; if (!h || h.knockedOut) return false; knockOut(w, h, null); return true; },
       revive(i) { const w = session.world, h = w?.heroes[i]; return !!h && reviveHero(w, h, 1); },
@@ -107,7 +110,13 @@ export function clientFacade(client, meta = {}) {
     exitConfirming: () => !!frame?.world.loot?.ui?.exitConfirming, loopExit: () => !!frame?.world.loot?.ui?.loopExit,
     /** 編輯面板的操作：送給房主執行。先回「成功」讓面板繼續，真正的結果會出現在房主之後送來的配裝裡（被拒絕就什麼都不會變）。 */
     edit(op) { client.act("edit", op); return { ok: true, pending: true }; },
-    dev: () => ({ ok: false, reason: "只有房主能用測試指令" }), chooseNode() {}, // 選路：等過房提案做好（M5）
+    /** 測試指令：房主給過權限（控制台 op <座位>）才能用——送給房主執行，結果之後反映在狀態裡。 */
+    dev(op) {
+      if (!frame?.world.loot?.ui?.op) return { ok: false, reason: "只有房主能用測試指令（請房主在控制台輸入：op 你的座位編號）" };
+      client.act("dev", op);
+      return { ok: true, pending: true };
+    },
+    chooseNode() {}, // 房主不在房間裡時的地圖：只有房主能選
     restartRoom: () => false, continueRun: () => ({ ok: false, error: "multiplayer" }),
     debug: {
       role: "client", controls: meta.controls ?? null,
