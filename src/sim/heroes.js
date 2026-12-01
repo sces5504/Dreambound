@@ -27,8 +27,8 @@ export function heroById(world, id) {
   return null;
 }
 
-/** 能被敵人當目標、能參與戰鬥的英雄：活著。（M4：再加上未倒地、未失聯。） */
-export const isActiveHero = (hero) => !!hero && hero.alive;
+/** 能被敵人當目標、能參與戰鬥的英雄：活著、沒有倒地（src/sim/knockout.js）。（M6：再加上未失聯。） */
+export const isActiveHero = (hero) => !!hero && hero.alive && !hero.knockedOut;
 
 export const activeHeroes = (world) => world.heroes.filter(isActiveHero);
 

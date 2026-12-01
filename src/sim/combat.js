@@ -13,7 +13,8 @@ import { chargeFromDamage, chargeFromKill } from "./ultimate_charge.js"; // 終�
 import { checkMirageBreak, mirageOnHeroHit, mirageProtectedHit, delusionHealFactor } from "./mirage_skin.js";
 import { limboOnHeroHit } from "./limbo.js"; // 靈薄獄
 import { lucidDamageAmp, lucidOnKill } from "./lucid_dreams.js"; // 清醒夢（擁抱凡軀、宿命沼／至暗衝動的擊殺；src/sim/lucid_dreams.js）
-import { creditedHero, heroById, pushFocus, popFocus } from "./heroes.js"; // 多英雄：這一下算誰的、誰受傷
+import { creditedHero, heroById, pushFocus, popFocus } from "./heroes.js";
+import { knockOut, reviveAfterBoss } from "./knockout.js"; // 多英雄：這一下算誰的、誰受傷
 
 /**
  * @param {object} world
@@ -207,6 +208,7 @@ function resolveDamage(world, hit) {
 
 export function killEntity(world, target, killer) {
   if (!target.alive) return;
+  if (target.type === "hero" && world.heroes.length > 1) return knockOut(world, target, killer); // 多人：生命歸零＝倒地，不是死亡（src/sim/knockout.js）
   target.hp = 0;
   target.alive = false;
   if (target.type === "prop") { breakProp(world, target); return; } // 道具：不給經驗、不算擊殺
@@ -231,7 +233,7 @@ export function killEntity(world, target, killer) {
       // 雙首領（靛痕庭隱藏挑戰）：兩隻都倒下才算勝利；另一隻還活著就讓牠狂暴
       const partner = world.entities.find((x) => x.alive && x.boss && x !== target);
       if (partner || world.encounter?.dualPending) { if (partner) partner.ai.partnerDied = true; emit(world, "boss.partnerDown", { x: target.x, y: target.y, survivorId: partner?.id ?? 0 }); }
-      else world.flags.bossDefeated = true;
+      else { world.flags.bossDefeated = true; if (world.heroes.length > 1) reviveAfterBoss(world); } // 多人：首領倒下 → 倒地的隊友站起來
     }
     onEnemyKilled(world, target); // 經驗、升級、回復球（規格）
     if (world.lucidFx) lucidOnKill(world, target, killer); // 清醒夢：宿命沼的擊殺時間、至暗衝動的升級

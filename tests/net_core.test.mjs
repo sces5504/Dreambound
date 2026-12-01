@@ -28,7 +28,7 @@ export default {
     t.ok(m.session.world.flags.cleared, "清房了");
     t.eq(m.client.stats.gaps, 0, "可靠有序的通道不會跳號");
     t.ok(m.client.pending < 30, `沒被確認的輸入堆積：${m.client.pending}`);
-    t.ok(m.maxError < 4, `預測位置跟房主差太多：${m.maxError.toFixed(2)} 格`);
+    t.ok(m.sumError / m.frames < 1, `預測位置平均跟房主差太多：${(m.sumError / m.frames).toFixed(2)} 格`); // 最大值會有瞬間的尖峰（衝刺、進區段被拉進去），看平均
   },
 
   "按一下的鍵不會掉：延遲下只按一個 tick 的 Q，房主的英雄確實施放了"(t) {

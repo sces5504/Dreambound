@@ -1,3 +1,18 @@
+## 多人 M4：戰鬥類合作規則（2026-12-01，分支 mp/framework）— 大部分完成
+規格摘要 docs/spec/COOP.md 第 2、6 節。每一項單人都完全不變（sp_baseline 29/29、replay 6/6）：F＝0 時整段跳過、不多抽亂數。
+- **人數難度** 新檔 `src/sim/coop_scaling.js`：F(d)＝max(A＋(N−A)×d−1, 0)。怪物生成時生命／威力（一般 +35%／+11%、小頭目 +120%／+14%、首領 +85%／+11%，每 1 F；enemies/common.js createEnemy）、
+  波數 ×(1+0.125F) 與每波數量 ×(1+0.55F)（run/encounters.js，開房時依人數；run.js 傳 `coopPlayers`）、人口上限（全場用 F、區段用「區段裡的英雄數−1」，×0.35；encounter.js）、刷怪間隔 ×clamp(1−0.3F(0), 0.5, 1)。
+- **經驗**：總量 ×(1+0.5×F(1))，除以人數後隨機取整一次，每位英雄拿同一個值（progression.js）→ 全隊一起升級。**回復球**：飛向最近的英雄，他撿起時範圍內的隊友（不含倒地）各得一份。
+- **倒地與復活** 新檔 `src/sim/knockout.js`：多人時生命歸零＝倒地（不能行動、打不到、不被當目標、F 算 0.55 人）；全員倒地＝`flags.heroDead`（session 4 秒後結算）；
+  首領倒下 1.3 秒後每 0.25 秒救起一位、生命 40%，之後療癒之花把全員補滿（boss_heal.js 改成每位站著的英雄，使用者決定 Q15）；
+  **遺魂**（簡化）：房間清完後、倒地超過 1 秒，在祭壇旁出現魂火（道具 look "soul"），站著的隊友在旁邊按 F → 滿血救起、4 秒無敵；倒地會帶到下一間房（玩家欄位 `knockedOut`），換區解除並回滿。
+- **區段開戰**（room_sections.js）：一般區段第一位走進去就開戰（假設：還在外面的隊友拉到他旁邊，不然會被關在門外）；標了 `everyone` 的（5 間首領房）要全員到齊。傳送祭壇每位英雄各自踩。`nearExit(world, hero)` 看正在處理的那位。
+- **測試** `tests/coop_rules.test.mjs`（13 項）：F 的數值、怪物倍率、單人不多抽亂數、人口與刷怪間隔、經驗平分一起升級、回復球、倒地、全員倒地／單人死亡、復活、首領救起（間隔、40%、之後補滿）、遺魂、倒地帶到下一間、區段第一位／全員到齊。
+- 機器人實測：兩人從第一間打到首領（全員到齊才開打）、進第二區，兩人同步升到 6 級、各自有金幣與配裝，`unfocusedReads`＝0。
+- **四項影響**：單人基準＝不變；多玩家歸屬＝經驗／回復／倒地都按英雄；同步＝新事件 hero.down／hero.revive／soul.appear／soul.use 會經由事件流送到客端（還沒有對應的特效與提示）；存檔＝多人玩家欄位多 `knockedOut`。
+- 還沒做的（詛咒、清醒夢、房間修飾器等仍只照顧第一位英雄；仇恨規則；遺魂選房；倒地的畫面與介面）列在 docs/PLAN.md「M4 還沒做的」。
+- `npm test`：888 通過、0 失敗。
+
 ## 多人 M3-④：WebRTC 傳輸（2026-12-01，分支 mp/framework）
 - 使用者同意下載 PeerJS：`src/vendor/peerjs/peerjs.min.js`（1.5.5、MIT、86,948 bytes、sha256 7604d8c3…；來源 npm 套件的 dist，經 unpkg）＋ LICENSE；src/vendor/README.md 有紀錄。只有多人用 WebRTC 時才載入。
 - 新檔 `src/net/transport_webrtc.js`（PeerJS 資料通道，可靠有序、JSON；房主＝星狀中心，客端一律把房主叫 "host"；連上前的訊息先排隊；狀態 signaling／waiting／connecting／connected／failed＋中文失敗原因：代號被用了、找不到房間、連不上信令、兩邊無法直連…）、

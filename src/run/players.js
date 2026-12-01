@@ -16,6 +16,7 @@ export const PLAYER_FIELDS = [
   "chaos", "smallSoul", "permStats", "itemState", "gemState",
   "roomEntry", // 進房時的快照（生命、等級、經驗每人不同；nodeIndex、roomSeed 每人存一樣的值）
   "ingredients", "compassQuest", "starRerolls", "firstGemDone", "firstColdGemDone", "dejavu",
+  "knockedOut", // 倒地中（帶到下一個房間，直到被救起或換區；src/sim/knockout.js）
 ];
 const PLAYER_FIELD_SET = new Set(PLAYER_FIELDS);
 const BASE = Symbol("baseRun");

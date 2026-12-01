@@ -4,9 +4,8 @@
 //   島與島之間的傳送祭壇（規格 Shrine_Despair）：走上去就傳到對面的目標點。
 // 呼叫者：encounter.js（startEncounterIfReady → startSectionIfEntered；clearRoom → finishSection）、world.js（每 tick tickSectionRoom）。
 
-// 多人（docs/PLAN.md M4）：這個檔案目前只照顧第一位英雄（primaryHero）；要改成「每位英雄」。
 import { emit, ticks } from "./world.js";
-import { primaryHero } from "./heroes.js";
+import { primaryHero, activeHeroes } from "./heroes.js";
 import { pointInPoly, nearestOpen, cellIndex } from "./room_grid.js";
 
 const EXIT_RANGE = 1.8; // 離出口多近可以按 F 離開
@@ -23,11 +22,20 @@ function wavesFor(world, section) {
 
 /** 英雄走進還沒打過的戰鬥區段 → 開戰。回傳是否開戰了。 */
 export function startSectionIfEntered(world) {
-  const enc = world.encounter, room = world.room, hero = primaryHero(world);
+  const enc = world.encounter, room = world.room;
   if (enc.state !== "idle" || enc.kind === "none" || world.flags.cleared) return false;
   if (!room.sections.some((s) => s.combat)) return startWithoutSection(world); // 沒有戰鬥區段的房間被當戰鬥房用（測試、測試控制台）
-  const section = room.sections.find((s) => s.state === "idle" && pointInPoly(hero.x, hero.y, s.poly));
+  // 誰算數：單人＝那位英雄；多人＝還能作戰的英雄（倒地的不算，規格 COOP_RULES 第 8 節）
+  const multi = world.heroes.length > 1;
+  const heroes = multi ? activeHeroes(world) : [primaryHero(world)];
+  const inside = (s) => heroes.filter((h) => pointInPoly(h.x, h.y, s.poly));
+  // 規格 CombatAreaActivateCondition：一般區段「第一位進入」就開戰；標了 everyone 的（首領房）要「全員到齊」
+  const section = room.sections.find((s) => s.state === "idle" && (multi && s.everyone ? heroes.length > 0 && inside(s).length === heroes.length : inside(s).length > 0));
   if (!section) return false;
+  if (multi) { // 假設：關門時還在外面的隊友拉到先進來的人旁邊（不然會被關在門外打不到）
+    const anchor = inside(section)[0];
+    for (const h of heroes) if (!pointInPoly(h.x, h.y, section.poly)) { h.x = anchor.x; h.y = anchor.y; emit(world, "link.warp", { fromX: h.x, fromY: h.y, x: anchor.x, y: anchor.y }); }
+  }
   section.state = "active";
   room.activeSection = section;
   setDoors(world, section, true);
@@ -94,7 +102,12 @@ function setDoors(world, section, closed) {
 
 /** 每 tick：傳送祭壇。 */
 export function tickSectionRoom(world) {
-  const room = world.room, hero = primaryHero(world);
+  if (world.heroes.length > 1) { for (const h of activeHeroes(world)) warpAtLink(world, h); return; } // 多人：每位英雄各自踩傳送祭壇
+  warpAtLink(world, primaryHero(world));
+}
+
+function warpAtLink(world, hero) {
+  const room = world.room;
   if (!room.grid || !hero?.alive) return;
   // 出口：開了以後在旁邊按 F 離開——由 session.js onInteract 處理（旁邊沒有物品、祭壇等其他互動時才算，見 nearExit）
   // 傳送祭壇（單向：from → to）
@@ -110,4 +123,4 @@ export function tickSectionRoom(world) {
 }
 
 /** 英雄離出口夠近、可以按 F 離開（HUD 提示、機器人用）。 */
-export const nearExit = (world) => !!world.room.exitAt && world.flags.exitOpen && !world.flags.exitLocked && Math.hypot(primaryHero(world).x - world.room.exitAt.x, primaryHero(world).y - world.room.exitAt.y) <= EXIT_RANGE;
+export const nearExit = (world, hero = world.focus || primaryHero(world)) => !!world.room.exitAt && world.flags.exitOpen && !world.flags.exitLocked && Math.hypot(hero.x - world.room.exitAt.x, hero.y - world.room.exitAt.y) <= EXIT_RANGE; // hero：沒給＝現在處理的那位（多人的 session 用 forPlayer）

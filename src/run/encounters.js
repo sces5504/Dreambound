@@ -2,7 +2,8 @@
 // 2–3 波；每波各自擲預算 2–3.5；刷怪池每輪洗牌，每項依機率與「本區已清節點數」條件生成數量範圍內的敵人，
 // 嘗試的成本嚴格大於預算才停。小頭目修飾器：以一隻小頭目取代最後一波。同一個房間種子 → 同一組波次。
 
-import { createRng, hashSeed, int, nextFloat, range, shuffle, pick } from "../sim/rng.js";
+import { createRng, hashSeed, int, nextFloat, range, shuffle, pick, randomRound } from "../sim/rng.js";
+import { COOP_SCALING, coopFactorOf } from "../sim/coop_scaling.js";
 import { difficultyScale } from "./difficulty.js";
 
 const rollRange = (rng, [a, b]) => range(rng, a, b);
@@ -19,7 +20,8 @@ const rollInt = (rng, [a, b]) => a + int(rng, b - a + 1);
 export const TURN_POPULATION = { start: 0.7, perTurn: 0.08 };
 export const turnPopulation = (turnIndex) => (turnIndex === undefined || turnIndex === null ? 1 : Math.max(0, Math.min(1, TURN_POPULATION.start + TURN_POPULATION.perTurn * Math.max(0, turnIndex - 1))));
 
-export function generateEncounter(content, zoneDef, { nodeType, roomSeed, clearedCount = 0, difficulty = "normal", zoneIndex = 0, miniBoss = false, mods = [], hardBoss, population = 1, turnIndex = null }) {
+export function generateEncounter(content, zoneDef, { nodeType, roomSeed, clearedCount = 0, difficulty = "normal", zoneIndex = 0, miniBoss = false, mods = [], hardBoss, population = 1, turnIndex = null, coopPlayers = 1 }) {
+  const coopF = coopFactorOf(coopPlayers); // 多人的人數係數（單人 0：下面兩處完全跳過、不多抽亂數）
   const table = zoneDef.params.encounters[nodeType];
   const scale = difficultyScale(difficulty, zoneIndex, zoneDef, { hardBoss }); // hardBoss：這一區是不是困難首領區域（src/run/loop.js；沒給＝難度預設）
   const zoneId = zoneDef.id; // 星座「在暮穗林…」看區域本身（規格比對 Zone_Forest），不看區域索引（週目後森林是索引 4、8…）
@@ -29,14 +31,15 @@ export function generateEncounter(content, zoneDef, { nodeType, roomSeed, cleare
   if (table.boss || table.bosses) return { kind: "boss", boss: table.bosses ? pick(rng, table.bosses) : table.boss, scale, difficulty, zoneIndex, zoneId, initialDelay: table.initialDelay };
 
   const costOf = (id) => content.get(id).params.cost;
-  const waveCount = rollInt(rng, table.waves);
+  let waveCount = rollInt(rng, table.waves);
+  if (coopF > 0) waveCount = Math.max(1, randomRound(rng, waveCount * (1 + COOP_SCALING.wavesPerF * coopF))); // 多人：波數 ×(1 + 0.125F)（假設：小數隨機取整）
   // 房間修飾器（src/content/room_mods.js）：數量倍率、換怪、敵人加成
   const modDefs = mods.filter((id) => content.has(id)).map((id) => content.get(id));
   const popMult = modDefs.reduce((k, d) => k * (d.params.population ?? 1), population); // population：被獵人佔領的人口倍率、迎接波的面積倍率（src/run/hunted_room.js）
   const override = modDefs.find((d) => d.params.monster && typeof d.params.monster === "string")?.params;
   const waves = [];
   for (let w = 0; w < waveCount; w++) {
-    const budget = rollRange(rng, table.budget) * popMult * turnPopulation(turnIndex);
+    const budget = rollRange(rng, table.budget) * popMult * turnPopulation(turnIndex) * (1 + COOP_SCALING.spawnPerF * coopF); // 多人：每波數量 ×(1 + 0.55F)
     const enemies = [];
     let spent = 0;
     // 逐輪洗牌刷怪池，直到嘗試的成本超過預算

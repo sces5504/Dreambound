@@ -9,9 +9,9 @@
 // 呼叫者：combat.js（擊殺時 onEnemyKilled）、hero.js（建立時 applyLevel）、world.js（updatePickups）。
 // 假設：規格的經驗是會飛向英雄的經驗球；本作直接入帳（畫面另演出光點飛向英雄）。回復彈飛行時間本作固定 0.15 秒。
 
-// 多人（docs/PLAN.md M4）：這個檔案目前只照顧第一位英雄（primaryHero）；要改成「每位英雄」。
 import { emit, addEntity, ticks, DT } from "./world.js";
-import { primaryHero } from "./heroes.js";
+import { primaryHero, heroesOf, isActiveHero, nearestHero, pushFocus, popFocus } from "./heroes.js";
+import { coopFactor, COOP_SCALING } from "./coop_scaling.js";
 import { nextFloat, range, randomRound } from "./rng.js";
 import { dist2 } from "./geometry.js";
 import { heal } from "./combat.js";
@@ -48,13 +48,17 @@ export const monsterType = (e) => (e.boss ? "boss" : e.miniBoss ? "miniBoss" : e
 
 /** 敵人死亡：給經驗（可能升級）、可能掉回復球。召喚物不給（規格：召喚不掉寶）。 */
 export function onEnemyKilled(world, enemy) {
-  const hero = primaryHero(world);
+  const heroes = heroesOf(world);
+  const hero = heroes.find(isActiveHero) ?? primaryHero(world); // 掉落機率看的那位英雄（單人＝唯一那位；多人＝第一位還站著的，假設）
   if (!hero?.alive || enemy.noDrops) return;
   const type = monsterType(enemy);
   const zone = world.encounter.zoneIndex ?? 0;
   let raw = 5 * Math.pow(1.2, Math.min(zone * 4, 30)) * (EXP_TYPE[type] ?? 1) * range(world.rng, 0.9, 1.1);
   if (world.limbo) raw *= limboExpMult(world); // 靈薄獄深度 3：經驗 ×0.8（規格 gainedExpMultiplier，在取整之前）
-  gainExp(world, hero, randomRound(world.rng, raw), enemy);
+  // 多人（規格 COOP_RULES 第 6 節）：總量 ×(1 + 0.5 × F(1))，除以人數後隨機取整「一次」，每位英雄拿同一個值
+  if (heroes.length > 1) raw *= 1 + COOP_SCALING.expPerF * coopFactor(world, 1);
+  const each = randomRound(world.rng, raw / heroes.length);
+  for (const h of heroes) gainExp(world, h, each, enemy);
   // 擊殺金幣（規格 GetKillGoldAmount：killGold × 區域倍率 × 全域經濟倍率 × ±10%，隨機取整；清房時寫回 run）
   // 規格 killGoldMultiplierByZoneIndex 1+0.4x；GetAdjustedGoldAmount_Income → globalGoldEconomyMultiplierByZoneIndex 1+0.15x（goldIncomeMultiplier 1）
   const gold = randomRound(world.rng, (KILL_GOLD[type] ?? 0) * (1 + 0.4 * zone) * (1 + 0.15 * zone) * range(world.rng, 0.9, 1.1)) + onModEnemyKilled(world, enemy); // 含遍地黃金的掉金
@@ -103,16 +107,18 @@ function levelUp(world, hero) {
   hero.maxHp = Math.round(hero.stats.maxHp);
   hero.armor = hero.stats.armor;
   if (hero.maxHp > oldMax) hero.hp += hero.maxHp - oldMax;
+  pushFocus(world, hero); // 升級效果裡 world.hero＝升級的那位
   for (const fn of hero.hooks.onLevelUp ?? []) fn(world, hero);
+  popFocus(world);
   emit(world, "hero.levelUp", { heroId: hero.id, level: hero.level, x: hero.x, y: hero.y });
 }
 
 /** 回復球：出生 0.5 秒後，英雄 5 格內就加速飛向英雄，0.75 格內撿起（回復彈 0.15 秒後回復）；沒有吸引對象時累計 16 秒消失。 */
 export function updatePickups(world) {
-  const hero = primaryHero(world);
-  if (!hero?.alive) return;
+  if (!heroesOf(world).some(isActiveHero)) return;
   for (const p of world.entities) {
     if (p.type !== "pickup" || !p.alive || p.kind !== "regenOrb") continue;
+    const hero = nearestHero(world, p.x, p.y); // 飛向最近的英雄，由他撿起
     const born = p.bornTick ?? -Infinity;
     const d = Math.sqrt(dist2(p.x, p.y, hero.x, hero.y));
     const usable = world.tick - born > ticks(ORB.delay);
@@ -133,11 +139,16 @@ export function updatePickups(world) {
     p.alive = false;
     emit(world, "orb.pickup", { x: p.x, y: p.y });
     if (world.lucidFx && lucidOrbPickup(world, hero, p)) continue; // 清醒夢「閃夢瓶」：回復球改給夢塵（src/sim/lucid_dreams.js）
-    const per = (ORB_HEAL_RATIO * hero.maxHp * (1 + (hero.orbHealAmp ?? 0))) / ORB_TICKS;
-    const first = world.tick + ticks(ORB_FLIGHT);
-    hero.regenTicks = (hero.regenTicks ?? []).concat(Array.from({ length: ORB_TICKS }, (_, i) => ({ at: first + ticks(ORB_INTERVAL) * i, amount: per })));
+    // 規格：撿的人是來源，球範圍內的自己與隊友（不含倒地的）各得一份回復（假設：範圍＝吸引距離）
+    for (const h of heroesOf(world)) {
+      if (!isActiveHero(h) || (h !== hero && dist2(p.x, p.y, h.x, h.y) > ORB.attract * ORB.attract)) continue;
+      const per = (ORB_HEAL_RATIO * h.maxHp * (1 + (h.orbHealAmp ?? 0))) / ORB_TICKS;
+      const first = world.tick + ticks(ORB_FLIGHT);
+      h.regenTicks = (h.regenTicks ?? []).concat(Array.from({ length: ORB_TICKS }, (_, i) => ({ at: first + ticks(ORB_INTERVAL) * i, amount: per })));
+    }
   }
-  if (hero.regenTicks?.length) {
+  for (const hero of heroesOf(world)) {
+    if (!hero.alive || !hero.regenTicks?.length) continue;
     const due = hero.regenTicks.filter((r) => r.at <= world.tick);
     if (due.length) {
       hero.regenTicks = hero.regenTicks.filter((r) => r.at > world.tick);

@@ -21,7 +21,8 @@ import { tickSectionRoom } from "./room_sections.js";
 import { tickCurses } from "./curses.js"; // 詛咒的計時效果
 import { initLucid, tickLucid } from "./lucid_dreams.js"; // 清醒夢
 import { initLimbo } from "./limbo.js"; // 靈薄獄
-import { focusedHero, seatHero, pushFocus, popFocus, pushTimerFocus, targetHero } from "./heroes.js"; // 多英雄：world.heroes 與焦點英雄 world.hero
+import { focusedHero, seatHero, pushFocus, popFocus, pushTimerFocus, targetHero } from "./heroes.js";
+import { knockOut, tickKnockout } from "./knockout.js"; // 多英雄：world.heroes 與焦點英雄 world.hero
 
 export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
@@ -81,6 +82,7 @@ export function createWorld({ content, roomId, roomSeed, encounter, heroSetup, h
     world.focus = null;
     seatHero(world, hero);
     spreadSpawn(world, hero, world.heroes.length - 1);
+    if (setup.knockedOut && (heroSetups?.length ?? 1) > 1) knockOut(world, hero, null, { silent: true }); // 上一間倒地、還沒被救起
   }
   // 非戰鬥房（或重新整理後已清的戰鬥房）一進來就是「已清」：出口開
   if (!["combat", "boss"].includes(nodeType) || encounter.kind === "none") {
@@ -310,7 +312,7 @@ export function stepWorld(world, command) {
 
   for (let i = 0; i < heroes.length; i++) {
     const hero = heroes[i];
-    if (!hero.alive) continue;
+    if (!hero.alive || hero.knockedOut) continue; // 倒地的英雄不能行動（src/sim/knockout.js）
     pushFocus(world, hero);
     updateHero(world, hero, commands[i], DT);
     updateKnockback(world, hero, DT);
@@ -331,6 +333,7 @@ export function stepWorld(world, command) {
   tickCurses(world); // 詛咒（心錨、誘夢病、淡憶、夢遊；沒有詛咒時什麼都不做）
   tickLucid(world); // 清醒夢（沒選時什麼都不做）
   tickTutorial(world); // 教學房腳本（沒有就什麼都不做）
+  tickKnockout(world); // 多人：遺魂與救人（單人什麼都不做）
   updatePickups(world);
   updateProjectiles(world, DT, DT);
   updateAreas(world, DT, DT);

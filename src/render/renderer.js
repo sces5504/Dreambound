@@ -233,6 +233,7 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
       else if (e.type === "summon") drawables.push({ y: e.y, draw: () => drawEnemy(sctx, ectx, e, c, world) }); // 召喚物（蘚語的葉犬等）用敵人的畫法
       else if (e.type === "projectile") drawables.push({ y: e.y, draw: () => drawProjectile(sctx, ectx, e, c, world) });
       else if (e.type === "pickup") drawables.push({ y: e.y, draw: () => draw.drawPickup(sctx, ectx, e, c) });
+      else if (e.type === "prop" && e.look) drawables.push({ y: e.y, draw: () => drawEnemy(sctx, ectx, e, c, world) }); // 有 look 的道具（多人的遺魂）：走 drawModLook
       else if (e.type === "prop" && e.kind !== "merchantBody") drawables.push( /* 商人身體（敲竹槓）不畫：商人本身另外畫 */{ y: e.y, draw: () => draw.drawGoldStone(sctx, ectx, e, c) });
     }
     if (world.loot.shrine) drawables.push({ y: world.loot.shrine.y, draw: () => drawAltar(sctx, ectx, world, c) });

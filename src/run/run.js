@@ -124,7 +124,7 @@ export function heroMaxHp(content, run) {
 }
 
 /** 傳給 createHero 的配裝（不含地上物品）。 */
-export const heroSetupOf = (run, hp) => ({ heroId: run.heroId, equipment: cursedEquipment(run), hp, level: run.level ?? 1, exp: run.exp ?? 0, stars: run.stars ?? [], smallSoul: run.smallSoul ?? 0, runFx: runFxOf(run), permStats: run.permStats ?? null, itemState: run.itemState ?? null, gemState: run.gemState ?? null, healRaw: DIFFICULTIES[run.difficulty]?.healRaw ?? 1 }); // healRaw：難度的受治療倍率（規格 healRawMultiplier） // gemState：精華的跨房狀態（依 uid；御暴冠、虔信燈…） // itemState：跨房的技能狀態（persistKeys） // permStats：永久屬性（獵首牙等，run_events.js） // runFx：混沌祭壇屬性與詛咒（session 建英雄後套用）
+export const heroSetupOf = (run, hp) => ({ knockedOut: !!run.knockedOut, heroId: run.heroId, equipment: cursedEquipment(run), hp, level: run.level ?? 1, exp: run.exp ?? 0, stars: run.stars ?? [], smallSoul: run.smallSoul ?? 0, runFx: runFxOf(run), permStats: run.permStats ?? null, itemState: run.itemState ?? null, gemState: run.gemState ?? null, healRaw: DIFFICULTIES[run.difficulty]?.healRaw ?? 1 }); // healRaw：難度的受治療倍率（規格 healRawMultiplier） // gemState：精華的跨房狀態（依 uid；御暴冠、虔信燈…） // itemState：跨房的技能狀態（persistKeys） // permStats：永久屬性（獵首牙等，run_events.js） // runFx：混沌祭壇屬性與詛咒（session 建英雄後套用）
 
 /** 走向下一個節點（進房前的安全節點）。 */
 export function enterNode(content, run, nodeIndex, { direct = false } = {}) {
@@ -176,6 +176,7 @@ export function roomSetup(content, run) {
     nodeType: node.type, roomSeed: entry.roomSeed, clearedCount: entry.clearedCount ?? 0,
     difficulty: run.difficulty ?? "normal", zoneIndex, miniBoss: node.modifier === "miniBoss" && !run.cleared.includes(node.index),
     mods: node.mods ?? [], hardBoss: isHardBossZone(run), population: huntedPopulation(node, entry.huntLevel ?? 0) * lucidPopulation(run), // ×清醒夢「繁殖過盛」
+    coopPlayers: run.players?.length ?? 1, // 多人：人數（波數與每波數量；單人 1＝不變）
     turnIndex: Math.max(1, run.visited.length - 1), // 本區第幾次房間旅行（規格 currentTurnIndex；人口回合曲線，src/run/encounters.js turnPopulation）
   };
   let encounter = alreadyCleared ? { kind: "none", scale: { hp: 1, damage: 1 } } : generateEncounter(content, zone, encOpts);

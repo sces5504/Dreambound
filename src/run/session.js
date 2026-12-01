@@ -32,7 +32,8 @@ import { runZones } from "./run.js";
 import { syncLucidFromWorld, lucidGuidance } from "./lucid_run.js"; // 清醒夢：魚鱗／宿命沼寫回、指引祭壇
 import { editLocked } from "../sim/curses.js"; // 詛咒「淡憶」：封住的槽不能編輯
 import { isCoop, baseRun, playerRun, playerRuns, playerCount, newCoopRun, spreadRoomEntry } from "./players.js"; // 多人：每位玩家的視角
-import { pushFocus, popFocus } from "../sim/heroes.js";
+import { pushFocus, popFocus, isActiveHero } from "../sim/heroes.js";
+import { heroMaxHp } from "./run.js";
 import { COOP_SAVE_KEY, COOP_RESULT_KEY } from "./save.js";
 
 export const INTERACT_RANGE = 2.6; // 祭壇／營火
@@ -526,20 +527,23 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     w.heroes.forEach((hero, i) => {
       const f = hero.interactRequested, g = hero.dismantleRequested;
       hero.interactRequested = hero.dismantleRequested = false;
-      if (s.world !== w || runRef.phase !== "room" || !hero.alive) return;
+      if (s.world !== w || runRef.phase !== "room" || !isActiveHero(hero)) return; // 倒地的人不能互動
       if (f) forPlayer(i, () => onInteract(w));
       if (g && s.world === w) forPlayer(i, () => onDismantle(w));
     });
     if (s.world !== w) return;
-    const wasCleared = runRef.cleared.includes(runRef.currentNode), phase = runRef.phase;
+    const wasCleared = runRef.cleared.includes(runRef.currentNode), phase = runRef.phase, zoneKey = `${runRef.loopIndex ?? 0}:${runRef.zoneIndex ?? 0}`;
     forPlayer(0, () => afterStep(w));
     if (phase !== "room") return;
     const leaving = runRef.phase !== "room" || s.world !== w;
     const clearedNow = !wasCleared && runRef.cleared.includes(runRef.currentNode);
     if (clearedNow || leaving) {
+      const newZone = zoneKey !== `${runRef.loopIndex ?? 0}:${runRef.zoneIndex ?? 0}`;
       playerRuns(runRef).forEach((p, i) => { // 其他玩家：把自己英雄的生命、等級、經驗寫回自己的那份
-        if (i === 0) return;
         const hero = w.heroes[i];
+        p.knockedOut = !!hero.knockedOut && !newZone; // 倒地帶到下一間；換區＝解除並回滿（規格 HERO_KNOCKOUT「跨區轉場」）
+        if (hero.knockedOut && newZone && runRef.phase !== "concluded") p.hp = heroMaxHp(content, p);
+        if (i === 0) return;
         if (runRef.phase !== "concluded") p.hp = Math.max(1, Math.round(hero.hp));
         p.level = hero.level; p.exp = Math.round(hero.exp ?? 0);
         if (leaving) p.roomEntry = null;

@@ -530,6 +530,15 @@ export function createWorldDrawer(rc) {
   function drawModLook(ctx, em, e, c) {
     const x = e.x * PX - c.x, y = e.y * PX - c.y, r = recoilOf(e), t = juice.time, ox = r.ox;
     const cracks = e.maxHp > 0 ? 1 - e.hp / e.maxHp : 0;
+    if (e.look === "soul") { // 遺魂（多人：倒地隊友留下的魂火，在旁邊按 F 救起；src/sim/knockout.js）
+      shadow(ctx, x, y + 2, 8, 3);
+      const k = 0.6 + 0.4 * Math.sin(t * 3 + e.id), bob = Math.round(Math.sin(t * 2 + e.id) * 2);
+      em.fillStyle = `rgba(150,220,255,${0.10 * k})`; em.beginPath(); em.arc(x, y - 10 + bob, 13, 0, Math.PI * 2); em.fill();
+      em.fillStyle = `rgba(190,235,255,${0.55 + 0.3 * k})`; em.beginPath(); em.moveTo(x, y - 20 + bob); em.lineTo(x + 5, y - 9 + bob); em.lineTo(x, y - 4 + bob); em.lineTo(x - 5, y - 9 + bob); em.closePath(); em.fill();
+      em.fillStyle = "rgba(255,255,255,0.9)"; em.fillRect(Math.round(x - 1), Math.round(y - 13 + bob), 2, 4);
+      ctx.strokeStyle = `rgba(150,220,255,${0.35 + 0.25 * k})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y + 1, 10, 4, 0, 0, Math.PI * 2); ctx.stroke();
+      return;
+    }
     if (e.look === "nightmareStone") { // 暗紅裂石，裂縫隨受擊變多
       shadow(ctx, x, y + 2, 12, 4);
       ctx.fillStyle = "#3a1a1c"; ctx.beginPath(); ctx.moveTo(x - 11 + ox, y); ctx.lineTo(x - 7 + ox, y - 16); ctx.lineTo(x + 2 + ox, y - 21); ctx.lineTo(x + 10 + ox, y - 11); ctx.lineTo(x + 9 + ox, y); ctx.closePath(); ctx.fill();

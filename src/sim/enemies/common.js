@@ -2,6 +2,7 @@
 // 每種敵人的 AI 在同資料夾的獨立檔案，只需決定「什麼時候出什麼招」。規格見 docs/spec/ENEMIES.md。
 
 import { nextFloat } from "../rng.js";
+import { coopMonsterBonus } from "../coop_scaling.js";
 import { targetHero, nearestHero, primaryHero } from "../heroes.js"; // 多英雄：敵人的目標
 import { addEntity, emit, ticks, moveEntity } from "../world.js";
 import { angleTo, dist, wrapAngle } from "../geometry.js";
@@ -26,13 +27,15 @@ export function createEnemy(world, contentId, x, y, { scale = { hp: 1, damage: 1
   const spawnTime = spawnGiven ?? p.spawnTime ?? 0.75; // 出生演出時長（規格每種敵人不同）
   const mb = miniBoss ? MINIBOSS_RULES : null;
   const own = mb ? (mb.perEnemy[contentId] ?? world.content.get(contentId).params.miniBoss ?? {}) : {}; // 區域包的敵人把小頭目修改寫在自己的 params.miniBoss
-  const power = scale.damage * (mb ? 1 + mb.powerBonus : 1);
+  let power = scale.damage * (mb ? 1 + mb.powerBonus : 1);
   const facing = (world.focus || nearestHero(world, x, y)) ?? primaryHero(world); // 出生時面向：召喚牠的敵人的目標，不然就最近的英雄
   // 葉犬群：體型隨機，越大生命越多（規格 RoomMod_LeafPuppies）
   const rolled = spec.sizeRange ? spec.sizeRange[0] + nextFloat(world.rng) * (spec.sizeRange[1] - spec.sizeRange[0]) : 1;
   const hpMod = spec.sizeRange ? 1 + (spec.hpBase + spec.hpPerSize * (rolled - 1)) / 100 : 1;
   const typeHp = (miniBoss ? scale.miniBossHp ?? 1 : 1) * (def.boss ? scale.bossHp ?? 1 : 1);
-  const hp = Math.round((p.hp + (mb ? mb.flatHp : 0)) * scale.hp * typeHp * hpMod); // 規格：平值（小頭目 +1300）先加，再乘區域／難度倍率
+  let hp = Math.round((p.hp + (mb ? mb.flatHp : 0)) * scale.hp * typeHp * hpMod); // 規格：平值（小頭目 +1300）先加，再乘區域／難度倍率
+  const coop = coopMonsterBonus(world, def.boss ? "boss" : miniBoss ? "miniBoss" : "normal"); // 多人：依人數加生命與威力（單人＝null）
+  if (coop) { hp = Math.round(hp * coop.hp); power *= coop.power; }
   const size = (mb ? mb.sizeScale : 1) * rolled * (scale.sizeScale ?? 1);
   const e = addEntity(world, {
     type: "enemy", team: "enemy", contentId, behavior: def.behavior, boss: !!def.boss, miniBoss, elite: miniBoss, monsterType: def.monsterType ?? "normal",

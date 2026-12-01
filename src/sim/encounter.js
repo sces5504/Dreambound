@@ -4,7 +4,9 @@
 
 // 多人（docs/PLAN.md M4）：這個檔案目前只照顧第一位英雄（primaryHero）；要改成「每位英雄」。
 import { emit, ticks } from "./world.js";
-import { primaryHero, withEnemy } from "./heroes.js";
+import { pointInPoly } from "./room_grid.js";
+import { primaryHero, withEnemy, activeHeroes } from "./heroes.js";
+import { coopFactor, COOP_SCALING } from "./coop_scaling.js";
 import { pickSpawnPoint } from "./room_build.js";
 import { createEnemy } from "./enemies/common.js";
 import { killEntity } from "./combat.js";
@@ -39,7 +41,18 @@ const POPULATION = { global: 4.5, section: 3.75 };
 export function populationCap(world) {
   const enc = world.encounter, zi = enc.zoneIndex ?? 0;
   const base = world.room.sections ? POPULATION.section : POPULATION.global;
-  return base * Math.min(1.15, 1 + 0.03 * zi) * (enc.scale?.maxPopulation ?? 1) * (world.lucidFx?.popMultiplier ?? 1); // 清醒夢「繁殖過盛」×1.5（規格 maxAndSpawnedPopulationMultiplier）
+  const cap = base * Math.min(1.15, 1 + 0.03 * zi) * (enc.scale?.maxPopulation ?? 1) * (world.lucidFx?.popMultiplier ?? 1); // 清醒夢「繁殖過盛」×1.5（規格 maxAndSpawnedPopulationMultiplier）
+  if (!(world.heroes?.length > 1)) return cap; // 單人（或測試用的簡化 world）
+  // 多人：全場上限用 F；區段上限用「區段裡的英雄數 − 1」（規格：讀區段裡的人數，不套倒地貢獻）
+  const extra = world.room.sections ? Math.max(heroesInActiveSection(world) - 1, 0) : coopFactor(world);
+  return cap * (1 + COOP_SCALING.populationPerF * extra);
+}
+
+/** 目前在打的區段裡有幾位能作戰的英雄（至少算 1）。 */
+function heroesInActiveSection(world) {
+  const s = world.room.activeSection;
+  if (!s?.poly) return Math.max(1, activeHeroes(world).length);
+  return Math.max(1, activeHeroes(world).filter((h) => pointInPoly(h.x, h.y, s.poly)).length);
 }
 
 function startWave(world, index) {
@@ -47,7 +60,7 @@ function startWave(world, index) {
   enc.waveIndex = index;
   enc.timer = 0;
   const wave = enc.waves[index];
-  const gap = wave.spawnInterval ?? 0.22;
+  const gap = (wave.spawnInterval ?? 0.22) * (world.heroes?.length > 1 ? COOP_SCALING.spawnDelay(coopFactor(world, 0)) : 1); // 多人：人越多刷得越快（最快一半）
   enc.spawnQueue.push(...wave.enemies.map((spec, i) => ({ ...spec, at: world.tick + Math.round(ticks(gap) * i) })));
   emit(world, "wave.start", { index, total: enc.waves.length, count: wave.enemies.length });
 }

@@ -72,6 +72,8 @@ src/content/               ── 遊戲資料（穩定 ID）──
 src/sim/                   ── 權威模擬（60Hz、種子 RNG、可重播；禁止 Math.random/時鐘）──
   world.js                 房間 world：建立、stepWorld、事件 emit、碰撞、schedule 計時器、hitstop
   hero.js                  英雄建立（槽 basic/movement/identity/q/w/e/r）、輸入處理、rebuildHero
+  coop_scaling.js          多人的人數難度係數 F 與各倍率（怪物生命／威力、波數、人口、刷怪間隔、經驗；單人 F＝0）
+  knockout.js              多人的倒地與復活（倒地、全員倒地＝失敗、首領後 40% 救起、遺魂、建房時還原倒地）
   heroes.js                多英雄的共用函式（多人的基礎）：world.heroes、焦點英雄 world.hero 的規則、敵人目標 targetHero、命中／擊殺算誰的 creditedHero、pushFocus／popFocus／withHero／withEnemy
   skills/                  技能處理器：index.js 登錄表、skill_common.js（成長、冷卻、specDamage）、skill_kit.js（strike／skillProjectile／emitFx＝統一特效事件）、
                            melee_basic、ranged_basic、dodge_dash、lunge、fleche、resolve、riposte、passives、common_skills、hero_flinttrail／hero_rimeforge／hero_rivetshade
@@ -178,7 +180,7 @@ src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
 src/vendor/peerjs/         第三方 MIT WebRTC 函式庫 PeerJS 1.5.5（不要直接改；只有多人用 WebRTC 時載入）
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
                            單人逐 tick 基準（多人改造的安全網）：sp_scenarios.mjs（29 個情境）、sp_trace.mjs（錄製＋逐 tick 雜湊）、sp_baseline.test.mjs、baseline/（凍結的腳本與摘要）；
-                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；多人的一局：coop_run.test.mjs；同步：net_snapshot.test.mjs、net_core.test.mjs（共用 net_harness.mjs）
+                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；同步：net_snapshot.test.mjs、net_core.test.mjs（共用 net_harness.mjs）
 docs/                      PROGRESS、PLAN（含「多人合作」階段 M0–M7 與延後清單）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、GAME_AUDIT（全遊戲稽核）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
                            ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要、LOOPS.md 週目與難度成長、LIMBO.md 靈薄獄、COOP.md 合作模式規格摘要）、AUDIO_REQUESTS（需要音效工作配合的事項）
 assets/audio/              自訂音檔：sounds.json（音效）、music.json＋music/（背景音樂）；README 有全部槽位

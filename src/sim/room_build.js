@@ -102,6 +102,7 @@ function buildSpecLayout(roomDef, layout) {
     return {
       index, id: s.id, name: s.name, poly: s.poly, pivot: pt(s.pivot), goal,
       combat: s.combat && cells.length > 0, // 沒有可走格的區段（資料問題）不當戰鬥區，避免永遠清不了房
+      everyone: !!s.everyone, // 規格 OnEveryonePresent：多人要全員到齊才開戰（首領房；room_sections.js）
       cells, doors: s.doors, doorCells: s.doors.flatMap((d) => doorCells(grid, d.corners)),
       state: s.combat && cells.length > 0 ? "idle" : "none", // idle → active → cleared
     };
