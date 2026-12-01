@@ -15,14 +15,14 @@ import { spawnArea } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus, elementStacks } from "../statuses.js";
-import { startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, postOf, channelOf, enemySpeed } from "../enemies/common.js";
+import { startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, postOf, channelOf, enemySpeed, thinkSeconds } from "../enemies/common.js";
 import { clampRoom } from "../enemies/ink_enemies.js";
 import { BOSS_AI } from "./zone_darkcave_boss.js";
 
 const DEG = Math.PI / 180;
 const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
 /** 規格「每秒機率 × dt」：本作 AI 每 thinkInterval 秒決策一次，dt＝決策間隔。 */
-const perThink = (e, perSecond) => perSecond * (e.params.thinkInterval ?? 0.5);
+const perThink = (e, perSecond) => perSecond * thinkSeconds(e);
 const hitOf = (e, m, coef = m.coef) => ({ damage: enemyDamage(e, coef, m.stat ?? "ap"), type: "magic", element: m.element ?? null });
 const seconds = (world) => world.enemyClock / 60;
 

@@ -15,7 +15,7 @@ import { spawnArea, shapeHits } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
-import { startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, postOf, channelOf, enemySpeed } from "../enemies/common.js";
+import { startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, postOf, channelOf, enemySpeed, thinkSeconds } from "../enemies/common.js";
 import { clampRoom, pullTo, predictHero, predictionStrength } from "../enemies/ink_enemies.js";
 
 export const DEG = Math.PI / 180;
@@ -101,7 +101,7 @@ function chase(world, e, dt, range, attack, stopAt = 0.5) {
 }
 
 /** 規格的機率擲骰：AI 每 0.5 秒決策一次，「value < dt × 每秒機率」。 */
-const rollPerThink = (world, e, perSecond) => nextFloat(world.rng) < (e.params.thinkInterval ?? 0.5) * perSecond;
+const rollPerThink = (world, e, perSecond) => nextFloat(world.rng) < thinkSeconds(e) * perSecond;
 
 // ================================================================ 冰棱舞者
 export const snowIceDancer = {

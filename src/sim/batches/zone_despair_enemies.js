@@ -13,27 +13,26 @@ import { nextFloat, range as randRange, int } from "../rng.js";
 import { spawnArea } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { applyStatus } from "../statuses.js";
-import { startAction, ready, setCooldown, cdTicks, angleToHero, walkToward, inRange, enemySpeed, channelOf, postOf, createEnemy, interruptEnemy, enemyDamage } from "../enemies/common.js";
+import { startAction, ready, setCooldown, cdTicks, angleToHero, walkToward, inRange, enemySpeed, channelOf, postOf, createEnemy, interruptEnemy, enemyDamage, thinkSeconds } from "../enemies/common.js";
 import { predictHero, predictionStrength } from "../enemies/ink_enemies.js";
 import {
   DEG, easeOutQuad, linear, dmgOf, inRoom, detachedArea, warnShape, frontRect, frontCircle, clearMoveFlags, dashStrikePhase, jumpPhase,
   applyVenom, applyParalysis, lingerPool, heroCastThisTick, spawnDecor,
 } from "./zone_despair_kit.js";
 
-const THINK = 0.5; // 一般敵人的決策週期（規格 Monster AI 每 0.5 秒；機率 × dt 用這個 dt）
-const hasteScale = (e) => 1 / (1 + (e.mods.haste ?? 0) / 100); // 技能急速（囊砲重獸小頭目 +80）
+// 「每秒機率」× 決策週期（thinkSeconds：一般 0.5 秒、小頭目 0.25 秒）。技能急速由共用的 setCooldown 處理（囊砲重獸小頭目另外 +80，寫在資料的 miniBoss.abilityHaste）。
 
 /** 有充能的招式（穿行獸小頭目的衝刺 3 充能）：回傳是否可用。 */
 function chargeReady(world, e, move, cooldown, max) {
   if (!(max > 1)) return ready(world, e, move);
   const c = e.charges[move] ?? (e.charges[move] = { n: max, at: 0 });
-  while (c.n < max && c.at && world.enemyClock >= c.at) { c.n++; c.at = c.n < max ? c.at + cdTicks(e, cooldown) : 0; }
+  if (c.n < max && c.at && world.enemyClock >= c.at) { c.n = max; c.at = 0; } // 冷卻走完一次補滿（規格 addedCharges＝3；有冷卻在跑時不重設）
   return c.n > 0 && ready(world, e, move);
 }
 function spendCharge(world, e, move, cooldown, max) {
   if (!(max > 1)) { setCooldown(world, e, move, cooldown); return; }
   const c = e.charges[move];
-  if (!c.at) c.at = world.enemyClock + cdTicks(e, cooldown);
+  if (!c.at) c.at = world.enemyClock + cdTicks(e, cooldown / (1 + (e.abilityHaste ?? 0) / 100)); // 用掉第一格就開始冷卻（小頭目的技能急速照算）
   c.n--;
   setCooldown(world, e, move, 0.5); // 假設：連續充能之間至少 0.5 秒
 }
@@ -70,14 +69,14 @@ export const despairDisplacer = {
     if (chargeReady(world, e, "dash", dashCd, mods.dashCharges ?? 1) && inRange(world, e, m.dash.range)) { displacerDash(world, e, dashCd); return true; }
     if (inRange(world, e, m.attack.range)) return false; // 已在普攻範圍：追擊（不擲蛋／瞬移機率）
     const eggChance = mods.eggChance ?? m.egg.chance;
-    if (nextFloat(world.rng) < eggChance * THINK && ready(world, e, "egg")) {
+    if (nextFloat(world.rng) < eggChance * thinkSeconds(e) && ready(world, e, "egg")) {
       setCooldown(world, e, "egg", mods.eggCooldown ?? m.egg.cooldown);
       spawnDisplacerEgg(world, e, e.x, e.y);
       emit(world, "enemy.action", { entityId: e.id, action: "egg" });
       return true;
     }
     const h = world.hero;
-    if (nextFloat(world.rng) < m.blink.chance * THINK && ready(world, e, "blink") && inRange(world, e, m.blink.range) && dist(e.x, e.y, h.x, h.y) > m.blink.minDistance) { displacerBlink(world, e); return true; }
+    if (nextFloat(world.rng) < m.blink.chance * thinkSeconds(e) && ready(world, e, "blink") && inRange(world, e, m.blink.range) && dist(e.x, e.y, h.x, h.y) > m.blink.minDistance) { displacerBlink(world, e); return true; }
     return false;
   },
   act(world, e, dt) {
@@ -228,7 +227,7 @@ export const despairFly = {
     const m = e.moves, mods = e.mods;
     if (ready(world, e, "melee") && inRange(world, e, m.melee.range)) { flyMelee(world, e); return true; }
     const chance = mods.paralyzeChance ?? m.paralyze.chance;
-    if (nextFloat(world.rng) < chance * THINK && ready(world, e, "paralyze") && inRange(world, e, m.paralyze.range)) { flyParalyze(world, e); return true; }
+    if (nextFloat(world.rng) < chance * thinkSeconds(e) && ready(world, e, "paralyze") && inRange(world, e, m.paralyze.range)) { flyParalyze(world, e); return true; }
     return false;
   },
   act(world, e, dt) {
@@ -381,7 +380,7 @@ export const despairArtillery = {
 
 function artilleryMelee(world, e) {
   const m = e.moves.melee;
-  setCooldown(world, e, "melee", m.cooldown * hasteScale(e));
+  setCooldown(world, e, "melee", m.cooldown);
   const dir = angleToHero(world, e);
   e.dir = dir;
   const windup = channelOf(e, m.channel);
@@ -393,7 +392,7 @@ function artilleryMelee(world, e) {
 
 function artilleryBarrage(world, e) {
   const m = e.moves.barrage, h = world.hero;
-  setCooldown(world, e, "barrage", (m.cooldown / e.attackSpeed) * hasteScale(e));
+  setCooldown(world, e, "barrage", m.cooldown / e.attackSpeed); // 砲擊是普攻：冷卻只看攻速，不吃技能急速（規格 AttackTrigger）
   e.dir = angleToHero(world, e);
   const point = predictHero(world, m.predict, predictionStrength(world)); // 規格 predictionSettings.delay 1.3
   const windup = channelOf(e, m.channel);

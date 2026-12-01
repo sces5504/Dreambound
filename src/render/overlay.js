@@ -14,6 +14,7 @@ export function createOverlay(rc) {
         octx.fillStyle = "rgba(0,0,0,0.7)"; octx.fillRect(x - w / 2 - 1, y - 1, w + 2, 4);
         octx.fillStyle = e.elite ? "#ffb14a" : "#e2493a"; octx.fillRect(x - w / 2, y, Math.max(1, Math.round((w * e.hp) / e.maxHp)), 2);
       }
+      if (e.mbEffect) rc.miniboss.drawName(octx, e, x, y); // 小頭目：頭上顯示抽到的特技名稱（src/render/miniboss_fx.js）
       // 守鋒破綻：三把小刀尖
       const pips = e.marks?.guardedge?.pips;
       if (pips !== undefined) {
@@ -63,6 +64,11 @@ export function createOverlay(rc) {
         octx.textAlign = "center";
         octx.fillStyle = "rgba(0,0,0,0.6)"; octx.fillText(mk.text, rc.W / 2 + 1, rc.H * 0.3 + 1);
         octx.fillStyle = mk.color ?? "#f2e2b8"; octx.fillText(mk.text, rc.W / 2, rc.H * 0.3);
+        if (mk.sub) { // 第二行小字（例：小頭目的特技提示）
+          octx.font = `12px "PingFang TC","Noto Sans TC",sans-serif`;
+          octx.fillStyle = "rgba(0,0,0,0.7)"; octx.fillText(mk.sub, rc.W / 2 + 1, rc.H * 0.3 + 19);
+          octx.fillStyle = "#f2e2b8"; octx.fillText(mk.sub, rc.W / 2, rc.H * 0.3 + 18);
+        }
         octx.globalAlpha = 1;
       }
     }

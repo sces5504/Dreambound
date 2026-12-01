@@ -54,6 +54,7 @@ export const INK_ENEMIES = [
     id: "enemy.emberhorn", kind: "enemy", behavior: "inkBeast", nameKey: "enemy.emberhorn.name", sourceRef: "enemy.0029",
     params: {
       hp: 635, ad: 48, ap: 48, speed: 5.5, radius: 1.5 /* 規格外半徑 2.0、內 1.5：碰撞用內半徑 */, mass: 4, cost: 1.5, unstoppable: true, spawnTime: 1.4, miniBossCandidate: true,
+      basicMove: "swipe", // 普攻是哪一招（moves 的第一招 entry 是入場踏擊）：小頭目的技能急速不縮短普攻
       moves: {
         entry: { warn: 1.4, radius: 3.5, coef: 1.5, stat: "ap", knockback: 3.5, knockup: 1.2 },
         // 普攻：6 點多邊形（近似扇形 r3.5 半角 50°）1×AD
@@ -136,5 +137,5 @@ export const INK_MINIBOSS = {
   "enemy.rentsleeve": { attackSpeedBonus: 0.4, waveCount: 3, waveSpreadDeg: 20 },
   "enemy.hookspear": { attackSpeedBonus: 0.5 },
   "enemy.inkeave": { attackSpeedBonus: 0.4, rainRadius: 4.2, rainWarn: 0.6 },
-  "enemy.emberhorn": { pounceChannelScale: 0.7, pounceCooldown: 0.5, fireCount: 21 },
+  "enemy.emberhorn": { pounceChannelScale: 0.7, pounceCooldown: 0, fireCount: 21, abilityHaste: 100 }, // 規格 Mon_Ink_DivineAnimal：撲咬冷卻 0、技能急速再 +100（跟通用 +50 相加）
 };

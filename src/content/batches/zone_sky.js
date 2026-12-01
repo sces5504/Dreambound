@@ -33,7 +33,7 @@ const ENEMIES = [
         run: { duration: [2, 4.5], redirect: 1, distance: 5, spreadDeg: 45 * DEG, maxDistance: 12 },
       },
       // 小頭目：跑位時長 0、瞬移冷卻 18 且 3 充能
-      miniBoss: { runDuration: [0, 0], teleportCooldown: 18, teleportCharges: 3 },
+      miniBoss: { runDuration: [0, 0], teleportCooldown: 18, teleportCharges: 3, effectsWhileHidden: true }, // effectsWhileHidden：規格的瞬移沒有關掉模型（不像閃步、鑽地），小頭目的隨機特技不因此暫停（src/sim/miniboss_effects.js）
     },
   },
   {

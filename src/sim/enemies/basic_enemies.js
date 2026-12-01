@@ -13,8 +13,7 @@ import { spawnArea } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { dealDamage, killEntity } from "../combat.js";
 import {
-  startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, postOf, channelOf, enemySpeed, createEnemy,
-} from "./common.js";
+  startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, postOf, channelOf, enemySpeed, createEnemy, thinkSeconds } from "./common.js";
 
 const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
 
@@ -62,7 +61,7 @@ export const hound = {
 function chargeAvailable(world, e) {
   const max = e.mods.chargeCharges ?? 1;
   if (e.charges.charge === undefined) e.charges.charge = max;
-  if (e.charges.charge <= 0 && ready(world, e, "charge")) e.charges.charge = max;
+  if (e.charges.charge < max && ready(world, e, "charge")) e.charges.charge = max; // 冷卻走完一次補滿（規格：小頭目 addedCharges 3）
   return e.charges.charge > 0;
 }
 
@@ -70,8 +69,8 @@ function charge(world, e) {
   const m = e.moves.charge;
   const dir = angleToHero(world, e);
   e.dir = dir;
+  if (e.charges.charge >= (e.mods.chargeCharges ?? 1)) setCooldown(world, e, "charge", m.cooldown); // 用掉第一格就開始冷卻（規格 AbilityTrigger 的充能）
   e.charges.charge--;
-  if (e.charges.charge <= 0) setCooldown(world, e, "charge", m.cooldown);
   const duration = m.duration * (e.mods.chargeDurationScale ?? 1) * (e.params.speed / enemySpeed(world, e));
   const speed = m.distance / duration;
   startAction(world, e, "charge", [
@@ -117,7 +116,7 @@ export const spitter = {
     const m = e.moves;
     const h = world.hero;
     const d3 = dist(e.x, e.y, h.x, h.y);
-    if (nextFloat(world.rng) < m.backdash.chancePerSecond * 0.5 && ready(world, e, "backdash") && d3 < m.backdash.triggerDistance) { backdash(world, e); return true; }
+    if (nextFloat(world.rng) < m.backdash.chancePerSecond * thinkSeconds(e) && ready(world, e, "backdash") && d3 < m.backdash.triggerDistance) { backdash(world, e); return true; }
     e.ai.holdStill = false;
     if (inRange(world, e, m.melee.range)) {
       if (!e.mods.meleeDisabled && ready(world, e, "melee")) {

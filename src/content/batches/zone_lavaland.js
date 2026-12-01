@@ -303,8 +303,8 @@ const ZONE = {
           { enemy: "enemy.cinderwalker", chance: 0.75, count: [1, 2], minCleared: 3 },
           { enemy: "enemy.forgefist", chance: 0.25, count: [1, 1], minCleared: 4 },
         ],
-        // 假設（規格沒寫候選）：有小頭目修改、且不會自己炸掉的三種；燎痕追跡者小頭目會自爆白送獎勵，不放（它的小頭目數值仍保留，修飾器生成時可用）
-        miniBossCandidates: ["enemy.riftspider", "enemy.cinderwalker", "enemy.forgefist"],
+        // 規格：房間刷怪池裡實作 ISpawnableAsMiniBoss 的都能當小頭目（熔脊四種都是；燎痕追跡者小頭目會自爆，照規格也在名單裡）
+        miniBossCandidates: ["enemy.riftspider", "enemy.scorchtracker", "enemy.cinderwalker", "enemy.forgefist"], // 2026-12-01 對照規格：SuperheatedWolf 也實作 ISpawnableAsMiniBoss、也在 mpool_LavaLand_Default（以前漏了）
       },
       boss: { boss: "enemy.cinder_titan", initialDelay: 1 }, // 規格 spawn_LavaLand_Boss：只有赤燼泰坦
     },

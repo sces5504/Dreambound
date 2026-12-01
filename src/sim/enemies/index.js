@@ -11,6 +11,7 @@ import { inkSword, inkBlade, inkSpear, inkArcher, inkBeast } from "./ink_enemies
 import { inkBossA, inkBossB } from "./ink_bosses.js";
 import { BATCH_ENEMY_AI } from "../batches/index.js";
 import { handlerTable } from "../handler_table.js";
+import { tickMiniBossEffect } from "../miniboss_effects.js";
 
 // 區域包（src/sim/batches/zone_*.js 的 enemyAi）查的時候才合併，跟載入順序無關（見 handler_table.js）
 export const ENEMY_AI = handlerTable({ hound, scarab, spitter, warrior, treant, riftcrown, inkSword, inkBlade, inkSpear, inkArcher, inkBeast, inkBossA, inkBossB }, () => BATCH_ENEMY_AI);
@@ -19,6 +20,7 @@ export const ENEMY_AI = handlerTable({ hound, scarab, spitter, warrior, treant, 
 export function updateEnemy(world, e, dt) {
   pushFocus(world, targetHero(world, e), e);
   runEnemy(world, e, dt);
+  if (e.mbEffect && e.alive && !aiPaused(world)) tickMiniBossEffect(world, e); // 小頭目的隨機特技（跟牠原本的招式同時運作）
   popFocus(world);
 }
 
@@ -36,12 +38,14 @@ function runEnemy(world, e, dt) {
   if (ENEMY_AI[e.behavior].preUpdate?.(world, e)) return; // 每 tick 的檢查（靛痕庭首領的生命門檻：受傷當下就進相位，會打斷目前的招式）
   if (e.statuses.stun) return;
   if (stepAction(world, e, dt)) return;
+  if (e.holdUntil > world.enemyClock) return; // 小頭目的特技放完的呆滯：站著不動、不出招（src/sim/miniboss_effects.js）
   const h = targetHero(world, e); // 這隻敵人的目標（world.js 更新敵人時 world.hero 也是他）
   if (!h.alive) return;
   // 英雄隱身（鉚影「霧遁」）：不出招也不追
   // 2026-11-30 A 組：照規格改成「潛行中看不見，顯形（hero.revealedUntil：潛行 ≥0.65 秒後有敵人在 1.65 格內，顯形 1.45 秒）才看得見」
   if (h.stealthUntil > world.tick && !(h.revealedUntil > world.tick)) return;
   const ai = ENEMY_AI[e.behavior];
-  if (thinkDue(world, e) && ai.think(world, e)) return;
+  const noCast = e.noCastUntil > world.enemyClock; // 小頭目的特技蓄力中：不能開始新的招式，照樣走路追人
+  if (!noCast && thinkDue(world, e) && ai.think(world, e)) return;
   ai.act(world, e, dt);
 }

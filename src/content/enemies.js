@@ -84,6 +84,7 @@ export const ENEMIES = [
 /** 小頭目的通用加成與個別修改（MINIBOSS_ENCOUNTERS.md）。 */
 export const MINIBOSS_RULES = {
   flatHp: 1300, powerBonus: 0.2, attackSpeedBonus: 0.15, postScale: 0.5, sizeScale: 1.3, unstoppable: true,
+  abilityHaste: 50, // 規格 GiveGenericMiniBossBonus abilityHasteFlat 50：普攻以外的招式冷卻 ÷1.5（src/sim/enemies/common.js setCooldown；普攻的冷卻看攻速）
   perEnemy: {
     "enemy.bristlefoot": { chargeCharges: 3, chargeDurationScale: 0.7 },
     "enemy.mossbladder": { spitCount: 3, spitSpreadDeg: 15, rangeBonus: 5, meleeDisabled: true, attackSpeedBonus: 0.15 },

@@ -88,7 +88,7 @@ const ENEMIES = [
         melee: { range: 6.3, cooldown: 2.25, channel: 1.2, post: 1.2, delay: 0.05, radius: 3.85, offset: 1.5, coef: 1, stat: "ad", knockup: 2, knockback: { dist: 1.25, time: 0.25 } },
       },
       // 小頭目：通用加成（規格傳入 0.35，本作通用加成固定，見 enemies.js MINIBOSS_RULES）＋攻速 +70%、技能急速 +80（冷卻 ÷1.8）
-      miniBoss: { attackSpeedBonus: 0.7, haste: 80 },
+      miniBoss: { attackSpeedBonus: 0.7, abilityHaste: 80 }, // abilityHaste：跟通用的 +50 相加（共 130），只縮短近戰重擊；砲擊是普攻不吃急速
     },
   },
   // ---------------------------------------------------------------- 首領衍生物

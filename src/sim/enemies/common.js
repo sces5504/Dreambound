@@ -13,12 +13,13 @@ import { rollMirageSkin } from "../mirage_skin.js";
 import { lucidOnEnemySpawn } from "../lucid_dreams.js"; // 清醒夢（宿命沼、狂野、慎水母）
 import { limboOnEnemySpawn } from "../limbo.js"; // 靈薄獄（怪物加成、首領裝飾）
 import { nextWaypoint } from "../room_path.js";
+import { giveMiniBossEffect } from "../miniboss_effects.js"; // 小頭目的隨機特技（血棘、冰環、法球、旋箭、不穩爆裂）
 
 /**
  * 生成敵人。
  * scale: { hp, damage, moveSpeed?, attackSpeed?, cooldownMult?, bossArmor?, miniBossArmor? } —— 生命倍率、AD/AP 倍率、移速／攻速加成、
  *   技能冷卻倍率（難度急速）、首領／小頭目護甲（見 run/difficulty.js）。
- * miniBoss: 小頭目（MINIBOSS_RULES 的通用加成＋個別修改）。
+ * miniBoss: 小頭目（MINIBOSS_RULES 的通用加成＋個別修改＋隨機一個特技，src/sim/miniboss_effects.js）。
  * mirage: 生成後擲幻膚（src/sim/mirage_skin.js；召喚物、雕像、幻影傳 false）。
  */
 export function createEnemy(world, contentId, x, y, { scale = { hp: 1, damage: 1 }, miniBoss = false, spawnTime: spawnGiven, spec = {}, mirage = true } = {}) {
@@ -46,6 +47,8 @@ export function createEnemy(world, contentId, x, y, { scale = { hp: 1, damage: 1
     speed: p.speed * (1 + (scale.moveSpeed ?? 0)), speedBonus: 0, speedBonusUntil: 0,
     attackSpeed: 1 + (scale.attackSpeed ?? 0) + (mb ? mb.attackSpeedBonus + (own.attackSpeedBonus ?? 0) : 0),
     postScale: mb ? mb.postScale : 1,
+    abilityHaste: mb ? (mb.abilityHaste ?? 0) + (own.abilityHaste ?? 0) : 0, // 小頭目的技能急速（通用 +50，個別再加：燼角獸 +100、囊砲重獸 +80；setCooldown）
+    basicMove: mb ? p.basicMove ?? Object.keys(p.moves ?? {})[0] ?? "attack" : null, // 牠的普攻是哪一招（預設＝moves 的第一招；不是的話在資料寫 basicMove）：普攻不吃技能急速
     unstoppable: !!p.unstoppable || !!mb?.unstoppable,
     mods: own, moves: p.moves, params: p,
     statuses: {}, shields: [], marks: {},
@@ -56,6 +59,7 @@ export function createEnemy(world, contentId, x, y, { scale = { hp: 1, damage: 1
   });
   e.interrupt = (w, self) => interruptEnemy(w, self);
   emit(world, "spawn", { entityId: e.id, contentId, x, y, elite: miniBoss, miniBoss, boss: e.boss, spawnTicks: ticks(spawnTime) });
+  if (miniBoss) giveMiniBossEffect(world, e, spec.miniBossEffect ?? null); // 規格：小頭目另外抽一個特技（spec.miniBossEffect＝測試／指令指定）
   if (world.lucidFx) lucidOnEnemySpawn(world, e); // 規格 ClientEvent_OnEntityAdd（擲幻膚之前；沒選清醒夢時不呼叫）
   if (world.limbo) limboOnEnemySpawn(world, e, scale); // 規格 GameMod_Limbo.OnActorAdd（沒選靈薄獄時不呼叫）
   if (mirage) rollMirageSkin(world, e); // 規格 GameMod_MirageSkin.OnAfterSpawn（沒開幻膚時什麼都不做）
@@ -72,14 +76,16 @@ export const postOf = (e, seconds) => seconds * e.postScale;
 export const channelOf = (e, seconds) => seconds / e.attackSpeed;
 
 /**
- * AI 決策週期：規格中有目標時每 0.5 秒（首領 0.25 秒）決定一次要不要放招。
+ * AI 決策週期：規格中有目標時每 0.5 秒（首領與小頭目 0.25 秒，EntityAI.cs）決定一次要不要放招。
  * 回傳 true 表示這個 tick 該做決策。
  */
 export function thinkDue(world, e) {
   if (world.enemyClock < e.ai.nextThink) return false;
-  e.ai.nextThink = world.enemyClock + ticks(e.params.thinkInterval ?? 0.5);
+  e.ai.nextThink = world.enemyClock + ticks(thinkSeconds(e));
   return true;
 }
+/** 這隻敵人幾秒決策一次（「每秒機率」的招式用它換算成「每次決策的機率」）。 */
+export const thinkSeconds = (e) => e.params.thinkInterval ?? (e.miniBoss ? 0.25 : 0.5);
 
 /** 目前移速（含狂怒加速、冰緩）。 */
 export function enemySpeed(world, e) {
@@ -101,11 +107,12 @@ export function interruptEnemy(world, e) {
 }
 
 // 敵人用自己的時鐘 world.enemyClock（打擊停頓時不走）
-export const ready = (world, e, move) => world.enemyClock >= (e.cooldowns[move] ?? 0);
+export const ready = (world, e, move) => world.enemyClock >= (e.cooldowns[move] ?? 0) && !(e.noCastUntil > world.enemyClock); // noCastUntil：小頭目特技蓄力中不能出招（src/sim/miniboss_effects.js）
 /** 技能冷卻秒數 → tick（乘難度的敵人技能急速 e.cooldownMult；各區域包自己的充能系統也用這個）。 */
 // cdFloor：清醒夢「慎水母」的急速下限（規格 Lerp(floor, 1, 1/(1+急速/100))；cooldownMult 就是 1/(1+急速/100)）
 export const cdTicks = (e, seconds) => ticks(seconds * (e.cdFloor ? e.cdFloor + (1 - e.cdFloor) * Math.min(1, e.cooldownMult ?? 1) : e.cooldownMult ?? 1));
-export const setCooldown = (world, e, move, seconds) => { e.cooldowns[move] = world.enemyClock + cdTicks(e, seconds); };
+/** 設定招式冷卻。小頭目的技能急速（e.abilityHaste，規格通用 +50）只縮短普攻以外的招式（規格 AbilityTrigger：冷卻 ÷(1＋急速/100)；普攻是 AttackTrigger，不吃急速）；哪一招是普攻＝e.basicMove。 */
+export const setCooldown = (world, e, move, seconds) => { e.cooldowns[move] = world.enemyClock + cdTicks(e, e.abilityHaste && move !== e.basicMove ? seconds / (1 + e.abilityHaste / 100) : seconds); };
 
 export function distToHero(world, e) {
   const h = targetHero(world, e);

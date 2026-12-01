@@ -12,11 +12,10 @@ import { spawnArea } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { dealDamage, killEntity } from "../combat.js";
 import { applyStatus } from "../statuses.js";
-import { startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, postOf, channelOf, enemySpeed, createEnemy } from "../enemies/common.js";
+import { startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, postOf, channelOf, enemySpeed, createEnemy, thinkSeconds } from "../enemies/common.js";
 import { predictHero, predictionStrength } from "../enemies/ink_enemies.js";
 import { DEG, kitInit, runTimers, later, setCharges, canCast, useCharge, curve, clampRoom, validPoint, placeAt, movePhase, hitOf, insideCircle } from "./zone_sky_kit.js";
 
-const THINK = 0.5; // 一般敵人決策週期（common.js thinkDue）
 
 // ================================================================ 折光奔影
 export const skyRunner = {
@@ -117,7 +116,7 @@ export const skyHulk = {
       return !inRange(world, e, m.root.range) ? false : true;
     }
     if (now - ai.lastFlee < ticks(m.flee.disable)) return true; // 退避後暫停決策
-    if (now > ai.lastFlee + ticks(m.flee.cooldown) && nextFloat(world.rng) < m.flee.chance * THINK && dist(e.x, e.y, h.x, h.y) < m.flee.trigger) { flee(world, e); return true; }
+    if (now > ai.lastFlee + ticks(m.flee.cooldown) && nextFloat(world.rng) < m.flee.chance * thinkSeconds(e) && dist(e.x, e.y, h.x, h.y) < m.flee.trigger) { flee(world, e); return true; }
     if (ready(world, e, "melee") && inRange(world, e, m.melee.range)) { hulkMelee(world, e); return true; }
     return false;
   },

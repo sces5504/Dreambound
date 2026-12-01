@@ -82,6 +82,7 @@ export function createEventFx(rc) {
         }
         case "death": death(ev, world); break;
         case "telegraph": vfx.addTelegraph(ev); break;
+        case "telegraph.move": { const tele = vfx.telegraphs.get(ev.areaId); if (tele) vfx.syncTelegraph(ev.areaId, { ...tele.shape, x: ev.x, y: ev.y }); break; } // 會移動的預警（小頭目的血棘主刺、冰環的圈）
         case "telegraph.cancel": {
           // 只有預警的區域到期（傷害由出手者自己判定，例：衝鋒路線、首領自己結算的招式）：播輕量命中特效
           const tele = ev.expired ? vfx.telegraphs.get(ev.areaId) : null;
@@ -104,6 +105,7 @@ export function createEventFx(rc) {
             break;
           }
           if (ev.style === "mirage") { rc.mirage.areaHit(ev, world); break; } // 幻膚的特殊攻擊（src/render/mirage_fx.js）
+          if (typeof ev.tag === "string" && ev.tag.startsWith("miniboss.") && rc.miniboss.areaHit(ev, world)) break; // 小頭目特技的命中（src/render/miniboss_fx.js）
           playAreaHit(rc, { ...ev, sourceId: tele?.sourceId }, { world }); // 敵人／招式 → 風格 → 形狀的命中特效（src/render/area_hit_fx.js）
           break;
         }
@@ -309,7 +311,7 @@ export function createEventFx(rc) {
         case "enemy.camo": run(ev.on ? "enemy.camo.on" : "enemy.camo.off", ev, world); break;
         case "miniboss.spawn":
           run("miniboss.spawn", ev, world);
-          markers.push({ kind: "banner", text: t("node.miniBoss"), t: 0, life: 1.6, color: "#ffcf7a" });
+          markers.push({ kind: "banner", text: ev.effect ? t("miniboss.effect.banner").replace("{name}", t(`miniboss.effect.${ev.effect}.name`)) : t("node.miniBoss"), sub: ev.effect ? t(`miniboss.effect.${ev.effect}.desc`) : null, t: 0, life: ev.effect ? 3.6 : 1.6, color: "#ffcf7a" }); // 帶特技：「小頭目・血棘」＋一行提示
           addLight(ev.x, ev.y, 5, [1, 0.75, 0.4], 0.9, 1.2);
           break;
         case "enemy.summon": run("enemy.summon", ev, world); break;
@@ -497,6 +499,7 @@ export function createEventFx(rc) {
         case "pip": if (ev.pips < 3) run("pip", ev, world); break;
         default:
           if (ev.kind.startsWith("mirage.")) rc.mirage.handle(ev, world); // 幻膚（src/render/mirage_fx.js）
+          else if (ev.kind.startsWith("miniboss.")) rc.miniboss.handle(ev, world); // 小頭目的隨機特技（src/render/miniboss_fx.js）
           else if (ev.kind.startsWith("curse.") || ev.kind.startsWith("lucid.")) rc.curseFx?.handle(ev, world); // 詛咒與清醒夢（src/render/curse_fx.js）
           break;
       }

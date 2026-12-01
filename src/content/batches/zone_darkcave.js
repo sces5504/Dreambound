@@ -62,7 +62,7 @@ const ENEMIES = [
         teleport: { range: 8, cooldown: 5, recentHurt: 2, hpBelow: 0.8, duration: 0.65, samples: 10, minDist: 4, maxDist: 6, awayDist: 6 },
       },
       // 小頭目：普攻 3 發（±12°）、射程 +3；彈幕發數 ×2、散布 ×1.5、間隔 ×0.75
-      miniBoss: { boltSpreadDeg: 12, boltCount: 3, rangeBonus: 3, barrageCountScale: 2, barrageSpreadScale: 1.5, barrageGapScale: 0.75 },
+      miniBoss: { boltSpreadDeg: 8 /* 規格序列化值 addProjAngle 8（程式預設值才是 12） */, boltCount: 3, rangeBonus: 3, barrageCountScale: 2, barrageSpreadScale: 1.5, barrageGapScale: 0.75 },
     },
   },
   {

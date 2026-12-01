@@ -3,6 +3,7 @@
 //   butcher          殺死場上所有敵人
 //   clear            直接通關目前房間（所有區段、祭壇、出口照常出現）
 //   spawn(kind)      在英雄前方放一個互動要素測試（SPAWN_KINDS：混沌漩渦、各種祭壇、井、礦石…）
+//   miniboss(effect?, enemyId?)  在英雄前方放一隻小頭目（effect＝指定特技：blood_thorn／ice_aura／orb_spitter／spinning_arrow／unstable_explosive；不給＝隨機）
 //   nocd(on)         記憶沒有冷卻（world.devNoCd，hero.js 每 tick 清冷卻、補滿充能）
 //   god(on)          無敵：生命最少鎖 1（world.devGod，combat.js 檢查）
 //   tp(node)         直接前往地圖上任一節點（不必相鄰）；freeTravel(on) 讓地圖可以點任何節點
@@ -18,8 +19,10 @@ import { forceClearRoom } from "../sim/encounter.js";
 import { ACTIVE_SLOTS, dropItem, advanceZone } from "./run.js";
 import { addChaosChoices, addCorruptedChoices, placeMoreProps } from "./room_props.js";
 import { STONE_KINDS } from "../content/room_stones.js";
-import { addEntity } from "../sim/world.js";
+import { addEntity, emit } from "../sim/world.js";
 import { createRng, hashSeed } from "../sim/rng.js";
+import { createEnemy } from "../sim/enemies/common.js";
+import { MINIBOSS_EFFECT_IDS } from "../content/miniboss_effects.js";
 
 /** spawn 指令可以放的東西 → 怎麼放。mod：用房間修飾器的擺放函式（placeMoreProps）產生，欄位跟正常遊戲一樣。 */
 export const SPAWN_KINDS = {
@@ -44,6 +47,16 @@ export function devOp(s, op, { commit, syncLoot, buildWorld }) {
     case "clear": {
       if (!w) return { ok: false, reason: "不在房間裡" };
       return forceClearRoom(w);
+    }
+    case "miniboss": {
+      if (!w) return { ok: false, reason: "不在房間裡" };
+      if (op.effect && !MINIBOSS_EFFECT_IDS.includes(op.effect)) return { ok: false, reason: `沒有這個特技（${MINIBOSS_EFFECT_IDS.join("、")}）` };
+      const zone = content.get(run.zoneId), id = op.enemyId ?? zone.params.encounters?.combat?.miniBossCandidates?.[0] ?? "enemy.bristlefoot";
+      if (!content.has(id) || content.get(id).kind !== "enemy") return { ok: false, reason: `沒有這個敵人：${id}` };
+      const h = w.hero, x = h.x + Math.cos(h.dir ?? 0) * 6, y = h.y + Math.sin(h.dir ?? 0) * 6;
+      const e = createEnemy(w, id, x, y, { scale: w.encounter?.scale, miniBoss: true, spec: { miniBossEffect: op.effect ?? null } });
+      emit(w, "miniboss.spawn", { entityId: e.id, contentId: id, x: e.x, y: e.y, effect: e.mbEffect?.id ?? null });
+      return { ok: true, name: content.get(id).nameKey, effect: e.mbEffect?.id };
     }
     case "spawn": {
       if (!w) return { ok: false, reason: "不在房間裡" };

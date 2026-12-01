@@ -66,9 +66,10 @@ export function generateEncounter(content, zoneDef, { nodeType, roomSeed, cleare
   // 強敵試煉（貪婪之壺的代價，規格 RoomMod_ChallengingFight）：最靠近出口的區段改刷 2 隻小頭目
   const miniBossCount = Math.max(miniBoss ? 1 : 0, ...modDefs.map((d) => d.params.miniBossCount ?? 0));
   if (miniBossCount > 0) {
-    // 規格：選最靠近出口的區段，以小頭目取代其波次（本作房間只有一個區段 → 取代最後一波）
+    // 規格（Section_Monsters.ActivateCombatRoutine 的 spawnMiniBossInstead）：這個區段「改刷小頭目、不刷一般波次」——整組波次換成一波小頭目
+    // （2026-12-01 對照規格後修正：以前只換掉最後一波，前面的一般怪照刷）。多隻之間隔 0.5 秒。
     const enemies = Array.from({ length: miniBossCount }, () => ({ id: pick(rng, table.miniBossCandidates), miniBoss: true }));
-    waves[waves.length - 1] = { enemies, nextAtPopulation: 0, timeout: 9999, spawnInterval: 0.5, miniBoss: true };
+    waves.splice(0, waves.length, { enemies, nextAtPopulation: 0, timeout: 9999, spawnInterval: 0.5, miniBoss: true });
   }
   // 敵人加成（艱難戰鬥、遍地黃金、加速時空）
   const s = { ...scale };

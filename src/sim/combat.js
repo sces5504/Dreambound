@@ -2,6 +2,7 @@
 // 所有「誰受傷、扣多少、誰死」都在這裡裁決，顯示層只看 hit / death 事件。
 // 英雄的被動與獎勵透過 hero.hooks（onHit / onCrit / onKill）接進來。
 
+import { onMiniBossDeath } from "./miniboss_effects.js";
 import { onEnemyKilled } from "./progression.js";
 import { breakProp } from "./room_mods.js";
 import { emit, ticks } from "./world.js";
@@ -218,6 +219,7 @@ export function killEntity(world, target, killer) {
     team: target.team, boss: !!target.boss, miniBoss: !!target.miniBoss,
   });
   if (target.miniBoss) world.flags.miniBossDrops.push({ x: target.x, y: target.y }); // session 依此掉落獎勵
+  if (target.mbEffect) onMiniBossDeath(world, target); // 小頭目的特技：還沒落下的招式一起消失（src/sim/miniboss_effects.js）
   if (target.type === "hero") {
     world.flags.heroDead = world.heroes.every((h) => !h.alive); // 全員倒下才算（單人＝那一位；多人的倒地／復活在 M4）
     emit(world, "hero.death", { x: target.x, y: target.y });

@@ -15,6 +15,7 @@ import { clockNow } from "../sim/areas.js";
 import { createAmbient } from "./ambient.js";
 import { createEventFx } from "./event_fx.js";
 import { createMirageFx } from "./mirage_fx.js";
+import { createMiniBossFx } from "./miniboss_fx.js";
 import { createLimboFx } from "./limbo_fx.js"; // 靈薄獄：房間外圍裝飾、首領光環
 import { createCurseFx } from "./curse_fx.js"; // 詛咒與清醒夢（心錨、事件特效）
 import { createWorldDrawer } from "./draw_world.js";
@@ -157,6 +158,7 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
   };
   rc.fxp = createFxPlayer(rc); // 特效配方播放器（src/render/fx_player.js）：所有戰鬥特效都經過它
   rc.mirage = createMirageFx(rc); // 幻膚的標記與特效（src/render/mirage_fx.js）
+  rc.miniboss = createMiniBossFx(rc); // 小頭目隨機特技的特效與頭上的名稱（src/render/miniboss_fx.js）
   rc.limboFx = createLimboFx(rc); // 靈薄獄的房間裝飾與首領光環（src/render/limbo_fx.js；沒選靈薄獄時什麼都不畫）
   rc.curseFx = createCurseFx(rc); // 詛咒與清醒夢（src/render/curse_fx.js）
   const roomFx = createRoomFx(rc); // 原版房間的房門、出口、傳送祭壇特效（src/render/room_fx.js）

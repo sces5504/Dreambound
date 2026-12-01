@@ -3,6 +3,7 @@
 
 import { BATCH_LOCALE } from "./batches/index.js";
 import { ENEMY_CODEX_TEXT } from "./enemy_codex_text.js";
+import { MINIBOSS_EFFECT_TEXT } from "./miniboss_effects.js";
 
 export const LOCALE = {
   "zh-TW": {
@@ -67,7 +68,7 @@ export const LOCALE = {
     "enemy.burlmaul.name": "榆槌",
     "enemy.slatepincer.name": "磐鉗",
     "difficulty.easy": "簡單", "difficulty.normal": "普通", "difficulty.hard": "困難", "difficulty.nightmare": "夢魘",
-    "node.miniBoss": "小頭目", "ui.map.miniBossDesc": "這間房最後一波會出現一隻強化的小頭目（更大、更硬、招式更兇）。打倒後掉出混沌漩渦，3 選 1 永久屬性。", "ui.map.huntedDesc": "獵人已經佔領這裡（走得越慢，佔領的房間越多）。佔領時拿掉一個主要修飾器、商人會撤離（只留下背包）。每次進來（含回訪）都會先刷一波迎接的怪物，打完出口才解鎖；怪物數量依獵殺等級增加，部分怪物帶獵人增益（紅色光暈：生命、攻擊、移速、攻速提高、體型變大，不掉金幣與經驗）。", "node.huntSoon": "即將危險", "ui.map.huntSoonDesc": "獵人下一回合就會佔領這裡：你再走一步（進任何一間房），這裡就會變成被佔領的危險房。", "ui.map.plainDesc": "一般的戰鬥房，沒有特殊修飾。", "ui.map.clearedDesc": "已經清過了。", "ui.map.unknownDesc": "還沒探明的房間（迷霧）。走近一點就會揭露。", "ui.map.here": "目前位置", "ui.prompt.cat": "摸摸商人的貓", "ui.prompt.catDone": "貓咪滿足地打呼", "ui.edit.shrine.well": "升級", "ui.edit.shrine.bossSoul": "升級", "ui.edit.bossSoulHint": "首領之魂：選一個記憶（+1 級）或精華（+80 品質）升級，免費。還沒選就關掉面板的話，再按 F 可以重新打開。", "ui.edit.shrine.maw": "餵食", "ui.edit.shrine.ascension": "昇華", "ui.edit.shrine.destiny": "重鑄", "ui.edit.unit.well": " 夢塵", "ui.edit.unit.maw": " 金幣", "ui.edit.unit.ascension": " 金幣", "ui.edit.unit.destiny": " 品質", "ui.mastery": "熟練度", "ui.mastery.points": "熟練點", "ui.mastery.record": "勝場／場次",
+    "node.miniBoss": "小頭目", "ui.map.miniBossDesc": "這間房最後一個區段只有一隻強化的小頭目（更大、更硬、招式更快更兇），牠還會帶著一個隨機特技：血棘、冰環、法球、旋箭或不穩爆裂。打倒後掉出混沌漩渦，3 選 1 永久屬性。", "ui.map.huntedDesc": "獵人已經佔領這裡（走得越慢，佔領的房間越多）。佔領時拿掉一個主要修飾器、商人會撤離（只留下背包）。每次進來（含回訪）都會先刷一波迎接的怪物，打完出口才解鎖；怪物數量依獵殺等級增加，部分怪物帶獵人增益（紅色光暈：生命、攻擊、移速、攻速提高、體型變大，不掉金幣與經驗）。", "node.huntSoon": "即將危險", "ui.map.huntSoonDesc": "獵人下一回合就會佔領這裡：你再走一步（進任何一間房），這裡就會變成被佔領的危險房。", "ui.map.plainDesc": "一般的戰鬥房，沒有特殊修飾。", "ui.map.clearedDesc": "已經清過了。", "ui.map.unknownDesc": "還沒探明的房間（迷霧）。走近一點就會揭露。", "ui.map.here": "目前位置", "ui.prompt.cat": "摸摸商人的貓", "ui.prompt.catDone": "貓咪滿足地打呼", "ui.edit.shrine.well": "升級", "ui.edit.shrine.bossSoul": "升級", "ui.edit.bossSoulHint": "首領之魂：選一個記憶（+1 級）或精華（+80 品質）升級，免費。還沒選就關掉面板的話，再按 F 可以重新打開。", "ui.edit.shrine.maw": "餵食", "ui.edit.shrine.ascension": "昇華", "ui.edit.shrine.destiny": "重鑄", "ui.edit.unit.well": " 夢塵", "ui.edit.unit.maw": " 金幣", "ui.edit.unit.ascension": " 金幣", "ui.edit.unit.destiny": " 品質", "ui.mastery": "熟練度", "ui.mastery.points": "熟練點", "ui.mastery.record": "勝場／場次",
     "enemy.riftcrown.name": "裂冠",
     "enemy.hangblade.name": "懸刃侍", "enemy.rentsleeve.name": "裂袖刀影", "enemy.hookspear.name": "鉤矛巡影", "enemy.inkeave.name": "墨簷哨", "enemy.emberhorn.name": "燼角伏獸",
     "enemy.flintseal.name": "燧紋守者", "enemy.foldedge.name": "折鋒游衛", "enemy.flintseal.title": "靛痕庭的封印守者", "enemy.foldedge.title": "靛痕庭的折光游衛",
@@ -387,6 +388,7 @@ export const LOCALE = {
 };
 
 Object.assign(LOCALE["zh-TW"], BATCH_LOCALE); // 批次內容的文字（src/content/batches/）
+Object.assign(LOCALE["zh-TW"], MINIBOSS_EFFECT_TEXT); // 小頭目的五種特技（src/content/miniboss_effects.js）
 Object.assign(LOCALE["zh-TW"], ENEMY_CODEX_TEXT); // 圖鑑：敵人說明與招式名（src/content/enemy_codex_text.js）
 
 export function t(key, locale = "zh-TW") {

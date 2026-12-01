@@ -132,6 +132,20 @@ export const EVENT_FX = {
   "enemy.beamGrow": [e("custom/energy-beam", { turn: true, fit: "length", follow: "event", hold: "seconds", light: 0.45, pal: PAL.holy, opts: { width: 6 } })], // 聚光浮標的光束：0.8 秒內長到 9.5 格（event_fx 每幀改長度；稽核 B8）
   "enemy.rush": [e("custom/ground-zone", { at: "entity", follow: "entity", ahead: 1.5, fit: true, hold: "seconds", layer: "back", light: 0.25, pal: PAL.ember, opts: { motes: 1.4 } })], // 燧紋守者・奔燧：6 秒衝撞期間，身前判定區的灼燒地面跟著首領（稽核 B1）
   "enemy.charge": [e("arcane/spell-charge", { at: "entity", follow: "entity", hold: "seconds", light: 0.22, color: "#ffb060", dy: -12 })],
+  // 小頭目的隨機特技（src/sim/miniboss_effects.js；播放 src/render/miniboss_fx.js）：蓄力 charge.<特技>、放出 release.<特技>、命中 hit.<特技>（血棘的小刺 .sub）
+  "miniboss.charge.blood_thorn": [e("arcane/spell-charge", { at: "entity", follow: "entity", hold: "seconds", light: 0.25, pal: PAL.blood, dy: -12 }), e("shadow/shadow-tendrils", { at: "entity", layer: "back", speed: 2, life: 1.2, light: 0.15, pal: PAL.blood })],
+  "miniboss.charge.ice_aura": [e("arcane/spell-charge", { at: "entity", follow: "entity", hold: "seconds", light: 0.25, pal: PAL.ice, dy: -12 }), e("ice/snowflake-burst", { at: "entity", speed: 1.6, light: 0.2, dy: -10 })],
+  "miniboss.charge.unstable_explosive": [e("arcane/spell-charge", { at: "entity", follow: "entity", hold: "seconds", light: 0.3, pal: PAL.lava, dy: -12 }), e("status/rage", { at: "entity", follow: "entity", actor: "required", hold: "seconds", speed: 1.5, light: 0.2 })],
+  "miniboss.release.blood_thorn": [e("impacts/ground-slam", { at: "entity", speed: 2, light: 0.2, pal: PAL.blood, opts: { reach: 30 } })],
+  "miniboss.release.spinning_arrow": [e("arcane/rune-circle", { at: "entity", layer: "back", life: 0.8, speed: 1.6, light: 0.25, pal: PAL.gold })],
+  "miniboss.release.unstable_explosive": [e("explosions/plasma-explosion", { at: "entity", speed: 1.3, light: 0.5, pal: PAL.lava }), e("fire/fire-ring", { at: "entity", skip: 0.25, fit: "reach", speed: 1.6, light: 0.35, pal: PAL.lava })],
+  "miniboss.hit.blood_thorn": [e("nature/earth-spike", { speed: 2.6, life: 1, light: 0.3, pal: PAL.blood })], // 主刺：地上冒出一根血色尖刺
+  "miniboss.bleed": [e("status/bleeding", { at: "target", follow: "target", actor: "target", hold: "seconds", speed: 1.4, light: 0.15, native: true })], // 被刺到的英雄：流血 4 秒
+  "miniboss.hit.blood_thorn.sub": [e("nature/earth-spike", { speed: 3, life: 0.8, light: 0.2, pal: PAL.blood, opts: { height: 34 } })], // 小刺：矮一點
+  "miniboss.hit.orb_spitter": [e("lightning/zap-hit", { speed: 1.5, light: 0.3, pal: PAL.ink }), e("spawn/poof", { speed: 2.4, life: 0.5, light: 0.2, pal: PAL.ink })], // 法球落地：小小的暗色炸裂（很頻繁，不要有煙塵擋視野）
+  "miniboss.orb": [e("arcane/arcane-orb", { follow: "event", hold: "seconds", light: 0.35, pal: PAL.ink })], // 法球：拋物線飛到落點
+  "miniboss.thornFly": [e("projectiles/plasma-shot", { follow: "event", hold: "seconds", light: 0.3, pal: PAL.blood, opts: { size: 3 } })], // 主刺爆開後彈出去的小刺
+  "miniboss.zone": [e("custom/ground-zone", { fit: true, hold: "event", layer: "back", light: 0.15, pal: PAL.ice, opts: { motes: 0.7 } })], // 冰環的冰區（牠死了跟著消失）
   "enemy.summon": [e("spawn/spawn-portal", { at: "entity", layer: "back", speed: 2.5, life: 0.9, light: 0.25, color: "#ffc878" })],
   "enemy.stalk": [e("shadow/shadow-flames", { at: "entity", follow: "entity", layer: "back", hold: "seconds", light: 0.1, pal: PAL.mist })], // 霜狼慢行潛近：腳下霧影
   "enemy.camo.on": [e("spawn/poof", { at: "entity", speed: 1.4, light: 0.2, pal: PAL.mist })],
@@ -246,6 +260,7 @@ export const PROJECTILE_FX = {
   inkWave: { body: [e("custom/crescent-wave", { turn: true, pal: PAL.ink, opts: { radius: 9 }, light: 0.45 })], hit: [e("impacts/hit-spark", { speed: 1.4, light: 0.3, pal: PAL.ink, opts: { height: 8 } }), e("shadow/dark-explosion", { speed: 3, life: 0.5, light: 0.2, pal: PAL.ink })] },
   skill: { body: [e("projectiles/plasma-shot", { turn: true, opts: { size: 4 }, light: 0.5 })], hit: [e("impacts/hit-spark", { speed: 1.3, light: 0.3, opts: { height: 6 } })] },
   mirageOrb: { color: "#aa96ff", body: [e("water/water-orb", { fit: "radius", k: 1, light: 0.25, dy: -8 })], hit: [e("lightning/zap-hit", { speed: 1.4, light: 0.3 }), e("spawn/poof", { speed: 2.4, life: 0.5, light: 0.2 })], fizzle: [e("spawn/poof", { speed: 2.4, life: 0.5, light: 0.2 })] },
+  mbArrow: { color: "#ffd98a", body: [e("projectiles/arrow", { turn: true, light: 0.3 })], hit: [e("impacts/ricochet", { speed: 1.6, life: 0.6, light: 0.3 })], fizzle: [e("impacts/hit-spark", { speed: 1.5, light: 0.2, opts: { height: 4 } })] }, // 小頭目「旋箭」的箭
   heroDefault: { color: "#bef0e6", body: [e("projectiles/laser-bolt", { turn: true, opts: { length: 12 }, light: 0.45 })], hit: [e("impacts/hit-spark", { speed: 1.4, light: 0.3, opts: { height: 6 } })] }, // 精華的追擊箭等
   enemyDefault: { color: "#ffaa6e", body: [e("projectiles/plasma-shot", { turn: true, opts: { size: 4 }, light: 0.45 })], hit: [e("impacts/hit-spark", { speed: 1.4, light: 0.3, opts: { height: 6 } })] },
 };

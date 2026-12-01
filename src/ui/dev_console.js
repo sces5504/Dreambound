@@ -65,6 +65,10 @@ export function createDevConsole({ content, getSession, refresh, bot = null }) {
         report(run({ type: "spawn", kind: a[0] }), (r) => `放了 ${r.name}`);
       },
     },
+    miniboss: {
+      usage: "miniboss [特技] [敵人id]", desc: "在面前放一隻小頭目（特技：blood_thorn 血棘、ice_aura 冰環、orb_spitter 法球、spinning_arrow 旋箭、unstable_explosive 不穩爆裂；不給＝隨機）",
+      fn: (a) => report(run({ type: "miniboss", effect: a[0] || undefined, enemyId: a[1] || undefined }), (r) => `放了小頭目 ${t(r.name)}・${t(`miniboss.effect.${r.effect}.name`)}`),
+    },
     clear: { usage: "clear", desc: "直接通關目前房間（剩下的區段一起清掉；祭壇、出口照常出現）", fn: () => report(run({ type: "clear" }), () => "房間通關") },
     nocd: { usage: "nocd [on|off]", desc: "記憶沒有冷卻（充能隨時補滿）", fn: (a) => report(run({ type: "nocd", on: a[0] === undefined ? undefined : a[0] !== "off" }), (r) => `nocd ${r.on ? "開" : "關"}`) },
     god: { usage: "god [on|off]", desc: "無敵：不會死，生命最少鎖 1", fn: (a) => report(run({ type: "god", on: a[0] === undefined ? undefined : a[0] !== "off" }), (r) => `god ${r.on ? "開" : "關"}`) },

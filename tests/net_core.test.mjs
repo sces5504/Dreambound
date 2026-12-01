@@ -500,4 +500,32 @@ export default {
     t.eq(splitMessage({ t: "in", list: [] }, 8).length, 1);
     t.eq(createAssembler().add(splitMessage({ a: 1 }, 9)[0]), { a: 1 });
   },
+
+  "小頭目的特技（血棘）：客端看得到牠帶的特技、收到蓄力與預警移動的事件，追人的主刺在客端的位置跟房主一樣"(t) {
+    const m = match({ net: { latency: 40 } });
+    m.run(30, { hostCmd: idle, clientCmd: idle });
+    const w = m.session.world;
+    w.devGod = true;
+    m.session.forPlayer(0, () => m.session.dev({ type: "clear" }));
+    m.run(30, { hostCmd: idle, clientCmd: idle });
+    const r = m.session.forPlayer(0, () => m.session.dev({ type: "miniboss", effect: "blood_thorn" }));
+    t.ok(r.ok && r.effect === "blood_thorn", "房主放了一隻血棘小頭目");
+    const boss = w.entities.find((e) => e.mbEffect);
+    const seen = [];
+    m.run(60 * 5, { hostCmd: idle, clientCmd: idle, until: (mm) => { seen.push(...mm.frame.events); return false; } });
+    const kinds = new Set(seen.map((ev) => ev.kind));
+    for (const k of ["miniboss.spawn", "miniboss.cast", "telegraph", "telegraph.move"]) t.ok(kinds.has(k), `客端收到 ${k}`);
+    t.eq(seen.find((ev) => ev.kind === "miniboss.spawn").effect, "blood_thorn", "橫幅知道是哪個特技");
+    const mine = m.frame.world.entities.find((e) => e.id === boss.id);
+    t.eq(mine?.mbEffect?.id, "blood_thorn", "客端的小頭目帶著特技（頭上的名稱靠它）");
+    // 主刺還在追人的時候：房主那邊的位置＝客端最後收到的「預警移動」
+    const thorns = w.entities.filter((e) => e.alive && e.type === "area" && e.sourceId === boss.id && e.shape.r === 2);
+    t.ok(thorns.length >= 2, `主刺還在（${thorns.length} 根）`);
+    for (const th of thorns) {
+      const last = seen.filter((ev) => ev.kind === "telegraph.move" && ev.areaId === th.id).at(-1);
+      t.ok(last && Math.hypot(last.x - th.shape.x, last.y - th.shape.y) < 1, "客端的預警跟著主刺移動（差距不到 1 格＝延遲的那幾個 tick）");
+      const view = m.frame.world.entities.find((e) => e.id === th.id);
+      t.ok(view && Math.hypot(view.shape.x - th.shape.x, view.shape.y - th.shape.y) < 1, "客端狀態裡主刺的位置也跟著");
+    }
+  },
 };
