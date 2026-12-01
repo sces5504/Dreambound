@@ -29,6 +29,7 @@ import { loadSettings, saveSettings, SHAKE_LEVELS } from "./ui/settings.js";
 import { createTitleIdle } from "./ui/title_idle.js";
 import { runLoading } from "./ui/loading_screen.js";
 import { prefetchAudio } from "./audio/prefetch.js";
+import { startMultiplayer, createStatusLine } from "./net/mp_boot.js"; // 多人（開發用入口 ?mp=host｜join）
 
 const params = new URLSearchParams(location.search);
 const assets = ASSET_SETS[params.get("assets") ?? "default"] ?? ASSET_SETS.default;
@@ -45,7 +46,12 @@ audio.setMusicVolume(muted ? 0 : settings.music);
 const replayName = params.get("replay");
 const storage = replayName ? createMemoryStorage() : window.localStorage;
 
-let session = createSession({ content, storage, chooseBossUpgrade: true });
+// 多人（開發用入口 ?mp=host｜join，見 src/net/mp_boot.js）：session 換成多人的替身（src/net/mp_session.js）。沒帶 mp＝單人，以下完全照舊。
+const mp = params.get("mp") ? startMultiplayer({ params, content, storage }) : null;
+const mpStatus = mp ? createStatusLine(mp) : null;
+/** 以「自己的英雄」為焦點執行 fn：多人房主的畫面、介面、音效讀 world.hero 時用（單人直接執行）。 */
+const asLocal = (world, fn) => (mp ? mp.session.local(world, fn) : fn());
+let session = mp ? mp.session : createSession({ content, storage, chooseBossUpgrade: true });
 let paused = false;
 let demo = params.get("demo") === "1";
 let view = "title"; // 介面層狀態：title / lobby（大廳）/ codex / game（交給 session.view）
@@ -205,7 +211,7 @@ function stepPreview() {
 }
 
 const actions = {
-  toTitle() { paused = false; preview = null; view = "title"; session = createSession({ content, storage, chooseBossUpgrade: true }); },
+  toTitle() { paused = false; preview = null; if (mp) return; view = "title"; session = createSession({ content, storage, chooseBossUpgrade: true }); }, // 多人：沒有標題可回（M6 的大廳再處理）
   toLobby() { paused = false; view = "lobby"; },
   toSelect() { actions.toLobby(); }, // 舊名（標題「新的夢境」、結算「再來一局」）：選角已併進大廳
   toCodex() { paused = false; preview = null; view = "codex"; },
@@ -302,15 +308,16 @@ window.addEventListener("keydown", (ev) => {
 /** 一個模擬 tick。 */
 function tick() {
   tickOnce();
-  renderer.tickCamera(currentRenderWorld()); // 鏡頭在 tick 上跟隨，避免與英雄相對抖動
+  const world = currentRenderWorld();
+  asLocal(world, () => renderer.tickCamera(world)); // 鏡頭在 tick 上跟隨，避免與英雄相對抖動
 }
 function tickOnce() {
   if (view === "game" && session.view === "room" && !paused) {
     const w = session.world;
-    const cmd = demo ? autopilot(w) : input.command();
+    const cmd = demo ? asLocal(w, () => autopilot(w)) : input.command();
     session.step(cmd);
-    const events = drainEvents(w);
-    if (w === renderedWorld) { renderer.handleEvents(events, w); audio.handleEvents(events, w); ui.hudEvents(events, w); }
+    const events = session.takeEvents ? session.takeEvents() : drainEvents(w); // 多人：事件由房主端／客端交出來（世界的事件已經被取走，或根本沒有模擬）
+    if (w === renderedWorld) asLocal(w, () => { renderer.handleEvents(events, w); audio.handleEvents(events, w); ui.hudEvents(events, w); });
   } else if (view === "preview" && preview) {
     stepPreview();
     input.command();
@@ -343,7 +350,8 @@ function tickOnce() {
 }
 
 const titleIdle = createTitleIdle(document.getElementById("ui")); // 標題閒置 10 秒：介面化灰、只看示範戰鬥（src/ui/title_idle.js）
-function syncUi() {
+function syncUi() { asLocal(session.world, syncUiNow); mpStatus?.update(); }
+function syncUiNow() {
   titleIdle.update(view === "title" && !paused && !devConsole.open);
   if (view === "game" && session.view === "title") view = "title"; // 教學結束：回標題
   input.enabled = view === "game" && session.view === "room" && !paused && !devConsole.open;
@@ -377,14 +385,16 @@ function currentRenderWorld() {
 }
 
 let last = performance.now(), acc = 0;
+let hostClock = null; // 多人房主的模擬時鐘（src/net/host_clock.js；載入完才啟動）
 let frozen = false; // 除錯：凍結即時迴圈，只用 __db.advance 推進（截圖用）
 function frame(now) {
   if (frozen) { last = now; requestAnimationFrame(frame); return; }
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   acc += dt;
+  mp?.session.update?.(now); // 多人客端：收房主的新狀態、更新觀看世界
   let steps = 0;
-  while (acc >= DT && steps < 8) {
+  while (!hostClock && acc >= DT && steps < 8) { // 多人房主：模擬由背景計時器推進（hostClock），不靠畫面更新
     acc -= DT;
     if (replay) { replayTick(); renderer.tickCamera(currentRenderWorld()); } else tick();
     steps++;
@@ -392,7 +402,7 @@ function frame(now) {
   if (acc > DT * 8) acc = 0;
   const world = currentRenderWorld();
   if (world !== renderedWorld) { renderer.setWorld(world); renderedWorld = world; }
-  renderer.render(world, dt, view);
+  asLocal(world, () => renderer.render(world, dt, view));
   if (view === "codex" && preview?.inline) previewRenderer.render(preview.world, dt, "preview");
   syncUi();
   requestAnimationFrame(frame);
@@ -502,5 +512,9 @@ runLoading([
   } },
 ]).then(() => {
   if (replayName) startReplay(replayName);
+  if (mp) { // 多人：直接進遊戲（房主先到地圖選路；客端等房主進房）
+    view = "game";
+    if (mp.startClock) hostClock = mp.startClock((n) => { if (!frozen) for (let i = 0; i < n; i++) tick(); });
+  }
   requestAnimationFrame(frame);
 });

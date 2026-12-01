@@ -41,6 +41,13 @@ export function createHost({ session, transport, refs }) {
     for (const s of remoteSeats()) transport.send(s.peer, roomMessage(s.index));
   }
 
+  /** 離開房間（回地圖、結算）：告訴大家現在沒有房間可看。 */
+  function leaveRoom() {
+    if (!world) return;
+    world = null; prev = null;
+    for (const s of remoteSeats()) transport.send(s.peer, { t: "idle", epoch, view: session.view });
+  }
+
   /** 這個 tick 第 i 個座位要用的命令：排隊中最舊的一筆；積太多就併起來；沒有新的就沿用上一筆（按鍵放開）。 */
   function commandFor(i) {
     const s = seats[i];
@@ -75,7 +82,7 @@ export function createHost({ session, transport, refs }) {
     get epoch() { return epoch; },
     /** 推進一個 tick。localCommand＝房主自己的命令。 */
     tick(localCommand) {
-      if (session.view !== "room" || !session.world) { world = null; lastEvents = []; return; }
+      if (session.view !== "room" || !session.world) { leaveRoom(); lastEvents = []; return; }
       if (session.world !== world) startRoom();
       const w = world;
       const commands = seats.map((s, i) => (s.peer === null ? localCommand : commandFor(i)));
@@ -83,7 +90,7 @@ export function createHost({ session, transport, refs }) {
       session.step(commands);
       lastEvents = drainEvents(w);
       for (const ev of lastEvents) pending.push(plainValue(ev, refs));
-      if (session.world !== w) return; // 這個 tick 離開房間了：下個 tick 再處理新房間
+      if (session.world !== w) { if (session.view !== "room") leaveRoom(); return; } // 這個 tick 離開房間了：新房間下個 tick 再處理
       if (w.tick % SNAP_EVERY) return;
       const state = captureState(w, refs);
       const msg = { t: "snap", epoch, n: ++n, tick: w.tick, ack: seats.map((s) => s.consumed ?? 0) };

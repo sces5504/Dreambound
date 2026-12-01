@@ -6,6 +6,7 @@
 // 房主 → 客端：
 //   { t: "room", epoch, seat, seats, roomId, roomSeed, nodeType, n, tick, state }   進房／重送：完整狀態（seat＝收的人坐第幾位）
 //   { t: "snap", epoch, n, tick, d, ev, ack }     每 SNAP_EVERY 個 tick：d＝跟上一份的差異（沒變就省略）、ev＝這段時間的事件、ack＝每個座位已經用掉的輸入序號
+//   { t: "idle", epoch, view }                    房主不在房間裡（選路、結算）：客端顯示等待
 // epoch＝房間世代（每次進新房間＋1，舊房間的訊息一律丟掉）；n＝這個房間裡的第幾份（客端檢查有沒有跳號）。
 // 呼叫者：src/net/host.js、src/net/client.js。
 

@@ -340,6 +340,8 @@ export const LOCALE = {
     // ---- 大廳（src/ui/screen_lobby.js）----
     "ui.lobby": "大廳", "ui.lobby.sub": "夢的前庭：選角色、配裝、難度與星座，準備好就出發。",
     "ui.lobby.party": "隊伍", "ui.lobby.you": "你", "ui.lobby.host": "房主", "ui.lobby.emptySeat": "空位",
+    "mp.status.host": "多人・房主　房間 {room}　玩家 {seats}/{max}　模擬 {rate}/秒", "mp.status.connecting": "多人・連線中… 房間 {room}", "mp.status.waiting": "多人・等待房主選路…",
+    "mp.status.client": "多人・第 {seat} 位玩家　房間 {room}",
     "ui.lobby.mpCreate": "建立房間", "ui.lobby.mpJoin": "加入房間", "ui.lobby.mpSoon": "多人遊戲尚未開放",
     "ui.lobby.tutorial": "教學", "ui.lobby.tutorialSoon": "教學關尚未開放",
     "ui.dejavu": "既視感", "ui.dejavu.hint": "開局帶著一件記憶或精華（免費）。記憶 1 級、精華品質 100；同一件再點一次取消。",

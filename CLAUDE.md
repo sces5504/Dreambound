@@ -40,7 +40,7 @@ tools/required_content_worklist.mjs  必做記憶／精粹對照工作表（規�
 tools/freeze_sp_baseline.mjs 凍結單人逐 tick 基準（tests/baseline/；已凍結的不覆蓋；多人工作期間不要 --force）
 tools/balance.mjs          平衡模擬：node tools/balance.mjs 6 easy,normal（不同技巧的機器人勝率）
 tools/import_spec_rooms.mjs 原版房間轉換器（規格包導航網格＋場景錨點 → src/content/room_layouts/；--extra 只產生首領前廳＋教學房 extra.js；docs/ROOM_LAYOUTS.md）
-src/main.js                瀏覽器入口：遊戲迴圈、控制器 actions、網址參數（?replay= ?assets= ?demo=1 ?mute=1）、除錯 window.__db
+src/main.js                瀏覽器入口：遊戲迴圈、控制器 actions、網址參數（?replay= ?assets= ?demo=1 ?mute=1；多人開發入口 ?mp=host｜join&room=代號，見 src/net/mp_boot.js）、除錯 window.__db
 src/content/               ── 遊戲資料（穩定 ID）──
   heroes.js                角色（基礎屬性、起始配裝候選 slots）
   skills.js                技能：青鋒專屬＋常見技能（任何槽可裝）
@@ -168,6 +168,10 @@ src/net/                   ── 多人連線（docs/MULTIPLAYER_HANDOFF.md、d
   client.js                客端：套差異、掉包重要完整狀態、別人位置平滑、自己的移動預測、事件照畫面時間播放
   client_view.js           客端的觀看世界（長得像 world，給畫面與介面讀）
   transport_memory.js      測試用假網路（延遲、抖動、掉包）
+  transport_local.js       同機兩分頁的傳輸（BroadcastChannel；開發用，可加延遲）
+  host_clock.js            房主的模擬時鐘（背景 Worker 計時器＋網頁鎖；分頁在背景也照跑）
+  mp_session.js            給主程式與介面的 session 替身（hostFacade、clientFacade）
+  mp_boot.js               多人的開發用入口（?mp=host｜join&room=代號）與狀態列
 src/bot/autopilot.js       確定性機器人（測試與示範）；route.js 機器人選路（自由地圖）
 src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；

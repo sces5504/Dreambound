@@ -1,3 +1,20 @@
+## 多人 M3-③：瀏覽器整合——同機兩分頁能一起打（2026-12-01，分支 mp/framework）
+**怎麼試**（`npm start` 之後，同一個瀏覽器開兩個分頁；正式的大廳在 M6，這是開發用入口）：
+- 房主：`http://localhost:5173/?mp=host&room=t1&heroes=hero.verdedge,hero.flinttrail`（可加 `&seed=21`；`&demo=1`＝機器人代打）
+- 客端：`http://localhost:5173/?mp=join&room=t1`（可加 `&lag=60&jitter=20`＝故意加延遲與抖動，看預測與平滑）
+- 畫面左下角有一行狀態：房主顯示「玩家 n/m、模擬 N/秒」（切到背景時看它有沒有掉下來）；客端顯示連線中／等待房主選路／第幾位玩家。
+- 新檔：`src/net/transport_local.js`（BroadcastChannel，同機兩分頁，可加延遲）、`src/net/host_clock.js`（背景 Worker 計時器每 1/60 秒推進模擬＋網頁鎖；只有多人房主用）、
+  `src/net/mp_session.js`（給主程式與介面的 session 替身：`hostFacade`＝以房主座位操作真的多人 session；`clientFacade`＝world 是觀看世界、step 是送輸入）、`src/net/mp_boot.js`（依網址參數啟動、狀態列）。
+  房主離開房間（選路、結算）會送 `idle`，客端顯示等待。
+- **main.js 的改動全部在 `mp` 分支後面**（沒帶 `?mp=` 完全照舊）：session 換成替身、事件改由 `session.takeEvents()` 取、畫面／介面／音效用 `asLocal`（以自己的英雄為焦點）包起來、房主的模擬改由 `hostClock` 推進、客端每幀 `session.update(now)`。
+- **實測**（Claude 的預覽面板，兩個分頁，房主機器人＋客端機器人，客端加 60±20ms 延遲）：連上、同一間房、兩位英雄與敵人都畫得出來、HUD 是自己角色的技能；30 秒後房主清房→選路→進第二間，客端跟著換房間（世代 2、1447 份狀態、0 次跳號、2 份完整狀態），客端 console 沒有錯誤；房主在背景分頁 57–60 tick/秒。
+- **單人確認（經過主程式自己的迴圈）**：從標題 → 大廳 → 踏入暮穗林，示範機器人連清 5 間房，沒有錯誤，只寫單人存檔（沒有多人存檔）。`npm test` 875 通過。
+- **發現的既有問題（不是多人造成的，沒有修）**：瀏覽器內建的畫面重播 `?replay=full_run_seed16` 會在第 26／60 步丟「現在不能選路（phase=room）」——切回開工前的 `main`（e4ec88e）跑同一個網址也一樣。Node 的 replay 測試是過的，
+  所以是「瀏覽器裡的結果跟 Node 不同」：要查是畫面／介面有沒有改到模擬狀態，或兩邊數學函式結果不同（多人是房主權威，不受影響；但值得另外開一項查）。
+- **目前客端還不能做的事**（M5／M6）：互動提示、編輯面板、選路、暫停選單裡的資料；客端看不到地圖與結算畫面（只顯示等待）；HUD 的詛咒／清醒夢徽章；另外三項規則簡化見 PLAN「M2 留下」。
+- 房主的世界 `unfocusedReads` 會慢慢累積 1 之類的小數字（某個畫面／介面路徑沒包到 `asLocal`）→ 待查。
+- **還沒做（要使用者同意）**：WebRTC 傳輸要下載 PeerJS 函式庫放進 `src/vendor/`；真實裝置測試 #1 需要把網站放上網（GitHub Pages）。兩件事都先問使用者。
+
 ## 多人 M3-②：房主端與客端的核心（無頭，2026-12-01，分支 mp/framework）
 - 新檔：`src/net/protocol.js`（訊息格式：hello／in／need → room／snap；常數 SNAP_EVERY=2（30Hz）、INTERP_TICKS=3；`releasePresses`、`mergeCommands`）、
   `src/net/host.js`（`createHost({ session, transport, refs })`：座位、每個座位的輸入佇列（照序號、一個 tick 用一筆並回報 ack；沒新輸入沿用上一筆但放開按鍵；積超過 4 筆就併起來）、進房送完整狀態（世代 epoch＋1）、每 2 tick 送差異＋事件、被要求時重送完整狀態）、

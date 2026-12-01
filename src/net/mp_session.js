@@ -1,0 +1,63 @@
+// 多人時給主程式與介面用的「session 替身」：主程式（src/main.js）與介面原本只認單人的 session，
+// 這裡包一層，讓它們用同樣的方式跟多人打交道。
+//   hostFacade   房主：背後是真的多人 session。介面看到的 run＝房主自己那一份；操作都以房主的座位執行；step＝推進全隊的模擬。
+//   clientFacade 客端：沒有 session。world＝觀看世界；step＝把輸入送給房主；配裝、金幣從房主送來的資料讀。
+// 兩者都有 takeEvents()（這段時間該播的事件）與 local(world, fn)（以自己的英雄為焦點執行 fn，畫面與介面讀 world.hero 用）。
+// 呼叫者：src/net/mp_boot.js。
+
+import { playerRun } from "../run/players.js";
+import { withHero } from "../sim/heroes.js";
+
+export function hostFacade(session, host, seat = 0) {
+  const asMe = (name) => (...args) => session.forPlayer(seat, () => session[name](...args));
+  return {
+    isMultiplayer: true, role: "host", seat, host,
+    get view() { return session.view; },
+    get world() { return session.world; },
+    get run() { return session.run ? playerRun(session.run, seat) : null; },
+    get log() { return session.log; },
+    get requestEdit() { return session.requestEdit; },
+    set requestEdit(v) { session.requestEdit = v; },
+    hasContinue: () => false, // 多人續玩在 M6
+    step(command) { host.tick(command); },
+    takeEvents: () => host.takeEvents(),
+    chooseNode: (index, opts) => session.chooseNode(index, opts),
+    edit: asMe("edit"), dev: asMe("dev"), nearby: asMe("nearby"), nearWell: asMe("nearWell"), editShrine: asMe("editShrine"),
+    exitConfirming: asMe("exitConfirming"), loopExit: asMe("loopExit"),
+    restartRoom: () => false, continueRun: () => ({ ok: false, error: "multiplayer" }),
+    local: (world, fn) => (world?.heroes?.length > 1 && world.heroes[seat] ? withHero(world, world.heroes[seat], fn) : fn()),
+  };
+}
+
+const NO_EQUIPMENT = { slots: {}, gems: { q: [null, null, null], w: [null, null, null], e: [null, null, null], r: [null, null, null] } };
+
+export function clientFacade(client) {
+  let frame = null, events = [];
+  return {
+    isMultiplayer: true, role: "client", client,
+    get seat() { return client.seat; },
+    get view() { return frame ? "room" : "waiting"; },
+    get world() { return frame?.world ?? null; },
+    /** 介面要的一局資料：只有自己這一份（房主每次送狀態時帶來的戰利品資料）。地圖、詛咒等共用資料之後再補（M6）。 */
+    get run() {
+      const loot = frame?.world.loot;
+      if (!loot) return null;
+      return { phase: "room", loopIndex: 0, equipment: loot.equipment ?? NO_EQUIPMENT, held: loot.held ?? null, gold: loot.gold ?? 0, dust: loot.dust ?? 0, platinum: loot.platinum ?? 0 };
+    },
+    log: [],
+    requestEdit: false,
+    hasContinue: () => false,
+    /** 每幀呼叫：收新狀態、更新觀看世界。 */
+    update(now) {
+      const f = client.frame(now);
+      if (f) { frame = f; events.push(...f.events); } else if (!client.ready) frame = null;
+    },
+    step(command) { client.sendInput(command); },
+    takeEvents() { const out = events; events = []; return out; },
+    // 還沒做的操作（M5 的命令入口）：互動提示、編輯面板、選路
+    nearby: () => null, nearWell: () => false, editShrine: () => null, exitConfirming: () => false, loopExit: () => false,
+    edit: () => ({ ok: false, reason: "client" }), dev: () => ({ ok: false, reason: "只有房主能用測試指令" }), chooseNode() {},
+    restartRoom: () => false, continueRun: () => ({ ok: false, error: "multiplayer" }),
+    local: (world, fn) => fn(), // 觀看世界的 world.hero 本來就是自己的英雄
+  };
+}

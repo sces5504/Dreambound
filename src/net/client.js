@@ -24,7 +24,7 @@ export function createClient({ transport, hostId, content, refs, name = "", play
   let history = []; // [{ tick, at（收到的時間）, pos: { id: [x, y, dir] } }]
   let eventQueue = []; // 還沒播的事件
   let ack = 0, seq = 0, unacked = []; // 自己的輸入：[{ seq, cmd }]
-  let lastNeed = -Infinity, now = 0, shown = null;
+  let lastNeed = -Infinity, now = 0, shown = null, idle = null; // idle：房主不在房間裡時的畫面（"map"｜"results"）
   const stats = { snaps: 0, gaps: 0, keyframes: 0, stale: 0, bytesIn: 0 };
 
   const posOf = (state) => { const pos = {}; for (const id of state.order) { const e = state.entities[id]; if (e) pos[id] = [e.x, e.y, e.dir ?? 0]; } return pos; };
@@ -47,9 +47,13 @@ export function createClient({ transport, hostId, content, refs, name = "", play
       epoch = msg.epoch; n = msg.n; seat = msg.seat;
       mirror = msg.state;
       stats.keyframes++;
+      idle = null;
       if (fresh) { view = createRoomView(content, msg); history = []; eventQueue = []; shown = null; }
       updateRoomView(view, mirror, refs, seat);
       remember(msg.tick);
+    } else if (msg.t === "idle") {
+      if (msg.epoch < epoch) return;
+      view = null; mirror = null; history = []; eventQueue = []; idle = msg.view ?? "map"; // 房主在選路／結算：沒有房間可看
     } else if (msg.t === "snap") {
       if (msg.epoch !== epoch || !mirror) { if (msg.epoch > epoch || !mirror) needKeyframe(); else stats.stale++; return; }
       if (msg.n <= n) { stats.stale++; return; }
@@ -110,6 +114,8 @@ export function createClient({ transport, hostId, content, refs, name = "", play
     get seat() { return seat; },
     get epoch() { return epoch; },
     get ready() { return !!view; },
+    /** "connecting"（還沒收到任何東西）｜"waiting"（房主在選路／結算）｜"room" */
+    get status() { return view ? "room" : idle ? "waiting" : "connecting"; },
     get pending() { return unacked.length; },
     get mirror() { return mirror; }, // 測試用：目前鏡像的房主狀態（純資料）
     /** 向房主報到（要座位）。 */
@@ -123,7 +129,10 @@ export function createClient({ transport, hostId, content, refs, name = "", play
     /** 每幀：更新觀看世界的時間、位置（別人平滑、自己預測），回傳這一幀該播的事件。 */
     frame(nowMs) {
       now = nowMs;
-      if (!view || !history.length) { if (now - lastNeed > 1000) transport.send(hostId, { t: "need", epoch }), (lastNeed = now); return null; }
+      if (!view || !history.length) {
+        if (!idle && now - lastNeed > 1000) { lastNeed = now; transport.send(hostId, { t: "hello", v: PROTOCOL_VERSION, name, playerId }); } // 還沒連上：每秒再報到一次（房主可能還沒開）
+        return null;
+      }
       const latest = history[history.length - 1];
       // 房主現在大概在第幾個 tick（最新一份之後又過了多久；最多往前猜一份的間隔），畫面再晚 INTERP_TICKS
       const renderTick = latest.tick + Math.min(SNAP_EVERY, (now - latest.at) / TICK_MS) - INTERP_TICKS;
