@@ -6,10 +6,9 @@
 // 呼叫者：src/main.js（多人客端）、tests/net_core.test.mjs。
 
 import { encodeCommand } from "../run/commands.js";
-import { moveEntity } from "../sim/world.js";
-import { angleTo } from "../sim/geometry.js";
 import { applyDiff, reviveState } from "./snapshot.js";
 import { createRoomView, updateRoomView } from "./client_view.js";
+import { createPredictor } from "./client_predict.js";
 import { INPUT_KEEP, INTERP_TICKS, SNAP_EVERY, PROTOCOL_VERSION, CHAT_MAX } from "./protocol.js";
 
 const TICK_MS = 1000 / 60;
@@ -26,7 +25,8 @@ export function createClient({ transport, hostId, content, refs, name = "", play
   let ack = 0, seq = 0, unacked = []; // 自己的輸入：[{ seq, cmd }]
   let run = null; // 房主送來的一局資料（自己這一份：地圖、結算、配裝…；進房與回地圖時更新）
   let lastHeard = 0, denied = false; // 上次收到房主訊息的時間；被拒絕加入
-  let lastNeed = -Infinity, now = 0, shown = null, idle = null; // idle：房主不在房間裡時的畫面（"map"｜"results"）
+  const predictor = createPredictor();
+  let lastNeed = -Infinity, now = 0, idle = null; // idle：房主不在房間裡時的畫面（"map"｜"results"）
   let chatInbox = []; // 還沒被畫面取走的聊天訊息
   const acts = new Map(); // 還沒收到回覆的一次性操作：id → { msg, sentAt }
   let actSeq = 0, lastResult = null;
@@ -56,7 +56,7 @@ export function createClient({ transport, hostId, content, refs, name = "", play
       if (msg.run) run = reviveState(msg.run, refs);
       stats.keyframes++;
       idle = null;
-      if (fresh) { view = createRoomView(content, msg); history = []; eventQueue = []; shown = null; }
+      if (fresh) { view = createRoomView(content, msg); history = []; eventQueue = []; predictor.reset(); }
       updateRoomView(view, mirror, refs, seat);
       remember(msg.tick);
     } else if (msg.t === "chat") {
@@ -76,7 +76,7 @@ export function createClient({ transport, hostId, content, refs, name = "", play
       n = msg.n;
       stats.snaps++;
       if (msg.d !== undefined) applyDiff(mirror, msg.d);
-      if (msg.ev) eventQueue.push(...reviveState(msg.ev, refs)); // 事件也要還原（內容參照、Infinity 記號）
+      if (msg.ev) eventQueue.push(...predictor.filterAuthoritative(reviveState(msg.ev, refs), mirror.heroes[seat], now)); // 事件也要還原（內容參照、Infinity 記號）；自己已經先播過的不重播
       ack = msg.ack?.[seat] ?? ack;
       unacked = unacked.filter((u) => u.seq > ack);
       updateRoomView(view, mirror, refs, seat);
@@ -99,29 +99,10 @@ export function createClient({ transport, hostId, content, refs, name = "", play
     }
   }
 
-  /** 自己的英雄：從房主最新回報的位置出發，把還沒被確認的輸入在本機重走一遍。 */
+  /** 自己的英雄：位置、面向、動作姿勢的預測（src/net/client_predict.js）。 */
   function predictSelf() {
     const hero = view.heroes[seat], auth = mirror.entities[mirror.heroes[seat]];
-    if (!hero || !auth) return;
-    const ghost = { x: auth.x, y: auth.y, r: auth.r ?? 0.4 };
-    const free = !!auth.net?.free;
-    if (free) {
-      const step = (auth.net.speed ?? 0) / 60;
-      for (const u of unacked) {
-        let mx = u.cmd.mx, my = u.cmd.my;
-        const len = Math.hypot(mx, my);
-        if (len <= 0.01) continue;
-        if (len > 1) { mx /= len; my /= len; }
-        moveEntity(view, ghost, mx * step, my * step);
-      }
-    }
-    // 跟目前畫面上的位置差很小就滑過去（避免抖動）；差很多（擊退、傳送、暈眩後）直接對齊
-    if (!shown || Math.hypot(ghost.x - shown.x, ghost.y - shown.y) > SNAP_BIG) shown = { x: ghost.x, y: ghost.y };
-    else { shown.x += (ghost.x - shown.x) * 0.5; shown.y += (ghost.y - shown.y) * 0.5; }
-    hero.x = shown.x; hero.y = shown.y;
-    const lastCmd = unacked.length ? unacked[unacked.length - 1].cmd : null;
-    if (free && !auth.action && lastCmd) hero.dir = angleTo(hero.x, hero.y, lastCmd.ax, lastCmd.ay); // 面向跟著自己的滑鼠，不等房主
-    else hero.dir = auth.dir ?? hero.dir;
+    if (hero && auth) predictor.apply({ view, auth, hero, unacked, ack, now });
   }
 
   return {
@@ -146,6 +127,10 @@ export function createClient({ transport, hostId, content, refs, name = "", play
     sendInput(cmd) {
       unacked.push({ seq: ++seq, cmd });
       if (unacked.length > INPUT_KEEP) unacked.shift();
+      if (view && mirror) { // 按下就先在本機開始（閃避、攻擊起手）
+        const hero = view.heroes[seat], auth = mirror.entities[mirror.heroes[seat]];
+        if (hero && auth) predictor.onInput({ view, auth, hero, cmd, seq, ack, unacked, now, tick: mirror.tick });
+      }
       transport.send(hostId, { t: "in", list: unacked.map((u) => [u.seq, encodeCommand(u.cmd)]) });
     },
     /** 說話（送給房主，房主再發給大家，包含自己）。 */
@@ -178,7 +163,7 @@ export function createClient({ transport, hostId, content, refs, name = "", play
       predictSelf();
       let k = 0;
       while (k < eventQueue.length && eventQueue[k].tick <= view.tick) k++;
-      return { world: view, events: eventQueue.splice(0, k) };
+      return { world: view, events: [...predictor.takeLocalEvents(), ...eventQueue.splice(0, k)] };
     },
   };
 }

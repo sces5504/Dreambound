@@ -170,4 +170,33 @@ export default {
     for (let i = 0; i < 20; i++) { m.host.tick(idle); m.hub.advance(TICK); again.frame(m.hub.now); }
     t.ok(again.denied, "保留期過了就不能再回來");
   },
+
+  "預測閃避：按下閃避的那一刻本機就開始衝刺（不等房主），也先播閃避事件；房主的閃避事件到了不重播；最後位置對得上"(t) {
+    const m = match({ net: { latency: 100 } }).run(120, { hostCmd: idle, clientCmd: idle });
+    const view = m.frame.world, real = () => m.session.world.heroes[1];
+    const aim = { ...idle, ax: real().x + 5, ay: real().y };
+    let localDodge = 0;
+    const watch = (x) => { for (const ev of x.frame.events) if (ev.kind === "dodge" && ev.heroId === view.hero.id) localDodge++; };
+    const x0 = view.hero.x;
+    m.run(1, { hostCmd: idle, clientCmd: { ...aim, dodge: true }, until: watch });
+    t.eq(localDodge, 1, "按下的那一幀就有閃避事件（本機先播）");
+    m.run(5, { hostCmd: idle, clientCmd: aim, until: (x) => { watch(x); } });
+    t.ok(view.hero.x > x0 + 0.8, `本機已經往前衝了（${(view.hero.x - x0).toFixed(2)} 格），這時房主還沒收到`);
+    t.ok(Math.abs(real().x - x0) < 0.05, "房主那邊還沒動（延遲 100ms）");
+    t.eq(view.hero.action?.kind, "dash", "姿勢是衝刺");
+    m.run(90, { hostCmd: idle, clientCmd: aim, until: (x) => { watch(x); } });
+    t.eq(localDodge, 1, "房主的閃避事件到了：沒有播第二次");
+    t.ok(Math.abs(view.hero.x - real().x) < 0.2 && real().x > x0 + 3, `最後位置跟房主對得上（房主衝了 ${(real().x - x0).toFixed(2)} 格）`);
+  },
+
+  "預測攻擊起手：按下攻擊本機就先擺出攻擊姿勢；房主確認後換成房主的動作"(t) {
+    const m = match({ net: { latency: 100 } }).run(120, { hostCmd: idle, clientCmd: idle });
+    const view = m.frame.world;
+    const aim = { ...idle, ax: view.hero.x + 4, ay: view.hero.y, attack: true };
+    m.run(2, { hostCmd: idle, clientCmd: aim });
+    t.ok(["swing", "shoot"].includes(view.hero.action?.kind) && view.hero.action.predicted, "本機先擺出攻擊姿勢");
+    t.ok(!m.session.world.heroes[1].action, "房主還沒收到");
+    m.run(60, { hostCmd: idle, clientCmd: { ...aim, attack: false } });
+    t.ok(!view.hero.action?.predicted, "之後以房主的動作為準");
+  },
 };
