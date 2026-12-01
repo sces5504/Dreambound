@@ -126,6 +126,8 @@ export function emit(world, kind, data = {}) {
   // 事件名稱永遠是 kind；資料裡若也有 kind（例：精華觸發的種類、掉落物是技能或精華），改放在 subKind（不覆蓋事件名稱）
   const event = { ...data, seq: ++world.seq, tick: world.tick, kind };
   if (data.kind !== undefined) event.subKind = data.kind;
+  // 多人：事件記下「這件事是哪位英雄的」（當下的焦點英雄），畫面才知道特效要跟著誰。單人不加這個欄位（事件內容不變）。
+  if (world.heroes.length > 1 && world.focus && event.heroId === undefined) event.heroId = world.focus.id;
   world.events.push(event);
   // 沒有人取走事件時（無頭模擬、測試、之後的伺服器）不要無限長大：超過 4000 筆只留最近 2000 筆。
   // 模擬裡唯一讀 world.events 的是星座的擊殺金幣（只看同一個 tick 的最後 12 筆），所以截掉舊的不影響玩法；瀏覽器每幀都會取走，碰不到上限。

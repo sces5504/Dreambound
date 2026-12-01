@@ -165,7 +165,9 @@ export function createFxPlayer(rc) {
     if (it.follow === "event") return ev.follow ?? null; // 事件自己給位置（像素座標 { x, y, angle }），例：刻輪光掃
     if (it.follow === true || it.follow === "hero") { // ahead：跟著英雄面向往前（槍口、手上的蓄力）
       const k = it.ahead ?? 0;
-      return () => { const h = world.hero; return h ? { x: (h.x + Math.cos(h.dir) * k) * PX, y: (h.y + Math.sin(h.dir) * k) * PX + 2 + dy } : null; };
+      const heroId = world.hero?.id; // 建立特效當下的英雄（多人：施放的那位）。記 id 不記物件：換配裝會重建英雄物件，id 不變
+      const who = () => world.entities.find((e) => e.id === heroId && e.type === "hero" && e.alive !== false) ?? world.hero;
+      return () => { const h = who(); return h ? { x: (h.x + Math.cos(h.dir) * k) * PX, y: (h.y + Math.sin(h.dir) * k) * PX + 2 + dy } : null; };
     }
     const e = entity(world, it.follow === "target" ? ev.targetId : ev.entityId ?? ev.targetId);
     if (!e) return null;

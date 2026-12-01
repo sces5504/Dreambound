@@ -88,4 +88,19 @@ export default {
     t.eq(view.loot.equipment.slots.q.id, before.r, "客端看到的配裝也更新了");
     t.ok("ui" in view.loot && "near" in view.loot.ui, "房主把互動提示放進這位玩家的資料");
   },
+
+  "觀看世界裡的實體：同一個 id 一直是同一個物件（特效抓著它跟隨），內容會更新；消失的實體不留在清單裡"(t) {
+    const m = match({ net: { latency: 30 } }).run(200);
+    const view = m.frame.world;
+    const hero = view.hero, other = view.heroes[0];
+    const foe = view.entities.find((e) => e.type === "enemy");
+    const pos = [other.x, other.y];
+    m.run(240);
+    t.ok(view.hero === hero && view.heroes[0] === other, "英雄物件沒換");
+    t.ok(view.entities.includes(hero) && view.entities.includes(other), "還在 world.entities 裡（投射物本體的檢查方式）");
+    t.ok(other.x !== pos[0] || other.y !== pos[1], "內容有更新（房主的英雄移動了）");
+    if (foe && view.entities.some((e) => e.id === foe.id)) t.ok(view.entities.find((e) => e.id === foe.id) === foe, "敵人物件也沒換");
+    const ids = new Set(m.session.world.entities.map((e) => e.id));
+    t.ok(view.entities.every((e) => ids.has(e.id) || !e.alive), "沒有殘留房主已經清掉的實體");
+  },
 };

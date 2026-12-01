@@ -6,7 +6,7 @@ import { buildRoomLayout } from "../sim/room_build.js";
 import { createRng } from "../sim/rng.js";
 import { reviveState } from "./snapshot.js";
 
-const OWN_KEYS = new Set(["content", "room", "entities", "heroes", "hero", "loot", "lootByPlayer", "seat", "isView", "events", "tick", "enemyClock", "roomId", "roomSeed", "nodeType"]);
+const OWN_KEYS = new Set(["content", "room", "entities", "heroes", "hero", "loot", "lootByPlayer", "seat", "isView", "events", "tick", "enemyClock", "roomId", "roomSeed", "nodeType", "byId", "focusHero"]);
 
 /** 進房：建房間幾何與空的觀看世界。msg＝房主的 "room" 訊息。 */
 export function createRoomView(content, msg) {
@@ -18,7 +18,8 @@ export function createRoomView(content, msg) {
   };
   // 房間幾何：跟房主一樣的建法（原版房間不抽亂數；舊的矩形房會抽，用同一個種子）
   view.room = buildRoomLayout({ rng: createRng(msg.roomSeed), content, flags: view.flags, entities: [] }, content.get(msg.roomId));
-  Object.defineProperty(view, "hero", { get: () => view.heroes[view.seat] ?? view.heroes[0] ?? null, enumerable: false }); // world.hero＝自己的英雄
+  // world.hero＝自己的英雄；處理隊友的事件時暫時指到那位隊友（view.focusHero，mp_session.js withEventHero）
+  Object.defineProperty(view, "hero", { get: () => view.focusHero ?? view.heroes[view.seat] ?? view.heroes[0] ?? null, enumerable: false });
   return view;
 }
 
@@ -28,8 +29,22 @@ export function updateRoomView(view, state, refs, seat) {
   const live = reviveState(state, refs);
   for (const key of Object.keys(view)) if (!OWN_KEYS.has(key) && !(key in live)) delete view[key];
   for (const key of Object.keys(live)) if (!OWN_KEYS.has(key) && key !== "order") view[key] = live[key];
-  view.entities = live.order.map((id) => live.entities[id]).filter(Boolean);
-  view.heroes = live.heroes.map((id) => live.entities[id]).filter(Boolean);
+  // 實體：同一個 id 一直是同一個物件，只更新內容。畫面的特效是抓著實體物件跟隨的（投射物本體還會檢查它還在不在 world.entities 裡），
+  // 每次都換新物件的話特效會馬上斷掉或停在原地。
+  const byId = (view.byId ??= new Map());
+  const objectFor = (id) => {
+    const fresh = live.entities[id];
+    if (!fresh) return null;
+    const key = String(id);
+    let obj = byId.get(key);
+    if (!obj) { byId.set(key, fresh); return fresh; }
+    for (const k of Object.keys(obj)) if (!(k in fresh)) delete obj[k];
+    Object.assign(obj, fresh);
+    return obj;
+  };
+  for (const key of [...byId.keys()]) if (!(key in live.entities)) byId.delete(key);
+  view.entities = live.order.map(objectFor).filter(Boolean);
+  view.heroes = live.heroes.map(objectFor).filter(Boolean);
   view.lootByPlayer = live.loot ?? [];
   view.loot = view.lootByPlayer[seat] ?? view.lootByPlayer[0] ?? view.loot;
   // 房間會變的部分：區段狀態、進行中的區段、關著的房門格

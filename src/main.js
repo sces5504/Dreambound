@@ -317,7 +317,10 @@ function tickOnce() {
     const cmd = demo ? asLocal(w, () => autopilot(w)) : input.command();
     session.step(cmd);
     const events = session.takeEvents ? session.takeEvents() : drainEvents(w); // 多人：事件由房主端／客端交出來（世界的事件已經被取走，或根本沒有模擬）
-    if (w === renderedWorld) asLocal(w, () => { renderer.handleEvents(events, w); audio.handleEvents(events, w); ui.hudEvents(events, w); });
+    if (w === renderedWorld && mp) { // 多人：隊友的事件以隊友為焦點畫（特效跟著施放的人）；音效全部都播；HUD 只看自己的
+      mp.session.drawEvents(w, events, (list) => renderer.handleEvents(list, w));
+      asLocal(w, () => { audio.handleEvents(events, w); ui.hudEvents(mp.session.ownEvents(w, events), w); });
+    } else if (w === renderedWorld) { renderer.handleEvents(events, w); audio.handleEvents(events, w); ui.hudEvents(events, w); }
   } else if (view === "preview" && preview) {
     stepPreview();
     input.command();

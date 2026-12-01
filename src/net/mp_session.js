@@ -6,7 +6,18 @@
 // 呼叫者：src/net/mp_boot.js。
 
 import { playerRun } from "../run/players.js";
-import { withHero } from "../sim/heroes.js";
+import { withHero, heroById } from "../sim/heroes.js";
+
+/** 把事件依「是哪位英雄的」切成連續的幾段（沒標的算自己的）：畫面處理每一段時把 world.hero 對準那位英雄。 */
+function eventRuns(events, localId) {
+  const runs = [];
+  for (const ev of events) {
+    const id = ev.heroId ?? localId;
+    if (runs.length && runs[runs.length - 1].heroId === id) runs[runs.length - 1].events.push(ev);
+    else runs.push({ heroId: id, events: [ev] });
+  }
+  return runs;
+}
 
 export function hostFacade(session, host, seat = 0) {
   const asMe = (name) => (...args) => session.forPlayer(seat, () => session[name](...args));
@@ -26,6 +37,13 @@ export function hostFacade(session, host, seat = 0) {
     exitConfirming: asMe("exitConfirming"), loopExit: asMe("loopExit"),
     restartRoom: () => false, continueRun: () => ({ ok: false, error: "multiplayer" }),
     local: (world, fn) => (world?.heroes?.length > 1 && world.heroes[seat] ? withHero(world, world.heroes[seat], fn) : fn()),
+    /** 畫面處理事件：每一段以「那位英雄」為焦點（隊友的招式特效才會跟著隊友）。draw(events) 由主程式給。 */
+    drawEvents(world, events, draw) {
+      const localId = world?.heroes?.[seat]?.id;
+      for (const run of eventRuns(events, localId)) withHero(world, heroById(world, run.heroId) ?? world.heroes[seat], () => draw(run.events));
+    },
+    /** 只跟自己有關的事件（HUD 的技能閃光等不要被隊友的事件觸發）。 */
+    ownEvents: (world, events) => { const id = world?.heroes?.[seat]?.id; return events.filter((ev) => ev.heroId === undefined || ev.heroId === id); },
   };
 }
 
@@ -62,5 +80,13 @@ export function clientFacade(client) {
     dev: () => ({ ok: false, reason: "只有房主能用測試指令" }), chooseNode() {}, // 選路：等過房提案做好（M5）
     restartRoom: () => false, continueRun: () => ({ ok: false, error: "multiplayer" }),
     local: (world, fn) => fn(), // 觀看世界的 world.hero 本來就是自己的英雄
+    drawEvents(world, events, draw) {
+      const localId = world.heroes[client.seat]?.id;
+      for (const run of eventRuns(events, localId)) {
+        world.focusHero = run.heroId === localId ? null : world.heroes.find((h) => h.id === run.heroId) ?? null;
+        try { draw(run.events); } finally { world.focusHero = null; }
+      }
+    },
+    ownEvents: (world, events) => { const id = world.heroes[client.seat]?.id; return events.filter((ev) => ev.heroId === undefined || ev.heroId === id); },
   };
 }

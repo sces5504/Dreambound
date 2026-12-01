@@ -8,7 +8,7 @@
 import { encodeCommand } from "../run/commands.js";
 import { moveEntity } from "../sim/world.js";
 import { angleTo } from "../sim/geometry.js";
-import { applyDiff } from "./snapshot.js";
+import { applyDiff, reviveState } from "./snapshot.js";
 import { createRoomView, updateRoomView } from "./client_view.js";
 import { INPUT_KEEP, INTERP_TICKS, SNAP_EVERY, PROTOCOL_VERSION } from "./protocol.js";
 
@@ -66,7 +66,7 @@ export function createClient({ transport, hostId, content, refs, name = "", play
       n = msg.n;
       stats.snaps++;
       if (msg.d !== undefined) applyDiff(mirror, msg.d);
-      if (msg.ev) eventQueue.push(...msg.ev);
+      if (msg.ev) eventQueue.push(...reviveState(msg.ev, refs)); // 事件也要還原（內容參照、Infinity 記號）
       ack = msg.ack?.[seat] ?? ack;
       unacked = unacked.filter((u) => u.seq > ack);
       updateRoomView(view, mirror, refs, seat);
