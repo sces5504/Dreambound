@@ -94,7 +94,9 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
     return { t: "room", v: PROTOCOL_VERSION, epoch, seat, seats: seats.length, roomId: world.roomId, roomSeed: world.roomSeed, nodeType: world.nodeType, n, tick: world.tick, state: prev, run: runFor(seat) };
   }
   /** 房主不在房間裡（選路、結算）：客端照這份資料顯示地圖或結算畫面。 */
-  const idleMessage = (seat) => ({ t: "idle", epoch, seat, view: session.view, run: runFor(seat) });
+  // view：房主那邊的畫面（map／results）。房主已經在房間裡、只是還沒跑第一個 tick（開局直接進起點房、續玩讀進房間）＝"waiting"：
+  //   下一個 tick 就會送房間的完整狀態。（不能照實回 "room"：客端會以為有房間可看卻沒有資料 → 當掉。）
+  const idleMessage = (seat) => ({ t: "idle", epoch, seat, view: session.view === "room" ? "waiting" : session.view, run: runFor(seat) });
 
   /** 進了新房間（或第一次）：世代＋1，送完整狀態給每一位。 */
   function startRoom() {

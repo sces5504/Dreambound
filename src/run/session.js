@@ -14,7 +14,7 @@ import { rebuildHero } from "../sim/hero.js";
 import { dist } from "../sim/geometry.js";
 import {
   newRun, enterNode, roomSetup, onRoomCleared, onHeroDied, summarizeWorld, heroSetupOf, leaveRoom,
-  advanceZone, concludeEnding, enterDreamZone, leaveFinalZone, useShrine, bossSoulUse, bossSoulBurst, stockShopFor, buyItem, sellHeld, useGuidance, prayAnitya, absorbSmallSoul, petCat, upgradeItem, dismantleEquipped, sellEquipped, pickUp, placeHeld, dropHeld, dismantle, swapSkills, swapGems, unequip, dropMiniBossReward, refreshShop, ACTIVE_SLOTS,
+  advanceZone, concludeEnding, enterDreamZone, leaveFinalZone, hasStartRoom, enterStartRoom, useShrine, bossSoulUse, bossSoulBurst, stockShopFor, buyItem, sellHeld, useGuidance, prayAnitya, absorbSmallSoul, petCat, upgradeItem, dismantleEquipped, sellEquipped, pickUp, placeHeld, dropHeld, dismantle, swapSkills, swapGems, unequip, dropMiniBossReward, refreshShop, ACTIVE_SLOTS,
 } from "./run.js";
 import { createSaveStore } from "./save.js";
 import { applyWorldFlags } from "./run_events.js";
@@ -52,7 +52,8 @@ const equipKeyOf = (run) => JSON.stringify([run.equipment, run.smallSoul ?? 0, r
  * coop：多人的 session（房主端）。存檔用多人自己的 key；s.run 在「處理某位玩家」時是那位玩家的視角（src/run/players.js），
  * 其他時候是共用的 run。單人（coop＝false）跟以前完全一樣。
  */
-export function createSession({ content, storage, onWorldCreated = null, chooseBossUpgrade = false, coop = false }) {
+/** startRoom（多人）：開局與換區後先進那一區的「起點房」，在出口選下一個房間（規格；使用者 2026-12-01）。沒開＝直接到地圖畫面由第一位選（測試預設）。 */
+export function createSession({ content, storage, onWorldCreated = null, chooseBossUpgrade = false, coop = false, startRoom = false }) {
   const store = createSaveStore(storage, coop ? { save: COOP_SAVE_KEY, result: COOP_RESULT_KEY } : undefined);
   const saveRun = store.save;
   store.save = (run) => (run?.tutorial ? undefined : saveRun(baseRun(run))); // 教學（run.tutorial）永遠不寫續玩存檔（src/run/tutorial.js）；多人：存共用的那份
@@ -91,7 +92,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       s.world = null;
       s.log.push({ type: "continue", phase: s.run.phase, node: s.run.currentNode });
       if (s.run.phase === "room") buildWorld();
-      else s.view = "map";
+      else { s.view = "map"; enterStartIfAny(); } // 多人：存在地圖上的檔（剛開局、剛換區）接著進起點房
       return { ok: true };
     },
 
@@ -263,7 +264,22 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     s.view = "map";
     s.log.push({ type: "newCoopRun", seed: opts.seed, heroes: opts.players.map((p) => p.heroId) });
     store.save(s.run);
+    enterStartIfAny();
   };
+  /**
+   * 多人（startRoom 開著）：現在在地圖上、這一區有起點房 → 全隊進起點房（已清、出口開著；有人在出口按 F 選下一個房間＝提案）。
+   * 這樣開局與換區後就不用「房主在地圖畫面替大家選」。回傳有沒有進。
+   */
+  s.enterStartRoom = () => enterStartIfAny(); // 測試控制台換區之後、測試用
+  function enterStartIfAny() {
+    if (!coop || !startRoom || !coopRun() || !hasStartRoom(content, runRef)) return false;
+    forPlayer(0, () => enterStartRoom(content, s.run));
+    spreadRoomEntry(s.run);
+    s.log.push({ type: "enterStart", node: runRef.currentNode, roomId: runRef.map.nodes[runRef.currentNode].roomId });
+    store.save(s.run);
+    buildWorld();
+    return true;
+  }
 
   /** 把 run 裡這個房間的祭壇／地上物品同步給 world（顯示與機器人讀）。多人：每位玩家一份（world.lootByPlayer），world.loot＝正在處理的那位的（沒有在處理誰＝第一位的）。 */
   function syncLoot() {
@@ -855,6 +871,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
           s.log.push({ type: "zone", zoneId: run.zoneId, zoneIndex: run.zoneIndex }); // 首領之後進下一區（裂隙：樞光庭）
           coopZoneReset(); // 多人：換區＝倒地的人解除並回滿
           if (dream) { s.chooseNode(0, { direct: true }); return; } // 規格 TravelToZone：直接進樞光庭的起點房
+          if (enterStartIfAny()) return; // 多人：進新一區的起點房
         } else if (leaveFinalZone(content, run)) { store.save(run); finish(); return; } // 最後一區的首領房走一般出口＝通關
         else if (next !== null) { s.chooseNode(next, { direct: true }); return; } // 樞光庭：起點出口 → 門廊、敲門 → 首領房（不經地圖）
         const picked = s.travelDest; // 多人：提案的人已經選好目的地 → 全隊直接前往，不經地圖畫面

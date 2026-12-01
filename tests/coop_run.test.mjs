@@ -411,6 +411,46 @@ export default {
     t.ok(playerRuns(run)[1].knockedOut && session.world.heroes[1].knockedOut, "倒地的隊友帶到下一間，還是倒地");
   },
 
+  "起點房（多人，startRoom）：開局全隊先進這一區的起點房（已清、出口開著、不算一次旅行）；在出口選下一個房間 → 提案 → 進戰鬥房；每一區的起點房都進得去"(t) {
+    const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+    const F = { ...idle, interact: true };
+    const storage = createMemoryStorage();
+    const session = createSession({ content, storage, coop: true, startRoom: true, onWorldCreated: (w) => { w.strictHero = true; } });
+    session.newCoopRun({ seed: 21, players: TWO });
+    const run = baseRun(session.run), w = session.world;
+    t.eq([session.view, run.phase, run.currentNode, w?.nodeType], ["room", "room", 0, "start"], "開局就在起點房裡（不是地圖畫面）");
+    t.ok(w.heroes.length === 2 && w.flags.cleared && w.flags.exitOpen && !!w.room.exitAt, "兩位英雄都在；房間已清、出口開著");
+    t.ok(!w.entities.some((e) => e.type === "enemy" && e.alive), "起點房沒有敵人");
+    t.eq([run.visited, run.cleared, run.map.hunter?.turn ?? 0], [[0], [0], 0], "不算一次旅行（獵人沒有推進）");
+    t.ok(playerRuns(run).every((p) => p.roomEntry?.nodeIndex === 0 && Number.isFinite(p.roomEntry.roomSeed)), "每位玩家都有進房快照（存檔讀得回來）");
+    // 重新整理（房主讀檔）：還是在起點房
+    const again = createSession({ content, storage, coop: true, startRoom: true });
+    t.ok(again.continueRun().ok && again.view === "room" && again.world.nodeType === "start", "續玩：回到起點房");
+    // 在出口選下一個房間
+    for (const h of w.heroes) { h.x = w.room.exitAt.x; h.y = w.room.exitAt.y + 0.5; }
+    session.step([idle, idle]);
+    session.step([idle, F]);
+    t.ok(session.forPlayer(1, () => session.requestMap), "第二位在出口按 F：請他選下一個房間（不是只有房主能選）");
+    const dest = run.map.nodes[0].edges[0];
+    t.ok(session.forPlayer(1, () => { session.requestMap = false; return session.proposeNode(dest); }).ok, "提案成立");
+    session.step([F, idle]);
+    t.ok(session.world !== w && run.currentNode === dest && session.view === "room", "全員準備 → 進了選的房間");
+    t.eq(run.visited, [0, dest], "這才算第一次旅行");
+    // 每一區的起點房都建得起來、有出口
+    const zones = content.all("zone").filter((z) => z.params.roomPools?.start?.length && !z.params.world?.useSpecialGeneration);
+    t.ok(zones.length >= 6, `有起點房的區域 ${zones.length} 個`);
+    for (const z of zones) {
+      const s2 = createSession({ content, storage: createMemoryStorage(), coop: true, startRoom: true });
+      s2.newCoopRun({ seed: 5, players: TWO });
+      const r = s2.forPlayer(0, () => s2.dev({ type: "zone", id: z.id }));
+      if (r && r.ok === false) continue; // 這一區不能用測試指令直接去（例：特殊區域）
+      if (s2.view !== "room") s2.enterStartRoom();
+      const w2 = s2.world;
+      t.ok(s2.view === "room" && w2?.nodeType === "start" && !!w2.room.exitAt && w2.flags.exitOpen, `${z.id} 的起點房進得去、出口開著`);
+      for (let i = 0; i < 30; i++) s2.step([idle, idle]);
+    }
+  },
+
   "多人續玩：存檔讀得回來（每位玩家的配裝、金幣都在）；可以排除沒到場的人；單人存檔照樣讀得了"(t) {
     const storage = createMemoryStorage();
     const first = playCoop({ storage, rooms: 2, seed: 21 });

@@ -326,7 +326,7 @@ function tick() {
   asLocal(world, () => renderer.tickCamera(world)); // 鏡頭在 tick 上跟隨，避免與英雄相對抖動
 }
 function tickOnce() {
-  if (view === "game" && session.view === "room" && (!paused || mp)) { // 多人：開選單不暫停（規格 COOP_RULES 第 8 節）；輸入在選單開著時本來就停用
+  if (view === "game" && session.view === "room" && session.world && (!paused || mp)) { // 多人：開選單不暫停（規格 COOP_RULES 第 8 節）；輸入在選單開著時本來就停用
     const w = session.world;
     const cmd = demo ? asLocal(w, () => autopilot(w)) : input.command();
     session.step(cmd);
@@ -428,7 +428,12 @@ let last = performance.now(), acc = 0;
 let hostClock = null; // 多人房主的模擬時鐘（src/net/host_clock.js；載入完才啟動）
 let frozen = false; // 除錯：凍結即時迴圈，只用 __db.advance 推進（截圖用）
 function frame(now) {
-  if (frozen) { last = now; requestAnimationFrame(frame); return; }
+  // 這一幀不管出什麼錯都要排下一幀：不然一個例外就讓整個遊戲永遠停住（多人時看起來像黑畫面／卡死）
+  try { frameBody(now); } catch (err) { console.error(err); }
+  requestAnimationFrame(frame);
+}
+function frameBody(now) {
+  if (frozen) { last = now; return; }
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   acc += dt;
@@ -445,7 +450,6 @@ function frame(now) {
   asLocal(world, () => renderer.render(world, dt, view));
   if (view === "codex" && preview?.inline) previewRenderer.render(preview.world, dt, "preview");
   syncUi();
-  requestAnimationFrame(frame);
 }
 
 // ---------- 畫面重播（驗收 4、5）----------

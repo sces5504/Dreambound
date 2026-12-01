@@ -164,6 +164,26 @@ export function enterNode(content, run, nodeIndex, { direct = false } = {}) {
   return roomSetup(content, run);
 }
 
+/**
+ * 這一區的起點房能不能進（節點是起點、有房間）。多人開局與換區後用（session.js）；單人不進起點房（從地圖節點 0 直接選路，單人基準不變）。
+ */
+export function hasStartRoom(content, run) {
+  const node = run.map?.nodes?.[run.currentNode];
+  return run.phase === "map" && node?.type === "start" && !!node.roomId && content.has(node.roomId) && !content.get(run.zoneId).params.world?.useSpecialGeneration;
+}
+/**
+ * 多人：進這一區的起點房（規格：每一區從起點房開始，在出口選下一個房間）。不算一次旅行——獵人不推進、詛咒的步數不算、不抽房間修飾器；
+ * 起點節點本來就算清過（run.cleared 有它），所以進去就是已清、出口開著。回傳房間設定（同 enterNode）。
+ */
+export function enterStartRoom(content, run) {
+  if (!hasStartRoom(content, run)) throw new Error("這裡沒有起點房可以進");
+  const nodeIndex = run.currentNode;
+  run.phase = "room";
+  run.items[nodeIndex] = run.items[nodeIndex] ?? [];
+  run.roomEntry = { nodeIndex, roomSeed: hashSeed(`${run.seed}:room:${nodeIndex}:start:${run.loopIndex ?? 0}:${run.zoneIndex ?? 0}`), hp: run.hp, level: run.level, exp: run.exp, clearedCount: 0, hunted: false, huntLevel: run.map.hunter?.huntLevel ?? 0 };
+  return roomSetup(content, run);
+}
+
 /** 由目前的 roomEntry 建出房間設定。已清的房間（重新整理後）不再刷怪。 */
 export function roomSetup(content, run) {
   const entry = run.roomEntry;

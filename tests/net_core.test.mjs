@@ -13,6 +13,14 @@ import { isActiveHero } from "../src/sim/heroes.js";
 import { knockOut } from "../src/sim/knockout.js";
 import { coopFactor } from "../src/sim/coop_scaling.js";
 
+import { createHub } from "../src/net/transport_memory.js";
+
+import { createSession } from "../src/run/session.js";
+
+import { createMemoryStorage } from "../src/run/save.js";
+
+import { createHost } from "../src/net/host.js";
+
 export default {
   "沒有延遲：客端入座、拿到完整狀態、之後每份差異都接得上；鏡像＝房主的狀態"(t) {
     const m = match().run(600);
@@ -270,6 +278,20 @@ export default {
     const p1 = { x: real().x, y: real().y };
     m.run(60, { hostCmd: idle, clientCmd: idle });
     t.ok(Math.hypot(real().x - p1.x, real().y - p1.y) < 0.6, "交還之後：玩家不動，英雄就停下來");
+  },
+
+  "客端在房主跑第一個 tick 之前就報到（開局直接進起點房）：房主回「等一下」而不是「在房間裡」；之後照常收到房間"(t) {
+    const hub = createHub({ latency: 10 });
+    const session = createSession({ content, storage: createMemoryStorage(), coop: true, startRoom: true });
+    session.newCoopRun({ seed: 21, players: [{ id: "host", heroId: "hero.verdedge" }, { id: "guest", heroId: "hero.flinttrail" }] });
+    t.eq(session.view, "room", "房主的 session 一開局就在起點房");
+    const host = createHost({ session, transport: hub.endpoint("host"), refs, maxSeats: 2, names: ["房主", "朋友"], now: () => hub.now });
+    const client = createClient({ transport: hub.endpoint("guest"), hostId: "host", content, refs, name: "朋友", playerId: "guest" });
+    client.hello();
+    for (let i = 0; i < 5; i++) hub.advance(10); // 房主還沒跑任何 tick
+    t.eq([client.status, client.idleView], ["waiting", "waiting"], "客端：等房主（沒有被告知「在房間裡」卻沒有資料）");
+    for (let i = 0; i < 10; i++) { host.tick(idle); hub.advance(1000 / 60); client.frame(hub.now); }
+    t.eq([client.status, client.frame(hub.now)?.world.nodeType], ["room", "start"], "房主開始跑之後：客端進了起點房");
   },
 
   "同樣的網路設定與種子 → 兩場結果一樣（可重現）"(t) {

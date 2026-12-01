@@ -49,7 +49,7 @@ export function startMultiplayer({ params, content, storage }) {
   const transportFor = (role, id) => withNetControls(rtc ? createWebRtcTransport({ room, role }) : createLocalTransport({ room, id, lag, jitter }));
   if (mode === "host") {
     const heroes = (params.get("heroes") ?? "hero.verdedge,hero.flinttrail").split(",").slice(0, MAX_SEATS);
-    const session = createSession({ content, storage, coop: true, chooseBossUpgrade: true });
+    const session = createSession({ content, storage, coop: true, chooseBossUpgrade: true, startRoom: true });
     const transport = transportFor("host", "host");
     const host = createHost({ session, transport, refs, maxSeats: heroes.length, names: heroes.map((_, i) => `P${i + 1}`) });
     session.newCoopRun({ seed: Number(params.get("seed") ?? Date.now() % 1000000), players: heroes.map((heroId, i) => ({ id: `p${i + 1}`, name: `P${i + 1}`, heroId })) });
@@ -190,7 +190,7 @@ export function createLobbyController({ content, storage, params }) {
       if (room?.role !== "host" || !room.lobby.canStart() || game) return false;
       if (room.resume) return this.resumeStart();
       const players = startPlayers(room.lobby.start(), opts);
-      const session = createSession({ content, storage, coop: true, chooseBossUpgrade: true });
+      const session = createSession({ content, storage, coop: true, chooseBossUpgrade: true, startRoom: true });
       const host = createHost({ session, transport: room.transport, refs, maxSeats: players.length, names: players.map((p) => p.name) });
       players.forEach((p) => { if (p.peer !== null) host.assign(p.peer, p.id); }); // 記下每個座位的玩家 id（掉線重連認人用）
       session.newCoopRun({ seed: opts.seed, difficulty: opts.difficulty, lucidDreams: opts.lucidDreams ?? [], limbo: opts.limbo ?? 0, mirageSkin: opts.mirageSkin, players });
@@ -203,7 +203,7 @@ export function createLobbyController({ content, storage, params }) {
       const env = JSON.parse(read(COOP_SAVE_KEY));
       keepPlayers(env.run, players.map((p) => p.id));
       write(COOP_SAVE_KEY, JSON.stringify(env));
-      const session = createSession({ content, storage, coop: true, chooseBossUpgrade: true });
+      const session = createSession({ content, storage, coop: true, chooseBossUpgrade: true, startRoom: true });
       const host = createHost({ session, transport: room.transport, refs, maxSeats: players.length, names: players.map((p) => p.name) });
       players.forEach((p) => { if (p.peer !== null) host.assign(p.peer, p.id); });
       const r = session.continueRun();

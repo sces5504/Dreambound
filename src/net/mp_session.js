@@ -77,7 +77,7 @@ export function clientFacade(client, meta = {}) {
     isMultiplayer: true, role: "client", client,
     get seat() { return client.seat; },
     /** "room"；房主不在房間裡時跟著房主的畫面（"map"｜"results"）；還沒連上＝"waiting"。 */
-    get view() { return frame ? "room" : client.idleView ?? "waiting"; },
+    get view() { const v = frame ? "room" : client.idleView ?? "waiting"; return v === "room" && !frame ? "waiting" : v; }, // 沒有房間資料就不算在房間裡
     get world() { return frame?.world ?? null; },
     /** 介面要的一局資料（自己這一份）：房主進房／回地圖時送來的，加上房間裡即時的配裝、手上物品、金幣夢塵。 */
     get run() {
@@ -124,6 +124,7 @@ export function clientFacade(client, meta = {}) {
     },
     local: (world, fn) => fn(), // 觀看世界的 world.hero 本來就是自己的英雄
     drawEvents(world, events, draw) {
+      if (!world) return;
       const localId = world.heroes[client.seat]?.id;
       for (const run of eventRuns(events, localId)) {
         world.focusHero = run.heroId === localId ? null : world.heroes.find((h) => h.id === run.heroId) ?? null;
