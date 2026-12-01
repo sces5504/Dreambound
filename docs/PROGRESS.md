@@ -3,7 +3,7 @@
 完整對照與清單在 **docs/ENEMY_MOVES_AUDIT.md**（第 1–2 節小頭目＝做完；第 3 節小怪＝只有檢查結果，還沒修）。
 - **五種隨機特技**（規格 MiniBossEffect，之前完全沒有）：血棘、冰環、法球、旋箭、不穩爆裂。資料 `src/content/miniboss_effects.js`、模擬 `src/sim/miniboss_effects.js`、畫面 `src/render/miniboss_fx.js`。
   每隻小頭目生成時抽一個（自己的亂數，房間種子衍生）；多人照每位英雄處理；狀態是純資料（會同步到客端）。
-- **通用強化補齊**：技能急速 +50（只縮短普攻以外的招式；`createEnemy` 的 `abilityHaste`／`basicMove`、`setCooldown`）、決策每 0.25 秒（`thinkSeconds`）、小頭目取代整個區段的波次（`encounters.js`）。
+- **通用強化補齊**：技能急速 +50（只縮短普攻以外的招式；`createEnemy` 的 `abilityHaste`／`basicMove`、`setCooldown`；區域包自己管充能的招式用 `moveCdTicks`）、決策每 0.25 秒（`thinkSeconds`）、小頭目取代整個區段的波次（`encounters.js`）。
 - **個別強化照規格**：棘足與裂隙穿行獸的 3 格充能（冷卻完一次補滿）、燼角伏獸（撲咬冷卻 0、急速 +100）、囊砲重獸（急速 +80 只算近戰）、幽晶碎核三連彈 8°、熔脊候選加回燎痕追跡者（規格的小頭目狼會自爆）。
 - **對規格的判讀（查過原始碼）**：命中半徑在 `DewCollider.json`（主刺 2、小刺 0.85、法球 1、爆炸 6）；蓄力時牠不能出招但照樣走（`e.noCastUntil`）、放完血棘／冰區才呆住（`e.holdUntil`）；
   小頭目永久不可阻擋，所以規格資料裡「自己緩速」「爆炸後自暈 1.5 秒」不會生效 → 沒做；牠的模型關掉時（閃步、瞬移、鑽地）特技計時重來。

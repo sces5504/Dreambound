@@ -10,8 +10,9 @@ export const MINIBOSS_EFFECTS = {
   blood_thorn: {
     spec: "Se_MiniBoss_BloodThorn", maxHpBonus: -0.15, interval: 8, randomMag: 2, startDelay: 1.75,
     spawner: { delay: 1.5, postDelay: 1.5, minCount: 3, randomRange: [4.5, 15], pointDistance: 0.5 },
-    // 主刺：預警 3 秒，期間以 3.5 格／秒追目標；命中 1.8 AP＋擊飛 1.5＋流血；之後向四周彈出小刺（3＋難度的特殊招式倍率，本作取 1 → 4 根）
-    main: { delay: 3, speed: 3.5, coef: 1.8, knockup: 1.5, radius: 2, subMin: 3, subExtra: 1, subRange: 6.5 },
+    // 主刺：預警 3 秒，期間以 3.5 格／秒追目標；命中 1.8 AP＋擊飛 1.5＋流血；之後向四周彈出小刺：3＋四捨六入（難度的特殊招式倍率）根
+    //   （規格 RoundToInt：簡單 0.1／普通 0.25／困難 0.5 → 3 根；夢魘與靈薄獄 1 → 4 根）
+    main: { delay: 3, speed: 3.5, coef: 1.8, knockup: 1.5, radius: 2, subMin: 3, subRange: 6.5 },
     // 小刺：飛 0.3 秒到主刺周圍（主刺半徑＋1.5）～6.5 格的隨機點，預警 2.25 秒後命中 0.5 AP＋擊飛 0.8＋流血
     sub: { flight: 0.3, delay: 2.25, coef: 0.5, knockup: 0.8, radius: 0.85 },
     // 流血：最大生命 30% 分 4 次（每秒一次）的純傷害；再被刺到＝重新計時

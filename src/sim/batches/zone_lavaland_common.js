@@ -4,7 +4,7 @@
 // 注意：這個檔案被 world.js → enemies/index.js → batches 的循環 import 載入，模組頂層不要呼叫任何 import 進來的函式。
 
 import { emit, ticks, schedule, moveEntity } from "../world.js";
-import { cdTicks } from "../enemies/common.js"; // 難度的敵人技能急速
+import { moveCdTicks } from "../enemies/common.js"; // 難度的敵人技能急速＋小頭目的技能急速（普攻除外）
 import { circleHitsCircle, clamp } from "../geometry.js";
 import { spawnArea } from "../areas.js";
 import { dealDamage } from "../combat.js";
@@ -38,12 +38,12 @@ function slot(world, e, key, cfg) {
   if (!s) {
     const max = cfg.charges ?? 1;
     const start = cfg.startCharges === undefined || cfg.startCharges < 0 ? max : clamp(cfg.startCharges, 0, max);
-    s = e.ai.slots[key] = { n: start, next: start < max ? world.enemyClock + cdTicks(e, cfg.cooldown) : Infinity, minUntil: 0, locked: false };
+    s = e.ai.slots[key] = { n: start, next: start < max ? world.enemyClock + moveCdTicks(e, key, cfg.cooldown) : Infinity, minUntil: 0, locked: false };
   }
   const max = cfg.charges ?? 1;
   while (!s.locked && s.n < max && world.enemyClock >= s.next) {
     s.n++;
-    s.next = s.n < max ? s.next + cdTicks(e, cfg.cooldown) : Infinity;
+    s.next = s.n < max ? s.next + moveCdTicks(e, key, cfg.cooldown) : Infinity;
   }
   return s;
 }
@@ -57,7 +57,7 @@ export const charges = {
   use(world, e, key, cfg) {
     const s = slot(world, e, key, cfg);
     const max = cfg.charges ?? 1;
-    if (s.n >= max && Number.isFinite(cfg.cooldown)) s.next = world.enemyClock + cdTicks(e, cfg.cooldown);
+    if (s.n >= max && Number.isFinite(cfg.cooldown)) s.next = world.enemyClock + moveCdTicks(e, key, cfg.cooldown);
     s.n = Math.max(0, s.n - 1);
     s.used = true;
     s.minUntil = world.enemyClock + (cfg.minDelay ? ticks(cfg.minDelay) : 0);
@@ -68,7 +68,7 @@ export const charges = {
     const s = slot(world, e, key, cfg);
     if (!s.locked) return;
     s.locked = false;
-    s.next = world.enemyClock + cdTicks(e, cfg.cooldown);
+    s.next = world.enemyClock + moveCdTicks(e, key, cfg.cooldown);
   },
 };
 

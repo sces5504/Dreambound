@@ -13,7 +13,7 @@ import { nextFloat, range as randRange, int } from "../rng.js";
 import { spawnArea } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { applyStatus } from "../statuses.js";
-import { startAction, ready, setCooldown, cdTicks, angleToHero, walkToward, inRange, enemySpeed, channelOf, postOf, createEnemy, interruptEnemy, enemyDamage, thinkSeconds } from "../enemies/common.js";
+import { startAction, ready, setCooldown, moveCdTicks, angleToHero, walkToward, inRange, enemySpeed, channelOf, postOf, createEnemy, interruptEnemy, enemyDamage, thinkSeconds } from "../enemies/common.js";
 import { predictHero, predictionStrength } from "../enemies/ink_enemies.js";
 import {
   DEG, easeOutQuad, linear, dmgOf, inRoom, detachedArea, warnShape, frontRect, frontCircle, clearMoveFlags, dashStrikePhase, jumpPhase,
@@ -32,7 +32,7 @@ function chargeReady(world, e, move, cooldown, max) {
 function spendCharge(world, e, move, cooldown, max) {
   if (!(max > 1)) { setCooldown(world, e, move, cooldown); return; }
   const c = e.charges[move];
-  if (!c.at) c.at = world.enemyClock + cdTicks(e, cooldown / (1 + (e.abilityHaste ?? 0) / 100)); // 用掉第一格就開始冷卻（小頭目的技能急速照算）
+  if (!c.at) c.at = world.enemyClock + moveCdTicks(e, move, cooldown); // 用掉第一格就開始冷卻（小頭目的技能急速照算）
   c.n--;
   setCooldown(world, e, move, 0.5); // 假設：連續充能之間至少 0.5 秒
 }

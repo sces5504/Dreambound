@@ -112,7 +112,9 @@ export const ready = (world, e, move) => world.enemyClock >= (e.cooldowns[move] 
 // cdFloor：清醒夢「慎水母」的急速下限（規格 Lerp(floor, 1, 1/(1+急速/100))；cooldownMult 就是 1/(1+急速/100)）
 export const cdTicks = (e, seconds) => ticks(seconds * (e.cdFloor ? e.cdFloor + (1 - e.cdFloor) * Math.min(1, e.cooldownMult ?? 1) : e.cooldownMult ?? 1));
 /** 設定招式冷卻。小頭目的技能急速（e.abilityHaste，規格通用 +50）只縮短普攻以外的招式（規格 AbilityTrigger：冷卻 ÷(1＋急速/100)；普攻是 AttackTrigger，不吃急速）；哪一招是普攻＝e.basicMove。 */
-export const setCooldown = (world, e, move, seconds) => { e.cooldowns[move] = world.enemyClock + cdTicks(e, e.abilityHaste && move !== e.basicMove ? seconds / (1 + e.abilityHaste / 100) : seconds); };
+export const setCooldown = (world, e, move, seconds) => { e.cooldowns[move] = world.enemyClock + moveCdTicks(e, move, seconds); };
+/** 某一招的冷卻秒數 → tick，含小頭目的技能急速（普攻除外）。自己管充能的系統（熔脊、風桅、寂鐘原的充能）也要用這個，不然急速算不到。 */
+export const moveCdTicks = (e, move, seconds) => cdTicks(e, e.abilityHaste && move !== e.basicMove ? seconds / (1 + e.abilityHaste / 100) : seconds);
 
 export function distToHero(world, e) {
   const h = targetHero(world, e);

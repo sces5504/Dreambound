@@ -3,7 +3,7 @@
 
 import { createContent } from "../src/content/index.js";
 import { createWorld, stepWorld, ticks } from "../src/sim/world.js";
-import { createEnemy, setCooldown, thinkSeconds } from "../src/sim/enemies/common.js";
+import { createEnemy, setCooldown, thinkSeconds, moveCdTicks } from "../src/sim/enemies/common.js";
 import { ENEMY_AI } from "../src/sim/enemies/index.js";
 import { newRun, heroSetupOf } from "../src/run/run.js";
 import { killEntity } from "../src/sim/combat.js";
@@ -32,7 +32,7 @@ function arena(effect, { heroes = 1, at = [6, 0] } = {}) {
 /** 跑 seconds 秒，收集事件。 */
 function run(world, seconds, onTick = null) {
   const events = [];
-  for (let i = 0; i < ticks(seconds); i++) { stepWorld(world, world.heroes.map(() => idle)); events.push(...world.events.splice(0)); onTick?.(world); }
+  for (let i = 0; i < ticks(seconds); i++) { stepWorld(world, world.heroes.map(() => idle)); const now = world.events.splice(0); events.push(...now); onTick?.(world, now); }
   return events;
 }
 const areasOf = (world, boss) => world.entities.filter((e) => e.alive && e.type === "area" && e.sourceId === boss.id);
@@ -77,6 +77,13 @@ const tests = {
     const beast = mk("enemy.emberhorn"), gun = mk("enemy.despair_artillery");
     t.eq([beast.abilityHaste, beast.basicMove, cd(beast, "swipe"), cd(beast, "fireRain")], [150, "swipe", ticks(6), ticks(2.4)], "燼角伏獸：急速 150，普攻（揮擊）不吃");
     t.eq([gun.abilityHaste, gun.basicMove, cd(gun, "melee")], [130, "barrage", ticks(6 / 2.3)], "囊砲重獸：急速 130 只縮短近戰");
+    // 自己管充能的招式（不經過 setCooldown）也吃急速：折光奔影的瞬移、裂焰行者的後撤
+    const runner = mk("enemy.prismrunner"), walker = mk("enemy.cinderwalker");
+    t.eq([moveCdTicks(runner, "teleport", 18), moveCdTicks(runner, runner.basicMove, 18), moveCdTicks(walker, "cinderBackstep", 12)], [ticks(12), ticks(18), ticks(8)], "瞬移 18 → 12 秒、後撤 12 → 8 秒；普攻不變");
+    const tp = fight("enemy.prismrunner", "orb_spitter", 1);
+    run(tp, 12);
+    const tpBoss = tp.entities.find((e) => e.miniBoss), ch = tpBoss.ai.ch.teleport;
+    t.ok(ch.readyAt === null || ch.readyAt - tp.enemyClock <= ticks(12), "折光奔影小頭目：瞬移的充能用 12 秒的冷卻在補");
     for (const id of CANDIDATES) { const e = mk(id); t.ok(e.moves[e.basicMove], `${id} 的普攻 ${e.basicMove} 是牠真的有的招式`); }
     // 棘足的衝鋒：3 格
     const f = fight("enemy.bristlefoot", "orb_spitter", 1);
@@ -93,7 +100,7 @@ const tests = {
     t.ok(arena("blood_thorn").boss.hp === arena("blood_thorn").boss.maxHp, "生命跟著改");
   },
 
-  "血棘：1.75 秒後蓄力 1.5 秒（不能出招）→ 放完呆 1.5 秒； 長出至少 3 根主刺，其中一根追英雄；3 秒後命中 1.8 AP 並流血（4 秒共最大生命 30%）；爆開後彈出 4 根小刺"(t) {
+  "血棘：1.75 秒後蓄力 1.5 秒（不能出招）→ 放完呆 1.5 秒； 長出至少 3 根主刺，其中一根追英雄；3 秒後命中 1.8 AP 並流血（4 秒共最大生命 30%）；爆開後彈出 3 根小刺（夢魘 4 根）"(t) {
     const { world, boss, hero } = arena("blood_thorn");
     const def = MINIBOSS_EFFECTS.blood_thorn;
     run(world, 1.6);
@@ -113,7 +120,11 @@ const tests = {
     const hitEvents = run(world, 2.3);
     const direct = Math.round(def.main.coef * boss.ap);
     t.ok(hp0 - hero.hp >= direct * 0.5 && of(hitEvents, "miniboss.bleed", (e) => e.targetId === hero.id).length === 1, `主刺命中（約 ${direct}）並開始流血`);
-    t.eq(areasOf(world, boss).length, 3 * (def.main.subMin + def.main.subExtra), "三根主刺爆開後各彈出 4 根小刺");
+    t.eq(areasOf(world, boss).length, 3 * def.main.subMin, "三根主刺爆開後各彈出 3 根小刺（簡單／普通／困難；夢魘 4 根）");
+    const night = arena("blood_thorn");
+    night.world.encounter.scale.specialSkill = 1; // 夢魘的特殊招式倍率
+    run(night.world, 6.6);
+    t.eq(areasOf(night.world, night.boss).length, 3 * (def.main.subMin + 1), "夢魘：各 4 根");
     const hp1 = hero.hp, far = { x: hero.x, y: hero.y };
     hero.x -= 8; // 走開，不要再被小刺打到：只看流血
     run(world, 4.2);
@@ -243,8 +254,13 @@ for (const enemyId of CANDIDATES) {
         const boss = world.entities.find((e) => e.miniBoss);
         t.ok(boss?.mbEffect?.id === effect, `${heroes} 人：小頭目帶著指定的特技`);
         // 牠的模型關掉時（閃步、瞬移、鑽地）特技的計時重來（規格）：愛閃的怪放得少，這種只檢查不丟錯
-        let hid = false;
-        ev.push(...run(world, 23.5, () => { if (boss.hidden && !boss.params.miniBoss?.effectsWhileHidden) hid = true; }));
+        let hid = false, blocked = false, broke = 0;
+        ev.push(...run(world, 23.5, (w, now) => {
+          if (boss.hidden && !boss.params.miniBoss?.effectsWhileHidden) hid = true;
+          if (blocked) broke += now.filter((e) => e.kind === "enemy.action" && e.entityId === boss.id).length; // 蓄力中（不能出招）卻開始了新的招式
+          blocked = boss.noCastUntil > w.enemyClock + 1;
+        }));
+        t.eq(broke, 0, `${heroes} 人：特技蓄力中牠沒有開始新的招式`);
         if (!boss.alive || hid) continue; // 牠死了（熔脊的灼蹤小頭目會自爆、不穩爆裂可能炸死自己）也只檢查不丟錯
         const fired = { blood_thorn: of(ev, "miniboss.cast", (e) => e.phase === "release").length, ice_aura: of(ev, "miniboss.zone").length, orb_spitter: of(ev, "miniboss.orb").length, spinning_arrow: of(ev, "projectile.spawn", (e) => e.style === "mbArrow").length, unstable_explosive: of(ev, "miniboss.cast", (e) => e.phase === "release").length }[effect];
         const least = { blood_thorn: 2, ice_aura: 4, orb_spitter: 40, spinning_arrow: 60, unstable_explosive: 2 }[effect];

@@ -82,6 +82,8 @@ export function tickMiniBossEffect(world, e) {
 
 /** 牠的模型關掉了嗎（規格 Visual.isRendererOff：閃步、瞬移、鑽地）。折光奔影的瞬移在規格沒有關模型 → 資料標 effectsWhileHidden。 */
 const unseen = (e) => !!e.hidden && !e.params?.miniBoss?.effectsWhileHidden;
+/** 規格 Mathf.RoundToInt：剛好 .5 時取偶數（0.5 → 0、1.5 → 2）。 */
+const roundHalfEven = (x) => { const r = Math.round(x); return Math.abs(x % 1) === 0.5 && r % 2 !== 0 ? r - 1 : r; };
 /** 完全不動（呆滯）。 */
 const hold = (e, t, seconds) => { e.holdUntil = Math.max(e.holdUntil ?? 0, t + ticks(seconds)); e.moving = false; };
 /** 不能開始新的招式，照樣走路。 */
@@ -107,7 +109,7 @@ function thornArea(world, e, def, at, mode) {
     source: e, shape: { kind: "circle", x: at.x, y: at.y, r: m.radius }, delay: m.delay, damage: m.coef * e.ap, type: "magic", tags: tagOf("blood_thorn"), knockup: m.knockup, style: "heavy",
     onHit: (w, target) => { if (target.type === "hero") applyBleed(w, e, target, def.bleed); },
     onResolve: (w) => { // 主刺爆開後向四周彈出小刺
-      const rng = rngOf(w), s = def.sub, n = m.subMin + m.subExtra;
+      const rng = rngOf(w), s = def.sub, n = m.subMin + roundHalfEven(w.encounter?.scale?.specialSkill ?? 0.25);
       for (let i = 0; i < n && e.alive; i++) {
         const p = settle(w, discPoint(rng, area.shape.x, area.shape.y, range(rng, m.radius + 1.5, m.subRange)));
         emit(w, "miniboss.thornFly", { x: area.shape.x, y: area.shape.y, tx: p.x, ty: p.y, seconds: s.flight });
