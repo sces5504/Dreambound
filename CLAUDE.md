@@ -161,11 +161,13 @@ src/ui/                    ── DOM 介面 ──
   run_badges.js            清醒夢與詛咒的徽章＋說明（HUD 左上、地圖上方、暫停選單）；lucid_window.js 大廳的清醒夢小卡與勾選視窗
   room_minimap.js          圖鑑「地圖」分頁的原版房間俯視小地圖
   style.css                全部樣式
+src/net/                   ── 多人連線（docs/MULTIPLAYER_HANDOFF.md、docs/spec/COOP.md）──
+  snapshot.js              房間狀態 → 純資料、差異、套用、還原（只處理資料，不碰網路）
 src/bot/autopilot.js       確定性機器人（測試與示範）；route.js 機器人選路（自由地圖）
 src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
                            單人逐 tick 基準（多人改造的安全網）：sp_scenarios.mjs（29 個情境）、sp_trace.mjs（錄製＋逐 tick 雜湊）、sp_baseline.test.mjs、baseline/（凍結的腳本與摘要）；
-                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；多人的一局：coop_run.test.mjs
+                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；多人的一局：coop_run.test.mjs；同步：net_snapshot.test.mjs
 docs/                      PROGRESS、PLAN（含「多人合作」階段 M0–M7 與延後清單）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、GAME_AUDIT（全遊戲稽核）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
                            ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要、LOOPS.md 週目與難度成長、LIMBO.md 靈薄獄、COOP.md 合作模式規格摘要）、AUDIO_REQUESTS（需要音效工作配合的事項）
 assets/audio/              自訂音檔：sounds.json（音效）、music.json＋music/（背景音樂）；README 有全部槽位

@@ -164,6 +164,13 @@ export function recordScenario(spec, content = createContent()) {
   return JSON.parse(JSON.stringify(script));
 }
 
+/** 照腳本重播，每個 tick 呼叫 onTick(session, world)（其他測試借用凍結的腳本當素材，例：tests/net_snapshot.test.mjs）。回傳 session。 */
+export function replayScript(script, onTick, content = createContent()) {
+  const ctx = startSession(script, content, { onWorldCreated() {} });
+  for (const step of script.steps) applyStep(ctx, step, onTick);
+  return ctx.session;
+}
+
 /** 照腳本重播並產出逐 tick 摘要。 */
 export function traceScript(script, content = createContent()) {
   const tracer = makeTracer();

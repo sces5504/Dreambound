@@ -1,3 +1,13 @@
+## 多人 M3-①：狀態快照與差量（2026-12-01，分支 mp/framework）
+照顧問建議，M3 的順序是「無頭先、瀏覽器最後」：①快照編碼 → ②房主／客端核心＋記憶體傳輸（可設延遲、抖動、掉包）→ ③瀏覽器。這一步是①。
+- 新檔 `src/net/snapshot.js`：`captureState`（世界 → 純資料：丟掉函式／亂數／TypedArray；內容定義、它的 params、moves 換成 `{$c|$p|$m: id}` 參照；Infinity 換記號；實體用 id 當 key＋`order` 記繪製順序；
+  房間只送會變的：區段狀態、進行中的區段、關著的房門格）、`diffState`（巢狀差異；陣列有變整個換；沒變＝undefined）、`applyDiff`、`reviveState`（客端把參照與記號換回真的物件）。
+  用通用做法而不是逐欄位挑：上百種敵人／區域包的自訂欄位不會漏，新增內容不用改這裡。
+- 測試 `tests/net_snapshot.test.mjs`（11 項）：8 份凍結腳本（含換配裝、重新整理、首領、特殊首領）＋雙英雄房間，每 2 tick 一份，一路套差異的結果每一份都等於房主的狀態；參照還原成同一個物件；純資料裡沒有函式。
+  `tests/sp_trace.mjs` 多匯出 `replayScript(script, onTick)` 給這類測試借用凍結的腳本。
+- **量到的數字**（單人腳本、30Hz）：平均 10–30 KB/s、單一差異最大約 5 KB、進房完整一份 5–37 KB、每份編碼 0.05–0.13 毫秒。流量最大的欄位是敵人的 `ai`（內部狀態）與 `action`、座標。夠用，先不做二進位或量化（延後清單）。
+- 已知要在客端處理的事（顧問提醒，寫在這裡免得忘）：畫面比較 `until／hitTick` 與 `world.tick／enemyClock` → 客端要帶房主的時鐘；屍體要留到房主清掉為止；繪製順序跟 `world.entities` 的順序（重建英雄會把英雄移到最後）→ 已用 `order` 帶過去。
+
 ## 多人 M2：玩家狀態拆分（2026-12-01，分支 mp/framework）— 完成（規則簡化的部分列在 PLAN）
 - **做法**：跟 M1 的焦點英雄同一個想法。新檔 `src/run/players.js`：`PLAYER_FIELDS`（每人一份的欄位）、`playerRun(run, i)`（玩家視角：讀寫每人欄位＝那位玩家的、其他＝共用的；單人＝run 自己）、
   `newCoopRun`（每位玩家各用 newRun 算起始狀態，物品 uid 錯開）、`spreadRoomEntry`（每人自己的進房快照）。**單人的 run 與存檔格式完全沒動。**
