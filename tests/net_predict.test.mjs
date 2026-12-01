@@ -12,7 +12,7 @@ import { chooseNextNode } from "../src/bot/route.js";
 import { captureState } from "../src/net/snapshot.js";
 import { predictCast } from "../src/net/predict_sandbox.js";
 import { SKILL_HANDLERS } from "../src/sim/skills/index.js";
-import { content, refs, idle, match, wire } from "./net_harness.mjs";
+import { content, refs, idle, match, wire, TICK } from "./net_harness.mjs";
 
 const COSMETIC = ["skill.fx", "cast", "swing", "dodge"];
 const label = (ev) => `${ev.kind}:${ev.phase ?? ""}`;
@@ -190,6 +190,32 @@ export default {
       t.eq(fx, 1, `${heroId}：起手特效只播一次`);
       t.ok(Math.hypot(view.hero.x - real().x, view.hero.y - real().y) < 0.25, `${heroId}：最後位置跟房主對得上`);
       t.ok(peak < 7, `${heroId}：過程中預測位置與房主「當下」位置的最大差 ${peak.toFixed(2)} 格（位移 5.5 格的技能先走了一趟網路來回的份）`);
+    }
+  },
+
+  "位移進行中剛好網路卡住（客端的輸入晚 8 個 tick 才到）：後躍與閃避的畫面都不會往回彈，最後位置跟房主一致"(t) {
+    for (const key of ["q", "dodge"]) for (const stallAt of [0, 2, 5, 9]) {
+      const m = match({ net: { latency: 60 } }).run(60, { hostCmd: idle, clientCmd: idle });
+      giveGuestQ(m, "skill.backstep");
+      m.run(60, { hostCmd: idle, clientCmd: idle });
+      const view = m.frame.world, real = () => m.session.world.heroes[1];
+      const aim = { ...idle, ax: real().x - 5, ay: real().y };
+      m.run(10, { hostCmd: idle, clientCmd: aim });
+      let prevX = view.hero.x, dir = 0, back = 0, peak = 0;
+      const watch = () => { const dx = view.hero.x - prevX; if (!dir && Math.abs(dx) > 0.05) dir = Math.sign(dx); if (dir && dx * dir < -0.02) back++; peak = Math.max(peak, Math.abs(dx)); prevX = view.hero.x; };
+      const x0 = real().x;
+      m.run(1, { hostCmd: idle, clientCmd: { ...aim, [key]: true }, until: watch });
+      for (let i = 0; i < 40; i++) {
+        if (i === stallAt) m.hub.options.extraFrom = { guest: 8 * TICK };
+        if (i === stallAt + 8) m.hub.options.extraFrom = null;
+        m.run(1, { hostCmd: idle, clientCmd: aim, until: watch });
+      }
+      m.run(60, { hostCmd: idle, clientCmd: aim, until: watch });
+      const label = `${key === "q" ? "後躍" : "閃避"}、位移開始後第 ${stallAt} tick 卡住`;
+      t.ok(Math.abs(real().x - x0) > 2, `${label}：房主有位移`);
+      t.eq(back, 0, `${label}：畫面沒有往回彈`);
+      t.ok(peak < 0.8, `${label}：單幀最大位移 ${peak.toFixed(2)} 格（沒有瞬間跳一大段）`);
+      t.ok(Math.hypot(view.hero.x - real().x, view.hero.y - real().y) < 0.1, `${label}：最後位置跟房主一致`);
     }
   },
 

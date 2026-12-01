@@ -29,6 +29,7 @@ export function createHub({ latency = 0, jitter = 0, loss = 0, seed = 1, ordered
           if (hub.options.loss > 0 && nextFloat(rng) < hub.options.loss) { hub.dropped++; return; }
           let at = now + hub.options.latency + (hub.options.jitter > 0 ? nextFloat(rng) * hub.options.jitter : 0);
           if (spike && nextFloat(rng) < spike.chance) at += spike.ms;
+          at += hub.options.extraFrom?.[id] ?? 0; // 測試：只讓某一邊「送出去」的訊息變慢（hub.options.extraFrom = { 端點 id: 毫秒 }）
           const key = `${id}>${to}`;
           if (ordered) { at = Math.max(at, lastAt.get(key) ?? 0); lastAt.set(key, at); }
           queue.push({ at, order: order++, from: id, to, text });

@@ -1,7 +1,7 @@
 // 多人連線的訊息格式與共用常數（房主與客端都用）。訊息都是可以直接 JSON 的物件，欄位 t＝種類。
 // 客端 → 房主：
 //   { t: "hello", name, playerId, version }      想加入（大廳在 M6；M3 的測試入口直接入座）
-//   { t: "in", list: [[seq, 編碼後的命令], …] }   輸入：還沒被確認的全部一起送（掉了一包也補得回來）；命令編碼見 src/run/commands.js
+//   { t: "in", list: [[seq, 編碼後的命令], …] }   輸入：可靠有序的通道每筆只送一次；會掉包的通道（測試假網路）才把還沒被確認的全部一起送；命令編碼見 src/run/commands.js
 //   { t: "need", epoch }                          請房主重送完整狀態（發現序號跳號、或太久沒收到）
 //   { t: "act", id, kind, data }                  一次性的操作（不是每 tick 的輸入）：kind "edit"＝編輯面板的操作（data＝session.edit 的 op）
 //                                                 id＝這位玩家自己編的請求編號；沒收到回覆會重送，房主對同一個 id 只執行一次、回同一個結果
@@ -14,7 +14,7 @@
 // epoch＝房間世代（每次進新房間＋1，舊房間的訊息一律丟掉）；n＝這個房間裡的第幾份（客端檢查有沒有跳號）。
 // 呼叫者：src/net/host.js、src/net/client.js。
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2; // 2：輸入只送一次、房主的輸入排隊規則、打擊停頓不吃輸入（2026-12-01；新舊版混用會對不上，所以不能一起玩）
 export const SNAP_EVERY = 2; // 每幾個 tick 送一份狀態（60Hz 模擬 → 30Hz）
 export const INPUT_KEEP = 30; // 一包輸入最多帶幾筆還沒確認的
 export const AWAY_MS = 5000; // 這麼久沒收到某位玩家的任何訊息＝失聯（清掉他的輸入，英雄留在場上）

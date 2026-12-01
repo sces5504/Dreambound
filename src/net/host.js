@@ -20,6 +20,8 @@ import { AWAY_MS, LEAVE_MS } from "./protocol.js";
 // 客端的預測（從房主位置重走還沒確認的輸入）才會跟房主一致。真實網路的到達時間忽快忽慢，所以：
 //   沒有新輸入的 tick → 英雄**站著等**（不沿用上一筆繼續走：多走的那幾步客端沒有對應的輸入，畫面會被往前推再拉回來）；
 //   輸入一次湧到 → 一個 tick **多補走幾筆**（只補移動，按鍵併進這個 tick 的命令），不丟掉任何一筆的移動（丟掉＝客端被拉回去）；
+//   打擊停頓（world.hitstop：全隊共用的時鐘，停頓的 tick 英雄不更新）→ 那幾個 tick **不吃輸入**，留到停頓結束再補走。
+//     （以前照吃：客端已經照那幾筆輸入往前走了，房主卻沒動 → 每次重擊／擊殺客端都被拉回一小段。世界照樣一起停，只是客端的輸入不被吃掉。）
 //   排隊裡留 target 筆當緩衝（常常「差一點」等不到輸入就自動加大，最多 4 筆；穩定後慢慢縮回 1 筆）。
 const INPUT_TARGET_MIN = 1, INPUT_TARGET_MAX = 4;
 const CATCHUP_MAX = 2; // 一個 tick 最多多補走幾筆
@@ -146,13 +148,15 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
     moveEntity(world, hero, mx * speed * DT, my * speed * DT);
     hero.moving = true; hero.lastMoveDir = Math.atan2(my, mx); hero.lastMoveTick = world.tick;
   }
-  const canWalk = (hero) => !!hero && isActiveHero(hero) && !hero.statuses?.stun && (!hero.action || hero.action.allowMove);
+  // 跟模擬一樣的條件：暈眩、被擊退、過場演出鎖住、正在做不能移動的動作時不補走
+  const canWalk = (hero) => !!hero && isActiveHero(hero) && !hero.statuses?.stun && !hero.knock && !world.cutscene && (!hero.action || hero.action.allowMove);
 
   /** 這個 tick 第 i 個座位要用的命令（規則見檔頭「輸入排隊」）。 */
   function commandFor(i) {
     const s = seats[i];
     if (s.state !== "ok") return { ...IDLE, ax: s.last?.ax ?? 0, ay: s.last?.ay ?? 0 }; // 失聯：站著不動（規格：清掉移動與按住的輸入）
     const st = (s.stats ??= { starved: 0, caughtUp: 0, skipped: 0, used: 0 });
+    if (world?.hitstop > 0) return s.last ? releasePresses(s.last) : s.last; // 打擊停頓：這個 tick 英雄不會更新 → 輸入先留著
     s.target = Math.max(INPUT_TARGET_MIN, (s.target ?? INPUT_TARGET_MIN) - 0.002); // 緩衝慢慢縮回去（約 4 秒縮半筆）
     if (!s.queue.length) { // 沒有新輸入：站著等（按住的攻擊與瞄準照舊）
       if (s.last) { st.starved++; s.starving = (s.starving ?? 0) + 1; }

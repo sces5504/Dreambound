@@ -199,6 +199,30 @@ export default {
     t.ok(Math.hypot(m.frame.world.hero.x - real.x, m.frame.world.hero.y - real.y) < 1.2, "客端的位置跟房主對得上");
   },
 
+  "打擊停頓不吃客端的輸入：停頓的那幾個 tick 房主把輸入留著、結束後補走；客端的畫面照常前進，不會被拉回"(t) {
+    const m = match({ net: { latency: 40 } }).run(90, { hostCmd: idle, clientCmd: idle });
+    const real = () => m.session.world.heroes[1], view = m.frame.world;
+    const walk = { ...idle, mx: -1, my: 0, ax: real().x - 5, ay: real().y };
+    m.run(20, { hostCmd: idle, clientCmd: walk });
+    const step = m.client.mirror.entities[m.client.mirror.heroes[1]].net.speed / 60;
+    let prev = view.hero.x, back = 0, rough = 0, usedBefore = m.host.inputStats(1).used + m.host.inputStats(1).caughtUp;
+    const x0 = real().x;
+    for (let i = 0; i < 50; i++) {
+      if (i === 5 || i === 25) m.session.world.hitstop = 6; // 兩次打擊停頓（各 6 個 tick）
+      m.run(1, { hostCmd: idle, clientCmd: walk });
+      const dx = prev - view.hero.x; // 往左走：正的＝前進
+      if (dx < -0.005) back++;
+      if (Math.abs(dx - step) > step * 0.6) rough++;
+      prev = view.hero.x;
+    }
+    t.eq([back, rough], [0, 0], "客端的畫面：兩次停頓期間都沒有倒退、沒有忽快忽慢");
+    m.run(20, { hostCmd: idle, clientCmd: walk });
+    const st = m.host.inputStats(1), used = st.used + st.caughtUp - usedBefore;
+    t.ok(st.caughtUp >= 10 && st.starved === 0, `停頓的 12 個 tick 沒吃輸入，結束後補走（補了 ${st.caughtUp} 筆）`);
+    t.ok(Math.abs((x0 - real().x) - used * step) < step * 0.5, "房主那邊每一筆輸入還是剛好走一步");
+    t.ok(m.frame.world.heroes[1] && m.client.mirror.entities[m.client.mirror.heroes[1]].net.free, "打擊停頓不算「不能動」");
+  },
+
   "同樣的網路設定與種子 → 兩場結果一樣（可重現）"(t) {
     const snap = () => { const m = match({ net: { latency: 70, jitter: 25, seed: 9 } }).run(900); return JSON.stringify(captureState(m.session.world, refs)); };
     t.eq(snap(), snap());
