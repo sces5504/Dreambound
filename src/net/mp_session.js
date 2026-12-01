@@ -68,7 +68,7 @@ export function clientFacade(client, meta = {}) {
       if (!loot) return base;
       return { ...(base ?? {}), phase: "room", equipment: loot.equipment ?? base?.equipment ?? NO_EQUIPMENT, held: loot.held ?? null, gold: loot.gold ?? 0, dust: loot.dust ?? 0, platinum: loot.platinum ?? 0 };
     },
-    coopInfo: () => ({ role: "client", room: meta.room ?? "", seat: client.seat, net: meta.net?.() ?? null, rate: null, status: client.status, travel: frame?.world.loot?.ui?.travel ?? null }),
+    coopInfo: () => ({ role: "client", room: meta.room ?? "", seat: client.seat, net: meta.net?.() ?? null, rate: null, status: client.status, travel: frame?.world.loot?.ui?.travel ?? null, silentMs: client.silentMs, denied: client.denied }),
     log: [],
     requestEdit: false,
     chat: { send: (text) => client.say(text), take: () => client.takeChat() },

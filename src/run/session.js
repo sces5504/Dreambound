@@ -32,7 +32,7 @@ import { runZones } from "./run.js";
 import { syncLucidFromWorld, lucidGuidance } from "./lucid_run.js"; // 清醒夢：魚鱗／宿命沼寫回、指引祭壇
 import { editLocked } from "../sim/curses.js"; // 詛咒「淡憶」：封住的槽不能編輯
 import { isCoop, baseRun, playerRun, playerRuns, playerCount, newCoopRun, spreadRoomEntry } from "./players.js"; // 多人：每位玩家的視角
-import { pushFocus, popFocus, isActiveHero } from "../sim/heroes.js";
+import { pushFocus, popFocus, isActiveHero, isPresentHero } from "../sim/heroes.js";
 import { heroMaxHp } from "./run.js";
 import { COOP_SAVE_KEY, COOP_RESULT_KEY } from "./save.js";
 
@@ -531,7 +531,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     w.heroes.forEach((hero, i) => {
       const f = hero.interactRequested, g = hero.dismantleRequested;
       hero.interactRequested = hero.dismantleRequested = false;
-      if (s.world !== w || runRef.phase !== "room" || !isActiveHero(hero)) return; // 倒地的人不能互動
+      if (s.world !== w || runRef.phase !== "room" || !isPresentHero(hero)) return; // 倒地、失聯的人不能互動
       // 過房提案進行中按 G（旁邊沒有東西可拆、手上也沒東西）＝取消提案
       if (g && s.travel && !playerRun(runRef, i).held && forPlayer(i, () => nearbyTarget(w, { noExit: true }))?.kind !== "item") { cancelTravel(w, i); return; }
       if (f) forPlayer(i, () => onInteract(w));
@@ -570,7 +570,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
   function coopShrine(w, shrine) {
     const node = runRef.currentNode, got = [];
     runRef.players.forEach((player, i) => {
-      if (!isActiveHero(w.heroes[i])) return;
+      if (!isPresentHero(w.heroes[i])) return; // 倒地、失聯的人沒有
       shrine.used = false; // useShrine 會標成用過：讓下一位也能抽
       const r = forPlayer(i, () => useShrine(content, s.run, node));
       if (r.ok && r.item) { r.item.claim = player.id; got.push(r.item); }
@@ -586,7 +586,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
   function reservedForOther(w, item) {
     if (!coopRun() || !item.claim || item.claim === s.run.playerId) return false;
     const owner = runRef.players.findIndex((p) => p.id === item.claim);
-    return owner >= 0 && isActiveHero(w.heroes[owner]);
+    return owner >= 0 && isPresentHero(w.heroes[owner]); // 保留的人倒地、失聯或離開就放開
   }
 
   // ── 多人的過房提案（規格 COOP_RULES 第 7 節；摘要 docs/spec/COOP.md 第 5 節）──
@@ -595,7 +595,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
   // 假設／簡化：目的地之後在地圖上由房主選（使用者決定 Q12 是「提案的人選」，要等客端有地圖畫面，M6）；
   //   規格「出口走得到的地上還有無主的記憶／精華就不能走」沒做（本作單人本來就可以留下物品）。
   const TRAVEL = { seconds: 6, allReadyDelay: 0.4 };
-  const activeSeats = (w) => w.heroes.map((h, i) => (isActiveHero(h) ? i : -1)).filter((i) => i >= 0);
+  const activeSeats = (w) => w.heroes.map((h, i) => (isPresentHero(h) ? i : -1)).filter((i) => i >= 0); // 失聯的人不參與提案
   function proposeTravel(w, seat, dream) {
     if (activeSeats(w).length <= 1) { w.flags[dream ? "dreamRiftEntered" : "exitReached"] = true; return; } // 只剩一位：直接走
     if (!s.travel) {

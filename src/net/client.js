@@ -25,6 +25,7 @@ export function createClient({ transport, hostId, content, refs, name = "", play
   let eventQueue = []; // 還沒播的事件
   let ack = 0, seq = 0, unacked = []; // 自己的輸入：[{ seq, cmd }]
   let run = null; // 房主送來的一局資料（自己這一份：地圖、結算、配裝…；進房與回地圖時更新）
+  let lastHeard = 0, denied = false; // 上次收到房主訊息的時間；被拒絕加入
   let lastNeed = -Infinity, now = 0, shown = null, idle = null; // idle：房主不在房間裡時的畫面（"map"｜"results"）
   let chatInbox = []; // 還沒被畫面取走的聊天訊息
   const acts = new Map(); // 還沒收到回覆的一次性操作：id → { msg, sentAt }
@@ -44,6 +45,8 @@ export function createClient({ transport, hostId, content, refs, name = "", play
 
   transport.onMessage = (from, msg) => {
     if (from !== hostId) return;
+    lastHeard = now;
+    if (msg.t === "full") { denied = true; return; } // 房主說這一局不能加入（滿了、或保留期已過）
     if (msg.t === "room") {
       if (msg.v !== PROTOCOL_VERSION) return; // 版本不同（M6 顯示「請重新整理」）
       if (msg.epoch < epoch) return;
@@ -130,6 +133,9 @@ export function createClient({ transport, hostId, content, refs, name = "", play
     get status() { return view ? "room" : idle ? "waiting" : "connecting"; },
     /** 房主不在房間裡時他那邊的畫面（"map"｜"results"）；在房間裡＝null。 */
     get idleView() { return view ? null : idle; },
+    /** 多久沒收到房主的任何訊息了（毫秒）。房主分頁停擺或斷線時會一直變大。 */
+    get silentMs() { return now - lastHeard; },
+    get denied() { return denied; },
     /** 房主送來的一局資料（自己這一份）。 */
     get run() { return run; },
     get pending() { return unacked.length; },

@@ -5,7 +5,7 @@
 // 呼叫者：encounter.js（startEncounterIfReady → startSectionIfEntered；clearRoom → finishSection）、world.js（每 tick tickSectionRoom）。
 
 import { emit, ticks } from "./world.js";
-import { primaryHero, activeHeroes } from "./heroes.js";
+import { primaryHero, activeHeroes, presentHeroes } from "./heroes.js";
 import { pointInPoly, nearestOpen, cellIndex } from "./room_grid.js";
 
 const EXIT_RANGE = 1.8; // 離出口多近可以按 F 離開
@@ -27,7 +27,8 @@ export function startSectionIfEntered(world) {
   if (!room.sections.some((s) => s.combat)) return startWithoutSection(world); // 沒有戰鬥區段的房間被當戰鬥房用（測試、測試控制台）
   // 誰算數：單人＝那位英雄；多人＝還能作戰的英雄（倒地的不算，規格 COOP_RULES 第 8 節）
   const multi = world.heroes.length > 1;
-  const heroes = multi ? activeHeroes(world) : [primaryHero(world)];
+  const online = multi ? presentHeroes(world) : null;
+  const heroes = multi ? (online.length ? online : activeHeroes(world)) : [primaryHero(world)]; // 多人：失聯的人不用到齊
   const inside = (s) => heroes.filter((h) => pointInPoly(h.x, h.y, s.poly));
   // 規格 CombatAreaActivateCondition：一般區段「第一位進入」就開戰；標了 everyone 的（首領房）要「全員到齊」
   const section = room.sections.find((s) => s.state === "idle" && (multi && s.everyone ? heroes.length > 0 && inside(s).length === heroes.length : inside(s).length > 0));

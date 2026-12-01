@@ -18,6 +18,7 @@ import { createWebRtcTransport } from "./transport_webrtc.js";
 import { startHostClock } from "./host_clock.js";
 import { hostFacade, clientFacade } from "./mp_session.js";
 import { createHostLobby, createClientLobby, MAX_SEATS } from "./lobby.js";
+import { LEAVE_MS } from "./protocol.js";
 
 const netOf = (transport) => () => ({ status: transport.status ?? "connected", error: transport.error ?? null });
 
@@ -78,7 +79,32 @@ export function createLobbyController({ content, storage, params }) {
   const transportFor = (role, code) => (local ? createLocalTransport({ room: code, id: role === "host" ? "host" : `c-${playerId}-${Math.random().toString(36).slice(2, 6)}` }) : createWebRtcTransport({ room: code, role }));
   const me = () => ({ id: playerId, name: name || t("mp.lobby.noName") });
 
+  // 客端重新整理網頁後自動回到同一個房間（保留期 60 秒內；房主用玩家 id 認人）。紀錄放 sessionStorage：只在這個分頁有效。
+  const REJOIN_KEY = "dreambound.mp.rejoin";
+  const session = globalThis.sessionStorage;
+  const remember = (code) => {
+    const save = () => { try { session?.setItem(REJOIN_KEY, JSON.stringify({ code, at: Date.now() })); } catch { /* 存不了就不自動重連 */ } };
+    save();
+    globalThis.addEventListener?.("pagehide", save); // 記下離開的時間（保留期從這時候算）
+  };
+  function startClient(code, transport) {
+    const client = createClient({ transport, hostId: "host", content, refs, name, playerId });
+    client.hello();
+    remember(code);
+    return clientGame({ client, transport, room: code });
+  }
+
   return {
+    /** 剛重新整理、而且 60 秒內還在某個房間裡：直接連回去（回傳 true＝已經在連了，主程式照常 takeGame）。 */
+    rejoin() {
+      let rec = null;
+      try { rec = JSON.parse(session?.getItem(REJOIN_KEY) ?? "null"); } catch { rec = null; }
+      if (!rec?.code || Date.now() - rec.at > LEAVE_MS || room || game) return false;
+      game = startClient(rec.code, transportFor("client", rec.code));
+      return true;
+    },
+    /** 離開多人（回標題）：不要再自動連回去。 */
+    forget() { try { session?.removeItem(REJOIN_KEY); } catch { /* 沒關係 */ } },
     get name() { return name; },
     setName(next) { name = String(next ?? "").trim().slice(0, 12); write("dreambound.nickname", name); },
     /** 網址帶來的房間碼（邀請連結）：大廳把它預先填好。 */
@@ -129,18 +155,14 @@ export function createLobbyController({ content, storage, params }) {
       const players = room.lobby.start().map((p, i) => (i === 0 ? { ...p, heroId: opts.heroId, picks: opts.picks, stars: opts.stars, dejavu: opts.dejavu ?? null } : p));
       const session = createSession({ content, storage, coop: true, chooseBossUpgrade: true });
       const host = createHost({ session, transport: room.transport, refs, maxSeats: players.length, names: players.map((p) => p.name) });
-      players.forEach((p) => { if (p.peer !== null) host.assign(p.peer); });
+      players.forEach((p) => { if (p.peer !== null) host.assign(p.peer, p.id); }); // 記下每個座位的玩家 id（掉線重連認人用）
       session.newCoopRun({ seed: opts.seed, difficulty: opts.difficulty, lucidDreams: opts.lucidDreams ?? [], limbo: opts.limbo ?? 0, mirageSkin: opts.mirageSkin, players });
       game = hostGame({ session, host, transport: room.transport, room: room.code });
       return true;
     },
     /** 遊戲開始了嗎：開始的話交出 mp 物件（只交一次）。主程式每幀問。 */
     takeGame() {
-      if (!game && room?.role === "client" && room.lobby.started) {
-        const client = createClient({ transport: room.transport, hostId: "host", content, refs, name, playerId });
-        client.hello();
-        game = clientGame({ client, transport: room.transport, room: room.code });
-      }
+      if (!game && room?.role === "client" && room.lobby.started) game = startClient(room.code, room.transport);
       if (!game) return null;
       const out = game;
       game = null; room = null;

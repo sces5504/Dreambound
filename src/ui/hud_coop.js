@@ -54,7 +54,7 @@ export function createCoopHud() {
   /** 隊友框：名單變了才重建，其餘每幀只更新數字與血條。 */
   function paintParty(info, world) {
     const party = world?.party ?? [], heroes = world?.heroes ?? [];
-    const others = heroes.map((h, i) => ({ h, i })).filter((x) => x.i !== info.seat && x.h);
+    const others = heroes.map((h, i) => ({ h, i })).filter((x) => x.i !== info.seat && x.h && !x.h.left); // 離開這一局的人不顯示
     const key = `${info.room}|${others.map((x) => `${x.i}:${party[x.i]?.name ?? ""}`).join(",")}`;
     const box = root.querySelector(".coop-mates");
     if (key !== partyKey) {
@@ -74,8 +74,8 @@ export function createCoopHud() {
       const down = !!h.knockedOut || h.alive === false;
       m.fill.style.width = `${Math.max(0, Math.min(100, down ? 0 : (h.hp / Math.max(1, h.maxHp)) * 100))}%`;
       m.lv.textContent = fmt(t("mp.hud.level"), { n: h.level ?? 1 });
-      m.tag.textContent = down ? t("mp.hud.down") : "";
-      m.node.classList.toggle("down", down);
+      m.tag.textContent = h.away ? t("mp.hud.away") : down ? t("mp.hud.down") : "";
+      m.node.classList.toggle("down", down || !!h.away);
     }
   }
 
@@ -84,7 +84,9 @@ export function createCoopHud() {
     const line = (text, cls = "") => `<div class="prompt-line ${cls}">${text}</div>`;
     const keys = (pairs) => `<div class="prompt-keys">${pairs.map(([k, label]) => `<span><span class="kbd">${esc(k)}</span>${esc(label)}</span>`).join("")}</div>`;
     if (info.net?.error) return { key: `err${info.net.error}`, html: line(esc(fmt(t("mp.hud.netError"), { why: info.net.error })), "warn") };
+    if (info.denied) return { key: "denied", html: line(esc(t("mp.hud.denied")), "warn") };
     if (info.role === "client" && info.status === "connecting") return { key: "conn", html: line(esc(t("mp.hud.connecting"))) };
+    if (info.role === "client" && info.silentMs > 3000) return { key: "silent", html: line(esc(t("mp.hud.hostSilent")), "warn") };
     if (info.role === "client" && session.view === "map") return { key: "hostmap", html: line(esc(t("mp.hud.hostChoosing"))) };
     const tr = info.travel;
     if (tr?.waiting?.length) {

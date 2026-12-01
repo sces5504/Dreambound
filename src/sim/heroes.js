@@ -27,8 +27,22 @@ export function heroById(world, id) {
   return null;
 }
 
-/** 能被敵人當目標、能參與戰鬥的英雄：活著、沒有倒地（src/sim/knockout.js）。（M6：再加上未失聯。） */
-export const isActiveHero = (hero) => !!hero && hero.alive && !hero.knockedOut;
+/** 能被敵人當目標、能參與戰鬥的英雄：活著、沒有倒地（src/sim/knockout.js）、沒有離開這一局（hero.left）。失聯中（hero.away）的英雄還留在場上、會挨打，所以算。 */
+export const isActiveHero = (hero) => !!hero && hero.alive && !hero.knockedOut && !hero.left;
+/** 「人在線上」的英雄：能作戰而且沒有失聯。發獎、過房準備、區段到齊、物品保留、人數係數的 A 都看這個（規格 COOP_RULES 第 9 節）。 */
+export const isPresentHero = (hero) => isActiveHero(hero) && !hero.away;
+export const presentHeroes = (world) => world.heroes.filter(isPresentHero);
+/**
+ * 多人的連線狀態（房主端 src/net/host.js 呼叫）：away＝失聯（清掉輸入、留在場上）；left＝保留期到了或主動離開（從這一局移除：
+ * 不能行動、打不到、不畫、不算人數）。
+ */
+export function setHeroPresence(world, hero, { away = hero.away, left = hero.left } = {}) {
+  hero.away = !!away;
+  if (left && !hero.left) {
+    hero.left = true; hero.hittable = false; hero.hidden = true; hero.action = null; hero.knock = null;
+    if (!world.heroes.some(isActiveHero)) world.flags.heroDead = true; // 剩下的人都倒了／走了
+  }
+}
 
 export const activeHeroes = (world) => world.heroes.filter(isActiveHero);
 

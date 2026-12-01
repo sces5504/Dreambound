@@ -6,7 +6,10 @@ import { baseRun } from "../src/run/players.js";
 import { chooseNextNode } from "../src/bot/route.js";
 import { captureState } from "../src/net/snapshot.js";
 import { releasePresses, mergeCommands } from "../src/net/protocol.js";
-import { match, settle, deepEq, wire, idle, refs } from "./net_harness.mjs";
+import { match, settle, deepEq, wire, idle, refs, content, TICK } from "./net_harness.mjs";
+import { createClient } from "../src/net/client.js";
+import { isActiveHero } from "../src/sim/heroes.js";
+import { coopFactor } from "../src/sim/coop_scaling.js";
 
 export default {
   "沒有延遲：客端入座、拿到完整狀態、之後每份差異都接得上；鏡像＝房主的狀態"(t) {
@@ -115,5 +118,56 @@ export default {
     t.eq(clientGot.length, 2, "客端也收到兩則（包含自己說的）");
     t.ok(clientGot.some((c) => c.seat === 1 && c.text === "大家好"));
     t.eq(m.host.takeChat().length, 0, "取走之後就清空");
+  },
+
+  "掉線：5 秒沒消息＝失聯（英雄留在場上不動、算 0 人、聊天有系統訊息）；回來就恢復"(t) {
+    const m = match({ net: { latency: 30 } }).run(120, { hostCmd: idle, clientCmd: { ...idle, mx: 1 } });
+    const hero = () => m.session.world.heroes[1];
+    m.host.takeChat();
+    m.offline = true;
+    m.run(60 * 6, { hostCmd: idle });
+    t.ok(hero().away && !hero().left, "失聯");
+    const x = hero().x;
+    m.run(60, { hostCmd: idle });
+    t.eq(hero().x, x, "失聯的英雄不再照最後的輸入一直走");
+    t.ok(m.host.takeChat().some((c) => c.system === "away" && c.seat === 1), "系統訊息：失聯");
+    m.offline = false;
+    m.run(60, { hostCmd: idle, clientCmd: idle });
+    t.ok(!hero().away, "回來了");
+    t.ok(m.host.takeChat().some((c) => c.system === "back"), "系統訊息：回來");
+  },
+
+  "重連：用同一個玩家 id 從新的連線報到 → 坐回原座位、拿到完整狀態、輸入照常被接受"(t) {
+    const m = match({ net: { latency: 30 } }).run(120, { hostCmd: idle, clientCmd: idle });
+    const hp = m.session.world.heroes[1].hp = 77;
+    m.offline = true;
+    m.run(60 * 8, { hostCmd: idle });
+    const again = createClient({ transport: m.hub.endpoint("guest-new"), hostId: "host", content, refs, name: "朋友", playerId: "guest" });
+    again.hello();
+    m.client = again; m.offline = false; m.frame = null;
+    for (let i = 0; i < 30; i++) { m.host.tick(idle); m.hub.advance(TICK); m.frame = again.frame(m.hub.now) ?? m.frame; }
+    t.ok(again.ready && again.seat === 1, "坐回第 2 位");
+    t.ok(!m.session.world.heroes[1].away && m.session.world.heroes[1].hp === hp, "不再失聯、生命沒有回滿");
+    const x = m.session.world.heroes[1].x;
+    m.run(60, { hostCmd: idle, clientCmd: { ...idle, mx: 1, ax: 99 } });
+    t.ok(m.session.world.heroes[1].x > x + 0.5, "新連線的輸入有被接受（序號從頭來）");
+    const stranger = createClient({ transport: m.hub.endpoint("who"), hostId: "host", content, refs, playerId: "nobody" });
+    stranger.hello();
+    for (let i = 0; i < 20; i++) { m.host.tick(idle); m.hub.advance(TICK); stranger.frame(m.hub.now); }
+    t.ok(stranger.denied && !stranger.ready, "不是這一局的人進不來");
+  },
+
+  "保留期過了（60 秒）＝離開這一局：英雄移出、人數係數不算他、再報到也回不來"(t) {
+    const m = match({ net: { latency: 30 } }).run(120, { hostCmd: idle, clientCmd: idle });
+    m.offline = true;
+    for (let i = 0; i < 60 * 62; i++) { m.host.tick(idle); m.hub.advance(TICK); }
+    const hero = m.session.world.heroes[1];
+    t.ok(hero.left && !isActiveHero(hero), "離開了");
+    t.eq(coopFactor(m.session.world), 0, "剩一個人：F＝0");
+    t.ok(!m.session.world.flags.heroDead, "房主還在，不算失敗");
+    const again = createClient({ transport: m.hub.endpoint("late"), hostId: "host", content, refs, playerId: "guest" });
+    again.hello();
+    for (let i = 0; i < 20; i++) { m.host.tick(idle); m.hub.advance(TICK); again.frame(m.hub.now); }
+    t.ok(again.denied, "保留期過了就不能再回來");
   },
 };

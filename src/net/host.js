@@ -11,10 +11,15 @@ import { decodeCommand } from "../run/commands.js";
 import { captureState, diffState, plainValue } from "./snapshot.js";
 import { SNAP_EVERY, PROTOCOL_VERSION, CHAT_MAX, releasePresses, mergeCommands } from "./protocol.js";
 import { flatRun } from "../run/players.js";
+import { setHeroPresence } from "../sim/heroes.js";
+import { AWAY_MS, LEAVE_MS } from "./protocol.js";
 
 const MAX_BACKLOG = 4; // 某個座位積了超過這麼多筆輸入就併起來追進度
 
-export function createHost({ session, transport, refs, maxSeats = 4, names = [] }) { // maxSeats：這一局有幾位玩家（開始之後不能再加人）；names：每個座位的暱稱（聊天用）
+// 斷線（規格 COOP_RULES 第 9 節）：AWAY_MS 沒訊息＝失聯（英雄留在場上、不動、會挨打；不參與發獎與提案）；
+//   LEAVE_MS 內用同一個玩家 id 報到＝坐回原座位、拿到完整狀態（不回滿、不重領）；超過＝離開這一局。時間用實際時鐘（now），不受遊戲暫停影響。
+// now：實際時間（毫秒）；測試傳假網路的時鐘。
+export function createHost({ session, transport, refs, maxSeats = 4, names = [], now = () => performance.now() }) { // maxSeats：這一局有幾位玩家（開始之後不能再加人）；names：每個座位的暱稱（聊天用）
   let chatInbox = []; // 還沒被房主自己的畫面取走的聊天訊息
   /** 把一則聊天（或系統訊息）送給每個人，包含房主自己。 */
   function chat(msg) {
@@ -22,20 +27,50 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [] 
     chatInbox.push(out);
     for (const s of remoteSeats()) transport.send(s.peer, out);
   }
-  const seats = [{ peer: null }]; // 座位 → { peer（null＝房主自己）, queue: [{ seq, cmd }], received（收到的最新序號）, consumed（用掉的最新序號）, last }
+  const seats = [{ peer: null, state: "ok" }]; // 座位 → { peer（null＝房主自己）, queue: [{ seq, cmd }], received（收到的最新序號）, consumed（用掉的最新序號）, last }
   let world = null, epoch = 0, n = 0, prev = null, pending = [], lastEvents = [];
 
   const seatOf = (peer) => seats.findIndex((s) => s.peer === peer);
-  const remoteSeats = () => seats.map((s, i) => ({ ...s, index: i })).filter((s) => s.peer !== null);
+  const remoteSeats = () => seats.map((s, i) => ({ ...s, index: i })).filter((s) => s.peer !== null && s.state !== "left");
 
-  /** 給 peer 一個座位（已經有就回傳原本的）。回傳座位編號；滿了回傳 -1。 */
-  function assign(peer) {
+  /** 給 peer 一個座位（已經有就回傳原本的）。playerId：這位玩家的身分（重連認人用）。回傳座位編號；滿了回傳 -1。 */
+  function assign(peer, playerId = null) {
     let i = seatOf(peer);
     if (i >= 0) return i;
+    // 重連：同一個玩家 id、還沒離開的座位（失聯中，或剛重新整理還沒被判定失聯）→ 換成新的連線，輸入序號從頭來
+    i = playerId ? seats.findIndex((s) => s.peer !== null && s.playerId === playerId && s.state !== "left") : -1;
+    if (i >= 0) {
+      Object.assign(seats[i], { peer, queue: [], received: 0, consumed: 0, acts: new Map() });
+      touch(i);
+      return i;
+    }
     if (seats.length >= maxSeats) return -1;
-    seats.push({ peer, queue: [], received: 0, consumed: 0, last: null });
+    seats.push({ peer, playerId, queue: [], received: 0, consumed: 0, last: null, lastSeen: now(), state: "ok" });
     return seats.length - 1;
   }
+
+  /** 把座位的連線狀態套到他的英雄上（換房間後也要重套）。 */
+  function applyPresence(i) {
+    const hero = world?.heroes[i], s = seats[i];
+    if (hero && s.peer !== null) setHeroPresence(world, hero, { away: s.state !== "ok", left: s.state === "left" });
+  }
+  /** 收到這個座位的訊息：記時間；失聯中的話＝回來了。 */
+  function touch(i) {
+    const s = seats[i];
+    s.lastSeen = now();
+    if (s.state === "away") { s.state = "ok"; applyPresence(i); chat({ seat: i, system: "back" }); }
+  }
+  /** 每個 tick 檢查誰太久沒消息。 */
+  function checkPresence() {
+    const t = now();
+    seats.forEach((s, i) => {
+      if (s.peer === null || s.state === "left") return;
+      const silent = t - s.lastSeen;
+      if (s.state === "ok" && silent > AWAY_MS) { s.state = "away"; s.queue = []; applyPresence(i); chat({ seat: i, system: "away" }); }
+      if (s.state === "away" && silent > LEAVE_MS) { s.state = "left"; applyPresence(i); chat({ seat: i, system: "left" }); }
+    });
+  }
+  const IDLE = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
 
   /** 這個座位的玩家看到的一局資料（地圖、結算、自己的配裝…）。 */
   const runFor = (seat) => (session.run ? plainValue(flatRun(session.run, seat), refs) : null);
@@ -49,6 +84,7 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [] 
   function startRoom() {
     world = session.world;
     epoch++; n = 0; pending = [];
+    seats.forEach((s, i) => applyPresence(i)); // 失聯／離開的狀態帶到新房間的英雄上
     refreshUiHints(world);
     prev = captureState(world, refs);
     for (const s of remoteSeats()) transport.send(s.peer, roomMessage(s.index));
@@ -83,15 +119,19 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [] 
   /** 這個 tick 第 i 個座位要用的命令：排隊中最舊的一筆；積太多就併起來；沒有新的就沿用上一筆（按鍵放開）。 */
   function commandFor(i) {
     const s = seats[i];
+    if (s.state !== "ok") return { ...IDLE, ax: s.last?.ax ?? 0, ay: s.last?.ay ?? 0 }; // 失聯：站著不動（規格：清掉移動與按住的輸入）
     if (!s.queue.length) return (s.last = releasePresses(s.last));
     const take = s.queue.length > MAX_BACKLOG ? s.queue.splice(0, s.queue.length - 1) : [s.queue.shift()];
     s.consumed = take[take.length - 1].seq;
     return (s.last = take.length > 1 ? mergeCommands(take.map((x) => x.cmd)) : take[0].cmd);
   }
 
+  transport.onPeerClose = (peer) => { const i = seatOf(peer); if (i > 0 && seats[i].state === "ok") { seats[i].state = "away"; seats[i].queue = []; applyPresence(i); chat({ seat: i, system: "away" }); } }; // 連線斷了：馬上算失聯（保留期照最後一則訊息算）
   transport.onMessage = (from, msg) => {
+    const known = seatOf(from);
+    if (known > 0 && seats[known].state !== "left") touch(known);
     if (msg.t === "hello") {
-      const seat = assign(from);
+      const seat = assign(from, msg.playerId || null);
       if (seat < 0) return transport.send(from, { t: "full" });
       transport.send(from, world ? roomMessage(seat) : idleMessage(seat));
     } else if (msg.t === "in") {
@@ -128,6 +168,7 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [] 
     tick(localCommand) {
       if (session.view !== "room" || !session.world) { leaveRoom(); lastEvents = []; return; }
       if (session.world !== world) startRoom();
+      checkPresence();
       const w = world;
       const commands = seats.map((s, i) => (s.peer === null ? localCommand : commandFor(i)));
       while (commands.length < w.heroes.length) commands.push(null); // 座位還沒坐滿的英雄：不動

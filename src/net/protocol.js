@@ -17,6 +17,8 @@
 export const PROTOCOL_VERSION = 1;
 export const SNAP_EVERY = 2; // 每幾個 tick 送一份狀態（60Hz 模擬 → 30Hz）
 export const INPUT_KEEP = 30; // 一包輸入最多帶幾筆還沒確認的
+export const AWAY_MS = 5000; // 這麼久沒收到某位玩家的任何訊息＝失聯（清掉他的輸入，英雄留在場上）
+export const LEAVE_MS = 60000; // 失聯超過這麼久（從最後一則訊息算）＝離開這一局；之前回來可以坐回原座位
 export const CHAT_MAX = 120; // 一則聊天最多幾個字
 export const INTERP_TICKS = 3; // 客端畫面比收到的最新狀態晚幾個 tick（拿來平滑別人的移動）
 

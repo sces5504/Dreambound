@@ -4,7 +4,7 @@
 // 假設：規格說這些是「加到屬性管線的百分比」，本作的敵人屬性是連乘的，所以用乘的（×(1 + 百分比 × F)）。
 // 呼叫者：enemies/common.js（怪物生命／威力）、encounter.js（人口上限、刷怪間隔）、progression.js（經驗）、run/encounters.js（波數、每波數量）。
 
-import { isActiveHero } from "./heroes.js";
+import { isPresentHero } from "./heroes.js";
 
 export const COOP_SCALING = {
   deadContribution: 0.55,
@@ -21,10 +21,13 @@ export const coopFactorOf = (players, active = players, d = COOP_SCALING.deadCon
 
 /** 這個房間現在的 F。d：倒地者的貢獻。 */
 export function coopFactor(world, d = COOP_SCALING.deadContribution) {
-  const n = world.heroes.length;
-  if (n <= 1) return 0;
-  let active = 0;
-  for (const h of world.heroes) if (isActiveHero(h)) active++;
+  if (world.heroes.length <= 1) return 0;
+  let n = 0, active = 0;
+  for (const h of world.heroes) {
+    if (h.left) continue; // 離開的人不算在 N 裡；失聯保留中的算 N、不算 A（規格）
+    n++;
+    if (isPresentHero(h)) active++;
+  }
   return coopFactorOf(n, active, d);
 }
 

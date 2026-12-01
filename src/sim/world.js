@@ -314,7 +314,7 @@ export function stepWorld(world, command) {
 
   for (let i = 0; i < heroes.length; i++) {
     const hero = heroes[i];
-    if (!hero.alive || hero.knockedOut) continue; // 倒地的英雄不能行動（src/sim/knockout.js）
+    if (!hero.alive || hero.knockedOut || hero.left) continue; // 倒地（src/sim/knockout.js）或已經離開這一局的英雄不行動
     pushFocus(world, hero);
     updateHero(world, hero, commands[i], DT);
     updateKnockback(world, hero, DT);

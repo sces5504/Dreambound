@@ -211,7 +211,7 @@ function stepPreview() {
 }
 
 const actions = {
-  toTitle() { paused = false; preview = null; if (mp) { location.href = location.pathname; return; } mpLobby.leave(); view = "title"; session = createSession({ content, storage, chooseBossUpgrade: true }); }, // 多人：離開＝重新載入回標題（連線一起結束）
+  toTitle() { paused = false; preview = null; if (mp) { mpLobby.forget(); location.href = location.pathname; return; } mpLobby.leave(); view = "title"; session = createSession({ content, storage, chooseBossUpgrade: true }); }, // 多人：離開＝重新載入回標題（連線一起結束）
   mp: mpLobby,
   toLobby() { paused = false; view = "lobby"; },
   toSelect() { actions.toLobby(); }, // 舊名（標題「新的夢境」、結算「再來一局」）：選角已併進大廳
@@ -523,7 +523,8 @@ runLoading([
   } },
 ]).then(() => {
   if (replayName) startReplay(replayName);
-  if (!mp && mpLobby.invitedCode) view = "lobby"; // 邀請連結（?room=房間碼）：直接到大廳，房間碼已經填好
+  if (!mp && mpLobby.rejoin()) view = "game"; // 多人客端剛重新整理：自動連回原本的房間（60 秒內）
+  else if (!mp && mpLobby.invitedCode) view = "lobby"; // 邀請連結（?room=房間碼）：直接到大廳，房間碼已經填好
   if (mp) { // 多人：直接進遊戲（房主先到地圖選路；客端等房主進房）
     view = "game";
     if (mp.startClock) hostClock = mp.startClock((n) => { if (!frozen) for (let i = 0; i < n; i++) tick(); });

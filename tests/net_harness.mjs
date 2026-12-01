@@ -28,8 +28,8 @@ export function match({ net = {}, seed = 21 } = {}) {
   const session = createSession({ content, storage: createMemoryStorage(), coop: true, onWorldCreated: (w) => { w.strictHero = true; } });
   session.newCoopRun({ seed, players: PLAYERS });
   session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 })));
-  const host = createHost({ session, transport: hub.endpoint("host"), refs });
-  const client = createClient({ transport: hub.endpoint("guest"), hostId: "host", content, refs, name: "朋友" });
+  const host = createHost({ session, transport: hub.endpoint("host"), refs, maxSeats: PLAYERS.length, names: ["房主", "朋友"], now: () => hub.now });
+  const client = createClient({ transport: hub.endpoint("guest"), hostId: "host", content, refs, name: "朋友", playerId: "guest" });
   client.hello();
   const m = { hub, session, host, client, frame: null, maxError: 0, sumError: 0, frames: 0, clientCmd: null, hostCmd: null, eventsSeen: 0 };
   /** 推進 n 個 tick。hostCmd／clientCmd 可以是函式（每 tick 算）或固定命令；沒給＝機器人。 */
@@ -38,18 +38,18 @@ export function match({ net = {}, seed = 21 } = {}) {
       const w = session.world;
       if (session.view !== "room" || !w) break;
       const hc = hostCmd ? (typeof hostCmd === "function" ? hostCmd(w) : hostCmd) : session.forPlayer(0, () => (w.heroes[0].alive ? withLoot(w, 0, () => autopilot(w)) : null));
-      if (client.ready && m.frame) {
+      if (m.client.ready && m.frame && !m.offline) { // m.offline：模擬客端斷線（不送任何東西）
         const view = m.frame.world;
         const cc = clientCmd ? (typeof clientCmd === "function" ? clientCmd(view) : clientCmd) : view.hero?.alive ? autopilot(view) : idle;
-        client.sendInput(cc);
+        m.client.sendInput(cc);
       }
       host.tick(hc);
       hub.advance(TICK);
-      m.frame = client.frame(hub.now) ?? m.frame;
+      if (!m.offline) m.frame = m.client.frame(hub.now) ?? m.frame;
       if (m.frame) {
         m.eventsSeen += m.frame.events.length;
         m.frames++;
-        const mine = m.frame.world.hero, real = session.world?.heroes[client.seat];
+        const mine = m.frame.world.hero, real = session.world?.heroes[m.client.seat];
         if (mine && real && session.world === w) { const err = Math.hypot(mine.x - real.x, mine.y - real.y); m.maxError = Math.max(m.maxError, err); m.sumError += err; }
       }
       if (until?.(m)) break;

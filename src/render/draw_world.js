@@ -136,6 +136,14 @@ export function createWorldDrawer(rc) {
   }
 
   function drawHero(ctx, em, h, c, world) {
+    if (h.left) return; // 多人：已經離開這一局的玩家不畫
+    if (h.knockedOut || h.away) { // 多人：倒地／失聯的隊友畫成半透明
+      ctx.save(); ctx.globalAlpha *= h.knockedOut ? 0.35 : 0.55;
+      try { return drawHeroBody(ctx, em, h, c, world); } finally { ctx.restore(); }
+    }
+    return drawHeroBody(ctx, em, h, c, world);
+  }
+  function drawHeroBody(ctx, em, h, c, world) {
     const x = h.x * PX - c.x, y = h.y * PX - c.y;
     const { s, facing, left } = heroSpriteFor(h, world);
     // 殘影（迴避、躍刺）
