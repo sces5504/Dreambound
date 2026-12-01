@@ -49,7 +49,7 @@
   mask: "1a,3,f,...",       // 可走格：整張攤平，從「不可走」開始的交替連續長度（36 進位）
   hero: [x, y],             // 英雄出生點（規格 Room_HeroSpawnPos）
   exits: [{ kind: "roomExit", at: [x, y], charge, next?, forceNextZone? }],
-  sections: [{ id, name, combat, clearOnEnter?, pivot: [x, y], poly: [[x, y]...], nodes: [[x, y]...],
+  sections: [{ id, name, combat, clearOnEnter?, everyone?（規格 OnEveryonePresent：全員到齊才開戰，多人用；單人一進去就滿足）, pivot: [x, y], poly: [[x, y]...], nodes: [[x, y]...],
                doors: [{ id, corners: [[x, y] × 4], oneWay? }] }],
   altar: [x, y], campfire?: [x, y], shopStands?: [[x, y] × 4], merchant: [x, y] | null,
   arena: { at: [x, y], r } | null,     // 首領房

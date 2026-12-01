@@ -134,6 +134,8 @@ function convertRoom(roomId, { ante = false } = {}) {
       id: String(s.pathID), name: s.transformChain.at(-1).name, pivot, pivot3, poly, nodes,
       // 規格 SectionCombatAreaType：0 Random、1 Yes、2 No
       combat: s.monsters?.combatAreaSettings === 1, clearOnEnter: !!s.clearRoomOnEnterFirstTime,
+      // 規格 CombatAreaActivateCondition：0 OnEnterFirstTime（第一位英雄進入就開戰）、1 OnEveryonePresent（全員到齊才開戰；多人用）
+      everyone: s.monsters?.activateCondition === 1,
       barrierIds: b?.barrierPathIds ?? [],
     };
   });
@@ -396,7 +398,7 @@ function convertRoom(roomId, { ante = false } = {}) {
   const gHero = snap(toGame(heroAt), 2);
   const gExits = ante ? [{ kind: "bossEntry", at: snap(toGame(anteExit), 1), charge: 0, r: ANTE_TRIGGER }] : exits.map((e) => ({ kind: e.kind, at: snap(toGame(e.pos)), charge: round(e.charge), ...(e.next >= 0 ? { next: e.next } : {}), ...(e.forceNextZone ? { forceNextZone: true } : {}), ...(special.exitConfirm ? { confirm: true } : {}) }));
   const gSections = (ante ? [] : sections).map((s) => ({
-    id: s.id, name: s.name, combat: s.combat, ...(s.clearOnEnter ? { clearOnEnter: true } : {}),
+    id: s.id, name: s.name, combat: s.combat, ...(s.clearOnEnter ? { clearOnEnter: true } : {}), ...(s.everyone ? { everyone: true } : {}),
     pivot: snap(toGame(s.pivot), 2), poly: s.poly.map(toGame),
     nodes: s.nodes.map(toGame).filter(walkableAt),
     doors: doors.filter((d) => s.barrierIds.includes(d.id)).map((d) => ({ id: d.id, corners: d.corners.map(toGame), ...(d.oneWay ? { oneWay: true } : {}) })),
