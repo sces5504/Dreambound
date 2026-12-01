@@ -3,6 +3,7 @@
 // 只讀 session 的狀態，按鈕呼叫 actions（由 main.js 提供）。文字一律從 locale 取。
 
 import { titleScreen } from "./screen_title.js";
+import { createCoopHud } from "./hud_coop.js";
 import { lobbyScreen } from "./screen_lobby.js";
 import { mapScreen } from "./screen_map.js";
 import { resultsScreen } from "./screen_results.js";
@@ -17,6 +18,7 @@ export function createUi({ content, audio, actions }) {
   const ctx = { content, audio, actions };
   const hud = createHud(ctx);
   const editPanel = createEditPanel(ctx);
+  const coopHud = createCoopHud();
   const rollSeed = () => Math.floor(Math.random() * 99999); // 顯示層亂數（不影響模擬）
   const selectState = { seed: rollSeed() };
   const codexState = {};
@@ -40,7 +42,7 @@ export function createUi({ content, audio, actions }) {
     /** 大廳（screen_lobby.js：選角面板＋既視感＋多人／教學空位）。 */
     lobby: () => {
       if (!screenKey.startsWith("lobby")) selectState.seed = rollSeed(); // 每次進大廳都重新骰種子（同一次開網頁連玩好幾局不會一直是同一張地圖、同樣的掉落）
-      show(`lobby${selectState.heroId ?? ""}`, () => lobbyScreen(ctx, selectState));
+      show(`lobby${selectState.heroId ?? ""}${actions.mp?.key() ?? ""}`, () => lobbyScreen(ctx, selectState)); // 多人：房間狀態變了也重畫（座位、準備、連線狀態）
     },
     map: (run) => show(`map${run.zoneId}${run.currentNode}${run.phase}${run.devFreeTravel ? 1 : 0}`, () => mapScreen(ctx, run)),
     results: (run) => show("results", () => resultsScreen(ctx, run)),
@@ -58,6 +60,8 @@ export function createUi({ content, audio, actions }) {
       if (session.requestEdit) { session.requestEdit = false; if (visible && !editPanel.isOpen) editPanel.toggle(true); } // 首領之魂：打開編輯面板選升級
       editPanel.update(session, visible);
     },
+    /** 多人的 HUD（隊友框、橫幅；src/ui/hud_coop.js）。單人時 session 沒有 coopInfo → 不顯示。 */
+    updateCoop: (session, active) => coopHud.update(session, active),
     toggleEdit: (v) => editPanel.toggle(v),
     get editing() { return editPanel.isOpen; },
     get screenKey() { return screenKey; },

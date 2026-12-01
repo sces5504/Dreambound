@@ -19,10 +19,13 @@ function eventRuns(events, localId) {
   return runs;
 }
 
-export function hostFacade(session, host, seat = 0) {
+/** meta＝{ room（房間碼）, net()（傳輸狀態 { status, error }）, rate()（房主每秒實際推進幾次模擬；還沒有＝null）}。 */
+export function hostFacade(session, host, seat = 0, meta = {}) {
   const asMe = (name) => (...args) => session.forPlayer(seat, () => session[name](...args));
   return {
     isMultiplayer: true, role: "host", seat, host,
+    /** 給多人 HUD（src/ui/hud_coop.js）。 */
+    coopInfo: () => ({ role: "host", room: meta.room ?? "", seat, net: meta.net?.() ?? null, rate: meta.rate?.() ?? null, status: "room", travel: session.travelInfo?.() ?? null }),
     get view() { return session.view; },
     get world() { return session.world; },
     get run() { return session.run ? playerRun(session.run, seat) : null; },
@@ -49,19 +52,21 @@ export function hostFacade(session, host, seat = 0) {
 
 const NO_EQUIPMENT = { slots: {}, gems: { q: [null, null, null], w: [null, null, null], e: [null, null, null], r: [null, null, null] } };
 
-export function clientFacade(client) {
+export function clientFacade(client, meta = {}) {
   let frame = null, events = [];
   return {
     isMultiplayer: true, role: "client", client,
     get seat() { return client.seat; },
-    get view() { return frame ? "room" : "waiting"; },
+    /** "room"；房主不在房間裡時跟著房主的畫面（"map"｜"results"）；還沒連上＝"waiting"。 */
+    get view() { return frame ? "room" : client.idleView ?? "waiting"; },
     get world() { return frame?.world ?? null; },
-    /** 介面要的一局資料：只有自己這一份（房主每次送狀態時帶來的戰利品資料）。地圖、詛咒等共用資料之後再補（M6）。 */
+    /** 介面要的一局資料（自己這一份）：房主進房／回地圖時送來的，加上房間裡即時的配裝、手上物品、金幣夢塵。 */
     get run() {
-      const loot = frame?.world.loot;
-      if (!loot) return null;
-      return { phase: "room", loopIndex: 0, equipment: loot.equipment ?? NO_EQUIPMENT, held: loot.held ?? null, gold: loot.gold ?? 0, dust: loot.dust ?? 0, platinum: loot.platinum ?? 0 };
+      const base = client.run, loot = frame?.world.loot;
+      if (!loot) return base;
+      return { ...(base ?? {}), phase: "room", equipment: loot.equipment ?? base?.equipment ?? NO_EQUIPMENT, held: loot.held ?? null, gold: loot.gold ?? 0, dust: loot.dust ?? 0, platinum: loot.platinum ?? 0 };
     },
+    coopInfo: () => ({ role: "client", room: meta.room ?? "", seat: client.seat, net: meta.net?.() ?? null, rate: null, status: client.status, travel: frame?.world.loot?.ui?.travel ?? null }),
     log: [],
     requestEdit: false,
     hasContinue: () => false,

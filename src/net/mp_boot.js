@@ -1,13 +1,15 @@
-// 多人的啟動（開發用入口，正式的大廳在 M6）：依網址參數決定當房主或客端，回傳主程式要用的東西。
-//   ?mp=host&room=代號&heroes=hero.verdedge,hero.flinttrail&seed=數字   當房主：開一局多人（每個座位的角色先由網址決定）
-//   ?mp=join&room=代號                                              當客端：加入同一台電腦上另一個分頁開的房間
-//   &lag=80&jitter=20   故意加延遲與抖動（毫秒），用來看預測與平滑（只有同機兩分頁的傳輸有）
-//   &net=rtc            用 WebRTC（跨電腦；需要網路，透過公開信令伺服器牽線）。沒寫＝同機兩分頁（BroadcastChannel，不用網路）
-// 呼叫者：src/main.js（只有網址帶 mp 時）。
+// 多人的啟動：把傳輸、房主端／客端、session 替身組起來，交給主程式（src/main.js）。兩個入口：
+//   1. 大廳（正式）：createLobbyController —— 大廳畫面（src/ui/screen_lobby.js）用它建立／加入房間；
+//      房主按出發後 takeGame() 交出 mp 物件。網址 ?net=local＝同機兩分頁（測試用）；沒寫＝WebRTC。邀請連結＝目前網址加 ?room=房間碼。
+//   2. 開發用網址（略過大廳，方便自動測試）：startMultiplayer
+//        ?mp=host&room=代號&heroes=hero.verdedge,hero.flinttrail&seed=數字   當房主（每個座位的角色由網址決定）
+//        ?mp=join&room=代號                                              當客端
+//        &lag=80&jitter=20  故意加延遲與抖動（毫秒；只有同機兩分頁有）　&net=rtc  用 WebRTC
+// mp 物件＝{ mode: "host"｜"join", session（替身，見 mp_session.js）, startClock(onTicks)（只有房主有） }。
+// 畫面上的多人資訊（隊友框、橫幅）由 src/ui/hud_coop.js 讀 session.coopInfo() 顯示，這裡不畫任何東西。
 
 import { createSession } from "../run/session.js";
 import { t } from "../content/locale.js";
-import { fmt } from "../ui/dom.js";
 import { contentRefs } from "./snapshot.js";
 import { createHost } from "./host.js";
 import { createClient } from "./client.js";
@@ -15,48 +17,134 @@ import { createLocalTransport } from "./transport_local.js";
 import { createWebRtcTransport } from "./transport_webrtc.js";
 import { startHostClock } from "./host_clock.js";
 import { hostFacade, clientFacade } from "./mp_session.js";
+import { createHostLobby, createClientLobby, MAX_SEATS } from "./lobby.js";
 
-/** 回傳 { mode, session（替身，見 mp_session.js）, startClock(onTicks)（只有房主有）, statusText() }。 */
+const netOf = (transport) => () => ({ status: transport.status ?? "connected", error: transport.error ?? null });
+
+/** 房主的 mp 物件：session 已經開好局、連線已經入座。 */
+function hostGame({ session, host, transport, room }) {
+  let clock = null;
+  return {
+    mode: "host",
+    session: hostFacade(session, host, 0, { room, net: netOf(transport), rate: () => (clock ? clock.rate() : null) }),
+    startClock(onTicks) { clock = startHostClock(onTicks); return clock; },
+  };
+}
+
+/** 客端的 mp 物件。 */
+function clientGame({ client, transport, room }) {
+  return { mode: "join", session: clientFacade(client, { room, net: netOf(transport) }), startClock: null };
+}
+
+/** 開發用網址入口（見檔頭）。 */
 export function startMultiplayer({ params, content, storage }) {
   const mode = params.get("mp"), room = params.get("room") ?? "test";
   const lag = Number(params.get("lag") ?? 0), jitter = Number(params.get("jitter") ?? 0);
   const refs = contentRefs(content);
   const rtc = params.get("net") === "rtc";
   const transportFor = (role, id) => (rtc ? createWebRtcTransport({ room, role }) : createLocalTransport({ room, id, lag, jitter }));
-  /** 過房提案的一行提示（房主從 session 讀、客端從房主送來的資料讀）。 */
-  const travelNote = (tr) => (!tr ? "" : "　｜　" + (tr.waiting?.length ? fmt(t("mp.travel.waiting"), { who: tr.waiting.map((i) => i + 1).join("、") }) : fmt(t("mp.travel.countdown"), { n: tr.seconds, ready: tr.ready.length })));
-  /** 傳輸層的狀態文字（WebRTC 才有：信令中、等人、失敗原因）。 */
-  const netNote = (transport) => (transport.status === "failed" ? `　✕ ${transport.error}` : transport.status && transport.status !== "connected" ? `　（${t("mp.net." + transport.status)}）` : "");
   if (mode === "host") {
-    const heroes = (params.get("heroes") ?? "hero.verdedge,hero.flinttrail").split(",").slice(0, 4);
+    const heroes = (params.get("heroes") ?? "hero.verdedge,hero.flinttrail").split(",").slice(0, MAX_SEATS);
     const session = createSession({ content, storage, coop: true, chooseBossUpgrade: true });
     const transport = transportFor("host", "host");
-    const host = createHost({ session, transport, refs });
-    session.newCoopRun({ seed: Number(params.get("seed") ?? Date.now() % 1000000), players: heroes.map((heroId, i) => ({ id: `p${i + 1}`, heroId })) });
-    let clock = null;
-    return {
-      mode, session: hostFacade(session, host, 0),
-      startClock(onTicks) { clock = startHostClock(onTicks); return clock; },
-      statusText: () => fmt(t("mp.status.host"), { room, seats: host.seats, max: heroes.length, rate: clock ? clock.rate().toFixed(0) : "-" }) + netNote(transport) + travelNote(session.travelInfo()),
-    };
+    const host = createHost({ session, transport, refs, maxSeats: heroes.length });
+    session.newCoopRun({ seed: Number(params.get("seed") ?? Date.now() % 1000000), players: heroes.map((heroId, i) => ({ id: `p${i + 1}`, name: `P${i + 1}`, heroId })) });
+    return hostGame({ session, host, transport, room });
   }
-  const id = `c${Math.random().toString(36).slice(2, 8)}`;
-  const transport = transportFor("client", id);
+  const transport = transportFor("client", `c${Math.random().toString(36).slice(2, 8)}`);
   const client = createClient({ transport, hostId: "host", content, refs });
   client.hello();
-  const facade = clientFacade(client);
-  return {
-    mode: "join", session: facade, startClock: null,
-    statusText: () => (client.status === "room" ? fmt(t("mp.status.client"), { room, seat: client.seat + 1 }) : client.status === "waiting" ? t("mp.status.waiting") : fmt(t("mp.status.connecting"), { room })) + netNote(transport) + travelNote(client.ready ? facade.world?.loot?.ui?.travel : null),
-  };
+  return clientGame({ client, transport, room });
 }
 
-/** 畫面左上角的一行多人狀態（房主看得到實際的模擬速度：切到背景時有沒有掉下來）。 */
-export function createStatusLine(mp) {
-  const el = document.createElement("div");
-  el.id = "mp-status";
-  el.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:50;font:12px/1.4 monospace;color:#e8d9a8;background:rgba(10,12,18,.72);padding:3px 8px;border:1px solid rgba(232,217,168,.35);pointer-events:none";
-  document.body.appendChild(el);
-  let last = "";
-  return { update() { const text = mp.statusText(); if (text !== last) { el.textContent = text; last = text; } } };
+// ───────────────────────── 大廳 ─────────────────────────
+// 身分：瀏覽器記一個隨機的玩家 id（dreambound.playerId）與暱稱（dreambound.nickname）。
+
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 不用容易看錯的 0／O、1／I
+const randomCode = () => Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join("");
+const cleanCode = (text) => String(text ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+
+export function createLobbyController({ content, storage, params }) {
+  const local = params.get("net") === "local";
+  const refs = contentRefs(content);
+  const read = (key) => { try { return storage.getItem(key); } catch { return null; } };
+  const write = (key, value) => { try { storage.setItem(key, value); } catch { /* 無痕模式等：不記也沒關係 */ } };
+  let playerId = read("dreambound.playerId");
+  if (!playerId) { playerId = `p-${Math.random().toString(36).slice(2, 10)}`; write("dreambound.playerId", playerId); }
+  let name = read("dreambound.nickname") ?? "";
+  let room = null; // { role, code, transport, lobby }
+  let game = null, version = 0;
+  const bump = () => { version++; };
+  const transportFor = (role, code) => (local ? createLocalTransport({ room: code, id: role === "host" ? "host" : `c-${playerId}-${Math.random().toString(36).slice(2, 6)}` }) : createWebRtcTransport({ room: code, role }));
+  const me = () => ({ id: playerId, name: name || t("mp.lobby.noName") });
+
+  return {
+    get name() { return name; },
+    setName(next) { name = String(next ?? "").trim().slice(0, 12); write("dreambound.nickname", name); },
+    /** 網址帶來的房間碼（邀請連結）：大廳把它預先填好。 */
+    invitedCode: cleanCode(params.get("room")),
+    /** 建立房間（自己當房主）。 */
+    create() {
+      if (room) return;
+      const code = randomCode();
+      const transport = transportFor("host", code);
+      room = { role: "host", code, transport, lobby: createHostLobby({ transport, me: me(), onChange: bump }) };
+      bump();
+    },
+    /** 用房間碼加入。 */
+    join(codeText) {
+      const code = cleanCode(codeText);
+      if (room || code.length < 4) return false;
+      const transport = transportFor("client", code);
+      const lobby = createClientLobby({ transport, hostId: "host", me: me(), onChange: bump });
+      room = { role: "client", code, transport, lobby };
+      lobby.join();
+      bump();
+      return true;
+    },
+    leave() {
+      if (!room) return;
+      if (room.role === "client") room.lobby.leave();
+      room.transport.close();
+      room = null;
+      bump();
+    },
+    /** 大廳畫面要顯示的東西（不在房間裡＝null）。 */
+    info() {
+      if (!room) return null;
+      const { role, code, lobby, transport } = room;
+      const link = `${location.origin}${location.pathname}?room=${code}${local ? "&net=local" : ""}`;
+      return { role, code, link, seats: lobby.seats, max: MAX_SEATS, settings: lobby.settings, you: lobby.you, net: transport.status ?? "connected", error: transport.error ?? null, denied: lobby.denied ?? null, canStart: role === "host" && lobby.canStart(), ready: role === "client" && lobby.ready };
+    },
+    /** 畫面要不要重畫：這個字串變了就重畫。 */
+    key() { return room ? `${version}:${room.transport.status ?? ""}:${room.transport.error ?? ""}` : "-"; },
+    /** 大廳每次重畫時回報目前選的角色與（房主的）設定。 */
+    setPick(pick) { room?.lobby.setPick(pick); },
+    setSettings(settings) { if (room?.role === "host") room.lobby.setSettings(settings); },
+    /** 客端按「準備」／再按一次取消。pick＝這一刻選的角色、配裝、星座、既視感。 */
+    toggleReady(pick) { if (room?.role !== "client") return; room.lobby.setPick(pick); room.lobby.setReady(!room.lobby.ready); },
+    /** 房主按「全隊出發」。opts＝大廳選好的開局參數（自己的角色＋全隊的設定）。 */
+    start(opts) {
+      if (room?.role !== "host" || !room.lobby.canStart() || game) return false;
+      const players = room.lobby.start().map((p, i) => (i === 0 ? { ...p, heroId: opts.heroId, picks: opts.picks, stars: opts.stars, dejavu: opts.dejavu ?? null } : p));
+      const session = createSession({ content, storage, coop: true, chooseBossUpgrade: true });
+      const host = createHost({ session, transport: room.transport, refs, maxSeats: players.length });
+      players.forEach((p) => { if (p.peer !== null) host.assign(p.peer); });
+      session.newCoopRun({ seed: opts.seed, difficulty: opts.difficulty, lucidDreams: opts.lucidDreams ?? [], limbo: opts.limbo ?? 0, mirageSkin: opts.mirageSkin, players });
+      game = hostGame({ session, host, transport: room.transport, room: room.code });
+      return true;
+    },
+    /** 遊戲開始了嗎：開始的話交出 mp 物件（只交一次）。主程式每幀問。 */
+    takeGame() {
+      if (!game && room?.role === "client" && room.lobby.started) {
+        const client = createClient({ transport: room.transport, hostId: "host", content, refs, name, playerId });
+        client.hello();
+        game = clientGame({ client, transport: room.transport, room: room.code });
+      }
+      if (!game) return null;
+      const out = game;
+      game = null; room = null;
+      return out;
+    },
+  };
 }

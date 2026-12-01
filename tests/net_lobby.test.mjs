@@ -1,0 +1,92 @@
+// 多人大廳的連線邏輯（src/net/lobby.js）：入座、暱稱、選角、準備、房主的設定、開始、滿了、版本不同、離開。
+// 用假網路（src/net/transport_memory.js）；最後一項把大廳接到真的房主端／客端，確認開始之後直接進遊戲。
+
+import { createHub } from "../src/net/transport_memory.js";
+import { createHostLobby, createClientLobby } from "../src/net/lobby.js";
+import { createContent } from "../src/content/index.js";
+import { createSession } from "../src/run/session.js";
+import { createMemoryStorage } from "../src/run/save.js";
+import { contentRefs } from "../src/net/snapshot.js";
+import { createHost } from "../src/net/host.js";
+import { createClient } from "../src/net/client.js";
+import { chooseNextNode } from "../src/bot/route.js";
+
+function room(guests = ["g1"]) {
+  const hub = createHub({ latency: 20 });
+  const host = createHostLobby({ transport: hub.endpoint("host"), me: { id: "p-host", name: "房主" } });
+  const clients = guests.map((g) => { const transport = hub.endpoint(g); return { transport, lobby: createClientLobby({ transport, hostId: "host", me: { id: `p-${g}`, name: `朋友${g}` } }) }; });
+  const settle = () => { for (let i = 0; i < 12; i++) hub.advance(20); }; // 一來一回要好幾趟
+  return { hub, host, clients, settle };
+}
+const pick = (heroId) => ({ heroId, picks: {}, stars: [], dejavu: null });
+
+export default {
+  "入座：客端加入後大家看到同一份座位表；暱稱、房主標記、自己是第幾位"(t) {
+    const r = room(["g1", "g2"]);
+    r.clients.forEach((c) => c.lobby.join());
+    r.settle();
+    t.eq(r.host.seats.map((s) => [s.name, s.host]), [["房主", true], ["朋友g1", false], ["朋友g2", false]]);
+    t.eq(r.clients.map((c) => c.lobby.you), [1, 2]);
+    t.eq(r.clients[0].lobby.seats, r.host.seats, "客端看到的跟房主一樣");
+  },
+
+  "選角與準備：全員選好且其他人都準備了房主才能開始；改角色或房主改設定 → 準備清掉"(t) {
+    const r = room();
+    const c = r.clients[0].lobby;
+    c.join(); r.settle();
+    t.ok(!r.host.canStart(), "還沒選角");
+    r.host.setPick(pick("hero.verdedge"));
+    c.setPick(pick("hero.flinttrail")); r.settle();
+    t.ok(!r.host.canStart(), "客端還沒準備");
+    c.setReady(true); r.settle();
+    t.ok(r.host.canStart() && r.host.seats[1].ready && r.host.seats[1].heroId === "hero.flinttrail");
+    c.setPick(pick("hero.rimeforge")); r.settle();
+    t.ok(!r.host.canStart() && !r.host.seats[1].ready, "換角色＝要重新準備");
+    c.setReady(true); r.settle();
+    r.host.setSettings({ difficulty: "hard" }); r.settle();
+    t.ok(!r.host.canStart() && !c.ready && c.settings.difficulty === "hard", "房主改難度＝大家要重新準備，客端看得到設定");
+    t.ok(!createHostLobby({ transport: createHub().endpoint("solo"), me: { id: "x", name: "一個人" } }).canStart(), "只有一個人不能開多人");
+  },
+
+  "可以選同一個角色；滿四人之後第五個被拒絕；版本不同被拒絕；離開後座位空出來"(t) {
+    const r = room(["g1", "g2", "g3", "g4"]);
+    r.clients.forEach((c) => { c.lobby.join(); c.lobby.setPick(pick("hero.verdedge")); });
+    r.settle();
+    t.eq(r.host.seats.length, 4);
+    t.eq(r.clients[3].lobby.denied, "full", "第五位：滿了");
+    t.eq(r.host.seats.filter((s) => s.heroId === "hero.verdedge").length, 3, "同角色可以");
+    r.clients[0].lobby.leave(); r.settle();
+    t.eq(r.host.seats.length, 3, "離開後空出座位");
+    const old = r.hub.endpoint("old");
+    let reply = null; old.onMessage = (from, msg) => { reply = msg; };
+    old.send("host", { t: "lobby.join", name: "舊版", playerId: "p-old", v: 0 }); r.settle();
+    t.eq(reply?.reason, "version");
+  },
+
+  "開始：房主拿到照座位順序的玩家資料；客端收到開始；之後同一條連線直接進遊戲（房主端＋客端）"(t) {
+    const content = createContent(), refs = contentRefs(content);
+    const r = room();
+    const c = r.clients[0];
+    c.lobby.join(); r.settle();
+    r.host.setPick(pick("hero.verdedge"));
+    c.lobby.setPick(pick("hero.flinttrail")); c.lobby.setReady(true); r.settle();
+    const players = r.host.start(); r.settle();
+    t.eq(players.map((p) => [p.id, p.heroId, p.peer]), [["p-host", "hero.verdedge", null], ["p-g1", "hero.flinttrail", "g1"]]);
+    t.ok(c.lobby.started, "客端知道開始了");
+    // 接到遊戲：房主開多人局、照座位把連線入座；客端報到
+    const session = createSession({ content, storage: createMemoryStorage(), coop: true });
+    const hostTransport = r.hub.endpoint("host"); // 同一個端點名稱＝同一條連線
+    const host = createHost({ session, transport: hostTransport, refs, maxSeats: players.length });
+    players.forEach((p) => { if (p.peer !== null) host.assign(p.peer); });
+    session.newCoopRun({ seed: 5, players });
+    session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 })));
+    const client = createClient({ transport: c.transport, hostId: "host", content, refs, name: "朋友g1", playerId: "p-g1" });
+    client.hello();
+    for (let i = 0; i < 60; i++) { host.tick(null); r.hub.advance(1000 / 60); client.frame(r.hub.now); }
+    t.ok(client.ready && client.seat === 1, "客端進到房間、坐第 2 位");
+    const stranger = r.hub.endpoint("late");
+    let said = null; stranger.onMessage = (from, msg) => { said = msg; };
+    stranger.send("host", { t: "hello", v: 1 }); r.settle();
+    t.eq(said?.t, "full", "開始之後陌生人進不來");
+  },
+};

@@ -17,7 +17,68 @@ import { lucidSummaryHtml, openLucidWindow } from "./lucid_window.js"; // 清醒
 import { validLucid } from "../run/lucid_run.js";
 import { limboCardHtml } from "./limbo_card.js"; // 靈薄獄
 import { validLimboDepth, evilLucidOnly, limboStartError, limboRecordOf, LIMBO_DIFFICULTY } from "../run/limbo.js";
-import { loadProfile } from "./star_board.js";
+import { loadProfile, starsForRun } from "./star_board.js";
+import { fmt } from "./dom.js";
+
+/** 隊伍區：沒有房間時＝暱稱＋建立／加入；在房間裡＝座位（暱稱、角色、準備）＋房間碼＋邀請連結。 */
+function partyHtml(content, mp, room) {
+  if (!mp) return `<div class="party-label">${esc(t("ui.lobby.party"))} <b>1 / 4</b></div>`;
+  if (!room) {
+    return `
+      <div class="party-label">${esc(t("ui.lobby.party"))}</div>
+      <div class="party-actions">
+        <input class="mp-input" data-mp="name" maxlength="12" placeholder="${esc(t("mp.lobby.name"))}" value="${esc(mp.name)}">
+        <button class="btn small" data-mp="create">${esc(t("ui.lobby.mpCreate"))}</button>
+        <input class="mp-input code" data-mp="code" maxlength="6" placeholder="${esc(t("mp.lobby.code"))}" value="${esc(mp.invitedCode ?? "")}">
+        <button class="btn small" data-mp="join">${esc(t("ui.lobby.mpJoin"))}</button>
+        <small>${esc(t("ui.lobby.mpSoon"))}</small>
+      </div>`;
+  }
+  const seat = (s, i) => {
+    const hero = s.heroId && content.has(s.heroId) ? t(content.get(s.heroId).nameKey) : t("mp.lobby.picking");
+    const mark = s.host ? `<em>${esc(t("ui.lobby.host"))}</em>` : `<em class="${s.ready ? "ok" : "wait"}">${esc(t(s.ready ? "mp.lobby.readyMark" : "mp.lobby.notReady"))}</em>`;
+    return `<div class="seat ${i === room.you ? "you" : ""}"><span class="seat-dot"></span><span class="seat-name">${esc(s.name || t("mp.lobby.noName"))}<small>${esc(hero)}</small></span>${mark}</div>`;
+  };
+  const empty = Array.from({ length: Math.max(0, room.max - room.seats.length) }, () => `<div class="seat empty">${esc(t("ui.lobby.emptySeat"))}</div>`).join("");
+  const status = room.error ? `✕ ${room.error}` : room.denied ? t(`mp.lobby.denied.${room.denied}`) : room.net !== "connected" && room.net !== "waiting" ? t(`mp.net.${room.net}`)
+    : room.role === "client" ? (room.you < 0 ? t("mp.lobby.joining") : room.ready ? t("mp.lobby.waitHost") : t("mp.lobby.hostSets"))
+    : room.seats.length < 2 ? t("mp.lobby.needTwo") : room.canStart ? "" : t("mp.lobby.waitAll");
+  return `
+    <div class="party-label">${esc(t("ui.lobby.party"))} <b>${room.seats.length} / ${room.max}</b></div>
+    <div class="party-seats">${room.seats.map(seat).join("")}${empty}</div>
+    <div class="party-actions">
+      <span class="mp-code">${esc(t("mp.lobby.code"))} <b>${esc(room.code)}</b></span>
+      <button class="btn small" data-mp="copy">${esc(t("mp.lobby.copy"))}</button>
+      <button class="btn small ghost" data-mp="leave">${esc(t("mp.lobby.leave"))}</button>
+      <small class="mp-status">${esc(status)}</small>
+    </div>`;
+}
+
+/** 隊伍區的按鈕，與「出發」按鈕在多人時的文字與可不可以按。 */
+function wireParty(node, ctx, mp, room, state) {
+  if (!mp) return;
+  const { content, audio } = ctx;
+  const q = (name) => node.querySelector(`[data-mp="${name}"]`);
+  const saveName = () => { const input = q("name"); if (input) mp.setName(input.value); };
+  if (q("name")) q("name").onchange = saveName;
+  if (q("create")) q("create").onclick = () => { audio.ui("click"); saveName(); mp.create(); };
+  if (q("join")) q("join").onclick = () => { audio.ui("click"); saveName(); mp.join(q("code").value); };
+  if (q("leave")) q("leave").onclick = () => { audio.ui("click"); mp.leave(); };
+  if (q("copy")) q("copy").onclick = () => { audio.ui("click"); navigator.clipboard?.writeText(room.link).then(() => { q("copy").textContent = t("mp.lobby.copied"); }).catch(() => { window.prompt(t("mp.lobby.copy"), room.link); }); };
+  if (!room) return;
+  // 回報自己現在選的角色（起始配裝、星座在按準備／出發時再帶最新的）；房主另外回報全隊的設定
+  const heroId = state.heroId ?? content.all("hero").find((h) => !h.unavailable)?.id;
+  mp.setPick({ heroId, picks: { ...(state.picks ?? {}) }, stars: starsForRun(content, loadProfile(), heroId), dejavu: state.limbo ? null : state.dejavu ?? null });
+  if (room.role === "host") mp.setSettings({ difficulty: state.limbo ? "limbo" : state.difficulty ?? "normal", limbo: state.limbo ?? 0, lucid: (state.lucid ?? []).length });
+  // 「出發」按鈕：等選角面板放進來之後再改文字
+  queueMicrotask(() => {
+    const goBtn = node.querySelector('[data-a="go"]');
+    if (!goBtn) return;
+    goBtn.textContent = room.role === "host" ? t("mp.lobby.start") : t(room.ready ? "mp.lobby.unready" : "mp.lobby.ready");
+    if (room.role === "host") goBtn.disabled = !room.canStart;
+    else goBtn.disabled = room.you < 0;
+  });
+}
 
 export function lobbyScreen(ctx, state) {
   const { content, audio, actions } = ctx;
@@ -29,25 +90,21 @@ export function lobbyScreen(ctx, state) {
   // 靈薄獄：難度換成 diffLimbo、帶深度（既視感與非惡清醒夢上面已清掉）；沒選＝不帶欄位（開局完全不變）
   const withLobby = (opts) => ({ ...opts, ...(state.dejavu ? { dejavu: state.dejavu } : {}), ...(state.lucid.length ? { lucidDreams: state.lucid.slice() } : {}), ...(state.limbo ? { difficulty: LIMBO_DIFFICULTY, limbo: state.limbo } : {}) });
   const startBlocked = () => !!limboStartError(state.limbo, state.lucid);
-  const select = selectScreen({ ...ctx, actions: { ...actions, newRun: (opts) => { if (!startBlocked()) actions.newRun(withLobby(opts)); } } }, state);
+  // 多人（actions.mp＝大廳控制器 src/net/mp_boot.js；room＝目前所在的房間，null＝沒有）：「出發」按鈕變成房主的「全隊出發」或客端的「準備」
+  const mp = actions.mp ?? null, room = mp?.info() ?? null;
+  const pickOf = (opts) => ({ heroId: opts.heroId, picks: opts.picks, stars: opts.stars, dejavu: state.limbo ? null : state.dejavu ?? null });
+  const go = (opts) => {
+    if (!room) { if (!startBlocked()) actions.newRun(withLobby(opts)); return; }
+    if (room.role === "client") mp.toggleReady(pickOf(opts));
+    else if (!startBlocked()) mp.start(withLobby(opts));
+  };
+  const select = selectScreen({ ...ctx, actions: { ...actions, hasContinue: room ? () => false : actions.hasContinue, newRun: go } }, state);
   const canTutorial = typeof actions.startTutorial === "function"; // TODO(教學)：session 有教學入口後由 main.js 提供 actions.startTutorial，按鈕就會自動啟用
   const node = el(`
     <div class="lobby-screen">
       <div class="lobby-top">
         <div class="lobby-title"><h1>${esc(t("ui.lobby"))}</h1><small>${esc(t("ui.lobby.sub"))}</small></div>
-        <div class="lobby-party panel">
-          <div class="party-label">${esc(t("ui.lobby.party"))} <b>1 / 4</b></div>
-          <div class="party-seats">
-            <div class="seat you"><span class="seat-dot"></span>${esc(t("ui.lobby.you"))}<em>${esc(t("ui.lobby.host"))}</em></div>
-            ${[1, 2, 3].map(() => `<div class="seat empty">${esc(t("ui.lobby.emptySeat"))}</div>`).join("")}
-          </div>
-          <div class="party-actions">
-            <!-- TODO(多人)：建立房間／加入房間（房間碼）、準備、房主開始；見 docs/MULTIPLAYER_HANDOFF.md 第 4 階段 -->
-            <button class="btn small" data-mp="create" disabled>${esc(t("ui.lobby.mpCreate"))}</button>
-            <button class="btn small" data-mp="join" disabled>${esc(t("ui.lobby.mpJoin"))}</button>
-            <small>${esc(t("ui.lobby.mpSoon"))}</small>
-          </div>
-        </div>
+        <div class="lobby-party panel">${partyHtml(content, mp, room)}</div>
       </div>
       <div class="lobby-body">
         <div class="lobby-main"></div>
@@ -75,6 +132,7 @@ export function lobbyScreen(ctx, state) {
         </div>
       </div>
     </div>`);
+  wireParty(node, ctx, mp, room, state);
   node.querySelector(".lobby-main").appendChild(select); // 整個選角節點搬進來（它的按鈕在點擊時才查自己的子元素，不能拆開）；全螢幕外框由 CSS 取消
 
   const current = node.querySelector(".dejavu-current");

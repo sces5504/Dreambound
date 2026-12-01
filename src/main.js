@@ -29,7 +29,7 @@ import { loadSettings, saveSettings, SHAKE_LEVELS } from "./ui/settings.js";
 import { createTitleIdle } from "./ui/title_idle.js";
 import { runLoading } from "./ui/loading_screen.js";
 import { prefetchAudio } from "./audio/prefetch.js";
-import { startMultiplayer, createStatusLine } from "./net/mp_boot.js"; // 多人（開發用入口 ?mp=host｜join）
+import { startMultiplayer, createLobbyController } from "./net/mp_boot.js"; // 多人：大廳控制器；開發用入口 ?mp=host｜join
 
 const params = new URLSearchParams(location.search);
 const assets = ASSET_SETS[params.get("assets") ?? "default"] ?? ASSET_SETS.default;
@@ -47,8 +47,8 @@ const replayName = params.get("replay");
 const storage = replayName ? createMemoryStorage() : window.localStorage;
 
 // 多人（開發用入口 ?mp=host｜join，見 src/net/mp_boot.js）：session 換成多人的替身（src/net/mp_session.js）。沒帶 mp＝單人，以下完全照舊。
-const mp = params.get("mp") ? startMultiplayer({ params, content, storage }) : null;
-const mpStatus = mp ? createStatusLine(mp) : null;
+let mp = params.get("mp") ? startMultiplayer({ params, content, storage }) : null;
+const mpLobby = createLobbyController({ content, storage, params }); // 大廳的「建立房間／加入房間」（src/ui/screen_lobby.js 透過 actions.mp 使用）
 /** 以「自己的英雄」為焦點執行 fn：多人房主的畫面、介面、音效讀 world.hero 時用（單人直接執行）。 */
 const asLocal = (world, fn) => (mp ? mp.session.local(world, fn) : fn());
 let session = mp ? mp.session : createSession({ content, storage, chooseBossUpgrade: true });
@@ -211,7 +211,8 @@ function stepPreview() {
 }
 
 const actions = {
-  toTitle() { paused = false; preview = null; if (mp) return; view = "title"; session = createSession({ content, storage, chooseBossUpgrade: true }); }, // 多人：沒有標題可回（M6 的大廳再處理）
+  toTitle() { paused = false; preview = null; if (mp) { location.href = location.pathname; return; } mpLobby.leave(); view = "title"; session = createSession({ content, storage, chooseBossUpgrade: true }); }, // 多人：離開＝重新載入回標題（連線一起結束）
+  mp: mpLobby,
   toLobby() { paused = false; view = "lobby"; },
   toSelect() { actions.toLobby(); }, // 舊名（標題「新的夢境」、結算「再來一局」）：選角已併進大廳
   toCodex() { paused = false; preview = null; view = "codex"; },
@@ -312,7 +313,7 @@ function tick() {
   asLocal(world, () => renderer.tickCamera(world)); // 鏡頭在 tick 上跟隨，避免與英雄相對抖動
 }
 function tickOnce() {
-  if (view === "game" && session.view === "room" && !paused) {
+  if (view === "game" && session.view === "room" && (!paused || mp)) { // 多人：開選單不暫停（規格 COOP_RULES 第 8 節）；輸入在選單開著時本來就停用
     const w = session.world;
     const cmd = demo ? asLocal(w, () => autopilot(w)) : input.command();
     session.step(cmd);
@@ -353,7 +354,14 @@ function tickOnce() {
 }
 
 const titleIdle = createTitleIdle(document.getElementById("ui")); // 標題閒置 10 秒：介面化灰、只看示範戰鬥（src/ui/title_idle.js）
-function syncUi() { asLocal(session.world, syncUiNow); mpStatus?.update(); }
+function syncUi() {
+  if (!mp) { // 大廳裡房主按了出發（或客端收到開始）：換成多人的 session
+    const game = mpLobby.takeGame();
+    if (game) { mp = game; session = mp.session; view = "game"; paused = false; if (mp.startClock) hostClock = mp.startClock((n) => { if (!frozen) for (let i = 0; i < n; i++) tick(); }); }
+  }
+  asLocal(session.world, syncUiNow);
+  ui.updateCoop(session, view === "game"); // 多人 HUD（隊友框、橫幅；單人不顯示）
+}
 function syncUiNow() {
   titleIdle.update(view === "title" && !paused && !devConsole.open);
   if (view === "game" && session.view === "title") view = "title"; // 教學結束：回標題
@@ -515,6 +523,7 @@ runLoading([
   } },
 ]).then(() => {
   if (replayName) startReplay(replayName);
+  if (!mp && mpLobby.invitedCode) view = "lobby"; // 邀請連結（?room=房間碼）：直接到大廳，房間碼已經填好
   if (mp) { // 多人：直接進遊戲（房主先到地圖選路；客端等房主進房）
     view = "game";
     if (mp.startClock) hostClock = mp.startClock((n) => { if (!frozen) for (let i = 0; i < n; i++) tick(); });

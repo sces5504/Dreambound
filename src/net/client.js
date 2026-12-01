@@ -24,6 +24,7 @@ export function createClient({ transport, hostId, content, refs, name = "", play
   let history = []; // [{ tick, at（收到的時間）, pos: { id: [x, y, dir] } }]
   let eventQueue = []; // 還沒播的事件
   let ack = 0, seq = 0, unacked = []; // 自己的輸入：[{ seq, cmd }]
+  let run = null; // 房主送來的一局資料（自己這一份：地圖、結算、配裝…；進房與回地圖時更新）
   let lastNeed = -Infinity, now = 0, shown = null, idle = null; // idle：房主不在房間裡時的畫面（"map"｜"results"）
   const acts = new Map(); // 還沒收到回覆的一次性操作：id → { msg, sentAt }
   let actSeq = 0, lastResult = null;
@@ -48,6 +49,7 @@ export function createClient({ transport, hostId, content, refs, name = "", play
       const fresh = msg.epoch !== epoch || !view;
       epoch = msg.epoch; n = msg.n; seat = msg.seat;
       mirror = msg.state;
+      if (msg.run) run = reviveState(msg.run, refs);
       stats.keyframes++;
       idle = null;
       if (fresh) { view = createRoomView(content, msg); history = []; eventQueue = []; shown = null; }
@@ -59,6 +61,8 @@ export function createClient({ transport, hostId, content, refs, name = "", play
     } else if (msg.t === "idle") {
       if (msg.epoch < epoch) return;
       view = null; mirror = null; history = []; eventQueue = []; idle = msg.view ?? "map"; // 房主在選路／結算：沒有房間可看
+      if (msg.seat !== undefined) seat = msg.seat;
+      if (msg.run) run = reviveState(msg.run, refs);
     } else if (msg.t === "snap") {
       if (msg.epoch !== epoch || !mirror) { if (msg.epoch > epoch || !mirror) needKeyframe(); else stats.stale++; return; }
       if (msg.n <= n) { stats.stale++; return; }
@@ -121,6 +125,10 @@ export function createClient({ transport, hostId, content, refs, name = "", play
     get ready() { return !!view; },
     /** "connecting"（還沒收到任何東西）｜"waiting"（房主在選路／結算）｜"room" */
     get status() { return view ? "room" : idle ? "waiting" : "connecting"; },
+    /** 房主不在房間裡時他那邊的畫面（"map"｜"results"）；在房間裡＝null。 */
+    get idleView() { return view ? null : idle; },
+    /** 房主送來的一局資料（自己這一份）。 */
+    get run() { return run; },
     get pending() { return unacked.length; },
     get mirror() { return mirror; }, // 測試用：目前鏡像的房主狀態（純資料）
     /** 向房主報到（要座位）。 */

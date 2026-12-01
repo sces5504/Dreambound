@@ -50,6 +50,14 @@ export function playerRun(run, index = 0) {
 /** 每位玩家的視角（單人：[run]）。 */
 export const playerRuns = (run) => (isCoop(run) ? baseRun(run).players.map((_, i) => playerRun(run, i)) : [baseRun(run)]);
 
+/** 第 index 位玩家看到的一局（一般物件：共用欄位＋他自己的欄位）。給客端的地圖、結算畫面與 HUD 用；改它不會改到真的 run。 */
+export function flatRun(run, index = 0) {
+  const base = baseRun(run);
+  if (!isCoop(base)) return base;
+  const { players, ...shared } = base;
+  return { ...shared, ...players[index], playerIndex: index, playerCount: players.length };
+}
+
 /** 把配裝與手上物品的實例 uid 全部加上 offset（多人建局時讓每位玩家的物品 uid 不重複）。 */
 function shiftUids(fields, offset) {
   const bump = (item) => { if (item && Number.isInteger(item.uid)) item.uid += offset; };

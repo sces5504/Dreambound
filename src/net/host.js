@@ -10,10 +10,11 @@ import { drainEvents } from "../sim/world.js";
 import { decodeCommand } from "../run/commands.js";
 import { captureState, diffState, plainValue } from "./snapshot.js";
 import { SNAP_EVERY, PROTOCOL_VERSION, releasePresses, mergeCommands } from "./protocol.js";
+import { flatRun } from "../run/players.js";
 
 const MAX_BACKLOG = 4; // 某個座位積了超過這麼多筆輸入就併起來追進度
 
-export function createHost({ session, transport, refs }) {
+export function createHost({ session, transport, refs, maxSeats = 4 }) { // maxSeats：這一局有幾位玩家（開始之後不能再加人）
   const seats = [{ peer: null }]; // 座位 → { peer（null＝房主自己）, queue: [{ seq, cmd }], received（收到的最新序號）, consumed（用掉的最新序號）, last }
   let world = null, epoch = 0, n = 0, prev = null, pending = [], lastEvents = [];
 
@@ -24,14 +25,18 @@ export function createHost({ session, transport, refs }) {
   function assign(peer) {
     let i = seatOf(peer);
     if (i >= 0) return i;
-    if (seats.length >= 4) return -1;
+    if (seats.length >= maxSeats) return -1;
     seats.push({ peer, queue: [], received: 0, consumed: 0, last: null });
     return seats.length - 1;
   }
 
+  /** 這個座位的玩家看到的一局資料（地圖、結算、自己的配裝…）。 */
+  const runFor = (seat) => (session.run ? plainValue(flatRun(session.run, seat), refs) : null);
   function roomMessage(seat) {
-    return { t: "room", v: PROTOCOL_VERSION, epoch, seat, seats: seats.length, roomId: world.roomId, roomSeed: world.roomSeed, nodeType: world.nodeType, n, tick: world.tick, state: prev };
+    return { t: "room", v: PROTOCOL_VERSION, epoch, seat, seats: seats.length, roomId: world.roomId, roomSeed: world.roomSeed, nodeType: world.nodeType, n, tick: world.tick, state: prev, run: runFor(seat) };
   }
+  /** 房主不在房間裡（選路、結算）：客端照這份資料顯示地圖或結算畫面。 */
+  const idleMessage = (seat) => ({ t: "idle", epoch, seat, view: session.view, run: runFor(seat) });
 
   /** 進了新房間（或第一次）：世代＋1，送完整狀態給每一位。 */
   function startRoom() {
@@ -65,7 +70,7 @@ export function createHost({ session, transport, refs }) {
   function leaveRoom() {
     if (!world) return;
     world = null; prev = null;
-    for (const s of remoteSeats()) transport.send(s.peer, { t: "idle", epoch, view: session.view });
+    for (const s of remoteSeats()) transport.send(s.peer, idleMessage(s.index));
   }
 
   /** 這個 tick 第 i 個座位要用的命令：排隊中最舊的一筆；積太多就併起來；沒有新的就沿用上一筆（按鍵放開）。 */
@@ -81,7 +86,7 @@ export function createHost({ session, transport, refs }) {
     if (msg.t === "hello") {
       const seat = assign(from);
       if (seat < 0) return transport.send(from, { t: "full" });
-      if (world) transport.send(from, roomMessage(seat));
+      transport.send(from, world ? roomMessage(seat) : idleMessage(seat));
     } else if (msg.t === "in") {
       const s = seats[seatOf(from)];
       if (!s) return;

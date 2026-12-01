@@ -132,7 +132,19 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: .12em;
 .seat.you em { font-style: normal; font-size: 10px; color: var(--gold); border: 1px solid var(--gold-dim); padding: 0 4px; margin-left: auto; }
 .seat.empty { border-style: dashed; justify-content: center; opacity: .6; }
 .seat-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 8px var(--teal); }
-.party-actions { display: flex; align-items: center; gap: 8px; }
+.party-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* 多人大廳：暱稱／房間碼輸入框、座位上的名字與狀態 */
+.mp-input { width: 96px; padding: 5px 8px; background: rgba(0, 0, 0, .45); border: 1px solid #3a3a30; color: var(--text); font: inherit; font-size: 12px; }
+.mp-input.code { width: 78px; text-transform: uppercase; letter-spacing: 2px; }
+.mp-input:focus { outline: none; border-color: var(--gold-dim); }
+.mp-code { font-size: 12px; color: var(--muted); }
+.mp-code b { color: var(--gold); font-size: 16px; letter-spacing: 3px; margin-left: 4px; user-select: all; }
+.mp-status { color: var(--gold); }
+.seat-name { display: flex; flex-direction: column; line-height: 1.2; }
+.seat-name small { color: var(--muted); font-size: 10px; }
+.seat em { font-style: normal; font-size: 10px; border: 1px solid #3a3a30; padding: 0 4px; margin-left: auto; white-space: nowrap; }
+.seat em.ok { color: var(--teal); border-color: var(--teal); }
+.seat em.wait { color: var(--muted); }
 .party-actions small { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .lobby-body { width: min(1480px, 97vw); display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; align-items: start; min-height: 0; }
 .lobby-main { min-width: 0; }
@@ -772,3 +784,23 @@ b.val { color: var(--gold-hi); font-weight: 600; }
 @supports not selector(::-webkit-scrollbar) {
   * { scrollbar-width: thin; scrollbar-color: #8f7240 rgba(0, 0, 0, .5); }
 }
+
+/* ── 多人 HUD（src/ui/hud_coop.js）：隊友框、房間碼、上方橫幅。沿用 .hp-bar、.prompt-line、.prompt-keys、.kbd ── */
+#hud-coop { position: fixed; inset: 0; pointer-events: none; }
+.coop-party { position: fixed; left: 20px; top: 34%; width: 190px; display: flex; flex-direction: column; gap: 6px; }
+.coop-room { font-size: 11px; color: var(--muted); letter-spacing: .16em; text-shadow: 0 1px 0 #000; }
+.coop-mates { display: flex; flex-direction: column; gap: 6px; }
+.coop-mate { background: rgba(6, 8, 9, .62); border: 1px solid #2c2d27; padding: 4px 8px 6px; box-shadow: 0 0 0 1px #000, 0 4px 14px rgba(0, 0, 0, .5); }
+.coop-mate .who { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; letter-spacing: .08em; margin-bottom: 3px; text-shadow: 0 1px 0 #000; }
+.coop-mate .who b { font-family: var(--serif); font-weight: normal; color: var(--gold-hi); max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coop-mate .who small { color: #bfe6ff; font-family: var(--serif); margin-left: 6px; }
+.coop-mate .who em { font-style: normal; font-size: 10px; color: var(--red); letter-spacing: .1em; }
+.coop-mate .hp-bar { height: 6px; }
+.coop-mate.down { border-color: #5a2620; }
+.coop-mate.down .who b { color: var(--muted); }
+.coop-banner { position: fixed; left: 50%; top: 84px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; animation: rise .25s both; }
+.coop-banner.hidden { display: none; }
+.coop-banner .prompt-line b { font-family: var(--serif); color: var(--gold-hi); font-size: 18px; margin-left: 8px; }
+.coop-banner .prompt-line.warn { border-color: #7a3a30; color: #ffb4a6; }
+.coop-banner .prompt-keys { display: flex; gap: 14px; }
+#hud.cinematic ~ #hud-coop > * { opacity: 0; }

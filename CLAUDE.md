@@ -150,6 +150,7 @@ src/ui/                    ── DOM 介面 ──
   ui.js                    總管：決定顯示哪個畫面、每幀更新 HUD 與編輯面板
   screen_lobby.js          大廳（標題 → 大廳 → 開局）：包住 screen_select 的選角面板＋隊伍區（多人入口，按鈕停用）＋既視感＋清醒夢（lucid_window.js）＋教學（停用）
   screen_title / screen_select / screen_map（星圖風格）/ screen_results / screen_pause .js  各畫面
+  hud_coop.js              多人的 HUD（隊友框、房間碼、上方橫幅：過房提案、連線狀態、倒地…；沿用 HUD 的元件樣式）
   hud.js                   房間 HUD（生命、技能列＋精華插槽、提示、手上物品、首領血條；可再按的記憶發亮、精華／持續記憶觸發時圖示閃）
   dev_console.js           測試控制台（~ 鍵；clear 通關房間、nocd 無冷卻、spawn 放互動要素、cls 清空控制台）與 debug 浮動選單（拿記憶／精華、加金幣夢塵、升降等級品質）
   loading_screen.js        開遊戲的讀取畫面（進度條、餘燼、小提示；main.js runLoading 先載特效模組、音檔、字型）
@@ -174,13 +175,14 @@ src/net/                   ── 多人連線（docs/MULTIPLAYER_HANDOFF.md、d
   transport_webrtc.js      跨電腦的傳輸（WebRTC 資料通道，PeerJS＋公開信令；網址 &net=rtc）；ice_config.js＝STUN／TURN 清單（預留 TURN）
   host_clock.js            房主的模擬時鐘（背景 Worker 計時器＋網頁鎖；分頁在背景也照跑）
   mp_session.js            給主程式與介面的 session 替身（hostFacade、clientFacade）
-  mp_boot.js               多人的開發用入口（?mp=host｜join&room=代號）與狀態列
+  lobby.js                 多人大廳的連線邏輯（入座、暱稱、選角、準備、房主設定、開始）
+  mp_boot.js               多人的啟動：大廳控制器（房間碼、邀請連結 ?room=碼、開始後交出 mp 物件）＋開發用入口（?mp=host｜join&room=代號）
 src/bot/autopilot.js       確定性機器人（測試與示範）；route.js 機器人選路（自由地圖）
 src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
 src/vendor/peerjs/         第三方 MIT WebRTC 函式庫 PeerJS 1.5.5（不要直接改；只有多人用 WebRTC 時載入）
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
                            單人逐 tick 基準（多人改造的安全網）：sp_scenarios.mjs（29 個情境）、sp_trace.mjs（錄製＋逐 tick 雜湊）、sp_baseline.test.mjs、baseline/（凍結的腳本與摘要）；
-                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；同步：net_snapshot.test.mjs、net_core.test.mjs（共用 net_harness.mjs）
+                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；同步：net_snapshot.test.mjs、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs
 docs/                      PROGRESS、PLAN（含「多人合作」階段 M0–M7 與延後清單）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、GAME_AUDIT（全遊戲稽核）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
                            ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要、LOOPS.md 週目與難度成長、LIMBO.md 靈薄獄、COOP.md 合作模式規格摘要）、AUDIO_REQUESTS（需要音效工作配合的事項）
 assets/audio/              自訂音檔：sounds.json（音效）、music.json＋music/（背景音樂）；README 有全部槽位

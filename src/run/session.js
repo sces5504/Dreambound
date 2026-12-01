@@ -199,6 +199,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     s.world.devGod = !!s.devGod; // 測試控制台的 god
     s.world.devNoCd = !!s.devNoCd; // 測試控制台的 nocd
     s.world.huntLevel = s.run.map.hunter?.huntLevel ?? 0; // 獵殺威脅等級（忘咆等技能讀）
+    if (coopRun()) s.world.party = runRef.players.map((p) => ({ id: p.id, name: p.name })); // 多人：隊伍名單（照座位；HUD 的隊友框用）
     s.world.heroes.forEach((hero, i) => applyRunEffects(s.world, hero, { ...setups[i].heroSetup.runFx, fillCharges: true }, setups[i].heroSetup.hp)); // 混沌祭壇屬性、詛咒（跨房）；進房補滿迴避充能
     s.travel = null; // 多人的過房提案
     s.deathTimer = 0;
