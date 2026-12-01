@@ -1,4 +1,4 @@
-## 小頭目照規格做完＋小怪招式檢查（2026-12-01，分支 mp/framework；已提交、**還沒推送**）
+## 小頭目照規格做完＋小怪招式檢查（2026-12-01，分支 mp/framework；已推送上線，通訊協定版本 4）
 使用者：「檢查一下，小首領的招式是否有照規格做進去，我感覺沒有。小怪的招式也可以順便檢查」→「那把小首領的按照規格做進去」。
 完整對照與清單在 **docs/ENEMY_MOVES_AUDIT.md**（第 1–2 節小頭目＝做完；第 3 節小怪＝只有檢查結果，還沒修）。
 - **五種隨機特技**（規格 MiniBossEffect，之前完全沒有）：血棘、冰環、法球、旋箭、不穩爆裂。資料 `src/content/miniboss_effects.js`、模擬 `src/sim/miniboss_effects.js`、畫面 `src/render/miniboss_fx.js`。
