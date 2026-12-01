@@ -129,7 +129,7 @@ export function createClient({ transport, hostId, content, refs, name = "", play
       if (unacked.length > INPUT_KEEP) unacked.shift();
       if (view && mirror) { // 按下就先在本機開始（閃避、攻擊起手）
         const hero = view.heroes[seat], auth = mirror.entities[mirror.heroes[seat]];
-        if (hero && auth) predictor.onInput({ view, auth, hero, cmd, seq, ack, unacked, now, tick: mirror.tick });
+        if (hero && auth) predictor.onInput({ view, auth, hero, cmd, seq, ack, unacked, now, tick: mirror.tick, state: mirror, refs, seat, held: view.loot?.held ?? null }); // state／refs：技能預演要用房主狀態的複本試跑
       }
       transport.send(hostId, { t: "in", list: unacked.map((u) => [u.seq, encodeCommand(u.cmd)]) });
     },

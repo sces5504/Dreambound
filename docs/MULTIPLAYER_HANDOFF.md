@@ -168,6 +168,20 @@ GitHub Pages 靜態網站；2–4 位朋友合作、不防作弊；房主跑權�
 - 使用者會先自己手動測試（同機兩分頁／同一個 Wi-Fi 兩台電腦），回報問題後再繼續做「第一版還沒照規格做完的」（docs/PLAN.md）。
 - 上線前要檢查：Pages 的子路徑（index.html 用相對路徑，應該可以）、`src/vendor/peerjs/` 有跟著上去、需不需要 `.nojekyll`、`tests/` 要不要一起放（`?replay=` 會抓 tests/cases）。
 
+### 6.8 網路技術參考的比較紀錄（2026-12-01；使用者提供 `sodrecomp/deliverables/network_reference/`）
+那份資料是原始遊戲連線做法的靜態研究（擁有者客端算一般移動、其他端外推；技能正式施放走伺服器），明講「不是強制改架構、先比較再採用」。逐項決定：
+| 項目 | 決定 | 原因／位置 |
+|---|---|---|
+| 一般移動改成客端位置權威 | **不採用**，保留「房主判定＋客端重播未確認輸入」 | 已經有、有測試、手感即時；換權威會牽動碰撞與命中。沒有實測顯示現況有問題。 |
+| 其他角色改成速度外推＋SmoothDamp | **不採用**，保留歷史緩衝內插（晚 3 tick） | 兩者取捨不同，沒有實測依據；不疊兩層。 |
+| 技能的預演 | **做得比來源多**：Q/W/E/R 與特殊位移都預演（來源主流程是等伺服器） | 使用者要求；只預演畫面（姿勢、起手特效、位移、冷卻顯示），命中／傷害／無敵仍只由房主（參考資料同樣要求）。`src/net/predict_sandbox.js`。 |
+| 預演事件精準配對（castId／inputSeq） | **部分採用**：配對改成「種類＋技能＋階段」，不再只比種類 | 密集施放時不會吃到別的事件。用輸入序號的完全精準配對列在 PLAN（還沒做）。 |
+| 同房傳送／擊退後清掉舊預測（motionEpoch） | **部分採用**：被暈、被擊退時清掉進行中的預演；位置差超過 1.5 格直接對齊（原本就有） | 還沒有獨立的 motionEpoch 欄位；傳送那一幀會有一次對齊（量到單幀 8 格，下一幀就對上）。 |
+| 超過輸入保留窗（30 筆≈0.5 秒）的行為 | **採用**：未確認輸入滿了就不再開始新的預演 | `client_predict.js onInput`。房主停擺時客端另有「房主沒有回應」的橫幅。 |
+| 拆成可靠＋不可靠兩條通道 | 不做（維持可靠有序） | 參考資料也說先測現有通道的排隊問題；列在延後清單。 |
+| 歷史碰撞回溯、完整回滾、房主遷移 | 不做 | 參考資料同樣不要求。 |
+沒有實測數字的地方（真實網路下的手感、高延遲擦身閃避）仍是「未測」，等使用者的真實裝置測試。
+
 ### 6.5 網路查證摘要（2026-12-01 查官方頁面；部署前再確認一次）
 - Cloudflare Durable Objects 在免費方案可用：每天 100,000 次請求、13,000 GB-s；**收進來的 WebSocket 訊息每 20 則算 1 次請求，送出去不計**；超過當天額度會失敗到 00:00 UTC（台灣 08:00）。付費方案每月 5 美元。<https://developers.cloudflare.com/durable-objects/platform/pricing/>、<https://developers.cloudflare.com/workers/platform/pricing/>、<https://developers.cloudflare.com/workers/platform/limits/>
 - Cloudflare TURN：支援 443/tcp 與 TLS；每 GB 0.05 美元；免費額度兩個官方頁面寫法不一致（FAQ 寫 1,000 GB）。憑證要由 Worker 用密鑰產生。<https://developers.cloudflare.com/realtime/turn/>、<https://developers.cloudflare.com/realtime/turn/faq/>
