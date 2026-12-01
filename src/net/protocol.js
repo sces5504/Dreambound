@@ -3,9 +3,12 @@
 //   { t: "hello", name, playerId, version }      想加入（大廳在 M6；M3 的測試入口直接入座）
 //   { t: "in", list: [[seq, 編碼後的命令], …] }   輸入：還沒被確認的全部一起送（掉了一包也補得回來）；命令編碼見 src/run/commands.js
 //   { t: "need", epoch }                          請房主重送完整狀態（發現序號跳號、或太久沒收到）
+//   { t: "act", id, kind, data }                  一次性的操作（不是每 tick 的輸入）：kind "edit"＝編輯面板的操作（data＝session.edit 的 op）
+//                                                 id＝這位玩家自己編的請求編號；沒收到回覆會重送，房主對同一個 id 只執行一次、回同一個結果
 // 房主 → 客端：
 //   { t: "room", epoch, seat, seats, roomId, roomSeed, nodeType, n, tick, state }   進房／重送：完整狀態（seat＝收的人坐第幾位）
 //   { t: "snap", epoch, n, tick, d, ev, ack }     每 SNAP_EVERY 個 tick：d＝跟上一份的差異（沒變就省略）、ev＝這段時間的事件、ack＝每個座位已經用掉的輸入序號
+//   { t: "res", id, result }                      act 的結果（{ ok, reason? }）
 //   { t: "idle", epoch, view }                    房主不在房間裡（選路、結算）：客端顯示等待
 // epoch＝房間世代（每次進新房間＋1，舊房間的訊息一律丟掉）；n＝這個房間裡的第幾份（客端檢查有沒有跳號）。
 // 呼叫者：src/net/host.js、src/net/client.js。

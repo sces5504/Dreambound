@@ -37,8 +37,28 @@ export function createHost({ session, transport, refs }) {
   function startRoom() {
     world = session.world;
     epoch++; n = 0; pending = [];
+    refreshUiHints(world);
     prev = captureState(world, refs);
     for (const s of remoteSeats()) transport.send(s.peer, roomMessage(s.index));
+  }
+
+  /** 執行某個座位送來的一次性操作，回傳結果（純資料）。 */
+  function runAct(seat, msg) {
+    if (msg.kind === "edit") {
+      if (session.view !== "room" || !session.world) return { ok: false, reason: "not-in-room" };
+      const r = session.forPlayer(seat, () => session.edit(msg.data));
+      return { ok: !!r?.ok, reason: r?.reason ?? null };
+    }
+    return { ok: false, reason: "unknown-act" };
+  }
+
+  /** 每位玩家的介面提示（旁邊可以互動的東西、能不能在這裡升級…）：房主算好放進他那份戰利品資料，客端的 HUD 直接讀。 */
+  function refreshUiHints(w) {
+    if (!w.lootByPlayer) return;
+    w.lootByPlayer.forEach((loot, i) => {
+      if (!loot || !w.heroes[i]) return;
+      loot.ui = session.forPlayer(i, () => ({ near: session.nearby(), well: session.nearWell(), editShrine: session.editShrine(), exitConfirming: session.exitConfirming(), loopExit: session.loopExit() }));
+    });
   }
 
   /** 離開房間（回地圖、結算）：告訴大家現在沒有房間可看。 */
@@ -70,6 +90,15 @@ export function createHost({ session, transport, refs }) {
         s.received = seq;
         s.queue.push({ seq, cmd: decodeCommand(enc) });
       }
+    } else if (msg.t === "act") {
+      const seat = seatOf(from), s = seats[seat];
+      if (!s) return;
+      s.acts ??= new Map(); // 請求編號 → 結果（同一個請求重送時回原結果，不重做；規格 COOP_RULES 第 2 節）
+      if (!s.acts.has(msg.id)) {
+        s.acts.set(msg.id, runAct(seat, msg));
+        if (s.acts.size > 64) s.acts.delete(s.acts.keys().next().value);
+      }
+      transport.send(from, { t: "res", id: msg.id, result: s.acts.get(msg.id) });
     } else if (msg.t === "need") {
       const seat = seatOf(from);
       if (seat >= 0 && world && msg.epoch <= epoch) transport.send(from, roomMessage(seat));
@@ -92,6 +121,7 @@ export function createHost({ session, transport, refs }) {
       for (const ev of lastEvents) pending.push(plainValue(ev, refs));
       if (session.world !== w) { if (session.view !== "room") leaveRoom(); return; } // 這個 tick 離開房間了：新房間下個 tick 再處理
       if (w.tick % SNAP_EVERY) return;
+      refreshUiHints(w);
       const state = captureState(w, refs);
       const msg = { t: "snap", epoch, n: ++n, tick: w.tick, ack: seats.map((s) => s.consumed ?? 0) };
       const d = diffState(prev, state);

@@ -71,4 +71,21 @@ export default {
     const snap = () => { const m = match({ net: { latency: 70, jitter: 25, seed: 9 } }).run(900); return JSON.stringify(captureState(m.session.world, refs)); };
     t.eq(snap(), snap());
   },
+
+  "客端的編輯面板操作送到房主執行：交換 Q／R 之後，房主那邊這位玩家的配裝真的換了；同一個請求重送只做一次"(t) {
+    const m = match({ net: { latency: 40, loss: 0.2, ordered: false, seed: 4 } }).run(120, { hostCmd: idle, clientCmd: idle });
+    const guest = () => m.session.forPlayer(1, () => m.session.run.equipment.slots);
+    const before = { q: guest().q?.id, r: guest().r?.id };
+    t.ok(before.q && before.r && before.q !== before.r, "一開始 Q、R 都有技能");
+    m.client.act("edit", { type: "swapSkills", a: "q", b: "r" });
+    m.run(240, { hostCmd: idle, clientCmd: idle }); // 掉包 20%：靠重送
+    t.eq(m.client.pendingActs, 0, "收到房主的回覆了");
+    t.eq({ q: guest().q?.id, r: guest().r?.id }, { q: before.r, r: before.q }, "只換了一次（重送沒有換回去）");
+    t.ok(m.client.lastResult?.ok, "結果是成功");
+    const host0 = m.session.forPlayer(0, () => m.session.run.equipment.slots.q?.id);
+    t.ok(host0 && host0 !== before.r, "房主自己的配裝沒被動到");
+    const view = m.frame.world;
+    t.eq(view.loot.equipment.slots.q.id, before.r, "客端看到的配裝也更新了");
+    t.ok("ui" in view.loot && "near" in view.loot.ui, "房主把互動提示放進這位玩家的資料");
+  },
 };

@@ -54,9 +54,12 @@ export function clientFacade(client) {
     },
     step(command) { client.sendInput(command); },
     takeEvents() { const out = events; events = []; return out; },
-    // 還沒做的操作（M5 的命令入口）：互動提示、編輯面板、選路
-    nearby: () => null, nearWell: () => false, editShrine: () => null, exitConfirming: () => false, loopExit: () => false,
-    edit: () => ({ ok: false, reason: "client" }), dev: () => ({ ok: false, reason: "只有房主能用測試指令" }), chooseNode() {},
+    // 介面提示：房主算好放在自己那份戰利品資料裡（host.js refreshUiHints）
+    nearby: () => frame?.world.loot?.ui?.near ?? null, nearWell: () => !!frame?.world.loot?.ui?.well, editShrine: () => frame?.world.loot?.ui?.editShrine ?? null,
+    exitConfirming: () => !!frame?.world.loot?.ui?.exitConfirming, loopExit: () => !!frame?.world.loot?.ui?.loopExit,
+    /** 編輯面板的操作：送給房主執行。先回「成功」讓面板繼續，真正的結果會出現在房主之後送來的配裝裡（被拒絕就什麼都不會變）。 */
+    edit(op) { client.act("edit", op); return { ok: true, pending: true }; },
+    dev: () => ({ ok: false, reason: "只有房主能用測試指令" }), chooseNode() {}, // 選路：等過房提案做好（M5）
     restartRoom: () => false, continueRun: () => ({ ok: false, error: "multiplayer" }),
     local: (world, fn) => fn(), // 觀看世界的 world.hero 本來就是自己的英雄
   };

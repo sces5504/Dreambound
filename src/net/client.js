@@ -25,6 +25,8 @@ export function createClient({ transport, hostId, content, refs, name = "", play
   let eventQueue = []; // 還沒播的事件
   let ack = 0, seq = 0, unacked = []; // 自己的輸入：[{ seq, cmd }]
   let lastNeed = -Infinity, now = 0, shown = null, idle = null; // idle：房主不在房間裡時的畫面（"map"｜"results"）
+  const acts = new Map(); // 還沒收到回覆的一次性操作：id → { msg, sentAt }
+  let actSeq = 0, lastResult = null;
   const stats = { snaps: 0, gaps: 0, keyframes: 0, stale: 0, bytesIn: 0 };
 
   const posOf = (state) => { const pos = {}; for (const id of state.order) { const e = state.entities[id]; if (e) pos[id] = [e.x, e.y, e.dir ?? 0]; } return pos; };
@@ -51,6 +53,9 @@ export function createClient({ transport, hostId, content, refs, name = "", play
       if (fresh) { view = createRoomView(content, msg); history = []; eventQueue = []; shown = null; }
       updateRoomView(view, mirror, refs, seat);
       remember(msg.tick);
+    } else if (msg.t === "res") {
+      acts.delete(msg.id); // 房主已經處理（結果會反映在之後的狀態裡）
+      lastResult = msg.result;
     } else if (msg.t === "idle") {
       if (msg.epoch < epoch) return;
       view = null; mirror = null; history = []; eventQueue = []; idle = msg.view ?? "map"; // 房主在選路／結算：沒有房間可看
@@ -126,9 +131,19 @@ export function createClient({ transport, hostId, content, refs, name = "", play
       if (unacked.length > INPUT_KEEP) unacked.shift();
       transport.send(hostId, { t: "in", list: unacked.map((u) => [u.seq, encodeCommand(u.cmd)]) });
     },
+    /** 送一次性的操作給房主（例：編輯面板）。沒收到回覆會每 0.3 秒重送；房主對同一個 id 只做一次。 */
+    act(kind, data) {
+      const msg = { t: "act", id: `${playerId || "c"}-${++actSeq}`, kind, data };
+      acts.set(msg.id, { msg, sentAt: now });
+      transport.send(hostId, msg);
+      return msg.id;
+    },
+    get pendingActs() { return acts.size; },
+    get lastResult() { return lastResult; },
     /** 每幀：更新觀看世界的時間、位置（別人平滑、自己預測），回傳這一幀該播的事件。 */
     frame(nowMs) {
       now = nowMs;
+      for (const a of acts.values()) if (now - a.sentAt > 300) { a.sentAt = now; transport.send(hostId, a.msg); }
       if (!view || !history.length) {
         if (!idle && now - lastNeed > 1000) { lastNeed = now; transport.send(hostId, { t: "hello", v: PROTOCOL_VERSION, name, playerId }); } // 還沒連上：每秒再報到一次（房主可能還沒開）
         return null;
