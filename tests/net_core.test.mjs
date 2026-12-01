@@ -93,6 +93,35 @@ export default {
     t.ok("ui" in view.loot && "near" in view.loot.ui, "房主把互動提示放進這位玩家的資料");
   },
 
+  "首領之魂（客端）：客端按 F → 只有他被請去開編輯面板（editReq 變大）；他送出升級 → 升的是他自己的配裝；房主也用過才爆發"(t) {
+    const m = match({ net: { latency: 40 } });
+    m.session.chooseBossUpgrade = true;
+    m.run(30, { hostCmd: idle, clientCmd: idle });
+    const w = m.session.world, run = baseRun(m.session.run), node = run.currentNode;
+    w.entities.filter((e) => e.type === "enemy").forEach((e) => { e.alive = false; });
+    w.flags.cleared = true; if (!run.cleared.includes(node)) run.cleared.push(node);
+    m.session.forPlayer(0, () => m.session.dev({ type: "spawn", kind: "bossSoul" }));
+    const shrine = run.shrines[node];
+    w.heroes.forEach((h, i) => { h.x = shrine.x + (i - 0.5) * 0.8; h.y = shrine.y + 1; });
+    m.run(30, { hostCmd: idle, clientCmd: idle });
+    const req0 = m.frame.world.loot.ui.editReq;
+    t.eq(m.frame.world.loot.ui.near?.kind, "shrine", "客端的提示：旁邊是首領之魂");
+    m.run(1, { hostCmd: idle, clientCmd: { ...idle, interact: true } });
+    m.run(30, { hostCmd: idle, clientCmd: idle });
+    t.eq(m.frame.world.loot.ui.editReq, req0 + 1, "客端被請去開編輯面板一次");
+    t.ok(!m.session.forPlayer(0, () => m.session.requestEdit), "房主的面板沒有被打開");
+    const guestQ = () => m.session.forPlayer(1, () => m.session.run.equipment.slots.q.level ?? 1), hostQ = () => m.session.forPlayer(0, () => m.session.run.equipment.slots.q.level ?? 1);
+    const before = [hostQ(), guestQ()];
+    m.client.act("edit", { type: "upgrade", target: { kind: "skill", slot: "q" } });
+    m.run(60, { hostCmd: idle, clientCmd: idle });
+    t.eq([hostQ(), guestQ()], [before[0], before[1] + 1], "升的是客端自己的 Q");
+    t.eq(m.frame.world.loot.equipment.slots.q.level, before[1] + 1, "客端看到自己的配裝升級了");
+    t.ok(!shrine.used && m.frame.world.loot.ui.near?.kind !== "shrine", "房主還沒用：不爆發；客端用過了，不再提示");
+    t.ok(m.session.forPlayer(0, () => m.session.edit({ type: "upgrade", target: { kind: "skill", slot: "q" } })).ok);
+    m.run(10, { hostCmd: idle, clientCmd: idle });
+    t.ok(shrine.used, "兩人都用過＝爆發");
+  },
+
   "觀看世界裡的實體：同一個 id 一直是同一個物件（特效抓著它跟隨），內容會更新；消失的實體不留在清單裡"(t) {
     const m = match({ net: { latency: 30 } }).run(200);
     const view = m.frame.world;

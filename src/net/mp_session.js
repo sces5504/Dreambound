@@ -65,7 +65,7 @@ export function hostFacade(session, host, seat = 0, meta = {}) {
 const NO_EQUIPMENT = { slots: {}, gems: { q: [null, null, null], w: [null, null, null], e: [null, null, null], r: [null, null, null] } };
 
 export function clientFacade(client, meta = {}) {
-  let frame = null, events = [];
+  let frame = null, events = [], editReq = null; // editReq：房主上次送來的「請打開編輯面板」次數
   return {
     isMultiplayer: true, role: "client", client,
     get seat() { return client.seat; },
@@ -87,6 +87,9 @@ export function clientFacade(client, meta = {}) {
     update(now) {
       const f = client.frame(now);
       if (f) { frame = f; events.push(...f.events); } else if (!client.ready) frame = null;
+      // 房主請這位玩家打開編輯面板（首領之魂）：次數變多＝新的請求（第一次看到的數字只當基準，重連不會誤開）
+      const req = frame?.world.loot?.ui?.editReq;
+      if (req !== undefined) { if (editReq !== null && req > editReq) this.requestEdit = true; editReq = req; }
     },
     step(command) { client.sendInput(command); },
     takeEvents() { const out = events; events = []; return out; },

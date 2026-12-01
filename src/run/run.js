@@ -353,30 +353,74 @@ export function useShrine(content, run, nodeIndex, target = null) {
  */
 function useBossSoul(content, run, shrine, target = null) {
   const rng = restoreRng(run.rng.loot);
-  const z = run.zoneIndex ?? 0;
+  const upgraded = soulUpgrade(run, rng, target);
+  const { gold, dust } = soulRewards(run, rng);
+  run.gold += gold; run.dust += dust;
+  const item = soulDrop(content, run, shrine, rng);
+  run.rng.loot = snapshotRng(rng);
+  return { ok: true, item, upgraded, gold, dust, bossSoul: true };
+}
+/** 首領之魂的升級：玩家選的那一件（target）；沒選＝精華依品質加權抽一顆品質 +80，沒有精華就依等級加權抽一個記憶 +1 級。run＝要升級的那位玩家。 */
+function soulUpgrade(run, rng, target) {
   const gems = ACTIVE_SLOTS.flatMap((slot) => run.equipment.gems[slot].map((g, i) => (g ? { slot, i, w: Math.max(1, g.quality) } : null))).filter(Boolean);
   const skills = ACTIVE_SLOTS.map((slot) => (run.equipment.slots[slot] ? { slot, w: Math.max(1, run.equipment.slots[slot].level ?? 1) } : null)).filter(Boolean);
   const pickW = (list) => { let r = nextFloat(rng) * list.reduce((a, b) => a + b.w, 0); for (const x of list) { r -= x.w; if (r < 0) return x; } return list[0]; };
-  let upgraded = null;
   const chosen = target?.kind === "skill" ? run.equipment.slots[target.slot] : target?.kind === "essence" ? run.equipment.gems[target.slot]?.[target.index] : null;
-  if (chosen && target.kind === "skill") { chosen.level = (chosen.level ?? 1) + 1; upgraded = { kind: "skill", id: chosen.id, amount: 1 }; }
-  else if (chosen) { chosen.quality += 80; upgraded = { kind: "essence", id: chosen.id, amount: 80 }; }
-  else if (gems.length) { const g = pickW(gems); run.equipment.gems[g.slot][g.i].quality += 80; upgraded = { kind: "essence", id: run.equipment.gems[g.slot][g.i].id, amount: 80 }; }
-  else if (skills.length) { const k = pickW(skills); run.equipment.slots[k.slot].level = (run.equipment.slots[k.slot].level ?? 1) + 1; upgraded = { kind: "skill", id: run.equipment.slots[k.slot].id, amount: 1 }; }
-  // 規格 Shrine_BossSoul.Explode：金幣 RandomRoundToInt(Range(20+20z, 30+20z))、夢塵 RandomRoundToInt(Range(30+15z, 40+15z))
-  // （ges.bossRewardsGold／DreamDustMin／Max；DropGold 直接給這個數，不再乘經濟倍率）
+  if (chosen && target.kind === "skill") { chosen.level = (chosen.level ?? 1) + 1; return { kind: "skill", id: chosen.id, amount: 1 }; }
+  if (chosen) { chosen.quality += 80; return { kind: "essence", id: chosen.id, amount: 80 }; }
+  if (gems.length) { const g = pickW(gems); run.equipment.gems[g.slot][g.i].quality += 80; return { kind: "essence", id: run.equipment.gems[g.slot][g.i].id, amount: 80 }; }
+  if (skills.length) { const k = pickW(skills); run.equipment.slots[k.slot].level = (run.equipment.slots[k.slot].level ?? 1) + 1; return { kind: "skill", id: run.equipment.slots[k.slot].id, amount: 1 }; }
+  return null;
+}
+/**
+ * 首領之魂爆發的金幣與夢塵。規格 Shrine_BossSoul.Explode：金幣 RandomRoundToInt(Range(20+20z, 30+20z))、夢塵 RandomRoundToInt(Range(30+15z, 40+15z))
+ * （ges.bossRewardsGold／DreamDustMin／Max；DropGold 直接給這個數，不再乘經濟倍率）。
+ */
+function soulRewards(run, rng) {
+  const z = run.zoneIndex ?? 0;
   const gold = randomRound(rng, range(rng, 20 + 20 * z, 30 + 20 * z));
   const dust = randomRound(rng, range(rng, 30 + 15 * z, 40 + 15 * z));
-  run.gold += gold; run.dust += dust;
-  let item = null;
-  if (shrine.bossDrop && content.has(shrine.bossDrop.id) && nextFloat(rng) <= shrine.bossDrop.chance) {
-    const def = content.get(shrine.bossDrop.id); // 首領專屬掉落可以是記憶或精華（礦潮穴首領掉魂燈精華）
-    // 規格：記憶走 SelectSkillAndLevel（該稀有度的等級）、精華走 SelectGemQuality（src/run/loot_scaling.js）；資料的 quality 欄位不再使用
-    const rarity = rarityOf(def);
-    item = dropItem(run, def.kind === "essence" ? { kind: "essence", id: def.id, quality: rollGemQuality(rng, rarity, z) } : { kind: "skill", id: def.id, level: rollSkillLevel(rng, rarity, z) }, shrine.x, shrine.y + 1.4);
+  return { gold, dust };
+}
+/** 首領專屬掉落（一般首領機率 0.1）：抽中就掉在祭壇旁。沒抽中＝null。 */
+function soulDrop(content, run, shrine, rng) {
+  if (!(shrine.bossDrop && content.has(shrine.bossDrop.id) && nextFloat(rng) <= shrine.bossDrop.chance)) return null;
+  const def = content.get(shrine.bossDrop.id), z = run.zoneIndex ?? 0; // 首領專屬掉落可以是記憶或精華（礦潮穴首領掉魂燈精華）
+  // 規格：記憶走 SelectSkillAndLevel（該稀有度的等級）、精華走 SelectGemQuality（src/run/loot_scaling.js）；資料的 quality 欄位不再使用
+  const rarity = rarityOf(def);
+  return dropItem(run, def.kind === "essence" ? { kind: "essence", id: def.id, quality: rollGemQuality(rng, rarity, z) } : { kind: "skill", id: def.id, level: rollSkillLevel(rng, rarity, z) }, shrine.x, shrine.y + 1.4);
+}
+
+// ── 多人的首領之魂（規格 BOSS_SOUL.md「互動與完成」、COOP_RULES 第 4 節）：每位英雄各升級一次（shrine.usedBy 記玩家 id），
+//    全部還能作戰的英雄都用過才爆發一次：金幣夢塵每人一份、首領專屬掉落每人各抽一次。單人走上面的 useBossSoul（一次做完，亂數順序不變）。
+
+/** 這位玩家（player＝他的視角）用首領之魂升級一件配裝。每人一次。 */
+export function bossSoulUse(content, player, nodeIndex, target = null) {
+  const shrine = player.shrines[nodeIndex];
+  if (!shrine || shrine.type !== "bossSoul" || shrine.used || nodeIndex !== player.currentNode) return { ok: false, reason: "no-shrine" };
+  shrine.usedBy = shrine.usedBy ?? [];
+  if (shrine.usedBy.includes(player.playerId)) return { ok: false, reason: "used" };
+  const rng = restoreRng(player.rng.loot);
+  const upgraded = soulUpgrade(player, rng, target);
+  player.rng.loot = snapshotRng(rng);
+  shrine.usedBy.push(player.playerId);
+  return { ok: true, upgraded, bossSoul: true };
+}
+/** 爆發（只會成功一次）：金幣與夢塵抽一次、給 players 裡的每一位；首領專屬掉落每位各抽一次，抽中的掉在祭壇旁並保留給他。回傳 { ok, gold, dust, items }。 */
+export function bossSoulBurst(content, players, nodeIndex) {
+  const first = players[0], shrine = first?.shrines[nodeIndex];
+  if (!shrine || shrine.type !== "bossSoul" || shrine.used) return { ok: false, reason: "no-shrine" };
+  shrine.used = true;
+  const rng = restoreRng(first.rng.loot);
+  const { gold, dust } = soulRewards(first, rng);
+  const items = [];
+  for (const player of players) {
+    player.gold += gold; player.dust += dust;
+    const item = soulDrop(content, player, shrine, rng);
+    if (item) { item.claim = player.playerId; items.push(item); }
   }
-  run.rng.loot = snapshotRng(rng);
-  return { ok: true, item, upgraded, gold, dust, bossSoul: true };
+  first.rng.loot = snapshotRng(rng);
+  return { ok: true, gold, dust, items };
 }
 
 /** 小頭目掉落（規格：混沌獎勵；本作假設：稀有以上精華）。 */

@@ -135,6 +135,57 @@ export default {
     t.ok(mine.uid !== theirs.uid);
   },
 
+  "首領之魂：每人各升級一次（不能用兩次）；全部站著的人都用過才爆發一次，金幣夢塵每人一份；倒地的人不擋爆發"(t) {
+    const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+    const setup = (players = TWO) => {
+      const session = createSession({ content, storage: createMemoryStorage(), coop: true, chooseBossUpgrade: true, onWorldCreated: (w) => { w.strictHero = true; } });
+      session.newCoopRun({ seed: 21, players });
+      session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 })));
+      const w = session.world, run = baseRun(session.run), node = run.currentNode;
+      w.flags.cleared = true; run.cleared.push(node);
+      session.forPlayer(0, () => session.dev({ type: "spawn", kind: "bossSoul" }));
+      const shrine = run.shrines[node];
+      shrine.bossDrop = { id: "skill.frost_fan", chance: 1 }; // 專屬掉落必中，方便看「每人各抽一次」
+      session.step(players.map(() => idle));
+      w.heroes.forEach((h, i) => { h.x = shrine.x + (i - 0.5) * 0.8; h.y = shrine.y + 1; });
+      return { session, w, run, node, shrine };
+    };
+    const { session, w, run, node, shrine } = setup();
+    const [p0, p1] = playerRuns(run);
+    const before = [p0, p1].map((p) => ({ gold: p.gold, dust: p.dust, level: p.equipment.slots.q.level ?? 1 }));
+    // 第一位：在編輯面板選 Q 升級（F 只是請介面打開面板）
+    session.step([{ ...idle, interact: true }, idle]);
+    t.ok(session.forPlayer(0, () => session.requestEdit) && !session.forPlayer(1, () => session.requestEdit), "只有按的人被請去開編輯面板");
+    t.ok(session.forPlayer(0, () => session.edit({ type: "upgrade", target: { kind: "skill", slot: "q" } })).ok, "第一位升級成功");
+    t.eq(p0.equipment.slots.q.level ?? 1, before[0].level + 1, "升的是第一位自己的 Q");
+    t.eq(p1.equipment.slots.q.level ?? 1, before[1].level, "第二位的配裝沒動");
+    t.eq(shrine.usedBy, ["host"]);
+    t.ok(!shrine.used && p0.gold === before[0].gold, "還有人沒用：不爆發、還沒有金幣");
+    t.ok(!session.forPlayer(0, () => session.edit({ type: "upgrade", target: { kind: "skill", slot: "q" } })).ok, "同一個人不能用第二次");
+    t.ok(session.forPlayer(0, () => session.nearby())?.kind !== "shrine", "用過的人：首領之魂不再是互動目標");
+    t.eq(session.forPlayer(1, () => session.nearby())?.kind, "shrine", "還沒用的人照樣能互動");
+    // 第二位也用（同樣走編輯面板）→ 爆發
+    t.ok(session.forPlayer(1, () => session.edit({ type: "upgrade", target: { kind: "skill", slot: "q" } })).ok, "第二位升級成功");
+    session.step([idle, idle]);
+    t.ok(shrine.used, "全員用過＝爆發，祭壇結束");
+    const gained = [p0, p1].map((p, i) => [p.gold - before[i].gold, p.dust - before[i].dust]);
+    t.ok(gained[0][0] > 0 && gained[0][1] > 0, "有金幣與夢塵");
+    t.eq(gained[0], gained[1], "每人拿到同一份（不是平分一份）");
+    const drops = (run.items[node] ?? []).filter((it) => it.id === "skill.frost_fan");
+    t.eq(drops.map((d) => d.claim).sort(), ["guest", "host"], "首領專屬掉落每人各抽一次、各自保留");
+    session.step([idle, idle]);
+    t.eq([p0.gold - before[0].gold, p1.gold - before[1].gold], [gained[0][0], gained[1][0]], "只爆發一次");
+
+    // 倒地的人不擋：只剩一位站著，他用完就爆發（倒地的人沒有金幣）
+    const k = setup();
+    const [q0, q1] = playerRuns(k.run), g1 = q1.gold;
+    k.w.heroes[1].knockedOut = true;
+    k.session.step([{ ...idle, interact: true }, idle]);
+    t.ok(k.session.forPlayer(0, () => k.session.edit({ type: "upgrade", target: { kind: "skill", slot: "q" } })).ok);
+    k.session.step([idle, idle]);
+    t.ok(k.shrine.used && q1.gold === g1 && q0.gold > 0, "倒地的隊友不擋爆發，也沒有他的份");
+  },
+
   "過房提案：一人在出口按 F → 倒數 6 秒才全隊離開；全員都按＝0.4 秒後走；按 G 取消；手上有物品要等"(t) {
     const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
     const F = { ...idle, interact: true }, G = { ...idle, dismantle: true };

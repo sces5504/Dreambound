@@ -206,6 +206,9 @@ export function createEventFx(rc) {
           run("cat.pet", ev, world);
           markers.push({ kind: "text", text: ev.gained ? `♥ +${ev.gained}` : "♥", x: ev.x, y: ev.y - 1.4, t: 0, life: 1.2, color: "#ffb0c8" });
           break;
+        case "bossSoul.take": // 多人：某位玩家用首領之魂升級了一件（祭壇上方的浮字；全員用過才有下面的爆發）
+          if (ev.upgraded) markers.push({ kind: "text", text: t(`fx.bossSoul.${ev.upgraded.kind}`).replace("{name}", t(world.content.get(ev.upgraded.id).nameKey)), x: ev.x, y: ev.y - 2.2, t: 0, life: 2, color: "#ffc070" });
+          break;
         case "bossSoul.burst": {
           run("bossSoul.burst", ev, world);
           flash(0.15, [1, 0.75, 0.45]); shake(0.4);

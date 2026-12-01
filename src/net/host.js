@@ -29,6 +29,7 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
   }
   const seats = [{ peer: null, state: "ok" }]; // 座位 → { peer（null＝房主自己）, queue: [{ seq, cmd }], received（收到的最新序號）, consumed（用掉的最新序號）, last }
   let world = null, epoch = 0, n = 0, prev = null, pending = [], lastEvents = [];
+  const editRequests = []; // 每個座位被請求打開編輯面板的次數（refreshUiHints）
 
   const seatOf = (peer) => seats.findIndex((s) => s.peer === peer);
   const remoteSeats = () => seats.map((s, i) => ({ ...s, index: i })).filter((s) => s.peer !== null && s.state !== "left");
@@ -105,7 +106,11 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
     if (!w.lootByPlayer) return;
     w.lootByPlayer.forEach((loot, i) => {
       if (!loot || !w.heroes[i]) return;
-      loot.ui = session.forPlayer(i, () => ({ near: session.nearby(), well: session.nearWell(), editShrine: session.editShrine(), exitConfirming: session.exitConfirming(), loopExit: session.loopExit(), travel: session.travelInfo?.() ?? null }));
+      loot.ui = session.forPlayer(i, () => {
+        // 「請打開編輯面板」（首領之魂）：其他座位的請求換成一個只會增加的數字送過去，客端看到數字變大就打開（房主自己的介面直接讀 session.requestEdit）
+        if (i > 0 && session.requestEdit) { session.requestEdit = false; editRequests[i] = (editRequests[i] ?? 0) + 1; }
+        return { near: session.nearby(), well: session.nearWell(), editShrine: session.editShrine(), exitConfirming: session.exitConfirming(), loopExit: session.loopExit(), travel: session.travelInfo?.() ?? null, editReq: editRequests[i] ?? 0 };
+      });
     });
   }
 

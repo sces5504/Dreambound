@@ -14,7 +14,7 @@ import { rebuildHero } from "../sim/hero.js";
 import { dist } from "../sim/geometry.js";
 import {
   newRun, enterNode, roomSetup, onRoomCleared, onHeroDied, summarizeWorld, heroSetupOf, leaveRoom,
-  advanceZone, concludeEnding, enterDreamZone, leaveFinalZone, useShrine, buyItem, sellHeld, useGuidance, prayAnitya, absorbSmallSoul, petCat, upgradeItem, dismantleEquipped, sellEquipped, pickUp, placeHeld, dropHeld, dismantle, swapSkills, swapGems, unequip, dropMiniBossReward, refreshShop, ACTIVE_SLOTS,
+  advanceZone, concludeEnding, enterDreamZone, leaveFinalZone, useShrine, bossSoulUse, bossSoulBurst, buyItem, sellHeld, useGuidance, prayAnitya, absorbSmallSoul, petCat, upgradeItem, dismantleEquipped, sellEquipped, pickUp, placeHeld, dropHeld, dismantle, swapSkills, swapGems, unequip, dropMiniBossReward, refreshShop, ACTIVE_SLOTS,
 } from "./run.js";
 import { createSaveStore } from "./save.js";
 import { applyWorldFlags } from "./run_events.js";
@@ -58,6 +58,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
   let runRef = null; // 共用的 run（單人＝唯一的 run）
   let seat = null; // 正在處理第幾位玩家（多人；forPlayer 設定）
   const equipKeys = []; // 每位玩家的英雄是用哪份配裝建的
+  const editRequests = []; // 每位玩家「請打開編輯面板」的請求（首領之魂）
   const s = {
     content, store,
     world: null,
@@ -66,7 +67,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     victoryTimer: 0,
     shrineAt: -1, // 祭壇啟動中：在這個 tick 掉出物品
     chooseBossUpgrade, // 瀏覽器：首領之魂打開編輯面板讓玩家選要升級哪一件（測試／機器人＝false，照舊隨機）
-    requestEdit: false, // 給介面：請打開編輯面板（首領之魂）
+    // requestEdit（下面定義）：給介面：請打開編輯面板（首領之魂）。多人：每個座位各一個
     log: [], // 流程紀錄（驗收比對用）：{ type, ... }
 
     hasContinue: () => store.hasSave(),
@@ -227,14 +228,21 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
   });
   // s.equipKey：目前（這位玩家的）英雄是用哪份配裝建的（配裝真的變了才重建英雄）
   Object.defineProperty(s, "equipKey", { get: () => equipKeys[seat ?? 0] ?? "", set: (v) => { equipKeys[seat ?? 0] = v; }, enumerable: true });
+  // s.requestEdit：請（這位玩家的）介面打開編輯面板。房主自己的介面直接讀；其他座位由 src/net/host.js 轉給客端
+  Object.defineProperty(s, "requestEdit", { get: () => !!editRequests[seat ?? 0], set: (v) => { editRequests[seat ?? 0] = !!v; }, enumerable: true });
   const coopRun = () => isCoop(runRef);
-  /** 以第 i 位玩家的身分執行 fn：s.run＝他的視角、world.hero＝他的英雄。單人直接執行。 */
+  /** 以第 i 位玩家的身分執行 fn：s.run＝他的視角、world.hero＝他的英雄、world.loot＝他看到的那一份（商店每人不同）。單人直接執行。 */
   function forPlayer(i, fn) {
     if (!coopRun()) return fn();
     const prev = seat, w = s.world, hero = w?.heroes[i] ?? null;
     seat = i;
     if (hero) pushFocus(w, hero);
-    try { return fn(); } finally { if (hero) popFocus(w); seat = prev; }
+    if (w?.lootByPlayer?.[i]) w.loot = w.lootByPlayer[i];
+    try { return fn(); } finally {
+      if (hero) popFocus(w);
+      seat = prev;
+      if (w?.lootByPlayer) w.loot = w.lootByPlayer[prev ?? 0] ?? w.loot; // 換回外面那位的（中途 syncLoot 重算過也拿新的）
+    }
   }
   s.forPlayer = forPlayer;
   /** 多人：開一局（opts 見 src/run/players.js newCoopRun）。 */
@@ -247,12 +255,13 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     store.save(s.run);
   };
 
-  /** 把 run 裡這個房間的祭壇／地上物品同步給 world（顯示與機器人讀）。多人：每位玩家一份（world.lootByPlayer），world.loot＝第一位的。 */
+  /** 把 run 裡這個房間的祭壇／地上物品同步給 world（顯示與機器人讀）。多人：每位玩家一份（world.lootByPlayer），world.loot＝正在處理的那位的（沒有在處理誰＝第一位的）。 */
   function syncLoot() {
     if (!coopRun() || !s.world) return syncLootFor();
     const w = s.world;
-    w.lootByPlayer = runRef.players.map((_, i) => forPlayer(i, () => { syncLootFor(); return w.loot; }));
-    w.loot = w.lootByPlayer[0];
+    const list = runRef.players.map((_, i) => forPlayer(i, () => { syncLootFor(); return w.loot; }));
+    w.lootByPlayer = list;
+    w.loot = list[seat ?? 0];
   }
   function syncLootFor() {
     const w = s.world, run = s.run;
@@ -343,10 +352,12 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
   }
 
   const hasEquipment = (run) => ACTIVE_SLOTS.some((k) => run.equipment.slots[k] || run.equipment.gems[k].some(Boolean));
+  /** 多人：這位玩家已經用過這個首領之魂了嗎（每人一次；規格 BOSS_SOUL「已使用名單」）。 */
+  const soulUsedByMe = (shrine) => coopRun() && shrine?.type === "bossSoul" && (shrine.usedBy ?? []).includes(s.run.playerId);
   /** 可以選升級目標的首領之魂（還沒用、站在旁邊、身上有配裝）。 */
   function nearBossSoul(w) {
     const a = w.loot.shrine;
-    if (!s.chooseBossUpgrade || !a || a.type !== "bossSoul" || !w.flags.altarReady || !hasEquipment(s.run)) return null;
+    if (!s.chooseBossUpgrade || !a || a.type !== "bossSoul" || !w.flags.altarReady || !hasEquipment(s.run) || soulUsedByMe(a)) return null;
     return dist(w.hero.x, w.hero.y, a.x, a.y) <= INTERACT_RANGE + 1 ? { kind: "bossSoul", x: a.x, y: a.y } : null;
   }
 
@@ -374,6 +385,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
 
   /** 首領之魂：玩家在編輯面板選好目標 → 立刻升級並爆出獎勵（規格的 0.5 秒延遲只是演出，這裡直接給）。 */
   function useBossSoulOn(w, target) {
+    if (coopRun()) return coopSoulUse(w, target);
     const r = useShrine(content, s.run, s.run.currentNode, target);
     if (!r.ok) return r;
     w.flags.altarReady = false;
@@ -381,6 +393,35 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     if (r.item) emit(w, "item.drop", { x: r.item.x, y: r.item.y, kind: r.item.kind, id: r.item.id, unique: true });
     emit(w, "bossSoul.burst", { x: w.loot.shrine.x, y: w.loot.shrine.y, gold: r.gold, dust: r.dust, upgraded: r.upgraded });
     return r;
+  }
+
+  /**
+   * 多人的首領之魂（規格 BOSS_SOUL.md、COOP_RULES 第 4 節）：這位玩家升級一件自己的配裝（target＝編輯面板選的；null＝加權隨機），記進已使用名單。
+   * 全部還能作戰的英雄都用過 → coopSoulBurstCheck 爆發一次（每人一份金幣夢塵、每人各抽一次首領專屬掉落）。要在 forPlayer 裡呼叫。
+   * 假設：出口不因為還有人沒用就鎖住（本作單人本來就可以不拿首領之魂直接走；過房提案有 6 秒可以取消）。
+   */
+  function coopSoulUse(w, target) {
+    const r = bossSoulUse(content, s.run, s.run.currentNode, target);
+    if (!r.ok) return r;
+    const a = w.loot.shrine;
+    emit(w, "shrine.use", { x: a.x, y: a.y, type: "bossSoul" });
+    emit(w, "bossSoul.take", { x: a.x, y: a.y, upgraded: r.upgraded });
+    return r;
+  }
+  /** 每 tick：首領之魂是不是每位還能作戰的英雄都用過了（倒地、失聯、離開的人不擋）→ 爆發。 */
+  function coopSoulBurstCheck(w) {
+    const shrine = runRef.shrines?.[runRef.currentNode];
+    if (!shrine || shrine.type !== "bossSoul" || shrine.used || !shrine.usedBy?.length) return;
+    const present = runRef.players.map((p, i) => (isPresentHero(w.heroes[i]) ? i : -1)).filter((i) => i >= 0);
+    if (!present.length || !present.every((i) => shrine.usedBy.includes(runRef.players[i].id))) return;
+    const r = bossSoulBurst(content, present.map((i) => playerRun(runRef, i)), runRef.currentNode);
+    if (!r.ok) return;
+    emit(w, "bossSoul.burst", { x: shrine.x, y: shrine.y, gold: r.gold, dust: r.dust, upgraded: null });
+    r.items.forEach((item, k) => {
+      item.x += (k - (r.items.length - 1) / 2) * 1.3; // 排成一排，不要疊在一起
+      emit(w, "item.drop", { x: item.x, y: item.y, kind: item.kind, id: item.id, unique: true, claim: item.claim });
+    });
+    forPlayer(present[0], () => commit("bossSoulBurst", { ok: true }, { node: runRef.currentNode }));
   }
 
   /** 地上物品若落在牆或障礙物裡（例如小頭目倒在石頭邊），推到最近的可走位置（1/16 格量化，存檔前做）。 */
@@ -418,7 +459,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     }
     if (w.loot.merchant) cands.push({ d: dist(h.x, h.y, w.loot.merchant.x, w.loot.merchant.y), t: { kind: s.run.held ? "sell" : "merchant" } });
     const a = w.loot.shrine;
-    if (a && w.flags.altarReady) cands.push({ d: dist(h.x, h.y, a.x, a.y) - 0.01, t: { kind: "shrine" } });
+    if (a && w.flags.altarReady && !soulUsedByMe(a)) cands.push({ d: dist(h.x, h.y, a.x, a.y) - 0.01, t: { kind: "shrine" } }); // 多人的首領之魂：自己用過就不再是互動目標
     const rift = w.loot.dreamRift;
     if (rift) cands.push({ d: dist(h.x, h.y, rift.x, rift.y), t: { kind: "dreamRift", confirm: s.riftConfirmUntil > w.tick } });
     const near = cands.filter((c) => c.d <= INTERACT_RANGE).sort((x, y) => x.d - y.d)[0];
@@ -451,6 +492,10 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     if (target?.kind === "shrine" && s.shrineAt < 0 && nearBossSoul(w)) { // 首領之魂：打開編輯面板選要升級哪一件
       s.requestEdit = true;
       emit(w, "well.hint", { x: w.loot.shrine.x, y: w.loot.shrine.y });
+      return;
+    }
+    if (target?.kind === "shrine" && coopRun() && w.loot.shrine.type === "bossSoul") { // 多人的首領之魂、沒有編輯面板可選（機器人、身上沒有配裝）：直接加權隨機升級一件
+      commit("bossSoul", coopSoulUse(w, null), { node: run.currentNode });
       return;
     }
     if (target?.kind === "shrine" && s.shrineAt < 0) {
@@ -543,6 +588,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       if (g && s.world === w) forPlayer(i, () => onDismantle(w));
     });
     if (s.world !== w) return;
+    coopSoulBurstCheck(w);
     travelTick(w);
     const wasCleared = runRef.cleared.includes(runRef.currentNode), phase = runRef.phase, zoneKey = `${runRef.loopIndex ?? 0}:${runRef.zoneIndex ?? 0}`;
     forPlayer(0, () => afterStep(w));
@@ -565,7 +611,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
   }
   /**
    * 多人的記憶／精華祭壇（規格 COOP_RULES 第 4 節）：啟動一次，掉落的當下每位「有效、存活、未倒地」的英雄各抽一件，
-   * 各自保留（item.claim＝那位玩家的 id：他還能作戰時別人不能撿、不能拆）。首領之魂還是原本的做法（每人一次在待辦）。
+   * 各自保留（item.claim＝那位玩家的 id：他還能作戰時別人不能撿、不能拆）。首領之魂另外處理（每人一次，coopSoulUse）。
    */
   function coopShrine(w, shrine) {
     const node = runRef.currentNode, got = [];
