@@ -4,6 +4,8 @@
 // 只用在畫面：沙盒裡的傷害、擊殺、掉落、亂數全部丟掉，正式結果一律等房主（參考資料 network_reference：預演只做畫面，不搬命中判定）。
 // 任何一步丟錯誤＝這次不預演，照舊等房主（寧可慢，不要錯）。
 // 快照不含函式（鉤子、閉包），所以沙盒裡的英雄沒有精華／星座掛的觸發——預演的是「技能本體」的起手。
+// 普攻進行中按技能（實戰最常見）：標準普攻的動作是純資料，沙盒照樣跑完它——模擬的規則是「近戰揮擊判定之後才能接技能、遠程射擊不能取消，
+// 按鍵緩衝 0.2 秒」，所以結果可能是「再過 delay 個 tick 才起手」或「緩衝過期、根本沒放出來」（＝不預演）。其他進行中的動作帶閉包，不預演。
 // 呼叫者：src/net/client_predict.js（按下技能鍵時）、tests/net_predict.test.mjs（逐技能量測預演準不準）。
 
 import { reviveState } from "./snapshot.js";
@@ -17,6 +19,7 @@ const PRESS = ["q", "w", "e", "r", "dodge", "attack", "interact", "dismantle"];
 /** 預演時會先播的事件：只有「起手的畫面」。命中、傷害、狀態、擊殺一律等房主。 */
 const COSMETIC = new Set(["skill.fx", "cast", "swing", "dodge"]);
 const LOOK_AHEAD = 90; // 往後試跑幾個 tick（1.5 秒）找位移與動作結束
+const BUFFER_WAIT = 14; // 普攻進行中按下：最多等幾個 tick 看技能有沒有放出來（模擬的按鍵緩衝是 12 tick）
 
 /** 快照裡被丟掉的函式欄位補成「沒有東西」，讓處理器跑得動。 */
 function patchHero(world, hero) {
@@ -31,7 +34,8 @@ function patchHero(world, hero) {
     for (const k of ["hitMods", "onCast", "onSkillHit"]) if (!Array.isArray(sk[k])) sk[k] = [];
     sk.state = sk.state ?? {};
   }
-  if (hero.action) hero.action = null; // 進行中的動作帶著閉包（快照沒有）：呼叫者只在英雄自由時預演
+  // 進行中的動作：標準普攻（純資料，處理器照槽位查得到）留著；其他的帶著閉包（快照沒有）→ 預演不了（predictCast 會放棄）
+  hero.busyUnknown = !!hero.action && hero.action.slot !== "basic";
 }
 
 /**
@@ -81,7 +85,7 @@ const poseOf = (a) => { // 動作裡給畫面用的資料（不含閉包）
 /**
  * 預演「現在送出 cmd」。at＝英雄現在在畫面上的位置 { x, y }（預測過的位置，比房主的新）。
  * 回傳 null（不會施放、或沙盒跑不動）或
- *   { slot, skillId, events: [起手那個 tick 的畫面事件], pose: 起手後的動作（純資料）, allowMove,
+ *   { slot, skillId, delay: 按下後幾個 tick 才起手（英雄自由＝0；普攻中＝等揮擊判定／射完）, events: [起手那個 tick 的畫面事件], pose: 起手後的動作（純資料）, allowMove,
  *     path: [{ dx, dy }…每個 tick 技能造成的位移], poses: [每個 tick 的動作或 null], ticks: 動作持續幾個 tick,
  *     skill: { cooldownUntil, cooldownTotal, charges, rechargeAt }（相對於 state.tick 的冷卻結果）}
  */
@@ -89,33 +93,48 @@ export function predictCast({ state, refs, view, seat, cmd, at = null }) {
   try {
     const world = createSandbox({ state, refs, view, seat });
     const hero = world.heroes[seat];
-    if (!hero || !hero.alive || hero.knockedOut) return null;
+    if (!hero || !hero.alive || hero.knockedOut || hero.busyUnknown) return null;
+    // 架式／被動替換的普攻（冰拳架式、葉綴的鎖定普攻）：它的處理器是閉包，沙盒裡沒有 → 正在打那種普攻時預演不了；沒在普攻就不受影響（沙盒不會自己出普攻）
+    if (hero.action && hero.basicOverride && hero.basicOverride.until > world.tick) return null;
     if (at) { hero.x = at.x; hero.y = at.y; }
     hero.input = { mx: 0, my: 0, ax: cmd.ax, ay: cmd.ay, attack: false }; // 位移只算技能造成的（走路由移動預測另外算）
     const before = Object.fromEntries(Object.entries(hero.skills).map(([slot, sk]) => [slot, skillMark(sk)]));
     const press = { ...cmd, mx: 0, my: 0, interact: false, dismantle: false };
-    const start = { x: hero.x, y: hero.y };
-    pushFocus(world, hero);
-    try { updateHero(world, hero, press, DT); } finally { popFocus(world); }
-    // 施放了哪個槽：動作所屬的槽 → 發了起手特效的技能 → 冷卻／充能／狀態變了的槽
-    const fxSkill = world.events.find((ev) => ev.kind === "skill.fx" && ev.skillId)?.skillId;
-    const slot = hero.action?.slot ?? Object.keys(hero.skills).find((s) => hero.skills[s]?.id === fxSkill) ?? Object.keys(hero.skills).find((s) => skillMark(hero.skills[s]) !== before[s]) ?? null;
-    if (!slot || !hero.skills[slot]) return null; // 沒有施放任何東西
+    const idle = { ...press, q: false, w: false, e: false, r: false, dodge: false, attack: false };
+    const tickHero = (command) => { pushFocus(world, hero); try { updateHero(world, hero, command, DT); } finally { popFocus(world); } };
+    /** 這個 tick 施放了哪個槽（普攻不算）：動作所屬的槽 → 發了起手特效的技能 → 冷卻／充能／狀態變了的槽。沒有＝null。 */
+    const castSlot = () => {
+      const slots = ["q", "w", "e", "r", "movement"].filter((k) => hero.skills[k]); // 被動的狀態自己會變，不算施放
+      if (hero.action && hero.action.slot !== "basic" && hero.skills[hero.action.slot]) return hero.action.slot;
+      const fxSkill = world.events.find((ev) => ev.tick === world.tick && ev.kind === "skill.fx" && ev.skillId && ev.skillId !== hero.skills.basic?.id)?.skillId;
+      return slots.find((k) => hero.skills[k].id === fxSkill) ?? slots.find((k) => skillMark(hero.skills[k]) !== before[k]) ?? null;
+    };
+    // 按下的那個 tick；英雄正在普攻的話技能會進緩衝，繼續跑到它放出來（或緩衝過期）
+    let start = { x: hero.x, y: hero.y }, delay = 0;
+    tickHero(press);
+    let slot = castSlot();
+    while (!slot && hero.action?.slot === "basic" && delay < BUFFER_WAIT) {
+      delay++;
+      world.tick++;
+      runTimers(world);
+      start = { x: hero.x, y: hero.y };
+      tickHero(idle);
+      slot = castSlot();
+    }
+    if (!slot) return null; // 沒有施放任何東西
     const sk = hero.skills[slot];
-    const events = world.events.filter((ev) => COSMETIC.has(ev.kind) && (ev.heroId === undefined || ev.heroId === hero.id)).map((ev) => ({ ...ev, heroId: hero.id, predicted: true }));
+    const events = world.events.filter((ev) => ev.tick === world.tick && COSMETIC.has(ev.kind) && (ev.heroId === undefined || ev.heroId === hero.id) && !(ev.kind === "swing" && delay > 0)).map((ev) => ({ ...ev, heroId: hero.id, predicted: true }));
     const result = {
-      slot, skillId: sk.id, events, pose: hero.action ? poseOf(hero.action) : null, allowMove: !hero.action || !!hero.action.allowMove,
+      slot, skillId: sk.id, delay, events, pose: hero.action ? poseOf(hero.action) : null, allowMove: !hero.action || !!hero.action.allowMove,
       path: [{ dx: hero.x - start.x, dy: hero.y - start.y }], poses: [hero.action ? poseOf(hero.action) : null], ticks: 0,
       skill: { cooldownUntil: sk.cooldownUntil, cooldownTotal: sk.cooldownTotal, charges: sk.charges, rechargeAt: sk.rechargeAt },
     };
     // 往後試跑：只跑這位英雄與他排的計時器，記下每個 tick 技能造成的位移與動作
-    const idle = { ...press, q: false, w: false, e: false, r: false, dodge: false, attack: false };
     let last = { x: hero.x, y: hero.y };
-    for (let k = 0; k < LOOK_AHEAD && hero.action; k++) {
+    for (let k = 0; k < LOOK_AHEAD && hero.action && hero.action.slot !== "basic"; k++) {
       world.tick++;
       runTimers(world);
-      pushFocus(world, hero);
-      try { updateHero(world, hero, idle, DT); } finally { popFocus(world); }
+      tickHero(idle);
       result.path.push({ dx: hero.x - last.x, dy: hero.y - last.y });
       result.poses.push(hero.action ? poseOf(hero.action) : null);
       last = { x: hero.x, y: hero.y };

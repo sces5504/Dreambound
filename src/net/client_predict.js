@@ -28,6 +28,7 @@ export function createPredictor() {
   let nextAttackMs = 0;
   let cast = null; // 本機先開始的技能：{ seq, slot, skillId, path, poses, allowMove, skill, base, startedAt, until }（predict_sandbox.js 的結果）
   let localEvents = [], expecting = []; // 本機先播的事件；等著被丟掉的房主事件 [{ kind, skillId, phase, until }]
+  let delayed = []; // 還沒到時間的本機事件 [{ at（毫秒）, ev }]（普攻中按技能：等起手的那一刻才播）
 
   /** 跑一步閃避的位移。回傳是否結束。 */
   function stepDash(view, ghost, d) {
@@ -40,7 +41,7 @@ export function createPredictor() {
   }
 
   return {
-    reset() { shown = null; dashes = []; swing = null; cast = null; localEvents = []; expecting = []; },
+    reset() { shown = null; dashes = []; swing = null; cast = null; localEvents = []; expecting = []; delayed = []; },
 
     /**
      * 送出一筆輸入時呼叫：決定要不要「先在本機開始」閃避或攻擊。
@@ -49,7 +50,7 @@ export function createPredictor() {
     onInput(ctx) {
       const { auth, cmd, seq, unacked, now, hero } = ctx;
       if (unacked.length >= INPUT_KEEP - 1) return; // 房主太久沒確認輸入（停擺、斷線）：不再開始新的預演，等它回來
-      if (auth?.statuses?.stun || auth?.knock) { dashes = []; cast = null; swing = null; return; } // 被暈、被擊退：位置由房主決定，清掉舊的預演
+      if (auth?.statuses?.stun || auth?.knock) { dashes = []; cast = null; swing = null; delayed = []; return; } // 被暈、被擊退：位置由房主決定，清掉舊的預演
       if (!auth?.net?.free && auth?.action?.kind !== "dash") return;
       // 技能的定義與參數從 hero（畫面用、已還原內容參照的那份）讀；auth 是純資料，定義只是一個 id 參照
       const mv = hero.skills?.movement, p = mv?.params;
@@ -78,12 +79,11 @@ export function createPredictor() {
         const r = predictCast({ state: ctx.state, refs: ctx.refs, view: ctx.view, seat: ctx.seat, cmd: { ...cmd, attack: false, dodge: standardDodge ? false : cmd.dodge }, at: { x: hero.x, y: hero.y } });
         if (r && r.slot !== "basic") {
           const a = auth.skills?.[r.slot];
-          cast = { ...r, seq, startedAt: now, until: now + (r.ticks / 60) * 1000 + CAST_GRACE_MS, base: a ? `${a.cooldownUntil}|${a.charges}` : "" };
-          swing = null;
-          for (const ev of r.events) {
-            localEvents.push(ev);
-            expecting.push({ kind: ev.kind, skillId: ev.skillId, phase: ev.phase, until: now + LOCAL_EVENT_MS });
-          }
+          // r.delay：普攻進行中按的 → 要等揮擊判定／射完才起手（模擬的按鍵緩衝）；位移、姿勢、特效都從那個 tick 才開始
+          const startMs = now + (r.delay / 60) * 1000;
+          cast = { ...r, seq: seq + r.delay, startedAt: startMs, until: startMs + (r.ticks / 60) * 1000 + CAST_GRACE_MS, base: a ? `${a.cooldownUntil}|${a.charges}` : "" };
+          if (!r.delay) swing = null;
+          for (const ev of r.events) delayed.push({ at: startMs, ev });
           return;
         }
       }
@@ -110,7 +110,7 @@ export function createPredictor() {
       // 預演的技能什麼時候收掉：整段位移都被房主確認了；或期限到了（房主沒施放）；或房主已經處理到那筆輸入卻沒有對應的動作／冷卻（拒絕了）
       if (cast) {
         const a = auth.skills?.[cast.slot], confirmed = auth.action?.slot === cast.slot || (a && `${a.cooldownUntil}|${a.charges}` !== cast.base);
-        if (now > cast.until || ack >= cast.seq + cast.path.length + 2 || (!confirmed && ack >= cast.seq + 6)) cast = null;
+        if (now > cast.until || ack >= cast.seq + cast.path.length + 2 || (!confirmed && ack >= cast.seq + 6)) { cast = null; delayed = []; }
       }
       const castPath = cast && cast.path.some((p) => p.dx || p.dy) ? cast : null; // 這個技能有位移（衝刺、瞬移…）
       let dash = !castPath && auth.action?.kind === "dash" ? { dir: auth.action.dir, t: auth.action.t, duration: auth.action.duration, distance: auth.action.distance, ease: easeName } : null;
@@ -143,11 +143,11 @@ export function createPredictor() {
       // 預演的技能：冷卻先顯示在自己的技能列上（房主的數字還沒變之前；變了就用房主的）
       if (cast) {
         const a = auth.skills?.[cast.slot], sk = hero.skills?.[cast.slot];
-        if (a && sk && `${a.cooldownUntil}|${a.charges}` === cast.base) Object.assign(sk, cast.skill);
+        if (a && sk && now >= cast.startedAt && `${a.cooldownUntil}|${a.charges}` === cast.base) Object.assign(sk, cast.skill);
       }
       // 動作姿勢：房主已經有動作 → 用房主的；還沒有 → 用本機先擺的
       if (auth.action || (swing && now > swing.untilMs)) swing = null;
-      if (cast && !auth.action) {
+      if (cast && now >= cast.startedAt && (!auth.action || auth.action.slot === "basic")) {
         const pose = cast.poses[Math.min(cast.poses.length - 1, Math.max(0, Math.round(((now - cast.startedAt) / 1000) * 60)))];
         if (pose) { hero.action = { ...pose, predicted: true }; if (typeof pose.dir === "number") hero.dir = pose.dir; return; }
       }
@@ -164,7 +164,15 @@ export function createPredictor() {
     },
 
     /** 本機先播的事件（交給畫面與音效）。 */
-    takeLocalEvents() { const out = localEvents; localEvents = []; return out; },
+    takeLocalEvents(now = Infinity) {
+      // 到時間的延後事件（普攻中按的技能起手了）：現在才播，同時開始等房主的同一個事件
+      const due = delayed.filter((d) => d.at <= now);
+      if (due.length) {
+        delayed = delayed.filter((d) => d.at > now);
+        for (const d of due) { localEvents.push(d.ev); expecting.push({ kind: d.ev.kind, skillId: d.ev.skillId, phase: d.ev.phase, until: now + LOCAL_EVENT_MS }); }
+      }
+      const out = localEvents; localEvents = []; return out;
+    },
 
     /** 房主送來的事件：自己已經先播過的那幾個丟掉。heroId＝自己的英雄。 */
     filterAuthoritative(events, heroId, now) {

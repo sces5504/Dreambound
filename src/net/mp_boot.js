@@ -95,8 +95,9 @@ export function createLobbyController({ content, storage, params }) {
   // 客端重新整理網頁後自動回到同一個房間（保留期 60 秒內；房主用玩家 id 認人）。紀錄放 sessionStorage：只在這個分頁有效。
   const REJOIN_KEY = "dreambound.mp.rejoin";
   const session = globalThis.sessionStorage;
+  let forgotten = false; // 玩家自己離開了（回標題）：之後不要再記（離開頁面時的那一次也不記，不然重新載入又被拉回房間）
   const remember = (code) => {
-    const save = () => { try { session?.setItem(REJOIN_KEY, JSON.stringify({ code, at: Date.now() })); } catch { /* 存不了就不自動重連 */ } };
+    const save = () => { if (forgotten) return; try { session?.setItem(REJOIN_KEY, JSON.stringify({ code, at: Date.now(), local })); } catch { /* 存不了就不自動重連 */ } }; // local：當時用的是同機兩分頁還是 WebRTC
     save();
     globalThis.addEventListener?.("pagehide", save); // 記下離開的時間（保留期從這時候算）
   };
@@ -113,11 +114,12 @@ export function createLobbyController({ content, storage, params }) {
       let rec = null;
       try { rec = JSON.parse(session?.getItem(REJOIN_KEY) ?? "null"); } catch { rec = null; }
       if (!rec?.code || Date.now() - rec.at > LEAVE_MS || room || game) return false;
+      if (!!rec.local !== local) return false; // 連線方式跟當時不一樣（網址換了）：連不回同一個房間，不要卡在「找不到房間」
       game = startClient(rec.code, transportFor("client", rec.code));
       return true;
     },
     /** 離開多人（回標題）：不要再自動連回去。 */
-    forget() { try { session?.removeItem(REJOIN_KEY); } catch { /* 沒關係 */ } },
+    forget() { forgotten = true; try { session?.removeItem(REJOIN_KEY); } catch { /* 沒關係 */ } },
     get name() { return name; },
     setName(next) { name = String(next ?? "").trim().slice(0, 12); write("dreambound.nickname", name); },
     /** 網址帶來的房間碼（邀請連結）：大廳把它預先填好。 */

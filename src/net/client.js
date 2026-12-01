@@ -163,7 +163,7 @@ export function createClient({ transport, hostId, content, refs, name = "", play
       predictSelf();
       let k = 0;
       while (k < eventQueue.length && eventQueue[k].tick <= view.tick) k++;
-      return { world: view, events: [...predictor.takeLocalEvents(), ...eventQueue.splice(0, k)] };
+      return { world: view, events: [...predictor.takeLocalEvents(now), ...eventQueue.splice(0, k)] };
     },
   };
 }

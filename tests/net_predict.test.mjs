@@ -17,10 +17,13 @@ import { content, refs, idle, match, wire } from "./net_harness.mjs";
 const COSMETIC = ["skill.fx", "cast", "swing", "dodge"];
 const label = (ev) => `${ev.kind}:${ev.phase ?? ""}`;
 
-/** 一個技能：房主真的施放 vs 用施放前那一刻的狀態複本預演。回傳比較結果。 */
-function compareSkill(def) {
+/** 房間裡會被技能改到的東西（障礙物、關著的格子、區段狀態）：預演前後要一模一樣（沙盒借用同一份房間幾何）。 */
+const roomPrint = (room) => JSON.stringify([room.obstacles?.length ?? 0, (room.obstacles ?? []).map((o) => [o.x, o.y, o.r ?? o.w ?? 0]), room.grid?.closed ? Array.from(room.grid.closed).reduce((a, v, i) => (v ? a + i : a), 0) : 0, (room.sections ?? []).map((x) => x.state)]);
+
+/** 一個技能：房主真的施放 vs 用施放前那一刻的狀態複本預演。heroId＝施放的人（第二位玩家）。回傳比較結果。 */
+function compareSkill(def, heroId = "hero.flinttrail") {
   const session = createSession({ content, storage: createMemoryStorage(), coop: true });
-  session.newCoopRun({ seed: 21, players: [{ id: "a", heroId: "hero.verdedge" }, { id: "b", heroId: "hero.flinttrail" }] });
+  session.newCoopRun({ seed: 21, players: [{ id: "a", heroId: "hero.verdedge" }, { id: "b", heroId }] });
   const guest = playerRuns(baseRun(session.run))[1];
   const key = def.slot === "movement" ? "dodge" : "q", slot = def.slot === "movement" ? "movement" : "q";
   if (slot === "movement") guest.equipment.movement = def.id; else guest.equipment.slots.q = { uid: 9001, id: def.id, level: 1 };
@@ -34,7 +37,9 @@ function compareSkill(def) {
   const cmd = { ...aim, [key]: true };
   const state = wire(captureState(w, refs)); // 跟客端拿到的一樣：純資料
   const start = { x: hero().x, y: hero().y };
+  const roomBefore = roomPrint(w.room);
   const pred = predictCast({ state, refs, view: { content, room: w.room }, seat: 1, cmd, at: start });
+  const roomSame = roomPrint(w.room) === roomBefore;
   const cdBefore = hero().skills[slot].cooldownUntil;
   session.step([idle, cmd]);
   const events = w.events.filter((ev) => ev.heroId === hero().id && COSMETIC.includes(ev.kind) && ev.tick === w.tick).map(label);
@@ -42,7 +47,7 @@ function compareSkill(def) {
   for (let i = 0; i < (pred?.ticks ?? 0); i++) session.step([idle, aim]);
   const moved = { x: hero().x - start.x, y: hero().y - start.y };
   const guess = (pred?.path ?? []).reduce((a, p) => ({ x: a.x + p.dx, y: a.y + p.dy }), { x: 0, y: 0 });
-  return { id: def.id, real, pred, kindOk: (pred?.pose?.kind ?? null) === real.kind, eventsOk: (pred?.events ?? []).map(label).join() === events.join(), error: Math.hypot(moved.x - guess.x, moved.y - guess.y), moved: Math.hypot(moved.x, moved.y) };
+  return { id: `${def.id}${heroId === "hero.flinttrail" ? "" : `＠${heroId}`}`, roomSame, real, pred, kindOk: (pred?.pose?.kind ?? null) === real.kind, eventsOk: (pred?.events ?? []).map(label).join() === events.join(), predEvents: (pred?.events ?? []).map(label), realEvents: events, error: Math.hypot(moved.x - guess.x, moved.y - guess.y), moved: Math.hypot(moved.x, moved.y) };
 }
 
 /** 給第二位玩家（客端）換上指定的 Q 技能，並讓房主照新的配裝重建他的英雄。 */
@@ -57,20 +62,58 @@ function giveGuestQ(m, skillId) {
 export default {
   "逐技能：每個能施放的技能，預演（房主狀態的複本試跑）跟房主真的施放一樣——有沒有施放、動作種類、起手特效、位移；沒施放的不會誤判"(t) {
     const skills = content.all("skill").filter((d) => ["q", "r", "any", "movement"].includes(d.slot) && SKILL_HANDLERS[d.behavior]?.use && !d.unavailable);
-    const rows = skills.map(compareSkill);
+    const rows = skills.map((d) => compareSkill(d));
+    // 每位可玩的角色（各自的普攻與被動都在沙盒裡跑）：用他自己的起始 Q／R 候選與位移技能再量一次
+    const heroes = content.all("hero").filter((h) => !h.unavailable);
+    for (const h of heroes) {
+      const own = [...(h.slots.q ?? []), ...(h.slots.r ?? []), h.refs?.movement].filter(Boolean).map((id) => content.get(id)).filter((d) => SKILL_HANDLERS[d.behavior]?.use);
+      for (const d of own) rows.push(compareSkill(d.slot === "movement" ? d : { ...d, slot: "q" }, h.id));
+    }
     const cast = rows.filter((r) => r.real.cast);
-    t.ok(cast.length >= 100, `量得到的技能夠多（${cast.length}／${rows.length} 個在這個情境下能施放）`);
+    t.ok(cast.length >= 130 && heroes.length >= 8, `量得到的技能夠多（${cast.length}／${rows.length} 個在這個情境下能施放；${heroes.length} 位角色）`);
+    t.eq(rows.filter((r) => !r.roomSame).map((r) => r.id), [], "預演沒有改到房間（障礙物、關著的格子、區段狀態）");
     const missed = cast.filter((r) => !r.pred).map((r) => r.id);
     const wrongKind = cast.filter((r) => r.pred && !r.kindOk).map((r) => r.id);
-    const wrongFx = cast.filter((r) => r.pred && !r.eventsOk).map((r) => r.id);
+    // 起手特效：預演的要照順序都出現在房主的事件裡。房主可以多出被動／精華掛在施放上的觸發（快照不含函式，沙盒裡沒有；那些等房主送來再播）
+    const inOrder = (part, whole) => { let i = 0; for (const x of whole) if (i < part.length && x === part[i]) i++; return i === part.length; };
+    const wrongFx = cast.filter((r) => r.pred && !inOrder(r.predEvents, r.realEvents)).map((r) => `${r.id} 房主[${r.realEvents}] 預演[${r.predEvents}]`);
+    const noFx = cast.filter((r) => r.pred && r.realEvents.length && !r.predEvents.length).map((r) => r.id);
     const wrongMove = cast.filter((r) => r.pred && r.error >= 0.3).map((r) => `${r.id}（差 ${r.error.toFixed(2)} 格）`);
     const falsePositive = rows.filter((r) => !r.real.cast && r.pred).map((r) => r.id);
     t.eq(falsePositive, [], "房主沒施放的，預演也說不會施放");
     t.eq(missed, [], "房主施放了的都預演得出來");
     t.eq(wrongKind, [], "動作種類一樣");
-    t.eq(wrongFx, [], "起手的特效事件一樣（種類、階段、順序）");
+    t.eq(wrongFx, [], "預演的起手特效都對得上房主的（種類、階段、順序）");
+    t.eq(noFx, [], "房主有起手特效的，預演至少也有一個（不會整個沒畫面）");
+    t.ok(cast.filter((r) => r.pred && r.eventsOk).length >= cast.length * 0.9, `九成以上完全一樣（${cast.filter((r) => r.pred && r.eventsOk).length}／${cast.length}；其餘是房主多了被動的觸發特效）`);
     t.eq(wrongMove, [], "位移一樣（誤差 < 0.3 格）");
     t.ok(cast.filter((r) => r.moved > 1).length >= 15, "其中有位移的技能（衝刺、瞬移…）也在內");
+  },
+
+  "普攻進行中按技能：預演算出的「幾個 tick 後才起手」跟房主一樣（近戰要等揮擊判定、遠程要等射完；緩衝過期就都不施放）"(t) {
+    for (const heroId of ["hero.verdedge", "hero.flinttrail"]) for (const skillId of ["skill.backstep", "skill.frost_fan"]) {
+      const seen = new Set();
+      for (let offset = 0; offset <= 24; offset += 1) {
+        const session = createSession({ content, storage: createMemoryStorage(), coop: true });
+        session.newCoopRun({ seed: 21, players: [{ id: "a", heroId: "hero.verdedge" }, { id: "b", heroId }] });
+        playerRuns(baseRun(session.run))[1].equipment.slots.q = { uid: 9001, id: skillId, level: 1 };
+        session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 })));
+        const w = session.world, hero = () => w.heroes[1];
+        for (let i = 0; i < 60; i++) session.step([idle, idle]);
+        const hold = { ...idle, attack: true, ax: hero().x + 4, ay: hero().y };
+        for (let i = 0; i < 30 + offset; i++) session.step([idle, hold]);
+        const busy = hero().action?.kind ?? "free";
+        const pred = predictCast({ state: wire(captureState(w, refs)), refs, view: { content, room: w.room }, seat: 1, cmd: { ...hold, attack: false, q: true }, at: { x: hero().x, y: hero().y } });
+        let real = null;
+        for (let k = 0; k < 20 && real === null; k++) {
+          session.step([idle, k === 0 ? { ...hold, q: true } : hold]);
+          if (hero().action?.slot === "q" || hero().skills.q.cooldownUntil > w.tick) real = k;
+        }
+        seen.add(busy);
+        t.eq(pred ? pred.delay : null, real, `${heroId} ${skillId}：普攻開始後第 ${offset} tick 按（當時 ${busy}）`);
+      }
+      t.ok(seen.has("free") && (seen.has("swing") || seen.has("shoot")), "自由與普攻中兩種情況都量到了");
+    }
   },
 
   "預演不會改到客端的資料：試跑用的是複本，鏡像與觀看世界都不變"(t) {
@@ -122,6 +165,32 @@ export default {
     m.run(120, { hostCmd: idle, clientCmd: walk, until: (x) => { watch(x); } });
     t.eq(fx, 1, "房主的起手特效到了：不重播");
     t.ok(Math.hypot(view.hero.x - real().x, view.hero.y - real().y) < 0.8, "位置跟房主一致");
+  },
+
+  "按住普攻時按位移技能（延遲 100ms；近戰與遠程各一位）：等普攻那一下結束才起手，起手特效只播一次，最後位置跟房主對得上"(t) {
+    for (const heroId of ["hero.verdedge", "hero.flinttrail"]) {
+      const m = match({ net: { latency: 100 }, players: [{ id: "host", heroId: "hero.verdedge" }, { id: "guest", heroId }] }).run(60, { hostCmd: idle, clientCmd: idle });
+      giveGuestQ(m, "skill.backstep");
+      m.run(60, { hostCmd: idle, clientCmd: idle });
+      const view = m.frame.world, real = () => m.session.world.heroes[1];
+      const hold = { ...idle, attack: true, ax: real().x + 5, ay: real().y };
+      let fx = 0, peak = 0, hostCastAt = null, pressedAt = null;
+      const watch = (x) => {
+        for (const ev of x.frame.events) if (ev.heroId === view.hero.id && ev.kind === "skill.fx" && ev.skillId === "skill.backstep" && ev.phase === "dash") fx++;
+        if (hostCastAt === null && real().action?.slot === "q") hostCastAt = m.session.world.tick;
+        if (pressedAt !== null) peak = Math.max(peak, Math.hypot(view.hero.x - real().x, view.hero.y - real().y));
+      };
+      m.run(40, { hostCmd: idle, clientCmd: hold, until: (x) => { watch(x); return !!real().action && real().action.slot === "basic" && real().action.t === 2; } }); // 房主那邊普攻剛開始
+      t.eq(real().action?.slot, "basic", `${heroId}：正在普攻`);
+      const x0 = real().x;
+      pressedAt = m.session.world.tick;
+      m.run(1, { hostCmd: idle, clientCmd: { ...hold, q: true }, until: watch });
+      m.run(150, { hostCmd: idle, clientCmd: idle, until: (x) => { watch(x); } });
+      t.ok(hostCastAt !== null && Math.abs(real().x - x0) > 3, `${heroId}：房主有施放（按下後第 ${hostCastAt - pressedAt} tick 起手，含網路延遲）`);
+      t.eq(fx, 1, `${heroId}：起手特效只播一次`);
+      t.ok(Math.hypot(view.hero.x - real().x, view.hero.y - real().y) < 0.25, `${heroId}：最後位置跟房主對得上`);
+      t.ok(peak < 7, `${heroId}：過程中預測位置與房主「當下」位置的最大差 ${peak.toFixed(2)} 格（位移 5.5 格的技能先走了一趟網路來回的份）`);
+    }
   },
 
   "不該預演的時候不預演：冷卻中、手上拿著物品（技能鍵＝放進槽）；房主沒有施放時預演的姿勢會收掉"(t) {

@@ -23,12 +23,12 @@ export function deepEq(a, b) {
 }
 
 /** 一場兩人連線：房主＋一位客端。net＝假網路設定。 */
-export function match({ net = {}, seed = 21 } = {}) {
+export function match({ net = {}, seed = 21, players = PLAYERS } = {}) { // players：每個座位的角色（預設房主青鋒、客端硝徑）
   const hub = createHub(net);
   const session = createSession({ content, storage: createMemoryStorage(), coop: true, onWorldCreated: (w) => { w.strictHero = true; } });
-  session.newCoopRun({ seed, players: PLAYERS });
+  session.newCoopRun({ seed, players });
   session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 })));
-  const host = createHost({ session, transport: hub.endpoint("host"), refs, maxSeats: PLAYERS.length, names: ["房主", "朋友"], now: () => hub.now });
+  const host = createHost({ session, transport: hub.endpoint("host"), refs, maxSeats: players.length, names: ["房主", "朋友"], now: () => hub.now });
   const client = createClient({ transport: hub.endpoint("guest"), hostId: "host", content, refs, name: "朋友", playerId: "guest" });
   client.hello();
   const m = { hub, session, host, client, frame: null, maxError: 0, sumError: 0, frames: 0, clientCmd: null, hostCmd: null, eventsSeen: 0 };
