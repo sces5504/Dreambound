@@ -163,6 +163,11 @@ GitHub Pages 靜態網站；2–4 位朋友合作、不防作弊；房主跑權�
 - **S2 提交授權**：在 `mp/framework` 分支上每個階段結束自行提交（不 push）；見切刪除與基準重生是單獨一次提交。
 - **S3 共識確認**：階段 M0–M7 與延後清單（docs/PLAN.md）是否就是要做的東西。
 
+### 6.7 上線（2026-12-01 使用者決定）
+- GitHub repo 名稱：**Dreambound**。公開或私人**還沒說**；建 repo、推送、開 Pages 之前要再問一次並得到明確同意（Q4）。
+- 使用者會先自己手動測試（同機兩分頁／同一個 Wi-Fi 兩台電腦），回報問題後再繼續做「第一版還沒照規格做完的」（docs/PLAN.md）。
+- 上線前要檢查：Pages 的子路徑（index.html 用相對路徑，應該可以）、`src/vendor/peerjs/` 有跟著上去、需不需要 `.nojekyll`、`tests/` 要不要一起放（`?replay=` 會抓 tests/cases）。
+
 ### 6.5 網路查證摘要（2026-12-01 查官方頁面；部署前再確認一次）
 - Cloudflare Durable Objects 在免費方案可用：每天 100,000 次請求、13,000 GB-s；**收進來的 WebSocket 訊息每 20 則算 1 次請求，送出去不計**；超過當天額度會失敗到 00:00 UTC（台灣 08:00）。付費方案每月 5 美元。<https://developers.cloudflare.com/durable-objects/platform/pricing/>、<https://developers.cloudflare.com/workers/platform/pricing/>、<https://developers.cloudflare.com/workers/platform/limits/>
 - Cloudflare TURN：支援 443/tcp 與 TLS；每 GB 0.05 美元；免費額度兩個官方頁面寫法不一致（FAQ 寫 1,000 GB）。憑證要由 Worker 用密鑰產生。<https://developers.cloudflare.com/realtime/turn/>、<https://developers.cloudflare.com/realtime/turn/faq/>
