@@ -152,7 +152,7 @@ src/ui/                    ── DOM 介面 ──
   screen_title / screen_select / screen_map（星圖風格）/ screen_results / screen_pause .js  各畫面
   hud_coop.js              多人的 HUD（隊友框、房間碼、上方橫幅：過房提案、連線狀態、倒地…；沿用 HUD 的元件樣式）
   hud.js                   房間 HUD（生命、技能列＋精華插槽、提示、手上物品、首領血條；可再按的記憶發亮、精華／持續記憶觸發時圖示閃）
-  dev_console.js           測試控制台（~ 鍵；clear 通關房間、nocd 無冷卻、spawn 放互動要素、cls 清空控制台）與 debug 浮動選單（拿記憶／精華、加金幣夢塵、升降等級品質）
+  dev_console.js           測試控制台（~ 鍵；clear 通關房間、nocd 無冷卻、spawn 放互動要素、cls 清空控制台；多人：mp 連線狀態、drop／back 模擬斷線、lag 加延遲、dropseat、down／revive）與 debug 浮動選單（拿記憶／精華、加金幣夢塵、升降等級品質）
   loading_screen.js        開遊戲的讀取畫面（進度條、餘燼、小提示；main.js runLoading 先載特效模組、音檔、字型）
   title_idle.js            標題閒置 10 秒：介面化灰、顯示「按任意鍵開始」，按任何鍵浮回
   settings.js              玩家設定（localStorage：鏡頭震動 輕／正常／重、音效音量）；畫面在 screen_pause.js（Esc → 設定）
@@ -169,7 +169,9 @@ src/net/                   ── 多人連線（docs/MULTIPLAYER_HANDOFF.md、d
   snapshot.js              房間狀態 → 純資料、差異、套用、還原（只處理資料，不碰網路）
   host.js                  房主端：跑多人 session、每個座位的輸入佇列與 ack、送完整狀態／差異／事件
   client.js                客端：套差異、掉包重要完整狀態、別人位置平滑、自己的移動預測、事件照畫面時間播放
-  client_view.js           客端的觀看世界（長得像 world，給畫面與介面讀）
+  client_view.js           客端的觀看世界（長得像 world，給畫面與介面讀；同一個 id 的實體一直是同一個物件）
+  client_predict.js        客端對自己英雄的預測：移動、面向、攻擊起手、標準閃避；本機先播的事件不重播
+  net_debug.js             連線測試開關（模擬斷線、加延遲；測試控制台的 drop／back／lag 用）
   transport_memory.js      測試用假網路（延遲、抖動、掉包）
   transport_local.js       同機兩分頁的傳輸（BroadcastChannel；開發用，可加延遲）
   transport_webrtc.js      跨電腦的傳輸（WebRTC 資料通道，PeerJS＋公開信令；網址 &net=rtc）；ice_config.js＝STUN／TURN 清單（預留 TURN）
