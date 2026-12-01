@@ -53,6 +53,8 @@ const mpLobby = createLobbyController({ content, storage, params }); // 大廳�
 const asLocal = (world, fn) => (mp ? mp.session.local(world, fn) : fn());
 let session = mp ? mp.session : createSession({ content, storage, chooseBossUpgrade: true });
 let paused = false;
+let spectate = 0; // 多人：自己倒地後鏡頭跟第幾位還站著的隊友（A／D 或 ←／→ 切換；syncUi 算出實際的人）
+let spectating = null; // 目前觀看的資訊 { name, count }（給多人 HUD 的橫幅；沒有在觀看＝null）
 let pickingNode = false; // 多人：自己在出口按了 F，正在地圖上選全隊的下一個房間（房間不暫停；syncUiNow 開關）
 let demo = params.get("demo") === "1";
 let view = "title"; // 介面層狀態：title / lobby（大廳）/ codex / game（交給 session.view）
@@ -309,6 +311,11 @@ window.addEventListener("keydown", (ev) => {
     ev.preventDefault();
     ui.toggleEdit();
   }
+  // 倒地觀看隊友時：A／D（或 ←／→）切換要看的人
+  if (spectating && spectating.count > 1 && !paused && !ev.repeat) {
+    if (ev.code === "KeyD" || ev.code === "ArrowRight") spectate++;
+    if (ev.code === "KeyA" || ev.code === "ArrowLeft") spectate--;
+  }
   if (ev.code === "F9") { demo = !demo; toast(demo ? "自動示範：開" : "自動示範：關"); }
 });
 
@@ -366,7 +373,18 @@ function syncUi() {
     if (game) { mp = game; session = mp.session; view = "game"; paused = false; if (mp.startClock) hostClock = mp.startClock((n) => { if (!frozen) for (let i = 0; i < n; i++) tick(); }); }
   }
   asLocal(session.world, syncUiNow);
-  ui.updateCoop(session, view === "game", pickingNode ? null : renderer.worldToScreen); // 多人 HUD（隊友框、橫幅、名牌；單人不顯示）。正在地圖上選下一個房間時不畫名牌（會蓋在地圖上）
+  // 多人：自己倒地 → 鏡頭自動跟還站著的隊友（多位可以切換）；被救起就跟回自己
+  spectating = null;
+  if (mp && view === "game" && session.view === "room" && session.world) {
+    const w = session.world, me = w.heroes[mp.session.seat ?? 0];
+    const mates = me?.knockedOut ? w.heroes.filter((h) => h !== me && h.alive && !h.knockedOut && !h.left) : [];
+    if (mates.length) {
+      const target = mates[((spectate % mates.length) + mates.length) % mates.length];
+      renderer.setFollow(target);
+      spectating = { name: w.party?.[w.heroes.indexOf(target)]?.name ?? "", count: mates.length };
+    } else renderer.setFollow(null);
+  } else renderer.setFollow(null);
+  ui.updateCoop(session, view === "game", pickingNode ? null : renderer.worldToScreen, { spectating }); // 多人 HUD（隊友框、橫幅、名牌；單人不顯示）。正在地圖上選下一個房間時不畫名牌（會蓋在地圖上）
 }
 function syncUiNow() {
   titleIdle.update(view === "title" && !paused && !devConsole.open);

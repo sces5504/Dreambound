@@ -37,6 +37,8 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
   let scene, light, emissive, overlay;
   let ground = null, groundWorld = null, props = [], ambient = null;
   const cam = { x: 0, y: 0, tx: 0, ty: 0, shake: 0, zoom: 1 };
+  let follow = null; // 鏡頭改跟這個實體（多人：自己倒地後觀看隊友，setFollow）；null＝跟自己的英雄
+  const camHero = (world) => (follow && follow.alive !== false && world.heroes?.includes(follow) ? follow : world.hero);
   let shakeScale = 1;
   let holdMarker = null; // { x, y, p }：按住 G 分解的物品與進度
   const director = createCameraDirector({ dom: !box }); // 運鏡（過場演出、推鏡），src/render/camera_director.js
@@ -200,7 +202,7 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
 
     cam.shake = Math.max(0, cam.shake - dt * 2.2);
     // 讓英雄與鏡頭的相對位移是整數像素，英雄在畫面上不會 ±1 像素閃動
-    const hx = world.hero.x * PX, hy = world.hero.y * PX;
+    const ch = camHero(world), hx = ch.x * PX, hy = ch.y * PX;
     const camX = Math.round(hx) - Math.round(hx - cam.x) + Math.round(shakeOffset(0));
     const camY = Math.round(hy) - Math.round(hy - cam.y) + Math.round(shakeOffset(1));
     const c = { x: camX, y: camY };
@@ -295,7 +297,7 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
    */
   function tickCamera(world) {
     if (!world || world !== groundWorld) return;
-    const h = world.hero;
+    const h = camHero(world);
     director.tick();
     const shot = director.target(world); // 過場演出／推鏡：看指定目標
     cam.tx = (shot ? shot.x : h.x) * PX - W / 2;
@@ -361,6 +363,8 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
       return Promise.all(names.map((n) => fx.preload([n]).then(() => onEach(++done, names.length)))).then(() => fx.load);
     },
     camera: cam,
+    /** 鏡頭改跟某個實體（多人倒地後觀看隊友）；null＝跟回自己的英雄。 */
+    setFollow(entity) { follow = entity ?? null; },
     get corpseCount() { return corpses.length; }, // 除錯用
   };
 }

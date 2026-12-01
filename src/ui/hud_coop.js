@@ -122,7 +122,7 @@ export function createCoopHud({ actions = null } = {}) {
   }
 
   /** 橫幅：一次只顯示最重要的一則。回傳 { key, html }；沒有＝null。 */
-  function bannerFor(info, session) {
+  function bannerFor(info, session, extra = null) {
     const line = (text, cls = "") => `<div class="prompt-line ${cls}">${text}</div>`;
     const keys = (pairs) => `<div class="prompt-keys">${pairs.map(([k, label]) => `<span><span class="kbd">${esc(k)}</span>${esc(label)}</span>`).join("")}</div>`;
     // 連不上／房主不見了：給一顆「回到主畫面」（不然會一直卡在這裡；使用者 2026-12-01）
@@ -150,7 +150,11 @@ export function createCoopHud({ actions = null } = {}) {
     const cs = session.world?.cutscene;
     if (cs?.votes?.length && !cs.skipped) return { key: `vote${cs.votes.length}/${cs.need}`, html: line(`${esc(t("mp.hud.skipVote"))} <b>${cs.votes.length} / ${cs.need}</b>`) + keys([[KEY_LABELS.interact, t("mp.hud.skip")]]) };
     const me = session.world?.heroes?.[info.seat];
-    if (me?.knockedOut) return { key: "down", html: line(esc(t("mp.hud.youDown")), "warn") };
+    if (me?.knockedOut) { // 倒地：鏡頭跟著隊友（主程式算好 extra.spectating）；多位隊友時提示可以切換
+      const sp = extra?.spectating;
+      const watch = sp ? line(esc(fmt(t("mp.hud.spectating"), { who: sp.name || t("mp.lobby.noName") }))) + (sp.count > 1 ? keys([["A / D", t("mp.hud.spectateSwitch")]]) : "") : "";
+      return { key: `down${sp?.name ?? ""}${sp?.count ?? 0}`, html: line(esc(t("mp.hud.youDown")), "warn") + watch };
+    }
     if (info.role === "host" && info.rate !== null && info.rate < 50) return { key: `slow${Math.round(info.rate / 5)}`, html: line(esc(fmt(t("mp.hud.hostSlow"), { n: Math.round(info.rate) })), "warn") };
     return null;
   }
@@ -159,7 +163,7 @@ export function createCoopHud({ actions = null } = {}) {
     /** 聊天輸入框開著（主程式用來停用遊戲輸入、不要把 Esc 當成暫停）。 */
     get chatOpen() { return chatOpen; },
     /** session：主程式目前的 session（多人時是替身）。active：正在遊戲中（不是標題、大廳）。 */
-    update(session, active, project = null) {
+    update(session, active, project = null, extra = null) {
       const info = active ? session.coopInfo?.() : null;
       activeSession = info ? session : null;
       if (!info) { if (root) root.style.display = "none"; if (chatOpen) closeChat(); return; }
@@ -171,7 +175,7 @@ export function createCoopHud({ actions = null } = {}) {
       root.querySelector(".coop-party").style.display = inRoom ? "" : "none";
       if (inRoom) paintParty(info, session.world);
       paintTags(info, inRoom ? session.world : null, project);
-      const banner = root.querySelector(".coop-banner"), b = bannerFor(info, session);
+      const banner = root.querySelector(".coop-banner"), b = bannerFor(info, session, extra);
       banner.classList.toggle("hidden", !b);
       if (b && b.key !== bannerKey) banner.innerHTML = b.html;
       bannerKey = b?.key ?? "";

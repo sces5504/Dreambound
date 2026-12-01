@@ -352,7 +352,7 @@ export const LOCALE = {
     "mp.hud.room": "房間 {room}", "mp.hud.level": "等級 {n}", "mp.hud.down": "倒地", "mp.hud.player": "第 {n} 位玩家",
     "mp.hud.travel": "即將全隊離開房間", "mp.hud.readyCount": "{n} / {m} 人準備", "mp.hud.travelTo": "{who} 要帶全隊前往「{where}」", "mp.map.pick": "選擇全隊的下一個房間：點發亮的節點＝向隊友提案（倒數 6 秒，任何人可以取消）", "mp.hud.ready": "準備", "mp.hud.cancel": "取消", "mp.hud.travelWaiting": "等 {who} 把手上的物品放好",
     "mp.hud.connecting": "連線到房主…", "mp.hud.leave": "回到主畫面", "mp.hud.hostChoosing": "房主正在選下一個房間", "mp.hud.netError": "連線有問題：{why}",
-    "mp.hud.youDown": "你倒下了——等隊友清完房間後，到遺魂旁救你", "mp.hud.hostSlow": "模擬變慢了（每秒 {n} 次）：請把遊戲視窗留在前景",
+    "mp.hud.spectating": "正在觀看：{who}", "mp.hud.spectateSwitch": "切換隊友", "mp.hud.youDown": "你倒下了——等隊友清完房間後，到遺魂旁救你", "mp.hud.hostSlow": "模擬變慢了（每秒 {n} 次）：請把遊戲視窗留在前景",
     "mp.chat.hint": "聊天", "mp.chat.placeholder": "輸入訊息，Enter 送出，Esc 取消", "mp.chat.join": "{who} 加入了", "mp.chat.away": "{who} 失去連線", "mp.chat.back": "{who} 回來了", "mp.chat.left": "{who} 離開了",
     "mp.hud.away": "失聯", "mp.hud.hostSilent": "房主沒有回應（可能切到背景或斷線了）…", "mp.hud.denied": "這個房間已經不能加入了",
     "mp.hud.claimed": "{who} 的",
