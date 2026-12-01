@@ -55,7 +55,7 @@ function fight(enemyId, effect, heroes) {
 }
 
 const tests = {
-  "抽選：小頭目生成時從五種均勻抽一個（用自己的亂數，不動房間的主亂數）；指定的話照指定的；每種都有名稱與說明"(t) {
+  "抽選：小頭目生成時從五種均勻抽一個（用自己的亂數，不動房間的主亂數）；指定的話照指定的；每種都有名稱"(t) {
     const { world } = arena("ice_aura");
     const main = JSON.stringify(world.rng);
     const seen = new Set();
@@ -63,7 +63,7 @@ const tests = {
     t.eq([...seen].sort(), [...MINIBOSS_EFFECT_IDS].sort(), "五種都抽得到");
     t.eq(JSON.stringify(world.rng), main, "房間的主亂數沒有被用到");
     t.ok(!createEnemy(world, "enemy.bristlefoot", 5, 5).mbEffect, "一般怪沒有特技");
-    for (const id of MINIBOSS_EFFECT_IDS) t.ok(text(`miniboss.effect.${id}.name`) !== `miniboss.effect.${id}.name` && text(`miniboss.effect.${id}.desc`).length > 10, `${id} 有名稱與說明`);
+    for (const id of MINIBOSS_EFFECT_IDS) t.ok(text(`miniboss.effect.${id}.name`) !== `miniboss.effect.${id}.name`, `${id} 有名稱`);
   },
 
   "通用加成：技能急速 +50 只縮短普攻以外的招式（個別再加：燼角伏獸共 150、囊砲重獸共 130）；決策每 0.25 秒；棘足的衝鋒用掉第一格就開始冷卻、冷卻完一次補滿 3 格"(t) {

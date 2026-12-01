@@ -87,7 +87,7 @@ export function updateEncounter(world, dt) {
       const pos = pickSpawnPoint(world, def.params.radius * (spec.miniBoss ? 1.3 : 1), spec.miniBoss ? 6 : 3, spec.miniBoss ? 9 : 10);
       const enemy = createEnemy(world, spec.id, pos.x, pos.y, { scale: enc.scale, miniBoss: !!spec.miniBoss, spec });
       if (!spec.miniBoss) rollHunter(world, enemy, enc.hunterChance, enc.hunterLevel); // 被獵人佔領的房間：獵人增益（src/sim/hunted.js；機率 0 不擲）
-      if (spec.miniBoss) emit(world, "miniboss.spawn", { entityId: enemy.id, contentId: spec.id, x: pos.x, y: pos.y, effect: enemy.mbEffect?.id ?? null }); // effect：抽到的特技（橫幅顯示名稱）
+      if (spec.miniBoss) emit(world, "miniboss.spawn", { entityId: enemy.id, contentId: spec.id, x: pos.x, y: pos.y, effect: enemy.mbEffect?.id ?? null }); // effect：抽到的特技（畫面沒有用到：出現時不顯示橫幅；留給音效等用）
     }
     enc.timer += dt;
     // 原版房間：房間修飾器擺的不會動的東西（夢之雕像等）可能在別的區段、被房門隔開，不擋這個區段的清除

@@ -64,11 +64,6 @@ export function createOverlay(rc) {
         octx.textAlign = "center";
         octx.fillStyle = "rgba(0,0,0,0.6)"; octx.fillText(mk.text, rc.W / 2 + 1, rc.H * 0.3 + 1);
         octx.fillStyle = mk.color ?? "#f2e2b8"; octx.fillText(mk.text, rc.W / 2, rc.H * 0.3);
-        if (mk.sub) { // 第二行小字（例：小頭目的特技提示）
-          octx.font = `12px "PingFang TC","Noto Sans TC",sans-serif`;
-          octx.fillStyle = "rgba(0,0,0,0.7)"; octx.fillText(mk.sub, rc.W / 2 + 1, rc.H * 0.3 + 19);
-          octx.fillStyle = "#f2e2b8"; octx.fillText(mk.sub, rc.W / 2, rc.H * 0.3 + 18);
-        }
         octx.globalAlpha = 1;
       }
     }

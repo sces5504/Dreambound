@@ -61,7 +61,7 @@
 | 數值與文字 | `src/content/miniboss_effects.js`（文字併進 `locale.js`） |
 | 模擬 | `src/sim/miniboss_effects.js`（抽選 `giveMiniBossEffect`、每 tick `tickMiniBossEffect`、死亡清理 `onMiniBossDeath`） |
 | 接點 | `enemies/common.js createEnemy`（抽特技、`abilityHaste`、`basicMove`、`thinkSeconds`）、`enemies/index.js`（每 tick、`noCastUntil`／`holdUntil`）、`combat.js killEntity` |
-| 畫面 | `src/render/miniboss_fx.js`（配方在 `fx_recipes.js` `EVENT_FX` 的 `miniboss.*`、投射物 `mbArrow`）；橫幅「小頭目・血棘」＋一行提示；頭上顯示特技名稱 |
+| 畫面 | `src/render/miniboss_fx.js`（配方在 `fx_recipes.js` `EVENT_FX` 的 `miniboss.*`、投射物 `mbArrow`）；出現時沒有橫幅（使用者：規格沒有這樣要求，拿掉了）；頭上顯示特技名稱 |
 | 測試 | `tests/miniboss_effects.test.mjs`（每種特技的行為；七個區域 24 種候選 × 5 種特技用真正的 AI 各打 25 秒，單人與雙人嚴格模式）、`tests/net_core.test.mjs`（客端看得到特技與會移動的預警） |
 | 測試指令 | 遊戲中按 `~`：`miniboss [特技] [敵人id]`（特技：`blood_thorn`、`ice_aura`、`orb_spitter`、`spinning_arrow`、`unstable_explosive`） |
 

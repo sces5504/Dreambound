@@ -311,7 +311,7 @@ export function createEventFx(rc) {
         case "enemy.camo": run(ev.on ? "enemy.camo.on" : "enemy.camo.off", ev, world); break;
         case "miniboss.spawn":
           run("miniboss.spawn", ev, world);
-          markers.push({ kind: "banner", text: ev.effect ? t("miniboss.effect.banner").replace("{name}", t(`miniboss.effect.${ev.effect}.name`)) : t("node.miniBoss"), sub: ev.effect ? t(`miniboss.effect.${ev.effect}.desc`) : null, t: 0, life: ev.effect ? 3.6 : 1.6, color: "#ffcf7a" }); // 帶特技：「小頭目・血棘」＋一行提示
+          // 使用者 2026-12-01：小頭目出現時不要有畫面上方的橫幅（規格沒有）；抽到哪個特技看牠頭上的名稱（src/render/miniboss_fx.js drawName）
           addLight(ev.x, ev.y, 5, [1, 0.75, 0.4], 0.9, 1.2);
           break;
         case "enemy.summon": run("enemy.summon", ev, world); break;

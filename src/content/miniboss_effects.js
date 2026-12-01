@@ -3,7 +3,7 @@
 // 數值來自規格包 assets/by_type/Se_MiniBoss_*.json、Ai_MiniBoss_*.json；命中範圍來自 DewCollider.json（各招式 range／explodeRange 指到的碰撞體）。
 // 注意：小頭目永久「不可阻擋」，規格的不可阻擋會讓緩速、暈眩失效（EntityStatus：Unstoppable 遮掉 Slow／Stun…），
 //   所以規格資料裡「蓄力時自己緩速」「爆炸後自己暈 1.5 秒」在小頭目身上其實不會發生——本作照實際結果做（不緩速、不暈），數值留著備查。
-// 呼叫者：src/sim/miniboss_effects.js、src/content/locale.js（文字合併進去）、src/render/miniboss_fx.js（頭上的名稱）、event_fx.js（橫幅）、src/run/dev_tools.js（miniboss 指令）。
+// 呼叫者：src/sim/miniboss_effects.js、src/content/locale.js（文字合併進去）、src/render/miniboss_fx.js（頭上的名稱）、src/run/dev_tools.js（miniboss 指令）。
 
 export const MINIBOSS_EFFECTS = {
   // 血棘：最大生命 −15%；每 8±2 秒（第一次 1.75 秒）蓄 1.5 秒（不能出招、可以走）後，每位英雄腳邊各長一根追人的主刺（不足 3 根用隨機落點補），放完自己再呆 1.5 秒（完全不能動）。
@@ -47,11 +47,10 @@ export const MINIBOSS_EFFECT_IDS = Object.keys(MINIBOSS_EFFECTS);
 
 /** 玩家看到的文字（locale.js 合併）。名稱沿用 docs/spec/ENEMIES.md 的原創譯名。 */
 export const MINIBOSS_EFFECT_TEXT = {
-  // name＝頭上與橫幅的名稱；desc＝牠出現時橫幅下面的一行提示（要短）
-  "miniboss.effect.blood_thorn.name": "血棘", "miniboss.effect.blood_thorn.desc": "會長出追人的血刺，刺到會流血；主刺爆開後再彈出一圈小刺。",
-  "miniboss.effect.ice_aura.name": "冰環", "miniboss.effect.ice_aura.desc": "靠近牠會變慢；每 5 秒在你要走到的地方放一片冰區。",
-  "miniboss.effect.orb_spitter.name": "法球", "miniboss.effect.orb_spitter.desc": "不停往四周拋暗色法球，每放完一招再連拋 5 顆。",
-  "miniboss.effect.spinning_arrow.name": "旋箭", "miniboss.effect.spinning_arrow.desc": "身邊不斷射出繞圈掃過的箭；連續中箭時第一支最痛。",
-  "miniboss.effect.unstable_explosive.name": "不穩爆裂", "miniboss.effect.unstable_explosive.desc": "每隔幾秒蓄力後大爆炸（範圍很大），蓄力時照樣追著你。",
-  "miniboss.effect.banner": "小頭目・{name}",
+  // 牠頭上顯示的特技名稱（出現時沒有橫幅與提示：使用者 2026-12-01「規格沒有這樣要求」）
+  "miniboss.effect.blood_thorn.name": "血棘",
+  "miniboss.effect.ice_aura.name": "冰環",
+  "miniboss.effect.orb_spitter.name": "法球",
+  "miniboss.effect.spinning_arrow.name": "旋箭",
+  "miniboss.effect.unstable_explosive.name": "不穩爆裂",
 };
