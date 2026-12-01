@@ -169,11 +169,13 @@ src/net/                   ── 多人連線（docs/MULTIPLAYER_HANDOFF.md、d
   client_view.js           客端的觀看世界（長得像 world，給畫面與介面讀）
   transport_memory.js      測試用假網路（延遲、抖動、掉包）
   transport_local.js       同機兩分頁的傳輸（BroadcastChannel；開發用，可加延遲）
+  transport_webrtc.js      跨電腦的傳輸（WebRTC 資料通道，PeerJS＋公開信令；網址 &net=rtc）；ice_config.js＝STUN／TURN 清單（預留 TURN）
   host_clock.js            房主的模擬時鐘（背景 Worker 計時器＋網頁鎖；分頁在背景也照跑）
   mp_session.js            給主程式與介面的 session 替身（hostFacade、clientFacade）
   mp_boot.js               多人的開發用入口（?mp=host｜join&room=代號）與狀態列
 src/bot/autopilot.js       確定性機器人（測試與示範）；route.js 機器人選路（自由地圖）
 src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
+src/vendor/peerjs/         第三方 MIT WebRTC 函式庫 PeerJS 1.5.5（不要直接改；只有多人用 WebRTC 時載入）
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
                            單人逐 tick 基準（多人改造的安全網）：sp_scenarios.mjs（29 個情境）、sp_trace.mjs（錄製＋逐 tick 雜湊）、sp_baseline.test.mjs、baseline/（凍結的腳本與摘要）；
                            多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；多人的一局：coop_run.test.mjs；同步：net_snapshot.test.mjs、net_core.test.mjs（共用 net_harness.mjs）

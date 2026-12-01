@@ -1,3 +1,12 @@
+## 多人 M3-④：WebRTC 傳輸（2026-12-01，分支 mp/framework）
+- 使用者同意下載 PeerJS：`src/vendor/peerjs/peerjs.min.js`（1.5.5、MIT、86,948 bytes、sha256 7604d8c3…；來源 npm 套件的 dist，經 unpkg）＋ LICENSE；src/vendor/README.md 有紀錄。只有多人用 WebRTC 時才載入。
+- 新檔 `src/net/transport_webrtc.js`（PeerJS 資料通道，可靠有序、JSON；房主＝星狀中心，客端一律把房主叫 "host"；連上前的訊息先排隊；狀態 signaling／waiting／connecting／connected／failed＋中文失敗原因：代號被用了、找不到房間、連不上信令、兩邊無法直連…）、
+  `src/net/ice_config.js`（ICE 伺服器清單：目前兩個公開 STUN；**預留 TURN**——之後只改這個函式，向自己的後端要短期憑證）。
+- 入口：網址加 `&net=rtc` 用 WebRTC（跨電腦），不加＝同機兩分頁。例：房主 `?mp=host&room=代號&net=rtc`、客端 `?mp=join&room=代號&net=rtc`。房間代號會變成信令伺服器上的 id（`dreambound-<代號>-host`）——只送代號與連線資訊，遊戲資料不經過信令伺服器。
+- 實測（預覽面板兩個分頁、`net=rtc`）：約 10 秒內連上，客端第 2 位、265 份狀態 0 次跳號、console 無錯。**同一台電腦的直連不代表跨網路一定連得上**（手機熱點對熱點可能需要 TURN）→ 真實裝置測試 #1 要測。
+- 還沒做：斷線處理（心跳、座位保留、重連＝M6）、版本檢查、大廳。
+- `npm test` 875 通過（傳輸層本身沒有自動測試：它只是把訊息交給瀏覽器的 WebRTC；房主／客端的邏輯由 net_core 測）。
+
 ## 多人 M3-③：瀏覽器整合——同機兩分頁能一起打（2026-12-01，分支 mp/framework）
 **怎麼試**（`npm start` 之後，同一個瀏覽器開兩個分頁；正式的大廳在 M6，這是開發用入口）：
 - 房主：`http://localhost:5173/?mp=host&room=t1&heroes=hero.verdedge,hero.flinttrail`（可加 `&seed=21`；`&demo=1`＝機器人代打）
