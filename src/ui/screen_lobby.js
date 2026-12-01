@@ -29,6 +29,7 @@ function partyHtml(content, mp, room) {
       <div class="party-actions">
         <input class="mp-input" data-mp="name" maxlength="12" placeholder="${esc(t("mp.lobby.name"))}" value="${esc(mp.name)}">
         <button class="btn small" data-mp="create">${esc(t("ui.lobby.mpCreate"))}</button>
+        ${mp.saved() ? `<button class="btn small" data-mp="resume" title="${esc(t("mp.lobby.resumeHint"))}">${esc(fmt(t("mp.lobby.resume"), { n: mp.saved().players.length }))}</button>` : ""}
         <input class="mp-input code" data-mp="code" maxlength="6" placeholder="${esc(t("mp.lobby.code"))}" value="${esc(mp.invitedCode ?? "")}">
         <button class="btn small" data-mp="join">${esc(t("ui.lobby.mpJoin"))}</button>
         <small>${esc(t("ui.lobby.mpSoon"))}</small>
@@ -36,13 +37,13 @@ function partyHtml(content, mp, room) {
   }
   const seat = (s, i) => {
     const hero = s.heroId && content.has(s.heroId) ? t(content.get(s.heroId).nameKey) : t("mp.lobby.picking");
-    const mark = s.host ? `<em>${esc(t("ui.lobby.host"))}</em>` : `<em class="${s.ready ? "ok" : "wait"}">${esc(t(s.ready ? "mp.lobby.readyMark" : "mp.lobby.notReady"))}</em>`;
+    const mark = s.host ? `<em>${esc(t("ui.lobby.host"))}</em>` : s.absent ? `<em class="wait">${esc(t("mp.lobby.absent"))}</em>` : `<em class="${s.ready ? "ok" : "wait"}">${esc(t(s.ready ? "mp.lobby.readyMark" : "mp.lobby.notReady"))}</em>`;
     return `<div class="seat ${i === room.you ? "you" : ""}"><span class="seat-dot"></span><span class="seat-name">${esc(s.name || t("mp.lobby.noName"))}<small>${esc(hero)}</small></span>${mark}</div>`;
   };
   const empty = Array.from({ length: Math.max(0, room.max - room.seats.length) }, () => `<div class="seat empty">${esc(t("ui.lobby.emptySeat"))}</div>`).join("");
   const status = room.error ? `✕ ${room.error}` : room.denied ? t(`mp.lobby.denied.${room.denied}`) : room.net !== "connected" && room.net !== "waiting" ? t(`mp.net.${room.net}`)
     : room.role === "client" ? (room.you < 0 ? t("mp.lobby.joining") : room.ready ? t("mp.lobby.waitHost") : t("mp.lobby.hostSets"))
-    : room.seats.length < 2 ? t("mp.lobby.needTwo") : room.canStart ? "" : t("mp.lobby.waitAll");
+    : room.resuming ? t("mp.lobby.resuming") : room.seats.length < 2 ? t("mp.lobby.needTwo") : room.canStart ? "" : t("mp.lobby.waitAll");
   return `
     <div class="party-label">${esc(t("ui.lobby.party"))} <b>${room.seats.length} / ${room.max}</b></div>
     <div class="party-seats">${room.seats.map(seat).join("")}${empty}</div>
@@ -62,6 +63,7 @@ function wireParty(node, ctx, mp, room, state) {
   const saveName = () => { const input = q("name"); if (input) mp.setName(input.value); };
   if (q("name")) q("name").onchange = saveName;
   if (q("create")) q("create").onclick = () => { audio.ui("click"); saveName(); mp.create(); };
+  if (q("resume")) q("resume").onclick = () => { audio.ui("click"); saveName(); mp.create({ resume: true }); };
   if (q("join")) q("join").onclick = () => { audio.ui("click"); saveName(); mp.join(q("code").value); };
   if (q("leave")) q("leave").onclick = () => { audio.ui("click"); mp.leave(); };
   if (q("copy")) q("copy").onclick = () => { audio.ui("click"); navigator.clipboard?.writeText(room.link).then(() => { q("copy").textContent = t("mp.lobby.copied"); }).catch(() => { window.prompt(t("mp.lobby.copy"), room.link); }); };
@@ -74,7 +76,7 @@ function wireParty(node, ctx, mp, room, state) {
   queueMicrotask(() => {
     const goBtn = node.querySelector('[data-a="go"]');
     if (!goBtn) return;
-    goBtn.textContent = room.role === "host" ? t("mp.lobby.start") : t(room.ready ? "mp.lobby.unready" : "mp.lobby.ready");
+    goBtn.textContent = room.role === "host" ? t(room.resuming ? "mp.lobby.resumeGo" : "mp.lobby.start") : t(room.ready ? "mp.lobby.unready" : "mp.lobby.ready");
     if (room.role === "host") goBtn.disabled = !room.canStart;
     else goBtn.disabled = room.you < 0;
   });

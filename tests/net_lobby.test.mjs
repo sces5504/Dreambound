@@ -89,4 +89,21 @@ export default {
     stranger.send("host", { t: "hello", v: 1 }); r.settle();
     t.eq(said?.t, "full", "開始之後陌生人進不來");
   },
+
+  "續玩的大廳：座位照存檔排好；只有原本的隊友（同一個玩家 id）能坐回去、角色不能換；陌生人被拒絕；沒來的人出發時排除"(t) {
+    const hub = createHub({ latency: 20 });
+    const settle = () => { for (let i = 0; i < 12; i++) hub.advance(20); };
+    const saved = [{ id: "p-host", name: "房主", heroId: "hero.verdedge" }, { id: "p-a", name: "阿甲", heroId: "hero.flinttrail" }, { id: "p-b", name: "阿乙", heroId: "hero.rimeforge" }];
+    const host = createHostLobby({ transport: hub.endpoint("host"), me: { id: "p-host", name: "房主" }, resume: saved });
+    t.eq(host.seats.map((s) => [s.heroId, s.absent]), [["hero.verdedge", false], ["hero.flinttrail", true], ["hero.rimeforge", true]]);
+    const a = createClientLobby({ transport: hub.endpoint("a"), hostId: "host", me: { id: "p-a", name: "阿甲" } });
+    const x = createClientLobby({ transport: hub.endpoint("x"), hostId: "host", me: { id: "p-x", name: "路人" } });
+    a.join(); x.join(); settle();
+    t.eq(x.denied, "notInRun", "不是這一局的人");
+    t.ok(a.you === 1 && !host.seats[1].absent, "原本的隊友坐回第 2 位");
+    a.setPick({ heroId: "hero.cinderloom" }); a.setReady(true); settle();
+    t.eq(host.seats[1].heroId, "hero.flinttrail", "角色照存檔，不能換");
+    t.ok(host.canStart(), "到場的人都準備了就能走");
+    t.eq(host.start().map((p) => p.id), ["p-host", "p-a"], "沒來的第三位被排除");
+  },
 };

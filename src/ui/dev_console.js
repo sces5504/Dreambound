@@ -1,5 +1,6 @@
 // 測試用控制台（使用者要求）：按 ~（` 鍵）開關。輸入指令後 Enter；↑↓ 翻歷史、Tab 補完指令名。
-// 指令（help 會列出）：butcher、clear（通關房間）、nocd、god、tp、debug、gold、dust、give、up、heal、zone、boss、cls（清空控制台）。
+// 指令（help 會列出）：butcher、clear（通關房間）、nocd、god、tp、debug、gold、dust、give、up、heal、zone、boss、cls（清空控制台）；
+// 多人測試：mp（連線狀態）、drop／back（模擬這一邊斷線）、lag（加延遲）、dropseat（房主：假裝某位玩家斷線）、down／revive（房主：倒地／救起）。
 // debug 叫出可拖曳的浮動選單：拿任何記憶／精華、加任意金幣夢塵、升降配裝的記憶等級與精華品質。
 // 實際改動狀態的是 session.dev(op)（src/run/dev_tools.js）；這裡只有介面。呼叫者：src/main.js。
 // 控制台只給開發測試用，玩家可見文字直接寫在這裡（不進 locale）。
@@ -46,6 +47,11 @@ export function createDevConsole({ content, getSession, refresh }) {
     const all = [...content.all("skill"), ...content.all("essence")];
     return all.find((d) => t(d.nameKey) === q) ?? all.find((d) => t(d.nameKey).includes(q) || d.id.includes(q)) ?? null;
   }
+
+  /** 多人的測試介面（session 替身上的 debug；單人沒有）。 */
+  const mpDebug = () => { const d = getSession()?.debug; if (!d) throw new Error("現在不是多人遊戲"); return d; };
+  const hostDebug = () => { const d = mpDebug(); if (d.role !== "host") throw new Error("這個指令只有房主能用"); return d; };
+  const controls = () => { const c = mpDebug().controls; if (!c) throw new Error("這條連線沒有測試開關"); return c; };
 
   const COMMANDS = {
     help: { usage: "help", desc: "顯示所有指令", fn: () => { for (const [k, c] of Object.entries(COMMANDS)) print(`${c.usage.padEnd(28)} ${c.desc}`); } },
@@ -100,6 +106,41 @@ export function createDevConsole({ content, getSession, refresh }) {
       },
     },
     boss: { usage: "boss", desc: "直接前往這一區的首領房", fn: () => report(run({ type: "boss" }), () => "前往首領房") },
+    // ── 多人測試（只在多人遊戲中有用；drop／back／lag／mp 房主與客端都能用，其餘只有房主）──
+    mp: {
+      usage: "mp", desc: "多人：顯示連線狀態（房間、座位、每位玩家多久沒消息、模擬速度、收到幾份狀態）",
+      fn: () => {
+        const d = mpDebug();
+        const st = d.status();
+        if (st.role === "host") {
+          print(`房主　房間 ${st.room}　模擬 ${st.rate === null ? "-" : st.rate.toFixed(0)}/秒　房間世代 ${st.epoch}　tick ${st.tick ?? "-"}`);
+          for (const s of st.seats) print(`  座位 ${s.seat}${s.host ? "（房主）" : ""} ${s.name}　${{ ok: "連線中", away: "失聯", left: "已離開" }[s.state]}${s.host ? "" : `　${(s.silentMs / 1000).toFixed(1)} 秒沒消息　排隊輸入 ${s.queued}`}`);
+        } else print(`客端　房間 ${st.room}　座位 ${st.seat}　${st.status}　房主 ${(st.silentMs / 1000).toFixed(1)} 秒沒消息　狀態 ${st.stats.snaps} 份／跳號 ${st.stats.gaps}／完整 ${st.stats.keyframes}　未確認輸入 ${st.unacked}`);
+        const c = d.controls;
+        if (c) print(`  這一邊：${c.muted ? "模擬斷線中" : "正常"}　延遲 ${c.lag}ms ±${c.jitter}`, "dim");
+      },
+    },
+    drop: {
+      usage: "drop [秒]", desc: "多人：模擬這一邊斷線（不收不送）。給秒數＝時間到自動恢復；不給＝直到 back。超過 5 秒房主判定失聯、60 秒離開",
+      fn: (a) => { const c = controls(); c.mute(Number(a[0]) || 0); print(a[0] ? `✓ 模擬斷線 ${Number(a[0])} 秒` : "✓ 模擬斷線中（輸入 back 恢復）", "ok"); },
+    },
+    back: { usage: "back", desc: "多人：結束模擬斷線", fn: () => { controls().unmute(); print("✓ 恢復連線", "ok"); } },
+    lag: {
+      usage: "lag <毫秒> [抖動]", desc: "多人：這一邊送出的訊息加延遲（lag 0 取消）。例：lag 80 20",
+      fn: (a) => { const c = controls(); c.setLag(Number(a[0]) || 0, Number(a[1]) || 0); print(`✓ 送出延遲 ${c.lag}ms ±${c.jitter}`, "ok"); },
+    },
+    dropseat: {
+      usage: "dropseat <座位> [秒]", desc: "多人（房主）：假裝某位玩家斷線幾秒（預設 8；填 70 可以看他被移出這一局）。座位編號用 mp 看",
+      fn: (a) => { const d = hostDebug(); const i = Number(a[0]), sec = Number(a[1]) || 8; if (!d.silenceSeat(i, sec)) throw new Error("沒有這個座位（房主自己不能用）"); print(`✓ 座位 ${i} 模擬斷線 ${sec} 秒`, "ok"); },
+    },
+    down: {
+      usage: "down [座位]", desc: "多人（房主）：讓某位英雄倒地（不給座位＝自己）。清完房間後祭壇旁會出現遺魂",
+      fn: (a) => { const d = hostDebug(); if (!d.down(Number(a[0]) || 0)) throw new Error("沒有這位英雄，或他已經倒地"); print("✓ 倒地", "ok"); },
+    },
+    revive: {
+      usage: "revive [座位]", desc: "多人（房主）：救起倒地的英雄（滿血）",
+      fn: (a) => { const d = hostDebug(); if (!d.revive(Number(a[0]) || 0)) throw new Error("他沒有倒地"); print("✓ 救起", "ok"); },
+    },
     cls: { usage: "cls", desc: "清空控制台", fn: () => { log.innerHTML = ""; } },
   };
 

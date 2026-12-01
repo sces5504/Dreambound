@@ -10,24 +10,39 @@
 import { PROTOCOL_VERSION } from "./protocol.js";
 
 export const MAX_SEATS = 4;
-const publicSeat = (s) => ({ id: s.id, name: s.name, heroId: s.pick?.heroId ?? null, ready: !!s.ready, host: !!s.host });
+const publicSeat = (s) => ({ id: s.id, name: s.name, heroId: s.pick?.heroId ?? null, ready: !!s.ready, host: !!s.host, absent: s.peer === undefined });
 
-/** 房主的大廳。me＝{ id, name }。onChange()：狀態變了（畫面重畫）。 */
-export function createHostLobby({ transport, me, onChange = () => {} }) {
-  const seats = [{ id: me.id, name: me.name, peer: null, pick: null, ready: true, host: true }];
+/**
+ * 房主的大廳。me＝{ id, name }。onChange()：狀態變了（畫面重畫）。
+ * resume（可選）：續玩上次的多人冒險——存檔裡的玩家 [{ id, name, heroId }]（第一位＝房主）。座位先照存檔排好，
+ *   只有存檔裡的人（同一個玩家 id）能坐回自己的位子，角色不能換；沒來的人出發時排除（規格：不能讓別人接手缺席者的角色）。
+ */
+export function createHostLobby({ transport, me, onChange = () => {}, resume = null }) {
+  const seats = resume
+    ? resume.map((p, i) => ({ id: p.id, name: i === 0 ? me.name : p.name, peer: i === 0 ? null : undefined, pick: { heroId: p.heroId }, ready: i === 0, host: i === 0 })) // peer undefined＝還沒來
+    : [{ id: me.id, name: me.name, peer: null, pick: null, ready: true, host: true }];
   let settings = {}, started = false;
   const state = (you) => ({ t: "lobby.state", seats: seats.map(publicSeat), settings, you });
   function broadcast() {
-    seats.forEach((s, i) => { if (s.peer !== null) transport.send(s.peer, state(i)); });
+    seats.forEach((s, i) => { if (s.peer !== null && s.peer !== undefined) transport.send(s.peer, state(i)); });
     onChange();
   }
-  const drop = (peer) => { const i = seats.findIndex((s) => s.peer === peer); if (i > 0) { seats.splice(i, 1); broadcast(); } };
+  const drop = (peer) => {
+    const i = seats.findIndex((s) => s.peer === peer);
+    if (i <= 0) return;
+    if (resume) Object.assign(seats[i], { peer: undefined, ready: false }); else seats.splice(i, 1); // 續玩：位子留著等他回來
+    broadcast();
+  };
   transport.onPeerClose = (peer) => { if (!started) drop(peer); };
   transport.onMessage = (from, msg) => {
     if (started) return;
     if (msg.t === "lobby.join") {
       if (msg.v !== PROTOCOL_VERSION) return transport.send(from, { t: "lobby.denied", reason: "version" });
       let i = seats.findIndex((s) => s.peer === from);
+      if (i < 0 && resume) { // 續玩：只認存檔裡的人
+        i = seats.findIndex((s) => s.peer === undefined && s.id === msg.playerId);
+        if (i < 0) return transport.send(from, { t: "lobby.denied", reason: "notInRun" });
+      }
       if (i < 0) {
         if (seats.length >= MAX_SEATS) return transport.send(from, { t: "lobby.denied", reason: "full" });
         // 同一個瀏覽器開兩個分頁測試時兩邊的玩家 id 會一樣：座位上的 id 要各不相同（物品的保留、存檔都靠它認人）
@@ -41,7 +56,7 @@ export function createHostLobby({ transport, me, onChange = () => {} }) {
     } else if (msg.t === "lobby.pick") {
       const s = seats.find((x) => x.peer === from);
       if (!s) return;
-      s.pick = msg.pick ?? s.pick;
+      if (!resume) s.pick = msg.pick ?? s.pick; // 續玩：角色照存檔，不能換
       s.ready = !!msg.ready && !!s.pick?.heroId;
       broadcast();
     } else if (msg.t === "lobby.leave") drop(from);
@@ -54,20 +69,23 @@ export function createHostLobby({ transport, me, onChange = () => {} }) {
     get started() { return started; },
     /** 房主改設定（難度、清醒夢、靈薄獄、幻膚）：其他人的準備清掉。 */
     setSettings(next) {
-      if (JSON.stringify(next) === JSON.stringify(settings)) return;
+      if (resume || JSON.stringify(next) === JSON.stringify(settings)) return;
       settings = next;
       for (const s of seats) if (!s.host) s.ready = false;
       broadcast();
     },
     /** 房主自己選的角色等。 */
-    setPick(pick) { if (JSON.stringify(pick) !== JSON.stringify(seats[0].pick)) { seats[0].pick = pick; broadcast(); } },
+    setPick(pick) { if (!resume && JSON.stringify(pick) !== JSON.stringify(seats[0].pick)) { seats[0].pick = pick; broadcast(); } },
     /** 能不能開始：至少兩個人、每個人都選好角色、其他人都準備了。 */
-    canStart: () => seats.length >= 2 && seats.every((s) => s.pick?.heroId && (s.host || s.ready)),
+    canStart: () => (resume ? seats.every((s) => s.host || s.peer === undefined || s.ready) // 續玩：到場的人都準備了就能走（沒來的排除）
+      : seats.length >= 2 && seats.every((s) => s.pick?.heroId && (s.host || s.ready))),
+    get resuming() { return !!resume; },
     /** 開始：通知大家，回傳每個座位的玩家資料（照座位順序）與對應的連線。之後這個大廳不再處理訊息。 */
     start() {
       started = true;
-      for (const s of seats) if (s.peer !== null) transport.send(s.peer, { t: "lobby.start" });
-      return seats.map((s) => ({ id: s.id, name: s.name, peer: s.peer, ...s.pick }));
+      const present = seats.filter((s) => s.peer !== undefined);
+      for (const s of present) if (s.peer !== null) transport.send(s.peer, { t: "lobby.start" });
+      return present.map((s) => ({ id: s.id, name: s.name, peer: s.peer, ...s.pick }));
     },
   };
 }

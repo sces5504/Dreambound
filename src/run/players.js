@@ -93,6 +93,14 @@ export function newCoopRun(content, { seed, difficulty = "normal", lucidDreams =
   return base;
 }
 
+/** 續玩時排除沒到場的玩家（只留 ids 裡的；順序照存檔）。回傳留下幾位。 */
+export function keepPlayers(run, ids) {
+  const base = baseRun(run);
+  if (!isCoop(base)) return 1;
+  base.players = base.players.filter((p) => ids.includes(p.id));
+  return base.players.length;
+}
+
 /** 進房後：把共用的進房快照（節點、種子）配上每位玩家自己的生命／等級／經驗。enterNode 由第一位玩家的視角呼叫之後用。 */
 export function spreadRoomEntry(run) {
   if (!isCoop(run)) return;

@@ -129,6 +129,7 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
   transport.onPeerClose = (peer) => { const i = seatOf(peer); if (i > 0 && seats[i].state === "ok") { seats[i].state = "away"; seats[i].queue = []; applyPresence(i); chat({ seat: i, system: "away" }); } }; // 連線斷了：馬上算失聯（保留期照最後一則訊息算）
   transport.onMessage = (from, msg) => {
     const known = seatOf(from);
+    if (known > 0 && seats[known].deafUntil > now()) return; // 測試：假裝這個座位斷線（silenceSeat）
     if (known > 0 && seats[known].state !== "left") touch(known);
     if (msg.t === "hello") {
       const seat = assign(from, msg.playerId || null);
@@ -186,6 +187,10 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
       prev = state;
       for (const s of remoteSeats()) transport.send(s.peer, msg);
     },
+    /** 測試控制台：每個座位的狀態。 */
+    seatInfo: () => seats.map((s, i) => ({ seat: i, name: names[i] ?? "", host: s.peer === null, state: s.state ?? "ok", silentMs: s.peer === null ? 0 : Math.round(now() - s.lastSeen), queued: s.queue?.length ?? 0, consumed: s.consumed ?? 0 })),
+    /** 測試控制台：假裝第 i 個座位斷線 seconds 秒（這段時間房主不理他的訊息；之後自然走失聯→回來／離開的流程）。 */
+    silenceSeat(i, seconds) { const s = seats[i]; if (!s || s.peer === null) return false; s.deafUntil = now() + seconds * 1000; return true; },
     /** 房主自己說話。 */
     say(text) { const clean = String(text ?? "").trim().slice(0, CHAT_MAX); if (clean) chat({ seat: 0, text: clean }); },
     /** 取走新的聊天訊息（給畫面）。 */

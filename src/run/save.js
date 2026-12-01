@@ -7,6 +7,7 @@ import { RUN_SCHEMA, ACTIVE_SLOTS } from "./run.js";
 import { SOCKETS_PER_SLOT } from "../content/essences.js";
 import { CONTENT_VERSION } from "../content/index.js";
 import { hardBossZonesFor } from "./loop.js";
+import { playerRuns } from "./players.js";
 
 export const SAVE_KEY = "dreambound.continue";
 export const RESULT_KEY = "dreambound.lastResult";
@@ -124,8 +125,11 @@ export function createSaveStore(storage, keys = { save: SAVE_KEY, result: RESULT
         return { ok: false, error: `遷移失敗：${err.message}` };
       }
       if (env.schemaVersion > SAVE_SCHEMA) return { ok: false, error: "存檔來自較新的版本" };
-      dropRemovedContent(content, env.run); // 使用者刪除的記憶／精華（src/content/removed.js）：從存檔裡拿掉
-      const problems = validateRun(content, env.run);
+      // 多人存檔（run.players）：每位玩家的視角各處理一次（src/run/players.js；共用欄位重複檢查沒關係）
+      const views = Array.isArray(env.run?.players) ? playerRuns(env.run) : [env.run];
+      for (const v of views) dropRemovedContent(content, v); // 使用者刪除的記憶／精華（src/content/removed.js）：從存檔裡拿掉
+      const problems = [...new Set(views.flatMap((v) => validateRun(content, v)))];
+      if (Array.isArray(env.run?.players) && !env.run.players.length) problems.push("多人存檔沒有玩家");
       if (problems.length) return { ok: false, error: `存檔驗證失敗：${problems.join("；")}` };
       saveCount = env.saveIndex ?? 0;
       return { ok: true, run: env.run };

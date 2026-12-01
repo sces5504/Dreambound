@@ -7,6 +7,7 @@
 
 import { playerRun } from "../run/players.js";
 import { withHero, heroById } from "../sim/heroes.js";
+import { knockOut, reviveHero } from "../sim/knockout.js";
 
 /** 把事件依「是哪位英雄的」切成連續的幾段（沒標的算自己的）：畫面處理每一段時把 world.hero 對準那位英雄。 */
 function eventRuns(events, localId) {
@@ -41,6 +42,15 @@ export function hostFacade(session, host, seat = 0, meta = {}) {
     edit: asMe("edit"), dev: asMe("dev"), nearby: asMe("nearby"), nearWell: asMe("nearWell"), editShrine: asMe("editShrine"),
     exitConfirming: asMe("exitConfirming"), loopExit: asMe("loopExit"),
     restartRoom: () => false, continueRun: () => ({ ok: false, error: "multiplayer" }),
+    /** 測試控制台的多人指令（src/ui/dev_console.js）。 */
+    debug: {
+      role: "host", controls: meta.controls ?? null,
+      status: () => ({ role: "host", room: meta.room, rate: meta.rate?.() ?? null, epoch: host.epoch, seats: host.seatInfo(), tick: session.world?.tick ?? null }),
+      silenceSeat: (i, seconds) => host.silenceSeat(i, seconds),
+      /** 讓第 i 位的英雄倒地／救起（測試倒地、遺魂、復活）。 */
+      down(i) { const w = session.world, h = w?.heroes[i]; if (!h || h.knockedOut) return false; knockOut(w, h, null); return true; },
+      revive(i) { const w = session.world, h = w?.heroes[i]; return !!h && reviveHero(w, h, 1); },
+    },
     local: (world, fn) => (world?.heroes?.length > 1 && world.heroes[seat] ? withHero(world, world.heroes[seat], fn) : fn()),
     /** 畫面處理事件：每一段以「那位英雄」為焦點（隊友的招式特效才會跟著隊友）。draw(events) 由主程式給。 */
     drawEvents(world, events, draw) {
@@ -87,6 +97,10 @@ export function clientFacade(client, meta = {}) {
     edit(op) { client.act("edit", op); return { ok: true, pending: true }; },
     dev: () => ({ ok: false, reason: "只有房主能用測試指令" }), chooseNode() {}, // 選路：等過房提案做好（M5）
     restartRoom: () => false, continueRun: () => ({ ok: false, error: "multiplayer" }),
+    debug: {
+      role: "client", controls: meta.controls ?? null,
+      status: () => ({ role: "client", room: meta.room, seat: client.seat, status: client.status, silentMs: Math.round(client.silentMs), epoch: client.epoch, stats: client.stats, unacked: client.pending }),
+    },
     local: (world, fn) => fn(), // 觀看世界的 world.hero 本來就是自己的英雄
     drawEvents(world, events, draw) {
       const localId = world.heroes[client.seat]?.id;

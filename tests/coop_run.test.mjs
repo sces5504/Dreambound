@@ -6,7 +6,7 @@ import { createContent } from "../src/content/index.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage, SAVE_KEY, COOP_SAVE_KEY } from "../src/run/save.js";
 import { newRun } from "../src/run/run.js";
-import { newCoopRun, playerRun, playerRuns, baseRun, isCoop, PLAYER_FIELDS } from "../src/run/players.js";
+import { newCoopRun, playerRun, playerRuns, baseRun, isCoop, PLAYER_FIELDS, keepPlayers } from "../src/run/players.js";
 import { autopilot } from "../src/bot/autopilot.js";
 import { chooseNextNode } from "../src/bot/route.js";
 
@@ -176,5 +176,28 @@ export default {
     t.eq(session.travelInfo()?.waiting, [1], "顯示在等誰");
     session.forPlayer(1, () => { session.run.held = null; });
     t.ok(ticksUntilLeave(session, () => [idle, idle], 10) < 10 && session.view === "map", "放好之後就走");
+  },
+
+  "多人續玩：存檔讀得回來（每位玩家的配裝、金幣都在）；可以排除沒到場的人；單人存檔照樣讀得了"(t) {
+    const storage = createMemoryStorage();
+    const first = playCoop({ storage, rooms: 2, seed: 21 });
+    const before = JSON.parse(JSON.stringify(baseRun(first.run)));
+    const again = createSession({ content, storage, coop: true });
+    const r = again.continueRun();
+    t.ok(r.ok, `讀檔：${r.error ?? ""}`);
+    const run = baseRun(again.run);
+    t.eq(run.players.map((p) => [p.id, p.heroId, p.gold, p.level]), before.players.map((p) => [p.id, p.heroId, p.gold, p.level]), "每位玩家的狀態都還原");
+    t.eq(run.cleared, before.cleared);
+    // 排除第二位再續玩
+    const env = JSON.parse(storage.getItem(COOP_SAVE_KEY));
+    t.eq(keepPlayers(env.run, ["host"]), 1);
+    storage.setItem(COOP_SAVE_KEY, JSON.stringify(env));
+    const solo = createSession({ content, storage, coop: true });
+    t.ok(solo.continueRun().ok && baseRun(solo.run).players.length === 1, "剩一個人也讀得了（仍是多人的一局）");
+    if (solo.view === "map") solo.chooseNode(solo.forPlayer(0, () => chooseNextNode(solo.run, { targetRooms: 7 })));
+    t.eq(solo.world.heroes.length, 1);
+    const single = createSession({ content, storage });
+    single.newRun({ seed: 3, heroId: "hero.verdedge" });
+    t.ok(createSession({ content, storage }).continueRun().ok, "單人續玩不受影響");
   },
 };
