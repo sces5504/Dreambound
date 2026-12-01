@@ -107,4 +107,31 @@ export default {
     const snap = () => { const s = playCoop({ rooms: 2, seed: 44 }); return JSON.stringify(baseRun(s.run)); };
     t.eq(snap(), snap());
   },
+
+  "祭壇：啟動一次，每位站著的英雄各掉一件並各自保留；別人保留的不能撿，倒地後才放開"(t) {
+    const session = createSession({ content, storage: createMemoryStorage(), coop: true });
+    session.newCoopRun({ seed: 21, players: TWO });
+    session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 })));
+    const w = session.world, run = baseRun(session.run), node = run.currentNode;
+    w.flags.cleared = true; run.cleared.push(node);
+    const [a, b] = w.heroes;
+    const made = session.forPlayer(0, () => session.dev({ type: "spawn", kind: "skill" })); // 測試指令：在英雄前方放一座記憶祭壇
+    t.ok(made.ok !== false && run.shrines[node], "祭壇放好了");
+    const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+    b.x = a.x + 6; b.y = a.y; // 第二位站遠一點（撿不到）
+    session.step([idle, idle]);
+    a.x = run.shrines[node].x; a.y = run.shrines[node].y + 1;
+    session.step([{ ...idle, interact: true }, idle]);
+    for (let i = 0; i < 45; i++) session.step([idle, idle]);
+    const items = run.items[node] ?? [];
+    t.eq(items.length, 2, "每人一件");
+    t.eq(items.map((i) => i.claim).sort(), ["guest", "host"], "各自保留");
+    t.ok(run.shrines[node].used, "祭壇用過了");
+    const mine = items.find((i) => i.claim === "host"), theirs = items.find((i) => i.claim === "guest");
+    a.x = theirs.x; a.y = theirs.y; // 第一位站到第二位的獎勵上：撿不到
+    t.ok(session.forPlayer(0, () => session.nearby())?.item?.uid !== theirs.uid, "別人保留的不算可互動");
+    b.knockedOut = true; // 保留的人倒地 → 放開
+    t.eq(session.forPlayer(0, () => session.nearby())?.item?.uid, theirs.uid, "保留的人倒地後就能撿");
+    t.ok(mine.uid !== theirs.uid);
+  },
 };

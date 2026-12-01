@@ -401,6 +401,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     const exitD = !noExit && nearExit(w) ? dist(h.x, h.y, w.room.exitAt.x, w.room.exitAt.y) : Infinity;
     let best = null, bestD = PICKUP_RANGE;
     for (const item of w.loot.items) {
+      if (reservedForOther(w, item)) continue; // 多人：別人保留的獎勵不能撿、不能拆
       const d = dist(h.x, h.y, item.x, item.y);
       if (d <= bestD) { best = item; bestD = d; }
     }
@@ -551,6 +552,32 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       store.save(runRef);
     }
   }
+  /**
+   * 多人的記憶／精華祭壇（規格 COOP_RULES 第 4 節）：啟動一次，掉落的當下每位「有效、存活、未倒地」的英雄各抽一件，
+   * 各自保留（item.claim＝那位玩家的 id：他還能作戰時別人不能撿、不能拆）。首領之魂還是原本的做法（每人一次在待辦）。
+   */
+  function coopShrine(w, shrine) {
+    const node = runRef.currentNode, got = [];
+    runRef.players.forEach((player, i) => {
+      if (!isActiveHero(w.heroes[i])) return;
+      shrine.used = false; // useShrine 會標成用過：讓下一位也能抽
+      const r = forPlayer(i, () => useShrine(content, s.run, node));
+      if (r.ok && r.item) { r.item.claim = player.id; got.push(r.item); }
+    });
+    shrine.used = true;
+    got.forEach((item, k) => { // 排成一排，不要疊在一起
+      item.x += (k - (got.length - 1) / 2) * 1.3;
+      emit(w, "item.drop", { x: item.x, y: item.y, kind: item.kind, id: item.id, claim: item.claim });
+    });
+    commit("shrine", { ok: true }, { node, count: got.length });
+  }
+  /** 這件地上物品現在被別人保留著嗎（多人；保留的人倒地或不在了就放開）。要在 forPlayer 裡呼叫。 */
+  function reservedForOther(w, item) {
+    if (!coopRun() || !item.claim || item.claim === s.run.playerId) return false;
+    const owner = runRef.players.findIndex((p) => p.id === item.claim);
+    return owner >= 0 && isActiveHero(w.heroes[owner]);
+  }
+
   /** 房間統計。多人：金幣與夢塵是全隊合計 → 先平分（每人拿 total ÷ 人數，無條件捨去；規格的個人倍率與隨機取整在 M5）。 */
   function roomSummary(w) {
     const sum = summarizeWorld(w);
@@ -580,7 +607,10 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     if (w.flags.interactRequested) { w.flags.interactRequested = false; if (run.phase === "room") onInteract(w); }
     if (w.flags.dismantleRequested) { w.flags.dismantleRequested = false; if (run.phase === "room") onDismantle(w); }
     // 祭壇啟動 0.5 秒後掉出物品
-    if (s.shrineAt >= 0 && w.tick >= s.shrineAt) {
+    if (s.shrineAt >= 0 && w.tick >= s.shrineAt && coopRun() && run.shrines[run.currentNode] && run.shrines[run.currentNode].type !== "bossSoul") {
+      s.shrineAt = -1;
+      coopShrine(w, run.shrines[run.currentNode]); // 多人：每位有效的英雄各一件
+    } else if (s.shrineAt >= 0 && w.tick >= s.shrineAt) {
       s.shrineAt = -1;
       const r = useShrine(content, run, run.currentNode);
       if (r.ok && r.item) emit(w, "item.drop", { x: r.item.x, y: r.item.y, kind: r.item.kind, id: r.item.id, unique: !!r.bossSoul });

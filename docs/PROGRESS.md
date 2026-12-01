@@ -1,3 +1,12 @@
+## 多人 M5-①：客端的操作入口、祭壇每人一件、領取權（2026-12-01，分支 mp/framework）
+- **一次性操作**（protocol.js `act`／`res`）：客端送 `{ id, kind: "edit", data }`，沒收到回覆每 0.3 秒重送；房主對同一個 id 只執行一次並回同一個結果（規格 COOP_RULES 第 2 節的重複請求）。
+  目前只有編輯面板（`session.edit` 的 op）：客端的面板先當作成功，真正的結果由房主之後送來的配裝決定。測試：掉包 20% 下交換 Q／R 只換一次、房主的配裝沒被動到。
+- **互動提示**：房主每次送狀態前幫每位玩家算好 `nearby／nearWell／editShrine／exitConfirming／loopExit`，放在他那份戰利品資料的 `ui` 裡（host.js `refreshUiHints`），客端的 HUD 直接讀。
+- **祭壇每人一件**（session.js `coopShrine`）：記憶／精華祭壇啟動一次，0.5 秒後每位「還能作戰」的英雄各抽一件、排成一排，各自保留（`item.claim`＝玩家 id）。
+  **領取權**（`reservedForOther`）：別人保留的物品不能撿也不能拆；保留的人倒地就放開。自己丟出來的東西沒有保留（預設可分享）。
+- 測試：`tests/net_core.test.mjs` 加 1 項、`tests/coop_run.test.mjs` 加 1 項。`npm test` 890 通過。
+- **M5 還沒做**：首領之魂每人一次（`usedPlayerIds`）、商店每人一份庫存、過房提案（6 秒、取消、阻擋檢查、手上有物品要等）、客端的地圖與結算畫面、選項型祭壇每人候選、發獎批次紀錄、拒絕碼。保留中的物品在畫面上還沒有標示是誰的。
+
 ## 多人 M4：戰鬥類合作規則（2026-12-01，分支 mp/framework）— 大部分完成
 規格摘要 docs/spec/COOP.md 第 2、6 節。每一項單人都完全不變（sp_baseline 29/29、replay 6/6）：F＝0 時整段跳過、不多抽亂數。
 - **人數難度** 新檔 `src/sim/coop_scaling.js`：F(d)＝max(A＋(N−A)×d−1, 0)。怪物生成時生命／威力（一般 +35%／+11%、小頭目 +120%／+14%、首領 +85%／+11%，每 1 F；enemies/common.js createEnemy）、
