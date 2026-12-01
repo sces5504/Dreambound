@@ -342,6 +342,7 @@ export const LOCALE = {
     "ui.lobby.party": "隊伍", "ui.lobby.you": "你", "ui.lobby.host": "房主", "ui.lobby.emptySeat": "空位",
     "mp.status.host": "多人・房主　房間 {room}　玩家 {seats}/{max}　模擬 {rate}/秒", "mp.status.connecting": "多人・連線中… 房間 {room}", "mp.status.waiting": "多人・等待房主選路…",
     "mp.status.client": "多人・第 {seat} 位玩家　房間 {room}",
+    "mp.travel.countdown": "即將全隊離開房間：{n} 秒（已準備 {ready} 人）　在出口按 F＝準備　按住 G＝取消", "mp.travel.waiting": "等第 {who} 位玩家把手上的物品放好",
     "mp.net.signaling": "連線到信令伺服器…", "mp.net.waiting": "等朋友加入", "mp.net.connecting": "跟房主建立連線…",
     "ui.lobby.mpCreate": "建立房間", "ui.lobby.mpJoin": "加入房間", "ui.lobby.mpSoon": "多人遊戲尚未開放",
     "ui.lobby.tutorial": "教學", "ui.lobby.tutorialSoon": "教學關尚未開放",

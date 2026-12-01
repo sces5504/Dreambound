@@ -200,6 +200,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     s.world.devNoCd = !!s.devNoCd; // 測試控制台的 nocd
     s.world.huntLevel = s.run.map.hunter?.huntLevel ?? 0; // 獵殺威脅等級（忘咆等技能讀）
     s.world.heroes.forEach((hero, i) => applyRunEffects(s.world, hero, { ...setups[i].heroSetup.runFx, fillCharges: true }, setups[i].heroSetup.hp)); // 混沌祭壇屬性、詛咒（跨房）；進房補滿迴避充能
+    s.travel = null; // 多人的過房提案
     s.deathTimer = 0;
     s.victoryTimer = 0;
     s.riftConfirmUntil = -1;
@@ -525,14 +526,23 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
    */
   function afterStepCoop(w) {
     w.flags.interactRequested = false; w.flags.dismantleRequested = false; // 多人看每位英雄自己的請求
+    if (w.flags.exitReached) { w.flags.exitReached = false; proposeTravel(w, 0, false); } // 舊的矩形房：有人走出出口（不知道是誰，算第一位提的）
     w.heroes.forEach((hero, i) => {
       const f = hero.interactRequested, g = hero.dismantleRequested;
       hero.interactRequested = hero.dismantleRequested = false;
       if (s.world !== w || runRef.phase !== "room" || !isActiveHero(hero)) return; // 倒地的人不能互動
+      // 過房提案進行中按 G（旁邊沒有東西可拆、手上也沒東西）＝取消提案
+      if (g && s.travel && !playerRun(runRef, i).held && forPlayer(i, () => nearbyTarget(w, { noExit: true }))?.kind !== "item") { cancelTravel(w, i); return; }
       if (f) forPlayer(i, () => onInteract(w));
+      if (w.flags.exitReached || w.flags.dreamRiftEntered) { // 這位玩家在出口（或裂隙）按了 F → 提案／表示準備好了
+        const dream = !!w.flags.dreamRiftEntered;
+        w.flags.exitReached = w.flags.dreamRiftEntered = false;
+        proposeTravel(w, i, dream);
+      }
       if (g && s.world === w) forPlayer(i, () => onDismantle(w));
     });
     if (s.world !== w) return;
+    travelTick(w);
     const wasCleared = runRef.cleared.includes(runRef.currentNode), phase = runRef.phase, zoneKey = `${runRef.loopIndex ?? 0}:${runRef.zoneIndex ?? 0}`;
     forPlayer(0, () => afterStep(w));
     if (phase !== "room") return;
@@ -577,6 +587,41 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     const owner = runRef.players.findIndex((p) => p.id === item.claim);
     return owner >= 0 && isActiveHero(w.heroes[owner]);
   }
+
+  // ── 多人的過房提案（規格 COOP_RULES 第 7 節；摘要 docs/spec/COOP.md 第 5 節）──
+  // 不分房：一人在出口按 F＝提案，倒數 6 秒後全隊一起走；全員都按了就 0.4 秒後走；任何人可以取消（按住 G）。
+  // 只剩一位還能作戰＝不用提案。場上還有首領＝取消。有人手上拿著物品＝等他處理（不自動丟下）。
+  // 假設／簡化：目的地之後在地圖上由房主選（使用者決定 Q12 是「提案的人選」，要等客端有地圖畫面，M6）；
+  //   規格「出口走得到的地上還有無主的記憶／精華就不能走」沒做（本作單人本來就可以留下物品）。
+  const TRAVEL = { seconds: 6, allReadyDelay: 0.4 };
+  const activeSeats = (w) => w.heroes.map((h, i) => (isActiveHero(h) ? i : -1)).filter((i) => i >= 0);
+  function proposeTravel(w, seat, dream) {
+    if (activeSeats(w).length <= 1) { w.flags[dream ? "dreamRiftEntered" : "exitReached"] = true; return; } // 只剩一位：直接走
+    if (!s.travel) {
+      s.travel = { by: seat, dream, end: w.tick + ticks(TRAVEL.seconds), ready: new Set([seat]), allAt: null, waiting: [] };
+      emit(w, "travel.propose", { by: seat, seconds: TRAVEL.seconds });
+    } else s.travel.ready.add(seat);
+  }
+  function cancelTravel(w, seat) {
+    if (!s.travel) return;
+    s.travel = null;
+    emit(w, "travel.cancel", { by: seat });
+  }
+  function travelTick(w) {
+    const tr = s.travel;
+    if (!tr) return;
+    if (w.entities.some((e) => e.alive && e.boss)) return cancelTravel(w, -1); // 首領還在：取消
+    const seats = activeSeats(w);
+    if (tr.allAt === null && seats.every((i) => tr.ready.has(i))) tr.allAt = w.tick + ticks(TRAVEL.allReadyDelay);
+    if (!(w.tick >= tr.end || (tr.allAt !== null && w.tick >= tr.allAt))) return;
+    tr.waiting = seats.filter((i) => playerRun(runRef, i).held); // 手上還拿著物品的人：等他放好（規格：不自動丟下）
+    if (tr.waiting.length) return;
+    s.travel = null;
+    emit(w, "travel.go", { by: tr.by });
+    w.flags[tr.dream ? "dreamRiftEntered" : "exitReached"] = true; // 交給共用流程離開房間
+  }
+  /** 給介面：目前的過房提案（沒有＝null）。 */
+  s.travelInfo = () => (s.travel && s.world ? { seconds: Math.max(0, Math.ceil((s.travel.end - s.world.tick) / 60)), by: s.travel.by, ready: [...s.travel.ready], waiting: s.travel.waiting } : null);
 
   /** 房間統計。多人：金幣與夢塵是全隊合計 → 先平分（每人拿 total ÷ 人數，無條件捨去；規格的個人倍率與隨機取整在 M5）。 */
   function roomSummary(w) {

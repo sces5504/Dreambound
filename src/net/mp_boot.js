@@ -23,6 +23,8 @@ export function startMultiplayer({ params, content, storage }) {
   const refs = contentRefs(content);
   const rtc = params.get("net") === "rtc";
   const transportFor = (role, id) => (rtc ? createWebRtcTransport({ room, role }) : createLocalTransport({ room, id, lag, jitter }));
+  /** 過房提案的一行提示（房主從 session 讀、客端從房主送來的資料讀）。 */
+  const travelNote = (tr) => (!tr ? "" : "　｜　" + (tr.waiting?.length ? fmt(t("mp.travel.waiting"), { who: tr.waiting.map((i) => i + 1).join("、") }) : fmt(t("mp.travel.countdown"), { n: tr.seconds, ready: tr.ready.length })));
   /** 傳輸層的狀態文字（WebRTC 才有：信令中、等人、失敗原因）。 */
   const netNote = (transport) => (transport.status === "failed" ? `　✕ ${transport.error}` : transport.status && transport.status !== "connected" ? `　（${t("mp.net." + transport.status)}）` : "");
   if (mode === "host") {
@@ -35,16 +37,17 @@ export function startMultiplayer({ params, content, storage }) {
     return {
       mode, session: hostFacade(session, host, 0),
       startClock(onTicks) { clock = startHostClock(onTicks); return clock; },
-      statusText: () => fmt(t("mp.status.host"), { room, seats: host.seats, max: heroes.length, rate: clock ? clock.rate().toFixed(0) : "-" }) + netNote(transport),
+      statusText: () => fmt(t("mp.status.host"), { room, seats: host.seats, max: heroes.length, rate: clock ? clock.rate().toFixed(0) : "-" }) + netNote(transport) + travelNote(session.travelInfo()),
     };
   }
   const id = `c${Math.random().toString(36).slice(2, 8)}`;
   const transport = transportFor("client", id);
   const client = createClient({ transport, hostId: "host", content, refs });
   client.hello();
+  const facade = clientFacade(client);
   return {
-    mode: "join", session: clientFacade(client), startClock: null,
-    statusText: () => (client.status === "room" ? fmt(t("mp.status.client"), { room, seat: client.seat + 1 }) : client.status === "waiting" ? t("mp.status.waiting") : fmt(t("mp.status.connecting"), { room })) + netNote(transport),
+    mode: "join", session: facade, startClock: null,
+    statusText: () => (client.status === "room" ? fmt(t("mp.status.client"), { room, seat: client.seat + 1 }) : client.status === "waiting" ? t("mp.status.waiting") : fmt(t("mp.status.connecting"), { room })) + netNote(transport) + travelNote(client.ready ? facade.world?.loot?.ui?.travel : null),
   };
 }
 

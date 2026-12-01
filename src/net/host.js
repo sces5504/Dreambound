@@ -57,7 +57,7 @@ export function createHost({ session, transport, refs }) {
     if (!w.lootByPlayer) return;
     w.lootByPlayer.forEach((loot, i) => {
       if (!loot || !w.heroes[i]) return;
-      loot.ui = session.forPlayer(i, () => ({ near: session.nearby(), well: session.nearWell(), editShrine: session.editShrine(), exitConfirming: session.exitConfirming(), loopExit: session.loopExit() }));
+      loot.ui = session.forPlayer(i, () => ({ near: session.nearby(), well: session.nearWell(), editShrine: session.editShrine(), exitConfirming: session.exitConfirming(), loopExit: session.loopExit(), travel: session.travelInfo?.() ?? null }));
     });
   }
 

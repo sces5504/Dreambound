@@ -134,4 +134,47 @@ export default {
     t.eq(session.forPlayer(0, () => session.nearby())?.item?.uid, theirs.uid, "保留的人倒地後就能撿");
     t.ok(mine.uid !== theirs.uid);
   },
+
+  "過房提案：一人在出口按 F → 倒數 6 秒才全隊離開；全員都按＝0.4 秒後走；按 G 取消；手上有物品要等"(t) {
+    const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+    const F = { ...idle, interact: true }, G = { ...idle, dismantle: true };
+    const open = () => {
+      const session = createSession({ content, storage: createMemoryStorage(), coop: true });
+      session.newCoopRun({ seed: 21, players: TWO });
+      session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 })));
+      const w = session.world;
+      session.forPlayer(0, () => session.dev({ type: "clear" })); // 測試指令：直接通關這間房（出口打開）
+      for (let i = 0; i < 240 && !(w.flags.exitOpen && w.flags.cleared); i++) session.step([idle, idle]);
+      for (const h of w.heroes) { h.x = w.room.exitAt.x; h.y = w.room.exitAt.y + 0.5; }
+      session.step([idle, idle]);
+      return { session, w };
+    };
+    const ticksUntilLeave = (session, cmds, max = 600) => { let n = 0; while (session.view === "room" && n < max) { session.step(cmds(n)); n++; } return n; };
+
+    let { session, w } = open();
+    t.ok(w.flags.exitOpen, "出口開了");
+    session.step([F, idle]);
+    t.ok(session.travelInfo()?.by === 0 && session.view === "room", "第一位按 F：開始倒數，還沒走");
+    const waited = ticksUntilLeave(session, () => [idle, idle]);
+    t.ok(session.view === "map" && waited >= 350 && waited <= 365, `6 秒後全隊離開（等了 ${waited} tick）`);
+
+    ({ session, w } = open());
+    session.step([F, idle]);
+    const quick = ticksUntilLeave(session, (n) => [idle, n === 0 ? F : idle]);
+    t.ok(session.view === "map" && quick < 40, `兩人都按了：很快就走（${quick} tick）`);
+
+    ({ session, w } = open());
+    session.step([F, idle]);
+    session.step([idle, G]);
+    t.eq(session.travelInfo(), null, "第二位按 G：提案取消");
+    t.eq(ticksUntilLeave(session, () => [idle, idle], 420), 420, "取消後不會離開");
+
+    ({ session, w } = open());
+    session.forPlayer(1, () => { session.run.held = { uid: 9999, kind: "essence", id: "essence.near_bastion", quality: 1 }; });
+    session.step([F, idle]);
+    t.eq(ticksUntilLeave(session, () => [idle, idle], 420), 420, "第二位手上有物品：時間到也不走");
+    t.eq(session.travelInfo()?.waiting, [1], "顯示在等誰");
+    session.forPlayer(1, () => { session.run.held = null; });
+    t.ok(ticksUntilLeave(session, () => [idle, idle], 10) < 10 && session.view === "map", "放好之後就走");
+  },
 };
