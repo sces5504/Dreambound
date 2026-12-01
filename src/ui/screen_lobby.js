@@ -33,7 +33,7 @@ function partyHtml(content, mp, room) {
         <input class="mp-input" data-mp="name" maxlength="12" placeholder="${esc(t("mp.lobby.name"))}" value="${esc(mp.name)}">
         <button class="btn small" data-mp="create">${esc(t("ui.lobby.mpCreate"))}</button>
         ${mp.saved() ? `<button class="btn small" data-mp="resume" title="${esc(t("mp.lobby.resumeHint"))}">${esc(fmt(t("mp.lobby.resume"), { n: mp.saved().players.length }))}</button>` : ""}
-        <input class="mp-input code" data-mp="code" maxlength="6" placeholder="${esc(t("mp.lobby.code"))}" value="${esc(mp.invitedCode ?? "")}">
+        <input class="mp-input code" data-mp="code" maxlength="4" inputmode="numeric" placeholder="${esc(t("mp.lobby.code"))}" value="${esc(mp.invitedCode ?? "")}">
         <button class="btn small" data-mp="join">${esc(t("ui.lobby.mpJoin"))}</button>
         <small>${esc(t("ui.lobby.mpSoon"))}</small>
       </div>`;

@@ -74,9 +74,10 @@ export function startPlayers(seats, opts) {
 // ───────────────────────── 大廳 ─────────────────────────
 // 身分：瀏覽器記一個隨機的玩家 id（dreambound.playerId）與暱稱（dreambound.nickname）。
 
-const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 不用容易看錯的 0／O、1／I
-const randomCode = () => Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join("");
-const cleanCode = (text) => String(text ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+// 房間碼：4 碼數字（使用者 2026-12-01：好唸、好打）。只有一萬組，撞到別人正在用的碼時自動換一組（見 create）。
+export const CODE_LENGTH = 4;
+const randomCode = () => String(Math.floor(Math.random() * 10 ** CODE_LENGTH)).padStart(CODE_LENGTH, "0");
+export const cleanCode = (text) => String(text ?? "").replace(/[^0-9]/g, "").slice(0, CODE_LENGTH);
 
 export function createLobbyController({ content, storage, params }) {
   const local = params.get("net") === "local";
@@ -147,7 +148,7 @@ export function createLobbyController({ content, storage, params }) {
     /** 用房間碼加入。 */
     join(codeText) {
       const code = cleanCode(codeText);
-      if (room || code.length < 4) return false;
+      if (room || code.length < CODE_LENGTH) return false;
       const transport = transportFor("client", code);
       const lobby = createClientLobby({ transport, hostId: "host", me: me(), onChange: bump });
       room = { role: "client", code, transport, lobby };
@@ -165,6 +166,14 @@ export function createLobbyController({ content, storage, params }) {
     /** 大廳畫面要顯示的東西（不在房間裡＝null）。 */
     info() {
       if (!room) return null;
+      // 房主：房間碼剛好有人在用 → 自動換一組再開（最多試 5 次；續玩的大廳也一樣，座位照舊）
+      if (room.role === "host" && room.transport.taken && (room.retries ?? 0) < 5 && !room.lobby.seats.some((x) => !x.host && !x.absent)) {
+        const retries = (room.retries ?? 0) + 1, resume = room.resume;
+        room.transport.close();
+        room = null;
+        this.create({ resume });
+        if (room) room.retries = retries;
+      }
       const { role, code, lobby, transport } = room;
       const link = `${location.origin}${location.pathname}?room=${code}${local ? "&net=local" : ""}`;
       return { role, code, link, resuming: !!room.resume, seats: lobby.seats, max: room.resume ? lobby.seats.length : MAX_SEATS, settings: lobby.settings, you: lobby.you, net: transport.status ?? "connected", error: transport.error ?? null, denied: lobby.denied ?? null, canStart: role === "host" && lobby.canStart(), ready: role === "client" && lobby.ready };

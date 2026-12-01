@@ -375,6 +375,30 @@ export default {
     session.forPlayer(1, () => { session.run.held = null; });
     t.ok(ticksUntilLeave(session, w, () => [idle, idle], 10) < 10 && session.world !== w, "放好之後就走");
 
+    // 提案之後別人不管站在哪裡，按 F＝準備；顯示「幾／幾人準備」；全員準備＝馬上走（不讀秒）；倒地的人不用準備
+    ({ session, w, run, from, options } = open());
+    w.heroes[1].x += 10; // 第二位離出口很遠
+    session.step([F, idle]); pick(session, 0, options[0]);
+    t.eq([session.travelInfo().ready, session.travelInfo().need], [[0], [0, 1]], "1／2 人準備");
+    session.step([idle, F]);
+    t.ok(session.world !== w && run.currentNode === options[0], "遠處的隊友按 F＝準備 → 全員準備，下一個 tick 就走了（不讀秒）");
+    const three = [...TWO, { id: "third", name: "第三位", heroId: "hero.verdedge" }];
+    const s3 = createSession({ content, storage: createMemoryStorage(), coop: true });
+    s3.newCoopRun({ seed: 21, players: three });
+    s3.chooseNode(s3.forPlayer(0, () => chooseNextNode(s3.run, { targetRooms: 7 })));
+    const w3 = s3.world, idle3 = [idle, idle, idle];
+    s3.forPlayer(0, () => s3.dev({ type: "clear" }));
+    for (let i = 0; i < 240 && !(w3.flags.exitOpen && w3.flags.cleared); i++) s3.step(idle3);
+    w3.heroes[0].x = w3.room.exitAt.x; w3.heroes[0].y = w3.room.exitAt.y + 0.5;
+    w3.heroes[2].knockedOut = true; // 第三位倒地：不用他準備
+    s3.step(idle3);
+    s3.step([F, idle, idle]);
+    const dest3 = baseRun(s3.run).map.nodes[baseRun(s3.run).currentNode].edges[0];
+    t.ok(s3.forPlayer(0, () => { s3.requestMap = false; return s3.proposeNode(dest3); }).ok);
+    t.eq([s3.travelInfo().ready, s3.travelInfo().need], [[0], [0, 1]], "倒地的人不算在要準備的人裡（1／2）");
+    s3.step([idle, F, idle]);
+    t.ok(s3.world !== w3, "兩位站著的都準備了就走，不等倒地的人");
+
     // 不在出口旁邊不能提案；只剩一位還能作戰＝選了就走（不用倒數）
     ({ session, w, run, from, options } = open());
     w.heroes[1].x += 12;

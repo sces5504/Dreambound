@@ -140,7 +140,8 @@ export function createCoopHud() {
       const where = dest ? t(nodeRevealed(run, tr.dest) ? `node.${dest.type}` : "node.unknown") : null;
       const who = session.world?.party?.[tr.by]?.name || fmt(t("mp.hud.player"), { n: tr.by + 1 });
       const title = where ? fmt(t("mp.hud.travelTo"), { who, where }) : t("mp.hud.travel");
-      return { key: `tr${tr.seconds}${mine}${tr.ready.length}${tr.dest}`, html: line(`${esc(title)} <b>${tr.seconds}</b>`) + keys(mine ? [[KEY_LABELS.dismantle, t("mp.hud.cancel")]] : [[KEY_LABELS.interact, t("mp.hud.ready")], [KEY_LABELS.dismantle, t("mp.hud.cancel")]]) };
+      const count = fmt(t("mp.hud.readyCount"), { n: tr.ready.length, m: (tr.need ?? tr.ready).length }); // 「x／y 人準備」
+      return { key: `tr${tr.seconds}${mine}${tr.ready.length}${tr.dest}`, html: line(`${esc(title)} <b>${tr.seconds}</b>　${esc(count)}`) + keys(mine ? [[KEY_LABELS.dismantle, t("mp.hud.cancel")]] : [[KEY_LABELS.interact, t("mp.hud.ready")], [KEY_LABELS.dismantle, t("mp.hud.cancel")]]) };
     }
     const cs = session.world?.cutscene;
     if (cs?.votes?.length && !cs.skipped) return { key: `vote${cs.votes.length}/${cs.need}`, html: line(`${esc(t("mp.hud.skipVote"))} <b>${cs.votes.length} / ${cs.need}</b>`) + keys([[KEY_LABELS.interact, t("mp.hud.skip")]]) };

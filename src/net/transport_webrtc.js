@@ -70,7 +70,7 @@ export function createWebRtcTransport({ room, role }) {
     peer.on("disconnected", () => { if (transport.status !== "failed") peer.reconnect(); }); // 跟信令伺服器斷了：已經連上的通道不受影響，重連信令就好
     peer.on("error", (err) => {
       const type = err?.type ?? "unknown";
-      if (type === "unavailable-id") fail("這個房間代號已經有人在用了");
+      if (type === "unavailable-id") { transport.taken = true; fail("這個房間代號已經有人在用了"); } // taken：大廳會自動換一個房間碼再開（src/net/mp_boot.js）
       else if (type === "peer-unavailable") fail("找不到這個房間（房主還沒開，或代號打錯）");
       else if (type === "network" || type === "server-error" || type === "socket-error" || type === "socket-closed") fail("連不上信令伺服器（檢查網路）");
       else if (type === "webrtc") fail("兩邊的網路無法直接連線（可能需要轉送伺服器）");
