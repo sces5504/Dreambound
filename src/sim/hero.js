@@ -254,8 +254,8 @@ export function updateHero(world, hero, command, dt) {
         if (override && hero.action) hero.action.handler = override;
       }
     }
-    if (consumePress(world, hero, "interact")) world.flags.interactRequested = true;
-    if (consumePress(world, hero, "dismantle")) world.flags.dismantleRequested = true;
+    if (consumePress(world, hero, "interact")) world.flags.interactRequested = hero.interactRequested = true; // hero.*：多人時 session 看是誰按的
+    if (consumePress(world, hero, "dismantle")) world.flags.dismantleRequested = hero.dismantleRequested = true;
   } else if (hero.action.allowMove && !silenced) {
     // 動作進行中（可移動的招式）也能按再按鍵
     for (const slot of ACTIVE_SLOTS) {

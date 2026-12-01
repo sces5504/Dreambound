@@ -64,3 +64,12 @@ src/run/run.js（純資料，可 JSON 化）
 - 這是一座橋：60 多個敵人與招式檔不用改就支援多位英雄，而且單人逐 tick 基準完全不變。**新程式請把英雄當參數傳**，房間層級的系統用 `heroesOf／primaryHero／nearestHero`，不要讀 `world.hero`。
 - 英雄之間不互相推擠（假設）。換配裝重建英雄：座位與實體 id 不變。
 - 還只照顧第一位英雄的房間層級系統（檔頭有「多人（docs/PLAN.md M4）」標記）列在 docs/PLAN.md 的 M4。
+
+## 多人的一局：每位玩家各自一份的狀態（多人 M2，2026-12-01）
+
+- 單人的 `run` 與存檔格式**完全不變**。多人的 `run` 多一個 `run.players＝[{ id, name, …每人欄位 }]`，每人欄位（`PLAYER_FIELDS`：角色、星座、配裝、生命、等級、經驗、手上物品、金幣、夢塵…）不放在 `run` 上；其餘（地圖、房間、地上物品、祭壇、詛咒、亂數）全隊共用。
+- 現有的一局邏輯都寫 `run.equipment`、`run.gold`，所以多人時給它「玩家視角」`playerRun(run, i)`（src/run/players.js）：讀寫每人欄位＝第 i 位玩家的，其他＝共用的。單人時就是 `run` 自己。
+- 多人的 session（`createSession({ coop: true })`）：`s.run` 在處理某位玩家時是他的視角（`forPlayer(i, fn)` 同時把 `world.hero` 對準他的英雄），其他時候是共用的 run——上面沒有配裝、金幣，漏用視角的程式會直接出錯而不是悄悄用到第一位玩家。
+- 每 tick：每位玩家自己的 F／G（`hero.interactRequested`）→ 以他的身分處理；共用流程（祭壇掉落、清房、失敗、出口）以第一位玩家的身分跑一次；清房／離開時把其他人的英雄狀態寫回各自的那份，房裡的金幣夢塵平分。
+- 存檔：多人用自己的 key（`dreambound.coop.continue`），不碰單人續玩。
+- `world.lootByPlayer[i]`＝第 i 位玩家看到的祭壇／物品／手上物品／配裝（`world.loot`＝第一位的）。

@@ -1,3 +1,17 @@
+## 多人 M2：玩家狀態拆分（2026-12-01，分支 mp/framework）— 完成（規則簡化的部分列在 PLAN）
+- **做法**：跟 M1 的焦點英雄同一個想法。新檔 `src/run/players.js`：`PLAYER_FIELDS`（每人一份的欄位）、`playerRun(run, i)`（玩家視角：讀寫每人欄位＝那位玩家的、其他＝共用的；單人＝run 自己）、
+  `newCoopRun`（每位玩家各用 newRun 算起始狀態，物品 uid 錯開）、`spreadRoomEntry`（每人自己的進房快照）。**單人的 run 與存檔格式完全沒動。**
+- **session.js**：`createSession({ coop: true })`。`s.run` 變成屬性（單人＝那一局；多人＝正在處理的玩家的視角）、`forPlayer(i, fn)`、`newCoopRun(opts)`、`step(命令陣列)`、
+  `afterStepCoop`（每位玩家自己的 F／G → 共用流程 → 寫回其他人的英雄狀態、金幣夢塵平分）、`syncLoot` 每位玩家一份（`world.lootByPlayer`）、每位玩家自己的 `equipKey`。
+  hero.js 多記 `hero.interactRequested／dismantleRequested`（多人看是誰按的）；combat.js `flags.heroDead`＝全員倒下；save.js `createSaveStore(storage, keys)`＋多人存檔 key。
+  enemies/index.js：`updateEnemy` 自己設焦點（房間修飾器「夢魘幻影」直接叫它，三人測試抓到的）。
+- **測試** `tests/coop_run.test.mjs`（7 項）：玩家視角的讀寫、uid 不重複、多人不碰單人存檔、兩位機器人打 3 間房（嚴格模式）、撿取算在按的人身上、三位玩家、同種子同命令結果一樣。
+  實測（機器人）：2 人、3 人各連打 8 間房（含首領前廳），每人有自己的配裝與撿到的東西，`world.unfocusedReads`＝0。
+- **四項影響**：單人基準＝不變（sp_baseline 29/29、replay 6/6）；多玩家歸屬＝互動／撿取／配裝提交算在按的人身上；同步＝還沒有；存檔＝單人不變，多人另存（還不能續玩）。
+- 還沒照規格的地方（共用流程以第一位玩家的身分跑、經驗只給第一位、倒下、出口、金幣取整…）列在 docs/PLAN.md「M2 留下、M4／M5 要照規格補的」。
+- `npm test`：857 通過、0 失敗。
+- **下一步：M3 最小連線版本**（傳輸介面＋本機兩分頁 BroadcastChannel、房主權威包裝、狀態差量同步、客端觀看世界與平滑、移動預測）。
+
 ## 多人 M1：多英雄（2026-12-01，分支 mp/framework）— 完成
 **做法**（跟顧問討論後定的）：模擬裡 `world.hero` 有 288 處、分散在 65 個檔案，其中敵人 AI 檔的每一行只有被基準跑到才算安全，所以**不逐處手改敵人檔**，改成「焦點英雄」：
 - 新檔 `src/sim/heroes.js`：`world.heroes`（每位英雄，照座位）＋ `world.hero` 變成唯讀屬性＝「這段程式現在在處理的那位英雄」。規則寫在檔頭與 docs/ARCHITECTURE.md：

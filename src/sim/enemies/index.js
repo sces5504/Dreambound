@@ -2,7 +2,7 @@
 // behavior 名稱 → AI 模組的對照表也在這裡。
 
 import { emit } from "../world.js";
-import { targetHero } from "../heroes.js";
+import { targetHero, pushFocus, popFocus } from "../heroes.js";
 import { stepAction, thinkDue } from "./common.js";
 import { aiPaused } from "../cutscene.js";
 import { hound, scarab, spitter, warrior, treant, warriorMiniBossSummons } from "./basic_enemies.js";
@@ -15,7 +15,14 @@ import { handlerTable } from "../handler_table.js";
 // 區域包（src/sim/batches/zone_*.js 的 enemyAi）查的時候才合併，跟載入順序無關（見 handler_table.js）
 export const ENEMY_AI = handlerTable({ hound, scarab, spitter, warrior, treant, riftcrown, inkSword, inkBlade, inkSpear, inkArcher, inkBeast, inkBossA, inkBossB }, () => BATCH_ENEMY_AI);
 
+/** 更新一隻敵人。期間 world.hero＝牠的目標（heroes.js）；不管是 world.js 的步進還是房間修飾器自己叫的（夢魘幻影）都一樣。 */
 export function updateEnemy(world, e, dt) {
+  pushFocus(world, targetHero(world, e), e);
+  runEnemy(world, e, dt);
+  popFocus(world);
+}
+
+function runEnemy(world, e, dt) {
   if (e.spawning) {
     if (world.tick < e.spawnUntil) return;
     e.spawning = false;

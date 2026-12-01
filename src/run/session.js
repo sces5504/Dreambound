@@ -31,6 +31,9 @@ import { isLoopEnd } from "./loop.js";
 import { runZones } from "./run.js";
 import { syncLucidFromWorld, lucidGuidance } from "./lucid_run.js"; // 清醒夢：魚鱗／宿命沼寫回、指引祭壇
 import { editLocked } from "../sim/curses.js"; // 詛咒「淡憶」：封住的槽不能編輯
+import { isCoop, baseRun, playerRun, playerRuns, playerCount, newCoopRun, spreadRoomEntry } from "./players.js"; // 多人：每位玩家的視角
+import { pushFocus, popFocus } from "../sim/heroes.js";
+import { COOP_SAVE_KEY, COOP_RESULT_KEY } from "./save.js";
 
 export const INTERACT_RANGE = 2.6; // 祭壇／營火
 export const PICKUP_RANGE = 1.6; // 地上物品
@@ -43,13 +46,19 @@ const MORE_PROPS = ["choice", "pot", "disintegration", "stash", "destiny", "stra
 /** 英雄是用哪份配裝＋局內效果建的（這些變了才重建英雄）。 */
 const equipKeyOf = (run) => JSON.stringify([run.equipment, run.smallSoul ?? 0, run.chaos ?? null, (run.curses ?? []).map((c) => [c.id, c.strength])]); // permStats 不在這裡：房內已經加過，只記錄給下一次建英雄
 
-export function createSession({ content, storage, onWorldCreated = null, chooseBossUpgrade = false }) {
-  const store = createSaveStore(storage);
+/**
+ * coop：多人的 session（房主端）。存檔用多人自己的 key；s.run 在「處理某位玩家」時是那位玩家的視角（src/run/players.js），
+ * 其他時候是共用的 run。單人（coop＝false）跟以前完全一樣。
+ */
+export function createSession({ content, storage, onWorldCreated = null, chooseBossUpgrade = false, coop = false }) {
+  const store = createSaveStore(storage, coop ? { save: COOP_SAVE_KEY, result: COOP_RESULT_KEY } : undefined);
   const saveRun = store.save;
-  store.save = (run) => (run?.tutorial ? undefined : saveRun(run)); // 教學（run.tutorial）永遠不寫續玩存檔（src/run/tutorial.js）
+  store.save = (run) => (run?.tutorial ? undefined : saveRun(baseRun(run))); // 教學（run.tutorial）永遠不寫續玩存檔（src/run/tutorial.js）；多人：存共用的那份
+  let runRef = null; // 共用的 run（單人＝唯一的 run）
+  let seat = null; // 正在處理第幾位玩家（多人；forPlayer 設定）
+  const equipKeys = []; // 每位玩家的英雄是用哪份配裝建的
   const s = {
     content, store,
-    run: null,
     world: null,
     view: "title",
     deathTimer: 0,
@@ -57,7 +66,6 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     shrineAt: -1, // 祭壇啟動中：在這個 tick 掉出物品
     chooseBossUpgrade, // 瀏覽器：首領之魂打開編輯面板讓玩家選要升級哪一件（測試／機器人＝false，照舊隨機）
     requestEdit: false, // 給介面：請打開編輯面板（首領之魂）
-    equipKey: "", // 目前英雄是用哪份配裝建的（配裝真的變了才重建英雄）
     log: [], // 流程紀錄（驗收比對用）：{ type, ... }
 
     hasContinue: () => store.hasSave(),
@@ -84,7 +92,8 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
 
     /** 進入節點（地圖選路）。opts.direct：房間直接指定的下一個節點（樞光庭，不經地圖）。 */
     chooseNode(index, opts) {
-      const setup = enterNode(content, s.run, index, opts);
+      const setup = forPlayer(0, () => enterNode(content, s.run, index, opts)); // 多人：由第一位的視角進房（共用的地圖、獵人只推進一次）
+      spreadRoomEntry(s.run); // 多人：每位玩家各自的進房快照
       s.log.push({ type: "enter", node: index, roomId: setup.roomId, nodeType: setup.nodeType });
       store.save(s.run); // 安全節點：進房前
       buildWorld();
@@ -112,19 +121,16 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       return true;
     },
 
+    /** 推進一個 tick。單人：command＝那位玩家的命令。多人：陣列，照座位（沒有的給 null）。 */
     step(command) {
       const w = s.world;
       if (!w || s.view === "results") return;
-      // 手上拿著東西時，技能鍵＝「放進這個槽」（不施放）
-      if (s.run.held && command) {
-        const slot = ACTIVE_SLOTS.find((k) => command[k]);
-        if (slot) {
-          command = { ...command, q: false, w: false, e: false, r: false };
-          const r = commit("place", placeHeld(content, s.run, slot, w.hero), { slot });
-          if (!r.ok) emit(w, "loadout.denied", { reason: r.reason, slot });
-        }
+      if (coopRun()) {
+        const commands = runRef.players.map((_, i) => forPlayer(i, () => placeByKey(w, (Array.isArray(command) ? command[i] : i === 0 ? command : null) ?? null)));
+        stepWorld(w, commands);
+        return afterStepCoop(w);
       }
-      stepWorld(w, command);
+      stepWorld(w, placeByKey(w, command));
       afterStep(w);
     },
 
@@ -171,31 +177,81 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     },
   };
 
+  /** 手上拿著東西時，技能鍵＝「放進這個槽」（不施放）。回傳要交給模擬的命令。 */
+  function placeByKey(w, command) {
+    if (s.run.held && command) {
+      const slot = ACTIVE_SLOTS.find((k) => command[k]);
+      if (slot) {
+        command = { ...command, q: false, w: false, e: false, r: false };
+        const r = commit("place", placeHeld(content, s.run, slot, w.hero), { slot });
+        if (!r.ok) emit(w, "loadout.denied", { reason: r.reason, slot });
+      }
+    }
+    return command;
+  }
+
   function buildWorld() {
-    const setup = s.run.tutorial ? tutorialSetup(content, s.run) : withAntechamber(content, s.run, roomSetup(content, s.run)); // 教學房（src/run/tutorial.js）；首領節點先走前廳（src/run/boss_antechamber.js）
-    s.world = createWorld(setup);
+    const setupOf = () => (s.run.tutorial ? tutorialSetup(content, s.run) : withAntechamber(content, s.run, roomSetup(content, s.run))); // 教學房（src/run/tutorial.js）；首領節點先走前廳（src/run/boss_antechamber.js）
+    const setups = coopRun() ? runRef.players.map((_, i) => forPlayer(i, setupOf)) : [setupOf()]; // 多人：每位玩家算自己的英雄設定（房間設定用第一位的）
+    const setup = setups[0];
+    s.world = createWorld(coopRun() ? { ...setup, heroSetups: setups.map((x) => x.heroSetup) } : setup);
     s.world.devGod = !!s.devGod; // 測試控制台的 god
     s.world.devNoCd = !!s.devNoCd; // 測試控制台的 nocd
     s.world.huntLevel = s.run.map.hunter?.huntLevel ?? 0; // 獵殺威脅等級（忘咆等技能讀）
-    applyRunEffects(s.world, s.world.hero, { ...setup.heroSetup.runFx, fillCharges: true }, setup.heroSetup.hp); // 混沌祭壇屬性、詛咒（跨房）；進房補滿迴避充能
+    s.world.heroes.forEach((hero, i) => applyRunEffects(s.world, hero, { ...setups[i].heroSetup.runFx, fillCharges: true }, setups[i].heroSetup.hp)); // 混沌祭壇屬性、詛咒（跨房）；進房補滿迴避充能
     s.deathTimer = 0;
     s.victoryTimer = 0;
     s.riftConfirmUntil = -1;
     s.exitConfirmUntil = -1;
     s.shrineAt = -1;
     s.unsavedCommits = false; // 戰鬥中有沒有被擋下、還沒寫進存檔的提交（midRunSaveAllowed）
-    s.equipKey = equipKeyOf(s.run);
+    if (coopRun()) runRef.players.forEach((_, i) => forPlayer(i, () => { s.equipKey = equipKeyOf(s.run); }));
+    else s.equipKey = equipKeyOf(s.run);
     s.clearMark = setup.alreadyCleared ? { dust: 0, gold: 0, broken: 0 } : null; // 清房後撿到的夢塵／金幣（星塵、清房後才打的礦石）也要寫回
     s.view = "room";
     settleProps(s.world);
     syncLoot();
-    for (const c of s.run.liftedCurses ?? []) emit(s.world, "rmm.curseLifted", { x: s.world.hero.x, y: s.world.hero.y, id: c.id }); // 走進房間時解除的詛咒
+    for (const c of s.run.liftedCurses ?? []) emit(s.world, "rmm.curseLifted", { x: s.world.heroes[0].x, y: s.world.heroes[0].y, id: c.id }); // 走進房間時解除的詛咒
     s.run.liftedCurses = [];
     onWorldCreated?.(s.world);
   }
 
-  /** 把 run 裡這個房間的祭壇／地上物品同步給 world（顯示與機器人讀）。 */
+  // s.run：單人＝那一局；多人＝正在處理的玩家的視角（沒有在處理誰＝共用的 run，上面沒有配裝、金幣等每人欄位）
+  Object.defineProperty(s, "run", {
+    get: () => (runRef && seat !== null ? playerRun(runRef, seat) : runRef),
+    set: (v) => { runRef = v ? baseRun(v) : v; },
+    enumerable: true,
+  });
+  // s.equipKey：目前（這位玩家的）英雄是用哪份配裝建的（配裝真的變了才重建英雄）
+  Object.defineProperty(s, "equipKey", { get: () => equipKeys[seat ?? 0] ?? "", set: (v) => { equipKeys[seat ?? 0] = v; }, enumerable: true });
+  const coopRun = () => isCoop(runRef);
+  /** 以第 i 位玩家的身分執行 fn：s.run＝他的視角、world.hero＝他的英雄。單人直接執行。 */
+  function forPlayer(i, fn) {
+    if (!coopRun()) return fn();
+    const prev = seat, w = s.world, hero = w?.heroes[i] ?? null;
+    seat = i;
+    if (hero) pushFocus(w, hero);
+    try { return fn(); } finally { if (hero) popFocus(w); seat = prev; }
+  }
+  s.forPlayer = forPlayer;
+  /** 多人：開一局（opts 見 src/run/players.js newCoopRun）。 */
+  s.newCoopRun = (opts) => {
+    if (!coop) throw new Error("這個 session 不是多人的（createSession({ coop: true })）");
+    s.run = newCoopRun(content, opts);
+    s.world = null;
+    s.view = "map";
+    s.log.push({ type: "newCoopRun", seed: opts.seed, heroes: opts.players.map((p) => p.heroId) });
+    store.save(s.run);
+  };
+
+  /** 把 run 裡這個房間的祭壇／地上物品同步給 world（顯示與機器人讀）。多人：每位玩家一份（world.lootByPlayer），world.loot＝第一位的。 */
   function syncLoot() {
+    if (!coopRun() || !s.world) return syncLootFor();
+    const w = s.world;
+    w.lootByPlayer = runRef.players.map((_, i) => forPlayer(i, () => { syncLootFor(); return w.loot; }));
+    w.loot = w.lootByPlayer[0];
+  }
+  function syncLootFor() {
     const w = s.world, run = s.run;
     if (!w) return;
     const node = run.currentNode;
@@ -460,6 +516,50 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     if (r.ok) emit(w, "item.dismantle", { x: w.hero.x, y: w.hero.y, gained: r.gained });
   }
 
+  /**
+   * 多人的每 tick 收尾：先處理每位玩家自己按的 F／G，再用第一位玩家的身分跑共用流程（祭壇掉落、清房、失敗、出口）。
+   * 清房／離開時把其他玩家的英雄狀態寫回他們自己的那份，房裡得到的金幣夢塵平分。
+   * （還沒照規格的地方——祭壇每人一件、過房提案、倒地——在 docs/PLAN.md M4／M5。）
+   */
+  function afterStepCoop(w) {
+    w.flags.interactRequested = false; w.flags.dismantleRequested = false; // 多人看每位英雄自己的請求
+    w.heroes.forEach((hero, i) => {
+      const f = hero.interactRequested, g = hero.dismantleRequested;
+      hero.interactRequested = hero.dismantleRequested = false;
+      if (s.world !== w || runRef.phase !== "room" || !hero.alive) return;
+      if (f) forPlayer(i, () => onInteract(w));
+      if (g && s.world === w) forPlayer(i, () => onDismantle(w));
+    });
+    if (s.world !== w) return;
+    const wasCleared = runRef.cleared.includes(runRef.currentNode), phase = runRef.phase;
+    forPlayer(0, () => afterStep(w));
+    if (phase !== "room") return;
+    const leaving = runRef.phase !== "room" || s.world !== w;
+    const clearedNow = !wasCleared && runRef.cleared.includes(runRef.currentNode);
+    if (clearedNow || leaving) {
+      playerRuns(runRef).forEach((p, i) => { // 其他玩家：把自己英雄的生命、等級、經驗寫回自己的那份
+        if (i === 0) return;
+        const hero = w.heroes[i];
+        if (runRef.phase !== "concluded") p.hp = Math.max(1, Math.round(hero.hp));
+        p.level = hero.level; p.exp = Math.round(hero.exp ?? 0);
+        if (leaving) p.roomEntry = null;
+      });
+      store.save(runRef);
+    }
+  }
+  /** 房間統計。多人：金幣與夢塵是全隊合計 → 先平分（每人拿 total ÷ 人數，無條件捨去；規格的個人倍率與隨機取整在 M5）。 */
+  function roomSummary(w) {
+    const sum = summarizeWorld(w);
+    if (!coopRun()) return sum;
+    const n = playerCount(runRef);
+    return { ...sum, goldGained: Math.floor((sum.goldGained ?? 0) / n), dustGained: Math.floor((sum.dustGained ?? 0) / n) };
+  }
+  /** 多人：第一位玩家以外的人也拿到同一份平分的金幣／夢塵。 */
+  function shareToOthers(gold, dust) {
+    if (!coopRun()) return;
+    playerRuns(runRef).forEach((p, i) => { if (i > 0) { p.gold = Math.max(0, (p.gold ?? 0) + gold); p.dust = Math.max(0, (p.dust ?? 0) + dust); } });
+  }
+
   function afterStep(w) {
     const run = s.run;
     // 房內直接給 run 的金幣（星座「敲竹槓」打商人）
@@ -497,7 +597,9 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     // 清房：從祭壇佇列決定有沒有祭壇，並存檔
     if (w.flags.cleared && run.phase === "room" && ["combat", "boss"].includes(w.nodeType) && !run.cleared.includes(run.currentNode)) {
       syncPersist(w);
-      onRoomCleared(content, run, summarizeWorld(w), w.room.altar);
+      const summary = roomSummary(w);
+      onRoomCleared(content, run, summary, w.room.altar);
+      shareToOthers(summary.goldGained ?? 0, summary.dustGained ?? 0);
       s.clearMark = { dust: w.stats.dustGained ?? 0, gold: w.stats.goldGained ?? 0, broken: (w.flags.propsBroken ?? []).length };
       announceCurses(w);
       s.log.push({ type: "cleared", node: run.currentNode, tick: w.tick, hp: Math.round(w.hero.hp), shrine: run.shrines[run.currentNode]?.type ?? null });
@@ -613,8 +715,11 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     if (!m || run.phase !== "room" || !run.cleared.includes(run.currentNode)) return;
     const dust = w.stats.dustGained ?? 0, gold = w.stats.goldGained ?? 0, broken = w.flags.propsBroken ?? [];
     if (dust === m.dust && gold === m.gold && broken.length === m.broken) return;
-    run.dust = Math.max(0, run.dust + dust - m.dust);
-    run.gold = Math.max(0, (run.gold ?? 0) + gold - m.gold);
+    const n = coopRun() ? playerCount(runRef) : 1; // 多人：清房後撿到的也平分
+    const dDust = n > 1 ? Math.floor((dust - m.dust) / n) : dust - m.dust, dGold = n > 1 ? Math.floor((gold - m.gold) / n) : gold - m.gold;
+    run.dust = Math.max(0, run.dust + dDust);
+    run.gold = Math.max(0, (run.gold ?? 0) + dGold);
+    shareToOthers(dGold, dDust);
     for (const i of broken.slice(m.broken)) if (typeof i === "number" && run.roomProps?.[run.currentNode]?.[i]) run.roomProps[run.currentNode][i].used = true;
     s.clearMark = { dust, gold, broken: broken.length };
     store.save(run);

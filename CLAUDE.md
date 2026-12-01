@@ -100,7 +100,8 @@ src/run/                   ── 一局的流程與存檔 ──
   codex_preview.js         圖鑑的敵人／首領預覽世界（7 種情境）與 findEnemyMoves（背景模擬找每招第一次出現 → 點招式看演示）
   dejavu.js                既視感：大廳選一件記憶／精華，開局直接裝上（本作免費；清單 dejavuPool、applyDejavu）
   dev_tools.js             測試控制台的操作（butcher、god、tp、give、gold/dust、upgrade、zone、boss；session.dev）
-  session.js               流程驅動（瀏覽器與測試共用）：run＋world 串接、F/G 互動、commit（存檔＋rebuildHero）、edit(op)
+  session.js               流程驅動（瀏覽器與測試共用）：run＋world 串接、F/G 互動、commit（存檔＋rebuildHero）、edit(op)；多人（createSession({ coop: true })）：forPlayer(i, fn)、newCoopRun、step(命令陣列)
+  players.js               多人：每位玩家各自一份的一局狀態（PLAYER_FIELDS）、玩家視角 playerRun(run, i)、newCoopRun；單人的 run 不變
   hunted_room.js           被佔領房間的 run 層：人口倍率、獵人機率、迎接波產生、商人撤離與背包；boss_antechamber.js 首領前廳流程；tutorial.js 教學入口（session.startTutorial）；tutorial_lessons.js 教學的配裝課程（祭壇、編輯、拆解、升級之井，逐步檢查）
   run_events.js            房內留給 run 層的事件（world.flags：歸炬銷毀、赤冥槍、精華破碎／消耗／詛咒、永久屬性）
   gem_effects.js           精華的 run 層效果：進房（遠途籌、引路針任務與詛咒、料理鍋）、進新區（贈禮花漲價）、清房（食材、品質變化 world.stats.gemQuality）
@@ -164,7 +165,7 @@ src/bot/autopilot.js       確定性機器人（測試與示範）；route.js �
 src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
                            單人逐 tick 基準（多人改造的安全網）：sp_scenarios.mjs（29 個情境）、sp_trace.mjs（錄製＋逐 tick 雜湊）、sp_baseline.test.mjs、baseline/（凍結的腳本與摘要）；
-                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs
+                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；多人的一局：coop_run.test.mjs
 docs/                      PROGRESS、PLAN（含「多人合作」階段 M0–M7 與延後清單）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、GAME_AUDIT（全遊戲稽核）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
                            ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要、LOOPS.md 週目與難度成長、LIMBO.md 靈薄獄、COOP.md 合作模式規格摘要）、AUDIO_REQUESTS（需要音效工作配合的事項）
 assets/audio/              自訂音檔：sounds.json（音效）、music.json＋music/（背景音樂）；README 有全部槽位

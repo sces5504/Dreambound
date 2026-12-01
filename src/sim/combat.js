@@ -217,7 +217,7 @@ export function killEntity(world, target, killer) {
   });
   if (target.miniBoss) world.flags.miniBossDrops.push({ x: target.x, y: target.y }); // session 依此掉落獎勵
   if (target.type === "hero") {
-    world.flags.heroDead = true;
+    world.flags.heroDead = world.heroes.every((h) => !h.alive); // 全員倒下才算（單人＝那一位；多人的倒地／復活在 M4）
     emit(world, "hero.death", { x: target.x, y: target.y });
     world.hitstop = Math.max(world.hitstop, ticks(0.4));
     return;

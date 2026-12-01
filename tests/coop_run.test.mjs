@@ -1,0 +1,110 @@
+// 多人的一局（多人 M2）：每位玩家各自一份的狀態（src/run/players.js）與多人 session（src/run/session.js coop）。
+// 這裡驗證「每個人有自己的配裝／生命／金幣、互動與提交算在按的人身上、單人存檔不被碰到、兩位機器人能一起打過好幾間房」。
+// 規則還沒照規格的地方（祭壇每人一件、過房提案、倒地復活、金幣個人倍率）在 docs/PLAN.md M4／M5。
+
+import { createContent } from "../src/content/index.js";
+import { createSession } from "../src/run/session.js";
+import { createMemoryStorage, SAVE_KEY, COOP_SAVE_KEY } from "../src/run/save.js";
+import { newRun } from "../src/run/run.js";
+import { newCoopRun, playerRun, playerRuns, baseRun, isCoop, PLAYER_FIELDS } from "../src/run/players.js";
+import { autopilot } from "../src/bot/autopilot.js";
+import { chooseNextNode } from "../src/bot/route.js";
+
+const content = createContent();
+const TWO = [{ id: "host", name: "房主", heroId: "hero.verdedge" }, { id: "guest", name: "朋友", heroId: "hero.flinttrail" }];
+const uidsOf = (p) => [...Object.values(p.equipment.slots), ...Object.values(p.equipment.gems).flat(), p.held].filter(Boolean).map((x) => x.uid);
+
+/** 每位玩家各用機器人算一個命令（用他的視角與他的那份 world.loot）。 */
+function botCommands(session) {
+  const w = session.world;
+  return w.heroes.map((hero, i) => session.forPlayer(i, () => {
+    if (!hero.alive) return null;
+    const keep = w.loot;
+    w.loot = w.lootByPlayer?.[i] ?? keep;
+    try { return autopilot(w); } finally { w.loot = keep; }
+  }));
+}
+
+/** 兩位機器人玩 rooms 間（或到結算）。回傳 session。 */
+function playCoop({ seed = 21, players = TWO, rooms = 3, storage = createMemoryStorage(), strict = true } = {}) {
+  const session = createSession({ content, storage, coop: true, onWorldCreated: (w) => { w.strictHero = strict; } });
+  session.newCoopRun({ seed, players });
+  let done = 0;
+  while (session.view !== "results" && done < rooms) {
+    if (session.view === "map") { session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 }))); continue; }
+    let t = 0;
+    while (session.view === "room" && t++ < 60 * 60 * 4) session.step(botCommands(session));
+    if (session.view === "room") throw new Error(`房間超時 ${session.world.roomId}`);
+    done++;
+  }
+  return session;
+}
+
+export default {
+  "玩家視角：單人就是 run 自己；多人讀寫每人欄位＝那位玩家的，其他欄位＝共用的"(t) {
+    const solo = newRun(content, { seed: 5, heroId: "hero.verdedge" });
+    t.ok(playerRun(solo, 0) === solo && !isCoop(solo) && playerRuns(solo)[0] === solo);
+    const run = newCoopRun(content, { seed: 5, players: TWO });
+    t.ok(isCoop(run) && run.players.length === 2);
+    const [a, b] = playerRuns(run);
+    t.eq([a.heroId, b.heroId], ["hero.verdedge", "hero.flinttrail"]);
+    t.eq([a.playerId, b.playerId, a.playerIndex, b.playerIndex], ["host", "guest", 0, 1]);
+    t.ok(run.equipment === undefined && run.gold === undefined, "共用的 run 上沒有每人欄位（漏用視角會馬上出錯）");
+    a.gold = 10; b.gold = 30;
+    t.eq([run.players[0].gold, run.players[1].gold], [10, 30]);
+    b.currentNode = 7; // 共用欄位：從任何人的視角寫都是同一份
+    t.eq([run.currentNode, a.currentNode], [7, 7]);
+    t.ok(baseRun(a) === run && baseRun(b) === run && playerRun(a, 1) === b);
+    t.ok(PLAYER_FIELDS.every((k) => !(k in run)), "每人欄位都搬走了");
+  },
+
+  "多人開局：每位玩家的物品 uid 不重複；共用的 uid 計數接在後面"(t) {
+    const run = newCoopRun(content, { seed: 5, players: [...TWO, { id: "c", heroId: "hero.rimeforge" }] });
+    const all = playerRuns(run).flatMap(uidsOf);
+    t.eq(new Set(all).size, all.length, "uid 全部不同");
+    t.ok(run.uidSeq >= Math.max(...all), "之後新物品的 uid 不會撞到");
+  },
+
+  "多人 session：不碰單人的續玩存檔（用自己的 key）"(t) {
+    const storage = createMemoryStorage();
+    const solo = createSession({ content, storage });
+    solo.newRun({ seed: 9, heroId: "hero.verdedge" });
+    const before = storage.getItem(SAVE_KEY);
+    const coop = playCoop({ storage, rooms: 1 });
+    t.eq(storage.getItem(SAVE_KEY), before, "單人存檔原封不動");
+    t.ok(!!storage.getItem(COOP_SAVE_KEY), "多人存在自己的位置");
+    t.ok(JSON.parse(storage.getItem(COOP_SAVE_KEY)).run.players.length === 2);
+    t.ok(coop.world === null || coop.world.heroes.length === 2);
+  },
+
+  "兩位機器人一起打過 3 間房（嚴格模式）：每人有自己的英雄、生命、等級、金幣；房間算清過"(t) {
+    const session = playCoop({ rooms: 3 });
+    const run = baseRun(session.run);
+    t.ok(run.cleared.length >= 3 || session.view === "results", "清了三間（或全滅結算）");
+    const [a, b] = playerRuns(run);
+    t.ok(a.equipment !== b.equipment && a.heroId !== b.heroId);
+    t.ok(a.level >= 1 && b.level >= 1 && a.hp >= 0 && b.hp >= 0);
+    if (session.view !== "results") t.eq(a.gold, b.gold, "房裡的金幣平分（兩人起始金幣相同時）");
+    t.ok(session.log.some((l) => l.type === "cleared"));
+  },
+
+  "撿取算在按的人身上：玩 6 間房之後有人撿到東西，而且同一件物品不會同時在兩個人身上"(t) {
+    const session = playCoop({ rooms: 6, seed: 21 });
+    t.ok(session.log.some((l) => l.type === "pickup"), "有撿取");
+    const all = playerRuns(baseRun(session.run)).flatMap(uidsOf);
+    t.eq(new Set(all).size, all.length, "uid 不重複");
+    const fresh = newCoopRun(content, { seed: 21, players: TWO });
+    const changed = playerRuns(baseRun(session.run)).map((p, i) => JSON.stringify(p.equipment) !== JSON.stringify(playerRuns(fresh)[i].equipment));
+    t.ok(changed.some(Boolean), "有人的配裝變了");
+  },
+
+  "三位玩家（含房間修飾器自己更新敵人的房間）也跑得完，嚴格模式沒有漏讀"(t) {
+    const session = playCoop({ rooms: 4, seed: 33, players: [...TWO, { id: "c", heroId: "hero.rimeforge" }] });
+    t.ok(baseRun(session.run).cleared.length >= 4 || session.view === "results");
+  },
+
+  "同樣的種子與命令 → 兩次多人局結果一樣"(t) {
+    const snap = () => { const s = playCoop({ rooms: 2, seed: 44 }); return JSON.stringify(baseRun(s.run)); };
+    t.eq(snap(), snap());
+  },
+};

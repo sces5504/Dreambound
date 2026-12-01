@@ -10,6 +10,9 @@ import { hardBossZonesFor } from "./loop.js";
 
 export const SAVE_KEY = "dreambound.continue";
 export const RESULT_KEY = "dreambound.lastResult";
+/** 多人存檔（房主的瀏覽器）：跟單人續玩分開，互不覆蓋（使用者指示）。 */
+export const COOP_SAVE_KEY = "dreambound.coop.continue";
+export const COOP_RESULT_KEY = "dreambound.coop.lastResult";
 export const SAVE_SCHEMA = 3;
 
 export function createMemoryStorage(initial = {}) {
@@ -87,7 +90,9 @@ export function dropRemovedContent(content, run) {
   for (const k of Object.keys(run.shops ?? {})) run.shops[k] = run.shops[k].map((g) => (gone(g) ? { ...g, sold: true } : g));
 }
 
-export function createSaveStore(storage) {
+/** keys（可選）：{ save, result }——多人用自己的存檔 key（COOP_SAVE_KEY），不碰單人續玩。 */
+export function createSaveStore(storage, keys = { save: SAVE_KEY, result: RESULT_KEY }) {
+  const SAVE_KEY = keys.save, RESULT_KEY = keys.result; // 蓋掉模組層級的同名常數（下面的程式不用改）
   let saveCount = 0;
   return {
     /** 寫入續玩存檔。結算後的 run 不保存續玩（改存結算結果）。 */
