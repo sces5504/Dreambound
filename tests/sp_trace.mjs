@@ -94,31 +94,41 @@ function makeTracer() {
 
 const newRunOptions = (script) => ({ seed: script.seed, heroId: script.heroId, picks: script.picks ?? {}, difficulty: script.difficulty ?? "normal", ...(script.options ?? {}) });
 
+/** 開一局。回傳 ctx＝{ session, storage, open() }；open() 用同一份儲存開新的 session（＝重新整理網頁）。 */
 function startSession(script, content, tracer) {
   const storage = createRecordingStorage();
-  const session = createSession({ content, storage, onWorldCreated: (w) => tracer?.onWorldCreated(w) });
-  session.newRun(newRunOptions(script));
-  if (script.zonePlan) session.run.zonePlan = script.zonePlan;
-  return { session, storage };
+  const open = () => createSession({ content, storage, onWorldCreated: (w) => tracer?.onWorldCreated(w) });
+  const ctx = { session: open(), storage, open };
+  ctx.session.newRun(newRunOptions(script));
+  if (script.zonePlan) ctx.session.run.zonePlan = script.zonePlan;
+  return ctx;
 }
 
-function applyStep(session, step, onTick) {
+function applyStep(ctx, step, onTick) {
+  const session = ctx.session;
   if (step.type === "node") session.chooseNode(step.index);
   else if (step.type === "room") playFrames(session, step, step.ticks, onTick);
   else if (step.type === "dev") { const r = session.dev(step.op); if (r && r.ok === false) throw new Error(`測試指令失敗 ${JSON.stringify(step.op)}：${r.reason}`); }
   else if (step.type === "call") SETUP_CALLS[step.name](session);
-  else throw new Error(`未知步驟 ${step.type}`);
+  else if (step.type === "refresh") { // 重新整理網頁：讀檔續玩（房間中途＝從進房節點重打）
+    ctx.session = ctx.open();
+    const r = ctx.session.continueRun();
+    if (!r.ok) throw new Error(`讀檔失敗：${r.error}`);
+  } else throw new Error(`未知步驟 ${step.type}`);
 }
 
 /**
  * 機器人照情境玩並錄腳本。spec＝{ seed, heroId, picks, difficulty, options（newRun 的其他參數）, zonePlan, plan }。
- * plan 的每一項：{ dev: 測試指令 }｜{ call: SETUP_CALLS 的名字 }｜{ rooms: n（玩 n 間，含選路）}｜{ ticks: n（目前房間最多玩 n 個 tick）}。
+ * plan 的每一項：{ dev: 測試指令 }｜{ call: SETUP_CALLS 的名字 }｜{ node: true（只選下一個節點、進房）}｜{ rooms: n（玩 n 間，含選路）}
+ *   ｜{ ticks: n（目前房間最多玩 n 個 tick）}｜{ refresh: true（重新整理網頁、讀檔續玩）}。
  */
 export function recordScenario(spec, content = createContent()) {
   const script = { seed: spec.seed, heroId: spec.heroId, picks: spec.picks ?? {}, difficulty: spec.difficulty ?? "normal", options: spec.options ?? {}, zonePlan: spec.zonePlan ?? null, steps: [] };
-  const { session } = startSession(script, content, null);
+  const ctx = startSession(script, content, null);
   const maxRoomTicks = spec.maxRoomTicks ?? 60 * 60 * 4;
+  const push = (step) => { applyStep(ctx, step); script.steps.push(step); };
   const playRoom = (limit) => {
+    const session = ctx.session;
     const frames = [];
     let last = "", t = 0;
     while (session.view === "room" && t < limit) {
@@ -131,22 +141,22 @@ export function recordScenario(spec, content = createContent()) {
     script.steps.push({ type: "room", ticks: t, frames });
     return t;
   };
+  const chooseNode = () => push({ type: "node", index: chooseNextNode(ctx.session.run, { targetRooms: spec.targetRooms ?? 7 }) });
   for (const item of spec.plan) {
-    if (item.dev) { const step = { type: "dev", op: item.dev }; applyStep(session, step); script.steps.push(step); }
-    else if (item.call) { const step = { type: "call", name: item.call }; applyStep(session, step); script.steps.push(step); }
-    else if (item.ticks) { if (session.view === "room") playRoom(item.ticks); }
+    if (item.dev) push({ type: "dev", op: item.dev });
+    else if (item.call) push({ type: "call", name: item.call });
+    else if (item.refresh) push({ type: "refresh" });
+    else if (item.node) { if (ctx.session.view === "map") chooseNode(); }
+    else if (item.ticks) { if (ctx.session.view === "room") playRoom(item.ticks); }
     else if (item.rooms) {
       let rooms = 0, stuck = false;
-      while (session.view !== "results" && rooms < item.rooms) {
-        if (session.view === "map") {
-          const step = { type: "node", index: chooseNextNode(session.run, { targetRooms: spec.targetRooms ?? 7 }) };
-          applyStep(session, step); script.steps.push(step);
-          rooms++;
-        } else if (session.view === "room") {
+      while (ctx.session.view !== "results" && rooms < item.rooms) {
+        if (ctx.session.view === "map") { chooseNode(); rooms++; }
+        else if (ctx.session.view === "room") {
           if (playRoom(maxRoomTicks) >= maxRoomTicks) { stuck = true; break; } // 機器人卡住：這個情境到此為止（腳本照樣可重播）
-        } else throw new Error(`未預期的 view：${session.view}`);
+        } else throw new Error(`未預期的 view：${ctx.session.view}`);
       }
-      if (!stuck && session.view === "room") playRoom(maxRoomTicks); // 把最後選的那一間打完
+      if (!stuck && ctx.session.view === "room") playRoom(maxRoomTicks); // 把最後選的那一間打完
     }
   }
   // 回傳「存成檔案再讀回來」的樣子：JSON 會把機器人命令裡的 -0 變成 0，而 Math.atan2 對 -0 與 0 的結果不同，
@@ -157,8 +167,9 @@ export function recordScenario(spec, content = createContent()) {
 /** 照腳本重播並產出逐 tick 摘要。 */
 export function traceScript(script, content = createContent()) {
   const tracer = makeTracer();
-  const { session, storage } = startSession(script, content, tracer);
-  for (const step of script.steps) applyStep(session, step, tracer.onTick);
+  const ctx = startSession(script, content, tracer);
+  for (const step of script.steps) applyStep(ctx, step, tracer.onTick);
+  const { session, storage } = ctx;
   const flow = { a: 2166136261, b: 5381 };
   roll(flow, JSON.stringify(session.log));
   const fin = { a: 2166136261, b: 5381 };

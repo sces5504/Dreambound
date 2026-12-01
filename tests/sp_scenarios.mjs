@@ -22,7 +22,12 @@ export const SETUP_CALLS = {
     for (const id of ids) if (!CURSES[id]) throw new Error(`沒有詛咒 ${id}`);
     session.run.curses = ids.map((id) => ({ id, strength: 2, type: "travel", need: 99, progress: 0 }));
   },
+  // 編輯面板的操作（session.edit）：戰鬥中換配裝會重建英雄（rebuildHero）
+  swapQR(session) { const r = session.edit({ type: "swapSkills", a: "q", b: "r" }); if (!r.ok) throw new Error(`swapQR 失敗：${r.reason}`); },
+  unequipQ(session) { const r = session.edit({ type: "unequip", target: { kind: "skill", slot: "q" } }); if (!r.ok) throw new Error(`unequipQ 失敗：${r.reason}`); },
 };
+
+const NODE = { node: true }, REFRESH = { refresh: true };
 
 export const SCENARIOS = [
   // ── 每位角色正常玩幾間（不同區域、不同難度；有 GOD 的＝機器人無敵，才走得完後面區域的房間）──
@@ -41,6 +46,9 @@ export const SCENARIOS = [
   { name: "rules_lucid_evil", seed: 203, heroId: RIME, options: { lucidDreams: ["lucid.mad_life", "lucid.prudent_jellyfish", "lucid.sparkling_dream_flask", "lucid.bland_star_soup"] }, plan: [{ rooms: 4 }] },
   { name: "rules_curses", seed: 204, heroId: VERD, plan: [{ call: "curses" }, { rooms: 4 }] },
   { name: "rules_stars_dejavu", seed: 205, heroId: VERD, options: { stars: [{ id: "star.mist_attack_damage", level: 4 }, { id: "star.start_skill", level: 4 }, { id: "star.dismantle_bonus", level: 5 }], dejavu: "skill.ink_bolt" }, plan: [{ rooms: 5 }] },
+  // ── 英雄被重建、房間被重建的路徑（多人改造會重寫這兩條）──
+  { name: "edit_midcombat", seed: 206, heroId: VERD, plan: [NODE, { ticks: 500 }, { call: "swapQR" }, { ticks: 300 }, { call: "swapQR" }, { ticks: 300 }, { call: "unequipQ" }, { rooms: 2 }] },
+  { name: "continue_midroom", seed: 207, heroId: FLINT, plan: [NODE, { ticks: 300 }, REFRESH, { rooms: 1 }, NODE, { ticks: 600 }, REFRESH, { rooms: 1 }] },
   // ── 每個區域的首領（機器人無敵，看 45 秒）──
   { name: "boss_riftcrown", seed: 301, heroId: VERD, plan: [GOD, BOSS, { ticks: BOSS_TICKS }] },
   { name: "boss_inkcourt", seed: 302, heroId: FLINT, plan: [GOD, zone("zone.inkcourt"), BOSS, { ticks: BOSS_TICKS }] },
