@@ -80,7 +80,7 @@ export function tickMiniBossEffect(world, e) {
   st.wasBusy = !!e.action;
 }
 
-/** 牠的模型關掉了嗎（規格 Visual.isRendererOff：閃步、瞬移、鑽地）。稜光奔影的瞬移在規格沒有關模型 → 資料標 effectsWhileHidden。 */
+/** 牠的模型關掉了嗎（規格 Visual.isRendererOff：閃步、瞬移、鑽地）。折光奔影的瞬移在規格沒有關模型 → 資料標 effectsWhileHidden。 */
 const unseen = (e) => !!e.hidden && !e.params?.miniBoss?.effectsWhileHidden;
 /** 完全不動（呆滯）。 */
 const hold = (e, t, seconds) => { e.holdUntil = Math.max(e.holdUntil ?? 0, t + ticks(seconds)); e.moving = false; };

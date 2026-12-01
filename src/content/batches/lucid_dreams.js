@@ -52,7 +52,7 @@ export const MARSH = {
   penaltyWeights: { armor: 0.55, maxHp: 0.55, heroicBoss: 1.25, other: 1 },
   rewardRarity: ["common", "rare", "epic", "legendary"],
 };
-/** 懲罰（規格 PenaltyType 順序）。heroicBoss＝首領多一個小頭目特技：本作沒有規格的小頭目特技（MiniBossEffect）→ 權重 0（不會出現）。 */
+/** 懲罰（規格 PenaltyType 順序）。heroicBoss＝首領多一個小頭目特技：小頭目特技已經有了（src/sim/miniboss_effects.js），但還沒接到首領身上 → 權重 0（不會出現）。 */
 export const MARSH_PENALTIES = ["armor", "maxHp", "atkSpd", "movSpd", "mirageAny", "mirageSpecific", "heroicBoss", "randomCurseTravel", "curseZone"];
 export const MARSH_TEMP_PENALTIES = ["armor", "maxHp", "atkSpd", "movSpd", "mirageAny", "mirageSpecific"];
 export const MARSH_REWARDS = ["chaos", "memory", "essence", "gold", "dust", "platinum"];

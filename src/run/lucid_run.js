@@ -6,7 +6,7 @@
 //
 // 假設（規格本作對不上的地方）：
 //   苦難之種：規格放在每區的起點房（Start 節點）；本作開局在地圖上、不玩起點房 → 放在每區「第一個走進的房間」（戰鬥房清房後才能選；選完才能離開）。
-//   規格的特殊生成區域（樞光庭，useSpecialGeneration）不放。懲罰「首領多一個小頭目特技」（HeroicBossSpecialSkill）本作沒有小頭目特技系統 → 權重 0。
+//   規格的特殊生成區域（樞光庭，useSpecialGeneration）不放。懲罰「首領多一個小頭目特技」（HeroicBossSpecialSkill）：特技系統有了（src/sim/miniboss_effects.js），還沒接到首領身上 → 權重 0。
 //   幻膚開關沒開時「幻膚機率 +N%」不會有作用（規格同）→ 本作權重 0，不出這個選項。
 
 import { LUCID_DREAMS, LUCID_BY_ID, MARSH, MARSH_PENALTIES, MARSH_TEMP_PENALTIES, MARSH_REWARDS } from "../content/batches/lucid_dreams.js";

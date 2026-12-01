@@ -58,6 +58,7 @@ src/content/               ── 遊戲資料（穩定 ID）──
   removed.js               使用者從遊戲中刪除的記憶／精華（index.js 組內容時濾掉、讀檔時移除）
   unavailable.js           使用者設為「拿不到、選不到」的內容（不刪除；index.js 標 excludeFromPool＋unavailable，角色選單隱藏）
   mirage_skins.js          幻膚（kind "mirage"：六種怪物詞綴的數值、整局機率表、區域池規則、迷惘／封語／庇護數值）
+  miniboss_effects.js      小頭目的五種隨機特技（血棘、冰環、法球、旋箭、不穩爆裂）的數值與文字（規格 MiniBossEffect；docs/ENEMY_MOVES_AUDIT.md）
   limbo.js                 靈薄獄（深度 1–6）的數值（GameMod_Limbo 預製值；docs/spec/LIMBO.md）
   batches/curses.js        詛咒 22 種＋惶惶（數值、強度、權重、名稱說明）；batches/lucid_dreams.js 清醒夢 15 種（善／惡／混沌、數值、苦難之種 MARSH、文字）
   enemies.js               森林敵人與首領（規格數值）、小頭目規則
@@ -91,6 +92,7 @@ src/sim/                   ── 權威模擬（60Hz、種子 RNG、可重播�
   lucid_dreams.js          清醒夢的房內效果（initLucid、英雄／怪物生成／擊殺／每 tick 掛點；world.lucidFx＝null 時完全不動）
   limbo.js                 靈薄獄的房內效果（world.limbo：怪物加成、首領裝飾標記、護盾、經驗、元素持續、深度 6 迷惘）
   mirage_skin.js           幻膚：區域池與房間機率（roomSetup）、生成擲骰（createEnemy）、特殊攻擊與聖庇（stepWorld）、護盾破碎／打到英雄的效果／迷惘治療減少（combat.js）
+  miniboss_effects.js      小頭目的隨機特技：生成時抽一個（giveMiniBossEffect）、每 tick 放招（tickMiniBossEffect）、牠死了清掉（onMiniBossDeath）；特技蓄力時牠不能出招（noCastUntil）、放完呆住（holdUntil）
   hunted.js                被獵人佔領：獵人增益 applyHunterBuff／rollHunter、迎接波（出口鎖 flags.exitLocked）；prop_spots.js 道具擺位（戰鬥區段可走格、離出口 4.5）；tutorial.js 教學房腳本
   room_mods.js             房間修飾器的房內效果（英雄加成、燃燒的樹、回血光環、金礦石）
   statuses.js              狀態（暈眩、定身、緩速、流血、元素層數）
@@ -102,7 +104,7 @@ src/run/                   ── 一局的流程與存檔 ──
   run.js                   一局狀態機（純資料）：配裝 equipment、祭壇佇列、地上物品、撿取／合併／替換／拆解／編輯操作、planZones（每局每個 tier 抽一區）
   codex_preview.js         圖鑑的敵人／首領預覽世界（7 種情境）與 findEnemyMoves（背景模擬找每招第一次出現 → 點招式看演示）
   dejavu.js                既視感：大廳選一件記憶／精華，開局直接裝上（本作免費；清單 dejavuPool、applyDejavu）
-  dev_tools.js             測試控制台的操作（butcher、god、tp、give、gold/dust、upgrade、zone、boss；session.dev）
+  dev_tools.js             測試控制台的操作（butcher、miniboss 放一隻指定特技的小頭目、god、tp、give、gold/dust、upgrade、zone、boss；session.dev）
   session.js               流程驅動（瀏覽器與測試共用）：run＋world 串接、F/G 互動、commit（存檔＋rebuildHero）、edit(op)；多人（createSession({ coop: true })）：forPlayer(i, fn)、newCoopRun、step(命令陣列)、
                            祭壇每人一件、首領之魂每人一次（coopSoulUse）、過房提案（在出口按 F → requestMap → proposeNode(節點)）、每位玩家狀態的寫回（coopSyncPlayers）
   players.js               多人：每位玩家各自一份的一局狀態（PLAYER_FIELDS）、玩家視角 playerRun(run, i)、newCoopRun；單人的 run 不變
@@ -137,6 +139,7 @@ src/render/                ── 畫面（只讀模擬）──
   curse_fx.js              詛咒與清醒夢的畫面（心錨的錨鍊、curse.*／lucid.* 事件特效）
   limbo_fx.js              靈薄獄的畫面：首領／小頭目的暗紅光環、房間外圍結晶（首領房除外）、關螢火蟲
   mirage_fx.js             幻膚的畫面：怪物染色與記號、護盾條、聖庇連線、mirage.* 事件（配方 MIRAGE_FX）、迷惘畫面邊緣
+  miniboss_fx.js           小頭目隨機特技的畫面：miniboss.* 事件與命中（配方在 fx_recipes.js EVENT_FX）、頭上的特技名稱
   hunter_fx.js             獵人增益怪物的紅色外框、光環、頭上三角（標記）
   skill_fx.js              技能特效：先播配方（skill_fx_recipes.js），沒有才用 fx_recipes.js 的 SKILL_FALLBACK_FX；精華觸發
   draw_world.js            草、道具、英雄、敵人、投射物、祭壇、門、樹冠
@@ -154,7 +157,7 @@ src/ui/                    ── DOM 介面 ──
   screen_title / screen_select / screen_map（星圖風格；多人在出口選下一個房間也用它，picking 模式）/ screen_results / screen_pause .js  各畫面
   hud_coop.js              多人的 HUD（隊友框、房間碼、上方橫幅：過房提案、連線狀態、倒地…；沿用 HUD 的元件樣式）
   hud.js                   房間 HUD（生命、技能列＋精華插槽、提示、手上物品、首領血條；可再按的記憶發亮、精華／持續記憶觸發時圖示閃）
-  dev_console.js           測試控制台（~ 鍵；clear 通關房間、nocd 無冷卻、spawn 放互動要素、cls 清空控制台；多人：mp 連線狀態、drop／back 模擬斷線、lag 加延遲、dropseat、down／revive、op 給其他玩家指令權限、bot 電腦代打）與 debug 浮動選單（拿記憶／精華、加金幣夢塵、升降等級品質）
+  dev_console.js           測試控制台（~ 鍵；clear 通關房間、nocd 無冷卻、spawn 放互動要素、miniboss 放小頭目、cls 清空控制台；多人：mp 連線狀態、drop／back 模擬斷線、lag 加延遲、dropseat、down／revive、op 給其他玩家指令權限、bot 電腦代打）與 debug 浮動選單（拿記憶／精華、加金幣夢塵、升降等級品質）
   loading_screen.js        開遊戲的讀取畫面（進度條、餘燼、小提示；main.js runLoading 先載特效模組、音檔、字型）
   title_idle.js            標題閒置 10 秒：介面化灰、顯示「按任意鍵開始」，按任何鍵浮回
   settings.js              玩家設定（localStorage：鏡頭震動 輕／正常／重、音效音量）；畫面在 screen_pause.js（Esc → 設定）
@@ -188,8 +191,8 @@ src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
 src/vendor/peerjs/         第三方 MIT WebRTC 函式庫 PeerJS 1.5.5（不要直接改；只有多人用 WebRTC 時載入）
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
                            單人逐 tick 基準（多人改造的安全網）：sp_scenarios.mjs（29 個情境）、sp_trace.mjs（錄製＋逐 tick 雜湊）、sp_baseline.test.mjs、baseline/（凍結的腳本與摘要）；
-                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；同步：net_snapshot.test.mjs、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）
-docs/                      PROGRESS、PLAN（含「多人合作」階段 M0–M7 與延後清單）、MULTIPLAYER_STATUS（多人現況總覽，接手先看）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、GAME_AUDIT（全遊戲稽核）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
+                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；同步：net_snapshot.test.mjs、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）
+docs/                      PROGRESS、PLAN（含「多人合作」階段 M0–M7 與延後清單）、MULTIPLAYER_STATUS（多人現況總覽，接手先看）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、GAME_AUDIT（全遊戲稽核）、ENEMY_MOVES_AUDIT（小頭目與小怪的招式對照規格：小頭目已做完、小怪的差異清單待修）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
                            ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要、LOOPS.md 週目與難度成長、LIMBO.md 靈薄獄、COOP.md 合作模式規格摘要）、AUDIO_REQUESTS（需要音效工作配合的事項）
 assets/audio/              自訂音檔：sounds.json（音效）、music.json＋music/（背景音樂）；README 有全部槽位
 ```

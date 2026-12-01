@@ -66,7 +66,7 @@ const tests = {
     for (const id of MINIBOSS_EFFECT_IDS) t.ok(text(`miniboss.effect.${id}.name`) !== `miniboss.effect.${id}.name` && text(`miniboss.effect.${id}.desc`).length > 10, `${id} 有名稱與說明`);
   },
 
-  "通用加成：技能急速 +50 只縮短普攻以外的招式（個別再加：燼角獸共 150、囊砲重獸共 130）；決策每 0.25 秒；棘足的衝鋒用掉第一格就開始冷卻、冷卻完一次補滿 3 格"(t) {
+  "通用加成：技能急速 +50 只縮短普攻以外的招式（個別再加：燼角伏獸共 150、囊砲重獸共 130）；決策每 0.25 秒；棘足的衝鋒用掉第一格就開始冷卻、冷卻完一次補滿 3 格"(t) {
     const { world } = arena("orb_spitter");
     const mk = (id, miniBoss = true) => createEnemy(world, id, 5, 5, { miniBoss });
     const cd = (e, move) => { setCooldown(world, e, move, 6); return e.cooldowns[move] - world.enemyClock; };
@@ -75,7 +75,7 @@ const tests = {
     t.eq([plain.abilityHaste, cd(plain, "bite"), cd(plain, "charge")], [0, ticks(6), ticks(6)], "一般怪不受影響");
     t.eq([thinkSeconds(hound), thinkSeconds(plain)], [0.25, 0.5], "小頭目每 0.25 秒決策一次");
     const beast = mk("enemy.emberhorn"), gun = mk("enemy.despair_artillery");
-    t.eq([beast.abilityHaste, beast.basicMove, cd(beast, "swipe"), cd(beast, "fireRain")], [150, "swipe", ticks(6), ticks(2.4)], "燼角獸：急速 150，普攻（揮擊）不吃");
+    t.eq([beast.abilityHaste, beast.basicMove, cd(beast, "swipe"), cd(beast, "fireRain")], [150, "swipe", ticks(6), ticks(2.4)], "燼角伏獸：急速 150，普攻（揮擊）不吃");
     t.eq([gun.abilityHaste, gun.basicMove, cd(gun, "melee")], [130, "barrage", ticks(6 / 2.3)], "囊砲重獸：急速 130 只縮短近戰");
     for (const id of CANDIDATES) { const e = mk(id); t.ok(e.moves[e.basicMove], `${id} 的普攻 ${e.basicMove} 是牠真的有的招式`); }
     // 棘足的衝鋒：3 格

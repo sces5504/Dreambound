@@ -47,7 +47,7 @@ export function createEnemy(world, contentId, x, y, { scale = { hp: 1, damage: 1
     speed: p.speed * (1 + (scale.moveSpeed ?? 0)), speedBonus: 0, speedBonusUntil: 0,
     attackSpeed: 1 + (scale.attackSpeed ?? 0) + (mb ? mb.attackSpeedBonus + (own.attackSpeedBonus ?? 0) : 0),
     postScale: mb ? mb.postScale : 1,
-    abilityHaste: mb ? (mb.abilityHaste ?? 0) + (own.abilityHaste ?? 0) : 0, // 小頭目的技能急速（通用 +50，個別再加：燼角獸 +100、囊砲重獸 +80；setCooldown）
+    abilityHaste: mb ? (mb.abilityHaste ?? 0) + (own.abilityHaste ?? 0) : 0, // 小頭目的技能急速（通用 +50，個別再加：燼角伏獸 +100、囊砲重獸 +80；setCooldown）
     basicMove: mb ? p.basicMove ?? Object.keys(p.moves ?? {})[0] ?? "attack" : null, // 牠的普攻是哪一招（預設＝moves 的第一招；不是的話在資料寫 basicMove）：普攻不吃技能急速
     unstoppable: !!p.unstoppable || !!mb?.unstoppable,
     mods: own, moves: p.moves, params: p,
