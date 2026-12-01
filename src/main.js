@@ -53,6 +53,7 @@ const mpLobby = createLobbyController({ content, storage, params }); // 大廳�
 const asLocal = (world, fn) => (mp ? mp.session.local(world, fn) : fn());
 let session = mp ? mp.session : createSession({ content, storage, chooseBossUpgrade: true });
 let paused = false;
+let pickingNode = false; // 多人：自己在出口按了 F，正在地圖上選全隊的下一個房間（房間不暫停；syncUiNow 開關）
 let demo = params.get("demo") === "1";
 let view = "title"; // 介面層狀態：title / lobby（大廳）/ codex / game（交給 session.view）
 let backdrop = makeBackdrop();
@@ -256,7 +257,11 @@ const actions = {
   },
   /** 大廳「教學」：教學房（src/run/tutorial.js；不寫續玩存檔）。走進裂隙按 F 結束後 session.view＝title，syncUi 會切回標題。 */
   startTutorial() { session.startTutorial(); view = "game"; },
-  chooseNode(i) { session.chooseNode(i); },
+  chooseNode(i) {
+    if (pickingNode) { pickingNode = false; session.proposeNode(i); return; } // 多人：在出口選好了下一個房間＝向全隊提案（src/run/session.js proposeNode）
+    session.chooseNode(i);
+  },
+  cancelPick() { pickingNode = false; },
   /** 編輯模式的操作（交換／卸下／放置），見 session.edit。 */
   edit(op) {
     const r = session.edit(op);
@@ -295,7 +300,8 @@ window.addEventListener("keydown", (ev) => {
   if (ev.code === "Backquote") { ev.preventDefault(); devConsole.toggle(); return; }
   if (devConsole.open || ui.chatOpen) return; // 控制台或聊天輸入框開著：鍵盤留給它
   if (ev.code === "Escape" && view === "game" && session.view !== "results") {
-    if (ui.editing) ui.toggleEdit(false);
+    if (pickingNode) pickingNode = false; // 多人：正在選下一個房間 → Esc＝不選了
+    else if (ui.editing) ui.toggleEdit(false);
     else if (paused) actions.resume(); else actions.pause();
   }
   // 編輯配裝：Ctrl（或 Tab）切換開關。戰鬥中也能用（規格），遊戲不暫停。
@@ -360,12 +366,16 @@ function syncUi() {
     if (game) { mp = game; session = mp.session; view = "game"; paused = false; if (mp.startClock) hostClock = mp.startClock((n) => { if (!frozen) for (let i = 0; i < n; i++) tick(); }); }
   }
   asLocal(session.world, syncUiNow);
-  ui.updateCoop(session, view === "game", renderer.worldToScreen); // 多人 HUD（隊友框、橫幅、名牌；單人不顯示）
+  ui.updateCoop(session, view === "game", pickingNode ? null : renderer.worldToScreen); // 多人 HUD（隊友框、橫幅、名牌；單人不顯示）。正在地圖上選下一個房間時不畫名牌（會蓋在地圖上）
 }
 function syncUiNow() {
   titleIdle.update(view === "title" && !paused && !devConsole.open);
   if (view === "game" && session.view === "title") view = "title"; // 教學結束：回標題
-  input.enabled = view === "game" && session.view === "room" && !paused && !devConsole.open && !ui.chatOpen;
+  // 多人的過房提案：自己在出口按了 F → 打開地圖選全隊的下一個房間（房間不暫停）。離開房間、已經有提案、開了選單就收起來
+  if (mp && session.requestMap) { session.requestMap = false; if (view === "game" && session.view === "room" && !paused && !session.coopInfo().travel) { pickingNode = true; ui.toggleEdit(false); } }
+  if (pickingNode && (view !== "game" || session.view !== "room" || paused || session.coopInfo?.().travel)) pickingNode = false;
+  if (pickingNode && demo) { pickingNode = false; session.proposeNode(chooseNextNode(session.run)); } // 自動示範：機器人自己選
+  input.enabled = view === "game" && session.view === "room" && !paused && !devConsole.open && !ui.chatOpen && !pickingNode;
   // 按住 G 分解：只有旁邊真的有東西可分解（地上物品或手上物品）才顯示進度、播按住的聲音、在物品上畫圈
   const near = input.enabled ? session.nearby() : null;
   const holdTarget = near?.kind === "item" ? near.item : input.enabled && session.run?.held ? session.world?.hero : null;
@@ -379,6 +389,7 @@ function syncUiNow() {
   else if (view === "lobby") ui.lobby();
   else if (view === "codex") ui.codex();
   else if (view === "preview") ui.preview(preview.def);
+  else if (pickingNode) ui.map(session.run, { picking: true });
   else if (session.view === "map") ui.map(session.run);
   else if (session.view === "results") ui.results(session.run);
   else ui.clearScreen();

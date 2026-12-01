@@ -719,6 +719,8 @@ b.val { color: var(--gold-hi); font-weight: 600; }
 .rb-chip.curse b { color: #ff9a8c; font-size: 11px; font-weight: 600; letter-spacing: .04em; }
 .rb-chip.curse small { color: var(--muted); font-size: 10px; }
 .map-head .run-badges { flex-basis: 100%; margin-top: 2px; }
+.map-head:has(.map-pick) { flex-wrap: wrap; }
+.map-pick { flex-basis: 100%; display: flex; align-items: center; gap: 14px; margin-top: 6px; } /* 多人：在出口選全隊的下一個房間 */
 .pause-inner .run-badges { justify-content: center; margin: -4px 0 4px; }
 .hp-bar.hidden-hp .fill, .hp-bar.hidden-hp .lag { opacity: 0; } /* 詛咒「無知之福」 */
 .sk.small.silenced { filter: grayscale(.8) brightness(.6); }

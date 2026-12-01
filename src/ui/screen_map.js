@@ -2,6 +2,7 @@
 //   深藍紫星空底、直線連接、圓形節點＋線條圖示；目前位置金色發光、可前往的節點與路徑青色發光、首領是紫色菱形。
 //   房間修飾器（升級之井、祭壇、危險…）在節點旁用小徽章圖示表示（MOD_BADGE）；滑鼠停在節點上顯示說明卡（房型、每個修飾器的名稱與效果、小頭目、獵人）。
 //   規格世界生成的節點圖（可點相鄰節點，含走過的）＋獵人佔領、目前配裝、生命、金幣、夢塵。
+// 多人的過房提案（opts.picking）：自己在出口按了 F → 房間還在跑，同一張地圖蓋在上面讓他選全隊的下一個房間（點節點＝提案；「取消」或 Esc＝不選了）。
 // 呼叫者：src/ui/ui.js（map 畫面）。
 
 import { t } from "../content/locale.js";
@@ -84,10 +85,10 @@ function stars(seed, W, H) {
   return out;
 }
 
-export function mapScreen({ content, audio, actions }, run) {
+export function mapScreen({ content, audio, actions }, run, { picking = false } = {}) {
   const nodes = run.map.nodes;
   // 可前往：相鄰節點（測試控制台的自由傳送 run.devFreeTravel：任何節點）
-  const reach = new Set(run.phase === "map" ? (run.devFreeTravel ? nodes.map((n) => n.index).filter((i) => i !== run.currentNode) : nodes[run.currentNode].edges) : []);
+  const reach = new Set(run.phase === "map" || picking ? (run.devFreeTravel ? nodes.map((n) => n.index).filter((i) => i !== run.currentNode) : nodes[run.currentNode].edges) : []);
   const W = 1000, H = 560;
   const pos = (n) => ({ x: 70 + n.x * (W - 140), y: 56 + n.y * (H - 120) });
   let edges = "", circles = "";
@@ -147,7 +148,7 @@ export function mapScreen({ content, audio, actions }, run) {
     <div class="map-screen">
       <div class="map-inner starmap">
         <div class="map-head"><h2>${esc(t(content.get(run.zoneId).nameKey))}</h2>${(run.loopIndex ?? 0) > 0 ? `<span class="loop-badge">${esc(fmt(t("ui.loop"), { n: run.loopIndex + 1 }))}</span>` : ""}<span class="zone-steps">${zoneSteps(content, run)}</span>
-          <div class="meta"><span class="hp"><i></i>${Math.round(run.hp)} / ${maxHp}</span><span class="gold"><i></i>${run.gold ?? 0} ${esc(t("ui.gold"))}</span><span class="dust"><i></i>${run.dust} ${esc(t("ui.dust"))}</span><span>${esc(t("ui.map.toBoss"))} ${nodes[run.currentNode].toExit}</span><span>${esc(run.limbo ? fmt(t("limbo.badge"), { n: run.limbo.depth }) : t("difficulty." + (run.difficulty ?? "normal")))}</span><span>${esc(t("ui.seed"))} ${esc(run.seed)}</span></div>${badgesHtml(run)}</div>
+          <div class="meta"><span class="hp"><i></i>${Math.round(run.hp)} / ${maxHp}</span><span class="gold"><i></i>${run.gold ?? 0} ${esc(t("ui.gold"))}</span><span class="dust"><i></i>${run.dust} ${esc(t("ui.dust"))}</span><span>${esc(t("ui.map.toBoss"))} ${nodes[run.currentNode].toExit}</span><span>${esc(run.limbo ? fmt(t("limbo.badge"), { n: run.limbo.depth }) : t("difficulty." + (run.difficulty ?? "normal")))}</span><span>${esc(t("ui.seed"))} ${esc(run.seed)}</span></div>${badgesHtml(run)}${picking ? `<div class="map-pick"><span class="prompt-line">${esc(t("mp.map.pick"))}</span><button class="btn small ghost" data-a="cancelPick">${esc(t("mp.hud.cancel"))}</button></div>` : ""}</div>
         <svg class="map-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
           <defs>
             <radialGradient id="mapGlowCur"><stop offset="0" stop-color="#ffc860" stop-opacity=".6"/><stop offset="1" stop-color="#ffc860" stop-opacity="0"/></radialGradient>
@@ -193,6 +194,7 @@ export function mapScreen({ content, audio, actions }, run) {
     g.addEventListener("mouseleave", () => card.classList.add("hidden"));
   });
   node.querySelector('[data-a="menu"]').onclick = () => actions.pause();
+  if (picking) node.querySelector('[data-a="cancelPick"]').onclick = () => { audio.ui("close"); actions.cancelPick(); };
   hoverSounds(node, audio, ".map-node.reachable, button");
   return node;
 }

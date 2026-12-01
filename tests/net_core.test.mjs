@@ -59,16 +59,42 @@ export default {
     t.ok(deepEq(m.client.mirror, wire(captureState(m.session.world, refs))), "收斂到房主的狀態");
   },
 
-  "換房間：世代＋1，客端換一個新的觀看世界；舊房間的訊息不會混進來"(t) {
+  "換房間：機器人在出口選好目的地 → 全隊直接進下一間（不經地圖）；世代＋1，客端換一個新的觀看世界；舊房間的訊息不會混進來"(t) {
     const m = match({ net: { latency: 50 } });
-    m.run(60 * 120, { until: (x) => x.session.view !== "room" });
-    t.eq(m.session.view, "map", "第一間打完回到地圖");
-    const firstView = m.frame.world, firstEpoch = m.client.epoch;
-    m.session.chooseNode(m.session.forPlayer(0, () => chooseNextNode(m.session.run, { targetRooms: 7 })));
+    const firstWorld = m.session.world, firstNode = baseRun(m.session.run).currentNode;
+    m.run(60 * 150, { until: (x) => x.session.world !== firstWorld });
+    t.ok(m.session.view === "room" && m.session.world !== firstWorld && baseRun(m.session.run).currentNode !== firstNode, "第一間打完，提案通過後直接進了下一間");
+    const firstEpoch = m.client.epoch, firstView = m.frame.world;
     m.run(120);
-    t.ok(m.client.epoch === firstEpoch + 1 && m.host.epoch === m.client.epoch, "世代＋1");
-    t.ok(m.frame.world !== firstView && m.frame.world.roomId === m.session.world.roomId, "新的觀看世界＝新房間");
+    t.ok(m.client.epoch === m.host.epoch && m.host.epoch >= 2 && m.client.epoch >= firstEpoch, "世代跟上房主");
+    t.ok(m.frame.world.roomId === m.session.world.roomId && (m.frame.world !== firstView || m.client.epoch === firstEpoch), "新的觀看世界＝新房間");
     t.ok(baseRun(m.session.run).cleared.length >= 1);
+    t.ok(m.client.run?.currentNode === baseRun(m.session.run).currentNode, "客端拿到的一局資料是新房間的");
+  },
+
+  "過房提案（客端）：客端在出口按 F → 只有他被請去開地圖（mapReq 變大）；他選的節點送到房主變成提案；不合法的節點被拒絕"(t) {
+    const m = match({ net: { latency: 40 } });
+    m.run(30, { hostCmd: idle, clientCmd: idle });
+    const w = m.session.world, run = baseRun(m.session.run);
+    m.session.forPlayer(0, () => m.session.dev({ type: "clear" }));
+    m.run(240, { hostCmd: idle, clientCmd: idle, until: () => w.flags.exitOpen && w.flags.cleared });
+    for (const h of w.heroes) { h.x = w.room.exitAt.x; h.y = w.room.exitAt.y + 0.5; }
+    m.run(30, { hostCmd: idle, clientCmd: idle });
+    const req0 = m.frame.world.loot.ui.mapReq;
+    m.run(1, { hostCmd: idle, clientCmd: { ...idle, interact: true } });
+    m.run(30, { hostCmd: idle, clientCmd: idle });
+    t.eq(m.frame.world.loot.ui.mapReq, req0 + 1, "客端被請去開地圖一次");
+    t.ok(!m.session.forPlayer(0, () => m.session.requestMap) && !m.session.travelInfo(), "房主沒有被請去選，也還沒有提案");
+    m.client.act("travel", { node: run.currentNode });
+    m.run(30, { hostCmd: idle, clientCmd: idle });
+    t.ok(m.client.lastResult && !m.client.lastResult.ok && !m.session.travelInfo(), "選現在這間：房主拒絕");
+    const dest = run.map.nodes[run.currentNode].edges[0];
+    m.client.act("travel", { node: dest });
+    m.run(30, { hostCmd: idle, clientCmd: idle });
+    t.eq([m.session.travelInfo()?.by, m.session.travelInfo()?.dest], [1, dest], "客端選的節點變成全隊的提案");
+    t.eq(m.frame.world.loot.ui.travel?.dest, dest, "客端的橫幅資料帶著目的地");
+    m.run(60 * 7, { hostCmd: idle, clientCmd: idle, until: (x) => x.session.world !== w });
+    t.ok(m.session.world !== w && run.currentNode === dest, "倒數結束：全隊進了客端選的房間");
   },
 
   "同樣的網路設定與種子 → 兩場結果一樣（可重現）"(t) {

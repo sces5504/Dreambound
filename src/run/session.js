@@ -35,6 +35,7 @@ import { isCoop, baseRun, playerRun, playerRuns, playerCount, newCoopRun, spread
 import { pushFocus, popFocus, isActiveHero, isPresentHero } from "../sim/heroes.js";
 import { heroMaxHp } from "./run.js";
 import { COOP_SAVE_KEY, COOP_RESULT_KEY } from "./save.js";
+import { isAdjacent } from "./mapgen.js";
 
 export const INTERACT_RANGE = 2.6; // 祭壇／營火
 export const PICKUP_RANGE = 1.6; // 地上物品
@@ -59,6 +60,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
   let seat = null; // 正在處理第幾位玩家（多人；forPlayer 設定）
   const equipKeys = []; // 每位玩家的英雄是用哪份配裝建的
   const editRequests = []; // 每位玩家「請打開編輯面板」的請求（首領之魂）
+  const mapRequests = []; // 每位玩家「請打開地圖選下一個房間」的請求（多人：在出口按 F）
   const s = {
     content, store,
     world: null,
@@ -206,6 +208,9 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     if (coopRun()) s.world.party = runRef.players.map((p) => ({ id: p.id, name: p.name })); // 多人：隊伍名單（照座位；HUD 的隊友框用）
     s.world.heroes.forEach((hero, i) => applyRunEffects(s.world, hero, { ...setups[i].heroSetup.runFx, fillCharges: true }, setups[i].heroSetup.hp)); // 混沌祭壇屬性、詛咒（跨房）；進房補滿迴避充能
     s.travel = null; // 多人的過房提案
+    s.travelDest = null; // 提案通過後要直接前往的節點
+    s.travelGo = null; // 這個 tick 要離開房間（"exit"｜"dream"）
+    mapRequests.length = 0;
     s.deathTimer = 0;
     s.victoryTimer = 0;
     s.riftConfirmUntil = -1;
@@ -233,6 +238,8 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
   Object.defineProperty(s, "equipKey", { get: () => equipKeys[seat ?? 0] ?? "", set: (v) => { equipKeys[seat ?? 0] = v; }, enumerable: true });
   // s.requestEdit：請（這位玩家的）介面打開編輯面板。房主自己的介面直接讀；其他座位由 src/net/host.js 轉給客端
   Object.defineProperty(s, "requestEdit", { get: () => !!editRequests[seat ?? 0], set: (v) => { editRequests[seat ?? 0] = !!v; }, enumerable: true });
+  // s.requestMap：請（這位玩家的）介面打開地圖，讓他選全隊的下一個房間（多人的過房提案；選好後呼叫 s.proposeNode）
+  Object.defineProperty(s, "requestMap", { get: () => !!mapRequests[seat ?? 0], set: (v) => { mapRequests[seat ?? 0] = !!v; }, enumerable: true });
   const coopRun = () => isCoop(runRef);
   /** 以第 i 位玩家的身分執行 fn：s.run＝他的視角、world.hero＝他的英雄、world.loot＝他看到的那一份（商店每人不同）。單人直接執行。 */
   function forPlayer(i, fn, w = s.world) { // w：要對準哪個房間（預設＝目前的；剛離開房間時要指定舊的那個）
@@ -589,7 +596,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
    */
   function afterStepCoop(w) {
     w.flags.interactRequested = false; w.flags.dismantleRequested = false; // 多人看每位英雄自己的請求
-    if (w.flags.exitReached) { w.flags.exitReached = false; proposeTravel(w, 0, false); } // 舊的矩形房：有人走出出口（不知道是誰，算第一位提的）
+    if (w.flags.exitReached) { w.flags.exitReached = false; exitPressed(w, 0, false); } // 舊的矩形房：有人走出出口（不知道是誰，算第一位提的）
     w.heroes.forEach((hero, i) => {
       const f = hero.interactRequested, g = hero.dismantleRequested;
       hero.interactRequested = hero.dismantleRequested = false;
@@ -600,34 +607,49 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       if (w.flags.exitReached || w.flags.dreamRiftEntered) { // 這位玩家在出口（或裂隙）按了 F → 提案／表示準備好了
         const dream = !!w.flags.dreamRiftEntered;
         w.flags.exitReached = w.flags.dreamRiftEntered = false;
-        proposeTravel(w, i, dream);
+        exitPressed(w, i, dream);
       }
       if (g && s.world === w) forPlayer(i, () => onDismantle(w));
     });
     if (s.world !== w) return;
     coopSoulBurstCheck(w);
     travelTick(w);
-    const wasCleared = runRef.cleared.includes(runRef.currentNode), phase = runRef.phase, zoneKey = `${runRef.loopIndex ?? 0}:${runRef.zoneIndex ?? 0}`;
-    const shops0 = runRef.players[0].shops;
+    if (s.travelGo) { w.flags[s.travelGo === "dream" ? "dreamRiftEntered" : "exitReached"] = true; s.travelGo = null; } // 提案通過（或只剩一位）：這個 tick 全隊離開
+    const wasCleared = runRef.cleared.includes(runRef.currentNode), phase = runRef.phase;
     forPlayer(0, () => afterStep(w));
-    if (runRef.players[0].shops !== shops0) runRef.players.forEach((p, i) => { if (i > 0) p.shops = {}; }); // 換區：第一位的貨架被清空（run.js advanceZone 等）→ 其他人的也清
     if (phase !== "room") return;
-    const leaving = runRef.phase !== "room" || s.world !== w;
+    // 清房、結算：把每位玩家英雄的狀態寫回並存檔。（離開房間、進首領房的寫回在 afterStep 裡、建下一間房之前就做了：coopSyncPlayers）
     const clearedNow = !wasCleared && runRef.cleared.includes(runRef.currentNode);
-    if (clearedNow || leaving) {
-      const newZone = zoneKey !== `${runRef.loopIndex ?? 0}:${runRef.zoneIndex ?? 0}`;
-      playerRuns(runRef).forEach((p, i) => { // 其他玩家：把自己英雄的生命、等級、經驗寫回自己的那份
-        const hero = w.heroes[i];
-        if (i > 0 && !newZone) forPlayer(i, () => syncPersist(w), w); // 技能／精華的跨房狀態、清醒夢的魚鱗量（第一位在共用流程裡寫過了；換區時魚鱗已經歸零，不要寫回舊值）
-        p.knockedOut = !!hero.knockedOut && !newZone; // 倒地帶到下一間；換區＝解除並回滿（規格 HERO_KNOCKOUT「跨區轉場」）
-        if (hero.knockedOut && newZone && runRef.phase !== "concluded") p.hp = heroMaxHp(content, p);
-        if (i === 0) return;
-        if (runRef.phase !== "concluded") p.hp = Math.max(1, Math.round(hero.hp));
-        p.level = hero.level; p.exp = Math.round(hero.exp ?? 0);
-        if (leaving) p.roomEntry = null;
-      });
+    if (s.world === w && (clearedNow || runRef.phase === "concluded")) {
+      coopSyncPlayers(w, { keepHp: runRef.phase === "concluded" });
       store.save(runRef);
     }
+  }
+  /**
+   * 多人：把每位玩家英雄現在的狀態寫回他自己的那份（倒地；第一位以外的人還有生命、等級、經驗、技能／精華的跨房狀態、清醒夢的魚鱗量——
+   * 第一位的在共用流程裡已經寫了）。**一定要在建下一間房之前呼叫**（下一間房的英雄是照這些欄位建的）。
+   * leaving：離開這個房間（清掉其他人的進房快照）；keepHp：已經結算，不動生命。
+   */
+  function coopSyncPlayers(w, { leaving = false, keepHp = false } = {}) {
+    if (!coopRun()) return;
+    playerRuns(runRef).forEach((p, i) => {
+      const hero = w.heroes[i];
+      if (!hero) return;
+      p.knockedOut = !!hero.knockedOut; // 倒地帶到下一間（換區時 coopZoneReset 解除）
+      if (i === 0) return;
+      forPlayer(i, () => syncPersist(w), w);
+      if (!keepHp) p.hp = Math.max(1, Math.round(hero.hp));
+      p.level = hero.level; p.exp = Math.round(hero.exp ?? 0);
+      if (leaving) p.roomEntry = null;
+    });
+  }
+  /** 多人：換區（進下一區、下一週目、樞光庭）＝倒地的人解除並回滿（規格 HERO_KNOCKOUT「跨區轉場」）、每個人的商人貨架清空。 */
+  function coopZoneReset() {
+    if (!coopRun()) return;
+    playerRuns(runRef).forEach((p, i) => {
+      if (p.knockedOut) { p.knockedOut = false; p.hp = heroMaxHp(content, p); }
+      if (i > 0) p.shops = {}; // 第一位的貨架在 run.js advanceZone 清掉了，其他人的也清（新的一區節點編號重來）
+    });
   }
   /**
    * 多人的記憶／精華祭壇（規格 COOP_RULES 第 4 節）：啟動一次，掉落的當下每位「有效、存活、未倒地」的英雄各抽一件，
@@ -656,19 +678,45 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
   }
 
   // ── 多人的過房提案（規格 COOP_RULES 第 7 節；摘要 docs/spec/COOP.md 第 5 節）──
-  // 不分房：一人在出口按 F＝提案，倒數 6 秒後全隊一起走；全員都按了就 0.4 秒後走；任何人可以取消（按住 G）。
-  // 只剩一位還能作戰＝不用提案。場上還有首領＝取消。有人手上拿著物品＝等他處理（不自動丟下）。
-  // 假設／簡化：目的地之後在地圖上由房主選（使用者決定 Q12 是「提案的人選」，要等客端有地圖畫面，M6）；
+  // 不分房：一人在出口提案，倒數 6 秒後全隊一起走；全員都準備了就 0.4 秒後走；任何人可以取消（按住 G）。
+  // 提案帶目的地（規格「建立一個目的地提案」；使用者決定 Q12）：在出口按 F 的人自己開地圖選節點（房間不暫停），選定＝提案，全隊直接前往那個節點、不再經過地圖畫面。
+  //   出口沒有得選的（首領房通往下一區／下一週目、「初始之夢」裂隙、樞光庭直接指定的下一間、最後一區通關）＝不帶目的地的提案。
+  //   提案進行中別人在出口按 F＝準備；選了不同的目的地＝取消舊的、換成新的提案（同時只有一個）。
+  // 只剩一位還能作戰＝不用倒數（一樣要選目的地）。場上還有首領＝取消。有人手上拿著物品＝等他處理（不自動丟下）。
+  // 假設／簡化：開局與換區後的第一張地圖沒有出口可以提案 → 由房主在地圖畫面選；
   //   規格「出口走得到的地上還有無主的記憶／精華就不能走」沒做（本作單人本來就可以留下物品）。
   const TRAVEL = { seconds: 6, allReadyDelay: 0.4 };
   const activeSeats = (w) => w.heroes.map((h, i) => (isPresentHero(h) ? i : -1)).filter((i) => i >= 0); // 失聯的人不參與提案
-  function proposeTravel(w, seat, dream) {
-    if (activeSeats(w).length <= 1) { w.flags[dream ? "dreamRiftEntered" : "exitReached"] = true; return; } // 只剩一位：直接走
-    if (!s.travel) {
-      s.travel = { by: seat, dream, end: w.tick + ticks(TRAVEL.seconds), ready: new Set([seat]), allAt: null, waiting: [] };
-      emit(w, "travel.propose", { by: seat, seconds: TRAVEL.seconds });
-    } else s.travel.ready.add(seat);
+  /** 這個出口離開後要在地圖上選下一個房間嗎（要＝提案的人先選目的地）。 */
+  const exitNeedsChoice = (w) => !runRef.zoneCleared && !runRef.tutorial && directNext(w) === null && runRef.phase === "room";
+  /** 這個節點現在能當目的地嗎（相鄰；測試控制台的自由傳送＝任何節點）。 */
+  const validDest = (index) => Number.isInteger(index) && !!runRef.map.nodes[index] && index !== runRef.currentNode && (!!runRef.devFreeTravel || isAdjacent(runRef.map, runRef.currentNode, index));
+  /** 有人在出口（或裂隙）按了 F。 */
+  function exitPressed(w, seat, dream) {
+    if (s.travel) { s.travel.ready.add(seat); return; } // 已經有提案：表示準備好了
+    if (!dream && exitNeedsChoice(w)) { mapRequests[seat] = true; return; } // 請他的介面打開地圖選目的地（選好 → proposeNode）
+    proposeTravel(w, seat, { dream });
   }
+  function proposeTravel(w, seat, { dream = false, dest = null } = {}) {
+    if (activeSeats(w).length <= 1) { s.travelDest = dest; s.travelGo = dream ? "dream" : "exit"; return; } // 只剩一位：直接走
+    s.travel = { by: seat, dream, dest, end: w.tick + ticks(TRAVEL.seconds), ready: new Set([seat]), allAt: null, waiting: [] };
+    emit(w, "travel.propose", { by: seat, seconds: TRAVEL.seconds, dest });
+  }
+  /**
+   * 多人：這位玩家在出口選好了下一個房間 → 提案（要在 forPlayer 裡呼叫；房主的介面直接呼叫，客端經由 src/net/host.js 的一次性操作）。
+   * 房主這邊重新檢查：人還在出口旁、還能作戰、節點真的走得到、場上沒有首領。
+   */
+  s.proposeNode = (index) => {
+    const w = s.world, i = seat ?? 0;
+    if (!coopRun() || !w || runRef.phase !== "room" || s.view !== "room") return { ok: false, reason: "not-in-room" };
+    if (!isPresentHero(w.heroes[i]) || (w.room.exitAt && !nearExit(w))) return { ok: false, reason: "not-at-exit" }; // 舊的矩形房沒有出口點：不檢查距離
+    if (!exitNeedsChoice(w) || !validDest(index)) return { ok: false, reason: "bad-node" };
+    if (w.entities.some((e) => e.alive && e.boss)) return { ok: false, reason: "boss" };
+    if (s.travel && s.travel.dest === index) { s.travel.ready.add(i); return { ok: true, joined: true }; }
+    if (s.travel) cancelTravel(w, i); // 換目的地：先取消舊的提案（規格：不能同時有兩個）
+    proposeTravel(w, i, { dest: index });
+    return { ok: true };
+  };
   function cancelTravel(w, seat) {
     if (!s.travel) return;
     s.travel = null;
@@ -678,17 +726,19 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     const tr = s.travel;
     if (!tr) return;
     if (w.entities.some((e) => e.alive && e.boss)) return cancelTravel(w, -1); // 首領還在：取消
+    if (tr.dest !== null && !validDest(tr.dest)) return cancelTravel(w, -1); // 目的地不能去了（不應該發生；保險）
     const seats = activeSeats(w);
     if (tr.allAt === null && seats.every((i) => tr.ready.has(i))) tr.allAt = w.tick + ticks(TRAVEL.allReadyDelay);
     if (!(w.tick >= tr.end || (tr.allAt !== null && w.tick >= tr.allAt))) return;
     tr.waiting = seats.filter((i) => playerRun(runRef, i).held); // 手上還拿著物品的人：等他放好（規格：不自動丟下）
     if (tr.waiting.length) return;
     s.travel = null;
-    emit(w, "travel.go", { by: tr.by });
-    w.flags[tr.dream ? "dreamRiftEntered" : "exitReached"] = true; // 交給共用流程離開房間
+    s.travelDest = tr.dest;
+    emit(w, "travel.go", { by: tr.by, dest: tr.dest });
+    s.travelGo = tr.dream ? "dream" : "exit"; // afterStepCoop 交給共用流程離開房間
   }
-  /** 給介面：目前的過房提案（沒有＝null）。 */
-  s.travelInfo = () => (s.travel && s.world ? { seconds: Math.max(0, Math.ceil((s.travel.end - s.world.tick) / 60)), by: s.travel.by, ready: [...s.travel.ready], waiting: s.travel.waiting } : null);
+  /** 給介面：目前的過房提案（沒有＝null）。dest＝目的地節點（null＝這個出口沒有得選）。 */
+  s.travelInfo = () => (s.travel && s.world ? { seconds: Math.max(0, Math.ceil((s.travel.end - s.world.tick) / 60)), by: s.travel.by, dest: s.travel.dest, ready: [...s.travel.ready], waiting: s.travel.waiting } : null);
 
   /** 房間統計。多人：金幣與夢塵是全隊合計 → 先平分（每人拿 total ÷ 人數，無條件捨去；規格的個人倍率與隨機取整在 M5）。 */
   function roomSummary(w) {
@@ -715,7 +765,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
         commit("worldFlags", { ok: true });
       }
     }
-    if (run.phase === "room" && antechamberReached(w)) { finishAntechamber(run); s.log.push({ type: "antechamber", node: run.currentNode, tick: w.tick }); store.save(run); buildWorld(); return; } // 首領前廳走完 → 首領房
+    if (run.phase === "room" && antechamberReached(w)) { finishAntechamber(run); s.log.push({ type: "antechamber", node: run.currentNode, tick: w.tick }); coopSyncPlayers(w); store.save(run); buildWorld(); return; } // 首領前廳走完 → 首領房（多人：先把每個人的生命等寫回，首領房的英雄照它建）
     if (w.flags.interactRequested) { w.flags.interactRequested = false; if (run.phase === "room") onInteract(w); }
     if (w.flags.dismantleRequested) { w.flags.dismantleRequested = false; if (run.phase === "room") onDismantle(w); }
     // 祭壇啟動 0.5 秒後掉出物品
@@ -792,13 +842,18 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
         if (run.held) dropHeld(run, w.hero);
         syncPersist(w); // 沒經過清房的房間（商人房等）也要寫回技能／精華的跨房狀態
         leaveRoom(run, w.hero.hp, w.hero.level, w.hero.exp);
+        coopSyncPlayers(w, { leaving: true }); // 多人：其他人的生命、等級、倒地…寫回（下面可能直接建下一間房）
         s.log.push({ type: dream ? "dreamRift" : "exit", node: run.currentNode, tick: w.tick });
         const next = dream ? null : directNext(w);
         if (dream ? enterDreamZone(content, run) : run.zoneCleared && advanceZone(content, run)) {
           s.log.push({ type: "zone", zoneId: run.zoneId, zoneIndex: run.zoneIndex }); // 首領之後進下一區（裂隙：樞光庭）
+          coopZoneReset(); // 多人：換區＝倒地的人解除並回滿
           if (dream) { s.chooseNode(0, { direct: true }); return; } // 規格 TravelToZone：直接進樞光庭的起點房
         } else if (leaveFinalZone(content, run)) { store.save(run); finish(); return; } // 最後一區的首領房走一般出口＝通關
         else if (next !== null) { s.chooseNode(next, { direct: true }); return; } // 樞光庭：起點出口 → 門廊、敲門 → 首領房（不經地圖）
+        const picked = s.travelDest; // 多人：提案的人已經選好目的地 → 全隊直接前往，不經地圖畫面
+        s.travelDest = null;
+        if (picked !== null && picked !== undefined && run.phase === "map" && validDest(picked)) { s.chooseNode(picked); return; }
         store.save(run);
         s.world = null;
         s.view = "map";

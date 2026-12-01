@@ -4,6 +4,7 @@
 // 資料來源：session.coopInfo()（src/net/mp_session.js 的替身才有；單人沒有 → 整層隱藏）＋ session.world（heroes、party）。
 // 呼叫者：src/ui/ui.js updateCoop（每幀）。
 
+import { nodeRevealed } from "../run/map_fog.js";
 import { t } from "../content/locale.js";
 import { el, esc, fmt } from "./dom.js";
 import { KEY_LABELS } from "../input/input.js";
@@ -134,7 +135,12 @@ export function createCoopHud() {
     }
     if (tr) {
       const mine = tr.ready.includes(info.seat);
-      return { key: `tr${tr.seconds}${mine}${tr.ready.length}`, html: line(`${esc(t("mp.hud.travel"))} <b>${tr.seconds}</b>`) + keys(mine ? [[KEY_LABELS.dismantle, t("mp.hud.cancel")]] : [[KEY_LABELS.interact, t("mp.hud.ready")], [KEY_LABELS.dismantle, t("mp.hud.cancel")]]) };
+      // 提案帶目的地：「某某要帶全隊前往『戰鬥』」（還沒揭露的節點＝未知）；出口沒有得選（下一區、裂隙）＝「即將全隊離開房間」
+      const run = session.run, dest = Number.isInteger(tr.dest) ? run?.map?.nodes?.[tr.dest] : null;
+      const where = dest ? t(nodeRevealed(run, tr.dest) ? `node.${dest.type}` : "node.unknown") : null;
+      const who = session.world?.party?.[tr.by]?.name || fmt(t("mp.hud.player"), { n: tr.by + 1 });
+      const title = where ? fmt(t("mp.hud.travelTo"), { who, where }) : t("mp.hud.travel");
+      return { key: `tr${tr.seconds}${mine}${tr.ready.length}${tr.dest}`, html: line(`${esc(title)} <b>${tr.seconds}</b>`) + keys(mine ? [[KEY_LABELS.dismantle, t("mp.hud.cancel")]] : [[KEY_LABELS.interact, t("mp.hud.ready")], [KEY_LABELS.dismantle, t("mp.hud.cancel")]]) };
     }
     const cs = session.world?.cutscene;
     if (cs?.votes?.length && !cs.skipped) return { key: `vote${cs.votes.length}/${cs.need}`, html: line(`${esc(t("mp.hud.skipVote"))} <b>${cs.votes.length} / ${cs.need}</b>`) + keys([[KEY_LABELS.interact, t("mp.hud.skip")]]) };

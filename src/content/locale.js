@@ -350,7 +350,7 @@ export const LOCALE = {
     "mp.lobby.resuming": "續玩：等原本的隊友加入並準備；沒來的人出發時會被排除", "mp.lobby.absent": "還沒來", "mp.lobby.denied.notInRun": "這是續玩的房間，只有原本的隊友能加入",
     "mp.lobby.denied.full": "房間滿了", "mp.lobby.denied.version": "版本不同：請兩邊都重新整理網頁", "mp.lobby.joining": "加入中…",
     "mp.hud.room": "房間 {room}", "mp.hud.level": "等級 {n}", "mp.hud.down": "倒地", "mp.hud.player": "第 {n} 位玩家",
-    "mp.hud.travel": "即將全隊離開房間", "mp.hud.ready": "準備", "mp.hud.cancel": "取消", "mp.hud.travelWaiting": "等 {who} 把手上的物品放好",
+    "mp.hud.travel": "即將全隊離開房間", "mp.hud.travelTo": "{who} 要帶全隊前往「{where}」", "mp.map.pick": "選擇全隊的下一個房間：點發亮的節點＝向隊友提案（倒數 6 秒，任何人可以取消）", "mp.hud.ready": "準備", "mp.hud.cancel": "取消", "mp.hud.travelWaiting": "等 {who} 把手上的物品放好",
     "mp.hud.connecting": "連線到房主…", "mp.hud.hostChoosing": "房主正在選下一個房間", "mp.hud.netError": "連線有問題：{why}",
     "mp.hud.youDown": "你倒下了——等隊友清完房間後，到遺魂旁救你", "mp.hud.hostSlow": "模擬變慢了（每秒 {n} 次）：請把遊戲視窗留在前景",
     "mp.chat.hint": "聊天", "mp.chat.placeholder": "輸入訊息，Enter 送出，Esc 取消", "mp.chat.join": "{who} 加入了", "mp.chat.away": "{who} 失去連線", "mp.chat.back": "{who} 回來了", "mp.chat.left": "{who} 離開了",

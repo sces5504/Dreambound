@@ -45,7 +45,8 @@ export function createUi({ content, audio, actions }) {
       const again = screenKey.startsWith("lobby"); // 已經在大廳裡、只是重畫（換角色、多人的座位／準備／設定變了）：不要再播一次進場動畫
       show(`lobby${selectState.heroId ?? ""}${actions.mp?.key() ?? ""}`, () => { const node = lobbyScreen(ctx, selectState); node.classList.toggle("no-rise", again); return node; }); // 多人：房間狀態變了也重畫（座位、準備、連線狀態）
     },
-    map: (run) => show(`map${run.zoneId}${run.currentNode}${run.phase}${run.devFreeTravel ? 1 : 0}`, () => mapScreen(ctx, run)),
+    /** opts.picking：多人在出口選全隊的下一個房間（房間還在跑，地圖蓋在上面；src/ui/screen_map.js）。 */
+    map: (run, opts) => show(`map${run.zoneId}${run.currentNode}${run.phase}${run.devFreeTravel ? 1 : 0}${opts?.picking ? "pick" : ""}`, () => mapScreen(ctx, run, opts)),
     results: (run) => show("results", () => resultsScreen(ctx, run)),
     pause: (canRestart) => show(`pause${canRestart}`, () => pauseScreen(ctx, canRestart)),
     clearScreen: () => show("none", null),

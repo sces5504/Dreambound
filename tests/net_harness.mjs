@@ -44,6 +44,10 @@ export function match({ net = {}, seed = 21 } = {}) {
         m.client.sendInput(cc);
       }
       host.tick(hc);
+      // 過房提案：機器人在出口按了 F → 被請去選目的地（房主直接選；客端看到 mapReq 變大就送一次性操作）
+      if (!hostCmd && session.view === "room" && session.forPlayer(0, () => session.requestMap)) session.forPlayer(0, () => { session.requestMap = false; session.proposeNode(chooseNextNode(session.run, { targetRooms: 7 })); });
+      const mreq = m.frame?.world.loot?.ui?.mapReq;
+      if (!clientCmd && mreq !== undefined && m.client.run) { if (m.mapReq !== undefined && mreq > m.mapReq) m.client.act("travel", { node: chooseNextNode({ ...m.client.run, cleared: m.client.run.cleared ?? [] }, { targetRooms: 7 }) }); m.mapReq = mreq; }
       hub.advance(TICK);
       if (!m.offline) m.frame = m.client.frame(hub.now) ?? m.frame;
       if (m.frame) {

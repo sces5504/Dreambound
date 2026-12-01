@@ -33,6 +33,10 @@ export function hostFacade(session, host, seat = 0, meta = {}) {
     get log() { return session.log; },
     get requestEdit() { return session.requestEdit; },
     set requestEdit(v) { session.requestEdit = v; },
+    /** 請打開地圖選全隊的下一個房間（自己在出口按了 F）；選好後呼叫 proposeNode。 */
+    get requestMap() { return session.forPlayer(seat, () => session.requestMap); },
+    set requestMap(v) { session.forPlayer(seat, () => { session.requestMap = v; }); },
+    proposeNode: asMe("proposeNode"),
     hasContinue: () => false,
     /** 聊天：send(文字)、take()＝取走新訊息 [{ seat, name, text }｜{ seat, name, system }]。 */
     chat: { send: (text) => host.say(text), take: () => host.takeChat() },
@@ -65,7 +69,7 @@ export function hostFacade(session, host, seat = 0, meta = {}) {
 const NO_EQUIPMENT = { slots: {}, gems: { q: [null, null, null], w: [null, null, null], e: [null, null, null], r: [null, null, null] } };
 
 export function clientFacade(client, meta = {}) {
-  let frame = null, events = [], editReq = null; // editReq：房主上次送來的「請打開編輯面板」次數
+  let frame = null, events = [], editReq = null, mapReq = null; // editReq／mapReq：房主上次送來的「請打開編輯面板／地圖」次數
   return {
     isMultiplayer: true, role: "client", client,
     get seat() { return client.seat; },
@@ -81,6 +85,9 @@ export function clientFacade(client, meta = {}) {
     coopInfo: () => ({ role: "client", room: meta.room ?? "", seat: client.seat, net: meta.net?.() ?? null, rate: null, status: client.status, travel: frame?.world.loot?.ui?.travel ?? null, silentMs: client.silentMs, denied: client.denied }),
     log: [],
     requestEdit: false,
+    requestMap: false, // 房主請我打開地圖選下一個房間（在出口按了 F）
+    /** 在出口選好了下一個房間：送給房主提案。 */
+    proposeNode(index) { client.act("travel", { node: index }); return { ok: true, pending: true }; },
     chat: { send: (text) => client.say(text), take: () => client.takeChat() },
     hasContinue: () => false,
     /** 每幀呼叫：收新狀態、更新觀看世界。 */
@@ -90,6 +97,8 @@ export function clientFacade(client, meta = {}) {
       // 房主請這位玩家打開編輯面板（首領之魂）：次數變多＝新的請求（第一次看到的數字只當基準，重連不會誤開）
       const req = frame?.world.loot?.ui?.editReq;
       if (req !== undefined) { if (editReq !== null && req > editReq) this.requestEdit = true; editReq = req; }
+      const mreq = frame?.world.loot?.ui?.mapReq;
+      if (mreq !== undefined) { if (mapReq !== null && mreq > mapReq) this.requestMap = true; mapReq = mreq; }
     },
     step(command) { client.sendInput(command); },
     takeEvents() { const out = events; events = []; return out; },

@@ -29,6 +29,16 @@ function botCommands(session) {
   }));
 }
 
+/** 機器人在出口按了 F → session 請他選目的地：用選路機器人選一個，向全隊提案。 */
+function answerMapRequests(session) {
+  if (session.view !== "room") return;
+  baseRun(session.run).players.forEach((_, i) => session.forPlayer(i, () => {
+    if (!session.requestMap) return;
+    session.requestMap = false;
+    session.proposeNode(chooseNextNode(session.run, { targetRooms: 7 }));
+  }));
+}
+
 /** 兩位機器人玩 rooms 間（或到結算）。回傳 session。 */
 function playCoop({ seed = 21, players = TWO, rooms = 3, storage = createMemoryStorage(), strict = true } = {}) {
   const session = createSession({ content, storage, coop: true, onWorldCreated: (w) => { w.strictHero = strict; } });
@@ -36,10 +46,11 @@ function playCoop({ seed = 21, players = TWO, rooms = 3, storage = createMemoryS
   let done = 0;
   while (session.view !== "results" && done < rooms) {
     if (session.view === "map") { session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 }))); continue; }
+    const w = session.world;
     let t = 0;
-    while (session.view === "room" && t++ < 60 * 60 * 4) session.step(botCommands(session));
-    if (session.view === "room") throw new Error(`房間超時 ${session.world.roomId}`);
-    done++;
+    while (session.view === "room" && session.world === w && t++ < 60 * 60 * 4) { session.step(botCommands(session)); answerMapRequests(session); }
+    if (session.view === "room" && session.world === w) throw new Error(`房間超時 ${session.world.roomId}`);
+    done++; // 換了房間（提案的人選好目的地 → 全隊直接前往，不經地圖畫面）或回到地圖／結算
   }
   return session;
 }
@@ -304,47 +315,76 @@ export default {
     t.ok(!(run.lucidState.fishScales > 0) && run.lucidState.fishScales1 > 0, "魚鱗量存在各自的欄位（第一位 0、第二位有值）");
   },
 
-  "過房提案：一人在出口按 F → 倒數 6 秒才全隊離開；全員都按＝0.4 秒後走；按 G 取消；手上有物品要等"(t) {
+  "過房提案（帶目的地）：在出口按 F 的人選下一個房間 → 倒數 6 秒全隊直接前往；全員準備＝0.4 秒後走；按 G 取消；換目的地＝換提案；手上有物品要等；不合法的節點被拒絕"(t) {
     const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
     const F = { ...idle, interact: true }, G = { ...idle, dismantle: true };
     const open = () => {
       const session = createSession({ content, storage: createMemoryStorage(), coop: true });
       session.newCoopRun({ seed: 21, players: TWO });
       session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 })));
-      const w = session.world;
+      const w = session.world, run = baseRun(session.run);
       session.forPlayer(0, () => session.dev({ type: "clear" })); // 測試指令：直接通關這間房（出口打開）
       for (let i = 0; i < 240 && !(w.flags.exitOpen && w.flags.cleared); i++) session.step([idle, idle]);
       for (const h of w.heroes) { h.x = w.room.exitAt.x; h.y = w.room.exitAt.y + 0.5; }
       session.step([idle, idle]);
-      return { session, w };
+      const options = run.map.nodes[run.currentNode].edges.filter((i) => i !== run.currentNode);
+      return { session, w, run, from: run.currentNode, options };
     };
-    const ticksUntilLeave = (session, cmds, max = 600) => { let n = 0; while (session.view === "room" && n < max) { session.step(cmds(n)); n++; } return n; };
+    const ticksUntilLeave = (session, w, cmds, max = 600) => { let n = 0; while (session.view === "room" && session.world === w && n < max) { session.step(cmds(n)); n++; } return n; };
+    const asked = (session, i) => session.forPlayer(i, () => session.requestMap);
+    const pick = (session, i, node) => session.forPlayer(i, () => { session.requestMap = false; return session.proposeNode(node); });
 
-    let { session, w } = open();
-    t.ok(w.flags.exitOpen, "出口開了");
+    let { session, w, run, from, options } = open();
+    t.ok(w.flags.exitOpen && options.length >= 1, "出口開了，有地方可以去");
     session.step([F, idle]);
-    t.ok(session.travelInfo()?.by === 0 && session.view === "room", "第一位按 F：開始倒數，還沒走");
-    const waited = ticksUntilLeave(session, () => [idle, idle]);
-    t.ok(session.view === "map" && waited >= 350 && waited <= 365, `6 秒後全隊離開（等了 ${waited} tick）`);
+    t.ok(asked(session, 0) && !asked(session, 1) && !session.travelInfo(), "第一位按 F：只有他被請去選目的地，還沒有提案");
+    t.ok(!pick(session, 0, from).ok && !pick(session, 0, 9999).ok, "選現在這間或不存在的節點：拒絕");
+    const far = run.map.nodes.findIndex((n, i) => i !== from && !options.includes(i));
+    if (far >= 0) t.ok(!pick(session, 0, far).ok, "選不相鄰的節點：拒絕");
+    t.ok(pick(session, 0, options[0]).ok, "選相鄰的節點：提案成立");
+    t.eq([session.travelInfo()?.by, session.travelInfo()?.dest, session.travelInfo()?.ready], [0, options[0], [0]], "提案帶目的地，發起的人算準備好");
+    const waited = ticksUntilLeave(session, w, () => [idle, idle]);
+    t.ok(waited >= 350 && waited <= 365, `6 秒後全隊離開（等了 ${waited} tick）`);
+    t.ok(session.view === "room" && session.world !== w && run.currentNode === options[0], "直接進了選好的房間，不經地圖畫面");
+    t.ok(playerRuns(run).every((p) => p.roomEntry?.nodeIndex === options[0] && Number.isFinite(p.roomEntry?.roomSeed)), "每位玩家都有新房間的進房快照");
 
-    ({ session, w } = open());
-    session.step([F, idle]);
-    const quick = ticksUntilLeave(session, (n) => [idle, n === 0 ? F : idle]);
-    t.ok(session.view === "map" && quick < 40, `兩人都按了：很快就走（${quick} tick）`);
+    ({ session, w, run, from, options } = open());
+    session.step([F, idle]); pick(session, 0, options[0]);
+    const quick = ticksUntilLeave(session, w, (n) => [idle, n === 0 ? F : idle]);
+    t.ok(session.world !== w && quick < 40 && !asked(session, 1), `第二位在出口按 F＝準備（不會再開地圖）：很快就走（${quick} tick）`);
 
-    ({ session, w } = open());
-    session.step([F, idle]);
+    ({ session, w, run, from, options } = open());
+    session.step([F, idle]); pick(session, 0, options[0]);
     session.step([idle, G]);
     t.eq(session.travelInfo(), null, "第二位按 G：提案取消");
-    t.eq(ticksUntilLeave(session, () => [idle, idle], 420), 420, "取消後不會離開");
+    t.eq(ticksUntilLeave(session, w, () => [idle, idle], 420), 420, "取消後不會離開");
+    // 取消後第二位自己提案；第一位改選另一個目的地 → 舊提案換成新的
+    session.step([idle, F]);
+    t.ok(asked(session, 1), "第二位按 F：換他選");
+    t.ok(pick(session, 1, options[0]).ok && session.travelInfo().by === 1);
+    if (options.length > 1) {
+      t.ok(pick(session, 0, options[1]).ok, "第一位選了別的目的地");
+      t.eq([session.travelInfo().by, session.travelInfo().dest, session.travelInfo().ready], [0, options[1], [0]], "同時只有一個提案：換成新的，準備重算");
+    }
 
-    ({ session, w } = open());
+    ({ session, w, run, from, options } = open());
     session.forPlayer(1, () => { session.run.held = { uid: 9999, kind: "essence", id: "essence.near_bastion", quality: 1 }; });
-    session.step([F, idle]);
-    t.eq(ticksUntilLeave(session, () => [idle, idle], 420), 420, "第二位手上有物品：時間到也不走");
+    session.step([F, idle]); pick(session, 0, options[0]);
+    t.eq(ticksUntilLeave(session, w, () => [idle, idle], 420), 420, "第二位手上有物品：時間到也不走");
     t.eq(session.travelInfo()?.waiting, [1], "顯示在等誰");
     session.forPlayer(1, () => { session.run.held = null; });
-    t.ok(ticksUntilLeave(session, () => [idle, idle], 10) < 10 && session.view === "map", "放好之後就走");
+    t.ok(ticksUntilLeave(session, w, () => [idle, idle], 10) < 10 && session.world !== w, "放好之後就走");
+
+    // 不在出口旁邊不能提案；只剩一位還能作戰＝選了就走（不用倒數）
+    ({ session, w, run, from, options } = open());
+    w.heroes[1].x += 12;
+    t.eq(pick(session, 1, options[0]).reason, "not-at-exit", "離出口太遠：拒絕");
+    w.heroes[1].knockedOut = true;
+    session.step([F, idle]);
+    t.ok(pick(session, 0, options[0]).ok);
+    session.step([idle, idle]);
+    t.ok(session.world !== w && run.currentNode === options[0], "只剩一位站著：選了就走");
+    t.ok(playerRuns(run)[1].knockedOut && session.world.heroes[1].knockedOut, "倒地的隊友帶到下一間，還是倒地");
   },
 
   "多人續玩：存檔讀得回來（每位玩家的配裝、金幣都在）；可以排除沒到場的人；單人存檔照樣讀得了"(t) {
