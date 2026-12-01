@@ -815,3 +815,10 @@ b.val { color: var(--gold-hi); font-weight: 600; }
 .coop-chat input.hidden, .coop-chat .hint.hidden { display: none; }
 .coop-chat .hint { font-size: 11px; color: var(--muted); text-shadow: 0 1px 0 #000; opacity: .7; }
 .coop-chat .hint .kbd { margin-right: 6px; }
+/* 多人：隊友名牌（頭上）、畫面外的方向箭頭、別人保留的物品標示 */
+.coop-tag { position: fixed; transform: translate(-50%, -100%); font-family: var(--serif); font-size: 12px; color: var(--gold-hi); letter-spacing: .1em; white-space: nowrap; text-shadow: 0 1px 0 #000, 0 0 6px rgba(0, 0, 0, .9); }
+.coop-tag small { font-family: var(--sans); font-size: 10px; color: var(--red); margin-left: 6px; letter-spacing: .06em; }
+.coop-tag.down { color: var(--muted); }
+.coop-tag.item { font-family: var(--sans); font-size: 11px; color: var(--muted); letter-spacing: .04em; }
+.coop-tag.edge { background: rgba(6, 8, 9, .7); border: 1px solid var(--gold-dim); padding: 2px 8px; transform: translate(-50%, -50%); box-shadow: 0 0 0 1px #000; }
+.coop-tag.edge i { display: inline-block; font-style: normal; font-size: 9px; color: var(--gold); margin-right: 6px; }

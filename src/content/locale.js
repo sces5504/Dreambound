@@ -355,6 +355,7 @@ export const LOCALE = {
     "mp.hud.youDown": "你倒下了——等隊友清完房間後，到遺魂旁救你", "mp.hud.hostSlow": "模擬變慢了（每秒 {n} 次）：請把遊戲視窗留在前景",
     "mp.chat.hint": "聊天", "mp.chat.placeholder": "輸入訊息，Enter 送出，Esc 取消", "mp.chat.join": "{who} 加入了", "mp.chat.away": "{who} 失去連線", "mp.chat.back": "{who} 回來了", "mp.chat.left": "{who} 離開了",
     "mp.hud.away": "失聯", "mp.hud.hostSilent": "房主沒有回應（可能切到背景或斷線了）…", "mp.hud.denied": "這個房間已經不能加入了（按 Esc 回標題）",
+    "mp.hud.claimed": "{who} 的",
     "mp.hud.skipVote": "略過演出", "mp.hud.skip": "略過",
     "mp.net.signaling": "連線到信令伺服器…", "mp.net.waiting": "等朋友加入", "mp.net.connecting": "跟房主建立連線…",
     "ui.lobby.mpCreate": "建立房間", "ui.lobby.mpJoin": "加入房間", "ui.lobby.mpSoon": "跟朋友一起玩：一個人建立房間，其他人輸入房間碼加入",

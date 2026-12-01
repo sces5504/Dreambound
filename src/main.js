@@ -360,7 +360,7 @@ function syncUi() {
     if (game) { mp = game; session = mp.session; view = "game"; paused = false; if (mp.startClock) hostClock = mp.startClock((n) => { if (!frozen) for (let i = 0; i < n; i++) tick(); }); }
   }
   asLocal(session.world, syncUiNow);
-  ui.updateCoop(session, view === "game"); // 多人 HUD（隊友框、橫幅；單人不顯示）
+  ui.updateCoop(session, view === "game", renderer.worldToScreen); // 多人 HUD（隊友框、橫幅、名牌；單人不顯示）
 }
 function syncUiNow() {
   titleIdle.update(view === "title" && !paused && !devConsole.open);

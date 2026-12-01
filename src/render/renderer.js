@@ -319,6 +319,12 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
     return { x: (lx + cam.x) / PX, y: (ly + cam.y) / PX };
   }
 
+  /** 世界座標 → 螢幕座標（多人 HUD 的隊友名牌用；src/ui/hud_coop.js）。 */
+  function worldToScreen(x, y) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: rect.left + ((x * PX - cam.x) / W) * rect.width, y: rect.top + ((y * PX - cam.y) / H) * rect.height, left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+  }
+
   // ---------- 各類繪製：見 draw_world.js ----------
 
 
@@ -340,7 +346,7 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
 
 
   return {
-    setWorld, render, handleEvents, screenToWorld, resize, tickCamera,
+    setWorld, render, handleEvents, screenToWorld, worldToScreen, resize, tickCamera,
     setShakeScale(k) { shakeScale = k; },
     /** 按住分解的進度圈（main.js 每幀設；null＝不畫）。 */
     setHoldMarker(m) { holdMarker = m; },

@@ -61,7 +61,7 @@ export function createUi({ content, audio, actions }) {
       editPanel.update(session, visible);
     },
     /** 多人的 HUD（隊友框、橫幅；src/ui/hud_coop.js）。單人時 session 沒有 coopInfo → 不顯示。 */
-    updateCoop: (session, active) => coopHud.update(session, active),
+    updateCoop: (session, active, project) => coopHud.update(session, active, project),
     get chatOpen() { return coopHud.chatOpen; },
     toggleEdit: (v) => editPanel.toggle(v),
     get editing() { return editPanel.isOpen; },

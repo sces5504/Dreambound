@@ -45,7 +45,7 @@ export function createCoopHud() {
   const mates = new Map(); // 座位 → { fill, lv, node, tag }
 
   function build() {
-    root = el(`<div id="hud-coop" class="hud-layer"><div class="coop-party"><div class="coop-room"></div><div class="coop-mates"></div></div><div class="coop-banner hidden"></div>
+    root = el(`<div id="hud-coop" class="hud-layer"><div class="coop-party"><div class="coop-room"></div><div class="coop-mates"></div></div><div class="coop-banner hidden"></div><div class="coop-tags"></div>
       <div class="coop-chat"><div class="log"></div><input class="mp-input hidden" maxlength="120" placeholder="${esc(t("mp.chat.placeholder"))}"><div class="hint"><span class="kbd">T</span>${esc(t("mp.chat.hint"))}</div></div></div>`);
     document.body.appendChild(root);
     chat = { log: root.querySelector(".coop-chat .log"), input: root.querySelector(".coop-chat input"), hint: root.querySelector(".coop-chat .hint") };
@@ -79,6 +79,45 @@ export function createCoopHud() {
     }
   }
 
+  /**
+   * 名牌：隊友頭上的暱稱（倒地／失聯會註明）；隊友在畫面外時貼在畫面邊緣並加一個指向他的箭頭；別人保留的地上物品標「某某的」。
+   * project(x, y)：世界座標 → 螢幕座標（renderer.worldToScreen）。
+   */
+  const tags = new Map(); // key → 節點
+  function paintTags(info, world, project) {
+    const layer = root.querySelector(".coop-tags"), seen = new Set();
+    const place = (key, cls, html, sx, sy) => {
+      let node = tags.get(key);
+      if (!node) { node = el(`<div class="coop-tag"></div>`); layer.appendChild(node); tags.set(key, node); }
+      if (node.dataset.h !== html) { node.innerHTML = html; node.dataset.h = html; }
+      node.className = `coop-tag ${cls}`;
+      node.style.left = `${Math.round(sx)}px`; node.style.top = `${Math.round(sy)}px`;
+      seen.add(key);
+    };
+    if (project && world) {
+      const party = world.party ?? [];
+      world.heroes.forEach((h, i) => {
+        if (i === info.seat || !h || h.left) return;
+        const p = project(h.x, h.y - 1.5), name = esc(party[i]?.name || fmt(t("mp.hud.player"), { n: i + 1 }));
+        const note = h.knockedOut ? `<small>${esc(t("mp.hud.down"))}</small>` : h.away ? `<small>${esc(t("mp.hud.away"))}</small>` : "";
+        const m = 46, inside = p.x > p.left + m && p.x < p.right - m && p.y > p.top + m && p.y < p.bottom - m;
+        if (inside) return place(`h${i}`, h.knockedOut || h.away ? "down" : "", `${name}${note}`, p.x, p.y);
+        const cx = (p.left + p.right) / 2, cy = (p.top + p.bottom) / 2, ang = Math.atan2(p.y - cy, p.x - cx);
+        const ex = Math.max(p.left + m, Math.min(p.right - m, p.x)), ey = Math.max(p.top + m + 30, Math.min(p.bottom - m, p.y));
+        place(`h${i}`, "edge", `<i style="transform: rotate(${Math.round((ang * 180) / Math.PI) + 90}deg)">▲</i>${name}${note}`, ex, ey);
+      });
+      const myId = party[info.seat]?.id;
+      for (const item of world.loot?.items ?? []) {
+        if (!item.claim || item.claim === myId) continue;
+        const owner = party.findIndex((x) => x.id === item.claim);
+        if (owner < 0 || !world.heroes[owner] || world.heroes[owner].knockedOut || world.heroes[owner].away || world.heroes[owner].left) continue; // 保留的人不在了＝已經放開
+        const p = project(item.x, item.y - 0.9);
+        place(`i${item.uid}`, "item", esc(fmt(t("mp.hud.claimed"), { who: party[owner].name || fmt(t("mp.hud.player"), { n: owner + 1 }) })), p.x, p.y);
+      }
+    }
+    for (const [key, node] of tags) if (!seen.has(key)) { node.remove(); tags.delete(key); }
+  }
+
   /** 橫幅：一次只顯示最重要的一則。回傳 { key, html }；沒有＝null。 */
   function bannerFor(info, session) {
     const line = (text, cls = "") => `<div class="prompt-line ${cls}">${text}</div>`;
@@ -109,7 +148,7 @@ export function createCoopHud() {
     /** 聊天輸入框開著（主程式用來停用遊戲輸入、不要把 Esc 當成暫停）。 */
     get chatOpen() { return chatOpen; },
     /** session：主程式目前的 session（多人時是替身）。active：正在遊戲中（不是標題、大廳）。 */
-    update(session, active) {
+    update(session, active, project = null) {
       const info = active ? session.coopInfo?.() : null;
       activeSession = info ? session : null;
       if (!info) { if (root) root.style.display = "none"; if (chatOpen) closeChat(); return; }
@@ -120,6 +159,7 @@ export function createCoopHud() {
       const inRoom = session.view === "room" && !!session.world;
       root.querySelector(".coop-party").style.display = inRoom ? "" : "none";
       if (inRoom) paintParty(info, session.world);
+      paintTags(info, inRoom ? session.world : null, project);
       const banner = root.querySelector(".coop-banner"), b = bannerFor(info, session);
       banner.classList.toggle("hidden", !b);
       if (b && b.key !== bannerKey) banner.innerHTML = b.html;
