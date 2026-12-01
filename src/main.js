@@ -401,7 +401,7 @@ function frame(now) {
   }
   if (acc > DT * 8) acc = 0;
   const world = currentRenderWorld();
-  if (world !== renderedWorld) { renderer.setWorld(world); renderedWorld = world; }
+  if (world !== renderedWorld) { asLocal(world, () => renderer.setWorld(world)); renderedWorld = world; }
   asLocal(world, () => renderer.render(world, dt, view));
   if (view === "codex" && preview?.inline) previewRenderer.render(preview.world, dt, "preview");
   syncUi();
