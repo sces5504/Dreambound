@@ -151,7 +151,8 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: .12em;
 .lobby-main .select-screen { position: static; inset: auto; display: block; background: none; }
 .lobby-main .select-actions { position: sticky; bottom: -24px; z-index: 2; margin: 0 -38px -24px; padding: 14px 38px 18px; background: linear-gradient(180deg, rgba(12, 15, 17, .86), rgba(12, 15, 17, .98) 40%); } /* 大廳：出發列永遠看得到（面板內捲動時黏在底部） */
 .lobby-main .select-inner { width: 100%; max-height: calc(100vh - 140px); }
-.lobby-side { padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 10px; animation: rise .5s .1s ease-out both; max-height: calc(100vh - 140px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; } /* 右欄（既視感、靈薄獄、清醒夢）內容長時自己捲動 */
+.lobby-side { animation: rise .5s .1s ease-out both; } /* 右欄的外框：自己不捲動（面板的裝飾角在框外，框自己當捲動區會多出 5px 的捲動範圍，滑過按鈕時捲軸忽有忽無＝整欄抖動） */
+.lobby-side-scroll { padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 140px); overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; overscroll-behavior: contain; box-sizing: border-box; } /* 右欄的內容（既視感、靈薄獄、清醒夢）長時在這一層捲動；捲軸的位置固定留著，出現／消失不會改變內容寬度 */
 .lobby-side h3 { color: var(--gold-hi); font-size: 20px; display: flex; align-items: center; gap: 8px; }
 .lobby-side .note { color: var(--muted); font-size: 12px; line-height: 1.7; }
 .free-tag { font-style: normal; font-family: var(--sans); font-size: 10px; letter-spacing: .1em; color: #9fe8b0; border: 1px solid #3f7a52; padding: 1px 6px; }
@@ -179,7 +180,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: .12em;
   .lobby-top { flex-direction: column; align-items: stretch; gap: 8px; }
   .lobby-party { flex-wrap: wrap; }
   .lobby-body { grid-template-columns: 1fr; overflow-y: auto; overflow-x: hidden; max-height: calc(100vh - 150px); }
-  .lobby-side { max-height: none; overflow: visible; } /* 窄畫面：右欄移到下面，跟整個大廳一起捲 */
+  .lobby-side-scroll { max-height: none; overflow: visible; } /* 窄畫面：右欄移到下面，跟整個大廳一起捲 */
   .lobby-main .select-inner { max-height: none; grid-template-columns: 280px 1fr; gap: 22px; padding: 22px 24px 18px; }
   .lobby-main .select-actions { bottom: -18px; margin: 0 -24px -18px; padding: 12px 24px 14px; }
   .dv-body { grid-template-columns: 1fr; }

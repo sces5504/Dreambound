@@ -110,7 +110,7 @@ export function lobbyScreen(ctx, state) {
       </div>
       <div class="lobby-body">
         <div class="lobby-main"></div>
-        <div class="lobby-side panel">
+        <div class="lobby-side panel"><div class="lobby-side-scroll">
           <h3>${esc(t("ui.dejavu"))} <em class="free-tag">${esc(t("ui.dejavu.free"))}</em></h3>
           <div class="note">${esc(t("ui.dejavu.hint"))}</div>
           <div class="dejavu-current"></div>
@@ -131,7 +131,7 @@ export function lobbyScreen(ctx, state) {
           </div>
           <div class="lobby-sep"></div>
           <button class="btn small ghost" data-a="tutorial" ${canTutorial ? "" : `disabled title="${esc(t("ui.lobby.tutorialSoon"))}"`}>${esc(t("ui.lobby.tutorial"))}</button>
-        </div>
+        </div></div>
       </div>
     </div>`);
   wireParty(node, ctx, mp, room, state);
