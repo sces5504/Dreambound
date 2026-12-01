@@ -1,11 +1,12 @@
 // 詛咒與清醒夢的畫面（只讀模擬）：心錨（錨＋錨鍊；離太遠時錨鍊變紅）、curse.*／lucid.* 事件的特效與浮字（配方在 fx_recipes.js EVENT_FX）。
 // 呼叫者：renderer.js 建立（rc.curseFx）並每幀呼叫 drawTop；event_fx.js 的 default 分支把 curse.*／lucid.* 事件交給 handle。
-// 模擬：src/sim/curses.js（world.curseState.anchor）、src/sim/lucid_dreams.js。
+// 模擬：src/sim/curses.js（curseAnchors：每位英雄的心錨）、src/sim/lucid_dreams.js。
 
 import { PX } from "./ground.js";
 import { t } from "../content/locale.js";
 import { EVENT_FX } from "../content/fx_recipes.js";
 import { CURSES } from "../content/batches/curses.js";
+import { curseAnchors } from "../sim/curses.js";
 
 export function createCurseFx(rc) {
   const { juice, markers, addLight, shake } = rc;
@@ -15,7 +16,9 @@ export function createCurseFx(rc) {
 
   /** 心錨：地上一個暗紅色的錨點，連一條錨鍊到英雄（距離接近上限時變紅、抖動）。 */
   function drawTop(ctx, em, c, world) {
-    const a = world.curseState?.anchor, h = world.hero;
+    for (const { hero, anchor } of curseAnchors(world)) drawAnchor(ctx, em, c, anchor, hero); // 多人：每位英雄各一個心錨
+  }
+  function drawAnchor(ctx, em, c, a, h) {
     if (!a || !h?.alive) return;
     const ax = a.x * PX - c.x, ay = a.y * PX - c.y, hx = h.x * PX - c.x, hy = h.y * PX - c.y - 10;
     const d = Math.hypot(a.x - h.x, a.y - h.y), k = Math.min(1, d / CURSES.anchor_of_mind.radius);

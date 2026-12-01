@@ -207,14 +207,14 @@ export function updateHero(world, hero, command, dt) {
     // 動作可自帶處理器（例如架式替換的普攻）；否則用動作所屬技能的處理器
     const handler = hero.action.handler ?? SKILL_HANDLERS[hero.skills[hero.action.slot]?.def.behavior];
     // 迴避可以取消普攻（讓操作更跟手）
-    if (hero.action.cancelableByDodge && !stunned && !castLocked && !(world.slotLocks && slotLocked(world, "movement")) && world.tick - hero.buffer.dodge <= BUFFER_TICKS) {
+    if (hero.action.cancelableByDodge && !stunned && !castLocked && !slotLocked(world, "movement", hero) && world.tick - hero.buffer.dodge <= BUFFER_TICKS) {
       if (SKILL_HANDLERS.dodgeDash.canUse(world, hero, hero.skills.movement)) hero.action = null;
     }
     // 普攻判定之後，可以直接接技能
     if (hero.action?.kind === "swing" && hero.action.hit && !stunned && !silenced && !castLocked) {
       for (const slot of ACTIVE_SLOTS) {
         const skill = hero.skills[slot];
-        if (skill && world.tick - hero.buffer[slot] <= BUFFER_TICKS && !(world.slotLocks && slotLocked(world, slot)) && SKILL_HANDLERS[skill.def.behavior].canUse(world, hero, skill)) { hero.action = null; break; }
+        if (skill && world.tick - hero.buffer[slot] <= BUFFER_TICKS && !slotLocked(world, slot, hero) && SKILL_HANDLERS[skill.def.behavior].canUse(world, hero, skill)) { hero.action = null; break; }
       }
     }
     if (hero.action) {
@@ -230,7 +230,7 @@ export function updateHero(world, hero, command, dt) {
     const tryUse = (slot, key) => {
       const skill = hero.skills[slot];
       if (!skill || (silenced && slot !== "movement")) return false;
-      if (world.slotLocks && slotLocked(world, slot)) return false; // 詛咒封住的槽（淡憶、靜夜、僵夢病；src/sim/curses.js）
+      if (slotLocked(world, slot, hero)) return false; // 詛咒封住的槽（淡憶、靜夜、僵夢病；src/sim/curses.js）
       if (hero.stanceSkillLock?.until > world.tick && ACTIVE_SLOTS.includes(slot) && slot !== hero.stanceSkillLock.except) return false; // 架式鎖住主要技能（冰拳架式，規格 CETUS_R）
       const handler = SKILL_HANDLERS[skill.def.behavior];
       if (world.tick - hero.buffer[key] > BUFFER_TICKS) return false;

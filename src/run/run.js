@@ -26,7 +26,7 @@ import { mirageDefaultOn, mirageRoomConfig } from "../sim/mirage_skin.js";
 import { rollSkillLevel, rollGemQuality } from "./loot_scaling.js";
 import { planZones, hardBossZonesFor, isHardBossZone, isLoopEnd, startLoop, banOncePerLoopMods } from "./loop.js";
 import { applyDejavu } from "./dejavu.js";
-import { lucidNewRun, lucidOnEnterNode, lucidOnZoneAdvance, lucidPopulation, lucidRoomConfig } from "./lucid_run.js"; // 清醒夢（沒選時什麼都不改）
+import { lucidNewRun, lucidOnEnterNode, lucidOnZoneAdvance, lucidPopulation, lucidRoomConfig, scalesKey } from "./lucid_run.js"; // 清醒夢（沒選時什麼都不改）
 import { cursedEquipment } from "./curse_pool.js"; // 詛咒「失我」：建英雄時拿掉被動
 import { limboRunOptions, limboNewRun, limboCostMult, limboHunterSpread, limboRoomConfig } from "./limbo.js"; // 靈薄獄（沒選時什麼都不改）
 
@@ -119,7 +119,7 @@ export function heroMaxHp(content, run) {
   max *= gemMaxHpMultiplier(content, run.equipment, run.curses); // 引路針的詛咒、金屬晶（與 sim/hero.js 相同：在混沌的生命之前）
   max += run.chaos?.maxHp ?? 0;
   for (const c of run.curses ?? []) if (c.id === "brain_fog") max *= 1 - CURSES.brain_fog.hp[c.strength - 1] / 100;
-  if (run.lucidState?.fishScales) max = Math.max(1, max - run.lucidState.fishScales); // 清醒夢「魚鱗」（與 sim/lucid_dreams.js lucidOnHero 相同）
+  if (run.lucidState?.[scalesKey(run)]) max = Math.max(1, max - run.lucidState[scalesKey(run)]); // 清醒夢「魚鱗」（與 sim/lucid_dreams.js lucidOnHero 相同）
   return Math.round(max);
 }
 

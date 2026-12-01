@@ -8,6 +8,10 @@ import { createMemoryStorage, SAVE_KEY, COOP_SAVE_KEY } from "../src/run/save.js
 import { newRun, refreshShop } from "../src/run/run.js";
 import { newCoopRun, playerRun, playerRuns, baseRun, isCoop, PLAYER_FIELDS, keepPlayers, migrateCoopRun } from "../src/run/players.js";
 import { autopilot } from "../src/bot/autopilot.js";
+import { curseAnchors, curseBag, slotLocked, editLocked } from "../src/sim/curses.js";
+import { fishScalesOf } from "../src/sim/lucid_dreams.js";
+import { dealDamage } from "../src/sim/combat.js";
+import { withHero } from "../src/sim/heroes.js";
 import { chooseNextNode } from "../src/bot/route.js";
 
 const content = createContent();
@@ -234,6 +238,70 @@ export default {
     old.shops = old.players[0].shops; old.players.forEach((p) => { delete p.shops; });
     migrateCoopRun(old);
     t.ok(!("shops" in old) && old.players[0].shops[node].length === s0.length && Object.keys(old.players[1].shops).length === 0, "舊存檔補上每人一份的貨架");
+  },
+
+  "詛咒作用在每位英雄：屬性類兩人都吃；心錨每人一個；靜夜只封施放的人；淡憶各封各的；詛咒解除後兩人的英雄都重建"(t) {
+    const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+    const start = (curses) => {
+      const session = createSession({ content, storage: createMemoryStorage(), coop: true, onWorldCreated: (w) => { w.strictHero = true; } });
+      session.newCoopRun({ seed: 21, players: TWO });
+      baseRun(session.run).curses = curses.map((id) => ({ id, strength: 3, type: "travel", need: 99, progress: 0 }));
+      session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 })));
+      return session;
+    };
+    const plain = start([]).world.heroes.map((h) => h.maxHp);
+    // 腦霧（最大生命 −15%）：兩位英雄都變少
+    const fog = start(["brain_fog"]);
+    t.ok(fog.world.heroes.every((h, i) => h.maxHp < plain[i]), "腦霧：兩人的最大生命都減少");
+    // 詛咒解除（清掉）後有人提交 → 兩位英雄都照新的重建
+    baseRun(fog.run).curses = [];
+    t.ok(fog.forPlayer(0, () => fog.edit({ type: "swapSkills", a: "q", b: "r" })).ok);
+    t.eq(fog.world.heroes.map((h) => h.maxHp), plain, "詛咒沒了：不只提交的人，隊友的英雄也重建回原本的最大生命");
+    // 心錨：等待時間過後每位英雄各有一個錨
+    const anchor = start(["anchor_of_mind"]);
+    for (let i = 0; i < 120; i++) anchor.step([idle, idle]);
+    t.eq(curseAnchors(anchor.world).map((a) => a.hero.id), anchor.world.heroes.map((h) => h.id), "心錨：每位英雄各一個");
+    t.ok(curseBag(anchor.world, anchor.world.heroes[0]) === anchor.world && curseBag(anchor.world, anchor.world.heroes[1]) !== anchor.world, "第一位的資料在 world 上（單人位置不變），第二位另外放");
+    // 靜夜：第二位施放 Q → 只有他的 Q/W/E/R 被封
+    const night = start(["silent_night"]);
+    const nw = night.world;
+    nw.entities.filter((e) => e.type === "enemy").forEach((e) => { e.alive = false; });
+    for (let i = 0; i < 5; i++) night.step([idle, idle]);
+    const [h0, h1] = nw.heroes;
+    night.step([idle, { ...idle, q: true, ax: h1.x + 3, ay: h1.y }]);
+    for (let i = 0; i < 6; i++) night.step([idle, idle]);
+    t.ok(slotLocked(nw, "w", nw.heroes[1]) && slotLocked(nw, "r", nw.heroes[1]), "靜夜：施放的人自己的技能被封");
+    t.ok(!["q", "w", "e", "r"].some((k) => slotLocked(nw, k, nw.heroes[0])), "靜夜：隊友沒有被封");
+    t.ok(editLocked(nw, { type: "swapSkills", a: "q", b: "r" }, nw.heroes[1]) && !editLocked(nw, { type: "swapSkills", a: "q", b: "r" }, nw.heroes[0]), "被封的人不能編輯那些槽；隊友可以");
+    t.ok(h0 && h1);
+    // 淡憶：每位英雄各自輪流被封一個槽
+    const faint = start(["faint_memory"]);
+    for (let i = 0; i < 10; i++) faint.step([idle, idle]);
+    const locked = faint.world.heroes.map((h) => ["q", "w", "e", "r"].filter((k) => slotLocked(faint.world, k, h)).length);
+    t.eq(locked, [1, 1], "淡憶：兩位英雄各有一個槽被封");
+  },
+
+  "清醒夢作用在每位英雄：魚鱗各算各的（被打的人才累積、才扣最大生命）並各自存檔；虛命繩清房後兩人都回復"(t) {
+    const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+    const session = createSession({ content, storage: createMemoryStorage(), coop: true, onWorldCreated: (w) => { w.strictHero = true; } });
+    session.newCoopRun({ seed: 21, players: TWO, lucidDreams: ["lucid.fish_scales", "lucid.false_lifeline"] });
+    session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 })));
+    const w = session.world, run = baseRun(session.run);
+    t.ok(w.lucidFx?.fishScales && w.lucidFx.falseLifeline, "清醒夢有帶進房間");
+    const [h0, h1] = w.heroes, max = [h0.maxHp, h1.maxHp];
+    const enemy = w.entities.find((e) => e.type === "enemy" && e.alive) ?? { id: 9999, team: "enemy", type: "enemy", alive: true, x: h1.x, y: h1.y, ad: 10, ap: 10 };
+    withHero(w, h1, () => dealDamage(w, { source: enemy, target: h1, base: 40, type: "true" }));
+    t.ok(fishScalesOf(w, h1) > 0 && fishScalesOf(w, h0) === 0, "只有被打的那位累積魚鱗");
+    t.ok(h1.maxHp < max[1] && h0.maxHp === max[0], "只有他的最大生命變少");
+    // 清房：魚鱗量各自寫回、虛命繩兩人都回復
+    h0.hp = Math.round(h0.maxHp * 0.5); h1.hp = Math.round(h1.maxHp * 0.5);
+    const before = [h0.hp, h1.hp];
+    session.forPlayer(0, () => session.dev({ type: "clear" })); // 測試指令：通關這個房間
+    for (let i = 0; i < 60 * 5 && !run.cleared.includes(run.currentNode); i++) session.step([idle, idle]);
+    t.ok(run.cleared.includes(run.currentNode), "房間清掉了");
+    for (let i = 0; i < 60; i++) session.step([idle, idle]);
+    t.ok(w.heroes[0].hp > before[0] && w.heroes[1].hp > before[1], "虛命繩：兩位英雄都回復");
+    t.ok(!(run.lucidState.fishScales > 0) && run.lucidState.fishScales1 > 0, "魚鱗量存在各自的欄位（第一位 0、第二位有值）");
   },
 
   "過房提案：一人在出口按 F → 倒數 6 秒才全隊離開；全員都按＝0.4 秒後走；按 G 取消；手上有物品要等"(t) {

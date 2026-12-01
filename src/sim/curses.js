@@ -4,10 +4,12 @@
 //   技能封鎖：world.slotLocks[槽]＝解鎖 tick（hero.js 施放前檢查、session.js 編輯前檢查 editLocked）。
 // 計時狀態放在 world.curseState（不放英雄身上：重建英雄不會重設計時）；亂數用 world.curseRng（房間種子衍生的獨立流，沒有詛咒時不碰 world.rng）。
 // 單人遊戲不會抽到的（multiplayerOnly：暗慾、間歇爆裂）在這裡沒有效果。
-
-// 多人（docs/PLAN.md M4）：這個檔案目前只照顧第一位英雄（primaryHero）；要改成「每位英雄」。
+//
+// 多人：詛咒是全隊共用的（一份世界狀態，規格 COOP_RULES 第 4 節），但效果是「每位英雄身上各一個」（規格 Se_Curse_* 是掛在英雄身上的狀態）：
+//   每位英雄有自己的計時、心錨、冷卻、亂數與技能封鎖 → curseBag(world, hero)。第一位英雄的資料就放在 world 上原本的欄位
+//   （slotLocks／curseState／curseRng／curseCd：單人的狀態位置與亂數完全不變），其他人的放在 world.curseBags[英雄 id]。
 import { emit, ticks, schedule } from "./world.js";
-import { primaryHero } from "./heroes.js";
+import { heroById, isActiveHero, withHero } from "./heroes.js";
 import { createRng, hashSeed, nextFloat, int, range } from "./rng.js";
 import { dist } from "./geometry.js";
 import { dealDamage } from "./combat.js";
@@ -21,24 +23,41 @@ const fromEnemy = (hit, hero) => !!hit.source && hit.source.team !== hero.team;
 export const inCombat = (world) => world.entities.some((e) => e.alive && e.type === "enemy" && !e.spawning && e.behavior !== "modInert");
 const valueAt = (v, i) => (Array.isArray(v) ? v[Math.min(i, v.length - 1)] : v);
 
-function state(world) {
-  world.curseRng ??= createRng(hashSeed(`${world.roomSeed}:curse`));
-  return (world.curseState ??= { cd: {}, anchor: null, grace: CURSES.anchor_of_mind.grace });
+/**
+ * 這位英雄的詛咒資料放在哪個物件上（欄位：slotLocks、curseState、curseRng、curseCd）。
+ * 第一位（單人的那一位）＝world 本身；多人的其他英雄＝world.curseBags[英雄 id]（重建英雄 id 不變，計時不會重設）。
+ */
+export function curseBag(world, hero) {
+  const first = world.heroes?.[0];
+  if (!hero || !first || hero === first || hero.id === first.id) return world;
+  return ((world.curseBags ??= {})[hero.id] ??= {});
 }
+/** 這位英雄的計時狀態與亂數（第一次用到才建立；亂數是房間種子衍生的獨立流，其他英雄再加上自己的 id）。 */
+function state(world, hero) {
+  const bag = curseBag(world, hero);
+  bag.curseRng ??= createRng(hashSeed(bag === world ? `${world.roomSeed}:curse` : `${world.roomSeed}:curse:${hero.id}`));
+  return (bag.curseState ??= { cd: {}, anchor: null, grace: CURSES.anchor_of_mind.grace });
+}
+const rngOf = (world, hero) => curseBag(world, hero).curseRng;
+/** 這位英雄看到的那一份金幣／夢塵（多人：每人一份，session 同步在 world.lootByPlayer；單人＝world.loot）。 */
+const lootOf = (world, hero) => world.lootByPlayer?.[world.heroes.indexOf(hero)] ?? world.loot;
 
-/** 這個槽現在被詛咒封住（淡憶、靜夜、僵夢病）。 */
-export const slotLocked = (world, slot) => (world.slotLocks?.[slot] ?? -1) > world.tick;
-function lockSlot(world, slot, seconds) {
-  const locks = (world.slotLocks ??= {});
+/** 這位英雄的這個槽現在被詛咒封住（淡憶、靜夜、僵夢病）。hero 沒給＝焦點英雄（world.hero）。 */
+export const slotLocked = (world, slot, hero = world.hero) => (curseBag(world, hero).slotLocks?.[slot] ?? -1) > world.tick;
+function lockSlot(world, hero, slot, seconds) {
+  const locks = (curseBag(world, hero).slotLocks ??= {});
   locks[slot] = seconds === Infinity ? Infinity : Math.max(locks[slot] ?? 0, world.tick + ticks(seconds));
 }
 
-/** 編輯配裝的操作會不會動到被封住的槽（規格 FaintMemory LockAbilityEdit）。 */
-export function editLocked(world, op) {
-  if (!world?.slotLocks) return false;
+/** 編輯配裝的操作會不會動到（這位英雄）被封住的槽（規格 FaintMemory LockAbilityEdit）。 */
+export function editLocked(world, op, hero = world?.hero) {
+  if (!world || !curseBag(world, hero).slotLocks) return false;
   const slots = [op.a, op.b, op.slot, op.from?.slot, op.to?.slot, op.target?.slot].filter((s) => ACTIVE.includes(s));
-  return slots.some((s) => slotLocked(world, s));
+  return slots.some((s) => slotLocked(world, s, hero));
 }
+
+/** 畫面用：場上每個心錨 [{ hero, anchor: { x, y } }]（多人每位英雄各一個）。 */
+export const curseAnchors = (world) => (world.heroes ?? []).map((hero) => ({ hero, anchor: curseBag(world, hero).curseState?.anchor ?? null })).filter((a) => a.anchor && isActiveHero(a.hero));
 
 /**
  * 英雄身上的詛咒效果。curses：[{ id, strength }]。（數值的套用方式與舊的 applyRunEffects 相同，第一批 8 種沒有改。）
@@ -47,7 +66,8 @@ export function applyCurses(world, hero, curses = []) {
   const st = hero.stats;
   world.activeCurses = curses.map(({ id, strength }) => ({ id, strength }));
   // 詛咒在房內解除（清房的擊殺數）→ 重建英雄時拿掉永久效果：僵夢病的迴避鎖、永劫的迷惘（重建會沿用舊英雄的狀態）
-  if (world.slotLocks?.movement === Infinity) delete world.slotLocks.movement;
+  const bag = curseBag(world, hero);
+  if (bag.slotLocks?.movement === Infinity) delete bag.slotLocks.movement;
   if (hero.statuses?.delusional?.eternal && !curses.some((c) => c.id === "eternal_loop")) delete hero.statuses.delusional;
   for (const curse of curses) {
     const def = CURSES[curse.id], i = Math.max(0, Math.min(2, curse.strength - 1));
@@ -71,9 +91,10 @@ export function applyCurses(world, hero, curses = []) {
         const gold = curse.id === "fate_of_greed", key = gold ? "goldGained" : "dustGained", ratio = (gold ? def.goldLoss : def.dustLoss)[i];
         (hero.incomingMods ??= []).push((w, h, hit, d) => {
           if (!fromEnemy(hit, h) || d <= 0) return d;
-          const cd = (w.curseCd ??= {});
+          const cd = (curseBag(w, h).curseCd ??= {});
           if (w.tick - (cd[curse.id] ?? -1e9) < ticks(def.cooldown)) return d;
-          const have = (gold ? w.loot.gold ?? 0 : w.loot.dust ?? 0) + (w.stats[key] ?? 0);
+          const loot = lootOf(w, h); // 多人：看被打的那位玩家身上有多少（扣的是這個房間全隊要分的那一筆；假設）
+          const have = (gold ? loot.gold ?? 0 : loot.dust ?? 0) + (w.stats[key] ?? 0);
           let lost = Math.round(have * ratio);
           if (lost <= 0 && have > 0) lost = 1;
           if (lost > 0) { cd[curse.id] = w.tick; w.stats[key] = (w.stats[key] ?? 0) - lost; emit(w, gold ? "rmm.goldLoss" : "rmm.dustLoss", { x: h.x, y: h.y, amount: lost }); }
@@ -90,7 +111,7 @@ export function applyCurses(world, hero, curses = []) {
         break;
       case "electrified": // 受傷 → 暈眩（每 1.75 秒最多一次）
         (hero.incomingMods ??= []).push((w, h, hit, d) => {
-          const s = state(w);
+          const s = state(w, h);
           if (w.tick - (s.cd.electrified ?? -1e9) < ticks(def.cooldown)) return d;
           s.cd.electrified = w.tick;
           applyStatus(w, h, "stun", { duration: def.stun[i] });
@@ -101,11 +122,11 @@ export function applyCurses(world, hero, curses = []) {
       case "silent_night": // 用了 Q/W/E/R → 所有主要技能封住
         hero.hooks.onCast.push((w, h, sk) => {
           if (!ACTIVE.includes(sk.slot)) return;
-          for (const s of ACTIVE) (w.slotLocks ??= {})[s] = w.tick + ticks(def.lock[i]); // 規格 ResetTimer：重設成新的時間
+          for (const s of ACTIVE) (curseBag(w, h).slotLocks ??= {})[s] = w.tick + ticks(def.lock[i]); // 規格 ResetTimer：重設成新的時間（只封施放的那位英雄）
           emit(w, "curse.silence", { x: h.x, y: h.y, seconds: def.lock[i] });
         });
         break;
-      case "affliction_paralytic": lockSlot(world, "movement", Infinity); break; // 無法迴避
+      case "affliction_paralytic": lockSlot(world, hero, "movement", Infinity); break; // 無法迴避
       case "soft_skin": hero.softSkin = true; break; // combat.js：敵方傷害無視護甲與護盾
       case "bliss_of_ignorance": hero.hideHealth = true; break; // HUD 不顯示生命
       case "eternal_loop": keepEternalDelusion(hero, def); break;
@@ -121,20 +142,25 @@ function keepEternalDelusion(hero, def) {
   hero.statuses.delusional = { until: Infinity, stacks: def.stacks, amount: 0, dps: 0, eternal: true };
 }
 
-/** world.js 每 tick：計時類詛咒。沒有詛咒時什麼都不做（不建亂數流）。 */
+/** world.js 每 tick：計時類詛咒，每位英雄各算各的（倒地、離開的不算）。沒有詛咒時什麼都不做（不建亂數流）。 */
 export function tickCurses(world) {
   const list = world.activeCurses;
   if (!list?.length) return;
-  const hero = primaryHero(world);
-  if (!hero?.alive) return;
-  for (const c of list) {
-    const def = CURSES[c.id], i = Math.max(0, Math.min(2, c.strength - 1));
-    if (!def || def.multiplayerOnly) continue;
-    if (c.id === "anchor_of_mind") tickAnchor(world, hero, def, i);
-    else if (c.id === "affliction_inductive") tickInductive(world, hero, def, i);
-    else if (c.id === "faint_memory") tickFaintMemory(world, hero, def, i);
-    else if (c.id === "somnambulism") tickSomnambulism(world, hero, def, i);
-    else if (c.id === "eternal_loop") keepEternalDelusion(hero, def);
+  for (const hero of world.heroes) {
+    if (!hero?.alive || (world.heroes.length > 1 && !isActiveHero(hero))) continue; // 單人：照舊只看 alive
+    const tick = () => {
+      for (const c of list) {
+        const def = CURSES[c.id], i = Math.max(0, Math.min(2, c.strength - 1));
+        if (!def || def.multiplayerOnly) continue;
+        if (c.id === "anchor_of_mind") tickAnchor(world, hero, def, i);
+        else if (c.id === "affliction_inductive") tickInductive(world, hero, def, i);
+        else if (c.id === "faint_memory") tickFaintMemory(world, hero, def, i);
+        else if (c.id === "somnambulism") tickSomnambulism(world, hero, def, i);
+        else if (c.id === "eternal_loop") keepEternalDelusion(hero, def);
+      }
+    };
+    if (world.heroes.length > 1) withHero(world, hero, tick); // 多人：以這位英雄為焦點（夢遊會替他施放技能、事件記在他身上）
+    else tick();
   }
 }
 
@@ -150,7 +176,7 @@ function smoothDamp(cur, target, vel, smoothTime, dt) {
 }
 
 function tickAnchor(world, hero, def, i) {
-  const s = state(world), dt = 1 / 60;
+  const s = state(world, hero), dt = 1 / 60;
   if (world.cutscene) { s.anchor = null; s.grace = def.grace; return; } // 規格：過場／換房時錨消失、重設等待
   if (!s.anchor) {
     s.grace -= dt;
@@ -185,22 +211,23 @@ export function curvePrediction(world, rng) {
 }
 
 function tickInductive(world, hero, def, i) {
-  const s = state(world), [lo, hi] = def.interval[i];
+  const s = state(world, hero), [lo, hi] = def.interval[i], rng = rngOf(world, hero);
   if (world.cutscene || !inCombat(world)) { s.inductiveAt = null; return; } // 規格 ShouldBeSuppressed：不在戰鬥時一直重設計時
-  if (s.inductiveAt == null) { s.inductiveAt = world.tick + ticks(range(world.curseRng, lo, hi)); return; }
+  if (s.inductiveAt == null) { s.inductiveAt = world.tick + ticks(range(rng, lo, hi)); return; }
   if (world.tick < s.inductiveAt) return;
-  s.inductiveAt = world.tick + ticks(range(world.curseRng, lo, hi));
-  const k = curvePrediction(world, world.curseRng);
+  s.inductiveAt = world.tick + ticks(range(rng, lo, hi));
+  const k = curvePrediction(world, rng);
   const moving = hero.moving && hero.lastMoveTick >= world.tick - 3;
   const v = moving ? hero.stats.moveSpeed * (hero.currentMoveMultiplier?.(world) ?? 1) * def.predictSeconds * k : 0;
   const x = hero.x + Math.cos(hero.lastMoveDir ?? 0) * v, y = hero.y + Math.sin(hero.lastMoveDir ?? 0) * v;
-  const id = -300000 - world.tick;
+  const heroId = hero.id;
+  const id = curseBag(world, hero) === world ? -300000 - world.tick : -400000000 - world.tick * 4 - world.heroes.indexOf(hero); // 多人：同一個 tick 兩位英雄各一個預警，編號不能一樣
   emit(world, "telegraph", { areaId: id, shape: { kind: "circle", x, y, r: def.radius }, style: "curse", clock: "world", startTick: world.tick, hitTick: world.tick + ticks(def.delay) });
   schedule(world, def.delay, (w) => {
     emit(w, "telegraph.cancel", { areaId: id });
     emit(w, "curse.smite", { x, y, r: def.radius });
-    const h = primaryHero(w);
-    if (!h?.alive || dist(h.x, h.y, x, y) > def.radius + h.r) return;
+    const h = heroById(w, heroId); // 追的是被詛咒標記的那位英雄
+    if (!h?.alive || (w.heroes.length > 1 && !isActiveHero(h)) || dist(h.x, h.y, x, y) > def.radius + h.r) return;
     dealDamage(w, { source: null, target: h, base: h.maxHp * def.damageMaxHp[i], type: "magic", element: "light", tags: { skill: "curse", unblockable: true }, origin: { x, y } });
   });
 }
@@ -208,38 +235,38 @@ function tickInductive(world, hero, def, i) {
 // ---------------------------------------------------------------- 淡憶
 
 function tickFaintMemory(world, hero, def, i) {
-  const s = state(world);
+  const s = state(world, hero), rng = rngOf(world, hero);
   s.faint ??= { nextAt: world.tick, last: null };
   if (world.tick < s.faint.nextAt) return;
   s.faint.nextAt = world.tick + ticks(def.refresh);
   const pool = ACTIVE.filter((slot) => hero.skills[slot] && slot !== s.faint.last);
   if (!pool.length) { s.faint.last = null; return; }
-  const slot = pool[int(world.curseRng, pool.length)];
+  const slot = pool[int(rng, pool.length)];
   s.faint.last = slot;
-  lockSlot(world, slot, def.seal[i]);
+  lockSlot(world, hero, slot, def.seal[i]);
   emit(world, "curse.seal", { x: hero.x, y: hero.y, slot, seconds: def.seal[i] });
 }
 
 // ---------------------------------------------------------------- 夢遊
 
 function tickSomnambulism(world, hero, def, i) {
-  const s = state(world);
-  const next = () => world.tick + ticks(def.interval[i] * range(world.curseRng, def.jitter[0], def.jitter[1]));
+  const s = state(world, hero), rng = rngOf(world, hero);
+  const next = () => world.tick + ticks(def.interval[i] * range(rng, def.jitter[0], def.jitter[1]));
   s.somnAt ??= next();
   if (world.tick < s.somnAt) return;
   s.somnAt = next();
   if (world.cutscene || !inCombat(world) || hero.action || hero.statuses.stun || hero.castLock) return;
   const slots = [...ACTIVE, "movement"].filter((slot) => {
     const sk = hero.skills[slot];
-    if (!sk || slotLocked(world, slot) || (hero.statuses.silenced && slot !== "movement")) return false;
+    if (!sk || slotLocked(world, slot, hero) || (hero.statuses.silenced && slot !== "movement")) return false;
     return SKILL_HANDLERS[sk.def.behavior]?.canUse(world, hero, sk);
   });
   if (!slots.length) return;
-  const slot = slots[int(world.curseRng, slots.length)];
+  const slot = slots[int(rng, slots.length)];
   const sk = hero.skills[slot];
   // 規格依施放方式：方向（錐形／箭頭）隨機角度、點＝身邊射程內隨機一點、目標＝射程內隨機一個。本作的技能都讀英雄的瞄準點 → 一律瞄準射程內的隨機點（假設）
   const reach = sk.params.range ?? sk.params.maxDistance ?? sk.params.distance ?? 6;
-  const a = nextFloat(world.curseRng) * Math.PI * 2, r = Math.sqrt(nextFloat(world.curseRng)) * reach;
+  const a = nextFloat(rng) * Math.PI * 2, r = Math.sqrt(nextFloat(rng)) * reach;
   const saved = hero.input;
   hero.input = { ...saved, ax: hero.x + Math.cos(a) * Math.max(0.5, r), ay: hero.y + Math.sin(a) * Math.max(0.5, r), mx: Math.cos(a), my: Math.sin(a) };
   SKILL_HANDLERS[sk.def.behavior].use(world, hero, sk, slot);

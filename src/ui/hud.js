@@ -275,13 +275,13 @@ export function createHud({ content }) {
   function paintStatus(w, h) {
     const d = h.statuses.delusional, sil = h.statuses.silenced;
     const secs = (s) => (s.until === Infinity ? "∞" : Math.max(0, (s.until - w.tick) / 60).toFixed(1)); // 永劫（詛咒）的迷惘沒有時限
-    const locks = ACTIVE_SLOTS.map((s) => (w.slotLocks && slotLocked(w, s) ? 1 : 0)).join(""); // 詛咒封住的槽（淡憶、靜夜）
+    const locks = ACTIVE_SLOTS.map((s) => (slotLocked(w, s, w.hero) ? 1 : 0)).join(""); // 詛咒封住的槽（淡憶、靜夜）
     const key = `${d ? d.stacks + secs(d) : ""}|${sil ? secs(sil) : ""}|${locks}`;
     if (key === statusKey) return;
     statusKey = key;
     els.status.innerHTML = [d ? `<span class="st delusional">${esc(fmt(t("mirage.status.delusional"), { n: d.stacks }))} ${secs(d)}s</span>` : "", sil ? `<span class="st silenced">${esc(t("mirage.status.silenced"))} ${secs(sil)}s</span>` : ""].join("");
-    for (const s of ACTIVE_SLOTS) els.sk[s]?.classList.toggle("silenced", !!sil || !!(w.slotLocks && slotLocked(w, s)));
-    els.sk.movement?.classList.toggle("silenced", !!(w.slotLocks && slotLocked(w, "movement"))); // 僵夢病：無法迴避
+    for (const s of ACTIVE_SLOTS) els.sk[s]?.classList.toggle("silenced", !!sil || slotLocked(w, s, w.hero));
+    els.sk.movement?.classList.toggle("silenced", slotLocked(w, "movement", w.hero)); // 僵夢病：無法迴避
   }
 
   function paintHeld(run) {

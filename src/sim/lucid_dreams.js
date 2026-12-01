@@ -9,9 +9,10 @@
 //   combat.js（擁抱凡軀的增傷、淡星湯的無元素、魚鱗的護盾上限）、world.js victimsOf（至暗衝動：怪物互傷）、progression.js（閃夢瓶的回復球）、
 //   mirage_skin.js（溫甲犰狳）、各 predictionStrength（狂命）、skill_common.js／enemies/common.js（慎水母）、statuses.js（無害低語的韌性）。
 
-// 多人（docs/PLAN.md M4）：這個檔案目前只照顧第一位英雄（primaryHero）；要改成「每位英雄」。
+// 多人：清醒夢是全隊共用的一份（房主選），效果照到每位英雄——英雄身上的（深創、魚鱗、慎水母）每位各掛一份；
+//   魚鱗的累積量每位英雄各算各的（fishScalesOf：第一位用 fishScales.amount，其他人用 fishScales.more[座位]）；虛命繩清房後每位站著的英雄都回復。
 import { emit, ticks, schedule } from "./world.js";
-import { primaryHero } from "./heroes.js";
+import { isActiveHero } from "./heroes.js";
 import { createRng, hashSeed, nextFloat, range, randomRound } from "./rng.js";
 import { heal } from "./combat.js";
 import { applyHunterBuff } from "./hunted.js";
@@ -34,7 +35,7 @@ export function initLucid(world, cfg) {
     noEnemyElement: has("bland_star_soup"),
     falseLifeline: has("false_lifeline") && cfg.fresh ? P("false_lifeline") : null,
     kindArmadillo: has("kind_armadillo"),
-    fishScales: has("fish_scales") ? { ...P("fish_scales"), amount: cfg.fishScales ?? 0 } : null,
+    fishScales: has("fish_scales") ? { ...P("fish_scales"), amount: cfg.fishScales ?? 0, ...(cfg.fishScalesAll ? { more: cfg.fishScalesAll.slice() } : {}) } : null, // more：多人，每個座位的累積量（第 0 格不用）
     grievous: has("grievous_wounds") ? P("grievous_wounds") : null,
     madLife: has("mad_life") ? { base: P("mad_life").predictionBase, random: P("mad_life").predictionRandom } : null,
     marsh: has("marsh_of_destiny") ? { ...(cfg.marsh ?? {}), killSamples: [] } : null,
@@ -61,14 +62,14 @@ export function lucidOnHero(world, hero) {
   }
   if (fx.fishScales) {
     const fs = fx.fishScales;
-    hero.stats.maxHp = Math.max(1, hero.stats.maxHp - fs.amount);
+    hero.stats.maxHp = Math.max(1, hero.stats.maxHp - fishScalesOf(world, hero));
     // 規格 Se_FishScales.EntityEventOnTakeDamage：怪物造成、扣掉護盾後 ≥ 1 的傷害 × 比例（首領／小頭目 0.4、其他 0.3；近戰英雄 ×0.7）
     (hero.incomingMods ??= []).push((w, h, hit, dealt) => {
       const src = hit.source;
       if (!src || src.team !== "enemy" || dealt < 1) return dealt;
       let k = src.boss || src.miniBoss ? fs.bossRatio : fs.normalRatio;
       if (!isRangedHero(h)) k *= fs.meleeMultiplier;
-      setFishScales(w, h, fs.amount + dealt * k);
+      setFishScales(w, h, fishScalesOf(w, h) + dealt * k);
       return dealt;
     });
     hero.shieldCap = (w, h) => h.maxHp * fs.maxShieldHpRatio; // 規格 TakenShieldProcessor：護盾總量不超過最大生命
@@ -79,16 +80,25 @@ export function lucidOnHero(world, hero) {
   }
 }
 
-/** 魚鱗的累積量改成 amount（≥0），英雄最大生命跟著變、目前生命不超過上限。 */
+/** 這位英雄的魚鱗累積量（規格 Se_FishScales 掛在每位英雄身上）。第一位＝fishScales.amount（單人的欄位不變）；多人的其他人＝fishScales.more[座位]。 */
+export function fishScalesOf(world, hero) {
+  const fs = world.lucidFx?.fishScales;
+  if (!fs) return 0;
+  const seat = world.heroes.findIndex((h) => h === hero || h.id === hero.id);
+  return seat > 0 ? fs.more?.[seat] ?? 0 : fs.amount;
+}
+
+/** 這位英雄的魚鱗累積量改成 amount（≥0），他的最大生命跟著變、目前生命不超過上限。 */
 export function setFishScales(world, hero, amount) {
   const fs = world.lucidFx?.fishScales;
   if (!fs) return;
-  const next = Math.max(0, amount), delta = next - fs.amount;
-  fs.amount = next;
+  const seat = world.heroes.findIndex((h) => h === hero || h.id === hero.id);
+  const next = Math.max(0, amount), delta = next - fishScalesOf(world, hero);
+  if (seat > 0) (fs.more ??= [])[seat] = next; else fs.amount = next;
   hero.stats.maxHp = Math.max(1, hero.stats.maxHp - delta);
   hero.maxHp = Math.max(1, Math.round(hero.stats.maxHp));
   hero.hp = Math.min(hero.hp, hero.maxHp);
-  if (delta > 0) emit(world, "lucid.scales", { x: hero.x, y: hero.y, amount: Math.round(fs.amount) });
+  if (delta > 0) emit(world, "lucid.scales", { x: hero.x, y: hero.y, amount: Math.round(next) });
 }
 
 /** 怪物生成（createEnemy，擲幻膚之前）：宿命沼的屬性加成、狂野的獵人增益、慎水母的冷卻下限。 */
@@ -115,15 +125,15 @@ export function lucidOnEnemySpawn(world, e) {
 export function tickLucid(world) {
   const fx = world.lucidFx;
   if (!fx) return;
-  const hero = primaryHero(world);
-  // 虛命繩：第一次清房 0.4 秒後回復已損失生命 25%（規格 onRoomClear＋isRevisit 守門；多人的倒地復活本作沒有）
+  // 虛命繩：第一次清房 0.4 秒後回復已損失生命 25%（規格 onRoomClear＋isRevisit 守門）。多人：每位站著的英雄都回復（倒地的不救起：規格的倒地部分列在第二版）
   if (fx.falseLifeline && !fx.healedOnClear && world.flags.cleared && ["combat", "boss"].includes(world.nodeType)) {
     fx.healedOnClear = true;
     schedule(world, fx.falseLifeline.delay, (w) => {
-      const h = primaryHero(w);
-      if (!h?.alive) return;
-      const amount = (h.maxHp - h.hp) * fx.falseLifeline.missingHealthHealRatio;
-      if (heal(w, h, amount, "lucid") > 0) emit(w, "lucid.lifeline", { x: h.x, y: h.y });
+      for (const h of w.heroes) {
+        if (!h?.alive || (w.heroes.length > 1 && !isActiveHero(h))) continue;
+        const amount = (h.maxHp - h.hp) * fx.falseLifeline.missingHealthHealRatio;
+        if (heal(w, h, amount, "lucid") > 0) emit(w, "lucid.lifeline", { x: h.x, y: h.y });
+      }
     });
   }
   // 宿命沼：苦難之種還沒選（房裡有 source "marsh" 的選項珠）→ 出口鎖住（規格 Rift_RoomExit.isLocked）

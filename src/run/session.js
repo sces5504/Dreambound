@@ -148,7 +148,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       const run = s.run, hero = s.world?.hero;
       if (!run || run.phase !== "room" || !hero?.alive) return { ok: false, reason: "not-in-room" };
       if (s.world.flags.editLocked) return { ok: false, reason: "locked" }; // 終局：技能編輯鎖（三誓斷界者死亡後）
-      if (editLocked(s.world, op)) return { ok: false, reason: "locked" }; // 詛咒「淡憶」：被封住的槽不能編輯（src/sim/curses.js）
+      if (editLocked(s.world, op, hero)) return { ok: false, reason: "locked" }; // 詛咒「淡憶」：被封住的槽不能編輯（src/sim/curses.js）
       const r = op.type === "swapSkills" ? swapSkills(run, op.a, op.b)
         : op.type === "swapGems" ? swapGems(run, op.from, op.to)
         : op.type === "unequip" ? unequip(run, op.target, hero)
@@ -198,6 +198,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     const setupOf = () => (s.run.tutorial ? tutorialSetup(content, s.run) : withAntechamber(content, s.run, roomSetup(content, s.run))); // 教學房（src/run/tutorial.js）；首領節點先走前廳（src/run/boss_antechamber.js）
     const setups = coopRun() ? runRef.players.map((_, i) => forPlayer(i, setupOf)) : [setupOf()]; // 多人：每位玩家算自己的英雄設定（房間設定用第一位的）
     const setup = setups[0];
+    if (coopRun() && setup.lucid) setup.lucid.fishScalesAll = setups.map((x) => x.lucid?.fishScales ?? 0); // 清醒夢「魚鱗」：每位玩家各自的累積量
     s.world = createWorld(coopRun() ? { ...setup, heroSetups: setups.map((x) => x.heroSetup) } : setup);
     s.world.devGod = !!s.devGod; // 測試控制台的 god
     s.world.devNoCd = !!s.devNoCd; // 測試控制台的 nocd
@@ -234,9 +235,9 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
   Object.defineProperty(s, "requestEdit", { get: () => !!editRequests[seat ?? 0], set: (v) => { editRequests[seat ?? 0] = !!v; }, enumerable: true });
   const coopRun = () => isCoop(runRef);
   /** 以第 i 位玩家的身分執行 fn：s.run＝他的視角、world.hero＝他的英雄、world.loot＝他看到的那一份（商店每人不同）。單人直接執行。 */
-  function forPlayer(i, fn) {
+  function forPlayer(i, fn, w = s.world) { // w：要對準哪個房間（預設＝目前的；剛離開房間時要指定舊的那個）
     if (!coopRun()) return fn();
-    const prev = seat, w = s.world, hero = w?.heroes[i] ?? null;
+    const prev = seat, hero = w?.heroes[i] ?? null;
     seat = i;
     if (hero) pushFocus(w, hero);
     if (w?.lootByPlayer?.[i]) w.loot = w.lootByPlayer[i];
@@ -303,15 +304,13 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     }
   }
 
-  function commit(type, result, data = {}) {
-    if (!result?.ok) return result;
-    const w = s.world;
-    syncPersist(w);
-    s.log.push({ type, tick: w?.tick ?? 0, ...data, ...(result.gained ? { gained: result.gained } : {}) });
-    if (w) settleItems(w);
+  /** （這位玩家的）配裝或局內效果變了 → 依新的重建他的英雄。沒變就什麼都不做。多人要在 forPlayer 裡呼叫。 */
+  function refreshHero(w, type) {
     const key = equipKeyOf(s.run);
-    if (w && key !== s.equipKey) {
+    if (!w || key === s.equipKey) return;
+    {
       s.equipKey = key;
+      const old = w.hero;
       let hp = w.hero.hp;
       const dodge = w.hero.skills.movement?.charges;
       // 盾心卸下（規格 ESSENCE_SHIELD_CORE）：生命＝max(1, 裝備時的生命比例 × 新最大生命)
@@ -322,11 +321,26 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       }
       const setup = heroSetupOf(s.run, hp);
       rebuildHero(w, setup);
+      if (coopRun()) { // 多人：倒地、失聯、離開的狀態不是配裝的一部分，重建後照舊
+        for (const k of ["knockedOut", "downTick", "away", "left", "hidden"]) if (old[k] !== undefined) w.hero[k] = old[k];
+        if (old.knockedOut || old.left) w.hero.hittable = false;
+      }
       if (refill !== null) { hp = Math.max(1, Math.round(refill * w.hero.maxHp)); w.hero.hp = Math.min(w.hero.maxHp, hp); }
       applyRunEffects(w, w.hero, setup.runFx, hp);
       if (dodge !== undefined && w.hero.skills.movement) w.hero.skills.movement.charges = Math.min(w.hero.skills.movement.maxCharges ?? dodge, Math.max(w.hero.skills.movement.charges, dodge));
       emit(w, "loadout.change", { kind: type });
     }
+  }
+
+  function commit(type, result, data = {}) {
+    if (!result?.ok) return result;
+    const w = s.world;
+    syncPersist(w);
+    s.log.push({ type, tick: w?.tick ?? 0, ...data, ...(result.gained ? { gained: result.gained } : {}) });
+    if (w) settleItems(w);
+    refreshHero(w, type);
+    // 多人：詛咒、清醒夢的效果是全隊共用的——這次提交如果改到它們（拿到／解除詛咒），其他人的英雄也要照新的重建
+    if (coopRun() && w) runRef.players.forEach((_, i) => { if (i !== (seat ?? 0)) forPlayer(i, () => refreshHero(w, type)); });
     if (midRunSaveAllowed(w)) store.save(s.run); // 戰鬥中（還沒清房）不寫續玩存檔：清房時一起存（規格 IsEligibleForMidRunSave）
     else s.unsavedCommits = true;
     syncLoot();
@@ -604,6 +618,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       const newZone = zoneKey !== `${runRef.loopIndex ?? 0}:${runRef.zoneIndex ?? 0}`;
       playerRuns(runRef).forEach((p, i) => { // 其他玩家：把自己英雄的生命、等級、經驗寫回自己的那份
         const hero = w.heroes[i];
+        if (i > 0 && !newZone) forPlayer(i, () => syncPersist(w), w); // 技能／精華的跨房狀態、清醒夢的魚鱗量（第一位在共用流程裡寫過了；換區時魚鱗已經歸零，不要寫回舊值）
         p.knockedOut = !!hero.knockedOut && !newZone; // 倒地帶到下一間；換區＝解除並回滿（規格 HERO_KNOCKOUT「跨區轉場」）
         if (hero.knockedOut && newZone && runRef.phase !== "concluded") p.hp = heroMaxHp(content, p);
         if (i === 0) return;

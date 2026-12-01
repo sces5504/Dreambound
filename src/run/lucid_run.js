@@ -16,6 +16,7 @@ import { advanceHunter } from "./worldgen/hunter.js";
 import { addChoiceGroup, specialGold, specialDust, rollSkillOf, rollEssenceOf, progressCurses } from "./room_props.js";
 import { dropItem } from "./run.js";
 import { pickCurse, randomStrength } from "./curse_pool.js";
+import { fishScalesOf, setFishScales } from "../sim/lucid_dreams.js";
 
 const ORDER = LUCID_DREAMS.map((d) => d.id);
 /** 只留認得的 id、去重複、照規格順序。 */
@@ -51,12 +52,16 @@ export function lucidOnZoneAdvance(content, run) {
   if (!run.lucidDreams?.length) return;
   const st = (run.lucidState ??= {});
   if (st.fishScales) st.fishScales = 0; // 規格 Se_FishScales.ClientEventOnZoneLoaded
+  for (const k of Object.keys(st)) if (/^fishScales\d+$/.test(k)) delete st[k]; // 多人：其他玩家的魚鱗量（scalesKey）
   if (st.marsh) { st.marsh.zone = {}; st.marsh.mirageAnyZone = 0; st.marsh.mirageZone = {}; st.marsh.randomCurseZone = false; }
   lucidOnMap(content, run);
 }
 
 /** 繁殖過盛：每波人口（與同時在場上限）× 1.5（規格 maxAndSpawnedPopulationMultiplier）。 */
 export const lucidPopulation = (run) => (hasLucid(run, "overpopulation") ? P("overpopulation").popMultiplier : 1);
+
+/** 魚鱗量存在 run.lucidState 的哪個欄位：單人與多人的第一位＝fishScales（存檔格式不變）；多人的第 n 位＝fishScales<n>。run＝那位玩家的視角。 */
+export const scalesKey = (run) => (run.playerIndex > 0 ? `fishScales${run.playerIndex}` : "fishScales");
 
 /** 房間設定裡的清醒夢部分（world.js initLucid）。沒選＝null。 */
 export function lucidRoomConfig(content, run, node, alreadyCleared) {
@@ -66,7 +71,7 @@ export function lucidRoomConfig(content, run, node, alreadyCleared) {
   return {
     ids: run.lucidDreams.slice(),
     fresh: !alreadyCleared,
-    fishScales: st.fishScales ?? 0,
+    fishScales: st[scalesKey(run)] ?? 0,
     specialDust: specialDust(content, run),
     huntLevel: run.map?.hunter?.huntLevel ?? 0,
     marsh: m ? {
@@ -229,7 +234,7 @@ export function syncLucidFromWorld(run, world) {
   const fx = world?.lucidFx;
   if (!fx || !run.lucidDreams?.length) return;
   const st = (run.lucidState ??= {});
-  if (fx.fishScales) st.fishScales = Math.round(fx.fishScales.amount * 100) / 100;
+  if (fx.fishScales) st[scalesKey(run)] = Math.round(fishScalesOf(world, world.heroes[run.playerIndex ?? 0]) * 100) / 100; // 多人：run＝那位玩家的視角，各存各的
   const m = st.marsh, samples = fx.marsh?.killSamples;
   if (m && samples?.length) {
     for (const v of samples.splice(0)) { // 規格 _killTimes：最多 200 筆，滿了循環覆蓋
@@ -247,13 +252,10 @@ export function lucidGuidance(content, run, world, prop, heal) {
   const fx = world?.lucidFx;
   if (!fx) return heal;
   const hero = world.hero;
-  if (fx.fishScales && fx.fishScales.amount > 0) {
+  const scales = fx.fishScales ? fishScalesOf(world, hero) : 0; // 用祭壇的那位英雄自己的魚鱗量
+  if (scales > 0) {
     const fs = fx.fishScales, k = prop.blessed ? fs.blessedGuidanceRestore : fs.guidanceRestore;
-    const next = Math.max(0, fs.amount - k * (fs.amount + hero.maxHp));
-    const delta = fs.amount - next;
-    fs.amount = next;
-    hero.stats.maxHp += delta;
-    hero.maxHp = Math.max(1, Math.round(hero.stats.maxHp));
+    setFishScales(world, hero, scales - k * (scales + hero.maxHp)); // 累積量減少 → 最大生命加回來
     heal = hero.maxHp * (prop.healRatio ?? 0);
   }
   if (fx.flask) {
