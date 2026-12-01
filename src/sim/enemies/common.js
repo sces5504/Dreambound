@@ -2,6 +2,7 @@
 // 每種敵人的 AI 在同資料夾的獨立檔案，只需決定「什麼時候出什麼招」。規格見 docs/spec/ENEMIES.md。
 
 import { nextFloat } from "../rng.js";
+import { targetHero, nearestHero, primaryHero } from "../heroes.js"; // 多英雄：敵人的目標
 import { addEntity, emit, ticks, moveEntity } from "../world.js";
 import { angleTo, dist, wrapAngle } from "../geometry.js";
 import { cancelAreasFrom } from "../areas.js";
@@ -26,6 +27,7 @@ export function createEnemy(world, contentId, x, y, { scale = { hp: 1, damage: 1
   const mb = miniBoss ? MINIBOSS_RULES : null;
   const own = mb ? (mb.perEnemy[contentId] ?? world.content.get(contentId).params.miniBoss ?? {}) : {}; // 區域包的敵人把小頭目修改寫在自己的 params.miniBoss
   const power = scale.damage * (mb ? 1 + mb.powerBonus : 1);
+  const facing = (world.focus || nearestHero(world, x, y)) ?? primaryHero(world); // 出生時面向：召喚牠的敵人的目標，不然就最近的英雄
   // 葉犬群：體型隨機，越大生命越多（規格 RoomMod_LeafPuppies）
   const rolled = spec.sizeRange ? spec.sizeRange[0] + nextFloat(world.rng) * (spec.sizeRange[1] - spec.sizeRange[0]) : 1;
   const hpMod = spec.sizeRange ? 1 + (spec.hpBase + spec.hpPerSize * (rolled - 1)) / 100 : 1;
@@ -44,7 +46,7 @@ export function createEnemy(world, contentId, x, y, { scale = { hp: 1, damage: 1
     unstoppable: !!p.unstoppable || !!mb?.unstoppable,
     mods: own, moves: p.moves, params: p,
     statuses: {}, shields: [], marks: {},
-    dir: angleTo(x, y, world.hero.x, world.hero.y),
+    dir: angleTo(x, y, facing.x, facing.y),
     action: null, cooldowns: {}, charges: {}, ai: { nextThink: 0 },
     spawning: true, spawnUntil: world.tick + ticks(spawnTime),
     invulnUntil: 0,
@@ -84,7 +86,7 @@ export function enemySpeed(world, e) {
 
 /** AI 射程檢查（規格）：距離 − 目標外半徑 < 射程。 */
 export function inRange(world, e, range) {
-  const h = world.hero;
+  const h = targetHero(world, e);
   return dist(e.x, e.y, h.x, h.y) - h.r < range;
 }
 
@@ -103,11 +105,11 @@ export const cdTicks = (e, seconds) => ticks(seconds * (e.cdFloor ? e.cdFloor + 
 export const setCooldown = (world, e, move, seconds) => { e.cooldowns[move] = world.enemyClock + cdTicks(e, seconds); };
 
 export function distToHero(world, e) {
-  const h = world.hero;
+  const h = targetHero(world, e);
   return dist(e.x, e.y, h.x, h.y) - h.r - e.r;
 }
 
-export const angleToHero = (world, e) => angleTo(e.x, e.y, world.hero.x, world.hero.y);
+export const angleToHero = (world, e) => { const h = targetHero(world, e); return angleTo(e.x, e.y, h.x, h.y); };
 
 /** 朝目標走；原版房間看不到目標就沿流場繞路；撞到障礙就沿切線滑開，避免卡樹。 */
 export function walkToward(world, e, tx, ty, speed, dt, stopAt = 0) {

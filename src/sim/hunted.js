@@ -4,7 +4,9 @@
 //   迎接波（encounter.welcome，run 層 src/run/hunted_room.js 產生）：進房後延遲刷一組波次（不屬於任何區段、不擋區段清除），刷完打完前出口鎖住。
 // 呼叫者：room_mods.js（ROOM_MOD_HANDLERS.mod_hunted）、encounter.js（rollHunter）、batches/roommods_more.js（伏擊的獵手）。
 
+// 多人（docs/PLAN.md M4）：這個檔案目前只照顧第一位英雄（primaryHero）；要改成「每位英雄」。
 import { emit, ticks } from "./world.js";
+import { primaryHero } from "./heroes.js";
 import { nextFloat, int, range } from "./rng.js";
 import { createEnemy } from "./enemies/common.js";
 import { pickSpawnPoint } from "./room_build.js";
@@ -48,7 +50,7 @@ const population = (world) => alive(world).reduce((sum, e) => sum + (e.params.co
 
 /** 英雄附近 3–10 格的出生點（迎接波不屬於任何區段：原版房間不用進行中區段的格子）。 */
 function welcomeSpot(world, radius) {
-  const room = world.room, g = room.grid, h = world.hero;
+  const room = world.room, g = room.grid, h = primaryHero(world);
   if (!g) return pickSpawnPoint(world, radius, 3, 10);
   const need = Math.ceil(radius / g.cell), cells = [];
   const c0 = Math.floor(h.x / g.cell), r0 = Math.floor(h.y / g.cell), R = Math.ceil(10 / g.cell);
@@ -64,14 +66,14 @@ function welcomeSpot(world, radius) {
 /** 每 tick（room_mods.js mod_hunted.tick）：迎接波的延遲 → 依序刷波次 → 全滅才解鎖出口。 */
 export function tickWelcome(world) {
   const plan = world.encounter.welcome;
-  if (!plan || !world.hero) return;
+  if (!plan || !primaryHero(world)) return;
   const st = (world.welcome ??= { state: "wait", at: world.tick + ticks(plan.delay), wave: -1, queue: [], timer: 0 });
   if (st.state === "done") return;
   world.flags.exitLocked = true; // 規格：迎接期間鎖住 Rift（room_sections.js nearExit、hero.js 舊出口都看這個）
   if (st.state === "wait") {
     if (world.tick < st.at) return;
     st.state = "active";
-    emit(world, "hunter.welcome", { x: world.hero.x, y: world.hero.y, waves: plan.waves.length });
+    emit(world, "hunter.welcome", { x: primaryHero(world).x, y: primaryHero(world).y, waves: plan.waves.length });
     startWave(world, plan, st, 0);
     return;
   }
@@ -89,7 +91,7 @@ export function tickWelcome(world) {
   } else if (last && !st.queue.length && !alive(world).length) {
     st.state = "done";
     world.flags.exitLocked = false;
-    emit(world, "hunter.welcomeDone", { x: world.hero.x, y: world.hero.y });
+    emit(world, "hunter.welcomeDone", { x: primaryHero(world).x, y: primaryHero(world).y });
   }
 }
 

@@ -21,6 +21,7 @@ import { tickSectionRoom } from "./room_sections.js";
 import { tickCurses } from "./curses.js"; // 詛咒的計時效果
 import { initLucid, tickLucid } from "./lucid_dreams.js"; // 清醒夢
 import { initLimbo } from "./limbo.js"; // 靈薄獄
+import { focusedHero, seatHero, pushFocus, popFocus, pushTimerFocus, targetHero } from "./heroes.js"; // 多英雄：world.heroes 與焦點英雄 world.hero
 
 export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
@@ -35,11 +36,12 @@ export const ticks = (seconds) => Math.max(1, Math.round(seconds * TICK_RATE));
  * @param {number} o.roomSeed 房間種子（同種子＝同障礙與遭遇）
  * @param {object} o.encounter 遭遇設定（src/run/encounters.js 產生）
  * @param {object} o.heroSetup { heroId, equipment, hp }（見 hero.js createHero）
+ * @param {object[]} [o.heroSetups] 多人：每位英雄一份 heroSetup（照座位順序）；沒給＝只有 heroSetup 那一位
  * @param {number} o.depth 地圖深度（難度）
  * @param {object|null} o.mirage 幻膚設定（src/sim/mirage_skin.js mirageRoomConfig；null＝沒開）
  * @param {object|null} o.lucid 清醒夢設定（src/run/lucid_run.js lucidRoomConfig；null＝沒選）
  */
-export function createWorld({ content, roomId, roomSeed, encounter, heroSetup, depth = 0, nodeType = "combat", mods = [], props = [], mirage = null, lucid = null, limbo = null }) {
+export function createWorld({ content, roomId, roomSeed, encounter, heroSetup, heroSetups = null, depth = 0, nodeType = "combat", mods = [], props = [], mirage = null, lucid = null, limbo = null }) {
   const roomDef = content.get(roomId);
   const world = {
     content,
@@ -57,19 +59,29 @@ export function createWorld({ content, roomId, roomSeed, encounter, heroSetup, d
     nextId: 1,
     timers: [], // 延遲執行的效果（schedule）
     loot: { shrine: null, items: [], held: null, node: null }, // 祭壇與地上物品（session 從 run 同步過來，只供顯示與機器人讀）
-    hero: null,
+    heroes: [], // 每一位英雄（照座位順序）；world.hero＝焦點英雄（見 src/sim/heroes.js）
+    focus: null, // 焦點英雄（pushFocus／focusOn 設定；null＝沒指定、false＝正在建立英雄）
+    focusEnemy: null, // 正在處理的敵人（牠排的計時器、放出的東西會記下牠）
+    focusStack: [],
     encounter: { ...encounter, waveIndex: -1, state: "idle", timer: 0, spawnQueue: [] },
     hitstop: 0,
     enemyClock: 0, // 敵方時鐘：每個有更新的 tick +1（打擊停頓時不走）
     flags: { sealed: false, cleared: false, exitOpen: false, altarReady: false, heroDead: false, bossDefeated: false, miniBossDrops: [] },
     stats: { damageDealt: 0, damageTaken: 0, kills: 0, maxCombo: 0 },
   };
+  Object.defineProperty(world, "hero", { get: () => focusedHero(world), enumerable: true, configurable: true });
   world.room = buildRoomLayout(world, roomDef);
   initMirage(world, mirage); // 幻膚（要在修飾器之前：修飾器可能生成敵人）
   initLucid(world, lucid); // 清醒夢（在幻膚之後：宿命沼會加幻膚機率；在英雄與敵人之前）
   initLimbo(world, limbo); // 靈薄獄（在幻膚之後：深度 4 加幻膚機率；在英雄與敵人之前；沒選＝world.limbo null）
   initRoomMods(world, mods, props); // 房間修飾器（要在英雄之前：英雄會套用修飾器加成）
-  world.hero = createHero(world, heroSetup);
+  for (const setup of heroSetups ?? [heroSetup]) {
+    world.focus = false; // 建立中：還沒有「這位英雄」
+    const hero = createHero(world, setup);
+    world.focus = null;
+    seatHero(world, hero);
+    spreadSpawn(world, hero, world.heroes.length - 1);
+  }
   // 非戰鬥房（或重新整理後已清的戰鬥房）一進來就是「已清」：出口開
   if (!["combat", "boss"].includes(nodeType) || encounter.kind === "none") {
     world.flags.cleared = true;
@@ -80,9 +92,17 @@ export function createWorld({ content, roomId, roomSeed, encounter, heroSetup, d
   return world;
 }
 
+/** 多人：第 2 位以後的英雄出生時往旁邊排開（第一位＝原本的位置，單人不受影響）。 */
+function spreadSpawn(world, hero, index) {
+  if (index <= 0) return;
+  const a = (index - 1) * ((Math.PI * 2) / 3) + Math.PI / 6;
+  moveEntity(world, hero, Math.cos(a) * 1.2, Math.sin(a) * 1.2);
+}
+
 /** 在 seconds 秒後執行 fn(world)（精華的延遲追擊等）。依 tick 排序、同 tick 依加入順序，可重播。 */
 export function schedule(world, seconds, fn) {
-  world.timers.push({ at: world.tick + ticks(seconds), seq: world.seq++, fn });
+  // heroId／enemyId：排程當下的焦點（英雄、正在處理的敵人），執行時還原（heroes.js pushTimerFocus）
+  world.timers.push({ at: world.tick + ticks(seconds), seq: world.seq++, fn, heroId: world.focus ? world.focus.id : 0, enemyId: world.focusEnemy ? world.focusEnemy.id : 0 });
 }
 
 function runTimers(world) {
@@ -90,7 +110,11 @@ function runTimers(world) {
   const due = world.timers.filter((t) => t.at <= world.tick).sort((a, b) => a.at - b.at || a.seq - b.seq);
   if (!due.length) return;
   world.timers = world.timers.filter((t) => t.at > world.tick);
-  for (const t of due) t.fn(world);
+  for (const t of due) {
+    pushTimerFocus(world, t);
+    t.fn(world);
+    popFocus(world);
+  }
 }
 
 const EVENT_CAP = 4000; // world.events 沒被取走時的上限（見 emit）
@@ -117,6 +141,9 @@ export function drainEvents(world) {
 
 export function addEntity(world, entity) {
   entity.id = world.nextId++;
+  // 建立當下的焦點（投射物、範圍、召喚物之後處理時還原；heroes.js focusOn）
+  if (world.focus && entity.focusHeroId === undefined) entity.focusHeroId = world.focus.id;
+  if (world.focusEnemy && entity.focusEnemyId === undefined) entity.focusEnemyId = world.focusEnemy.id;
   entity.alive = true;
   entity.bornTick = world.tick;
   world.entities.push(entity);
@@ -220,7 +247,7 @@ function keepOnWalkable(world) {
   const grid = world.room.grid;
   if (!grid) return;
   for (const e of world.entities) {
-    if (!e.alive || !(e.body || e === world.hero) || e.type === "projectile") continue;
+    if (!e.alive || !(e.body || e.type === "hero") || e.type === "projectile") continue;
     if (openCell(grid, cellIndex(grid, e.x, e.y))) continue;
     const p = nearestOpen(grid, e.x, e.y);
     if (p) { e.x = p.x; e.y = p.y; }
@@ -233,6 +260,7 @@ function separateBodies(world) {
   for (let i = 0; i < bodies.length; i++) {
     for (let j = i + 1; j < bodies.length; j++) {
       const a = bodies[i], b = bodies[j];
+      if (a.type === "hero" && b.type === "hero") continue; // 多人：英雄之間不互相推擠（假設；也讓客端預測自己的移動時不受隊友影響）
       const rr = a.r + b.r, d2 = dist2(a.x, a.y, b.x, b.y);
       if (d2 >= rr * rr || d2 < 1e-9) continue;
       const d = Math.sqrt(d2), overlap = (rr - d) * 0.5;
@@ -256,36 +284,46 @@ function updateKnockback(world, e, dt) {
 }
 
 /**
- * 推進一個 tick。command 由輸入層（或測試腳本、機器人）提供。
+ * 推進一個 tick。command 由輸入層（或測試腳本、機器人）提供；多人時是陣列（照 world.heroes 的座位順序，沒有的那位給 null）。
  * hitstop 期間只計時不更新實體（打擊停頓屬於模擬的一部分，才能重播一致）。
  */
 export function stepWorld(world, command) {
   world.tick++;
-  const hero = world.hero;
-  command = cutsceneCommand(world, command); // 過場演出中鎖住英雄（src/sim/cutscene.js）
-  if (hero.alive) hero.input = command ?? hero.input;
+  const heroes = world.heroes;
+  const commands = Array.isArray(command) ? command.slice() : [command];
+  for (let i = 0; i < heroes.length; i++) {
+    const hero = heroes[i];
+    pushFocus(world, hero);
+    commands[i] = cutsceneCommand(world, commands[i] ?? null); // 過場演出中鎖住英雄（src/sim/cutscene.js）
+    popFocus(world);
+    if (hero.alive) hero.input = commands[i] ?? hero.input;
+  }
 
   if (world.hitstop > 0) {
     world.hitstop--;
     // 停頓期間仍記住按鍵，停頓結束後才出招
-    if (hero.alive && command) bufferHeroPresses(hero, command, world.tick);
+    for (let i = 0; i < heroes.length; i++) if (heroes[i].alive && commands[i]) bufferHeroPresses(heroes[i], commands[i], world.tick);
     return;
   }
 
   world.enemyClock++;
 
-  if (hero.alive) {
-    updateHero(world, hero, command, DT);
+  for (let i = 0; i < heroes.length; i++) {
+    const hero = heroes[i];
+    if (!hero.alive) continue;
+    pushFocus(world, hero);
+    updateHero(world, hero, commands[i], DT);
     updateKnockback(world, hero, DT);
+    popFocus(world);
   }
   for (const e of world.entities.slice()) {
-    if (!e.alive || e === hero) continue;
-    if (e.type === "enemy") {
-      world.actingEnemy = e; // 正在行動的敵人（獵人 AI 預判覆寫讀，src/sim/hunted.js）
-      updateEnemy(world, e, DT);
-      world.actingEnemy = null;
-      updateKnockback(world, e, DT);
-    }
+    if (!e.alive || e.type !== "enemy") continue;
+    pushFocus(world, targetHero(world, e), e); // 更新敵人時 world.hero＝牠的目標
+    world.actingEnemy = e; // 正在行動的敵人（獵人 AI 預判覆寫讀，src/sim/hunted.js）
+    updateEnemy(world, e, DT);
+    world.actingEnemy = null;
+    updateKnockback(world, e, DT);
+    popFocus(world);
   }
   tickMirage(world); // 幻膚的特殊攻擊與聖庇（敵方時鐘）
   runTimers(world);

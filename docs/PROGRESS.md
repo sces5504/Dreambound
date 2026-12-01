@@ -1,3 +1,23 @@
+## 多人 M1：多英雄（2026-12-01，分支 mp/framework）— 完成
+**做法**（跟顧問討論後定的）：模擬裡 `world.hero` 有 288 處、分散在 65 個檔案，其中敵人 AI 檔的每一行只有被基準跑到才算安全，所以**不逐處手改敵人檔**，改成「焦點英雄」：
+- 新檔 `src/sim/heroes.js`：`world.heroes`（每位英雄，照座位）＋ `world.hero` 變成唯讀屬性＝「這段程式現在在處理的那位英雄」。規則寫在檔頭與 docs/ARCHITECTURE.md：
+  更新英雄＝他自己；更新敵人＝牠的目標（`targetHero`）；計時器／範圍／投射物＝建立它的那一方（記 `focusEnemyId`／`focusHeroId`，執行時還原）；傷害結算＝出手的英雄或受傷的英雄；
+  沒有焦點時單人＝唯一那位，多人＝測試丟錯（`world.strictHero`）、正式遊戲回傳第一位並累計 `world.unfocusedReads`。
+- **明確改寫的核心**：world.js（`createWorld` 可收 `heroSetups`、`stepWorld` 可收命令陣列、每位英雄各自更新、敵人更新時設焦點、計時器與新實體記焦點、英雄之間不互推）、
+  hero.js（`rebuildHero(world, setup, old)` 換掉座位上的物件）、combat.js（結算期間的焦點；擊殺效果算 `creditedHero`：出手的英雄或召喚物的擁有者）、
+  projectiles／areas／statuses／mirage_skin（每個實體處理時對準焦點）、enemies/common.js 與 enemies/index.js（`distToHero／angleToHero／inRange`、出生面向、隱身判斷都問 `targetHero`）、
+  ultimate_charge.js（召喚物擁有者用 id 查）、cutscene.js（推鏡保護每位英雄）、encounter.js（首領登場掛點以首領為主體呼叫）。
+- **房間層級、還只照顧第一位英雄的系統**（11 個檔，`world.hero` → `primaryHero(world)`，檔頭有標記）：清單與要怎麼改寫在 docs/PLAN.md「M4 要改成每位英雄的地方」。
+- **敵人選目標**：多人時最近的英雄、1–4 秒重新選敵（自己的亂數流 `world.targetRng`，不動房間亂數）、出招中不換、目標倒下立刻換。單人不記目標、不建亂數。規格其餘的仇恨規則列在 PLAN M4。
+- **測試**：新檔 `tests/multi_harness.mjs`（用正常流程走到任一房間再建多英雄 world；機器人用 `withHero` 指定是哪一位）、`tests/multi_hero.test.mjs`（14 項：座位、各自命令、選目標、只打目標、擊殺算誰、受傷反應算誰、計時器焦點、重建英雄、鏡頭保護、重播一致、
+  **嚴格模式掃 7 個區域的戰鬥房＋8 個區域首領＋5 個特殊首領＋四人房**——任何地方讀了「沒指定的英雄」就會失敗）。
+- **四項影響**：單人基準＝完全不變（sp_baseline 29/29、replay 6/6，每改一組檔案就跑一次）；多玩家歸屬＝命中／擊殺／計時器／受傷反應算對人（上面的測試）；同步＝還沒有；存檔＝沒動。
+- 基準補了 2 個情境（共 29）：`edit_midcombat`（戰鬥中換配裝→重建英雄）、`continue_midroom`（房間中途重新整理、清房後重新整理）。
+- 瀏覽器（?mute=1）：開新局、進房、頁面內跑 600 tick 戰鬥，畫面正常、console 無錯。預覽分頁的續玩存檔被覆蓋。
+- `npm test`：850 通過、0 失敗。
+- 注意：音效工作樹（audio/overhaul）也有自己的 docs/AUDIO_REQUESTS.md，之後合併會是「兩邊都新增」的衝突，內容合在一起即可。
+- **下一步：M2 玩家狀態拆分**（每位玩家的配裝、生命、金幣；session 的互動與編輯帶 playerId；單人存檔格式不變）。
+
 ## 多人 M0-③④：合作規格摘要、區段開戰欄位（2026-12-01，分支 mp/framework）→ M0 完成
 - **docs/spec/COOP.md**：合作模式規格摘要（最高約束、身分、人數係數 F 與每個倍率、目標與歸屬、每種互動歸誰、過房提案與阻擋順序、倒地／遺魂／復活、斷線重連存檔、本作與規格不同的地方、68 個驗收場景的家族）。寫多人程式時先看這份，不夠再查規格包。
 - **區段「全員到齊才開戰」**：規格 `Section_Monsters.activateCondition`（0 第一位進入、1 全員到齊）。轉換器 tools/import_spec_rooms.mjs 多輸出 `everyone: true`；重新產生後只有 5 間首領房多了這個欄位（room.0045 礦潮穴、0087 霜燧峰、0128 寂鐘原、0155 暮穗林、0183 靛痕庭；其餘位元組不變）。

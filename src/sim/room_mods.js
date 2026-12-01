@@ -3,7 +3,9 @@
 // 這裡處理：英雄加成（加速時空）、燃燒的樹（林火）、全體回血光環（殘留的指引）、金礦石與擊殺掉金（遍地黃金）。
 // 呼叫者：world.js（createWorld → initRoomMods、stepWorld → tickRoomMods）、hero.js（applyRoomModsToHero）、progression.js（擊殺）。
 
+// 多人（docs/PLAN.md M4）：這個檔案目前只照顧第一位英雄（primaryHero）；要改成「每位英雄」。
 import { addEntity, emit, ticks, schedule } from "./world.js";
+import { primaryHero } from "./heroes.js";
 import { int } from "./rng.js";
 import { dist } from "./geometry.js";
 import { heal, dealDamage } from "./combat.js";
@@ -28,8 +30,8 @@ const BASE_ROOM_MOD_HANDLERS = {
       world.burningTrees = trees.filter(() => nextFloat(world.rng) < def.params.treeFireChance).map((c) => ({ x: c.x, y: c.y, r: c.r }));
     },
     tick(world, def) {
-      if (world.tick % 30 !== 0 || !world.hero.alive) return;
-      const h = world.hero, p = def.params;
+      if (world.tick % 30 !== 0 || !primaryHero(world).alive) return;
+      const h = primaryHero(world), p = def.params;
       if (world.burningTrees?.some((t) => dist(t.x, t.y, h.x, h.y) <= t.r + p.burnRadius + h.r)) {
         dealDamage(world, { source: null, target: h, base: h.maxHp * p.burnDps * 0.5, type: "true", element: "fire", tags: { skill: "engulfedInFlame", dot: true }, origin: { x: h.x, y: h.y } });
       }
@@ -62,13 +64,13 @@ const BASE_ROOM_MOD_HANDLERS = {
     init(world, def) { world.inkStrikeAt = ticks(randRange(world.rng, ...def.params.initDelay)); },
     tick(world, def) {
       const p = def.params;
-      if (world.flags.cleared || world.tick < world.inkStrikeAt || !world.hero.alive) return;
+      if (world.flags.cleared || world.tick < world.inkStrikeAt || !primaryHero(world).alive) return;
       world.inkStrikeAt = world.tick + ticks(randRange(world.rng, ...p.interval));
       const area = world.room.w * world.room.h;
       const chance = p.baseChance * Math.max(0, Math.min(0.9, area <= 200 ? 0 : area <= 444 ? ((area - 200) / 244) * 0.526 : 0.526 + ((area - 444) / 92) * 0.374));
       if (nextFloat(world.rng) >= chance) return;
       const a = nextFloat(world.rng) * Math.PI * 2, r = nextFloat(world.rng) * p.spread;
-      const x = world.hero.x + Math.cos(a) * r, y = world.hero.y + Math.sin(a) * r;
+      const x = primaryHero(world).x + Math.cos(a) * r, y = primaryHero(world).y + Math.sin(a) * r;
       emit(world, "telegraph", { areaId: -world.tick, shape: { kind: "circle", x, y, r: p.radius }, style: "ink", clock: "world", startTick: world.tick, hitTick: world.tick + ticks(p.warn) });
       schedule(world, p.warn + 0.1, (w) => {
         emit(w, "telegraph.cancel", { areaId: -(w.tick - ticks(p.warn + 0.1)) });

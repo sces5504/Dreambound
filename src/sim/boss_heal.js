@@ -5,14 +5,16 @@
 // （不吃治療減少、不觸發「受到治療」類精華／星座，最後一 tick 一定補滿），結束時發一次 heal 事件顯示總量。
 // 呼叫者：encounter.js（首領被打倒時 startBossHeal）。畫面：事件 hero.bossHeal（fx_recipes.js EVENT_FX，nature/healing-bloom 跟著英雄）。
 
+// 多人（docs/PLAN.md M4）：這個檔案目前只照顧第一位英雄（primaryHero）；要改成「每位英雄」。
 import { emit, schedule, ticks, DT } from "./world.js";
+import { primaryHero } from "./heroes.js";
 
 export const BOSS_HEAL_SECONDS = 3; // 假設：配合花的綻放（healing-bloom 約 3.3 秒）
 
 /** 開始回滿血（同一個房間只會開始一次）。 */
 export function startBossHeal(world) {
   if (world.bossHeal) return;
-  const hero = world.hero;
+  const hero = primaryHero(world);
   if (!hero?.alive) return;
   world.bossHeal = { left: Math.max(1, ticks(BOSS_HEAL_SECONDS)), gained: 0 };
   emit(world, "hero.bossHeal", { heroId: hero.id, x: hero.x, y: hero.y, seconds: BOSS_HEAL_SECONDS });
@@ -21,7 +23,7 @@ export function startBossHeal(world) {
 
 /** 每 tick 補「缺少的生命 ÷ 剩下的 tick 數」，最後一 tick 補滿。 */
 function stepBossHeal(world) {
-  const st = world.bossHeal, hero = world.hero;
+  const st = world.bossHeal, hero = primaryHero(world);
   if (!st || st.left <= 0 || !hero?.alive) return;
   const before = hero.hp;
   hero.hp = st.left <= 1 ? hero.maxHp : Math.min(hero.maxHp, hero.hp + (hero.maxHp - hero.hp) / st.left);

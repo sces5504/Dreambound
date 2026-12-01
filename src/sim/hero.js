@@ -8,6 +8,7 @@
 //   預設按鍵：右鍵＝q、Q＝w、E＝e、R＝r（規格觀察到的一組，可改）。
 
 import { addEntity, emit, ticks, DT } from "./world.js";
+import { seatHero, pushFocus, popFocus } from "./heroes.js";
 import { moveEntity } from "./world.js";
 import { angleTo, clamp } from "./geometry.js";
 import { SKILL_HANDLERS } from "./skills/index.js";
@@ -110,8 +111,8 @@ export function createHero(world, setup) {
 /**
  * 換技能或精華後，在房間裡原地重建英雄（保留位置、生命、護盾、狀態與各技能冷卻）。
  */
-export function rebuildHero(world, setup) {
-  const old = world.hero;
+export function rebuildHero(world, setup, old = world.hero) {
+  pushFocus(world, old); // 建立新英雄的過程中 world.hero＝舊的那位（星座等會讀舊值，例：保留冷卻）
   const gemState = old.gemState ? { ...(setup.gemState ?? {}), ...old.gemState } : setup.gemState; // 精華狀態跟著 uid 走（房內的最新值優先）
   const hero = createHero(world, { ...setup, gemState, hp: old.hp, level: old.level, exp: old.exp });
   // 同一個實體 id：敵人的目標、追蹤投射物、計時器都繼續指向英雄
@@ -135,7 +136,8 @@ export function rebuildHero(world, setup) {
     });
   }
   old.alive = false;
-  world.hero = hero;
+  popFocus(world);
+  seatHero(world, hero, old); // 換掉座位上的物件（焦點如果是舊的也一起換）
   emit(world, "hero.rebuild", { heroId: hero.id });
   return hero;
 }

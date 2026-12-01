@@ -9,6 +9,7 @@
 //   不擋：沒有傷害的位移（拉人、擊退）——那些不經過傷害與狀態。
 
 import { emit, ticks } from "./world.js";
+import { heroById, heroesOf } from "./heroes.js";
 
 export const CUTSCENE_FADE = 0.4; // 規格 CameraManager.cutsceneFadeTime
 const SKIP_CUTOFF = 0.1; // 規格：time >= duration − 0.1 − fadeTime 時拒絕略過
@@ -20,7 +21,7 @@ export const CAMERA_LEAVE = 0.1;
 export const CAMERA_GRACE = 0.2;
 
 /** 鏡頭會不會離開英雄：focus 是 "hero"／沒寫／英雄自己 → 不會；其他（首領 { entityId }、座標 { x, y }）→ 會（鏡頭每 tick 跟著它，就算一開始很近也可能被拖走）。 */
-const focusAway = (world, focus) => !!focus && focus !== "hero" && !(focus.entityId !== undefined && focus.entityId === world.hero?.id);
+const focusAway = (world, focus) => !!focus && focus !== "hero" && !(focus.entityId !== undefined && !!heroById(world, focus.entityId));
 
 /** 英雄現在是不是在鏡頭無敵中（combat.js、statuses.js 呼叫）。 */
 export const cameraProtected = (world, t) => t?.type === "hero" && t.cameraInvulnUntil > world.tick && world.tick >= (t.cameraInvulnFrom ?? 0);
@@ -30,11 +31,11 @@ export const cameraProtected = (world, t) => t?.type === "hero" && t.cameraInvul
  * delay：推鏡要 CAMERA_LEAVE 秒鏡頭才真的離開；同一刻落下的判定是在鏡頭還看著英雄時預警的，照常命中。
  */
 export function protectHeroFromCamera(world, seconds, delay = 0) {
-  const h = world.hero;
-  if (!h) return;
   const start = world.tick + (delay > 0 ? ticks(delay) : 0);
-  h.cameraInvulnFrom = (h.cameraInvulnUntil ?? 0) > world.tick ? Math.min(h.cameraInvulnFrom ?? 0, start) : start; // 已經在保護中（或快開始）就不延後
-  h.cameraInvulnUntil = Math.max(h.cameraInvulnUntil ?? 0, world.tick + ticks(seconds));
+  for (const h of heroesOf(world)) { // 每位玩家的鏡頭都會被拉走 → 每位英雄都保護
+    h.cameraInvulnFrom = (h.cameraInvulnUntil ?? 0) > world.tick ? Math.min(h.cameraInvulnFrom ?? 0, start) : start; // 已經在保護中（或快開始）就不延後
+    h.cameraInvulnUntil = Math.max(h.cameraInvulnUntil ?? 0, world.tick + ticks(seconds));
+  }
 }
 
 /**

@@ -9,7 +9,9 @@
 //   combat.js（擁抱凡軀的增傷、淡星湯的無元素、魚鱗的護盾上限）、world.js victimsOf（至暗衝動：怪物互傷）、progression.js（閃夢瓶的回復球）、
 //   mirage_skin.js（溫甲犰狳）、各 predictionStrength（狂命）、skill_common.js／enemies/common.js（慎水母）、statuses.js（無害低語的韌性）。
 
+// 多人（docs/PLAN.md M4）：這個檔案目前只照顧第一位英雄（primaryHero）；要改成「每位英雄」。
 import { emit, ticks, schedule } from "./world.js";
+import { primaryHero } from "./heroes.js";
 import { createRng, hashSeed, nextFloat, range, randomRound } from "./rng.js";
 import { heal } from "./combat.js";
 import { applyHunterBuff } from "./hunted.js";
@@ -113,12 +115,12 @@ export function lucidOnEnemySpawn(world, e) {
 export function tickLucid(world) {
   const fx = world.lucidFx;
   if (!fx) return;
-  const hero = world.hero;
+  const hero = primaryHero(world);
   // 虛命繩：第一次清房 0.4 秒後回復已損失生命 25%（規格 onRoomClear＋isRevisit 守門；多人的倒地復活本作沒有）
   if (fx.falseLifeline && !fx.healedOnClear && world.flags.cleared && ["combat", "boss"].includes(world.nodeType)) {
     fx.healedOnClear = true;
     schedule(world, fx.falseLifeline.delay, (w) => {
-      const h = w.hero;
+      const h = primaryHero(w);
       if (!h?.alive) return;
       const amount = (h.maxHp - h.hp) * fx.falseLifeline.missingHealthHealRatio;
       if (heal(w, h, amount, "lucid") > 0) emit(w, "lucid.lifeline", { x: h.x, y: h.y });

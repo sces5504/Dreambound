@@ -2,6 +2,7 @@
 // 建立時發 projectile.spawn，結束時發 projectile.end；顯示層用實體位置畫彈心與拖尾。
 
 import { addEntity, emit, victimsOf, solidRects } from "./world.js";
+import { focusOn, pushFocus, popFocus } from "./heroes.js";
 import { circleRectPush, dist2, angleTo, turnToward } from "./geometry.js";
 import { dealDamage } from "./combat.js";
 import { isSolidForShots } from "./room_grid.js";
@@ -43,10 +44,12 @@ function hitsWall(world, p) {
 }
 
 export function updateProjectiles(world, heroDt, enemyDt) {
+  pushFocus(world, null); // 迴圈裡每個實體用 focusOn 對準焦點
   for (const p of world.entities) {
     if (p.type !== "projectile" || !p.alive) continue;
     const dt = p.team === "hero" ? heroDt : enemyDt;
-    if (dt <= 0) continue; // 慢動作中這 tick 敵方不動
+    if (dt <= 0) continue;
+    focusOn(world, p); // 焦點英雄＝發射它的英雄（敵人的投射物＝發射當下的目標）
     if (p.homingId) {
       const target = world.entities.find((e) => e.id === p.homingId && e.alive);
       if (target) p.dir = turnToward(p.dir, angleTo(p.x, p.y, target.x, target.y), p.turnRate * dt);
@@ -76,4 +79,5 @@ export function updateProjectiles(world, heroDt, enemyDt) {
       if (!p.pierce) { endProjectile(world, p, "hit"); break; }
     }
   }
+  popFocus(world);
 }

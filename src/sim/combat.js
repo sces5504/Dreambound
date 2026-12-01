@@ -13,6 +13,7 @@ import { chargeFromDamage, chargeFromKill } from "./ultimate_charge.js"; // 終�
 import { checkMirageBreak, mirageOnHeroHit, mirageProtectedHit, delusionHealFactor } from "./mirage_skin.js";
 import { limboOnHeroHit } from "./limbo.js"; // 靈薄獄
 import { lucidDamageAmp, lucidOnKill } from "./lucid_dreams.js"; // 清醒夢（擁抱凡軀、宿命沼／至暗衝動的擊殺；src/sim/lucid_dreams.js）
+import { creditedHero, heroById, pushFocus, popFocus } from "./heroes.js"; // 多英雄：這一下算誰的、誰受傷
 
 /**
  * @param {object} world
@@ -30,6 +31,18 @@ import { lucidDamageAmp, lucidOnKill } from "./lucid_dreams.js"; // 清醒夢（
  * @returns {null | {amount:number, crit:boolean, killed:boolean}}
  */
 export function dealDamage(world, hit) {
+  // 焦點英雄（world.hero）在結算這一下的期間：英雄這邊出手 → 出手的英雄（他的精華、命中效果、擊殺效果）；
+  // 敵人打英雄 → 受傷的那位（他的受傷反應、致命保護）。其他情況維持原本的焦點。
+  const { target, source = null } = hit;
+  const owner = source && source.team === "hero" ? creditedHero(world, source) : target?.type === "hero" ? (heroById(world, target.id) ?? target) : null;
+  if (!owner) return resolveDamage(world, hit);
+  pushFocus(world, owner);
+  const result = resolveDamage(world, hit);
+  popFocus(world);
+  return result;
+}
+
+function resolveDamage(world, hit) {
   const { target, source = null } = hit;
   if (!target || !target.alive || !target.hittable || target.spawning) return null;
   const origin = hit.origin ?? (source ? { x: source.x, y: source.y } : { x: target.x, y: target.y });
@@ -223,8 +236,13 @@ export function killEntity(world, target, killer) {
     onEnemyKilled(world, target); // 經驗、升級、回復球（規格）
     if (world.lucidFx) lucidOnKill(world, target, killer); // 清醒夢：宿命沼的擊殺時間、至暗衝動的升級
     chargeFromKill(world, target, killer); // 終極技充能：擊殺怪物
-    const hero = world.hero;
-    if (killer && !(world.lucidFx?.urge && killer.team === "enemy") && hero?.alive && hero.hooks) for (const fn of hero.hooks.onKill) fn(world, hero, target); // 至暗衝動：怪物殺怪物不算英雄的擊殺效果
+    // 擊殺效果算在「出手的英雄」頭上（召喚物、投射物算擁有者；只有一位英雄時查不到也算他的，跟以前一樣）
+    const hero = killer ? creditedHero(world, killer) : null;
+    if (killer && !(world.lucidFx?.urge && killer.team === "enemy") && hero?.alive && hero.hooks) {
+      pushFocus(world, hero);
+      for (const fn of hero.hooks.onKill) fn(world, hero, target); // 至暗衝動：怪物殺怪物不算英雄的擊殺效果
+      popFocus(world);
+    }
   }
 }
 

@@ -5,6 +5,7 @@
 //         stars_more_skill.js（星座改技能類型）、ui/hud.js（充能進度）。
 
 import { ticks } from "./world.js";
+import { heroById } from "./heroes.js";
 import { monsterType } from "./progression.js";
 
 /** 充能中的 cooldownUntil：很大的 tick，所有「冷卻中？」的判斷都成立；充滿時改回目前 tick。 */
@@ -25,8 +26,7 @@ const isMonster = (e) => e?.type === "enemy" && e.team === "enemy";
 function heroOf(world, source) {
   if (!source) return null;
   if (source.type === "hero") return source;
-  if (source.ownerId && world.hero?.id === source.ownerId) return world.hero;
-  return null;
+  return source.ownerId ? heroById(world, source.ownerId) : null;
 }
 
 /** 終極技的冷卻倍率（規格 sbCooldownMultiplier × 技能急速；沒有等級急速：GameManager.GetGainedSkillHastePerSkillLevel 對終極技回 0）。 */

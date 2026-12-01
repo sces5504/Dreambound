@@ -4,7 +4,9 @@
 // 道具、獎勵與互動在 src/run/run.js（roomMods 段）與 session.js；數值在 src/content/batches/roommods_more.js。
 // 注意循環 import：這個檔案只在函式裡使用 import 進來的東西（world.js → room_mods.js → batches → 這裡）。
 
+// 多人（docs/PLAN.md M4）：這個檔案目前只照顧第一位英雄（primaryHero）；要改成「每位英雄」。
 import { addEntity, emit, ticks, schedule, moveEntity, DT } from "../world.js";
+import { primaryHero } from "../heroes.js";
 import { nextFloat, int, range } from "../rng.js";
 import { dist } from "../geometry.js";
 import { dealDamage } from "../combat.js";
@@ -33,7 +35,7 @@ const propsOf = (world) => world.roomPropSpots ?? [];
 
 /** 房間內隨機可走的位置（推出障礙物）。 */
 function randomSpot(world, { minHero = 0, margin = 2, r = 0.6 } = {}) {
-  const room = world.room, h = world.hero ?? { x: room.heroSpawn.x, y: room.heroSpawn.y };
+  const room = world.room, h = primaryHero(world) ?? { x: room.heroSpawn.x, y: room.heroSpawn.y };
   let p = null;
   for (let i = 0; i < 12; i++) {
     p = { x: range(world.rng, margin, room.w - margin), y: range(world.rng, margin, room.h - margin), r };
@@ -148,7 +150,7 @@ export const ROOMMODS_MORE = {
       }
     },
     tick(world, def) {
-      const p = def.params, h = world.hero;
+      const p = def.params, h = primaryHero(world);
       if (h.alive) for (const s of world.entities) {
         if (s.type !== "pickup" || s.kind !== "stardust" || !s.alive || dist(s.x, s.y, h.x, h.y) > 0.9 + h.r) continue;
         s.alive = false;
@@ -257,7 +259,7 @@ export const ROOMMODS_MORE = {
       const a = world.ambush, p = def.params;
       if (!a) return;
       const sp = a.spawner;
-      if (sp.alive && world.hero.alive && world.tick >= a.nextAt) {
+      if (sp.alive && primaryHero(world).alive && world.tick >= a.nextAt) {
         a.nextAt = world.tick + ticks(p.interval);
         const alive = world.entities.filter((e) => e.alive && e.type === "enemy" && e.behavior !== "modInert").length;
         if (alive < p.aliveCap) {

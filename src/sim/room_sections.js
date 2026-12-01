@@ -4,7 +4,9 @@
 //   島與島之間的傳送祭壇（規格 Shrine_Despair）：走上去就傳到對面的目標點。
 // 呼叫者：encounter.js（startEncounterIfReady → startSectionIfEntered；clearRoom → finishSection）、world.js（每 tick tickSectionRoom）。
 
+// 多人（docs/PLAN.md M4）：這個檔案目前只照顧第一位英雄（primaryHero）；要改成「每位英雄」。
 import { emit, ticks } from "./world.js";
+import { primaryHero } from "./heroes.js";
 import { pointInPoly, nearestOpen, cellIndex } from "./room_grid.js";
 
 const EXIT_RANGE = 1.8; // 離出口多近可以按 F 離開
@@ -21,7 +23,7 @@ function wavesFor(world, section) {
 
 /** 英雄走進還沒打過的戰鬥區段 → 開戰。回傳是否開戰了。 */
 export function startSectionIfEntered(world) {
-  const enc = world.encounter, room = world.room, hero = world.hero;
+  const enc = world.encounter, room = world.room, hero = primaryHero(world);
   if (enc.state !== "idle" || enc.kind === "none" || world.flags.cleared) return false;
   if (!room.sections.some((s) => s.combat)) return startWithoutSection(world); // 沒有戰鬥區段的房間被當戰鬥房用（測試、測試控制台）
   const section = room.sections.find((s) => s.state === "idle" && pointInPoly(hero.x, hero.y, s.poly));
@@ -92,7 +94,7 @@ function setDoors(world, section, closed) {
 
 /** 每 tick：傳送祭壇。 */
 export function tickSectionRoom(world) {
-  const room = world.room, hero = world.hero;
+  const room = world.room, hero = primaryHero(world);
   if (!room.grid || !hero?.alive) return;
   // 出口：開了以後在旁邊按 F 離開——由 session.js onInteract 處理（旁邊沒有物品、祭壇等其他互動時才算，見 nearExit）
   // 傳送祭壇（單向：from → to）
@@ -108,4 +110,4 @@ export function tickSectionRoom(world) {
 }
 
 /** 英雄離出口夠近、可以按 F 離開（HUD 提示、機器人用）。 */
-export const nearExit = (world) => !!world.room.exitAt && world.flags.exitOpen && !world.flags.exitLocked && Math.hypot(world.hero.x - world.room.exitAt.x, world.hero.y - world.room.exitAt.y) <= EXIT_RANGE;
+export const nearExit = (world) => !!world.room.exitAt && world.flags.exitOpen && !world.flags.exitLocked && Math.hypot(primaryHero(world).x - world.room.exitAt.x, primaryHero(world).y - world.room.exitAt.y) <= EXIT_RANGE;

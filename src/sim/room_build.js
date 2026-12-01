@@ -1,7 +1,9 @@
 // 由房間資料＋房間種子建出碰撞佈局：外牆（含出入口缺口）、門、地標、撒點障礙、出生點、祭壇位置。
 // 同一個房間 ID＋同一個種子 → 完全相同的佈局（障礙有碰撞，所以必須在模擬裡、用房間 RNG 產生）。
 
+// 多人（docs/PLAN.md M4）：這個檔案目前只照顧第一位英雄（primaryHero）；要改成「每位英雄」。
 import { range, int } from "./rng.js";
+import { primaryHero } from "./heroes.js";
 import { dist2 } from "./geometry.js";
 import { layoutOf } from "../content/room_layouts/index.js";
 import { makeGrid, cellsInPoly, doorCells, cellCenter, openCell } from "./room_grid.js";
@@ -182,7 +184,7 @@ export function pickSpawnPoint(world, radius, minHeroDistance = 5, maxHeroDistan
   const room = world.room;
   if (room.grid) return pickGridSpawnPoint(world, radius, minHeroDistance, maxHeroDistance);
   const zones = room.spawnZones.length ? room.spawnZones : [{ x: 2, y: 2, w: room.w - 4, h: room.h / 2 }];
-  const hero = world.hero;
+  const hero = primaryHero(world);
   for (let attempt = 0; attempt < 40; attempt++) {
     const z = zones[int(world.rng, zones.length)];
     const x = range(world.rng, z.x + radius, z.x + z.w - radius);
@@ -203,7 +205,7 @@ export function pickSpawnPoint(world, radius, minHeroDistance = 5, maxHeroDistan
  * 前 10 次要求離英雄 ≥ minHeroDistance 且 < maxHeroDistance，之後只要求空間夠（假設：用格子代替導航投影）。
  */
 function pickGridSpawnPoint(world, radius, minHeroDistance, maxHeroDistance) {
-  const room = world.room, grid = room.grid, hero = world.hero;
+  const room = world.room, grid = room.grid, hero = primaryHero(world);
   const section = room.activeSection ?? null;
   let cells = section?.cells?.length ? section.cells : null;
   if (!cells) { // 沒有區段（測試、修飾器刷怪）：英雄附近的可走格

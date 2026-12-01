@@ -2,6 +2,7 @@
 // behavior 名稱 → AI 模組的對照表也在這裡。
 
 import { emit } from "../world.js";
+import { targetHero } from "../heroes.js";
 import { stepAction, thinkDue } from "./common.js";
 import { aiPaused } from "../cutscene.js";
 import { hound, scarab, spitter, warrior, treant, warriorMiniBossSummons } from "./basic_enemies.js";
@@ -28,9 +29,9 @@ export function updateEnemy(world, e, dt) {
   if (ENEMY_AI[e.behavior].preUpdate?.(world, e)) return; // 每 tick 的檢查（靛痕庭首領的生命門檻：受傷當下就進相位，會打斷目前的招式）
   if (e.statuses.stun) return;
   if (stepAction(world, e, dt)) return;
-  if (!world.hero.alive) return;
+  const h = targetHero(world, e); // 這隻敵人的目標（world.js 更新敵人時 world.hero 也是他）
+  if (!h.alive) return;
   // 英雄隱身（鉚影「霧遁」）：不出招也不追
-  const h = world.hero;
   // 2026-11-30 A 組：照規格改成「潛行中看不見，顯形（hero.revealedUntil：潛行 ≥0.65 秒後有敵人在 1.65 格內，顯形 1.45 秒）才看得見」
   if (h.stealthUntil > world.tick && !(h.revealedUntil > world.tick)) return;
   const ai = ENEMY_AI[e.behavior];

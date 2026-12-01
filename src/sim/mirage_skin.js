@@ -7,6 +7,7 @@
 // 資料在 src/content/mirage_skins.js；畫面在 src/render/mirage_fx.js（只看這裡發出的 mirage.* 事件）。
 
 import { emit, ticks, findEntity } from "./world.js";
+import { focusOn, pushFocus, popFocus } from "./heroes.js";
 import { createRng, hashSeed, nextFloat, range, int } from "./rng.js";
 import { angleTo, clamp, dist, lerp } from "./geometry.js";
 import { applyStatus } from "./statuses.js";
@@ -140,10 +141,12 @@ export function checkMirageBreak(world, e, dir = 0) {
 /** world.js 每個敵方 tick 呼叫：特殊攻擊計時、聖庇掃描、庇護斷線、忘語之球變大。 */
 export function tickMirage(world) {
   if (!world.mirage) return;
-  const hero = world.hero;
+  pushFocus(world, null);
   for (const e of world.entities) {
     if (e.type === "projectile" && e.alive && e.mirageOrb) growOrb(world, e);
     if (e.type !== "enemy" || !e.alive) continue;
+    focusOn(world, e); // 處理這隻敵人時 world.hero＝牠的目標（下面的特殊攻擊、預測位置都讀它）
+    const hero = world.focus;
     // 庇護：施放者沒了、幻膚破了、或離太遠（7 格）就斷
     const prot = e.statuses?.mirageProtected;
     if (prot) {
@@ -159,6 +162,7 @@ export function tickMirage(world) {
     e.mirage.nextSpecial = world.enemyClock + ticks(range(world.mirage.rng, ...sa.interval));
     SPECIAL_ATTACKS[e.mirage.id]?.(world, e, p);
   }
+  popFocus(world);
 }
 
 const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);

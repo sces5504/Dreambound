@@ -3,6 +3,7 @@
 // 顯示層據此畫出「形狀＋倒數填滿」，玩家才能判讀危險。
 
 import { addEntity, emit, ticks, victimsOf } from "./world.js";
+import { focusOn, pushFocus, popFocus } from "./heroes.js";
 import { arcHitsCircle, circleHitsCircle, rectHitsCircle } from "./geometry.js";
 import { dealDamage } from "./combat.js";
 
@@ -101,8 +102,10 @@ function resolveArea(world, area) {
 }
 
 export function updateAreas(world) {
+  pushFocus(world, null); // 迴圈裡每個實體用 focusOn 對準焦點
   for (const area of world.entities) {
     if (area.type !== "area" || !area.alive) continue;
+    focusOn(world, area); // 焦點英雄＝放出它的英雄（敵人的範圍＝放出當下的目標）
     if (area.follow) {
       const src = world.entities.find((e) => e.id === area.sourceId);
       if (!src || !src.alive) { cancelArea(world, area); continue; }
@@ -110,4 +113,5 @@ export function updateAreas(world) {
     }
     if (clockNow(world, area.clock) >= area.hitTick) resolveArea(world, area);
   }
+  popFocus(world);
 }

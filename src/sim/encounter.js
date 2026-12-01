@@ -2,7 +2,9 @@
 // 首領房：一波（首領＋登場演出），首領倒下 → 清房並標記勝利。
 // 遭遇設定（哪幾波、哪些敵人、難度倍率）由 src/run/encounters.js 依種子產生後傳進 world。
 
+// 多人（docs/PLAN.md M4）：這個檔案目前只照顧第一位英雄（primaryHero）；要改成「每位英雄」。
 import { emit, ticks } from "./world.js";
+import { primaryHero, withEnemy } from "./heroes.js";
 import { pickSpawnPoint } from "./room_build.js";
 import { createEnemy } from "./enemies/common.js";
 import { killEntity } from "./combat.js";
@@ -20,7 +22,7 @@ export function startEncounterIfReady(world) {
   const enc = world.encounter;
   if (enc.state !== "idle" || !["combat", "boss"].includes(world.nodeType)) return;
   if (world.room.sections) { startSectionIfEntered(world); return; } // 原版房間：走進區段才開戰（room_sections.js）
-  if (world.hero.y > world.room.sealLine) return;
+  if (primaryHero(world).y > world.room.sealLine) return;
   world.flags.sealed = true;
   enc.state = "active";
   enc.timer = 0;
@@ -131,7 +133,7 @@ function spawnBoss(world) {
     ],
     title: { nameKey: def.nameKey, subKey: def.titleKey ?? `${def.id}.title` }, // 字卡副標＝首領稱號（locale 沒有就不顯示）
   });
-  ENEMY_AI[def.behavior]?.onBossSpawn?.(world, boss); // 首領 AI 的登場掛點（例：凜冬獵王在演出中吼叫）
+  withEnemy(world, boss, () => ENEMY_AI[def.behavior]?.onBossSpawn?.(world, boss)); // 首領 AI 的登場掛點（例：凜冬獵王在演出中吼叫）
 }
 
 /**
@@ -144,12 +146,12 @@ export function forceClearRoom(world) {
   if (world.flags.cleared || ["clearing", "cleared", "done"].includes(enc.state)) return { ok: false, reason: "已經通關" };
   if (enc.kind === "boss") {
     if (enc.state !== "active" || enc.waveDelay > 0) return { ok: false, reason: "首領還沒出現（先走進首領房）" };
-    for (const e of aliveEnemies(world)) { e.invulnUntil = 0; e.hp = 0; killEntity(world, e, world.hero); }
+    for (const e of aliveEnemies(world)) { e.invulnUntil = 0; e.hp = 0; killEntity(world, e, primaryHero(world)); }
     world.flags.bossDefeated = true; // 有死亡攔截的首領（轉階）也算打倒
     return { ok: true };
   }
   enc.spawnQueue = [];
-  for (const e of aliveEnemies(world)) { e.invulnUntil = 0; e.hp = 0; killEntity(world, e, world.hero); }
+  for (const e of aliveEnemies(world)) { e.invulnUntil = 0; e.hp = 0; killEntity(world, e, primaryHero(world)); }
   if (world.room.sections) for (const s of world.room.sections) if (s.state === "idle" && s !== world.room.activeSection) s.state = "cleared";
   clearRoom(world);
   return { ok: true };

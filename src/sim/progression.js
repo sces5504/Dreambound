@@ -9,7 +9,9 @@
 // 呼叫者：combat.js（擊殺時 onEnemyKilled）、hero.js（建立時 applyLevel）、world.js（updatePickups）。
 // 假設：規格的經驗是會飛向英雄的經驗球；本作直接入帳（畫面另演出光點飛向英雄）。回復彈飛行時間本作固定 0.15 秒。
 
+// 多人（docs/PLAN.md M4）：這個檔案目前只照顧第一位英雄（primaryHero）；要改成「每位英雄」。
 import { emit, addEntity, ticks, DT } from "./world.js";
+import { primaryHero } from "./heroes.js";
 import { nextFloat, range, randomRound } from "./rng.js";
 import { dist2 } from "./geometry.js";
 import { heal } from "./combat.js";
@@ -46,7 +48,7 @@ export const monsterType = (e) => (e.boss ? "boss" : e.miniBoss ? "miniBoss" : e
 
 /** 敵人死亡：給經驗（可能升級）、可能掉回復球。召喚物不給（規格：召喚不掉寶）。 */
 export function onEnemyKilled(world, enemy) {
-  const hero = world.hero;
+  const hero = primaryHero(world);
   if (!hero?.alive || enemy.noDrops) return;
   const type = monsterType(enemy);
   const zone = world.encounter.zoneIndex ?? 0;
@@ -107,7 +109,7 @@ function levelUp(world, hero) {
 
 /** 回復球：出生 0.5 秒後，英雄 5 格內就加速飛向英雄，0.75 格內撿起（回復彈 0.15 秒後回復）；沒有吸引對象時累計 16 秒消失。 */
 export function updatePickups(world) {
-  const hero = world.hero;
+  const hero = primaryHero(world);
   if (!hero?.alive) return;
   for (const p of world.entities) {
     if (p.type !== "pickup" || !p.alive || p.kind !== "regenOrb") continue;

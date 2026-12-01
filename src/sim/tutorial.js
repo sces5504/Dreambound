@@ -6,7 +6,9 @@
 // 每一步的提示（locale 鍵）放在 world.tutorial.prompt（變數 promptVars，例 { slot: "w" } → HUD 換成按鍵名稱），HUD 顯示。
 // 呼叫者：world.js（createWorld → initTutorial、stepWorld → tickTutorial）。入口在 src/run/session.js startTutorial（src/run/tutorial.js）。
 
+// 多人（docs/PLAN.md M4）：這個檔案目前只照顧第一位英雄（primaryHero）；要改成「每位英雄」。
 import { emit, ticks, schedule } from "./world.js";
+import { primaryHero } from "./heroes.js";
 import { pointInPoly, doorCells, cellIndex, nearestOpen } from "./room_grid.js";
 import { createEnemy } from "./enemies/common.js";
 import { heal } from "./combat.js";
@@ -26,7 +28,7 @@ export function initTutorial(world) {
   };
   world.flags.exitOpen = false; // 裂隙要走到最後才打開
   world.flags.cleared = true; // 沒有一般遭遇（祭壇、清房流程都不用）
-  protectHero(world.hero);
+  protectHero(primaryHero(world));
 }
 
 /** 規格 Se_PlayTutorialHeroProtection：死亡攔截 → 生命 1；低血量減傷。同一個英雄只掛一次（重建後的新英雄再掛）。 */
@@ -38,7 +40,7 @@ function protectHero(hero) {
   (hero.incomingMods ??= []).push((w, h, hit, d) => (hit.type !== "true" && h.hp / h.maxHp < 0.5 ? d * (h.hp / h.maxHp) : d));
 }
 
-const inSection = (world, k) => { const s = world.room.sections[k]; return !!s && pointInPoly(world.hero.x, world.hero.y, s.poly); };
+const inSection = (world, k) => { const s = world.room.sections[k]; return !!s && pointInPoly(primaryHero(world).x, primaryHero(world).y, s.poly); };
 const allDead = (world) => world.tutorial.spawned.every((e) => !e.alive);
 
 function setDoor(world, cells, closed) {
@@ -66,8 +68,8 @@ function spawnWave(world, list) {
 /** 每 tick（stepWorld，遭遇之前）。 */
 export function tickTutorial(world) {
   const tu = world.tutorial;
-  if (!tu || !world.hero?.alive) return;
-  const d = tu.def, hero = world.hero;
+  if (!tu || !primaryHero(world)?.alive) return;
+  const d = tu.def, hero = primaryHero(world);
   protectHero(hero); // 換配裝（session commit → rebuildHero）後的新英雄
   const go = (stage, prompt, wait = 0) => { tu.stage = stage; tu.prompt = prompt; tu.promptVars = null; tu.at = world.tick + ticks(wait); emit(world, "tutorial.step", { stage, prompt }); };
   if (world.tick < tu.at) return;

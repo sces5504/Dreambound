@@ -2,6 +2,7 @@
 // 狀態存在 entity.statuses[name] = { until, ... }，時間用 tick 計。元素規則見 docs/spec/SKILLS_ESSENCES.md「元素與元素狀態」。
 
 import { emit, ticks } from "./world.js";
+import { focusOn, pushFocus, popFocus } from "./heroes.js";
 import { dealDamage } from "./combat.js";
 import { nextFloat } from "./rng.js";
 import { cameraProtected } from "./cutscene.js"; // 首領推鏡拉走鏡頭時的英雄無敵
@@ -75,8 +76,10 @@ export function slowFactor(target) {
 }
 
 export function updateStatuses(world) {
+  pushFocus(world, null); // 迴圈裡每個實體用 focusOn 對準焦點
   for (const e of world.entities) {
     if (!e.alive) continue;
+    if (e.statuses) focusOn(world, e); // 焦點英雄＝帶著狀態的英雄（敵人身上的＝牠的目標；傷害歸屬另外由 combat.js 看來源）
     if (e.shields?.length) e.shields = e.shields.filter((s) => s.until > world.tick);
     if (!e.statuses) continue;
     for (const [name, s] of Object.entries(e.statuses)) {
@@ -107,4 +110,5 @@ export function updateStatuses(world) {
       }
     }
   }
+  popFocus(world);
 }

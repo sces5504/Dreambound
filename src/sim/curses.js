@@ -5,7 +5,9 @@
 // 計時狀態放在 world.curseState（不放英雄身上：重建英雄不會重設計時）；亂數用 world.curseRng（房間種子衍生的獨立流，沒有詛咒時不碰 world.rng）。
 // 單人遊戲不會抽到的（multiplayerOnly：暗慾、間歇爆裂）在這裡沒有效果。
 
+// 多人（docs/PLAN.md M4）：這個檔案目前只照顧第一位英雄（primaryHero）；要改成「每位英雄」。
 import { emit, ticks, schedule } from "./world.js";
+import { primaryHero } from "./heroes.js";
 import { createRng, hashSeed, nextFloat, int, range } from "./rng.js";
 import { dist } from "./geometry.js";
 import { dealDamage } from "./combat.js";
@@ -123,7 +125,7 @@ function keepEternalDelusion(hero, def) {
 export function tickCurses(world) {
   const list = world.activeCurses;
   if (!list?.length) return;
-  const hero = world.hero;
+  const hero = primaryHero(world);
   if (!hero?.alive) return;
   for (const c of list) {
     const def = CURSES[c.id], i = Math.max(0, Math.min(2, c.strength - 1));
@@ -197,7 +199,7 @@ function tickInductive(world, hero, def, i) {
   schedule(world, def.delay, (w) => {
     emit(w, "telegraph.cancel", { areaId: id });
     emit(w, "curse.smite", { x, y, r: def.radius });
-    const h = w.hero;
+    const h = primaryHero(w);
     if (!h?.alive || dist(h.x, h.y, x, y) > def.radius + h.r) return;
     dealDamage(w, { source: null, target: h, base: h.maxHp * def.damageMaxHp[i], type: "magic", element: "light", tags: { skill: "curse", unblockable: true }, origin: { x, y } });
   });
