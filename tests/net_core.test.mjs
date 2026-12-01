@@ -1,0 +1,74 @@
+// 多人連線的核心（多人 M3）：房主（src/net/host.js）＋客端（src/net/client.js）透過假網路（src/net/transport_memory.js）對打。
+// 假網路可以設延遲、抖動、掉包，時間由測試推進 → 結果可重現。客端的機器人只看「觀看世界」出招，等於真的玩家只看畫面。
+// 驗證：狀態一致、輸入不掉（按一下的鍵也不掉）、掉包會自己要完整一份並收斂、換房間、自己的移動預測誤差有限。
+
+import { baseRun } from "../src/run/players.js";
+import { chooseNextNode } from "../src/bot/route.js";
+import { captureState } from "../src/net/snapshot.js";
+import { releasePresses, mergeCommands } from "../src/net/protocol.js";
+import { match, settle, deepEq, wire, idle, refs } from "./net_harness.mjs";
+
+export default {
+  "沒有延遲：客端入座、拿到完整狀態、之後每份差異都接得上；鏡像＝房主的狀態"(t) {
+    const m = match().run(600);
+    t.eq(m.client.seat, 1, "客端坐第 2 位");
+    t.ok(m.client.ready && m.client.stats.keyframes === 1 && m.client.stats.gaps === 0, "一份完整狀態，沒有跳號");
+    t.ok(m.client.stats.snaps > 250, "差異有持續收到");
+    settle(m);
+    t.ok(deepEq(m.client.mirror, wire(captureState(m.session.world, refs))), "鏡像跟房主一樣");
+    const view = m.frame.world, w = m.session.world;
+    t.eq(view.entities.map((e) => e.id), w.entities.map((e) => e.id), "實體與順序一樣");
+    t.ok(view.hero.id === w.heroes[1].id && view.heroes.length === 2, "world.hero＝自己的英雄");
+    t.ok(view.isView && view.room.grid && deepEq(Array.from(view.room.grid.walk), Array.from(w.room.grid.walk)), "房間幾何由客端自己建，跟房主一樣");
+    t.ok(m.eventsSeen > 0, "事件有送到客端");
+  },
+
+  "延遲 80ms＋抖動 30ms：兩人照樣清掉房間；輸入全部被用掉；自己的移動預測誤差有限"(t) {
+    const m = match({ net: { latency: 80, jitter: 30 } }).run(60 * 90, { until: (x) => x.session.world?.flags.cleared });
+    t.ok(m.session.world.flags.cleared, "清房了");
+    t.eq(m.client.stats.gaps, 0, "可靠有序的通道不會跳號");
+    t.ok(m.client.pending < 30, `沒被確認的輸入堆積：${m.client.pending}`);
+    t.ok(m.maxError < 4, `預測位置跟房主差太多：${m.maxError.toFixed(2)} 格`);
+  },
+
+  "按一下的鍵不會掉：延遲下只按一個 tick 的 Q，房主的英雄確實施放了"(t) {
+    const m = match({ net: { latency: 60, jitter: 20 } }).run(120, { hostCmd: idle, clientCmd: idle });
+    const hero = () => m.session.world.heroes[1];
+    const before = hero().skills.q.cooldownUntil ?? 0;
+    const aim = { ...idle, ax: hero().x + 3, ay: hero().y };
+    m.run(1, { hostCmd: idle, clientCmd: { ...aim, q: true } });
+    m.run(60, { hostCmd: idle, clientCmd: aim });
+    t.ok((hero().skills.q.cooldownUntil ?? 0) > before || hero().skills.q.charges < hero().skills.q.maxCharges, "Q 有放出來");
+  },
+
+  "房主沒收到新輸入時沿用上一筆，但按一下的鍵要放開；積太多時併成一筆、按過的鍵不掉"(t) {
+    t.eq(releasePresses({ ...idle, mx: 1, attack: true, q: true, dismantle: true }), { ...idle, mx: 1, attack: true });
+    t.eq(mergeCommands([{ ...idle, mx: 1, dodge: true }, { ...idle, mx: -1, ax: 5 }]), { ...idle, mx: -1, ax: 5, dodge: true });
+  },
+
+  "掉包 10%、不保序：客端發現跳號 → 要完整一份 → 之後又接得上，最後鏡像＝房主"(t) {
+    const m = match({ net: { latency: 40, jitter: 40, loss: 0.1, ordered: false } }).run(900);
+    t.ok(m.client.stats.gaps > 0 && m.client.stats.keyframes > 1, `有偵測到掉包並重新要完整狀態（gaps ${m.client.stats.gaps}、完整 ${m.client.stats.keyframes}）`);
+    m.hub.options.loss = 0; // 網路恢復
+    m.run(120);
+    settle(m);
+    t.ok(deepEq(m.client.mirror, wire(captureState(m.session.world, refs))), "收斂到房主的狀態");
+  },
+
+  "換房間：世代＋1，客端換一個新的觀看世界；舊房間的訊息不會混進來"(t) {
+    const m = match({ net: { latency: 50 } });
+    m.run(60 * 120, { until: (x) => x.session.view !== "room" });
+    t.eq(m.session.view, "map", "第一間打完回到地圖");
+    const firstView = m.frame.world, firstEpoch = m.client.epoch;
+    m.session.chooseNode(m.session.forPlayer(0, () => chooseNextNode(m.session.run, { targetRooms: 7 })));
+    m.run(120);
+    t.ok(m.client.epoch === firstEpoch + 1 && m.host.epoch === m.client.epoch, "世代＋1");
+    t.ok(m.frame.world !== firstView && m.frame.world.roomId === m.session.world.roomId, "新的觀看世界＝新房間");
+    t.ok(baseRun(m.session.run).cleared.length >= 1);
+  },
+
+  "同樣的網路設定與種子 → 兩場結果一樣（可重現）"(t) {
+    const snap = () => { const m = match({ net: { latency: 70, jitter: 25, seed: 9 } }).run(900); return JSON.stringify(captureState(m.session.world, refs)); };
+    t.eq(snap(), snap());
+  },
+};

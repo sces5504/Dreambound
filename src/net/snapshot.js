@@ -7,6 +7,8 @@
 // 通用做法新增內容時不用改這裡。保險：tests/net_snapshot.test.mjs 用 29 份凍結的腳本逐 tick 驗證「還原出來的＝房主的」。
 // 這個檔案只處理資料，不碰網路（傳輸在 src/net/transport_*.js）。呼叫者：src/net/host.js、src/net/client.js。
 
+import { currentMoveSpeed } from "../sim/hero.js";
+
 const DELETED = "\u0001del"; // 差異裡表示「這個欄位沒了」
 const INF = "\u0001+inf", NEG_INF = "\u0001-inf", NAN = "\u0001nan"; // JSON 存不了的數字
 
@@ -61,6 +63,9 @@ function plain(value, refs, skip = null) {
   return out;
 }
 
+/** 單一值 → 純資料（事件等零散資料用）。 */
+export const plainValue = (value, refs) => plain(value, refs);
+
 /** 房間裡會變的部分：每個區段的狀態、目前在打的區段、關著的房門格。 */
 function roomState(room) {
   const closed = [];
@@ -80,6 +85,8 @@ export function captureState(world, refs) {
   state.heroes = world.heroes.map((h) => h.id);
   state.entities = {};
   for (const e of world.entities) state.entities[e.id] = plain(e, refs, SKIP_ENTITY);
+  // 給客端預測自己的移動用：這位英雄現在的移速、能不能自由移動（沒被暈、不在不能動的動作裡）
+  for (const h of world.heroes) state.entities[h.id].net = { speed: currentMoveSpeed(world, h), free: h.alive && !h.statuses?.stun && !h.knock && (!h.action || !!h.action.allowMove) && !world.cutscene && !(world.hitstop > 0) };
   state.loot = plain(world.lootByPlayer ?? [world.loot], refs);
   return state;
 }

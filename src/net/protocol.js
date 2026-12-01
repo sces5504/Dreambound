@@ -1,0 +1,25 @@
+// 多人連線的訊息格式與共用常數（房主與客端都用）。訊息都是可以直接 JSON 的物件，欄位 t＝種類。
+// 客端 → 房主：
+//   { t: "hello", name, playerId, version }      想加入（大廳在 M6；M3 的測試入口直接入座）
+//   { t: "in", list: [[seq, 編碼後的命令], …] }   輸入：還沒被確認的全部一起送（掉了一包也補得回來）；命令編碼見 src/run/commands.js
+//   { t: "need", epoch }                          請房主重送完整狀態（發現序號跳號、或太久沒收到）
+// 房主 → 客端：
+//   { t: "room", epoch, seat, seats, roomId, roomSeed, nodeType, n, tick, state }   進房／重送：完整狀態（seat＝收的人坐第幾位）
+//   { t: "snap", epoch, n, tick, d, ev, ack }     每 SNAP_EVERY 個 tick：d＝跟上一份的差異（沒變就省略）、ev＝這段時間的事件、ack＝每個座位已經用掉的輸入序號
+// epoch＝房間世代（每次進新房間＋1，舊房間的訊息一律丟掉）；n＝這個房間裡的第幾份（客端檢查有沒有跳號）。
+// 呼叫者：src/net/host.js、src/net/client.js。
+
+export const PROTOCOL_VERSION = 1;
+export const SNAP_EVERY = 2; // 每幾個 tick 送一份狀態（60Hz 模擬 → 30Hz）
+export const INPUT_KEEP = 30; // 一包輸入最多帶幾筆還沒確認的
+export const INTERP_TICKS = 3; // 客端畫面比收到的最新狀態晚幾個 tick（拿來平滑別人的移動）
+
+/** 命令裡「按一下」的鍵：房主沒收到新輸入而沿用上一筆時要清掉，不然會重複觸發（例：拆解）。 */
+export const PRESS_KEYS = ["q", "w", "e", "r", "dodge", "interact", "dismantle"];
+export const releasePresses = (cmd) => (cmd ? { ...cmd, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false } : cmd);
+/** 把好幾筆命令併成一筆（房主積太多輸入時追進度）：移動與瞄準用最新的，按鍵只要有一筆按了就算。 */
+export function mergeCommands(list) {
+  const out = { ...list[list.length - 1] };
+  for (const c of list) { for (const k of PRESS_KEYS) if (c[k]) out[k] = true; if (c.attack) out.attack = true; }
+  return out;
+}
