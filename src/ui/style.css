@@ -131,6 +131,12 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: .12em;
 .seat.you { border-color: var(--gold-dim); color: var(--text); font-family: var(--serif); }
 .seat.you em { font-style: normal; font-size: 10px; color: var(--gold); border: 1px solid var(--gold-dim); padding: 0 4px; margin-left: auto; }
 .seat.empty { border-style: dashed; justify-content: center; opacity: .6; }
+.seat.add-bot { font-family: var(--sans); cursor: pointer; opacity: .85; color: var(--muted); transition: border-color .15s, color .15s, opacity .15s; } /* 空位：點一下加入電腦隊友 */
+.seat.add-bot:hover { opacity: 1; color: var(--text); border-color: var(--gold-dim); }
+.seat.bot em { color: #b5b6ff; border-color: #55568a; }
+.seat.bot.mine { cursor: pointer; } .seat.bot.mine:hover { border-color: var(--gold-dim); }
+.seat-x { margin-left: 2px; width: 16px; height: 16px; line-height: 13px; padding: 0; border: 1px solid #3a3a30; background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; }
+.seat-x:hover { color: var(--red); border-color: var(--red); }
 .seat-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 8px var(--teal); }
 .party-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 /* 多人大廳：暱稱／房間碼輸入框、座位上的名字與狀態 */

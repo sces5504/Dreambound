@@ -294,6 +294,40 @@ export default {
     t.eq([client.status, client.frame(hub.now)?.world.nodeType], ["room", "start"], "房主開始跑之後：客端進了起點房");
   },
 
+  "一個人＋兩位電腦隊友（沒有任何連線）：從起點房出發，房主選路 → 電腦自動準備、馬上走；電腦會打怪；房主倒地後電腦清完房間會來遺魂救人"(t) {
+    const hub = createHub();
+    const session = createSession({ content, storage: createMemoryStorage(), coop: true, startRoom: true, chooseBossUpgrade: true, onWorldCreated: (w) => { w.strictHero = true; } });
+    const players = [{ id: "host", name: "房主", heroId: "hero.verdedge" }, { id: "bot-1", name: "電腦 1", heroId: "hero.flinttrail", bot: true }, { id: "bot-2", name: "電腦 2", heroId: "hero.rimeforge", bot: true }];
+    const host = createHost({ session, transport: hub.endpoint("host"), refs, maxSeats: 3, names: players.map((p) => p.name), now: () => hub.now });
+    t.eq([host.assignBot("bot-1"), host.assignBot("bot-2")], [1, 2], "兩個電腦座位");
+    session.newCoopRun({ seed: 21, players });
+    const run = baseRun(session.run);
+    const step = (cmd = idle) => { host.tick(cmd); hub.advance(TICK); };
+    for (let i = 0; i < 30; i++) step();
+    t.eq([session.view, session.world.nodeType, session.world.heroes.length], ["room", "start", 3], "三位英雄在起點房");
+    // 電腦不會自己提案（有真人在）：等了 5 秒還在起點房
+    for (let i = 0; i < 300; i++) step();
+    t.ok(session.world.nodeType === "start" && !session.travelInfo(), "電腦隊友等真人決定去哪");
+    // 房主在出口選路 → 兩位電腦馬上準備 → 立刻出發
+    let w = session.world;
+    w.heroes[0].x = w.room.exitAt.x; w.heroes[0].y = w.room.exitAt.y + 0.5;
+    step();
+    const dest = run.map.nodes[0].edges.find((i) => run.map.nodes[i].type === "combat") ?? run.map.nodes[0].edges[0];
+    t.ok(session.forPlayer(0, () => session.proposeNode(dest)).ok, "房主提案");
+    for (let i = 0; i < 5 && session.world === w; i++) step();
+    t.ok(session.world !== w && run.currentNode === dest, "電腦自動準備：幾個 tick 內全隊就出發了（沒有等 6 秒）");
+    // 戰鬥房：房主站著不動，電腦自己把房間清掉
+    w = session.world;
+    w.devGod = false;
+    const kills0 = w.stats.kills ?? 0;
+    for (let i = 0; i < 60 * 150 && session.world === w && !w.flags.cleared; i++) step();
+    t.ok(w.flags.cleared && (w.stats.kills ?? 0) > kills0, `電腦隊友清掉了戰鬥房（擊殺 ${w.stats.kills}）`);
+    // 房主倒地 → 清完的房間裡出現遺魂 → 電腦走過去救
+    knockOut(w, w.heroes[0], null);
+    for (let i = 0; i < 60 * 20 && session.world === w && w.heroes[0].knockedOut; i++) step();
+    t.ok(!w.heroes[0].knockedOut && session.view === "room", "電腦隊友到遺魂旁把房主救起來了");
+  },
+
   "同樣的網路設定與種子 → 兩場結果一樣（可重現）"(t) {
     const snap = () => { const m = match({ net: { latency: 70, jitter: 25, seed: 9 } }).run(900); return JSON.stringify(captureState(m.session.world, refs)); };
     t.eq(snap(), snap());

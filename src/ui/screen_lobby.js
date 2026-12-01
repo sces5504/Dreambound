@@ -26,9 +26,12 @@ import { mirageDefaultOn } from "../sim/mirage_skin.js";
 /** 隊伍區：沒有房間時＝暱稱＋建立／加入；在房間裡＝座位（暱稱、角色、準備）＋房間碼＋邀請連結。 */
 function partyHtml(content, mp, room) {
   if (!mp) return `<div class="party-label">${esc(t("ui.lobby.party"))} <b>1 / 4</b></div>`;
+  // 空位：房主（或還沒有房間的人）點一下＝加入一位電腦隊友
+  const addBot = `<button class="seat empty add-bot" data-mp="addBot" title="${esc(t("mp.lobby.addBotHint"))}">${esc(t("mp.lobby.addBot"))}</button>`;
   if (!room) {
     return `
       <div class="party-label">${esc(t("ui.lobby.party"))}</div>
+      <div class="party-seats">${addBot}</div>
       <div class="party-actions">
         <input class="mp-input" data-mp="name" maxlength="12" placeholder="${esc(t("mp.lobby.name"))}" value="${esc(mp.name)}">
         <button class="btn small" data-mp="create">${esc(t("ui.lobby.mpCreate"))}</button>
@@ -40,10 +43,17 @@ function partyHtml(content, mp, room) {
   }
   const seat = (s, i) => {
     const hero = s.heroId && content.has(s.heroId) ? t(content.get(s.heroId).nameKey) : t("mp.lobby.picking");
+    if (s.bot) { // 電腦隊友：房主點座位換角色、按 × 移除；其他人只能看
+      const body = `<span class="seat-dot"></span><span class="seat-name">${esc(s.name)}<small>${esc(hero)}</small></span><em>${esc(t("mp.lobby.botMark"))}</em>`;
+      return room.role === "host" && !room.resuming
+        ? `<div class="seat bot mine" data-bot="${i}" title="${esc(t("mp.lobby.botHint"))}">${body}<button class="seat-x" data-bot-remove="${i}" title="${esc(t("mp.lobby.botRemove"))}">×</button></div>`
+        : `<div class="seat bot">${body}</div>`;
+    }
     const mark = s.host ? `<em>${esc(t("ui.lobby.host"))}</em>` : s.absent ? `<em class="wait">${esc(t("mp.lobby.absent"))}</em>` : `<em class="${s.ready ? "ok" : "wait"}">${esc(t(s.ready ? "mp.lobby.readyMark" : "mp.lobby.notReady"))}</em>`;
     return `<div class="seat ${i === room.you ? "you" : ""}"><span class="seat-dot"></span><span class="seat-name">${esc(s.name || t("mp.lobby.noName"))}<small>${esc(hero)}</small></span>${mark}</div>`;
   };
-  const empty = Array.from({ length: Math.max(0, room.max - room.seats.length) }, () => `<div class="seat empty">${esc(t("ui.lobby.emptySeat"))}</div>`).join("");
+  const canAdd = room.role === "host" && !room.resuming;
+  const empty = Array.from({ length: Math.max(0, room.max - room.seats.length) }, (_, k) => (canAdd && k === 0 ? addBot : `<div class="seat empty">${esc(t("ui.lobby.emptySeat"))}</div>`)).join("");
   const status = room.error ? `✕ ${room.error}` : room.denied ? t(`mp.lobby.denied.${room.denied}`) : room.net !== "connected" && room.net !== "waiting" ? t(`mp.net.${room.net}`)
     : room.role === "client" ? (room.you < 0 ? t("mp.lobby.joining") : room.ready ? t("mp.lobby.waitHost") : t("mp.lobby.hostSets"))
     : room.resuming ? t("mp.lobby.resuming") : room.seats.length < 2 ? t("mp.lobby.needTwo") : room.canStart ? "" : t("mp.lobby.waitAll");
@@ -69,6 +79,10 @@ function wireParty(node, ctx, mp, room, state) {
   if (q("resume")) q("resume").onclick = () => { audio.ui("click"); saveName(); mp.create({ resume: true }); };
   if (q("join")) q("join").onclick = () => { audio.ui("click"); saveName(); mp.join(q("code").value); };
   if (q("leave")) q("leave").onclick = () => { audio.ui("click"); mp.leave(); };
+  // 電腦隊友：點空位加入、點座位換角色、× 移除
+  if (q("addBot")) q("addBot").onclick = () => { audio.ui("click"); saveName(); mp.addBot(); };
+  node.querySelectorAll("[data-bot]").forEach((n) => { n.onclick = (ev) => { if (ev.target.closest("[data-bot-remove]")) return; audio.ui("click"); mp.cycleBot(Number(n.dataset.bot)); }; });
+  node.querySelectorAll("[data-bot-remove]").forEach((n) => { n.onclick = () => { audio.ui("click"); mp.removeBot(Number(n.dataset.botRemove)); }; });
   if (q("copy")) q("copy").onclick = () => { audio.ui("click"); navigator.clipboard?.writeText(room.link).then(() => { q("copy").textContent = t("mp.lobby.copied"); }).catch(() => { window.prompt(t("mp.lobby.copy"), room.link); }); };
   if (!room) return;
   // 回報自己現在選的角色（起始配裝、星座在按準備／出發時再帶最新的）；房主另外回報全隊的設定

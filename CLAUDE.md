@@ -181,7 +181,7 @@ src/net/                   ── 多人連線（docs/MULTIPLAYER_HANDOFF.md、d
   transport_webrtc.js      跨電腦的傳輸（WebRTC 資料通道，PeerJS＋公開信令；網址 &net=rtc）；ice_config.js＝STUN／TURN 清單（預留 TURN）
   host_clock.js            房主的模擬時鐘（背景 Worker 計時器＋網頁鎖；分頁在背景也照跑）
   mp_session.js            給主程式與介面的 session 替身（hostFacade、clientFacade）
-  lobby.js                 多人大廳的連線邏輯（入座、暱稱、選角、準備、房主設定、開始）
+  lobby.js                 多人大廳的連線邏輯（入座、暱稱、選角、準備、房主設定、開始、電腦隊友座位 addBot）
   mp_boot.js               多人的啟動：大廳控制器（房間碼、邀請連結 ?room=碼、開始後交出 mp 物件）＋開發用入口（?mp=host｜join&room=代號）
 src/bot/autopilot.js       確定性機器人（測試與示範）；route.js 機器人選路（自由地圖）
 src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）

@@ -61,6 +61,11 @@ export function startMultiplayer({ params, content, storage }) {
   return clientGame({ client, transport, room });
 }
 
+/** 照座位順序讓每位玩家入座：真人記下連線與玩家 id（掉線重連認人用），電腦隊友開一個由機器人代打的座位。第一位＝房主自己（座位已經在了）。 */
+function seatPlayers(host, players) {
+  players.forEach((p, i) => { if (p.bot) host.assignBot(p.id); else if (i > 0 && p.peer !== null) host.assign(p.peer, p.id); });
+}
+
 /**
  * 開局時每個座位的玩家資料。全隊的設定（難度、清醒夢、靈薄獄、幻膚、種子）只用房主的 opts；每個人自己的只有角色、起始配裝、星座、既視感。
  * seats＝大廳交出來的座位（第一位＝房主，他的角色等以 opts 為準：按出發那一刻的選擇）。靈薄獄不能帶既視感（規格 EnforceGameRules）→ 不管客端送什麼，房主這邊都拿掉。
@@ -92,6 +97,7 @@ export function createLobbyController({ content, storage, params }) {
   const bump = () => { version++; };
   const transportFor = (role, code) => withNetControls(local ? createLocalTransport({ room: code, id: role === "host" ? "host" : `c-${playerId}-${Math.random().toString(36).slice(2, 6)}` }) : createWebRtcTransport({ room: code, role }));
   const me = () => ({ id: playerId, name: name || t("mp.lobby.noName") });
+  const fmtName = (n) => t("mp.lobby.botName").replace("{n}", n);
 
   // 客端重新整理網頁後自動回到同一個房間（保留期 60 秒內；房主用玩家 id 認人）。紀錄放 sessionStorage：只在這個分頁有效。
   const REJOIN_KEY = "dreambound.mp.rejoin";
@@ -180,6 +186,24 @@ export function createLobbyController({ content, storage, params }) {
     },
     /** 畫面要不要重畫：這個字串變了就重畫。 */
     key() { return room ? `${version}:${room.transport.status ?? ""}:${room.transport.error ?? ""}` : "-"; },
+    // ── 電腦隊友（房主）：點隊伍的空位加入；還沒有房間就先建立一個（一個人也能玩多人模式，朋友照樣可以加入剩下的空位）──
+    /** 加一位電腦隊友。角色挑一個隊伍裡還沒有人用的（都用過了就從頭輪）。 */
+    addBot() {
+      if (!room) this.create();
+      if (room?.role !== "host") return false;
+      const heroes = content.all("hero").filter((h) => !h.unavailable).map((h) => h.id);
+      const used = new Set(room.lobby.seats.map((x) => x.heroId));
+      const n = room.lobby.seats.filter((x) => x.bot).length + 1;
+      return room.lobby.addBot(heroes.find((id) => !used.has(id)) ?? heroes[n % heroes.length], fmtName(n));
+    },
+    /** 第 i 個座位的電腦隊友換下一個角色。 */
+    cycleBot(i) {
+      if (room?.role !== "host") return false;
+      const heroes = content.all("hero").filter((h) => !h.unavailable).map((h) => h.id);
+      const cur = heroes.indexOf(room.lobby.seats[i]?.heroId);
+      return room.lobby.setBotHero(i, heroes[(cur + 1) % heroes.length]);
+    },
+    removeBot(i) { return room?.role === "host" ? room.lobby.removeBot(i) : false; },
     /** 大廳每次重畫時回報目前選的角色與（房主的）設定。 */
     setPick(pick) { room?.lobby.setPick(pick); },
     setSettings(settings) { if (room?.role === "host") room.lobby.setSettings(settings); },
@@ -192,7 +216,7 @@ export function createLobbyController({ content, storage, params }) {
       const players = startPlayers(room.lobby.start(), opts);
       const session = createSession({ content, storage, coop: true, chooseBossUpgrade: true, startRoom: true });
       const host = createHost({ session, transport: room.transport, refs, maxSeats: players.length, names: players.map((p) => p.name) });
-      players.forEach((p) => { if (p.peer !== null) host.assign(p.peer, p.id); }); // 記下每個座位的玩家 id（掉線重連認人用）
+      seatPlayers(host, players);
       session.newCoopRun({ seed: opts.seed, difficulty: opts.difficulty, lucidDreams: opts.lucidDreams ?? [], limbo: opts.limbo ?? 0, mirageSkin: opts.mirageSkin, players });
       game = hostGame({ session, host, transport: room.transport, room: room.code });
       return true;
@@ -205,7 +229,7 @@ export function createLobbyController({ content, storage, params }) {
       write(COOP_SAVE_KEY, JSON.stringify(env));
       const session = createSession({ content, storage, coop: true, chooseBossUpgrade: true, startRoom: true });
       const host = createHost({ session, transport: room.transport, refs, maxSeats: players.length, names: players.map((p) => p.name) });
-      players.forEach((p) => { if (p.peer !== null) host.assign(p.peer, p.id); });
+      seatPlayers(host, players);
       const r = session.continueRun();
       if (!r.ok) throw new Error(`讀不到多人存檔：${r.error}`);
       game = hostGame({ session, host, transport: room.transport, room: room.code });

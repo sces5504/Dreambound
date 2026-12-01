@@ -68,6 +68,34 @@ export default {
     t.eq(normalPlayers.map((p) => [p.heroId, p.dejavu]), [["hero.verdedge", "skill.whirl_blade"], ["hero.flinttrail", "skill.frost_fan"]], "一般：每個人帶自己的既視感、角色");
   },
 
+  "電腦隊友：房主在空位加電腦（永遠準備好）→ 一個人也能開始；可以換角色、移除；客端看得到；房主改設定不會清掉電腦的準備；開始時交出電腦的座位"(t) {
+    const solo = createHostLobby({ transport: createHub().endpoint("host"), me: { id: "p-host", name: "房主" } });
+    solo.setPick(pick("hero.verdedge"));
+    t.ok(!solo.canStart(), "只有自己：不能開始");
+    t.ok(solo.addBot("hero.flinttrail", "電腦 1") && solo.addBot("hero.rimeforge", "電腦 2"), "加兩位電腦隊友");
+    t.eq(solo.seats.map((x) => [x.name, x.bot, x.ready, x.heroId]), [["房主", false, true, "hero.verdedge"], ["電腦 1", true, true, "hero.flinttrail"], ["電腦 2", true, true, "hero.rimeforge"]]);
+    t.ok(solo.canStart(), "一位真人＋電腦：可以開始");
+    t.ok(solo.setBotHero(1, "hero.rivetshade") && solo.seats[1].heroId === "hero.rivetshade", "電腦換角色");
+    t.ok(!solo.setBotHero(0, "hero.rivetshade") && !solo.removeBot(0), "真人的座位不能這樣改");
+    t.ok(solo.removeBot(1) && solo.seats.length === 2 && solo.seats[1].name === "電腦 2", "移除一位：後面的往前補");
+    solo.setSettings({ difficulty: "hard" });
+    t.ok(solo.canStart(), "房主改設定：電腦還是準備好的");
+    const players = solo.start();
+    t.eq(players.map((p) => [p.id, !!p.bot, p.heroId]), [["p-host", false, "hero.verdedge"], ["bot-2", true, "hero.rimeforge"]], "開始：交出電腦的座位（bot）");
+    // 有朋友在的房間：電腦佔一個位子，朋友看得到；滿四個之後不能再加
+    const r = room(["g1"]);
+    r.clients[0].lobby.join(); r.settle();
+    t.ok(r.host.addBot("hero.rimeforge", "電腦 1")); r.settle();
+    t.eq(r.clients[0].lobby.seats.map((x) => x.bot), [false, false, true], "客端看得到電腦隊友");
+    t.ok(r.host.addBot("hero.rimeforge", "電腦 2") && !r.host.addBot("hero.rimeforge", "電腦 3"), "最多四個座位");
+    r.host.setPick(pick("hero.verdedge")); r.clients[0].lobby.setPick(pick("hero.flinttrail")); r.clients[0].lobby.setReady(true); r.settle();
+    t.ok(r.host.canStart(), "真人都準備了就能開始（電腦不用等）");
+    // 續玩：存檔裡的電腦隊友自動回來
+    const again = createHostLobby({ transport: createHub().endpoint("host"), me: { id: "p-host", name: "房主" }, resume: [{ id: "p-host", name: "房主", heroId: "hero.verdedge" }, { id: "bot-1", name: "電腦 1", heroId: "hero.rimeforge" }] });
+    t.ok(again.canStart() && again.seats[1].bot && !again.seats[1].absent, "續玩：電腦隊友直接在座位上");
+    t.eq(again.start().map((p) => !!p.bot), [false, true]);
+  },
+
   "可以選同一個角色；滿四人之後第五個被拒絕；版本不同被拒絕；離開後座位空出來"(t) {
     const r = room(["g1", "g2", "g3", "g4"]);
     r.clients.forEach((c) => { c.lobby.join(); c.lobby.setPick(pick("hero.verdedge")); });

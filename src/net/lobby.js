@@ -5,12 +5,17 @@
 // 訊息（t 欄位）：客端 → 房主 lobby.join { name, playerId, v }、lobby.pick { pick, ready }、lobby.leave；
 //   房主 → 客端 lobby.state { seats, settings, you }、lobby.start、lobby.denied { reason }。
 // 跟遊戲中的訊息共用同一條傳輸；開始之後傳輸交給 host.js／client.js（它們會換掉 onMessage）。
+// 電腦隊友（使用者 2026-12-01：點隊伍的空位加入，讓一個人也能玩多人模式）：房主可以在空位加「電腦」座位（bot: true，沒有連線、永遠準備好），
+//   換角色、移除；開始後由房主端的機器人代打（src/net/host.js assignBot）。其他人照樣可以加入剩下的空位。
 // 呼叫者：src/net/mp_boot.js（大廳控制器）、tests/net_lobby.test.mjs。
 
 import { PROTOCOL_VERSION } from "./protocol.js";
 
 export const MAX_SEATS = 4;
-const publicSeat = (s) => ({ id: s.id, name: s.name, heroId: s.pick?.heroId ?? null, ready: !!s.ready, host: !!s.host, absent: s.peer === undefined });
+const publicSeat = (s) => ({ id: s.id, name: s.name, heroId: s.pick?.heroId ?? null, ready: !!s.ready, host: !!s.host, absent: s.peer === undefined, bot: !!s.bot });
+/** 電腦隊友的玩家 id（存檔也用這個認：續玩時電腦隊友會自動回來）。 */
+export const BOT_ID = "bot-";
+export const isBotId = (id) => typeof id === "string" && id.startsWith(BOT_ID);
 
 /**
  * 房主的大廳。me＝{ id, name }。onChange()：狀態變了（畫面重畫）。
@@ -19,12 +24,13 @@ const publicSeat = (s) => ({ id: s.id, name: s.name, heroId: s.pick?.heroId ?? n
  */
 export function createHostLobby({ transport, me, onChange = () => {}, resume = null }) {
   const seats = resume
-    ? resume.map((p, i) => ({ id: p.id, name: i === 0 ? me.name : p.name, peer: i === 0 ? null : undefined, pick: { heroId: p.heroId }, ready: i === 0, host: i === 0 })) // peer undefined＝還沒來
+    ? resume.map((p, i) => (isBotId(p.id) ? { id: p.id, name: p.name, peer: null, bot: true, pick: { heroId: p.heroId }, ready: true, host: false } // 電腦隊友：直接回來
+      : { id: p.id, name: i === 0 ? me.name : p.name, peer: i === 0 ? null : undefined, pick: { heroId: p.heroId }, ready: i === 0, host: i === 0 })) // peer undefined＝還沒來
     : [{ id: me.id, name: me.name, peer: null, pick: null, ready: true, host: true }];
   let settings = {}, started = false;
   const state = (you) => ({ t: "lobby.state", seats: seats.map(publicSeat), settings, you });
   function broadcast() {
-    seats.forEach((s, i) => { if (s.peer !== null && s.peer !== undefined) transport.send(s.peer, state(i)); });
+    seats.forEach((s, i) => { if (s.peer !== null && s.peer !== undefined && !s.bot) transport.send(s.peer, state(i)); });
     onChange();
   }
   const drop = (peer) => {
@@ -71,12 +77,25 @@ export function createHostLobby({ transport, me, onChange = () => {}, resume = n
     setSettings(next) {
       if (resume || JSON.stringify(next) === JSON.stringify(settings)) return;
       settings = next;
-      for (const s of seats) if (!s.host) s.ready = false;
+      for (const s of seats) if (!s.host && !s.bot) s.ready = false;
       broadcast();
     },
     /** 房主自己選的角色等。 */
     setPick(pick) { if (!resume && JSON.stringify(pick) !== JSON.stringify(seats[0].pick)) { seats[0].pick = pick; broadcast(); } },
     /** 能不能開始：至少兩個人、每個人都選好角色、其他人都準備了。 */
+    /** 加一位電腦隊友（坐在最後一個座位後面）。heroId＝他用的角色；name＝顯示的名字。滿了、已經開始、續玩中＝false。 */
+    addBot(heroId, name) {
+      if (started || resume || seats.length >= MAX_SEATS || !heroId) return false;
+      let n = 1;
+      while (seats.some((s) => s.id === `${BOT_ID}${n}`)) n++;
+      seats.push({ id: `${BOT_ID}${n}`, name: name ?? `Bot ${n}`, peer: null, bot: true, pick: { heroId, picks: {}, stars: [], dejavu: null }, ready: true, host: false });
+      broadcast();
+      return true;
+    },
+    /** 第 i 個座位的電腦隊友換角色。 */
+    setBotHero(i, heroId) { const s = seats[i]; if (started || resume || !s?.bot || !heroId) return false; s.pick = { ...s.pick, heroId }; broadcast(); return true; },
+    /** 移除第 i 個座位的電腦隊友（後面的座位往前補）。 */
+    removeBot(i) { if (started || resume || !seats[i]?.bot) return false; seats.splice(i, 1); broadcast(); return true; },
     canStart: () => (resume ? seats.every((s) => s.host || s.peer === undefined || s.ready) // 續玩：到場的人都準備了就能走（沒來的排除）
       : seats.length >= 2 && seats.every((s) => s.pick?.heroId && (s.host || s.ready))),
     get resuming() { return !!resume; },
@@ -84,8 +103,8 @@ export function createHostLobby({ transport, me, onChange = () => {}, resume = n
     start() {
       started = true;
       const present = seats.filter((s) => s.peer !== undefined);
-      for (const s of present) if (s.peer !== null) transport.send(s.peer, { t: "lobby.start" });
-      return present.map((s) => ({ id: s.id, name: s.name, peer: s.peer, ...s.pick }));
+      for (const s of present) if (s.peer !== null && !s.bot) transport.send(s.peer, { t: "lobby.start" });
+      return present.map((s) => ({ id: s.id, name: s.name, peer: s.peer, ...(s.bot ? { bot: true } : {}), ...s.pick }));
     },
   };
 }
