@@ -8,6 +8,7 @@ import { captureState } from "../src/net/snapshot.js";
 import { releasePresses, mergeCommands } from "../src/net/protocol.js";
 import { match, settle, deepEq, wire, idle, refs, content, TICK } from "./net_harness.mjs";
 import { createClient } from "../src/net/client.js";
+import { splitMessage, createAssembler, CHUNK_CHARS } from "../src/net/chunks.js";
 import { isActiveHero } from "../src/sim/heroes.js";
 import { coopFactor } from "../src/sim/coop_scaling.js";
 
@@ -198,5 +199,19 @@ export default {
     t.ok(!m.session.world.heroes[1].action, "房主還沒收到");
     m.run(60, { hostCmd: idle, clientCmd: { ...aim, attack: false } });
     t.ok(!view.hero.action?.predicted, "之後以房主的動作為準");
+  },
+
+  "大訊息切段：進房的完整狀態切成每段 4000 字以內，組回來一模一樣；小訊息一段；每一段包成 JSON 都遠小於 16 KB"(t) {
+    const m = match().run(60);
+    const big = { t: "room", state: captureState(m.session.world, refs), text: "中文內容".repeat(300) };
+    const parts = splitMessage(big, 7);
+    t.ok(parts.length > 3, `切成 ${parts.length} 段`);
+    t.ok(parts.every((p) => p.t.length <= CHUNK_CHARS && new TextEncoder().encode(JSON.stringify(p)).length < 15000), "每一段都夠小");
+    const asm = createAssembler();
+    let out;
+    for (const p of wire(parts)) out = asm.add(p) ?? out;
+    t.ok(deepEq(out, wire(big)), "組回來一樣");
+    t.eq(splitMessage({ t: "in", list: [] }, 8).length, 1);
+    t.eq(createAssembler().add(splitMessage({ a: 1 }, 9)[0]), { a: 1 });
   },
 };

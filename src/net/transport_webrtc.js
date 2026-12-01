@@ -7,6 +7,7 @@
 // 客端程式一律把房主叫做 "host"（不管 PeerJS 給的 id 是什麼）。呼叫者：src/net/mp_boot.js。
 
 import { iceServers } from "./ice_config.js";
+import { splitMessage, createAssembler } from "./chunks.js"; // 單一訊息有大小上限：切段送、收到再組回來
 
 const SCRIPT = new URL("../vendor/peerjs/peerjs.min.js", import.meta.url).href;
 const hostPeerId = (room) => `dreambound-${String(room).toLowerCase().replace(/[^a-z0-9]/g, "")}-host`;
@@ -29,27 +30,30 @@ function loadPeerJs() {
 export function createWebRtcTransport({ room, role }) {
   const conns = new Map(); // 對方的 id（客端這邊固定叫 "host"）→ 連線
   const queued = []; // 連上之前要送的訊息 [to, msg]
-  let peer = null;
+  let peer = null, sendSeq = 0;
+  /** 真正送出：切成小段（src/net/chunks.js）。 */
+  const sendOn = (conn, msg) => { for (const part of splitMessage(msg, ++sendSeq)) conn.send(part); };
   const transport = {
     id: role === "host" ? "host" : "client", role, status: "signaling", error: null, onMessage: null, onPeerClose: null,
     get peers() { return [...conns.keys()]; },
     send(to, msg) {
       const conn = conns.get(to);
-      if (conn?.open) conn.send(msg);
+      if (conn?.open) sendOn(conn, msg);
       else if (role === "client") queued.push([to, msg]); // 客端：等跟房主連上再送（例如一開始的報到）
     },
-    broadcast(msg) { for (const conn of conns.values()) if (conn.open) conn.send(msg); },
+    broadcast(msg) { for (const conn of conns.values()) if (conn.open) sendOn(conn, msg); },
     close() { peer?.destroy(); conns.clear(); },
   };
   const fail = (reason) => { transport.status = "failed"; transport.error = reason; };
 
   function adopt(conn, name) {
+    const assembler = createAssembler();
     conn.on("open", () => {
       conns.set(name, conn);
       transport.status = "connected";
-      for (const [to, msg] of queued.splice(0)) if (to === name) conn.send(msg);
+      for (const [to, msg] of queued.splice(0)) if (to === name) sendOn(conn, msg);
     });
-    conn.on("data", (msg) => transport.onMessage?.(name, msg));
+    conn.on("data", (part) => { const msg = assembler.add(part); if (msg !== undefined) transport.onMessage?.(name, msg); });
     conn.on("close", () => { conns.delete(name); transport.onPeerClose?.(name); if (role === "client") fail("跟房主的連線中斷了"); });
     conn.on("error", (err) => { if (role === "client") fail(`連線錯誤：${err?.type ?? err}`); });
   }
