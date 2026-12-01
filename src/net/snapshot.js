@@ -86,6 +86,7 @@ export function captureState(world, refs) {
   state.entities = {};
   for (const e of world.entities) state.entities[e.id] = plain(e, refs, SKIP_ENTITY);
   // 給客端預測自己的移動用：這位英雄現在的移速、能不能自由移動（沒被暈、不在不能動的動作裡）
+  for (const h of world.heroes) state.entities[h.id] ??= plain(h, refs, SKIP_ENTITY); // 倒下的英雄會被清出 world.entities，但還在 world.heroes 裡
   for (const h of world.heroes) state.entities[h.id].net = { speed: currentMoveSpeed(world, h), free: h.alive && !h.statuses?.stun && !h.knock && (!h.action || !!h.action.allowMove) && !world.cutscene && !(world.hitstop > 0) };
   state.loot = plain(world.lootByPlayer ?? [world.loot], refs);
   return state;
