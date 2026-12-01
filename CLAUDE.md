@@ -154,7 +154,7 @@ src/ui/                    ── DOM 介面 ──
   screen_title / screen_select / screen_map（星圖風格；多人在出口選下一個房間也用它，picking 模式）/ screen_results / screen_pause .js  各畫面
   hud_coop.js              多人的 HUD（隊友框、房間碼、上方橫幅：過房提案、連線狀態、倒地…；沿用 HUD 的元件樣式）
   hud.js                   房間 HUD（生命、技能列＋精華插槽、提示、手上物品、首領血條；可再按的記憶發亮、精華／持續記憶觸發時圖示閃）
-  dev_console.js           測試控制台（~ 鍵；clear 通關房間、nocd 無冷卻、spawn 放互動要素、cls 清空控制台；多人：mp 連線狀態、drop／back 模擬斷線、lag 加延遲、dropseat、down／revive），op 給其他玩家指令權限、bot 電腦代打）與 debug 浮動選單（拿記憶／精華、加金幣夢塵、升降等級品質）
+  dev_console.js           測試控制台（~ 鍵；clear 通關房間、nocd 無冷卻、spawn 放互動要素、cls 清空控制台；多人：mp 連線狀態、drop／back 模擬斷線、lag 加延遲、dropseat、down／revive、op 給其他玩家指令權限、bot 電腦代打）與 debug 浮動選單（拿記憶／精華、加金幣夢塵、升降等級品質）
   loading_screen.js        開遊戲的讀取畫面（進度條、餘燼、小提示；main.js runLoading 先載特效模組、音檔、字型）
   title_idle.js            標題閒置 10 秒：介面化灰、顯示「按任意鍵開始」，按任何鍵浮回
   settings.js              玩家設定（localStorage：鏡頭震動 輕／正常／重、音效音量）；畫面在 screen_pause.js（Esc → 設定）
