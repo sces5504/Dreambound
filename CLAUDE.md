@@ -170,6 +170,7 @@ src/net/                   ── 多人連線（docs/MULTIPLAYER_HANDOFF.md、d
   host.js                  房主端：跑多人 session、每個座位的輸入佇列與 ack、送完整狀態／差異／事件
   client.js                客端：套差異、掉包重要完整狀態、別人位置平滑、自己的移動預測、事件照畫面時間播放
   client_view.js           客端的觀看世界（長得像 world，給畫面與介面讀；同一個 id 的實體一直是同一個物件）
+  chunks.js                大訊息切段／組回（WebRTC 通道單一訊息約 16 KB 的上限）
   client_predict.js        客端對自己英雄的預測：移動、面向、攻擊起手、標準閃避；本機先播的事件不重播
   net_debug.js             連線測試開關（模擬斷線、加延遲；測試控制台的 drop／back／lag 用）
   transport_memory.js      測試用假網路（延遲、抖動、掉包）
@@ -201,6 +202,7 @@ assets/audio/              自訂音檔：sounds.json（音效）、music.json�
 ## 指令
 
 - 啟動：`npm start` → 用 Chrome 開印出的網址（預設 http://localhost:5173）
+- 線上版：<https://sces5504.github.io/Dreambound/>（GitHub Pages，來源＝`mp/framework` 分支；repo <https://github.com/sces5504/Dreambound>）。推送該分支＝重新部署，**推送前先問使用者**
 - 測試控制台：遊戲中按 `~`（help 看指令；debug 叫出浮動選單）
 - 測試：`npm test`；重生回放基準：`npm run goldens`
 - Claude 預覽：`.claude/launch.json` 的 `dreambound`；**一律開 `?mute=1`（使用者要求：預覽分頁要靜音）**；截圖前 `__db.freeze(true)` 再 `__db.advance(n)`

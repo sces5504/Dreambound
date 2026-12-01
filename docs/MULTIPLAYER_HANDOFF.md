@@ -164,7 +164,7 @@ GitHub Pages 靜態網站；2–4 位朋友合作、不防作弊；房主跑權�
 - **S3 共識確認**：階段 M0–M7 與延後清單（docs/PLAN.md）是否就是要做的東西。
 
 ### 6.7 上線（2026-12-01 使用者決定）
-- GitHub repo 名稱：**Dreambound**。公開或私人**還沒說**；建 repo、推送、開 Pages 之前要再問一次並得到明確同意（Q4）。
+- GitHub repo 名稱：**Dreambound**，**公開**（使用者 2026-12-01 選的）。已建好並部署：<https://github.com/sces5504/Dreambound>、網站 <https://sces5504.github.io/Dreambound/>（Pages 來源＝`mp/framework`）。推送這個分支就會重新部署。
 - 使用者會先自己手動測試（同機兩分頁／同一個 Wi-Fi 兩台電腦），回報問題後再繼續做「第一版還沒照規格做完的」（docs/PLAN.md）。
 - 上線前要檢查：Pages 的子路徑（index.html 用相對路徑，應該可以）、`src/vendor/peerjs/` 有跟著上去、需不需要 `.nojekyll`、`tests/` 要不要一起放（`?replay=` 會抓 tests/cases）。
 

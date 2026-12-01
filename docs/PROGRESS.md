@@ -1,3 +1,14 @@
+## 上線：GitHub Pages（2026-12-01）
+使用者：「你要幫我弄上 repo 部署好 page」；repo 名稱 Dreambound、公開（用問答確認）。
+- repo：<https://github.com/sces5504/Dreambound>（公開）。推了 `main` 與 `mp/framework`。**網站：<https://sces5504.github.io/Dreambound/>**，Pages 的來源＝`mp/framework` 分支根目錄（多人版本）。加了 `.nojekyll`。
+  第一次推送被中斷（一次上傳 34 MB）→ 這個 repo 的 `http.postBuffer` 調大後成功。
+- **推送 `mp/framework`＝重新部署網站**（約 1 分鐘；`gh run list --repo sces5504/Dreambound` 看進度）。瀏覽器會把模組快取 10 分鐘，剛部署完測試要強制重新整理。
+- **線上實測抓到並修掉一個問題**：PeerJS 的 JSON 通道單一訊息超過約 16 KB 會丟「Message too big for JSON channel」，進房的完整狀態（加上地圖資料之後）超過了 → 客端一直停在「連線到房主」。
+  修正：新檔 `src/net/chunks.js`（每則訊息切成最多 4000 字的段、對面組回來），`transport_webrtc.js` 收送都走它；測試加在 net_core。同機兩分頁（BroadcastChannel）沒有這個上限，所以之前沒發現。
+- 修正後在線上版本用兩個分頁、WebRTC 實測：客端入座、進房、493 份狀態 0 次跳號、看得到隊友框、房間碼、聊天（含「失去連線／回來了」系統訊息）、特效；console 無錯。**不同網路、不同電腦還沒測**（這要使用者與朋友做）。
+- 注意：公開 repo 裡的文件有本機路徑（`/Users/…`）與開發紀錄；提交的作者信箱是 GitHub 的 noreply 位址。
+- `npm test` 906 通過。
+
 ## 多人 M6-②＋M7：聊天、略過投票、掉線重連、續玩、名牌、控制台指令、閃避與攻擊起手預測（2026-12-01，分支 mp/framework）
 使用者：「這次應該是 M6、M7 都要做完」「指令台要有測試掉線的指令，你可以再按照你的意思加入別的指令」。
 - **聊天**（R5／Q8）：按 T 開輸入框、Enter 送出、Esc 取消；訊息經房主發給所有人（protocol `chat`），左下角顯示、約 9 秒後淡出；輸入時遊戲不吃按鍵、Esc 不會變成暫停。系統訊息（失聯、回來、離開）也走這裡。
