@@ -14,7 +14,7 @@ import { rebuildHero } from "../sim/hero.js";
 import { dist } from "../sim/geometry.js";
 import {
   newRun, enterNode, roomSetup, onRoomCleared, onHeroDied, summarizeWorld, heroSetupOf, leaveRoom,
-  advanceZone, concludeEnding, enterDreamZone, leaveFinalZone, useShrine, bossSoulUse, bossSoulBurst, buyItem, sellHeld, useGuidance, prayAnitya, absorbSmallSoul, petCat, upgradeItem, dismantleEquipped, sellEquipped, pickUp, placeHeld, dropHeld, dismantle, swapSkills, swapGems, unequip, dropMiniBossReward, refreshShop, ACTIVE_SLOTS,
+  advanceZone, concludeEnding, enterDreamZone, leaveFinalZone, useShrine, bossSoulUse, bossSoulBurst, stockShopFor, buyItem, sellHeld, useGuidance, prayAnitya, absorbSmallSoul, petCat, upgradeItem, dismantleEquipped, sellEquipped, pickUp, placeHeld, dropHeld, dismantle, swapSkills, swapGems, unequip, dropMiniBossReward, refreshShop, ACTIVE_SLOTS,
 } from "./run.js";
 import { createSaveStore } from "./save.js";
 import { applyWorldFlags } from "./run_events.js";
@@ -31,7 +31,7 @@ import { isLoopEnd } from "./loop.js";
 import { runZones } from "./run.js";
 import { syncLucidFromWorld, lucidGuidance } from "./lucid_run.js"; // 清醒夢：魚鱗／宿命沼寫回、指引祭壇
 import { editLocked } from "../sim/curses.js"; // 詛咒「淡憶」：封住的槽不能編輯
-import { isCoop, baseRun, playerRun, playerRuns, playerCount, newCoopRun, spreadRoomEntry } from "./players.js"; // 多人：每位玩家的視角
+import { isCoop, baseRun, playerRun, playerRuns, playerCount, newCoopRun, spreadRoomEntry, migrateCoopRun } from "./players.js"; // 多人：每位玩家的視角
 import { pushFocus, popFocus, isActiveHero, isPresentHero } from "../sim/heroes.js";
 import { heroMaxHp } from "./run.js";
 import { COOP_SAVE_KEY, COOP_RESULT_KEY } from "./save.js";
@@ -85,6 +85,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       const loaded = store.load(content);
       if (!loaded.ok) return loaded;
       s.run = loaded.run;
+      migrateCoopRun(s.run); // 舊的多人存檔補上每人一份的欄位（商店）
       s.world = null;
       s.log.push({ type: "continue", phase: s.run.phase, node: s.run.currentNode });
       if (s.run.phase === "room") buildWorld();
@@ -96,6 +97,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     chooseNode(index, opts) {
       const setup = forPlayer(0, () => enterNode(content, s.run, index, opts)); // 多人：由第一位的視角進房（共用的地圖、獵人只推進一次）
       spreadRoomEntry(s.run); // 多人：每位玩家各自的進房快照
+      if (coopRun()) runRef.players.forEach((_, i) => { if (i > 0) forPlayer(i, () => stockShopFor(content, s.run, index)); }); // 多人：其他人各進自己的貨（商店每人一份）
       s.log.push({ type: "enter", node: index, roomId: setup.roomId, nodeType: setup.nodeType });
       store.save(s.run); // 安全節點：進房前
       buildWorld();
@@ -506,7 +508,8 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     }
     if (target?.kind === "buy") {
       const r = buyItem(content, run, target.goods.uid, target.goods);
-      if (r.ok) emit(w, "item.drop", { x: r.item.x, y: r.item.y, kind: r.item.kind, id: r.item.id, bought: true });
+      if (r.ok && coopRun()) r.item.claim = run.playerId; // 多人：買到的東西掉在地上、保留給買的人（規格 COOP_RULES 第 3 節）
+      if (r.ok) emit(w, "item.drop", { x: r.item.x, y: r.item.y, kind: r.item.kind, id: r.item.id, bought: true, ...(r.item.claim ? { claim: r.item.claim } : {}) });
       else emit(w, "loadout.denied", { reason: r.reason });
       commit("buy", r, { uid: target.goods.uid });
       return;
@@ -591,7 +594,9 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     coopSoulBurstCheck(w);
     travelTick(w);
     const wasCleared = runRef.cleared.includes(runRef.currentNode), phase = runRef.phase, zoneKey = `${runRef.loopIndex ?? 0}:${runRef.zoneIndex ?? 0}`;
+    const shops0 = runRef.players[0].shops;
     forPlayer(0, () => afterStep(w));
+    if (runRef.players[0].shops !== shops0) runRef.players.forEach((p, i) => { if (i > 0) p.shops = {}; }); // 換區：第一位的貨架被清空（run.js advanceZone 等）→ 其他人的也清
     if (phase !== "room") return;
     const leaving = runRef.phase !== "room" || s.world !== w;
     const clearedNow = !wasCleared && runRef.cleared.includes(runRef.currentNode);

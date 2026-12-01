@@ -5,8 +5,8 @@
 import { createContent } from "../src/content/index.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage, SAVE_KEY, COOP_SAVE_KEY } from "../src/run/save.js";
-import { newRun } from "../src/run/run.js";
-import { newCoopRun, playerRun, playerRuns, baseRun, isCoop, PLAYER_FIELDS, keepPlayers } from "../src/run/players.js";
+import { newRun, refreshShop } from "../src/run/run.js";
+import { newCoopRun, playerRun, playerRuns, baseRun, isCoop, PLAYER_FIELDS, keepPlayers, migrateCoopRun } from "../src/run/players.js";
 import { autopilot } from "../src/bot/autopilot.js";
 import { chooseNextNode } from "../src/bot/route.js";
 
@@ -184,6 +184,56 @@ export default {
     t.ok(k.session.forPlayer(0, () => k.session.edit({ type: "upgrade", target: { kind: "skill", slot: "q" } })).ok);
     k.session.step([idle, idle]);
     t.ok(k.shrine.used && q1.gold === g1 && q0.gold > 0, "倒地的隊友不擋爆發，也沒有他的份");
+  },
+
+  "商店每人一份：每位玩家有自己的貨架；A 買東西只扣 A 的金幣、只少 A 的貨，買到的東西保留給 A；錢不夠買不了；刷新只換自己的；存檔每人一份"(t) {
+    const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+    const session = createSession({ content, storage: createMemoryStorage(), coop: true, onWorldCreated: (w) => { w.strictHero = true; } });
+    session.newCoopRun({ seed: 21, players: TWO });
+    const run = baseRun(session.run), [p0, p1] = playerRuns(run);
+    const node = run.map.nodes.findIndex((n) => n.type === "merchant");
+    t.ok(node > 0, "地圖上有商人房");
+    run.devFreeTravel = true;
+    session.chooseNode(node);
+    const w = session.world;
+    const s0 = p0.shops[node], s1 = p1.shops[node];
+    t.ok(s0.length >= 6 && s1.length >= 6 && s0 !== s1, "兩個人各有自己的貨架");
+    t.ok(!s0.some((g) => s1.some((h) => h.uid === g.uid)), "貨的 uid 不重複");
+    t.eq(w.lootByPlayer.map((l) => l.shop.map((g) => g.uid)), [s0.map((g) => g.uid), s1.map((g) => g.uid)], "每個人看到的是自己的貨");
+    // 第二位買自己貨架上的第一件
+    const goods = w.lootByPlayer[1].shop[0], price = goods.price;
+    p1.gold = price + 5; p0.gold = 0;
+    w.heroes[1].x = goods.x; w.heroes[1].y = goods.y + 0.5;
+    w.heroes[0].x = goods.x + 8; w.heroes[0].y = goods.y;
+    session.step([idle, idle]);
+    t.eq(session.forPlayer(1, () => session.nearby())?.kind, "buy", "站在自己的貨前面：可以買");
+    session.step([idle, { ...idle, interact: true }]);
+    t.eq(p1.gold, 5, "只扣買的人的金幣");
+    t.ok(s1.find((g) => g.uid === goods.uid).sold && s0.every((g) => !g.sold), "只少買的人的貨，另一位的貨沒動");
+    const bought = (run.items[node] ?? []).find((it) => it.uid === goods.uid);
+    t.eq(bought?.claim, "guest", "買到的東西掉在地上、保留給買的人");
+    // 第一位站到同一個攤位：看到的是自己的貨，而且沒錢
+    const mine = w.lootByPlayer[0].shop[0];
+    w.heroes[0].x = mine.x; w.heroes[0].y = mine.y + 0.5;
+    w.heroes[1].x = mine.x + 8;
+    session.step([idle, idle]);
+    session.step([{ ...idle, interact: true }, idle]);
+    t.ok(!s0.some((g) => g.sold) && p0.gold === 0, "錢不夠：買不了，貨與金幣都沒變");
+    // 白金幣刷新：只換自己的貨
+    p0.platinum = 1;
+    const before0 = s0.map((g) => g.uid), before1 = s1.map((g) => g.uid);
+    t.ok(session.forPlayer(0, () => refreshShop(content, session.run)).ok, "第一位刷新成功");
+    t.ok(p0.shops[node].every((g, i) => g.uid !== before0[i]) && p0.platinum === 0, "第一位的貨換新、只花他的白金幣");
+    t.eq(p1.shops[node].map((g) => g.uid), before1, "第二位的貨沒被刷新");
+    // 存檔讀回來：每人的貨架都在（回訪／重連不重抽）
+    const saved = JSON.parse(JSON.stringify(run));
+    t.eq(saved.players.map((p) => p.shops[node].length), [s0.length, s1.length], "每個人的貨架都存進存檔");
+    t.ok(!("shops" in saved), "共用的 run 上沒有貨架");
+    // 舊的多人存檔（貨架還是全隊共用一份）：讀進來時留給第一位，其他人之後進自己的貨
+    const old = JSON.parse(JSON.stringify(run));
+    old.shops = old.players[0].shops; old.players.forEach((p) => { delete p.shops; });
+    migrateCoopRun(old);
+    t.ok(!("shops" in old) && old.players[0].shops[node].length === s0.length && Object.keys(old.players[1].shops).length === 0, "舊存檔補上每人一份的貨架");
   },
 
   "過房提案：一人在出口按 F → 倒數 6 秒才全隊離開；全員都按＝0.4 秒後走；按 G 取消；手上有物品要等"(t) {

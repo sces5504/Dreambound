@@ -579,6 +579,20 @@ function stockShop(content, run, nodeIndex) {
   run.shops[nodeIndex] = goods.map((g) => ({ ...g, uid: run.uidSeq++, price: Math.round(itemValue(content, g) * shopPriceMultiplier(content, run, g, nodeIndex) * limboCostMult(run)), sold: false }));
 }
 
+/** 這個節點有店可以進貨嗎：商人房（沒被獵人趕走），或房間固定設施有無人商店（樞光庭起點房）。 */
+function shopHere(content, run, nodeIndex) {
+  const node = run.map.nodes[nodeIndex];
+  if (node.type === "merchant") return !merchantFled(node);
+  return !!(node.roomId && content.has(node.roomId) && content.get(node.roomId).params.fixedProps?.some((f) => f.kind === "unmannedMerchant"));
+}
+/**
+ * 多人：這位玩家自己的貨架（規格：一般商人的商品逐玩家抽取；A 買掉或刷新自己的不影響 B）。
+ * enterNode 由第一位玩家的視角進房並進他的貨（亂數順序跟單人一樣），之後 session 用其他每位玩家的視角各呼叫一次這個。已經有貨（回訪）就不重抽。
+ */
+export function stockShopFor(content, run, nodeIndex) {
+  if (shopHere(content, run, nodeIndex) && !run.shops[nodeIndex]) stockShop(content, run, nodeIndex);
+}
+
 /**
  * 用 1 枚白金幣刷新商人貨架（星座「白金之星」「白金戰利」，規格 Platinum Coin 刷新喬納斯的商品）：還沒賣出的每一格換成同類的新貨（價格重算）。
  * 本作設計：在商人旁按 F（手上沒東西時）使用。

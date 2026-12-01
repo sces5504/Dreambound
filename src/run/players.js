@@ -17,6 +17,7 @@ export const PLAYER_FIELDS = [
   "roomEntry", // 進房時的快照（生命、等級、經驗每人不同；nodeIndex、roomSeed 每人存一樣的值）
   "ingredients", "compassQuest", "starRerolls", "firstGemDone", "firstColdGemDone", "dejavu",
   "knockedOut", // 倒地中（帶到下一個房間，直到被救起或換區；src/sim/knockout.js）
+  "shops", // 商人的貨架：每位玩家各一份、各付各的（規格 COOP_RULES 第 3 節「商人以玩家穩定身分保存各自商品陣列」）
 ];
 const PLAYER_FIELD_SET = new Set(PLAYER_FIELDS);
 const BASE = Symbol("baseRun");
@@ -91,6 +92,14 @@ export function newCoopRun(content, { seed, difficulty = "normal", lucidDreams =
   base.uidSeq = uidSeq;
   base.coop = { ruleset: "friends_coop_v1" }; // 規則集（規格 COOP_RULES）
   return base;
+}
+
+/** 舊的多人存檔：補上後來才改成「每人一份」的欄位。商店以前全隊共用一份 → 留給第一位，其他人下次進商人房時進自己的貨。 */
+export function migrateCoopRun(run) {
+  const base = baseRun(run);
+  if (!isCoop(base)) return;
+  base.players.forEach((p, i) => { if (!p.shops) p.shops = i === 0 && base.shops ? base.shops : {}; });
+  delete base.shops;
 }
 
 /** 續玩時排除沒到場的玩家（只留 ids 裡的；順序照存檔）。回傳留下幾位。 */
