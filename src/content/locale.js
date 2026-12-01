@@ -351,6 +351,8 @@ export const LOCALE = {
     "mp.hud.travel": "即將全隊離開房間", "mp.hud.ready": "準備", "mp.hud.cancel": "取消", "mp.hud.travelWaiting": "等 {who} 把手上的物品放好",
     "mp.hud.connecting": "連線到房主…", "mp.hud.hostChoosing": "房主正在選下一個房間", "mp.hud.netError": "連線有問題：{why}",
     "mp.hud.youDown": "你倒下了——等隊友清完房間後，到遺魂旁救你", "mp.hud.hostSlow": "模擬變慢了（每秒 {n} 次）：請把遊戲視窗留在前景",
+    "mp.chat.hint": "聊天", "mp.chat.placeholder": "輸入訊息，Enter 送出，Esc 取消", "mp.chat.join": "{who} 加入了", "mp.chat.away": "{who} 失去連線", "mp.chat.back": "{who} 回來了", "mp.chat.left": "{who} 離開了",
+    "mp.hud.skipVote": "略過演出", "mp.hud.skip": "略過",
     "mp.net.signaling": "連線到信令伺服器…", "mp.net.waiting": "等朋友加入", "mp.net.connecting": "跟房主建立連線…",
     "ui.lobby.mpCreate": "建立房間", "ui.lobby.mpJoin": "加入房間", "ui.lobby.mpSoon": "跟朋友一起玩：一個人建立房間，其他人輸入房間碼加入",
     "ui.lobby.tutorial": "教學", "ui.lobby.tutorialSoon": "教學關尚未開放",

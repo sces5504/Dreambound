@@ -293,7 +293,7 @@ document.getElementById("hud").addEventListener("contextmenu", (ev) => ev.preven
 window.addEventListener("keydown", (ev) => {
   audio.unlock();
   if (ev.code === "Backquote") { ev.preventDefault(); devConsole.toggle(); return; }
-  if (devConsole.open) return; // 控制台開著：鍵盤留給控制台
+  if (devConsole.open || ui.chatOpen) return; // 控制台或聊天輸入框開著：鍵盤留給它
   if (ev.code === "Escape" && view === "game" && session.view !== "results") {
     if (ui.editing) ui.toggleEdit(false);
     else if (paused) actions.resume(); else actions.pause();
@@ -365,7 +365,7 @@ function syncUi() {
 function syncUiNow() {
   titleIdle.update(view === "title" && !paused && !devConsole.open);
   if (view === "game" && session.view === "title") view = "title"; // 教學結束：回標題
-  input.enabled = view === "game" && session.view === "room" && !paused && !devConsole.open;
+  input.enabled = view === "game" && session.view === "room" && !paused && !devConsole.open && !ui.chatOpen;
   // 按住 G 分解：只有旁邊真的有東西可分解（地上物品或手上物品）才顯示進度、播按住的聲音、在物品上畫圈
   const near = input.enabled ? session.nearby() : null;
   const holdTarget = near?.kind === "item" ? near.item : input.enabled && session.run?.held ? session.world?.hero : null;

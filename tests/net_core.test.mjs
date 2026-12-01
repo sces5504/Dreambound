@@ -103,4 +103,17 @@ export default {
     const ids = new Set(m.session.world.entities.map((e) => e.id));
     t.ok(view.entities.every((e) => ids.has(e.id) || !e.alive), "沒有殘留房主已經清掉的實體");
   },
+
+  "聊天：客端說話 → 房主與客端都收到（帶暱稱）；太長會截斷、空白不送"(t) {
+    const m = match({ net: { latency: 40 } }).run(60, { hostCmd: idle, clientCmd: idle });
+    m.client.say("  大家好  ");
+    m.client.say("   ");
+    m.host.say("x".repeat(500));
+    m.run(30, { hostCmd: idle, clientCmd: idle });
+    const hostGot = m.host.takeChat(), clientGot = m.client.takeChat();
+    t.eq(hostGot.map((c) => [c.seat, c.text.length]).sort(), [[0, 120], [1, 3]].sort(), "房主收到兩則（空白那則沒送、長的截到 120 字）");
+    t.eq(clientGot.length, 2, "客端也收到兩則（包含自己說的）");
+    t.ok(clientGot.some((c) => c.seat === 1 && c.text === "大家好"));
+    t.eq(m.host.takeChat().length, 0, "取走之後就清空");
+  },
 };

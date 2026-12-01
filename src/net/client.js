@@ -10,7 +10,7 @@ import { moveEntity } from "../sim/world.js";
 import { angleTo } from "../sim/geometry.js";
 import { applyDiff, reviveState } from "./snapshot.js";
 import { createRoomView, updateRoomView } from "./client_view.js";
-import { INPUT_KEEP, INTERP_TICKS, SNAP_EVERY, PROTOCOL_VERSION } from "./protocol.js";
+import { INPUT_KEEP, INTERP_TICKS, SNAP_EVERY, PROTOCOL_VERSION, CHAT_MAX } from "./protocol.js";
 
 const TICK_MS = 1000 / 60;
 const NEED_EVERY_MS = 250; // 要完整狀態的請求最多多久送一次
@@ -26,6 +26,7 @@ export function createClient({ transport, hostId, content, refs, name = "", play
   let ack = 0, seq = 0, unacked = []; // 自己的輸入：[{ seq, cmd }]
   let run = null; // 房主送來的一局資料（自己這一份：地圖、結算、配裝…；進房與回地圖時更新）
   let lastNeed = -Infinity, now = 0, shown = null, idle = null; // idle：房主不在房間裡時的畫面（"map"｜"results"）
+  let chatInbox = []; // 還沒被畫面取走的聊天訊息
   const acts = new Map(); // 還沒收到回覆的一次性操作：id → { msg, sentAt }
   let actSeq = 0, lastResult = null;
   const stats = { snaps: 0, gaps: 0, keyframes: 0, stale: 0, bytesIn: 0 };
@@ -55,6 +56,8 @@ export function createClient({ transport, hostId, content, refs, name = "", play
       if (fresh) { view = createRoomView(content, msg); history = []; eventQueue = []; shown = null; }
       updateRoomView(view, mirror, refs, seat);
       remember(msg.tick);
+    } else if (msg.t === "chat") {
+      chatInbox.push(msg);
     } else if (msg.t === "res") {
       acts.delete(msg.id); // 房主已經處理（結果會反映在之後的狀態裡）
       lastResult = msg.result;
@@ -139,6 +142,9 @@ export function createClient({ transport, hostId, content, refs, name = "", play
       if (unacked.length > INPUT_KEEP) unacked.shift();
       transport.send(hostId, { t: "in", list: unacked.map((u) => [u.seq, encodeCommand(u.cmd)]) });
     },
+    /** 說話（送給房主，房主再發給大家，包含自己）。 */
+    say(text) { const clean = String(text ?? "").trim().slice(0, CHAT_MAX); if (clean) transport.send(hostId, { t: "chat", text: clean }); },
+    takeChat() { const out = chatInbox; chatInbox = []; return out; },
     /** 送一次性的操作給房主（例：編輯面板）。沒收到回覆會每 0.3 秒重送；房主對同一個 id 只做一次。 */
     act(kind, data) {
       const msg = { t: "act", id: `${playerId || "c"}-${++actSeq}`, kind, data };

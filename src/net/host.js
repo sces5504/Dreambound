@@ -9,12 +9,19 @@
 import { drainEvents } from "../sim/world.js";
 import { decodeCommand } from "../run/commands.js";
 import { captureState, diffState, plainValue } from "./snapshot.js";
-import { SNAP_EVERY, PROTOCOL_VERSION, releasePresses, mergeCommands } from "./protocol.js";
+import { SNAP_EVERY, PROTOCOL_VERSION, CHAT_MAX, releasePresses, mergeCommands } from "./protocol.js";
 import { flatRun } from "../run/players.js";
 
 const MAX_BACKLOG = 4; // 某個座位積了超過這麼多筆輸入就併起來追進度
 
-export function createHost({ session, transport, refs, maxSeats = 4 }) { // maxSeats：這一局有幾位玩家（開始之後不能再加人）
+export function createHost({ session, transport, refs, maxSeats = 4, names = [] }) { // maxSeats：這一局有幾位玩家（開始之後不能再加人）；names：每個座位的暱稱（聊天用）
+  let chatInbox = []; // 還沒被房主自己的畫面取走的聊天訊息
+  /** 把一則聊天（或系統訊息）送給每個人，包含房主自己。 */
+  function chat(msg) {
+    const out = { t: "chat", ...msg, name: names[msg.seat] ?? "" };
+    chatInbox.push(out);
+    for (const s of remoteSeats()) transport.send(s.peer, out);
+  }
   const seats = [{ peer: null }]; // 座位 → { peer（null＝房主自己）, queue: [{ seq, cmd }], received（收到的最新序號）, consumed（用掉的最新序號）, last }
   let world = null, epoch = 0, n = 0, prev = null, pending = [], lastEvents = [];
 
@@ -95,6 +102,9 @@ export function createHost({ session, transport, refs, maxSeats = 4 }) { // maxS
         s.received = seq;
         s.queue.push({ seq, cmd: decodeCommand(enc) });
       }
+    } else if (msg.t === "chat") {
+      const seat = seatOf(from), text = String(msg.text ?? "").trim().slice(0, CHAT_MAX);
+      if (seat >= 0 && text) chat({ seat, text });
     } else if (msg.t === "act") {
       const seat = seatOf(from), s = seats[seat];
       if (!s) return;
@@ -135,6 +145,10 @@ export function createHost({ session, transport, refs, maxSeats = 4 }) { // maxS
       prev = state;
       for (const s of remoteSeats()) transport.send(s.peer, msg);
     },
+    /** 房主自己說話。 */
+    say(text) { const clean = String(text ?? "").trim().slice(0, CHAT_MAX); if (clean) chat({ seat: 0, text: clean }); },
+    /** 取走新的聊天訊息（給畫面）。 */
+    takeChat() { const out = chatInbox; chatInbox = []; return out; },
     /** 這個 tick 產生的事件（房主自己的畫面與音效用；世界的事件已經被取走了）。 */
     takeEvents() { const out = lastEvents; lastEvents = []; return out; },
   };

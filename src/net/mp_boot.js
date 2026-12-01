@@ -47,7 +47,7 @@ export function startMultiplayer({ params, content, storage }) {
     const heroes = (params.get("heroes") ?? "hero.verdedge,hero.flinttrail").split(",").slice(0, MAX_SEATS);
     const session = createSession({ content, storage, coop: true, chooseBossUpgrade: true });
     const transport = transportFor("host", "host");
-    const host = createHost({ session, transport, refs, maxSeats: heroes.length });
+    const host = createHost({ session, transport, refs, maxSeats: heroes.length, names: heroes.map((_, i) => `P${i + 1}`) });
     session.newCoopRun({ seed: Number(params.get("seed") ?? Date.now() % 1000000), players: heroes.map((heroId, i) => ({ id: `p${i + 1}`, name: `P${i + 1}`, heroId })) });
     return hostGame({ session, host, transport, room });
   }
@@ -128,7 +128,7 @@ export function createLobbyController({ content, storage, params }) {
       if (room?.role !== "host" || !room.lobby.canStart() || game) return false;
       const players = room.lobby.start().map((p, i) => (i === 0 ? { ...p, heroId: opts.heroId, picks: opts.picks, stars: opts.stars, dejavu: opts.dejavu ?? null } : p));
       const session = createSession({ content, storage, coop: true, chooseBossUpgrade: true });
-      const host = createHost({ session, transport: room.transport, refs, maxSeats: players.length });
+      const host = createHost({ session, transport: room.transport, refs, maxSeats: players.length, names: players.map((p) => p.name) });
       players.forEach((p) => { if (p.peer !== null) host.assign(p.peer); });
       session.newCoopRun({ seed: opts.seed, difficulty: opts.difficulty, lucidDreams: opts.lucidDreams ?? [], limbo: opts.limbo ?? 0, mirageSkin: opts.mirageSkin, players });
       game = hostGame({ session, host, transport: room.transport, room: room.code });

@@ -804,3 +804,14 @@ b.val { color: var(--gold-hi); font-weight: 600; }
 .coop-banner .prompt-line.warn { border-color: #7a3a30; color: #ffb4a6; }
 .coop-banner .prompt-keys { display: flex; gap: 14px; }
 #hud.cinematic ~ #hud-coop > * { opacity: 0; }
+/* 多人聊天（按 T）：左下角，訊息幾秒後淡出 */
+.coop-chat { position: fixed; left: 20px; bottom: 20px; width: 340px; display: flex; flex-direction: column; gap: 4px; }
+.coop-chat .log { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.coop-chat .line { font-size: 13px; line-height: 1.35; color: var(--text); background: rgba(6, 8, 9, .6); padding: 2px 8px; max-width: 100%; overflow-wrap: anywhere; text-shadow: 0 1px 0 #000; transition: opacity .6s; }
+.coop-chat .line b { font-family: var(--serif); font-weight: normal; color: var(--gold-hi); margin-right: 8px; letter-spacing: .06em; }
+.coop-chat .line.sys { color: var(--muted); letter-spacing: .04em; }
+.coop-chat .line.old { display: none; }
+.coop-chat input { width: 100%; pointer-events: auto; font-size: 13px; padding: 6px 10px; }
+.coop-chat input.hidden, .coop-chat .hint.hidden { display: none; }
+.coop-chat .hint { font-size: 11px; color: var(--muted); text-shadow: 0 1px 0 #000; opacity: .7; }
+.coop-chat .hint .kbd { margin-right: 6px; }

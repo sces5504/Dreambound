@@ -8,6 +8,7 @@
 // 房主 → 客端：
 //   { t: "room", epoch, seat, seats, roomId, roomSeed, nodeType, n, tick, state }   進房／重送：完整狀態（seat＝收的人坐第幾位）
 //   { t: "snap", epoch, n, tick, d, ev, ack }     每 SNAP_EVERY 個 tick：d＝跟上一份的差異（沒變就省略）、ev＝這段時間的事件、ack＝每個座位已經用掉的輸入序號
+//   { t: "chat", text }（客端 → 房主）／{ t: "chat", seat, name, text }（房主 → 大家）　聊天；system: "join"｜"away"｜"back"｜"left"＝系統訊息（沒有 text）
 //   { t: "res", id, result }                      act 的結果（{ ok, reason? }）
 //   { t: "idle", epoch, view }                    房主不在房間裡（選路、結算）：客端顯示等待
 // epoch＝房間世代（每次進新房間＋1，舊房間的訊息一律丟掉）；n＝這個房間裡的第幾份（客端檢查有沒有跳號）。
@@ -16,6 +17,7 @@
 export const PROTOCOL_VERSION = 1;
 export const SNAP_EVERY = 2; // 每幾個 tick 送一份狀態（60Hz 模擬 → 30Hz）
 export const INPUT_KEEP = 30; // 一包輸入最多帶幾筆還沒確認的
+export const CHAT_MAX = 120; // 一則聊天最多幾個字
 export const INTERP_TICKS = 3; // 客端畫面比收到的最新狀態晚幾個 tick（拿來平滑別人的移動）
 
 /** 命令裡「按一下」的鍵：房主沒收到新輸入而沿用上一筆時要清掉，不然會重複觸發（例：拆解）。 */

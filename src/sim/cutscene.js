@@ -9,7 +9,7 @@
 //   不擋：沒有傷害的位移（拉人、擊退）——那些不經過傷害與狀態。
 
 import { emit, ticks } from "./world.js";
-import { heroById, heroesOf } from "./heroes.js";
+import { heroById, heroesOf, isActiveHero } from "./heroes.js";
 
 export const CUTSCENE_FADE = 0.4; // 規格 CameraManager.cutsceneFadeTime
 const SKIP_CUTOFF = 0.1; // 規格：time >= duration − 0.1 − fadeTime 時拒絕略過
@@ -69,12 +69,25 @@ export const inCutscene = (world) => !!world.cutscene;
 export const aiPaused = (world) => !!world.cutscene || world.tick < (world.cutsceneAiResume ?? -Infinity);
 
 /**
+ * 多人：每位還能作戰的英雄都按了略過才略過（使用者決定 R4；第一次看的人不會被別人跳掉）。單人：按了就略過。
+ * world.js 每位英雄各呼叫一次 cutsceneCommand，world.hero＝正在處理的那位。票數記在 cs.votes（HUD 顯示「略過 n/N」）。
+ */
+function skipAgreed(world, cs) {
+  if (world.heroes.length <= 1) return true;
+  const voters = world.heroes.filter(isActiveHero);
+  const id = world.focus?.id;
+  cs.votes = cs.votes ?? [];
+  if (id && !cs.votes.includes(id)) { cs.votes.push(id); cs.need = voters.length; emit(world, "cutscene.vote", { id: cs.id, votes: cs.votes.length, need: voters.length }); }
+  return voters.every((h) => cs.votes.includes(h.id));
+}
+
+/**
  * 每 tick 在英雄處理之前呼叫：演出中把玩家指令換成「不動」；按迴避或互動＝略過。回傳要交給英雄的指令。
  */
 export function cutsceneCommand(world, command) {
   const cs = world.cutscene;
   if (!cs) return command;
-  if (command && (command.dodge || command.interact) && cs.skippable && !cs.skipped && world.tick < cs.end - ticks(SKIP_CUTOFF + CUTSCENE_FADE)) {
+  if (command && (command.dodge || command.interact) && cs.skippable && !cs.skipped && world.tick < cs.end - ticks(SKIP_CUTOFF + CUTSCENE_FADE) && skipAgreed(world, cs)) {
     cs.skipped = true;
     cs.end = Math.min(cs.end, world.tick + ticks(CUTSCENE_FADE)); // 淡出一次就結束
     emit(world, "cutscene.skip", { id: cs.id });

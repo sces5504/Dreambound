@@ -32,7 +32,9 @@ export function hostFacade(session, host, seat = 0, meta = {}) {
     get log() { return session.log; },
     get requestEdit() { return session.requestEdit; },
     set requestEdit(v) { session.requestEdit = v; },
-    hasContinue: () => false, // 多人續玩在 M6
+    hasContinue: () => false,
+    /** 聊天：send(文字)、take()＝取走新訊息 [{ seat, name, text }｜{ seat, name, system }]。 */
+    chat: { send: (text) => host.say(text), take: () => host.takeChat() },
     step(command) { host.tick(command); },
     takeEvents: () => host.takeEvents(),
     chooseNode: (index, opts) => session.chooseNode(index, opts),
@@ -69,6 +71,7 @@ export function clientFacade(client, meta = {}) {
     coopInfo: () => ({ role: "client", room: meta.room ?? "", seat: client.seat, net: meta.net?.() ?? null, rate: null, status: client.status, travel: frame?.world.loot?.ui?.travel ?? null }),
     log: [],
     requestEdit: false,
+    chat: { send: (text) => client.say(text), take: () => client.takeChat() },
     hasContinue: () => false,
     /** 每幀呼叫：收新狀態、更新觀看世界。 */
     update(now) {

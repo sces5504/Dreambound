@@ -7,7 +7,7 @@ import { stepWorld, schedule } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { rebuildHero } from "../src/sim/hero.js";
 import { targetHero, nearestHero, withHero, withEnemy, heroesOf, primaryHero } from "../src/sim/heroes.js";
-import { protectHeroFromCamera } from "../src/sim/cutscene.js";
+import { protectHeroFromCamera, startCutscene } from "../src/sim/cutscene.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
 import { newRun, heroSetupOf } from "../src/run/run.js";
 
@@ -179,5 +179,21 @@ export default {
   "四位英雄也跑得動（嚴格模式，30 秒）"(t) {
     const w = runTicks(multiWorld({ heroIds: ["hero.verdedge", "hero.flinttrail", "hero.rimeforge", "hero.leafstitch"], god: true }), 1800);
     t.eq(w.heroes.length, 4);
+  },
+
+  "過場略過：多人要每位站著的英雄都按才略過（顯示票數）；單人按了就略過"(t) {
+    const press = { ...idle, interact: true };
+    const w = multiWorld({ heroIds: PAIR });
+    startCutscene(w, { id: "test", seconds: 8 });
+    stepWorld(w, [press, idle]);
+    t.ok(w.cutscene && !w.cutscene.skipped && w.cutscene.votes.length === 1 && w.cutscene.need === 2, "一位按了：1／2，還沒略過");
+    stepWorld(w, [press, idle]);
+    t.eq(w.cutscene.votes.length, 1, "同一個人再按不重複算");
+    stepWorld(w, [idle, press]);
+    t.ok(w.cutscene?.skipped || !w.cutscene, "兩位都按了：略過");
+    const solo = multiWorld({ heroIds: ["hero.verdedge"] });
+    startCutscene(solo, { id: "test", seconds: 8 });
+    stepWorld(solo, press);
+    t.ok(solo.cutscene?.skipped || !solo.cutscene, "單人：按了就略過");
   },
 };
