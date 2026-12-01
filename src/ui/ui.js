@@ -42,7 +42,8 @@ export function createUi({ content, audio, actions }) {
     /** 大廳（screen_lobby.js：選角面板＋既視感＋多人／教學空位）。 */
     lobby: () => {
       if (!screenKey.startsWith("lobby")) selectState.seed = rollSeed(); // 每次進大廳都重新骰種子（同一次開網頁連玩好幾局不會一直是同一張地圖、同樣的掉落）
-      show(`lobby${selectState.heroId ?? ""}${actions.mp?.key() ?? ""}`, () => lobbyScreen(ctx, selectState)); // 多人：房間狀態變了也重畫（座位、準備、連線狀態）
+      const again = screenKey.startsWith("lobby"); // 已經在大廳裡、只是重畫（換角色、多人的座位／準備／設定變了）：不要再播一次進場動畫
+      show(`lobby${selectState.heroId ?? ""}${actions.mp?.key() ?? ""}`, () => { const node = lobbyScreen(ctx, selectState); node.classList.toggle("no-rise", again); return node; }); // 多人：房間狀態變了也重畫（座位、準備、連線狀態）
     },
     map: (run) => show(`map${run.zoneId}${run.currentNode}${run.phase}${run.devFreeTravel ? 1 : 0}`, () => mapScreen(ctx, run)),
     results: (run) => show("results", () => resultsScreen(ctx, run)),

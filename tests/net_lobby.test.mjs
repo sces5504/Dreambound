@@ -10,6 +10,7 @@ import { contentRefs } from "../src/net/snapshot.js";
 import { createHost } from "../src/net/host.js";
 import { createClient } from "../src/net/client.js";
 import { chooseNextNode } from "../src/bot/route.js";
+import { startPlayers } from "../src/net/mp_boot.js";
 
 function room(guests = ["g1"]) {
   const hub = createHub({ latency: 20 });
@@ -46,6 +47,25 @@ export default {
     r.host.setSettings({ difficulty: "hard" }); r.settle();
     t.ok(!r.host.canStart() && !c.ready && c.settings.difficulty === "hard", "房主改難度＝大家要重新準備，客端看得到設定");
     t.ok(!createHostLobby({ transport: createHub().endpoint("solo"), me: { id: "x", name: "一個人" } }).canStart(), "只有一個人不能開多人");
+  },
+
+  "全隊的設定只有房主能決定：客端看到房主選的難度、靈薄獄、清醒夢、幻膚、種子；客端沒有改設定的入口；靈薄獄開局時客端的既視感被拿掉"(t) {
+    const r = room();
+    const c = r.clients[0].lobby;
+    c.join(); r.host.setPick(pick("hero.verdedge")); c.setPick({ ...pick("hero.flinttrail"), dejavu: "skill.frost_fan" }); c.setReady(true); r.settle();
+    const settings = { difficulty: "hard", limbo: 2, lucid: ["lucid.a", "lucid.b"], mirageSkin: true, seed: 4242 };
+    r.host.setSettings(settings); r.settle();
+    t.eq(c.settings, settings, "客端拿到房主完整的設定（清醒夢是清單，不只是數量）");
+    t.ok(!c.ready && !r.host.canStart(), "設定變了＝重新準備");
+    t.ok(typeof c.setSettings !== "function", "客端的大廳沒有改設定的方法");
+    r.clients[0].transport.send("host", { t: "lobby.settings", settings: { difficulty: "easy" } }); r.settle(); // 就算客端亂送，房主也不認
+    t.eq(r.host.settings, settings, "房主不接受客端送來的設定");
+    c.setReady(true); r.settle();
+    const seats = r.host.start();
+    const limboPlayers = startPlayers(seats, { heroId: "hero.verdedge", picks: {}, stars: [], dejavu: "skill.whirl_blade", limbo: 2 });
+    t.eq(limboPlayers.map((p) => p.dejavu), [null, null], "靈薄獄：誰都不能帶既視感");
+    const normalPlayers = startPlayers(seats, { heroId: "hero.verdedge", picks: {}, stars: [], dejavu: "skill.whirl_blade", limbo: 0 });
+    t.eq(normalPlayers.map((p) => [p.heroId, p.dejavu]), [["hero.verdedge", "skill.whirl_blade"], ["hero.flinttrail", "skill.frost_fan"]], "一般：每個人帶自己的既視感、角色");
   },
 
   "可以選同一個角色；滿四人之後第五個被拒絕；版本不同被拒絕；離開後座位空出來"(t) {

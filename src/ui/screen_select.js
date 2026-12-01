@@ -1,6 +1,7 @@
 // 選角畫面：角色（目前可玩青鋒，其他角色顯示尚未甦醒的剪影）、
 // 每個起始槽各選一個技能（規格：技能槽 1、技能槽 4、被動各從候選選一；槽 2、3 開局是空的）、難度（四種）、幻膚開關、種子。
 // 「開始」：有續玩存檔時先確認會覆蓋（src/ui/confirm_dialog.js）。
+// 多人的客端（state.hostLocked）：難度、幻膚、種子由房主決定 → 照房主的顯示、不能按；房主改了就呼叫 actions.settingsChanged()（src/ui/screen_lobby.js 送給大家）。
 // 靈薄獄（大廳選了深度，state.limbo）：難度欄換成「靈薄獄・第 N 層」（不能選），幻膚預設跟著靈薄獄難度（開）；大廳用 node.repaintDifficulty() 重畫。
 import { t } from "../content/locale.js";
 import { KEY_LABELS as K } from "../input/input.js";
@@ -44,7 +45,7 @@ export function selectScreen({ content, audio, actions }, state) {
   const others = Object.keys(HERO_LOOKS).filter((k) => !playable.has(k)); // 規格裡還沒做的角色
   const node = el(`
     <div class="select-screen">
-      <div class="select-inner panel">
+      <div class="select-inner panel" data-keep-scroll="selectInner">
         <div class="hero-col">
           <div class="portrait"><canvas width="32" height="40"></canvas><div class="halo"></div></div>
           <h2>${esc(t(hero.nameKey))}</h2>
@@ -61,7 +62,7 @@ export function selectScreen({ content, audio, actions }, state) {
           <div class="note">${esc(t("ui.select.note"))}</div>
           ${pickers}
           <div class="picker">
-            <div class="picker-label">${esc(t("ui.difficulty"))}</div>
+            <div class="picker-label">${esc(t("ui.difficulty"))}${state.hostLocked ? ` <small class="host-only">${esc(t("mp.lobby.hostOnly"))}</small>` : ""}</div>
             <div class="difficulty"></div>
           </div>
           <div class="picker mirage-picker">
@@ -72,7 +73,7 @@ export function selectScreen({ content, audio, actions }, state) {
         <div class="select-actions">
           <button class="btn small ghost" data-a="back">${esc(t("ui.back"))}</button>
           <button class="btn small" data-a="stars">${esc(t("ui.stars"))}（<span class="star-count">${starsForRun(content, loadProfile(), hero.id).length}</span>）</button>
-          <span class="seed">${esc(t("ui.seed"))} <input data-a="seed" value="${esc(state.seed)}"/></span>
+          <span class="seed">${esc(t("ui.seed"))} <input data-a="seed" value="${esc(state.seed)}" ${state.hostLocked ? "disabled" : ""}/></span>
           <button class="btn primary" data-a="go">${esc(t("ui.begin"))}</button>
         </div>
       </div>
@@ -104,16 +105,24 @@ export function selectScreen({ content, audio, actions }, state) {
       return;
     }
     diffBox.innerHTML = DIFFICULTY_ORDER.map((d) => `<button class="btn small diff ${state.difficulty === d ? "selected" : ""}" data-d="${d}">${esc(t("difficulty." + d))}<small>${esc(diffText(d))}</small></button>`).join("");
-    diffBox.querySelectorAll(".diff").forEach((b) => b.onclick = () => {
-      state.difficulty = b.dataset.d;
-      audio.ui("click");
-      diffBox.querySelectorAll(".diff").forEach((m) => m.classList.toggle("selected", m === b));
-      paintMirage();
+    diffBox.querySelectorAll(".diff").forEach((b) => {
+      b.disabled = !!state.hostLocked && state.difficulty !== b.dataset.d; // 客端：只留房主選的那一個亮著
+      b.onclick = () => {
+        if (state.hostLocked) return;
+        state.difficulty = b.dataset.d;
+        audio.ui("click");
+        diffBox.querySelectorAll(".diff").forEach((m) => m.classList.toggle("selected", m === b));
+        paintMirage();
+        actions.settingsChanged?.();
+      };
     });
   };
   const mirageBtn = node.querySelector('[data-a="mirage"]');
   const paintMirage = () => { mirageBtn.classList.toggle("selected", mirageOn()); mirageBtn.textContent = t(mirageOn() ? "ui.mirage.on" : "ui.mirage.off"); };
-  mirageBtn.onclick = () => { audio.ui("click"); state.mirageSkin = !mirageOn(); paintMirage(); };
+  mirageBtn.disabled = !!state.hostLocked;
+  mirageBtn.onclick = () => { audio.ui("click"); state.mirageSkin = !mirageOn(); paintMirage(); actions.settingsChanged?.(); };
+  const readSeed = () => { const text = node.querySelector('[data-a="seed"]').value.trim(); return /^\d+$/.test(text) ? Number(text) : text || 1; };
+  node.querySelector('[data-a="seed"]').onchange = () => { state.seed = readSeed(); actions.settingsChanged?.(); };
   paintDifficulty();
   node.repaintDifficulty = () => { paintDifficulty(); paintMirage(); }; // 大廳切換靈薄獄時呼叫
   node.querySelector('[data-a="stars"]').onclick = () => {
@@ -124,8 +133,7 @@ export function selectScreen({ content, audio, actions }, state) {
   node.querySelector('[data-a="back"]').onclick = () => { audio.ui("click"); actions.toTitle(); };
   node.querySelector('[data-a="go"]').onclick = () => {
     audio.ui("start");
-    const seedText = node.querySelector('[data-a="seed"]').value.trim();
-    const seed = /^\d+$/.test(seedText) ? Number(seedText) : seedText || 1;
+    const seed = readSeed();
     // 有續玩存檔時先確認（規格：失去舊進度 Yes／Cancel，預設 Cancel；src/ui/confirm_dialog.js）
     confirmNewRun(actions, () => actions.newRun({ seed, heroId: hero.id, picks: { ...state.picks }, difficulty: state.difficulty, mirageSkin: mirageOn(), stars: starsForRun(content, loadProfile(), hero.id) }));
   };

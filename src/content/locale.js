@@ -345,7 +345,7 @@ export const LOCALE = {
     "mp.travel.countdown": "即將全隊離開房間：{n} 秒（已準備 {ready} 人）　在出口按 F＝準備　按住 G＝取消", "mp.travel.waiting": "等第 {who} 位玩家把手上的物品放好",
     "mp.lobby.noName": "無名旅人", "mp.lobby.name": "暱稱", "mp.lobby.code": "房間碼", "mp.lobby.copy": "複製邀請連結", "mp.lobby.copied": "已複製", "mp.lobby.leave": "離開房間",
     "mp.lobby.ready": "準備", "mp.lobby.unready": "取消準備", "mp.lobby.start": "全隊出發", "mp.lobby.readyMark": "已準備", "mp.lobby.notReady": "還沒準備", "mp.lobby.picking": "選角中",
-    "mp.lobby.waitHost": "等房主出發…", "mp.lobby.waitAll": "等所有人準備", "mp.lobby.needTwo": "至少要兩個人", "mp.lobby.hostSets": "難度、清醒夢、靈薄獄由房主決定",
+    "mp.lobby.hostOnly": "由房主決定", "mp.lobby.waitHost": "等房主出發…", "mp.lobby.waitAll": "等所有人準備", "mp.lobby.needTwo": "至少要兩個人", "mp.lobby.hostSets": "難度、清醒夢、靈薄獄由房主決定",
     "mp.lobby.resume": "繼續上次的冒險（{n} 人）", "mp.lobby.resumeHint": "從上次清完的房間接著玩；只有原本的隊友能加入，角色與配裝照存檔", "mp.lobby.resumeGo": "繼續冒險",
     "mp.lobby.resuming": "續玩：等原本的隊友加入並準備；沒來的人出發時會被排除", "mp.lobby.absent": "還沒來", "mp.lobby.denied.notInRun": "這是續玩的房間，只有原本的隊友能加入",
     "mp.lobby.denied.full": "房間滿了", "mp.lobby.denied.version": "版本不同：請兩邊都重新整理網頁", "mp.lobby.joining": "加入中…",

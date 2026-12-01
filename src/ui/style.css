@@ -153,6 +153,11 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: .12em;
 .lobby-main .select-inner { width: 100%; max-height: calc(100vh - 140px); }
 .lobby-side { animation: rise .5s .1s ease-out both; } /* 右欄的外框：自己不捲動（面板的裝飾角在框外，框自己當捲動區會多出 5px 的捲動範圍，滑過按鈕時捲軸忽有忽無＝整欄抖動） */
 .lobby-side-scroll { padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 140px); overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; overscroll-behavior: contain; box-sizing: border-box; } /* 右欄的內容（既視感、靈薄獄、清醒夢）長時在這一層捲動；捲軸的位置固定留著，出現／消失不會改變內容寬度 */
+.lobby-screen.no-rise .lobby-top, .lobby-screen.no-rise .lobby-side, .lobby-screen.no-rise .select-inner { animation: none; } /* 大廳重畫（多人的座位、設定變了）：不重播進場動畫 */
+.host-only { color: var(--gold-dim); font-family: var(--sans); font-size: 11px; letter-spacing: .08em; } /* 多人客端：「由房主決定」的小字 */
+.note.host-only { border-left: 2px solid var(--gold-dim); padding-left: 8px; }
+.limbo-depth:disabled { cursor: default; opacity: .45; } .limbo-depth:disabled:hover { border-color: #3a2a28; } .limbo-depth.selected:disabled { opacity: 1; border-color: #f05f5f; }
+.btn.diff.selected:disabled { opacity: 1; }
 .lobby-side h3 { color: var(--gold-hi); font-size: 20px; display: flex; align-items: center; gap: 8px; }
 .lobby-side .note { color: var(--muted); font-size: 12px; line-height: 1.7; }
 .free-tag { font-style: normal; font-family: var(--sans); font-size: 10px; letter-spacing: .1em; color: #9fe8b0; border: 1px solid #3f7a52; padding: 1px 6px; }

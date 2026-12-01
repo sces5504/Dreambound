@@ -61,6 +61,16 @@ export function startMultiplayer({ params, content, storage }) {
   return clientGame({ client, transport, room });
 }
 
+/**
+ * 開局時每個座位的玩家資料。全隊的設定（難度、清醒夢、靈薄獄、幻膚、種子）只用房主的 opts；每個人自己的只有角色、起始配裝、星座、既視感。
+ * seats＝大廳交出來的座位（第一位＝房主，他的角色等以 opts 為準：按出發那一刻的選擇）。靈薄獄不能帶既視感（規格 EnforceGameRules）→ 不管客端送什麼，房主這邊都拿掉。
+ */
+export function startPlayers(seats, opts) {
+  return seats
+    .map((p, i) => (i === 0 ? { ...p, heroId: opts.heroId, picks: opts.picks, stars: opts.stars, dejavu: opts.dejavu ?? null } : p))
+    .map((p) => (opts.limbo ? { ...p, dejavu: null } : p));
+}
+
 // ───────────────────────── 大廳 ─────────────────────────
 // 身分：瀏覽器記一個隨機的玩家 id（dreambound.playerId）與暱稱（dreambound.nickname）。
 
@@ -168,7 +178,7 @@ export function createLobbyController({ content, storage, params }) {
     start(opts) {
       if (room?.role !== "host" || !room.lobby.canStart() || game) return false;
       if (room.resume) return this.resumeStart();
-      const players = room.lobby.start().map((p, i) => (i === 0 ? { ...p, heroId: opts.heroId, picks: opts.picks, stars: opts.stars, dejavu: opts.dejavu ?? null } : p));
+      const players = startPlayers(room.lobby.start(), opts);
       const session = createSession({ content, storage, coop: true, chooseBossUpgrade: true });
       const host = createHost({ session, transport: room.transport, refs, maxSeats: players.length, names: players.map((p) => p.name) });
       players.forEach((p) => { if (p.peer !== null) host.assign(p.peer, p.id); }); // 記下每個座位的玩家 id（掉線重連認人用）
