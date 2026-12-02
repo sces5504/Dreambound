@@ -87,6 +87,8 @@ export function createHero(world, setup) {
     if (keys && setup.itemState?.[s.uid]) for (const k of keys) if (setup.itemState[s.uid][k] !== undefined) hero.skills[slot].state[k] = setup.itemState[s.uid][k];
   }
 
+  setup.inheritSkillState?.(hero.skills); // 房內重建：先把舊英雄的技能狀態物件接過來（rebuildHero），下面的星座／精華／init 才會抓到同一個物件
+
   // 精華（改技能參數、掛命中修正與施放觸發）
   // 星座（局外成長）先套，再套精華
   // 永久屬性（獵首牙等精華的 run 層累積，src/run/run_events.js）
@@ -114,7 +116,23 @@ export function createHero(world, setup) {
 export function rebuildHero(world, setup, old = world.hero) {
   pushFocus(world, old); // 建立新英雄的過程中 world.hero＝舊的那位（星座等會讀舊值，例：保留冷卻）
   const gemState = old.gemState ? { ...(setup.gemState ?? {}), ...old.gemState } : setup.gemState; // 精華狀態跟著 uid 走（房內的最新值優先）
-  const hero = createHero(world, { ...setup, gemState, hp: old.hp, level: old.level, exp: old.exp });
+  // 冷卻、充能與技能狀態跟著「技能」走（可替換槽用 uid 對應；固定槽用槽＋ID），交換 Q↔R 不會重置冷卻
+  const oldByUid = new Map(Object.values(old.skills).filter((sk) => sk.uid).map((sk) => [sk.uid, sk]));
+  const prevOf = (slot, sk) => (sk.uid ? oldByUid.get(sk.uid) : old.skills[slot]?.id === sk.id ? old.skills[slot] : null) ?? null;
+  // 技能狀態要用「同一個物件」接過來，而且要在 init 之前：init（與星座、精華）會把 skill.state 抓進閉包，
+  // 事後才換物件的話，閉包寫的是沒人看的舊物件——換一次配裝後，緋印不再上流血、亡者四重奏不再引爆、星聚的攻擊加成不再生效…（2026-12-02 稽核）。
+  // init 自己設的初始值之後再用重建前的值蓋回去（跟原本「整個沿用舊狀態」的結果一樣）。
+  const carried = [];
+  const inheritSkillState = (skills) => {
+    for (const [slot, sk] of Object.entries(skills)) {
+      const prev = prevOf(slot, sk);
+      if (!prev) continue;
+      carried.push([sk, { ...prev.state }]);
+      sk.state = prev.state;
+    }
+  };
+  const hero = createHero(world, { ...setup, gemState, hp: old.hp, level: old.level, exp: old.exp, inheritSkillState });
+  for (const [sk, before] of carried) Object.assign(sk.state, before);
   // 同一個實體 id：敵人的目標、追蹤投射物、計時器都繼續指向英雄
   world.entities = world.entities.filter((e) => e !== hero && e !== old);
   hero.id = old.id;
@@ -125,14 +143,12 @@ export function rebuildHero(world, setup, old = world.hero) {
     combo: old.combo, regenTicks: old.regenTicks, input: old.input, buffer: old.buffer, moving: old.moving, lastMoveDir: old.lastMoveDir, lastMoveTick: old.lastMoveTick,
     mirageHits: old.mirageHits, // 幻膚・碎岳的擊退／碎盾冷卻（src/sim/mirage_skin.js）
   });
-  // 冷卻、充能與技能狀態跟著「技能」走（可替換槽用 uid 對應；固定槽用槽＋ID），交換 Q↔R 不會重置冷卻
-  const oldByUid = new Map(Object.values(old.skills).filter((sk) => sk.uid).map((sk) => [sk.uid, sk]));
   for (const [slot, sk] of Object.entries(hero.skills)) {
-    const prev = sk.uid ? oldByUid.get(sk.uid) : old.skills[slot]?.id === sk.id ? old.skills[slot] : null;
+    const prev = prevOf(slot, sk);
     if (!prev) continue;
     Object.assign(sk, {
       cooldownUntil: prev.cooldownUntil, cooldownTotal: prev.cooldownTotal, rechargeAt: prev.rechargeAt,
-      charges: Math.min(prev.charges, sk.maxCharges), state: prev.state,
+      charges: Math.min(prev.charges, sk.maxCharges),
     });
   }
   old.alive = false;

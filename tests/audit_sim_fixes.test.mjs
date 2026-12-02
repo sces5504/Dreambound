@@ -6,6 +6,7 @@ import { newRun } from "../src/run/run.js";
 import { gainExp, expToNext } from "../src/sim/progression.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { applyElement } from "../src/sim/statuses.js";
+import { rebuildHero } from "../src/sim/hero.js";
 
 const content = createContent();
 const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
@@ -20,6 +21,7 @@ function arena(heroId, { q = null, w = null } = {}) {
   const world = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
     encounter: { kind: "waves", scale: { hp: 50, damage: 0 }, initialDelay: 0.1, waves: [{ enemies: [{ id: "enemy.buttonback" }], nextAtPopulation: 0, timeout: 9999, spawnInterval: 0.05 }] },
     heroSetup: { heroId, equipment: eq, hp: null } });
+  world.heroSetup = { heroId, equipment: eq, hp: null }; // 測試用：重建英雄（＝房內換配裝）時用同一份設定
   world.devGod = true;
   for (let i = 0; i < 130; i++) stepWorld(world, idle({ my: i < 40 ? -1 : 0 }));
   return world;
@@ -78,6 +80,22 @@ const tests = {
       if (before - h.hp >= 50) landed++;
     }
     t.eq(landed, 30, "30 個不同時間點的攻擊全部命中");
+  },
+  "房內換配裝（重建英雄）之後，記憶照常運作：緋印照樣上流血、星聚的攻擊加成照樣生效"(t) {
+    const bleeds = (rebuild) => {
+      const w = arena("hero.verdedge", { q: "skill.crimson_mark" });
+      if (rebuild) rebuildHero(w, w.heroSetup);
+      w.eventLog = [];
+      run(w, 200, (i) => ({ q: i === 5, attack: i > 10 && i < 120 }));
+      return w.eventLog.filter((e) => e.kind === "hit" && e.tag === "crimsonMark").length;
+    };
+    const normal = bleeds(false);
+    t.ok(normal > 0, `沒重建：緋印的流血有跳（${normal} 次）`);
+    t.eq(bleeds(true), normal, "重建後一樣");
+    const w = arena("hero.verdedge", { q: "skill.crimson_mark" });
+    const before = w.hero.skills.q.state;
+    rebuildHero(w, w.heroSetup);
+    t.ok(w.hero.skills.q.state === before, "技能狀態是同一個物件（閉包、計時器都看得到）");
   },
 };
 
