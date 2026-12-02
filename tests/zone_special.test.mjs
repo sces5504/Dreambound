@@ -166,7 +166,7 @@ const tests = {
     steps(w, 60 * 15);
     t.ok(from(w, b, "telegraph").length > 0, "Rage 會出招");
   },
-  "聚式光彈（使用者指示：躲得掉）：站著不動會被打（每次碰撞才算、最多 6 次、重複 ×0.15）；鎖定後橫移躲得掉；迴避無敵中穿過去"(t) {
+  "聚式光彈（使用者指示：躲得掉、連射三發）：站著不動三發都中（重複 ×0.15）；每發都重新對準英雄；一直橫移躲得掉；迴避無敵中穿過去"(t) {
     const run = (setup, each) => {
       const w = ring({ damage: 1 });
       const b = ready(w);
@@ -176,7 +176,7 @@ const tests = {
       setup?.(w, b);
       w.eventLog.length = 0;
       MOVES.adaptAtk(w, b);
-      b.cooldowns.adaptAtk = Infinity; b.ai.nextThink = Infinity; // 只看這一發
+      b.cooldowns.adaptAtk = Infinity; b.ai.nextThink = Infinity; // 只看這一次施放
       const hits = [];
       const bx = b.x, by = b.y;
       for (let i = 0; i < 60 * 9; i++) {
@@ -187,22 +187,27 @@ const tests = {
       return { w, b, hits };
     };
     const still = run(null, (w) => { w.hero.hp = w.hero.maxHp; return idle(); });
-    t.ok(still.hits.length >= 2 && still.hits.length <= 6, `不動：被打 ${still.hits.length} 次（≤ 6）`);
-    t.ok(still.hits[1].amount < still.hits[0].amount * 0.5, `重複命中 ×0.15：${still.hits[0].amount}→${still.hits[1].amount}`);
-    t.ok(still.w.eventLog.filter((ev) => ev.kind === "telegraph" && ev.style === "aim" && ev.shape.kind === "rect").length >= 2, "起手與每次連鎖都有瞄準線");
+    const m = still.b.moves.adaptAtk;
+    t.eq([m.bolts, m.boltGap], [3, 0.4], "連射 3 發、間隔 0.4 秒");
+    t.eq(still.hits.length, 3, `不動：三發都中（${still.hits.length}）`);
+    t.ok(still.hits[1].amount < still.hits[0].amount * 0.5 && still.hits[2].amount === still.hits[1].amount, `重複命中 ×0.15：${still.hits.map((x) => x.amount)}`);
+    const gaps = [still.hits[1].tick - still.hits[0].tick, still.hits[2].tick - still.hits[1].tick];
+    t.ok(gaps.every((g) => Math.abs(g - m.boltGap * 60) <= 2), `每發間隔 ${gaps}`);
+    const lanes = (r) => r.w.eventLog.filter((ev) => ev.kind === "telegraph" && ev.style === "aim" && ev.shape.kind === "rect");
+    t.eq(lanes(still).length, 3, "每發都有自己的瞄準線");
+    const shots = (r) => r.w.eventLog.filter((ev) => ev.kind === "projectile.end" && ev.style === "bossBolt");
     const lockAt = Math.round((0.9 - 0.3) * 60); // 瞄準線鎖定後才開始橫移
-    const side = run(null, (w, i) => idle({ mx: i >= lockAt && i < lockAt + 40 ? 1 : 0 }));
-    t.eq(side.hits.length, 0, "鎖定後橫移 40 tick（約 3.5 格）就躲掉");
+    // 鎖定後橫移一小段就停：第一發躲掉；第二、三發是對著「停下來的位置」重新瞄準的，所以打得到
+    const stop = run(null, (w, i) => idle({ mx: i >= lockAt && i < lockAt + 18 ? 1 : 0 }));
+    t.eq(stop.hits.length, 2, `只躲第一發：後兩發重新對準、打中（${stop.hits.length}）`);
+    t.ok(lanes(stop)[1].shape.dir !== lanes(stop)[0].shape.dir, "第二發的瞄準線方向跟第一發不一樣（重新對準）");
+    // 一直橫移：三發都躲掉
+    const side = run(null, (w, i) => idle({ mx: i >= lockAt && i < lockAt + 130 ? 1 : 0 }));
+    t.eq(side.hits.length, 0, "鎖定後一直橫移就三發都躲掉");
+    t.ok(shots(side).length === 3 && shots(side).every((ev) => ev.reason === "range"), "三發都飛完（沒有連鎖、沒有彈回）");
     const roll = run(null, (w, i) => { if (i >= 60 && i < 60 * 3) { w.hero.invulnUntil = w.tick + 2; w.hero.dodgeInvuln = true; } return idle(); });
-    const bolts = roll.w.eventLog.filter((ev) => ev.kind === "projectile.end" && ev.style === "bossBolt");
-    t.ok(roll.hits.every((ev) => ev.tick >= 60 * 3 + 30), "迴避無敵期間沒有被打");
-    t.ok(bolts.length >= 1 && bolts[0].reason === "range", `第一發穿過去飛完（${bolts[0]?.reason}）`);
-    // 打空的分支：首領 12 格外，英雄橫移 1 格躲掉第一發；終點在英雄 2.75 格內 → 先畫瞄準線再彈回來打（站著不動才會中），總次數仍 ≤ 6
-    const miss = run((w, b) => { b.y = 11; }, (w, i) => idle({ mx: i >= lockAt && i < lockAt + 12 ? 1 : 0 }));
-    const missBolts = miss.w.eventLog.filter((ev) => ev.kind === "projectile.end" && ev.style === "bossBolt");
-    t.ok(missBolts[0]?.reason === "range", "第一發打空");
-    t.ok(miss.hits.length >= 1 && miss.hits.length <= 5, `打空後在終點附近找到英雄、彈回來：${miss.hits.length} 次（第一發沒算）`);
-    t.ok(miss.hits[0].tick > missBolts[0].tick + 0.45 * 60, "彈回來之前有 0.45 秒瞄準線");
+    t.eq(roll.hits.length, 0, "迴避無敵期間沒有被打");
+    t.ok(shots(roll).length === 3 && shots(roll).every((ev) => ev.reason === "range"), "三發都穿過去飛完");
   },
   "映界擾視：迷惘 90 層 16 秒；封式脈衝：封式 5 秒"(t) {
     const w = ring();

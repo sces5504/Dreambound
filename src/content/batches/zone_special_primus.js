@@ -72,11 +72,11 @@ const TRIOATH = {
         atkRadius: 4, atkCoef: 1, atkKnockup: 2.5, atkKnockback: 1.25, subCount: 7, subGap: 4, subStep: 0.1, subRadius: 3, subCoef: 0.65, subKnockup: 1.5,
         rainInterval: [0.1, 0.2], rainTargeted: 0.15, rainSpread: 5, rainRadius: 1.5, rainDelay: 1, rainCoef: 0.65, stat: "ad" },
       // ---- Adapt（術式）----
-      // 聚式光彈（普攻）：通道 0.9 → 光彈（速 160）抵達時在 r7（打到人）／r2.75（打空）選下一個目標並立刻造成 0.5×AP 光；已打過的人只吃 15%；最多 6 次，每次間隔 0.05
-      //   使用者指示（2026-11-30）改成躲得掉（傷害數值不變），以下是本作假設：瞄準線最後 lock 0.3 秒鎖定；直線光彈速 boltSpeed 10、半徑 0.35、射程 14，碰到才命中；
-      //   連鎖前先畫 relink 0.45 秒瞄準線；同一人時從命中點後方 rebound 4 格彈回；連鎖的射程＝距離＋overshoot 3。speed 160 是規格值（不再使用）。
+      // 聚式光彈（普攻）。規格：通道 0.9 → 光彈（速 160、追蹤）抵達就造成 0.5×AP 光並連鎖，已打過的人只吃 15%，最多 6 次（hits、interval、entityRadius、groundRadius、speed 是規格值，本作不再使用）
+      //   使用者指示（2026-11-30）改成躲得掉、（2026-12-02）改成連射三發；以下是本作假設：瞄準線最後 lock 0.3 秒鎖定；直線光彈速 boltSpeed 10、半徑 0.35、射程 14，碰到才命中；
+      //   連射 bolts 3 發，每發間隔 boltGap 0.4 秒（間隔中重新對準英雄、畫瞄準線）。同一次施放重複命中 ×repeat。
       adaptAtk: { range: 11, cooldown: 3, channel: 0.9, post: 0.6, speed: 160, hits: 6, interval: 0.05, entityRadius: 7, groundRadius: 2.75, coef: 0.5, repeat: 0.15, stat: "ap", element: "light",
-        lock: 0.3, boltSpeed: 10, boltRadius: 0.35, boltRange: 14, relink: 0.45, rebound: 4, overshoot: 3 },
+        lock: 0.3, boltSpeed: 10, boltRadius: 0.35, boltRange: 14, bolts: 3, boltGap: 0.4 },
       // 環軌弩陣：生命 < 80%、40%；4 輪「瞄準 1.2 秒（轉速 60×lerp(3,1,距離/5) 度／秒，預測彈道）→ 射出穿透光栓（速 60、射程 20、r0.6）1×AP 暗、擊退 2／0.5 → 0.15」，最後 0.6
       arbalest: { range: 20, hp: 0.8, chance: 0.4, cooldown: 15, channel: 0.25, rounds: 4, aim: 1.2, after: 0.15, postDaze: 0.6, speed: 60, front: 1.2, maxDist: 20, r: 0.6, aimSpeed: 60, coef: 1, stat: "ap", element: "dark", knockback: 2, knockbackTime: 0.5 },
       // 折晶冰障：生命 < 90%、40%；護盾＝最大生命 5%、3 秒；盾破或到期時（還活著）在腳下圓 r3.5 1×AD 寒
