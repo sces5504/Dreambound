@@ -13,13 +13,28 @@ const GROUPS = [ // 區域標題：看繪製器名稱的開頭（沒對到的歸
 ];
 const groupOf = (painter) => GROUPS.find(([, re]) => re.test(painter))?.[0] ?? "暮穗林";
 
-/** 這一刻的姿勢：第幾輪決定招式樣式與外觀旗標。 */
-function poseAt(time, st) {
-  const kinds = ["", ...new Set(Object.values(st.moves ?? {}))].filter((k, i, a) => a.length === 1 || k), looks = [null, ...(st.looks ?? [])].filter((l, i, a) => a.length === 1 || l);
-  const round = Math.floor(time / TOTAL), move = kinds[round % kinds.length], flags = looks[Math.floor(round / kinds.length) % looks.length];
+/** 這隻的破甲圖跟平常不一樣嗎（一樣就不用多播一輪）。 */
+function breaks(painter, flags) {
+  const a = PAINTERS[painter]({ action: "idle", frame: 0, flags }).buf, b = PAINTERS[painter]({ action: "idle", frame: 0, flags, armorBroken: true }).buf;
+  return a.w !== b.w || a.h !== b.h || a.data.some((v, i) => v !== b.data[i]);
+}
+
+/** 這隻要輪播的東西：招式樣式（""＝通用出手，一定有）× 外觀（旗標＋破不破甲）。 */
+function playlist(painter, st) {
+  const kinds = ["", ...new Set(Object.values(st.moves ?? {}))], looks = [];
+  for (const flags of st.looks?.length ? st.looks : [null]) {
+    looks.push({ flags, armorBroken: false });
+    if (breaks(painter, flags)) looks.push({ flags, armorBroken: true });
+  }
+  return { kinds, looks };
+}
+
+/** 這一刻的姿勢：第幾輪決定招式樣式與外觀。 */
+function poseAt(time, list) {
+  const round = Math.floor(time / TOTAL), move = list.kinds[round % list.kinds.length], { flags, armorBroken } = list.looks[Math.floor(round / list.kinds.length) % list.looks.length];
   let rest = time % TOTAL;
   for (const [state, d] of SEQ) {
-    if (rest < d) return { state, t: Math.round((rest / d) * 6) / 6, cycle: Math.floor(time * 8) % (state === "walk" ? 4 : 16), move, flags, facingLeft: false, moving: state === "walk", action: "idle", frame: 0, armorBroken: false };
+    if (rest < d) return { state, t: Math.round((rest / d) * 6) / 6, cycle: Math.floor(time * 8) % (state === "walk" ? 4 : 16), move, flags, facingLeft: false, moving: state === "walk", action: "idle", frame: 0, armorBroken };
     rest -= d;
   }
 }
@@ -38,7 +53,7 @@ for (const b of ASSETS_DEFAULT.bindings) {
   cv.width = W; cv.height = H; cv.style.width = W * 2 + "px";
   card.append(cv, cap);
   host.appendChild(card);
-  cards.push({ painter, st, ctx: cv.getContext("2d"), cap, W, H, name: t(`${b.contentId}.name`) });
+  cards.push({ painter, list: playlist(painter, st), ctx: cv.getContext("2d"), cap, W, H, name: t(`${b.contentId}.name`) });
 }
 
 function tick(ms) {
@@ -46,12 +61,12 @@ function tick(ms) {
   for (const c of cards) {
     const top = c.ctx.canvas.getBoundingClientRect().top;
     if (top > innerHeight || top < -400) continue; // 畫面外的卡不畫
-    const pose = poseAt(time, c.st), r = PAINTERS[c.painter](pose), gx = Math.round(c.W / 2), gy = c.H - 12;
+    const pose = poseAt(time, c.list), r = PAINTERS[c.painter](pose), gx = Math.round(c.W / 2), gy = c.H - 12;
     c.ctx.clearRect(0, 0, c.W, c.H);
     c.ctx.fillStyle = "rgba(4,6,8,0.45)";
     c.ctx.beginPath(); c.ctx.ellipse(gx, gy + 1, Math.min(22, r.buf.w * 0.3), 3, 0, 0, Math.PI * 2); c.ctx.fill();
     c.ctx.drawImage(r.buf.toCanvas(), gx - Math.round(r.ax), gy - Math.round(r.ay));
-    c.cap.textContent = c.name + (pose.move ? `｜${pose.move}` : "") + (pose.flags ? `｜${Object.values(pose.flags).join(" ")}` : "");
+    c.cap.textContent = `${c.name}｜${pose.move || "通用"}` + (pose.flags ? `｜${Object.values(pose.flags).join(" ")}` : "") + (pose.armorBroken ? "｜破甲" : "");
   }
   requestAnimationFrame(tick);
 }

@@ -129,7 +129,7 @@ src/run/                   ── 一局的流程與存檔 ──
   encounters.js / difficulty.js / commands.js 波次生成／難度（簡單／普通／困難／夢魘＋區域索引縮放 zoneScaling：週目前 before、週目後 after 段，照規格）／命令編碼
 src/render/                ── 畫面（只讀模擬）──
   renderer.js              每幀流程、鏡頭、共用畫面狀態 rc
-  enemy_anim.js            敵人的動作狀態（只給畫面用）：模擬的招式階段 → 新風格繪製器的姿勢（state／t／cycle／move）；階段分類 windup／hold／loop／rest；draw_world.js 的 enemyPose 呼叫
+  enemy_anim.js            敵人的動作狀態（只給畫面用）：模擬的招式階段 → 新風格繪製器的姿勢（state／t／cycle／move）；階段分類 windup／hold／loop／strike／rest（可只改某一招的某個階段）；draw_world.js 的 enemyPose 呼叫
   camera_director.js       運鏡導演：cutscene.*／camera.cue 事件 → 鏡頭目標與縮放、電影黑邊、首領名稱字卡
   zone_packs/              區域包的畫面（敵人繪製器 painters、新風格登記 styled（招式樣式、階段分類、外觀旗標）、地面／樹冠／場景物件主題 themes；選用 projectiles＝投射物 style 畫法、draws＝每幀 top／overlay），index.js 合併進 draw_world／ground／lighting／renderer；各區敵人的新風格繪製器在 zone_<區>_sprites.js，特殊首領一位一個 zone_special_<首領>_sprites.js（zone_special_<首領>.js 只留主題、場景物件、流程畫面）
   interact_marks.js        「可以互動」的畫面提示：礦石本體、腳下呼吸光圈、頭上小菱形、混沌漩渦（3 選 1 上方）

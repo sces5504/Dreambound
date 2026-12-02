@@ -12,7 +12,7 @@ const painterOf = (id) => ASSETS_DEFAULT.bindings.find((b) => b.contentId === id
 const only = process.argv[2] ? process.argv[2].split(",") : null;
 const ids = ASSETS_DEFAULT.bindings.filter((b) => b.event === "sprite" && b.contentId?.startsWith("enemy.") && STYLED[b.asset?.painter]).map((b) => b.contentId);
 const painted = new Set(), report = {};
-const entry = (id) => (report[id] ??= { moves: {}, flags: new Set(), bad: [] });
+const entry = (id) => (report[id] ??= { moves: {}, phases: {}, flags: new Set(), bad: [] });
 
 for (const id of ids) {
   if (only && !only.includes(id)) continue;
@@ -27,7 +27,7 @@ for (const id of ids) {
         if (!st) continue;
         const r = entry(e.contentId), anim = enemyAnim(e, p.world, p.world.tick / 60, st.moves, st.phases);
         const pose = { action: "idle", moving: !!e.moving, frame: 0, facingLeft: Math.cos(e.dir) < 0, armorBroken: !!e.armorBroken, flags: e.drawFlags ?? null, ...anim };
-        if (e.action) (r.moves[e.action.name] ??= new Set()).add(anim.state);
+        if (e.action) { (r.moves[e.action.name] ??= new Set()).add(anim.state); (r.phases[e.action.name] ??= new Set()).add(e.action.phaseName); }
         if (e.drawFlags || e.armorBroken) r.flags.add(JSON.stringify(e.drawFlags ?? {}) + (e.armorBroken ? "＋破甲" : ""));
         const key = `${name}|${anim.state}:${anim.t}:${anim.cycle}:${anim.move}|${pose.facingLeft}|${pose.armorBroken}|${JSON.stringify(pose.flags)}`;
         if (painted.has(key)) continue;
@@ -40,7 +40,7 @@ for (const id of ids) {
 
 let bad = 0;
 for (const [id, r] of Object.entries(report)) {
-  const quiet = Object.entries(r.moves).filter(([, states]) => !states.has("windup") && !states.has("attack")).map(([m]) => m);
+  const quiet = Object.entries(r.moves).filter(([, states]) => !states.has("windup") && !states.has("attack")).map(([m]) => `${m}（階段 ${[...r.phases[m]].join("→")}）`);
   console.log(`${id}\t招式 ${Object.keys(r.moves).length}\t旗標 ${r.flags.size}\t沒有蓄勢／出手姿勢的招式：${quiet.join("、") || "—"}`);
   for (const b of r.bad) console.log("  ✗ " + b);
   bad += r.bad.length;

@@ -12,10 +12,14 @@ const HOLD = new Set(["dash", "jump", "blink", "strike", "throw", "volley", "sho
   "second", "leap", "bite", "push", "curve", "fan", "rush", "fly"]);
 const HOLD_PREFIX = /^(wave|fall|lines|seed|step)/;
 
-/** over＝這隻繪製器自己的「階段名稱 → windup／hold／loop／rest」（沒有就看上面兩個共用集合）。loop＝跟 hold 一樣維持出手姿勢，但循環格數 cycle 照走（0..15）。 */
-function phaseKind(name, over) {
+/**
+ * over＝這隻繪製器自己的「階段名稱 → windup／hold／loop／strike／rest」（沒有就看上面兩個共用集合）；只想改某一招的某個階段就寫「招式名稱.階段名稱」。
+ * loop＝跟 hold 一樣維持出手姿勢，但循環格數 cycle 照走（0..15）。strike＝沒有蓄勢的瞬發招式：這個階段一開始就是出手姿勢，停一下再收回。
+ */
+function phaseKind(name, over, moveName) {
   if (!name) return "none";
-  if (over?.[name]) return over[name];
+  const own = over?.[`${moveName}.${name}`] ?? over?.[name];
+  if (own) return own;
   if (WINDUP.has(name) || name.startsWith("track")) return "windup";
   if (HOLD.has(name) || HOLD_PREFIX.test(name)) return "hold";
   return "rest";
@@ -58,8 +62,8 @@ export function enemyAnim(e, world, time, moveKinds = null, phaseKinds = null) {
   };
   if (!a) return settling();
   const move = moveKinds?.[a.name] ?? "";
-  const kind = phaseKind(a.phaseName, phaseKinds);
-  const before = phaseKind(a.phases?.[a.index - 1]?.name, phaseKinds); // 上一個階段是哪一類（客端也有 phases 的名字）
+  const kind = phaseKind(a.phaseName, phaseKinds, a.name);
+  const before = phaseKind(a.phases?.[a.index - 1]?.name, phaseKinds, a.name); // 上一個階段是哪一類（客端也有 phases 的名字）
   const since = Number.isFinite(a.t) ? Math.max(0, a.t) : 0; // 這個階段已經過了幾秒
 
   if (kind === "windup") {
@@ -70,7 +74,7 @@ export function enemyAnim(e, world, time, moveKinds = null, phaseKinds = null) {
   }
   if (kind === "hold") return striking(1, move);
   if (kind === "loop") { lastStrike.set(e, { at: now, move }); return { state: "attack", t: 1, cycle: beat % 16, move }; } // 出手中但圖要繼續動（滾動、浮空的長引導）
-  // 收招：蓄勢完直接命中的招式（沒有「出手中」的階段），先把打出去的姿勢停一下，再收回
-  if (before === "windup" && since < STRIKE_SECONDS) return striking(since < STRIKE_SECONDS / 2 ? 0.5 : 1, move);
+  // 收招：蓄勢完直接命中的招式（沒有「出手中」的階段）與瞬發招式（strike），先把打出去的姿勢停一下，再收回
+  if ((before === "windup" || kind === "strike") && since < STRIKE_SECONDS) return striking(since < STRIKE_SECONDS / 2 ? 0.5 : 1, move);
   return settling();
 }

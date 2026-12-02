@@ -126,6 +126,6 @@ export function paintMawPactBeast(pose) {
 
 /** 新風格登記（zone_special_maw.js 併進區域包的 styled）。 */
 export const MAW_STYLED = {
-  spMawDevourer: { moves: MAW_MOVES, looks: [{ form: "maw" }, { form: "stance", side: "left" }, { form: "stance", side: "right" }, { form: "hunter" }, { form: "radiant" }, { form: "pact" }, { form: "star" }, { form: "overdrive" }] },
+  spMawDevourer: { moves: MAW_MOVES, looks: [{ form: "maw" }, { form: "stance" }, { form: "stance", side: "left" }, { form: "stance", side: "right" }, { form: "hunter" }, { form: "radiant" }, { form: "pact" }, { form: "star" }, { form: "overdrive" }] },
   spMawPactBeast: {},
 };

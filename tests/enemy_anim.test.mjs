@@ -41,6 +41,14 @@ const tests = {
     t.eq([a.state, a.t, a.move], ["attack", 1, "roll"]);
     t.ok(a.cycle !== b.cycle, "循環格會前進（翻滾的甲團才會轉）");
   },
+  "只改某一招的某個階段（招式.階段）；strike＝沒有蓄勢的瞬發招式一開始就是出手姿勢"(t) {
+    const over = { "smite.recover": "strike" };
+    const smite = acting("smite", ["recover"], 0, 0.03, 1), other = acting("daze", ["recover"], 0, 0.03, 1, { id: 4 });
+    t.eq(enemyAnim(smite, world, 9, { smite: "slam" }, over).state, "attack", "瞬發招式一開始是出手");
+    t.eq(enemyAnim(other, world, 9, null, over).state, "idle", "別招的 recover 不受影響");
+    smite.action.t = 0.3;
+    t.eq(enemyAnim(smite, world, 9.2, { smite: "slam" }, over).state, "recover", "之後收回");
+  },
   "多人：客端看到的敵人算得出姿勢，畫得出來（招式名稱、階段、外觀旗標都有同步）"(t) {
     const m = match({ seed: 21 });
     const painterOf = (id) => ASSETS_DEFAULT.bindings.find((b) => b.contentId === id && b.event === "sprite")?.asset?.painter;

@@ -21,8 +21,8 @@ const POLARIS_MOVES = {
   monsterAtk: "claw", monsterAtk2: "claw", monsterCircularSwipe: "claw", monsterDash: "dash", monsterSlashDash: "dash",
   monsterJumpStomp: "slam", monsterSmite: "slam", monsterPizzaLightning: "cast", monsterScream: "roar",
 };
-/** 這隻自己的階段分類：guard＝架著盾（維持出手）、roar＝正在嘶吼（維持出手，不是蓄勢）。 */
-const POLARIS_PHASES = { guard: "hold", roar: "hold" };
+/** 這隻自己的階段分類：guard＝架著盾（維持出手）、roar＝正在嘶吼（維持出手，不是蓄勢）；獸相落雷整招只有一個收招階段（瞬發），一開始給砸地的出手姿勢。 */
+const POLARIS_PHASES = { guard: "hold", roar: "hold", "monsterSmite.recover": "strike" };
 
 /** 錨點＝腳下，高約 72 像素。圖面向右（正面站姿，出手用畫面右邊的手）。 */
 export function paintPolaris(pose) {
