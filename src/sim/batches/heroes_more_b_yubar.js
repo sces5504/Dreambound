@@ -219,7 +219,9 @@ export const starCataclysm = {
     if (st.uses >= p.reuses) st.recastUntil = 0;
     const pt = aimPoint(hero, p.range);
     const n = p.meteors, last = p.delay + (n - 1) * p.meteorGap;
-    emit(world, "telegraph", { areaId: 0, sourceId: hero.id, shape: { kind: "circle", x: pt.x, y: pt.y, r: p.radius }, style: "hero", clock: "world", startTick: world.tick, hitTick: world.tick + ticks(last) });
+    // 預警不是範圍實體發的，要自己收（原本寫 areaId 0、沒有人收 → 圈圈永久留在地上）。編號：每個 tick、每位英雄各一個，不跟別的預警撞。
+    const teleId = -500000000 - world.tick * 4 - Math.max(0, world.heroes?.indexOf(hero) ?? 0);
+    emit(world, "telegraph", { areaId: teleId, sourceId: hero.id, shape: { kind: "circle", x: pt.x, y: pt.y, r: p.radius }, style: "hero", clock: "world", startTick: world.tick, hitTick: world.tick + ticks(last) });
     // 使用者指示（2026-11-30）：總傷害不變、分 3 下，每一下對上一顆落星（fall＝那顆星開始落下，meteorLead 秒後著地＝strike）
     for (let i = 0; i < n; i++) {
       const at = p.delay + i * p.meteorGap;
@@ -233,6 +235,7 @@ export const starCataclysm = {
         });
       });
     }
+    schedule(world, last, (w) => emit(w, "telegraph.cancel", { areaId: teleId })); // 最後一顆落地後收掉（英雄中途倒下也收）
   },
   tick(world, hero, skill) {
     const p = skill.params;

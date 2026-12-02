@@ -270,6 +270,10 @@ export default {
     t.eq(falls.map((x) => x.tick - falls[0].tick), [0, ticks(p.meteorGap), 2 * ticks(p.meteorGap)], "每顆間隔 meteorGap");
     t.ok(!foe.knock || foe.knock.remaining <= 0.001, "沒有擊退");
     t.ok(foe.statuses.stun, "暈眩");
+    // 落點的預警圈：每次落擊一個自己的編號，最後一顆落地後收掉（原本編號 0、沒人收 → 圈圈永久留在地上）
+    const rings = w.eventLog.filter((x) => x.kind === "telegraph" && x.sourceId === w.hero.id);
+    t.ok(rings.length === 1 && rings[0].areaId !== 0, "一次落擊一個預警、編號不是 0");
+    t.ok(w.eventLog.some((x) => x.kind === "telegraph.cancel" && x.areaId === rings[0].areaId), "預警有收掉");
   },
 
   "0116 護爐境：在自己腳下、護盾兩份、再按只能一次（移到自己當下位置）、場地 10 秒內不充能（需求 60＝規格 120 減半）"(t) {
