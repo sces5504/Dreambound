@@ -62,6 +62,13 @@ export const HERO_FX = {
   },
   // 硝跡：火藥槍，命中是彈著點火花
   "hero.flinttrail": { "hit.color": "#ffc070", hit: [e("impacts/bullet-impact", { speed: 2, light: 0.3, opts: { height: 10 } })] },
+  // 赤鐵：鍛錘，橘紅色（使用者指示 2026-12-02「顏色改成橘紅色，貼合角色外觀」：紅髮、紅披風、錘面的餘燼光）；命中是鈍擊＋火星
+  "hero.emberanvil": {
+    "hit.color": "#ff7038",
+    swing: [e("melee/sword-slash", { turn: true, fit: true, k: 0.95, light: 0.45, color: "#ff7038" })],
+    "swing.heavy": [e("melee/sword-slash", { turn: true, fit: true, k: 1.0, light: 0.5, color: "#ff5a24" }), e("impacts/blunt-hit", { at: "tip", speed: 1.5, light: 0.35, color: "#ffa050" })],
+    hit: [e("impacts/blunt-hit", { speed: 1.6, light: 0.35 }), e("impacts/hit-spark", { aim: true, light: 0.35, opts: { height: 10 } })],
+  },
   // 霜鑄：冰杖，命中結霜
   "hero.rimeforge": { "hit.color": "#aae6ff", hit: [e("impacts/hit-spark", { aim: true, light: 0.35, opts: { height: 12 } }), e("ice/snowflake-burst", { speed: 3.2, light: 0.15, opts: { count: 4 }, dy: -10 })] },
 };

@@ -60,8 +60,9 @@ export function createEventFx(rc) {
               run("hit.enemy.magic", at, world);
               addLight(ev.x, ev.y, 2, [0.6, 0.9, 1], 0.5, 0.12);
             } else if (heroHit || ev.tag === "basic") {
-              fxp.play(heroFx(world, "hit"), at, world, heroColor(world), "hit");
-              addLight(ev.x, ev.y, 2.2, [0.6, 1, 0.95], 0.5, 0.12);
+              const hc = heroColor(world);
+              fxp.play(heroFx(world, "hit"), at, world, hc, "hit");
+              addLight(ev.x, ev.y, 2.2, hc.map((v) => 0.35 + (v / 255) * 0.65), 0.5, 0.12); // 命中的光跟著角色的顏色（原本一律青綠）
             } else {
               run("hit.enemy.other", at, world, ev.dmgType === "magic" ? [150, 230, 255] : null);
             }
