@@ -10,6 +10,7 @@ import { match, settle, deepEq, wire, idle, refs, content, TICK } from "./net_ha
 import { createClient } from "../src/net/client.js";
 import { splitMessage, createAssembler, CHUNK_CHARS } from "../src/net/chunks.js";
 import { isActiveHero } from "../src/sim/heroes.js";
+import { fishScalesOf } from "../src/sim/lucid_dreams.js";
 import { knockOut } from "../src/sim/knockout.js";
 import { coopFactor } from "../src/sim/coop_scaling.js";
 
@@ -514,6 +515,16 @@ export default {
     t.ok(hostEvents > 0, `房主自己的事件照樣拿得到（${hostEvents} 筆）`);
     t.ok(m.client.stats.snaps - snaps0 > 50 && m.frame.world.tick > tick0 + 100, "客端照樣收到更新");
     t.ok(!("selfRef" in m.frame.world.heroes[0].skills.q.state), "循環的欄位沒有送過去");
+  },
+
+  "清醒夢「魚鱗」：每位玩家被扣掉的最大生命會同步到客端（血條的灰色段靠它）"(t) {
+    const m = match({ net: { latency: 40 } });
+    m.run(30, { hostCmd: idle, clientCmd: idle });
+    const w = m.session.world;
+    w.lucidFx = { ...(w.lucidFx ?? {}), fishScales: { normalRatio: 0.3, bossRatio: 0.4, meleeMultiplier: 0.7, amount: 30, more: [0, 55] } };
+    m.run(30, { hostCmd: idle, clientCmd: idle });
+    const view = m.frame.world;
+    t.eq([fishScalesOf(view, view.heroes[0]), fishScalesOf(view, view.heroes[1])], [30, 55], "客端算出來的魚鱗量＝房主的（第一位 30、第二位 55）");
   },
 
   "小頭目的特技（血棘）：客端看得到牠帶的特技、收到蓄力與預警移動的事件，追人的主刺在客端的位置跟房主一樣"(t) {

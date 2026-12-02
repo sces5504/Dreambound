@@ -301,6 +301,7 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
         for (const s of remoteSeats()) transport.send(s.peer, msg);
       } catch (err) {
         snapErrors++;
+        if (pending.length > 500) pending = pending.slice(-500); // 一直送不出去時不要無限累積
         if (snapErrors === 1 || snapErrors % 600 === 0) console.error(`[多人] 狀態同步出錯（第 ${snapErrors} 次；客端會暫時收不到更新）`, err);
       }
     },

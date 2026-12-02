@@ -4,15 +4,15 @@
    四個記憶把英雄物件存進自己的狀態（`memories_rare_b_rare.js` 翻身的 `critHero`、靜電的 `armorHero`，`_legendary`、`_unique` 各一個 `armorHero`）→ 英雄 → 技能 → 狀態 → 英雄。
    多人同步打包狀態（`snapshot.js plain`）無限遞迴 → 房主每個要送狀態的 tick 丟錯 → 主程式那一幀沒拿事件（下一個 tick 被蓋掉）→ 房主的畫面掉一半事件，「收掉預警」的事件也在裡面；客端完全收不到更新。
    修：四處改用 `WeakMap`（`memories_rare_b_kit.js setBuffOwner／isBuffOwner`，行為不變）；`skill.ether_loop` 把投射物實體存在狀態裡（不是循環但會被整份複製）也改掉。
-   防護：`snapshot.js` 遇到循環略過那個欄位；`host.js` 打包／送出包在 try 裡（出錯只記 console，不影響房主自己的 tick）；`vfx.reconcile`（畫面每幀）把「範圍已經不在世界裡超過 0.6 秒」的預警收掉。
+   防護：`snapshot.js` 遇到循環略過那個欄位；`host.js` 打包／送出包在 try 裡（出錯只記 console，不影響房主自己的 tick）；`vfx.reconcile`（畫面每幀）把「範圍曾經在、現在不在了超過 0.6 秒」的預警收掉（只管對得到範圍實體的；詛咒、房間修飾器落雷等自訂編號的預警不碰）。
    排除掉的其他可能：一般同步路徑（乾淨與卡頓的假網路、9 場各 5 分鐘）沒有任何預警漏收。
    順便修到的多人問題：沒有焦點的計時器裡用 `world.hero === hero` 判斷（精華的 `loop`、星座的 `every`）→ 第二位以後的玩家精華循環會停；改成 `world.heroes.includes(hero)`＋以他為焦點執行。
 2. **大廳右欄的按鈕不換行**（`.dejavu-buttons .btn`、`.lobby-side .btn`：`white-space: nowrap`、左右留白縮小、寬度依字數）。
 3. **隊友的畫面回饋調輕**：`src/render/mate_feedback.js feedbackScale`——隊友的事件只留 12% 的鏡頭震動／全螢幕閃光／色差／縮放衝擊，衝擊波與褪色不套用；特效本身照播。
-   照常的：打到自己的、自己倒下、首領的招式。另外修掉「隊友被打，我的畫面也紅閃＋大震動」。`mp_session.js drawEvents` 把「這一段是不是隊友的」傳給 `renderer.handleEvents`；單人不經過這段。
+   照常的：打到自己的、自己倒下、首領的招式與首領倒下。小怪打隊友的範圍攻擊也算進「調輕」（我的取捨）。另外修掉「隊友被打，我的畫面也紅閃＋大震動」。`mp_session.js drawEvents` 把「這一段是不是隊友的」傳給 `renderer.handleEvents`；單人不經過這段。
 4. **魚鱗的灰色血條**：HUD 與隊友框的血條多一段 `.lost`（整條＝原本的最大生命，右邊灰色斜紋＝被魚鱗扣掉的量；`fishScalesOf`）。
 5. **星座盤文字**：提示拿掉「局外成長：全部已解鎖（最高等級）。」，「所有角色內建：夢屑之星…」整段拿掉（`star_board.js builtInNote` 刪除）。
-測試：`net_snapshot` 加 2 項（循環參照不會讓打包無限遞迴；每個能施放的記憶施放後狀態裡沒有實體物件）、`net_core` 加 1 項（狀態有循環時房主照跑、事件不掉、客端照收）、新檔 `mate_feedback.test.mjs` 4 項。`npm test` 1072 通過；單人基準不變。
+測試：`net_snapshot` 加 2 項（循環參照不會讓打包無限遞迴；每個能施放的記憶施放後狀態裡沒有實體物件）、`net_core` 加 1 項（狀態有循環時房主照跑、事件不掉、客端照收）、新檔 `mate_feedback.test.mjs` 4 項。`net_core` 再加 1 項（魚鱗量同步到客端）。`npm test` 1073 通過；單人基準不變。
 瀏覽器實測（`?mute=1`）：大廳按鈕單行（1440 寬）；星座盤只剩一句提示；魚鱗 80 點時血條右邊 32% 是灰色；房主＋電腦隊友打了兩間房，console 無錯、地上沒有殘留的預警。**兩台電腦之間沒有實測；隊友震動的「手感」要使用者自己判斷夠不夠輕（比例在 `MATE_FEEDBACK`）。**
 **四項影響**：單人基準＝不變；多玩家歸屬＝精華／星座的計時器認對人；同步＝狀態格式沒變（通訊協定版本不用加）；存檔＝沒有新欄位。
 

@@ -18,7 +18,7 @@ export function feedbackScale(ev, world, who, areaSourceOf = () => undefined) {
   if (ev.kind === "hit" && ev.targetType === "hero") return ev.targetId === who.localId ? 1 : MATE_FEEDBACK; // 英雄受傷：被打的是不是自己
   if (ev.kind === "hero.death") { const me = byId(who.localId); return me && Math.hypot(me.x - ev.x, me.y - ev.y) < 0.5 ? 1 : MATE_FEEDBACK; } // 倒下的是不是自己
   if (!who.mate || ev.targetId === who.localId) return 1;
-  if (ev.kind.startsWith("boss")) return 1;
+  if (ev.kind.startsWith("boss") || ev.boss) return 1; // 首領的招式、首領倒下（death 事件帶 boss: true）：全隊一起的時刻
   const src = byId(ev.entityId ?? ev.sourceId ?? areaSourceOf(ev.areaId));
   return src?.boss ? 1 : MATE_FEEDBACK;
 }

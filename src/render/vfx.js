@@ -36,17 +36,18 @@ export function createVfx() {
     },
     removeTelegraph(id) { telegraphs.delete(id); },
     /**
-     * 後援：預警對應的範圍已經不在世界裡超過 0.6 秒、卻還沒被收掉 → 收掉。
+     * 後援：預警對應的範圍「曾經在世界裡、現在不在了」超過 0.6 秒、卻還沒被收掉 → 收掉。
      * 正常是 telegraph.cancel／area.hit 事件來收；這裡接住「事件沒送到」的情況（多人掉事件、同步出錯），預警才不會一直留在地上。
-     * 畫面自己加的持續區域（areaId 是字串 zone…）有自己的計時，不在這裡管。renderer.js 每幀呼叫。
+     * 只管對得到範圍實體的預警（tele.seen）：有些預警不是範圍實體發的（詛咒、房間修飾器的落雷用自訂編號；畫面自己加的持續區域是字串 zone…），
+     * 它們有自己的收法，這裡不碰。renderer.js 每幀呼叫。
      */
     reconcile(world, time) {
       if (!telegraphs.size) return;
-      let alive = null;
+      const alive = new Set();
+      for (const e of world.entities) if (e.alive && e.type === "area") alive.add(e.id);
       for (const [id, tele] of telegraphs) {
-        if (typeof id !== "number") continue;
-        alive ??= new Set(world.entities.filter((e) => e.alive && e.type === "area").map((e) => e.id));
-        if (alive.has(id)) { tele.goneAt = null; continue; }
+        if (alive.has(id)) { tele.seen = true; tele.goneAt = null; continue; }
+        if (!tele.seen) continue; // 從來沒對到過範圍實體：不是這裡管的
         tele.goneAt ??= time;
         if (time - tele.goneAt > 0.6) telegraphs.delete(id);
       }

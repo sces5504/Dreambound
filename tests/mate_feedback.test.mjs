@@ -16,7 +16,8 @@ export default {
     t.eq(feedbackScale({ kind: "hit", targetType: "enemy", targetId: 10, sourceId: 2 }, world, mates), MATE_FEEDBACK, "隊友打到怪");
     t.eq(feedbackScale({ kind: "skill.fx", skillId: "x" }, world, mates), MATE_FEEDBACK, "隊友放技能");
     t.eq(feedbackScale({ kind: "skill.fx", skillId: "x" }, world, mine), 1, "自己放技能");
-    t.eq(feedbackScale({ kind: "death", entityId: 10 }, world, mates), MATE_FEEDBACK, "隊友殺掉小怪");
+    t.eq(feedbackScale({ kind: "death", targetId: 10, contentId: "enemy.x", boss: false, miniBoss: false }, world, mates), MATE_FEEDBACK, "隊友殺掉小怪（事件形狀同 combat.js）");
+    t.eq(feedbackScale({ kind: "death", targetId: 11, contentId: "enemy.boss", boss: true }, world, mates), 1, "隊友補了首領最後一刀：首領倒下的演出照常");
   },
   "英雄受傷：只有自己被打才有紅閃與大震動（不管這個事件算在誰頭上）"(t) {
     t.eq(feedbackScale({ kind: "hit", targetType: "hero", targetId: 1, sourceId: 10 }, world, mates), 1, "隊友那一段事件裡打到我");
@@ -31,25 +32,32 @@ export default {
     t.eq(feedbackScale({ kind: "area.hit", areaId: 20 }, world, mates, () => 11), 1, "首領的範圍攻擊（出手者從預警表查）");
     t.eq(feedbackScale({ kind: "area.hit", areaId: 20 }, world, mates, () => 10), MATE_FEEDBACK, "小怪打隊友的範圍攻擊");
   },
-  "預警的後援清理：範圍已經不在世界裡超過 0.6 秒還沒被收掉 → 收掉；還在的、畫面自己加的持續區域不動"(t) {
+  "預警的後援清理：範圍曾經在、現在不在了超過 0.6 秒還沒被收掉 → 收掉；還在的、不是範圍實體發的（自訂編號、畫面自己加的）不動"(t) {
     const vfx = createVfx();
     const shape = { kind: "circle", x: 0, y: 0, r: 1 };
-    vfx.addTelegraph({ areaId: 20, shape, style: "danger" }); // 範圍還在
-    vfx.addTelegraph({ areaId: 21, shape, style: "danger" }); // 範圍已經沒了（收掉的事件沒送到）
-    vfx.addTelegraph({ areaId: "zone1", shape, style: "frost", zone: true }); // 畫面自己管的
-    vfx.reconcile(world, 10);
-    t.eq([...vfx.telegraphs.keys()], [20, 21, "zone1"], "剛發現不見：先等一下（事件可能晚幾個 tick 到）");
-    vfx.reconcile(world, 10.5);
+    const w = { entities: [{ id: 20, type: "area", alive: true }, { id: 21, type: "area", alive: true }], heroes: [] };
+    vfx.addTelegraph({ areaId: 20, shape, style: "danger" }); // 範圍一直在
+    vfx.addTelegraph({ areaId: 21, shape, style: "danger" }); // 等一下範圍沒了，但「收掉」的事件沒送到
+    vfx.addTelegraph({ areaId: -300, shape, style: "ink" }); // 房間修飾器的落雷：自訂編號，沒有範圍實體
+    vfx.addTelegraph({ areaId: 0, shape, style: "hero" }); // 記憶自己發的預警
+    vfx.addTelegraph({ areaId: "zone1", shape, style: "frost", zone: true }); // 畫面自己管的持續區域
+    vfx.reconcile(w, 10);
+    w.entities[1].alive = false;
+    vfx.reconcile(w, 10.1);
+    t.eq(vfx.telegraphs.size, 5, "剛發現不見：先等一下（事件可能晚幾個 tick 到）");
+    vfx.reconcile(w, 10.6);
     t.ok(vfx.telegraphs.has(21), "0.5 秒：還在等");
-    vfx.reconcile(world, 10.7);
-    t.eq([...vfx.telegraphs.keys()], [20, "zone1"], "超過 0.6 秒：收掉");
+    vfx.reconcile(w, 10.8);
+    t.eq([...vfx.telegraphs.keys()], [20, -300, 0, "zone1"], "超過 0.6 秒：只收掉那一個；沒有範圍實體的預警放 5 秒也不動");
+    vfx.reconcile(w, 15.8);
+    t.eq([...vfx.telegraphs.keys()], [20, -300, 0, "zone1"]);
     // 中途又出現（客端的狀態晚一點才到）→ 重新計時
-    vfx.addTelegraph({ areaId: 22, shape, style: "danger" });
-    vfx.reconcile(world, 11);
-    world.entities.push({ id: 22, type: "area", alive: true });
-    vfx.reconcile(world, 11.5);
-    world.entities.pop();
-    vfx.reconcile(world, 11.8);
-    t.ok(vfx.telegraphs.has(22), "重新計時後還沒到 0.6 秒");
+    w.entities[0].alive = false;
+    vfx.reconcile(w, 16);
+    w.entities[0].alive = true;
+    vfx.reconcile(w, 16.5);
+    w.entities[0].alive = false;
+    vfx.reconcile(w, 16.8);
+    t.ok(vfx.telegraphs.has(20), "重新計時後還沒到 0.6 秒");
   },
 };

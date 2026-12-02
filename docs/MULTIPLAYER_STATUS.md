@@ -9,7 +9,7 @@
 2–4 人合作可以從大廳玩到結算：房主的瀏覽器跑權威模擬，其他人用 WebRTC（PeerJS）連進來，只送輸入、收狀態。
 線上版 <https://sces5504.github.io/Dreambound/>（GitHub Pages，來源＝`mp/framework`；**推送這個分支＝重新部署，每次推送前先問使用者**）。
 使用者已經在兩台電腦之間實測過兩輪，目前的回饋是「移動順很多」；第三輪的小改動與大廳的電腦隊友已做完並上線（見第 7 節），等使用者再測。
-`npm test` 1065 項全過。單人基準（`sp_baseline` 29/29、`replay` 6/6）在多人工作期間沒有被多人的改動動到；
+`npm test` 1073 項全過。單人基準（`sp_baseline` 29/29、`replay` 6/6）在多人工作期間沒有被多人的改動動到；
 **唯一一次重錄**是 2026-12-01 使用者要求「小頭目照規格做」（玩法本來就會變）：只重錄有小頭目的 `edit_midcombat`、`hero_cinderloom_nightmare` 與兩個重播基準，其他 27 個沒有變（見 `docs/ENEMY_MOVES_AUDIT.md` 第 2 節）。
 
 ## 2. 不能破壞的東西
