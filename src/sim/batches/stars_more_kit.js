@@ -65,9 +65,9 @@ export function applyMods(world, hero, def, level, mods = [], { permanent = true
         hero.hooks.onLevelUp.push((w, h) => {
           const next = at(h.level), old = h.maxHp;
           h.stats[mod.stat] += next - applied;
+          if (mod.stat === "armor") h.armor += next - applied; // 加差額（不重設成基礎值：會洗掉身上的暫時護甲）
           applied = next;
           if (mod.stat === "maxHp") syncHp(h, old);
-          if (mod.stat === "armor") h.armor = h.stats.armor;
         });
         continue;
       }
@@ -75,12 +75,12 @@ export function applyMods(world, hero, def, level, mods = [], { permanent = true
       const d = statDelta(hero, mod, v) * mult * zoneMult(mod, world.encounter?.zoneIndex ?? 0);
       const old = hero.maxHp;
       hero.stats[mod.stat] = (hero.stats[mod.stat] ?? 0) + d;
-      if (live) { if (mod.stat === "maxHp") syncHp(hero, old); if (mod.stat === "armor") hero.armor = hero.stats.armor; }
+      if (live) { if (mod.stat === "maxHp") syncHp(hero, old); if (mod.stat === "armor") hero.armor += d; } // 護甲加差額（不重設：會洗掉暫時護甲）
       undo.push(() => {
         const o = hero.maxHp;
         hero.stats[mod.stat] -= d;
         if (mod.stat === "maxHp") syncHp(hero, o);
-        if (mod.stat === "armor") hero.armor = hero.stats.armor;
+        if (mod.stat === "armor") hero.armor -= d;
       });
       continue;
     }

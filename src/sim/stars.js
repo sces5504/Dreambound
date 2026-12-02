@@ -43,6 +43,7 @@ const BASE_STAR_HANDLERS = {
     hero.hooks.onLevelUp.push((w, h) => {
       const next = bonusAt(h.level);
       h.stats[def.params.stat] += next - applied;
+      if (def.params.stat === "armor") h.armor += next - applied;
       if (def.params.stat === "maxHp") { const old = h.maxHp; h.maxHp = Math.round(h.stats.maxHp); h.hp += h.maxHp - old; }
       applied = next;
     });

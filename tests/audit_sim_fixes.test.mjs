@@ -1,0 +1,84 @@
+// 戰鬥面的 bug（2026-12-02 全遊戲稽核抓到的）：別的技能動作中「再按」不能弄壞那個動作、升級不能洗掉暫時護甲、
+// 護甲 −100 不能除以零、燃燒的跳傷害不給受擊無敵。每個測試都用真的房間與真的技能處理器跑。
+import { createContent } from "../src/content/index.js";
+import { createWorld, stepWorld } from "../src/sim/world.js";
+import { newRun } from "../src/run/run.js";
+import { gainExp, expToNext } from "../src/sim/progression.js";
+import { dealDamage } from "../src/sim/combat.js";
+import { applyElement } from "../src/sim/statuses.js";
+
+const content = createContent();
+const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
+const foes = (w) => w.entities.filter((e) => e.type === "enemy" && e.alive);
+
+/** 英雄帶指定的 Q／W 記憶站在林間房，旁邊一隻不會打人的怪。 */
+function arena(heroId, { q = null, w = null } = {}) {
+  const eq = structuredClone(newRun(content, { seed: 1, heroId }).equipment);
+  eq.slots.q = q ? { uid: 91, id: q, level: 1 } : null;
+  eq.slots.w = w ? { uid: 92, id: w, level: 1 } : null;
+  eq.slots.e = eq.slots.r = null;
+  const world = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
+    encounter: { kind: "waves", scale: { hp: 50, damage: 0 }, initialDelay: 0.1, waves: [{ enemies: [{ id: "enemy.buttonback" }], nextAtPopulation: 0, timeout: 9999, spawnInterval: 0.05 }] },
+    heroSetup: { heroId, equipment: eq, hp: null } });
+  world.devGod = true;
+  for (let i = 0; i < 130; i++) stepWorld(world, idle({ my: i < 40 ? -1 : 0 }));
+  return world;
+}
+/** 跑 n 個 tick；press(i) 回傳這個 tick 按的鍵。怪每 20 tick 拉回英雄旁邊，瞄準牠。 */
+function run(world, n, press = () => null) {
+  for (let i = 0; i < n; i++) {
+    const h = world.hero, e = foes(world)[0];
+    if (e && i % 20 === 0) { e.x = h.x + 2.5; e.y = h.y; e.spawning = false; }
+    stepWorld(world, idle({ ax: e?.x ?? h.x + 3, ay: e?.y ?? h.y, ...(press(i) ?? {}) }));
+  }
+}
+
+const tests = {
+  "鑄擲蓄力中按霜牙的第二段：蓄力不會被換掉，護甲與不可阻擋不會留在身上"(t) {
+    const w = arena("hero.rimeforge", { q: "skill.forge_throw", w: "skill.frost_fang" });
+    const armor = w.hero.armor;
+    run(w, 400, (i) => ({ w: i === 5 || i === 45, q: i === 40 })); // 霜牙第一段 → 開始蓄鑄擲 → 再按霜牙
+    t.eq([w.hero.armor, !!w.hero.unstoppable, !!w.hero.unstoppableHold], [armor, false, false], "蓄力結束後護甲、不可阻擋都還原");
+    t.ok(w.hero.skills.q.cooldownUntil > w.tick, "鑄擲有進冷卻（沒有變成可以無限重放）");
+  },
+  "升級不洗掉身上的暫時護甲：效果到期後護甲回到基礎值，不會變成負的"(t) {
+    const w = arena("hero.rimeforge", { q: "skill.forge_throw" });
+    const h = w.hero, base = h.armor;
+    run(w, 10, (i) => ({ q: i === 2 })); // 開始蓄力：護甲 +20
+    const buffed = h.armor;
+    t.ok(buffed > base, `蓄力中有護甲加成（${base} → ${buffed}）`);
+    const before = h.stats.armor;
+    gainExp(w, h, expToNext(h.level));
+    const growth = h.stats.armor - before;
+    t.eq(h.armor, buffed + growth, "升級：加成還在，再加上這一級的成長");
+    run(w, 400);
+    t.eq(h.armor, base + growth, "蓄力結束：回到基礎值");
+  },
+  "護甲 −100 以下：傷害最多 ×10，不會除以零一擊必死"(t) {
+    const w = arena("hero.verdedge");
+    w.devGod = false;
+    const h = w.hero, e = foes(w)[0];
+    for (const armor of [-100, -150]) {
+      h.hp = h.maxHp = 100000; h.armor = armor; h.invulnUntil = 0;
+      dealDamage(w, { source: e, target: h, base: 20, type: "physical", tags: { skill: "test" } });
+      t.eq(100000 - h.hp, 200, `護甲 ${armor}：20 傷害 → 200`);
+    }
+  },
+  "身上著火不會變成擋掉攻擊：燃燒的跳傷害不給受擊無敵"(t) {
+    let landed = 0;
+    for (let offset = 0; offset < 30; offset++) {
+      const w = arena("hero.verdedge");
+      w.devGod = false;
+      const h = w.hero, e = foes(w)[0];
+      h.hp = h.maxHp = 100000;
+      applyElement(w, h, "fire", 1, e);
+      for (let i = 0; i < 20 + offset; i++) stepWorld(w, idle());
+      const before = h.hp;
+      dealDamage(w, { source: e, target: h, base: 100, type: "physical", tags: { skill: "test" } });
+      if (before - h.hp >= 50) landed++;
+    }
+    t.eq(landed, 30, "30 個不同時間點的攻擊全部命中");
+  },
+};
+
+export default tests;

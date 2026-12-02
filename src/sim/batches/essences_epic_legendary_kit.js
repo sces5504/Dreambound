@@ -32,13 +32,10 @@ export const isBossLike = (t) => !!(t.boss || t.miniBoss || t.hunter);
 
 /**
  * 暫時護甲：同一個 key 只算一份（重設數值與計時）。seconds 為 null＝直到下次設定。
- * 升級會把 hero.armor 重設為基礎值，所以在 onLevelUp 補回目前所有加成。
+ * 升級只會把成長量加到 hero.armor（progression.js levelUp），不會洗掉這裡的加成。
  */
 export function setArmorBonus(world, hero, key, amount, seconds = null) {
-  if (!hero.elArmor) {
-    hero.elArmor = {};
-    hero.hooks.onLevelUp.push((w, h) => { for (const b of Object.values(h.elArmor)) h.armor += b.amount; });
-  }
+  hero.elArmor ??= {};
   const prev = hero.elArmor[key];
   hero.armor += amount - (prev?.amount ?? 0);
   const token = (prev?.token ?? 0) + 1;

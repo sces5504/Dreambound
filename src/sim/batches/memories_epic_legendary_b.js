@@ -8,7 +8,7 @@ import { applyStatus, applyElement, elementStacks } from "../statuses.js";
 import { addShield, heal } from "../combat.js";
 import { startCooldown, castComplete, skillDamage, cutCooldown, cutCooldownRatio, growth, skillReady } from "../skills/skill_common.js";
 import { victimsIn, ready, cast, stepCast, dashAction, stepDash, emitFx, strike, skillProjectile } from "../skills/skill_kit.js";
-import { ACTIVE, lvl, byLevel, targetPoint, displace, isMeleeHero, teleport, syncBonus, aimAngle, attackSpeedNow, armorBonusSurvivesLevelUp, lockCooldown, releaseLockedCooldown } from "./memories_epic_legendary_a.js";
+import { ACTIVE, lvl, byLevel, targetPoint, displace, isMeleeHero, teleport, syncBonus, aimAngle, attackSpeedNow, lockCooldown, releaseLockedCooldown } from "./memories_epic_legendary_a.js";
 
 // 規格 Ai_E_MassCleanse：可淨化狀態＋Slow／Cripple／Root／Silence／Stun／Blind／ArmorReduction／HealReduction 類效果＋擾視（迷惘）；元素狀態另計數
 const CLEANSABLE = ["stun", "root", "slow", "chill", "silenced", "vulnerable", "bleed", "delusional"]; // delusional：幻膚・迷惘
@@ -90,7 +90,6 @@ export const epMysticDagger = {
 // 已寒冷的敵人傷害 ×2；並冰凍暈眩 15 秒（期間持續寒冷；不可阻擋的敵人免疫暈眩）。施放期間不可阻擋。
 export const epPermafrost = {
   ...ready,
-  init(world, hero, skill) { armorBonusSurvivesLevelUp(hero, skill); },
   use(world, hero, skill, slot) {
     const p = skill.params, st = skill.state;
     lockCooldown(world, skill, p.castDelay + p.postDelay); // 規格 lockCooldownUntilKilled：主實例（0.5＋0.75 秒）結束才開始冷卻

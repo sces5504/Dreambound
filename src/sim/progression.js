@@ -95,7 +95,11 @@ export function gainExp(world, hero, amount, from = null) {
   if (hero.level >= MAX_LEVEL) hero.exp = 0;
 }
 
-/** 升一級：各屬性加上「這一級的成長量」（保留精華等加成），目前生命加上最大生命增加量。 */
+/**
+ * 升一級：各屬性加上「這一級的成長量」（保留精華等加成），目前生命加上最大生命增加量。
+ * 護甲也是「加上成長量」，不是重設成基礎值：重設會把身上還在計時的暫時護甲洗掉，之後效果到期再扣一次，護甲就變成負的
+ *（例：灼砸蓄力中升級 → 護甲 −60、受到的傷害 ×2.5；2026-12-02 稽核）。
+ */
 function levelUp(world, hero) {
   const def = world.content.get(hero.contentId);
   const before = statAtLevel(def.params, def.growth, hero.level);
@@ -105,7 +109,7 @@ function levelUp(world, hero) {
   const oldMax = hero.maxHp;
   hero.stats.maxHp += after.maxHp - before.maxHp;
   hero.maxHp = Math.round(hero.stats.maxHp);
-  hero.armor = hero.stats.armor;
+  hero.armor += after.armor - before.armor;
   if (hero.maxHp > oldMax) hero.hp += hero.maxHp - oldMax;
   pushFocus(world, hero); // 升級效果裡 world.hero＝升級的那位
   for (const fn of hero.hooks.onLevelUp ?? []) fn(world, hero);

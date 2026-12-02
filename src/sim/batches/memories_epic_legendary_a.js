@@ -66,10 +66,6 @@ export function syncBonus(world, hero, skill, key, stat, amount, until) {
   if (active && !applied) { addStat(hero, stat, amount); hero[flag] = amount; }
   else if (!active && applied) { addStat(hero, stat, -applied); hero[flag] = 0; }
 }
-/** 升級時 progression.js 會把 hero.armor 重設成 stats.armor（加成被洗掉）：清掉旗標，下一個 tick 由 syncBonus 重新加上。在 init 呼叫。 */
-export function armorBonusSurvivesLevelUp(hero, skill, key = "armor") {
-  hero.hooks.onLevelUp.push((w, h) => { h[`_ep_${skill.id}_${key}`] = 0; });
-}
 /**
  * 規格 lockCooldownUntilKilled：效果存續期間冷卻不開始（圖示顯示鎖住的剩餘時間、不能再施放），效果結束才開始真正冷卻。
  * use() 呼叫 lockCooldown；處理器的 tick() 呼叫 releaseLockedCooldown（到時或 endNow 時開始 params.cooldown 冷卻）。
@@ -328,7 +324,6 @@ export const epFinalExplosion = {
     });
     castComplete(world, hero, skill);
   },
-  init(world, hero, skill) { armorBonusSurvivesLevelUp(hero, skill); },
   tick(world, hero, skill) {
     syncBonus(world, hero, skill, "armor", "armor", skill.state.armor ?? 0, skill.state.chargeUntil);
     releaseLockedCooldown(world, skill);

@@ -117,7 +117,7 @@ function resolveDamage(world, hit) {
   if (target.staggerVulnerable && target.staggerUntil > world.tick) amount *= 1 + target.staggerVulnerable;
   // 規格：護甲對物理與魔法都有效（只有純傷害略過）；負護甲會增傷
   const softSkin = !!target.softSkin && !!source && source.team !== target.team; // 詛咒「軟膚」：敵方傷害無視護甲與護盾（src/sim/curses.js）
-  if (hit.type !== "true" && !softSkin) amount *= Math.max(100 / (100 + (target.armor ?? 0)), 0);
+  if (hit.type !== "true" && !softSkin) amount *= 100 / Math.max(10, 100 + (target.armor ?? 0)); // 分母最少 10（護甲 −90 以下都當 −90＝10 倍）：−100 會除以零（一擊必死），更低會變成負數
   amount = zeroed ? 0 : Math.max(1, Math.round(amount)); // zeroed：修正回傳 zero（三誓斷界者轉換中 ApplyRawMultiplier(0)）＝0 傷害，其他最少 1
 
   if (target.oneDamage) amount = 1; // 道具（金礦石）：每次命中只扣 1
@@ -159,8 +159,9 @@ function resolveDamage(world, hit) {
   if (source?.team === "hero") world.stats.damageDealt += dealt;
   if (target.type === "hero") {
     world.stats.damageTaken += dealt;
-    target.invulnUntil = world.tick + ticks(0.3); // 受擊後短暫無敵，避免被連段秒殺
-    target.dodgeInvuln = false;
+    // 受擊後短暫無敵，避免被連段秒殺。持續傷害（燃燒、流血每一跳）不算：燃燒每 0.25 秒跳一次、無敵 0.3 秒，
+    // 身上著火反而變成擋掉六成的攻擊（2026-12-02 稽核）
+    if (!hit.tags?.dot) { target.invulnUntil = world.tick + ticks(0.3); target.dodgeInvuln = false; }
     target.hurtTick = world.tick;
   }
 

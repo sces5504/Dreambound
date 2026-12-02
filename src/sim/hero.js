@@ -257,11 +257,18 @@ export function updateHero(world, hero, command, dt) {
     if (consumePress(world, hero, "interact")) world.flags.interactRequested = hero.interactRequested = true; // hero.*：多人時 session 看是誰按的
     if (consumePress(world, hero, "dismantle")) world.flags.dismantleRequested = hero.dismantleRequested = true;
   } else if (hero.action.allowMove && !silenced) {
-    // 動作進行中（可移動的招式）也能按再按鍵
+    // 動作進行中（可移動的招式）也能按再按鍵——只限「這個動作自己的技能」或普攻中。
+    // 別的技能的動作進行中不行：再按的處理器會直接換掉 hero.action，那個動作收尾時要還的護甲、不可阻擋、隱身就永遠留在身上
+    // （例：霜牙第二段打斷鑄擲蓄力 → 護甲 +20 留一整間房；2026-12-02 稽核）。按鍵留在緩衝裡，動作結束後照一般流程處理。
+    const own = hero.action.slot;
     for (const slot of ACTIVE_SLOTS) {
+      if (own !== slot && own !== "basic") continue;
       const skill = hero.skills[slot];
       const handler = skill && SKILL_HANDLERS[skill.def.behavior];
-      if (handler?.recast && skill.state.recastUntil > world.tick && world.tick - hero.buffer[slot] <= BUFFER_TICKS) { hero.buffer[slot] = -999; handler.recast(world, hero, skill); }
+      if (!handler?.recast || !(skill.state.recastUntil > world.tick) || world.tick - hero.buffer[slot] > BUFFER_TICKS) continue;
+      if (slotLocked(world, slot, hero) || (hero.stanceSkillLock?.until > world.tick && slot !== hero.stanceSkillLock.except)) continue; // 跟一般施放同樣的封鎖
+      hero.buffer[slot] = -999;
+      handler.recast(world, hero, skill);
     }
   }
 
