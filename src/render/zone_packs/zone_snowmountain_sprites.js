@@ -1,335 +1,242 @@
-// 霜燧峰（區域包）敵人與首領的程式像素圖（原創）。造型依規格包 portable/art/SNOW_ENEMY_ART.md 與 BOSS_BATCH8_ART.md 的剪影與色彩，
-// 色盤照 zone_briefs.json 霜燧峰（#303A55 #536C86 #9AB6C7 #E2ECE9）再加冰藍高光。全部面向右畫（面向左由 flipped() 翻轉）。
-// 每個 paintXxx(pose) 回傳 { buf, ax, ay, lights }：ax/ay 是腳底錨點，lights＝發光點（draw_world 疊在發光層）。
-// pose：{ action: idle|windup|charge|dash, moving, hover, frame 0–3, facingLeft }（draw_world.js enemyPose）。
-// 呼叫者：zone_snowmountain.js（painters 表）→ draw_world.js 的 PAINTERS；素材綁定在 content/batches/zone_snowmountain.js。
+// 霜燧峰敵人與首領的新風格繪製器（外觀翻新，樣板 A）：冰棱舞者、遊離晶簇、裂牙斧客、霜徑獵手、北境鐵誓、凜冬獵王（首領）。
+// 造型照外觀規格包 ENEMIES_AND_BOSSES.md 的文字描述。簽名：(pose) => { buf, ax, ay, top, lights }；動畫欄位 state／t／cycle／move 由 src/render/enemy_anim.js 算。
+// 呼叫者：zone_snowmountain.js（painters 表與新風格登記 styled）→ draw_world.js；素材綁定在 content/batches/zone_snowmountain.js。畫法規則：docs/VISUAL_STYLE.md。
+import { Sheet, motion, lerp, by, zig, aim, finishSprite, DARK } from "../sprites/style_kit.js";
+import { curve, beastLegs, bipedLegs, arm, spike, blade, hover } from "../sprites/creature_kit.js";
 
-import { PixelBuffer, mix } from "../pixel.js";
+const FROST = [150, 225, 255]; // 冰光的顏色（發光層）
 
-const OUTLINE = "#0b0f1a";
-const ICE = { deep: "#1d2a4a", core: "#2a5fb0", mid: "#7fb4d0", light: "#c4e2ee", white: "#f0fbff", glow: [150, 225, 255] };
+// ───────────────────────── 冰棱舞者 ─────────────────────────
+// 浮空的冰元素：中央是較暗的晶核，兩側長而彎的冰爪圍成近圓的框，上方幾片尖冰角展開；沒有腿，靠懸浮與碎晶辨識。
+const RD = { ice: "#e2f2f8", blue: "#9fd2ea", core: "#2f3476", seam: "#6a58b8" };
 
-const bob = (pose, amp = 1) => (pose.moving ? [0, -amp, 0, amp][pose.frame % 4] : [0, 0, -1, -1][pose.frame % 4]);
-const done = (b, pose, ax, ay, extra = {}) => { b.outline(OUTLINE); return { buf: pose.facingLeft ? b.flipped() : b, ax, ay, ...extra }; };
+/** 招式 → 動作樣式：iceBreaker＝整個往上提、彎爪舉高再往下砸；其餘＝彎爪收攏再往外展開。 */
+const RIMEDANCER_MOVES = { iceBreaker: "break" };
 
-/** 擦掉一個像素（缺口、鏤空）。 */
-const clearPx = (b, x, y) => { if (x >= 0 && y >= 0 && x < b.w && y < b.h) b.data[y * b.w + x] = 0; };
-
-/** 多邊形填色（掃描線）。shade(x, y) 可回傳每個像素的顏色。 */
-export function poly(b, pts, color, shade = null, alpha = 255) {
-  const ys = pts.map((p) => p[1]);
-  const y0 = Math.floor(Math.min(...ys)), y1 = Math.ceil(Math.max(...ys));
-  for (let y = y0; y <= y1; y++) {
-    const yc = y + 0.5, xs = [];
-    for (let i = 0; i < pts.length; i++) {
-      const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
-      if ((ay <= yc && by > yc) || (by <= yc && ay > yc)) xs.push(ax + ((yc - ay) / (by - ay)) * (bx - ax));
-    }
-    xs.sort((p, q) => p - q);
-    for (let k = 0; k + 1 < xs.length; k += 2) for (let x = Math.ceil(xs[k] - 0.5); x <= Math.floor(xs[k + 1] - 0.5); x++) b.set(x, y, shade ? shade(x, y) : color, alpha);
-  }
-}
-
-/** 彎刃：沿二次曲線畫一條由粗到細的冰刃（亮邊在外側）。 */
-function curvedBlade(b, x0, y0, cx, cy, x1, y1, body, edge, width = 2) {
-  const n = 14;
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, u = 1 - t;
-    const x = u * u * x0 + 2 * u * t * cx + t * t * x1, y = u * u * y0 + 2 * u * t * cy + t * t * y1;
-    const w = Math.max(1, Math.round(width * (1 - t * 0.6)));
-    b.rect(Math.round(x - w / 2), Math.round(y - w / 2), w, w, body);
-    if (i % 2 === 0) b.set(Math.round(x), Math.round(y) - 1, edge);
-  }
-}
-
-// ================================================================ 冰棱舞者（霜靈）
-/** 細長人形冰體：尖棱頭肩、下身化作貼地旋渦、雙臂弧刃；半透明霜白淡青，核心深藍。32×42，錨點 (16,40)。 */
+/** 浮空；含冰角高約 44 像素。 */
 export function paintRimedancer(pose) {
-  const b = new PixelBuffer(32, 42);
-  const t = pose.frame % 4, y = bob(pose);
-  const A = 225; // 半透明冰體
-  // 貼地旋渦（三圈，依影格旋轉）
-  for (let k = 0; k < 3; k++) {
-    const rx = 8 - k * 2, ry = 2.4 - k * 0.5, cy = 38 - k * 2;
-    for (let i = 0; i < 40; i++) {
-      const a = (i / 40) * Math.PI * 2;
-      if (Math.sin(a * 3 + t * 1.3 + k) < -0.1) continue;
-      b.set(16 + Math.round(Math.cos(a) * rx), cy + Math.round(Math.sin(a) * ry), k === 0 ? ICE.mid : k === 1 ? ICE.light : ICE.white, 210);
-    }
+  const s = new Sheet(84, 78), m = motion(pose), sw = m.swing, brk = pose.move === "break";
+  const cx = 42, gy = 70, wound = Math.max(0, -sw), struck = Math.max(0, sw);
+  const cy = gy - 23 + hover(m, 1.5) - Math.round(m.flinch * 2) + (brk ? Math.round(struck * 4 - wound * 4) : 0);
+  const open = brk ? 0.2 : by(sw, m.breathe * 0.25, -0.9, 1); // 兩側彎爪的張合：-1 收攏、+1 張開
+  const lift = brk ? by(sw, 0, -7, 5) : 0; // 彎爪舉高／砸下
+  for (const [lx, len] of [[-0.8, 9], [-0.42, 12], [0, 13], [0.42, 12], [0.8, 9]]) spike(s, cx + lx * 5, cy - 7, lx, -Math.sqrt(1 - lx * lx), len, 2.3, RD.blue, lx < 0 ? 0.2 : 0); // 上方展開的尖冰角
+  for (const sg of [-1, 1]) { // 兩側的彎爪：從肩往外彎一圈、爪尖收回下方
+    const out = 13 + open * 5, tip = [cx + sg * (4 + open * 8), cy + 14 + lift];
+    curve(s, [[cx + sg * 4, cy - 8], [cx + sg * out, cy - 3 + lift * 0.4], [cx + sg * (out + 1), cy + 6 + lift * 0.8], tip], 4.6, 1, RD.ice, sg < 0 ? 0.1 : -0.15);
+    s.stroke(cx + sg * (out - 1), cy - 1 + lift * 0.4, cx + sg * out, cy + 5 + lift * 0.8, RD.seam); // 爪上的深紫晶縫
+    if (sw !== 0) s.light(tip[0], tip[1], 1.5 + Math.abs(sw) * 2.5, FROST);
   }
-  // 下身（收窄的冰柱）與軀幹
-  poly(b, [[13, 35], [19, 35], [19, 25 + y], [13, 25 + y]], ICE.mid, (x) => (x < 15 ? ICE.light : ICE.mid), A);
-  poly(b, [[10, 14 + y], [22, 14 + y], [20, 26 + y], [12, 26 + y]], ICE.mid, (x, yy) => (x < 14 ? ICE.light : x > 19 ? mix(ICE.mid, ICE.deep, 0.35) : yy < 17 + y ? ICE.light : ICE.mid), A);
-  // 核心（深藍，保留辨識）
-  b.ellipse(16, 20 + y, 2.2, 2.8, ICE.core);
-  b.set(15, 19 + y, ICE.light);
-  // 尖棱肩
-  b.line(11, 15 + y, 6, 10 + y, ICE.light, 2); b.line(21, 15 + y, 26, 10 + y, ICE.light, 2);
-  b.set(6, 9 + y, ICE.white); b.set(26, 9 + y, ICE.white);
-  // 菱形頭
-  poly(b, [[16, 2 + y], [20, 8 + y], [16, 13 + y], [12, 8 + y]], ICE.light, (x) => (x < 16 ? ICE.white : ICE.light), A);
-  b.set(17, 8 + y, ICE.core); b.set(18, 8 + y, ICE.core);
-  // 弧刃雙臂：待機垂在兩側、蓄力收臂凝刃（交叉舉起）、衝斬時前刃展開
-  if (pose.action === "windup" || pose.action === "charge") {
-    curvedBlade(b, 12, 16 + y, 6, 4 + y, 14, 0, ICE.light, ICE.white, 2);
-    curvedBlade(b, 20, 16 + y, 26, 4 + y, 18, 0, ICE.light, ICE.white, 2);
-  } else if (pose.action === "dash") {
-    curvedBlade(b, 21, 17 + y, 28, 12 + y, 31, 20 + y, ICE.light, ICE.white, 3);
-    curvedBlade(b, 11, 17 + y, 5, 20 + y, 2, 28 + y, ICE.mid, ICE.light, 2);
-  } else {
-    const sw = [0, 1, 0, -1][t];
-    curvedBlade(b, 11, 16 + y, 5, 22 + y, 7 + sw, 30 + y, ICE.light, ICE.white, 2);
-    curvedBlade(b, 21, 16 + y, 27, 22 + y, 25 - sw, 30 + y, ICE.light, ICE.white, 2);
-  }
-  // 環繞冰屑
-  for (let i = 0; i < 3; i++) { const a = t * 0.8 + i * 2.1; b.set(16 + Math.round(Math.cos(a) * 11), 22 + y + Math.round(Math.sin(a) * 4), ICE.white); }
-  const lit = pose.action === "windup";
-  return done(b, pose, 16, 40, { lights: [{ x: 16, y: 20 + y, r: lit ? 4 : 2.5, c: [90, 150, 255] }, { x: 17, y: 8 + y, r: 1.5, c: ICE.glow }] });
+  s.poly([[cx, cy - 7], [cx + 5, cy], [cx, cy + 8], [cx - 5, cy]], RD.core, 0.1); // 中央的暗晶核
+  s.stroke(cx - 2, cy - 1, cx + 2, cy + 2, RD.seam); s.px(cx - 1, cy - 2, RD.blue);
+  s.light(cx, cy, 3 + wound * 2.5, [130, 150, 255]);
+  const drift = ((pose.cycle ?? 0) % 8) / 8; // 身體下方飄落的碎晶
+  for (const [ox, ph] of [[-5, 0], [3, 0.4], [-1, 0.7]]) { const k = (drift + ph) % 1; s.px(cx + ox, cy + 16 + Math.round(k * 9), k < 0.5 ? RD.ice : RD.blue); }
+  return finishSprite(s, cx, gy, 44, pose.facingLeft);
 }
 
-// ================================================================ 遊離晶簇（浮冰群）
-/** 數枚尖角冰片組成的不規則環，中央留空；攻擊時加速旋轉並聚光。28×28，錨點 (14,25)（投影在下方地面）。 */
+// ───────────────────────── 遊離晶簇 ─────────────────────────
+// 幾片細長的冰晶圍成一小簇浮在半空：大晶片上下錯落、片與片之間留空隙、藍白色的銳利切角。沒有臉。
+const DS = { ice: "#dff0f8", blue: "#8fc4e6", deep: "#3f6fae" };
+const SHARDS = [[9, 2.6, -5, -8], [7, 2.2, 3, 6], [6, 2, -1, 0], [8, 2.4, 5, -5], [5, 1.8, -3, 9]]; // 每片：半長、半寬、上下錯開、傾斜（度）
+
+/** 動作：待機各片小幅公轉；蓄勢時轉成水平、排成一束對準前方，出手整束往前送；被打到短暫散開。浮空，高約 30 像素。 */
 export function paintDriftshard(pose) {
-  const b = new PixelBuffer(34, 34);
-  const t = pose.frame % 4;
-  const winding = pose.action === "windup";
-  const R = winding ? 6.5 : 9, spin = t * (winding ? 0.9 : 0.3);
-  const lean = pose.moving ? 1.5 : 0; // 移動時碎片朝行進方向拉開
-  const cols = [["#9ab6c7", "#dbe8ee"], ["#8aa6c4", "#c9d6e2"], ["#a8c2d4", "#eef5f7"], ["#7d93b6", "#b8c8d8"], ["#94b0c6", "#e2ece9"]];
-  const lights = [];
-  const shards = [[0, 10], [1.25, 7], [2.5, 11], [3.75, 8], [5.0, 9]];
-  const list = shards.map(([a0, len], i) => { const a = a0 + spin; return { i, len, a, cx: 17 + Math.cos(a) * (R + (Math.cos(a) > 0 ? lean : 0)), cy: 15 + Math.sin(a) * R * 0.6 }; });
-  list.sort((p, q) => p.cy - q.cy); // 後面的先畫
-  for (const sh of list) {
-    const { cx, len, i } = sh;
-    const cy = sh.cy + Math.sin(t * 1.5 + i) * 0.8;
-    const tilt = Math.cos(sh.a) * 0.35; // 尖角略向外傾
-    const ux = Math.sin(tilt), uy = -Math.cos(tilt), px = -uy, py = ux, w = len > 9 ? 2.4 : 1.9;
-    const [dk, lt] = cols[i];
-    poly(b, [[cx + ux * len * 0.6, cy + uy * len * 0.6], [cx + px * w, cy + py * w], [cx - ux * len * 0.4, cy - uy * len * 0.4], [cx - px * w, cy - py * w]], dk, (x, y2) => ((x - cx) * px + (y2 - cy) * py > 0.3 ? dk : lt));
-    b.set(Math.round(cx + ux * len * 0.45), Math.round(cy + uy * len * 0.45), "#ffffff");
-    if (winding && i % 2 === 0) lights.push({ x: cx, y: cy - 2, r: 2.2, c: ICE.glow });
+  const s = new Sheet(68, 66), m = motion(pose), sw = m.swing;
+  const cx = 32, gy = 58, wound = Math.max(0, -sw), struck = Math.max(0, sw), line = Math.min(1, wound + struck); // line：排成一束的程度
+  const cy = gy - 16 + hover(m, 1.5), spin = ((pose.cycle ?? 0) / 16) * Math.PI * 2, burst = 1 + m.flinch * 0.8;
+  const list = SHARDS.map(([len, w, off, tilt], i) => {
+    const a = spin + (i * Math.PI * 2) / 5;
+    const x = lerp(cx + Math.cos(a) * 8 * burst, cx + 6 - len + struck * 6, line), y = lerp(cy + Math.sin(a) * 3 * burst + off, cy + (i - 2) * 3, line);
+    return { x, y, len, w, ang: lerp(90 + tilt, 0, line), back: Math.sin(a) < 0 && line < 0.5 };
+  });
+  for (const pass of [true, false]) for (const sh of list) { // 後面的幾片先畫（暗一點）
+    if (sh.back !== pass) continue;
+    const [ux, uy] = aim(sh.ang), nx = -uy, ny = ux, mx = sh.x - ux * sh.len * 0.3, my = sh.y - uy * sh.len * 0.3;
+    s.poly([[sh.x - ux * sh.len, sh.y - uy * sh.len], [mx + nx * sh.w, my + ny * sh.w], [sh.x + ux * sh.len, sh.y + uy * sh.len], [mx - nx * sh.w, my - ny * sh.w]], pass ? DS.blue : DS.ice, pass ? -0.2 : 0.1);
+    s.stroke(sh.x - ux * sh.len * 0.6, sh.y - uy * sh.len * 0.6, sh.x + ux * sh.len * 0.5, sh.y + uy * sh.len * 0.5, DS.deep); // 透明的深藍切面
   }
-  if (winding) lights.push({ x: 17, y: 14, r: 3.5, c: [190, 235, 255] });
-  return done(b, pose, 17, 30, { lights });
+  s.light(cx + struck * 6, cy, 2.5 + line * 3, FROST);
+  return finishSprite(s, cx, gy, 31, pose.facingLeft);
 }
 
-// ================================================================ 裂牙斧客（雪原拾荒者）
-/** 瘦削駝背、厚兜帽遮臉、比例誇張的缺口斧；褪色皮毛、灰褐布、霜邊，斧刃暗鐵藍。34×38，錨點 (15,36)。 */
+// ───────────────────────── 裂牙斧客 ─────────────────────────
+// 駝背的小型獸人／食腐怪：長臂與爪、短腿、深紅褐的皮膚、頭背有灰白的毛與骨甲；手持長柄大斧，斧刃寬而粗糙。瘦、動物化。
+const NA = { skin: "#74322a", dark: "#4a1f1c", fur: "#c9c7c2", bone: "#dcd6c6", iron: "#2c2e36", edge: "#8d95a3", wood: "#5a4636", eye: "#ffd27a" };
+
+/** 招式 → 動作樣式：throw＝斧頭拉到身後再往前甩出去（出手後手上沒有斧）；jump＝斧舉過頭、縮腿騰空；其餘＝單側肩拉起斧柄再劈下。 */
+const NOTCHAXE_MOVES = { throw: "throw", jump: "jump" };
+
+/** 圖面向右（側面）。站著高約 30 像素（駝背）。 */
 export function paintNotchaxe(pose) {
-  const b = new PixelBuffer(34, 38);
-  const t = pose.frame % 4;
-  const crouch = pose.action === "dash" ? 3 : pose.action === "windup" ? 1 : 0;
-  const y = bob(pose) + crouch;
-  const fur = "#8a7a68", cloth = "#5a5048", dark = "#2b2628", frost = "#d8e4ea", iron = "#3e5470", edge = "#9ab6c7", wood = "#5a3e2a";
-  // 細腿（小步急行）
-  for (const [x, ph] of [[12, 0], [17, 2]]) {
-    const s = pose.moving ? [0, 2, 0, -2][(t + ph) % 4] : 0;
-    if (pose.action === "dash") { b.line(x, 28 + y - 2, x + 3, 33, dark, 2); continue; } // 蹬地／收腿
-    b.line(x, 27 + y, x + s, 35, dark, 2);
-    b.rect(x + s - 1, 35, 3, 1, cloth);
-  }
-  // 駝背身體＋皮毛披肩（頂部積霜）
-  b.ellipse(14, 23 + y, 6, 7, cloth, (dx, dy) => (dx < -0.5 ? mix(cloth, dark, 0.4) : cloth));
-  b.ellipse(13, 17 + y, 8, 4.5, fur, (dx, dy) => (dy < -0.45 ? frost : dx > 0.5 ? mix(fur, dark, 0.3) : fur));
-  for (let i = 0; i < 6; i++) b.set(6 + i * 3, 20 + y + (i % 2), mix(fur, dark, 0.4)); // 毛邊
-  // 厚兜帽（臉藏在陰影裡）
-  b.ellipse(19, 12 + y, 5, 5, cloth, (dx, dy) => (dy < -0.5 ? frost : dx < -0.3 ? mix(cloth, dark, 0.3) : cloth));
-  b.ellipse(21, 13 + y, 2.5, 2.5, "#151214");
-  b.set(22, 13 + y, "#a8c8d8");
-  // 缺口斧：待機斜握身前、蓄力舉到肩後、跳躍時橫在身側
-  const axe = (hx, hy, tx, ty) => {
-    b.line(hx, hy, tx, ty, wood, 2);
-    const ang = Math.atan2(ty - hy, tx - hx), nx = -Math.sin(ang), ny = Math.cos(ang);
-    const cs = Math.cos(ang), sn = Math.sin(ang);
-    const head = [[tx + cs * 2, ty + sn * 2], [tx + nx * 10 + cs * 3, ty + ny * 10 + sn * 3], [tx + nx * 11 - cs * 7, ty + ny * 11 - sn * 7], [tx - cs * 6, ty - sn * 6]];
-    poly(b, head, iron, (x, y2) => ((x - tx) * nx + (y2 - ty) * ny > 8 ? edge : iron));
-    // 缺口（刃上兩個凹痕）
-    for (const k of [0.1, 0.55]) { const ex = tx + nx * 10.5 + cs * (3 - 10 * k), ey = ty + ny * 10.5 + sn * (3 - 10 * k); clearPx(b, Math.round(ex), Math.round(ey)); clearPx(b, Math.round(ex - nx), Math.round(ey - ny)); }
-    b.set(Math.round(tx + nx * 6), Math.round(ty + ny * 6), frost);
+  const s = new Sheet(88, 72), m = motion(pose), sw = m.swing, kind = pose.move;
+  const gy = 60, wound = Math.max(0, -sw), struck = Math.max(0, sw), jump = kind === "jump";
+  const bx = 38 + (jump ? 0 : struck * 2 - wound * 1.5), dy = Math.round(-m.bob + m.flinch) + (m.walk ? 0 : m.breathe * 0.4);
+  const hip = [bx - 4, gy - 11 + dy], sh = [bx + 4, gy - 20 + dy - wound * 1.5 + struck * 1.5], head = [sh[0] + 6, sh[1] + 1 + struck];
+  const tuck = jump ? struck * 3 : 0; // 騰空時縮腿
+  const leg = (far) => { // 短腿
+    const ph = far ? -1 : 1, fx = hip[0] + (far ? 4 : 0) + m.stride * ph * 3 - tuck, fy = gy - 2 - Math.max(0, m.stride * ph) * 2 - tuck;
+    s.limb(hip[0] + (far ? 2 : 0), hip[1], fx, fy, 3.6, 3, far ? NA.dark : NA.skin, far ? -0.3 : 0);
+    s.px(fx, fy + 1, NA.dark, 3, 1);
   };
-  if (pose.action === "windup") axe(17, 18 + y, 8, 4 + y);
-  else if (pose.action === "dash") axe(18, 20 + y, 28, 16 + y);
-  else axe(18, 24 + y, 25, 12 + y + [0, 0, 1, 1][t]);
-  return done(b, pose, 15, 36, { lights: [{ x: 22, y: 13 + y, r: 1.2, c: [170, 210, 230] }] });
+  // 斧：握點 H、斧柄朝 ang（度）。平常斧頭垂在身前（重心低）
+  let H = [sh[0] + 8, gy - 9 + dy], ang = 24;
+  if (kind === "throw") { H = [by(sw, H[0], sh[0] - 6, sh[0] + 11), by(sw, H[1], sh[1] - 3, sh[1] + 1)]; ang = by(sw, ang, -165, -15); }
+  else if (jump) { H = [by(sw, H[0], H[0], sh[0] + 2), by(sw, H[1], H[1], sh[1] - 9)]; ang = by(sw, ang, ang, -80); }
+  else { H = [by(sw, H[0], sh[0] - 2, sh[0] + 9), by(sw, H[1], sh[1] - 7, gy - 12)]; ang = by(sw, ang, -125, 40); }
+  const [ux, uy] = aim(ang), nx = -uy, ny = ux;
+  const thrown = kind === "throw" && (pose.state === "attack" || pose.state === "recover"); // 丟出去之後手上沒有斧（飛出去的那把是模擬的投射物）
+  leg(true);
+  arm(s, sh[0] + 1, sh[1] + 1, H[0] - ux * 5, H[1] - uy * 5, 8, 8, 1, 2.6, NA.dark, NA.dark, -0.3); // 遠側的手（握在柄尾）
+  s.limb(hip[0], hip[1], sh[0], sh[1], 8, 9, NA.skin); // 駝背的軀幹
+  s.poly([[hip[0] - 4, hip[1] - 1], ...zig(hip[0] - 3, sh[0] + 3, sh[1] - 4, 3, 4).map(([x, y], i, a) => [x, lerp(hip[1] - 5, sh[1] - 5, i / (a.length - 1)) - (i % 2 ? 3 : 0)]), [sh[0] + 2, sh[1] - 1], [hip[0], hip[1] - 3]], NA.fur, 0.1); // 背上的灰白毛
+  leg(false);
+  s.blob(head[0], head[1], 4.2, 4, NA.skin, 0.1); // 頭：前伸的口鼻、獠牙、頭頂的骨甲
+  s.poly([[head[0] + 2, head[1] - 2], [head[0] + 8, head[1] + 1], [head[0] + 7, head[1] + 3], [head[0] + 2, head[1] + 3]], NA.skin, -0.1);
+  s.poly([[head[0] - 4, head[1] - 2], [head[0] - 1, head[1] - 6], [head[0] + 3, head[1] - 3]], NA.bone, 0.1);
+  s.px(head[0] + 5, head[1] + 3, NA.bone); s.px(head[0] + 2, head[1] - 1, NA.eye);
+  if (!thrown) { // 長柄大斧：寬而粗糙的斧刃長在「揮下去的那一側」
+    s.limb(H[0] - ux * 6, H[1] - uy * 6, H[0] + ux * 17, H[1] + uy * 17, 1.8, 1.8, NA.wood);
+    const P = [H[0] + ux * 14, H[1] + uy * 14];
+    s.poly([[P[0] - ux * 3 + nx, P[1] - uy * 3 + ny], [P[0] - ux * 5 + nx * 8, P[1] - uy * 5 + ny * 8], [P[0] + nx * 6, P[1] + ny * 6], [P[0] + ux * 5 + nx * 9, P[1] + uy * 5 + ny * 9], [P[0] + ux * 3 + nx, P[1] + uy * 3 + ny]], NA.iron, 0.1);
+    s.stroke(P[0] - ux * 5 + nx * 8, P[1] - uy * 5 + ny * 8, P[0] + nx * 6, P[1] + ny * 6, NA.edge); s.stroke(P[0] + nx * 6, P[1] + ny * 6, P[0] + ux * 5 + nx * 9, P[1] + uy * 5 + ny * 9, NA.edge);
+  }
+  const j = arm(s, sh[0], sh[1] + 1, H[0], H[1], 8, 8, 1, 3, NA.skin, NA.skin); // 近側的長臂與爪（手肘朝後，不擋住頭）
+  for (const k of [-0.5, 0, 0.5]) s.px(j.hx + Math.cos(k) * 1.5, j.hy + 1.5 + k * 2, NA.bone);
+  return finishSprite(s, 38, gy, 31, pose.facingLeft);
 }
 
-// ================================================================ 霜徑獵手（雪狼）
-/** 長腿窄腰、低首的狼，背線緩弧、耳尖尾尖銳利；灰白毛色藍灰分面。46×28，錨點 (23,26)。 */
+// ───────────────────────── 霜徑獵手 ─────────────────────────
+// 厚毛的白灰狼：四足、尖耳、長口鼻與蓬尾，背高、胸頸的毛厚，側面看得到灰藍的毛斑。清楚的狼形與厚冬毛。
+const RK = { fur: "#dfe7ec", shade: "#a9b9c6", patch: "#6f86a0", dark: "#27303f", eye: "#9fe8ff" };
+
+/** 招式 → 動作樣式：pounce＝後腿蹬低再整個伸展撲出去；其餘（咬）＝壓低前身、張口往前咬再收頭。 */
+const RIMESTALKER_MOVES = { pounce: "pounce" };
+
+/** 圖面向右。肩高約 17 像素、含耳約 23。 */
 export function paintRimestalker(pose) {
-  const b = new PixelBuffer(46, 28);
-  const t = pose.frame % 4;
-  const fur = "#c8d0d8", light = "#eef3f6", shade = "#7f8ea6", dark = "#3a4258", nose = "#20242e";
-  const crouch = pose.action === "windup" ? 1 : 0, leap = pose.action === "dash";
-  const furShade = (dx, dy) => (dy < -0.45 ? light : dy > 0.45 ? shade : dx < -0.6 ? mix(fur, shade, 0.4) : fur);
-  // 腿（長而細；移動時交錯，蓄力時後腿下沉、前爪撐地，撲擊時前後伸直）
-  const legs = [[14, 0, -1], [17, 2, -1], [29, 1, 1], [32, 3, 1]];
-  for (const [x, ph, side] of legs) {
-    const s = pose.moving ? [0, 2, 0, -2][(t + ph) % 4] : 0;
-    let x1 = x + s, y0 = 18, y1 = 25;
-    if (leap) { x1 = x + side * 6; y1 = 23; }
-    if (pose.action === "windup" && side < 0) { y0 = 20; x1 = x - 2; }
-    b.line(x, y0, x1, y1, side < 0 ? shade : fur, 2);
-    b.rect(x1 - 1, y1, 3, 1, dark);
-  }
-  // 身體（窄腰、背線緩弧）
-  const by = 14 + (pose.action === "windup" ? 2 : 0) + (leap ? -1 : 0);
-  b.ellipse(16, by, 7, 4.5, fur, furShade);
-  b.ellipse(24, by - 0.5, 6, 3.5, fur, furShade);
-  b.ellipse(30, by - 1, 6, 4.8, fur, furShade); // 胸
-  // 尾（尾尖銳利）
-  const sw = [0, 1, 0, -1][t];
-  b.line(9, by - 1, 4, by - 5 + sw, fur, 2); b.line(4, by - 5 + sw, 1, by - 8 + sw, light, 1);
-  // 頭（低首朝前），耳尖向上
-  const hx = leap ? 40 : 37, hy = by + 1 + crouch;
-  b.ellipse(hx, hy, 4.5, 3.5, fur, furShade);
-  poly(b, [[hx + 2, hy - 1], [hx + 8, hy + 1], [hx + 7, hy + 2.5], [hx + 2, hy + 2.5]], fur, (x, y2) => (y2 > hy + 1.5 ? shade : fur));
-  b.set(hx + 8, hy + 1, nose); b.set(hx + 7, hy + 1, nose);
-  poly(b, [[hx - 3, hy - 2], [hx - 2, hy - 7], [hx, hy - 3]], fur, (x) => (x < hx - 2 ? light : fur));
-  poly(b, [[hx - 1, hy - 3], [hx + 1, hy - 8], [hx + 2, hy - 3]], fur, (x) => (x < hx + 1 ? light : shade));
-  b.set(hx + 1, hy - 1, "#9fe6ff");
-  if (leap) b.line(hx + 3, hy + 2.5, hx + 7, hy + 3, nose, 1); // 張口
-  return done(b, pose, 23, 26, { lights: [{ x: hx + 1, y: hy - 1, r: 1.5, c: [140, 220, 255] }] });
+  const s = new Sheet(96, 58), m = motion(pose), sw = m.swing, pounce = pose.move === "pounce";
+  const gy = 50, wound = Math.max(0, -sw), struck = Math.max(0, sw);
+  const bx = 46 + struck * (pounce ? 5 : 3) - wound * 2, byy = gy - 15 + Math.round(-m.bob + m.flinch + (pounce ? wound * 3 - struck * 3 : m.crouch * 1.5)) + (m.walk ? 0 : m.breathe * 0.4);
+  const leg = (far) => beastLegs(s, m, far, { front: bx + 9, hind: bx - 10, y: byy + 3, gy, len: 14, w: far ? 3 : 3.5, color: far ? RK.shade : RK.fur, paw: RK.dark, step: 4, reach: pounce ? struck * 6 : struck * 2 });
+  leg(true);
+  const wave = Math.sin(((pose.cycle ?? 0) / (m.walk ? 4 : 16)) * Math.PI * 2) * (m.walk ? 2 : 1);
+  curve(s, [[bx - 13, byy - 1], [bx - 20, byy + 1 + wave], [bx - 27, byy + wave * 1.5 - struck * 3]], 4, 5.5, RK.fur, -0.1); // 蓬尾
+  s.blob(bx - 28, byy + wave * 1.5 - struck * 3, 3, 2.6, RK.shade);
+  s.limb(bx - 11, byy + 1, bx + 8, byy - 2, 9.5, 12, RK.fur); // 背高的身體
+  s.blob(bx - 4, byy + 1, 5, 3.2, RK.patch, -0.1); s.px(bx + 3, byy - 4, RK.patch, 3, 2); // 灰藍毛斑
+  s.poly([[bx + 5, byy - 7], [bx + 14, byy - 5], ...zig(bx + 14, bx + 5, byy + 7, 3, 4)], RK.fur, 0.15); // 胸頸的厚毛
+  const hx = bx + 17 + struck * 3, hy = byy - 5 - wound * 1.5 + struck * 1.5, open = pounce ? struck * 1.5 : wound * 2 + struck;
+  s.limb(bx + 10, byy - 3, hx - 2, hy, 8, 6, RK.fur);
+  for (const ox of [-3, 0]) s.poly([[hx + ox - 1.5, hy - 3], [hx + ox - 1, hy - 9], [hx + ox + 2, hy - 3.5]], ox ? RK.shade : RK.fur, 0.1); // 尖耳
+  s.blob(hx, hy, 4.5, 4, RK.fur, 0.1);
+  s.poly([[hx + 2, hy - 2], [hx + 11, hy], [hx + 11, hy + 1.5], [hx + 2, hy + 1.5]], RK.fur, 0.05); // 長口鼻
+  s.poly([[hx + 1, hy + 2 + open * 0.4], [hx + 9, hy + 2 + open], [hx + 9, hy + 3 + open], [hx + 1, hy + 3.5 + open * 0.4]], RK.shade, -0.2); // 下顎
+  s.px(hx + 10, hy, RK.dark, 2, 1); s.px(hx + 3, hy - 1, RK.eye);
+  s.light(hx + 3.5, hy - 0.5, 1.6, FROST);
+  leg(false);
+  return finishSprite(s, 46, gy, 24, pose.facingLeft);
 }
 
-// ================================================================ 北境鐵誓（霜盾戰士）
-/** 矮壯戰士：厚肩甲＋圓角大盾形成寬正面輪廓；盾深鐵藍刻霜白幾何紋，皮革暗棕、毛邊灰白，短刃。40×42，錨點 (18,40)。 */
+// ───────────────────────── 北境鐵誓 ─────────────────────────
+// 粗壯的北境獸面戰士：厚肩毛、灰藍皮膚、分層皮甲、短披布、厚靴；一手短柄武器、另一手大圓盾。圓盾和寬肩是主要輪廓。
+const NO = { skin: "#6f8296", leather: "#4d3b30", strap: "#6a5140", fur: "#d9d6cc", steel: "#8b93a0", rim: "#3a3f4c", dark: "#272a33", wood: "#5a4636" };
+
+/** 招式 → 動作樣式：sword＝武器高舉過頭（召喚）；其餘＝持盾前傾、抬起武器那一側的肩再劈下。 */
+const NORTHOATH_MOVES = { sword: "call" };
+
+/** 錨點＝腳底，站著高約 36 像素。 */
 export function paintNorthoath(pose) {
-  const b = new PixelBuffer(40, 42);
-  const t = pose.frame % 4, y = bob(pose);
-  const leather = "#4a3628", leatherD = "#33241b", fur = "#c8c4bc", furL = "#e8e4dc", iron = "#6e7a86", ironD = "#3e4652";
-  const shield = "#2c3e5c", rune = "#e2ece9", rim = "#536c86", steel = "#c9d6e2";
-  // 粗短腿（側身踏步）
-  for (const [x, ph] of [[13, 0], [21, 2]]) {
-    const s = pose.moving ? [0, 1, 0, -1][(t + ph) % 4] : 0;
-    b.rect(x - 2 + s, 30, 5, 8, leatherD);
-    b.rect(x - 3 + s, 37, 7, 2, ironD);
-  }
-  // 軀幹與毛領
-  b.ellipse(17, 25 + y, 8, 7, leather, (dx, dy) => (dx < -0.5 ? leatherD : dy < -0.4 ? mix(leather, fur, 0.2) : leather));
-  b.rect(10, 28 + y, 14, 2, ironD); // 腰帶
-  b.ellipse(17, 18 + y, 9, 3.5, fur, (dx, dy) => (dy < -0.3 ? furL : fur));
-  // 厚肩甲
-  b.ellipse(9, 19 + y, 4.5, 3.5, iron, (dx, dy) => (dy < -0.3 ? steel : iron));
-  b.ellipse(25, 19 + y, 4.5, 3.5, iron, (dx, dy) => (dy < -0.3 ? steel : iron));
-  // 頭盔＋護鼻＋鬍子
-  b.ellipse(17, 11 + y, 4.5, 4.5, iron, (dx, dy) => (dy < -0.3 ? steel : dx > 0.4 ? ironD : iron));
-  b.rect(19, 10 + y, 1, 4, ironD);
-  b.ellipse(18, 15 + y, 3.5, 2, fur);
-  b.set(20, 11 + y, "#8fd8ff");
-  // 短刃（另一手；召劍時抬手聚霜）
-  if (pose.action === "charge") { b.line(9, 18 + y, 7, 6 + y, leather, 2); b.line(7, 6 + y, 7, -1 + y + 2, steel, 2); }
-  else b.line(8, 24 + y, 3, 30 + y, steel, 2);
-  // 圓角大盾（正面，佔滿身前）
-  const sx = 23, sy = 13 + y, sw = 13, sh = 22;
-  for (let yy = 0; yy < sh; yy++) for (let xx = 0; xx < sw; xx++) {
-    const cxn = (xx - sw / 2 + 0.5) / (sw / 2), cyn = (yy - sh / 2 + 0.5) / (sh / 2);
-    if (Math.abs(cxn) ** 4 + Math.abs(cyn) ** 4 > 1) continue; // 圓角
-    const edgeK = Math.abs(cxn) ** 4 + Math.abs(cyn) ** 4 > 0.62;
-    let c = edgeK ? rim : shield;
-    // 霜白幾何紋：菱形＋中線
-    const dia = Math.abs(Math.abs(cxn) + Math.abs(cyn) * 0.6 - 0.55) < 0.09;
-    if (!edgeK && (dia || Math.abs(cxn) < 0.08 || Math.abs(cyn) < 0.05)) c = rune;
-    if (!edgeK && xx < 3) c = mix(c, "#000000", 0.25);
-    b.set(sx + xx, sy + yy, c);
-  }
-  b.ellipse(sx + sw / 2, sy + sh / 2, 1.6, 1.6, steel); // 盾心
-  const lit = pose.action === "windup";
-  const lights = [{ x: 20, y: 11 + y, r: 1.2, c: [150, 220, 255] }];
-  if (lit) for (const [lx, ly] of [[29, 18], [29, 30], [25, 24], [33, 24], [29, 24]]) lights.push({ x: lx, y: ly + y, r: 2.2, c: [200, 235, 255] }); // 盾紋亮起
-  if (pose.action === "charge") lights.push({ x: 7, y: 3 + y, r: 3, c: ICE.glow });
-  return done(b, pose, 18, 40, { lights });
+  const s = new Sheet(88, 76), m = motion(pose), sw = m.swing, call = pose.move === "call";
+  const cx = 42, gy = 66, wound = Math.max(0, -sw), struck = Math.max(0, sw);
+  const dy = Math.round(-m.bob + m.flinch * 2) + (m.walk ? 0 : m.breathe * 0.5);
+  const hipY = gy - 13 + dy, shY = hipY - 15, headY = shY - 4, shHalf = 9.5, lean = call ? 0 : struck * 2 - wound, lag = m.lag * 1.5;
+  s.poly([[cx - shHalf + 1, shY + 2], [cx + shHalf - 1, shY + 2], ...zig(cx + 9 + lag, cx - 9 + lag, hipY + 8, 2, 4)], NO.dark, -0.2); // 短披布
+  bipedLegs(s, m, { cx, hipY, gy, gap: 4.2, w: 4.6, color: NO.leather, boot: NO.dark, step: 2 });
+  s.poly([[cx - shHalf + lean, shY], [cx + shHalf + lean, shY], [cx + 6.5, hipY + 1], [cx - 6.5, hipY + 1]], NO.leather); // 分層的皮甲
+  for (let i = 0; i < 3; i++) s.stroke(cx - 7 + i * 0.4, shY + 5 + i * 3.5, cx + 7 - i * 0.4, shY + 5 + i * 3.5, NO.strap);
+  s.px(cx - 6, hipY - 1, NO.rim, 13, 2); s.px(cx - 1, hipY - 1, NO.steel, 2, 2); // 腰帶
+  // 拿武器的手（畫面右邊）：短柄斧
+  let hx = cx + shHalf + 3.5, hy = hipY + 1 + m.stride, wa = 60;
+  if (call) { hx = cx + by(sw, shHalf + 3.5, shHalf + 4, shHalf + 3); hy = by(sw, hy, shY - 9, shY - 11); wa = by(sw, wa, -80, -90); }
+  else { hx = cx + by(sw, shHalf + 3.5, shHalf + 5, shHalf + 10); hy = by(sw, hy, shY - 8, hipY - 1); wa = by(sw, wa, -75, 35); }
+  const j = arm(s, cx + lean + shHalf, shY + 3, hx, hy, 7.5, 7.5, 1, 4, NO.skin, NO.leather, -0.15);
+  const [ux, uy] = aim(wa), nx = -uy, ny = ux, P = [j.hx + ux * 8, j.hy + uy * 8];
+  s.limb(j.hx - ux * 2, j.hy - uy * 2, j.hx + ux * 10, j.hy + uy * 10, 1.8, 1.8, NO.wood);
+  s.poly([[P[0] - ux * 2 + nx, P[1] - uy * 2 + ny], [P[0] - ux * 3 + nx * 6, P[1] - uy * 3 + ny * 6], [P[0] + ux * 3 + nx * 6, P[1] + uy * 3 + ny * 6], [P[0] + ux * 2 + nx, P[1] + uy * 2 + ny]], NO.steel, 0.15);
+  if (call && sw !== 0) s.light(P[0], P[1], 2 + Math.abs(sw) * 3, FROST);
+  for (const sg of [-1, 1]) s.blob(cx + lean + sg * shHalf, shY + 0.5, 5.5, 3.8, NO.fur, sg < 0 ? 0.15 : -0.1); // 厚肩毛
+  s.blob(cx + lean, headY, 4.6, 4.4, NO.skin, 0.1); // 獸面：厚眉、獠牙、頭後的毛
+  s.poly([[cx + lean - 5.5, headY + 1], [cx + lean - 4, headY - 5], [cx + lean + 4, headY - 5], [cx + lean + 5.5, headY + 1], [cx + lean + 3, headY - 2], [cx + lean - 3, headY - 2]], NO.fur, 0.1);
+  s.px(Math.round(cx + lean) - 3, Math.round(headY), DARK, 2, 1); s.px(Math.round(cx + lean) + 1, Math.round(headY), DARK, 2, 1);
+  s.px(Math.round(cx + lean) - 2, Math.round(headY + 3), NO.fur); s.px(Math.round(cx + lean) + 2, Math.round(headY + 3), NO.fur);
+  // 持盾的手（畫面左邊）：大圓盾擋在身前，出手時更往前頂
+  const sx = cx - shHalf - 2 + lean + (call ? -wound * 2 : struck * 3 + wound), sy = hipY - 6 + (call ? 0 : -wound);
+  arm(s, cx + lean - shHalf, shY + 3, sx + 2, sy, 6, 6, -1, 4, NO.skin, NO.leather);
+  s.blob(sx, sy, 9, 9.5, NO.rim, -0.1); s.blob(sx, sy, 7.2, 7.7, NO.steel); s.blob(sx, sy, 2.4, 2.4, NO.rim, 0.2); // 盾緣、盾面、盾心
+  s.stroke(sx - 5, sy - 4, sx + 5, sy + 4, NO.rim); // 盾面的舊傷
+  return finishSprite(s, cx, gy, 37, pose.facingLeft);
 }
 
-// ================================================================ 凜冬獵王（霜牙巨狼，首領）
-/** 巨大四足狼：背脊高聳、耳尖向後、前爪寬厚；冰白毛層深藍灰陰影，肩頸與爪端冰晶硬邊。88×62，錨點 (44,58)。 */
+// ───────────────────────── 凜冬獵王（首領） ─────────────────────────
+// 直立的狼頭戰王：狼首與鬃毛、獸爪手、褐色皮革與金屬鎧、肩背厚披毛、腰帶與束腿；雙手各一把長刀。不是四足巨狼。
+const WK = { fur: "#d8dde2", mane: "#a6b1bd", leather: "#4d3727", metal: "#7d8794", dark: "#231d1b", eye: "#bfe9ff" };
+const WK_BLADE = { blade: "#dfe8f2", edge: "#9aa6c0", guard: "#3a3f4c", hilt: "#2b2622" };
+
+/**
+ * 招式 → 動作樣式（招式名稱＝src/sim/batches/zone_snowmountain_boss.js 的 startAction）：
+ *   slash＝右刀收到身前再往外橫斬（普攻、氣刃斬、擒拿）；slashL＝換左刀（橫掃）；cross＝雙臂拉開再交叉斬下（氣刃、氣爆）；
+ *   spin＝雙刀收胸前再平舉張開（旋風）；call＝右刀高舉（召喚劍／箭、劍雨、從天而降、咆哮）。
+ */
+const WINTERKING_MOVES = { attack: "slash", auraSlice: "slash", capture: "slash", swipe: "slashL", auraBlade: "cross", auraExplosion: "cross", whirlwind: "spin", summonSword: "call", summonArrow: "call", auraBladeRain: "call", deathFromAbove: "call", roar: "call" };
+
+/** 錨點＝腳底，站著高約 62 像素（含耳）。 */
 export function paintWinterking(pose) {
-  const b = new PixelBuffer(92, 64);
-  const t = pose.frame % 4;
-  const fur = "#dfe8ec", light = "#f7fcfd", mid = "#a9bccb", shade = "#6b809b", deep = "#2d3954", ice = "#9fdcf5", iceL = "#e6fbff", maw = "#141c2e";
-  const act = pose.action;
-  const crouch = act === "windup" ? 3 : act === "dash" ? 2 : 0;
-  const roar = act === "charge";
-  const furShade = (dx, dy) => {
-    const tuft = Math.abs(Math.sin(dx * 11 + dy * 5)) < 0.1;
-    return tuft ? mid : dy < -0.5 ? light : dy > 0.4 ? shade : dx < -0.7 ? mix(fur, shade, 0.45) : fur;
-  };
-  const Y = (v) => v + crouch;
-  // ---- 遠側腿（較暗）
-  const leg = (x, ph, front, far) => {
-    const s2 = pose.moving ? [0, 3, 0, -3][(t + ph) % 4] : 0;
-    const c = far ? shade : fur, cd = far ? deep : shade, pawC = far ? deep : mid;
-    let px = x + s2, lift = 0;
-    const bot = 57;
-    if (act === "dash") px = x + (front ? 9 : -9);
-    if (act === "windup" && front && !far) { px = x + 7; lift = 7; } // 抬爪
-    if (front) {
-      const ex = x + (px - x) * 0.45 + 1, ey = Y(45) - lift * 0.6;
-      b.line(x - 1, Y(31), ex, ey, c, 8); // 上臂（粗）
-      b.line(ex, ey, px, bot - 3 - lift, c, 5); // 前臂
-      b.line(ex + 2, ey + 1, px + 2, bot - 4 - lift, cd, 1);
-      b.ellipse(px + 1, bot - 1 - lift, 5.5, 2.6, pawC); // 寬厚腳掌
-      for (let k = 0; k < 3; k++) b.set(px + 3 + k * 1.5, bot + 1 - lift, far ? ice : iceL); // 冰爪
-    } else {
-      const hx = x - 4 + (px - x) * 0.3, hy = Y(47); // 後腿關節向後
-      b.line(x + 1, Y(36), hx, hy, c, 7);
-      b.line(hx, hy, px, bot - 3, c, 4);
-      b.line(hx - 1, hy, px - 1, bot - 3, cd, 1);
-      b.ellipse(px + 1, bot - 1, 4.5, 2.4, pawC);
-      for (let k = 0; k < 2; k++) b.set(px + 3 + k * 1.5, bot + 1, far ? ice : iceL);
-    }
-  };
-  leg(28, 2, false, true); leg(62, 3, true, true);
-  // ---- 尾（蓬鬆大弧）
-  const sw = [0, 1, 0, -1][t];
-  b.ellipse(12, Y(26) + sw, 8, 5, fur, furShade);
-  b.ellipse(6, Y(20) + sw, 5, 4, fur, furShade);
-  b.set(2, Y(17) + sw, light);
-  // ---- 軀幹：臀、腰、高聳肩背
-  b.ellipse(26, Y(32), 13, 10, fur, furShade);
-  b.ellipse(42, Y(33), 14, 9, fur, furShade);
-  b.ellipse(58, Y(27), 14, 13, fur, furShade);
-  // 背脊鬃毛（鋸齒）
-  for (let i = 0; i < 9; i++) {
-    const x = 30 + i * 4, base = Y(i < 4 ? 23 - i : 17 + (i - 4) * 0.2);
-    poly(b, [[x - 2, base + 2], [x + 1, base - 4 - (i % 2) * 2], [x + 3, base + 2]], fur, (xx) => (xx < x ? light : mid));
+  const s = new Sheet(156, 120), m = motion(pose), sw = m.swing, kind = pose.move || "slash";
+  const cx = 76, gy = 106, wound = Math.max(0, -sw), struck = Math.max(0, sw);
+  const dy = Math.round(-m.bob + m.crouch * 1.5 + m.flinch * 2) + (m.walk ? 0 : m.breathe * 0.6);
+  const hipY = gy - 22 + dy, shY = hipY - 22, headY = shY - 7, shHalf = 12, lag = m.lag * 2.5;
+  const lean = kind === "slash" ? sw * 2 : kind === "slashL" ? -sw * 2 : 0;
+  s.poly([[cx - shHalf - 2 + lean, shY + 1], [cx + shHalf + 2 + lean, shY + 1], ...zig(cx + 13 + lag, cx - 13 + lag, hipY + 14, 3, 6)], WK.dark, -0.15); // 背後的披風
+  bipedLegs(s, m, { cx, hipY, gy, gap: 5, w: 5.2, color: WK.leather, boot: WK.dark, step: 2.5 });
+  for (const sg of [-1, 1]) for (const k of [5, 9]) s.px(cx + sg * 5.5 - 2, hipY + k, WK.metal, 5, 1); // 束腿
+  s.poly([[cx - shHalf + lean, shY], [cx + shHalf + lean, shY], [cx + 7, hipY + 1], [cx - 7, hipY + 1]], WK.leather); // 皮革軀幹
+  s.poly([[cx - 8 + lean, shY + 3], [cx + 8 + lean, shY + 3], [cx + 5 + lean * 0.5, shY + 13], [cx - 5 + lean * 0.5, shY + 13]], WK.metal, 0.1); // 金屬胸甲
+  s.px(cx - 7, hipY - 2, WK.dark, 15, 2); s.px(cx - 1, hipY - 2, WK.metal, 3, 2); // 腰帶
+  s.poly([[cx - 6, hipY], [cx + 6, hipY], ...zig(cx + 7 + lag * 0.5, cx - 7 + lag * 0.5, hipY + 9, 2, 4)], WK.leather, -0.15); // 腰下的皮裙
+  // 雙臂與雙刀。每隻手：位置 (hx, hy)、刀朝 ang（度；0＝畫面右、90＝往下）
+  const hang = [shHalf + 4, hipY + 2];
+  for (const sg of [-1, 1]) {
+    let hx = cx + sg * hang[0], hy = hang[1] + m.stride * sg * 1.5, ang = 90 - sg * 18, glow = 0;
+    const mine = (kind === "slash" && sg > 0) || (kind === "slashL" && sg < 0);
+    if (mine) { hx = cx + sg * by(sw, hang[0], -2, shHalf + 12); hy = by(sw, hy, shY + 5, shY + 9); ang = 90 - sg * by(sw, 18, -120, 75); glow = Math.abs(sw); }
+    else if (kind === "cross") { hx = cx + sg * by(sw, hang[0], shHalf + 10, -4); hy = by(sw, hy, shY - 2, hipY - 5); ang = 90 - sg * by(sw, 18, 150, -40); glow = Math.abs(sw); }
+    else if (kind === "spin") { hx = cx + sg * by(sw, hang[0], 3, shHalf + 11); hy = by(sw, hy, shY + 8, shY + 5); ang = 90 - sg * by(sw, 18, 135, 90); glow = struck; }
+    else if (kind === "call" && sg > 0) { hx = cx + by(sw, hang[0], shHalf + 4, shHalf + 5); hy = by(sw, hy, shY - 9, shY - 10); ang = by(sw, 72, -90, -84); glow = Math.abs(sw); }
+    const j = arm(s, cx + lean + sg * shHalf, shY + 3, hx, hy, 11, 11, sg, 4.6, WK.leather, WK.fur, sg < 0 ? 0 : -0.2);
+    const tip = blade(s, j.hx, j.hy, ang, 27, WK_BLADE);
+    s.blob(j.hx, j.hy, 2.6, 2.6, WK.fur, sg < 0 ? 0.1 : -0.1); // 獸爪手
+    if (glow > 0) s.light(tip[0], tip[1], 1.5 + glow * 2.5, [200, 235, 255]);
   }
-  // 肩頸冰晶（硬邊）
-  for (const [x, yy, h] of [[52, 14, 8], [57, 11, 10], [62, 13, 7], [48, 18, 5]]) {
-    poly(b, [[x - 2.5, Y(yy) + 3], [x, Y(yy) - h + 3], [x + 2.5, Y(yy) + 3]], ice, (xx) => (xx < x ? iceL : ice));
-  }
-  // 腹部陰影
-  for (let x = 20; x < 66; x++) b.set(x, Y(41) - Math.round(Math.sin((x - 20) / 46 * Math.PI) * 1.5), shade);
-  // ---- 頭（吼叫時昂首張口）
-  const hx = act === "dash" ? 78 : 74, hy = Y(roar ? 18 : 24);
-  b.ellipse(hx - 6, hy + 5, 8, 8, fur, furShade); // 頸部鬃毛
-  b.ellipse(hx, hy, 11, 8.5, fur, furShade);
-  b.line(hx - 1, hy - 5, hx + 7, hy - 4, mid, 1); // 眉骨
-  // 吻部
-  poly(b, [[hx + 4, hy - 3], [hx + 16, hy + 1], [hx + 16, hy + 3.5], [hx + 4, hy + 4.5]], fur, (x, y2) => (y2 > hy + 2.5 ? mid : y2 < hy - 0.5 ? light : fur));
-  b.rect(hx + 15, hy, 2, 2, deep); // 鼻
-  if (roar || act === "windup") {
-    poly(b, [[hx + 5, hy + 4], [hx + 15, hy + 4], [hx + 13, hy + 9], [hx + 5, hy + 6]], maw);
-    for (let k = 0; k < 4; k++) b.set(hx + 7 + k * 2, hy + 4, iceL); // 冰牙
-    poly(b, [[hx + 5, hy + 6], [hx + 13, hy + 9], [hx + 12, hy + 11], [hx + 4, hy + 8]], mid); // 下顎
-  } else {
-    b.line(hx + 5, hy + 4, hx + 14, hy + 4, deep, 1);
-    b.set(hx + 12, hy + 5, iceL);
-  }
-  // 耳朵（向後貼）
-  poly(b, [[hx - 6, hy - 4], [hx - 14, hy - 11], [hx - 2, hy - 7]], fur, (x) => (x < hx - 8 ? light : mid));
-  poly(b, [[hx - 2, hy - 6], [hx - 9, hy - 13], [hx + 1, hy - 8]], mid, () => mid);
-  // 眼（冰藍）
-  b.set(hx + 4, hy - 2, "#7fe8ff"); b.set(hx + 5, hy - 2, "#ffffff"); b.set(hx + 4, hy - 3, deep);
-  // ---- 近側腿
-  leg(24, 0, false, false); leg(58, 1, true, false);
-  const lights = [{ x: hx + 4, y: hy - 2, r: 2.2, c: [120, 230, 255] }, { x: 57, y: Y(4), r: 3, c: ICE.glow }, { x: 52, y: Y(9), r: 2, c: ICE.glow }];
-  if (roar) lights.push({ x: hx + 10, y: hy + 6, r: 6, c: [170, 235, 255] }, { x: hx + 16, y: hy + 5, r: 4, c: [220, 250, 255] }); // 胸口收縮吐出寒光
-  if (act === "windup") lights.push({ x: 64, y: 52, r: 4, c: [160, 225, 255] });
-  return done(b, pose, 44, 60, { lights });
+  for (const sg of [-1, 1]) s.blob(cx + lean + sg * (shHalf - 0.5), shY + 0.5, 7, 4.8, WK.fur, sg < 0 ? 0.15 : -0.1); // 肩上的厚披毛
+  // 狼首：鬃毛、尖耳、往下的口鼻、冰色的眼
+  const hx = cx + lean, hy = headY + (kind === "call" ? -wound : 0);
+  s.poly([[hx - 9, hy + 4], [hx - 8, hy - 4], [hx, hy - 8], [hx + 8, hy - 4], [hx + 9, hy + 4], ...zig(hx + 8, hx - 8, hy + 10, 3, 6)], WK.mane, 0.05); // 鬃毛
+  for (const sg of [-1, 1]) s.poly([[hx + sg * 2, hy - 5], [hx + sg * 6, hy - 12], [hx + sg * 7.5, hy - 3]], WK.fur, sg < 0 ? 0.15 : -0.1); // 尖耳
+  s.blob(hx, hy, 6, 5.6, WK.fur, 0.1);
+  s.poly([[hx - 3, hy + 1], [hx + 3, hy + 1], [hx + 2, hy + 8], [hx - 2, hy + 8]], WK.fur, 0.2); // 口鼻
+  s.px(Math.round(hx) - 1, Math.round(hy + 7), DARK, 2, 2);
+  for (const ex of [Math.round(hx) - 4, Math.round(hx) + 3]) { s.px(ex, Math.round(hy - 1), WK.eye); s.light(ex + 0.5, hy - 0.5, 1.8, FROST); }
+  return finishSprite(s, cx, gy, 62, pose.facingLeft);
 }
 
 export const SNOW_PAINTERS = {
   snowRimedancer: paintRimedancer, snowDriftshard: paintDriftshard, snowNotchaxe: paintNotchaxe,
   snowRimestalker: paintRimestalker, snowNorthoath: paintNorthoath, snowWinterking: paintWinterking,
+};
+
+/** 新風格登記（zone_snowmountain.js 併進區域包的 styled）：繪製器名稱 → { moves: 招式 → 動作樣式 }。 */
+export const SNOW_STYLED = {
+  snowRimedancer: { moves: RIMEDANCER_MOVES }, snowDriftshard: {}, snowNotchaxe: { moves: NOTCHAXE_MOVES },
+  snowRimestalker: { moves: RIMESTALKER_MOVES }, snowNorthoath: { moves: NORTHOATH_MOVES }, snowWinterking: { moves: WINTERKING_MOVES },
 };

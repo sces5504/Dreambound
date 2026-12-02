@@ -4,13 +4,28 @@
 // 敵人繪製器在 zone_snowmountain_sprites.js。規則見 docs/ZONE_PACK_GUIDE.md；欄位說明見 zone_packs/index.js。
 
 import { PixelBuffer, hash2 } from "../pixel.js";
-import { SNOW_PAINTERS, poly } from "./zone_snowmountain_sprites.js";
+import { SNOW_PAINTERS, SNOW_STYLED } from "./zone_snowmountain_sprites.js";
 
 const OUTLINE = "#0b0f1a";
 const NEEDLE = ["#13202c", "#1b2c38", "#243a46", "#2f4a54", "#3c5a62"]; // 雪松針葉（深藍綠，暗→亮）
 const SNOW = ["#9ab6c7", "#c2d4de", "#e2ece9", "#f6fafb"]; // 積雪（暗→亮）
 const STONE = ["#232b3f", "#303a55", "#425272", "#536c86", "#7088a0"]; // 藍灰石（暗→亮）
 const ICE = ["#3a6a92", "#5f9cc4", "#9fd2ea", "#d6f2fb", "#ffffff"];
+
+/** 多邊形填色（掃描線）。shade(x, y) 可回傳每個像素的顏色。 */
+function poly(b, pts, color, shade = null, alpha = 255) {
+  const ys = pts.map((p) => p[1]);
+  const y0 = Math.floor(Math.min(...ys)), y1 = Math.ceil(Math.max(...ys));
+  for (let y = y0; y <= y1; y++) {
+    const yc = y + 0.5, xs = [];
+    for (let i = 0; i < pts.length; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
+      if ((ay <= yc && by > yc) || (by <= yc && ay > yc)) xs.push(ax + ((yc - ay) / (by - ay)) * (bx - ax));
+    }
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2) for (let x = Math.ceil(xs[k] - 0.5); x <= Math.floor(xs[k + 1] - 0.5); x++) b.set(x, y, shade ? shade(x, y) : color, alpha);
+  }
+}
 
 const done = (b, ax, ay) => { b.outline(OUTLINE); return { buf: b, ax, ay }; };
 
@@ -177,6 +192,7 @@ function paintIceSword(p) {
 
 export default {
   painters: SNOW_PAINTERS,
+  styled: SNOW_STYLED, // 新風格（外觀翻新）：這幾個繪製器會拿到動畫姿勢
   themes: {
     snowmountain: {
       // 牆外／空地外：藍灰岩雪（#303A55、#536C86 一帶）；空地與走道：壓實雪（偏暖的灰藍，低對比顆粒）

@@ -61,12 +61,12 @@
 
 | ID | 名稱 | 繪製器 | 舊圖（寬×高；錨點左／右／上；離地） | 半徑 | 招式（模擬的 action 名稱） | 狀態 |
 |---|---|---|---|---|---|---|
-| `enemy.rimedancer` | 冰棱舞者 | `snowRimedancer` | 32×42；12／12／38 | 0.6 | attack、doubleSwipe、iceBreaker | 待做 |
-| `enemy.driftshard` | 遊離晶簇 | `snowDriftshard` | 34×34；11／12／26；離地 6 | 0.35 | attack、kite | 待做 |
-| `enemy.notchaxe` | 裂牙斧客 | `snowNotchaxe` | 34×38；11／18／30 | 0.45 | attack、throw、jump | 待做 |
-| `enemy.rimestalker` | 霜徑獵手 | `snowRimestalker` | 46×28；23／22／21 | 0.5 | attack、pounce、stalk | 待做 |
-| `enemy.northoath` | 北境鐵誓 | `snowNorthoath` | 40×42；17／18／34 | 1 | attack、sword、guard | 待做 |
-| `enemy.winterking` | 凜冬獵王（首領） | `snowWinterking` | 92×64；44／47／55 | 0.85 | attack、swipe、auraBlade、summonSword、deathFromAbove、whirlwind、auraSlice、summonArrow、auraExplosion、auraBladeRain、capture | 待做 |
+| `enemy.rimedancer` | 冰棱舞者 | `snowRimedancer` | 32×42；12／12／38 | 0.6 | attack、doubleSwipe、iceBreaker | 做完｜預設＝彎爪收攏再往外展開；break（iceBreaker）＝整個上提、彎爪舉高再砸下 |
+| `enemy.driftshard` | 遊離晶簇 | `snowDriftshard` | 34×34；11／12／26；離地 6 | 0.35 | attack、kite | 做完｜一種樣式：各片轉成水平、排成一束 → 整束往前送；被打到短暫散開 |
+| `enemy.notchaxe` | 裂牙斧客 | `snowNotchaxe` | 34×38；11／18／30 | 0.45 | attack、throw、jump | 做完｜預設＝單側肩拉起斧柄再劈下；throw＝斧拉到身後甩出（出手後手上沒有斧）；jump＝斧舉過頭、縮腿騰空。改成側面的駝背身形 |
+| `enemy.rimestalker` | 霜徑獵手 | `snowRimestalker` | 46×28；23／22／21 | 0.5 | attack、pounce、stalk | 做完｜預設（咬）＝壓低前身張口咬；pounce＝後腿蹬低再伸展撲出 |
+| `enemy.northoath` | 北境鐵誓 | `snowNorthoath` | 40×42；17／18／34 | 1 | attack、sword、guard | 做完｜預設＝持盾前頂、抬武器側肩再劈下；call（sword）＝武器高舉過頭 |
+| `enemy.winterking` | 凜冬獵王（首領） | `snowWinterking` | 92×64；44／47／55 | 0.85 | attack、swipe、auraBlade、summonSword、deathFromAbove、whirlwind、auraSlice、summonArrow、auraExplosion、auraBladeRain、capture | 做完｜slash（attack、auraSlice、capture）、slashL（swipe：換左刀）、cross（auraBlade、auraExplosion）、spin（whirlwind：雙刀平舉）、call（summonSword、summonArrow、auraBladeRain、deathFromAbove、roar）。舊圖是寬 92 的橫向大圖，新圖是直立的狼頭戰王（高約 62） |
 
 ### 風桅群島
 

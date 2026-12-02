@@ -1,7 +1,7 @@
-// 新風格（樣板 A）敵人的共用畫法：節肢腿、四足獸的腿、人形的腿與手臂、袍子、尾巴／飄帶、錐刺、浮空的上下飄。
+// 新風格（樣板 A）敵人的共用畫法：節肢腿、四足獸的腿、人形的腿與手臂、袍子、尾巴／飄帶、直刃、錐刺、浮空的上下飄。
 // 這裡只放「好幾隻都會用到的肢體」；每隻的輪廓、色塊、辨識特徵還是寫在各區自己的繪製器裡（規格包 SIMPLE_ART_TARGET：相近骨架可共用動作模板）。
 // 呼叫者：src/render/sprites/forest.js、ink.js 與 src/render/zone_packs/ 的新風格繪製器。規則：docs/VISUAL_STYLE.md。
-import { ik2, lerp, zig } from "./style_kit.js";
+import { ik2, lerp, zig, aim } from "./style_kit.js";
 
 /** 節肢的一條腿：髖 → 膝 → 腳尖（兩節，越往腳尖越細）；tipColor＝腳尖的一點亮色（遠側的腿不給）。點＝[x, y]。 */
 export function jointLeg(s, hip, knee, tip, w, color, bias = 0, tipColor = null) {
@@ -70,6 +70,17 @@ export function arm(s, sx, sy, tx, ty, l1, l2, bend, w, upper, lower = upper, bi
  */
 export function robe(s, cx, topY, hemY, topHalf, hemHalf, color, lag = 0, o = {}) {
   s.poly([[cx - topHalf, topY], [cx + topHalf, topY], ...zig(cx + hemHalf + lag, cx - hemHalf + lag, hemY, o.amp ?? 3, o.teeth ?? 6)], color, o.bias ?? 0);
+}
+
+/** 一把直刃：護手在 (gx, gy)，往 ang（度）伸 len；c＝{ blade, edge, guard, hilt } 四個顏色。回傳劍尖。 */
+export function blade(s, gx, gy, ang, len, c) {
+  const [ux, uy] = aim(ang), nx = -uy, ny = ux;
+  s.limb(gx, gy, gx - ux * 5, gy - uy * 5, 2, 2, c.hilt); // 握柄
+  s.px(gx - ux * 6 - 1, gy - uy * 6 - 1, c.guard, 2, 2); // 柄頭
+  s.poly([[gx + nx * 1.7, gy + ny * 1.7], [gx + ux * (len - 4) + nx * 1.5, gy + uy * (len - 4) + ny * 1.5], [gx + ux * len, gy + uy * len], [gx + ux * (len - 4) - nx * 1.5, gy + uy * (len - 4) - ny * 1.5], [gx - nx * 1.7, gy - ny * 1.7]], c.blade, 0.2);
+  s.stroke(gx + ux * 1, gy + uy * 1, gx + ux * (len - 4), gy + uy * (len - 4), c.edge); // 劍脊
+  s.stroke(gx + nx * 4, gy + ny * 4, gx - nx * 4, gy - ny * 4, c.guard, 2); // 護手
+  return [gx + ux * len, gy + uy * len];
 }
 
 /** 一根錐刺（晶棘、岩刺、骨刺）：從 (x, y) 往 (dx, dy) 方向伸 len，根部半寬 w。 */

@@ -2,20 +2,9 @@
 // 造型照外觀規格包 ENEMIES_AND_BOSSES.md 的文字描述。簽名：(pose) => { buf, ax, ay, top, lights }；pose 的動畫欄位 state／t／cycle／move 由 src/render/enemy_anim.js 算。
 // 呼叫者：draw_world.js 的 PAINTERS（綁定在 src/content/assets.js）。畫法規則：docs/VISUAL_STYLE.md。
 import { Sheet, motion, lerp, by, zig, aim, finishSprite, DARK } from "./style_kit.js";
-import { curve, beastLeg, beastLegs, bipedLegs, arm, robe, hover } from "./creature_kit.js";
+import { curve, beastLeg, beastLegs, bipedLegs, arm, robe, hover, blade } from "./creature_kit.js";
 
 const VOID = "#0e0f16"; // 空的領口、兜帽裡面（沒有臉）
-
-/** 一把直刃：護手在 (gx, gy)，往 ang（度）伸 len；回傳劍尖。 */
-function straightBlade(s, gx, gy, ang, len, c) {
-  const [ux, uy] = aim(ang), nx = -uy, ny = ux;
-  s.limb(gx, gy, gx - ux * 5, gy - uy * 5, 2, 2, c.hilt); // 握柄
-  s.px(gx - ux * 6 - 1, gy - uy * 6 - 1, c.guard, 2, 2); // 柄頭
-  s.poly([[gx + nx * 1.7, gy + ny * 1.7], [gx + ux * (len - 4) + nx * 1.5, gy + uy * (len - 4) + ny * 1.5], [gx + ux * len, gy + uy * len], [gx + ux * (len - 4) - nx * 1.5, gy + uy * (len - 4) - ny * 1.5], [gx - nx * 1.7, gy - ny * 1.7]], c.blade, 0.2);
-  s.stroke(gx + ux * 1, gy + uy * 1, gx + ux * (len - 4), gy + uy * (len - 4), c.edge); // 劍脊
-  s.stroke(gx + nx * 4, gy + ny * 4, gx - nx * 4, gy - ny * 4, c.guard, 2); // 護手
-  return [gx + ux * len, gy + uy * len];
-}
 
 // ───────────────────────── 懸刃侍 ─────────────────────────
 // 沒有肉身的懸浮長直劍：細長淺色刃身、深色護手與握柄、柄頭垂著墨穗、淡淡的靈光。不能補一個持劍的人。
@@ -31,7 +20,7 @@ export function paintHangblade(pose) {
   const px = gx - ux * 6, py = gyy - uy * 6; // 柄頭：墨穗從這裡垂下來，落後於劍的動作
   curve(s, [[px, py], [px - 2 - m.lag * 1.5, py + 4], [px - 3 - m.lag * 2.5, py + 9]], 1.6, 1, HB.tassel);
   curve(s, [[px, py], [px + 1 - m.lag * 1.5, py + 3], [px + 1 - m.lag * 2.5, py + 7]], 1.4, 1, HB.tassel, -0.4);
-  straightBlade(s, gx, gyy, ang, 23, HB);
+  blade(s, gx, gyy, ang, 23, HB);
   s.light(gx + ux * 12, gyy + uy * 12, 3, [190, 200, 255]);
   return finishSprite(s, cx, gy, 36, pose.facingLeft);
 }
