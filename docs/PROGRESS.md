@@ -1,3 +1,40 @@
+## 實測回饋第一輪＋第二輪全遊戲稽核（2026-12-02～03，分支 mp/framework）——**做完，全部只在本機提交，還沒推送（推送前要問使用者）**
+
+**目前狀態**：使用者的九項修改做完；四路稽核做完，明確的 bug 已修（清單與還沒修的都在 `docs/GAME_AUDIT.md` 的「第二輪稽核」）。
+**接手清單**：
+1. **基準還沒重錄（要先問使用者）**：`npm test` 1081 通過、13 失敗，失敗的全是基準類——`sp_baseline` 7 個（hero_rimeforge_darkcave、hero_rivetshade_kilnridge_easy、hero_mosswhisper_windmast、hero_emberanvil_hushbell、hero_cinderloom_nightmare、boss_lampseer、boss_cinder_titan）、`replay` 5 個、`assets` 1 個。
+   原因都是這一輪刻意改的行為：清房後的生命會存檔（存檔摘要變了）、首領沒字幕的招式不再推鏡（英雄少了推鏡無敵）、逐風幼影的連環爆點不再發 `rmm.stardust` 事件、燃燒不給無敵、敵人被打斷的善後、赤鐵／霜燧記憶的不可阻擋改寫法。
+   使用者同意後：`node tools/freeze_sp_baseline.mjs --force`（只重錄這 7 個情境）與 `npm run goldens`。
+2. 推送 `mp/framework`（＝重新部署）前問使用者。
+3. `docs/GAME_AUDIT.md` 第二輪的 R2（還沒修的 bug）、R3（規格不符，要使用者決定）、R4（視覺）等使用者挑。
+4. 熄燈獵場「出來沒打」：不是 bug，是規格的假動作（普通難度每輪 65% 機率、0–2 次；困難以上沒有）。問了使用者要不要拿掉或做得更明顯，等回覆。
+
+### 使用者指定的九項（2026-12-02）
+1. 熄燈獵場有時出來沒打 → 40 個種子無頭檢查：87 次現身＝56 次真的爪擊（每次施放固定 4 下）＋31 次假動作，沒有「兩者都不是」。對照 `portable/SEEKER_TUNNEL_VISION.md`＝規格的假動作。沒改。
+2. 連環爆點（逐風幼影）特效重做 → 新自製模組 `src/render/fx_custom/spark-pop.js`（依判定半徑縮放的小爆點），拿掉原本過大的 zap 與落葉；`1dcb93c`。
+3. 赤鐵普攻改橘紅 → `HERO_FX["hero.emberanvil"]`，命中的光也跟角色色；`220887a`。
+4. 赤鐵護爐境：地面還在時可以一直再按回身邊；`dc004f1`。
+5. 赤鐵燼泉禮：施放爆發加大，增益期間身上有怒氣、光環、火焰三層（`status/rage` 開頭是為了「同一個 pixelfx 最多當 4 個技能的主特效」那條測試）；`b02af2d`。
+6. 崩星幕用完地上留圈 → 預警用自己的 id 並在結束時取消；`f400a68`。
+7. 輕語的葉犬、月契狼用新風格重畫（`src/render/sprites/summons_styled.js`；**推翻之前「維持舊的四足犬」的決定**，已記在 VISUAL_STYLE）；`0986625`。
+8. 聚式光彈改成連射三發、每發重新瞄準；同一目標第二、三發 ×0.15（三發全中＝0.65×AP），彈跳／連鎖拿掉；`066a46b`。
+9. 首領沒字幕的招式不再推鏡：拿掉 11 處 `cameraCue`（洞燈司祭 3、裂冠地龍 2、赤燼泰坦 5、暮星織者困難池 1），規則寫在 `src/sim/cutscene.js` 的 `cameraCue` 註解；有字幕的大招、轉相、死亡、出場照舊；`99f442a`。
+
+### 稽核後修的（細節見 GAME_AUDIT 第二輪 R1）
+- `e86ea00` 一局流程與存檔；`6f7d06d`、`f1e556a` 戰鬥與換配裝；`01b30cc` 英雄的不可阻擋改成各記各的；`6d7eca0` 敵人頭上的血條／記號照圖高；`ae2729f` 敵人招式被打斷的善後。
+- 新的共用做法（之後寫內容要用）：
+  - 英雄的不可阻擋：`skill_kit.js` 的 `grantUnstoppable`（限時）、`holdUnstoppable`／`releaseUnstoppable`（持續）；**不要直接寫 `hero.unstoppable = …`**。
+  - 敵人招式：`startAction(world, e, 名稱, 階段表, { unstoppable, onInterrupt })`；階段也可以寫 `unstoppable: true`、`onInterrupt`。小怪被打斷會自動還原隱身／穿透／騰空（`restFlags`）；首領不自動還原。**不要用「先存 wasUnstoppable 再改回來」的寫法**。
+  - 敵人頭上的東西（血條、記號）一律用 `rc.headTopOf(e)`。
+- 新測試：`tests/run_save_fixes.test.mjs`、`tests/audit_sim_fixes.test.mjs`、`tests/enemy_interrupt.test.mjs`；`tests/enemy_anim.test.mjs` 多一條召喚物的。
+
+### 沒驗到的
+- 首領的打斷修正只用無頭腳本與預覽世界驗（稽核 B 的重現腳本全部轉為「不再發生」），沒有在瀏覽器裡開「無害低語」實打。
+- 血條位置只在暮穗林的房間裡生八隻不同區的怪看過；幻膚菱形、獵人三角的新位置沒有逐隻看。
+- 多人（客端）沒有重新實測；`net_*`、`coop_*` 測試都過。
+
+---
+
 ## 外觀翻新 V3＋V4：其餘各區的敵人與首領、逐項驗收（2026-12-02，分支 mp/framework）——**做完，已推送上線（2026-12-02，到提交 `fed9931`），等使用者實測**
 
 **目前狀態**：八位角色＋全部 60 個敵人／首領都是樣板 A（V0–V4 做完）。**接手清單**：1. 等使用者實測的回饋（哪一隻不像、哪個動作怪），照 `docs/VISUAL_STYLE.md` 第 2.3 節改那一隻。

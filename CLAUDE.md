@@ -78,10 +78,10 @@ src/sim/                   ── 權威模擬（60Hz、種子 RNG、可重播�
   coop_scaling.js          多人的人數難度係數 F 與各倍率（怪物生命／威力、波數、人口、刷怪間隔、經驗；單人 F＝0）
   knockout.js              多人的倒地與復活（倒地、全員倒地＝失敗、首領後 40% 救起、遺魂、建房時還原倒地）
   heroes.js                多英雄的共用函式（多人的基礎）：world.heroes、焦點英雄 world.hero 的規則、敵人目標 targetHero、命中／擊殺算誰的 creditedHero、pushFocus／popFocus／withHero／withEnemy
-  skills/                  技能處理器：index.js 登錄表、skill_common.js（成長、冷卻、specDamage）、skill_kit.js（strike／skillProjectile／emitFx＝統一特效事件）、
+  skills/                  技能處理器：index.js 登錄表、skill_common.js（成長、冷卻、specDamage）、skill_kit.js（strike／skillProjectile／emitFx＝統一特效事件；grantUnstoppable／holdUnstoppable／releaseUnstoppable＝英雄的不可阻擋，各來源各記各的）、
                            melee_basic、ranged_basic、dodge_dash、lunge、fleche、resolve、riposte、passives、common_skills、hero_flinttrail／hero_rimeforge／hero_rivetshade
   essences.js              精華處理器（掛到技能或角色）
-  enemies/                 敵人 AI：common.js、basic_enemies.js（森林五種）、riftcrown.js（森林首領）、ink_enemies.js（靛痕庭五種＋共用：預測、拉人、持續區域、跑位）、ink_bosses.js（靛痕庭雙首領：相位、狂暴、大招、雙首領挑戰）、ink_bosses_hard.js（首領 pool 1，困難／夢魘）、index.js
+  enemies/                 敵人 AI：common.js（createEnemy、startAction 階段表＋ unstoppable／onInterrupt、interruptEnemy 被打斷的善後）、basic_enemies.js（森林五種）、riftcrown.js（森林首領）、ink_enemies.js（靛痕庭五種＋共用：預測、拉人、持續區域、跑位）、ink_bosses.js（靛痕庭雙首領：相位、狂暴、大招、雙首領挑戰）、ink_bosses_hard.js（首領 pool 1，困難／夢魘）、index.js
   cutscene.js              過場演出（運鏡）的模擬部分：startCutscene、鎖英雄、暫停 AI、略過；首領登場自動播（encounter.js）；cameraCue＝首領推鏡（鏡頭被拉離英雄時給英雄無敵，所有推鏡都要經過它）
   batches/                 規格內容補齊批次的處理器（zone_*.js＝區域包的敵人 AI，合併進 enemies/index.js 的 ENEMY_AI；三誓斷界者＝zone_special_primus.js＋_phase（轉階／適應）／_ending（死亡／光柱／結局）／_blades／_moves／_door（樞光庭門廊的敲門；場地片塊破碎依使用者指示刪除），交接 docs/zones/special_primus.md；對應 content/batches；大批次拆成 <批次>_*.js 輔助檔，index.js 合併進 SKILL_HANDLERS／ESSENCE_HANDLERS／STAR_HANDLERS／ROOM_MOD_HANDLERS）
   combat.js                傷害結算（護甲、暴擊、精華修正、元素、護盾、格擋、擊退、死亡）
@@ -196,8 +196,8 @@ src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
 src/vendor/peerjs/         第三方 MIT WebRTC 函式庫 PeerJS 1.5.5（不要直接改；只有多人用 WebRTC 時載入）
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
                            單人逐 tick 基準（多人改造的安全網）：sp_scenarios.mjs（29 個情境）、sp_trace.mjs（錄製＋逐 tick 雜湊）、sp_baseline.test.mjs、baseline/（凍結的腳本與摘要）；
-                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；敵人的動作狀態（外觀翻新；含多人客端的姿勢）：enemy_anim.test.mjs；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；隊友震動與預警後援：mate_feedback.test.mjs；同步：net_snapshot.test.mjs（含「每個記憶施放後狀態裡沒有實體物件」）、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）
-docs/                      PROGRESS、PLAN（含「多人合作」階段 M0–M7 與延後清單）、VISUAL_STYLE（外觀翻新：風格樣板、做法紀錄、使用者的決定；外觀工作先看）、VISUAL_UNITS（外觀翻新逐項紀錄：60 個敵人／首領的舊圖尺寸、招式、動作樣式、狀態；最後一節＝V4 驗收紀錄）、MULTIPLAYER_STATUS（多人現況總覽，接手先看）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、GAME_AUDIT（全遊戲稽核）、ENEMY_MOVES_AUDIT（小頭目與小怪的招式對照規格：小頭目已做完、小怪的差異清單待修）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
+                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；敵人的動作狀態（外觀翻新；含多人客端的姿勢）：enemy_anim.test.mjs；稽核修正的回歸測試：run_save_fixes.test.mjs（清房後存檔、迎接波、商人、拆解數字）、audit_sim_fixes.test.mjs（再按、暫時護甲、不可阻擋重疊、換配裝）、enemy_interrupt.test.mjs（敵人招式被打斷的善後、轉相）；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；隊友震動與預警後援：mate_feedback.test.mjs；同步：net_snapshot.test.mjs（含「每個記憶施放後狀態裡沒有實體物件」）、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）
+docs/                      PROGRESS、PLAN（含「多人合作」階段 M0–M7 與延後清單）、VISUAL_STYLE（外觀翻新：風格樣板、做法紀錄、使用者的決定；外觀工作先看）、VISUAL_UNITS（外觀翻新逐項紀錄：60 個敵人／首領的舊圖尺寸、招式、動作樣式、狀態；最後一節＝V4 驗收紀錄）、MULTIPLAYER_STATUS（多人現況總覽，接手先看）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、GAME_AUDIT（全遊戲稽核；最後一節＝2026-12-03 第二輪：已修的、還沒修的 bug、規格不符、視覺問題）、ENEMY_MOVES_AUDIT（小頭目與小怪的招式對照規格：小頭目已做完、小怪的差異清單待修）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
                            ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要、LOOPS.md 週目與難度成長、LIMBO.md 靈薄獄、COOP.md 合作模式規格摘要）、AUDIO_REQUESTS（需要音效工作配合的事項）
 assets/audio/              自訂音檔：sounds.json（音效）、music.json＋music/（背景音樂）；README 有全部槽位
 ```
