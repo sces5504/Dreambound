@@ -25,8 +25,8 @@ export const ASSETS_DEFAULT = {
     { contentId: "hero.emberanvil", event: "sprite", asset: { type: "sprite", painter: "heroFigure", look: "hero.0008" } },
     { contentId: "hero.cinderloom", event: "sprite", asset: { type: "sprite", painter: "heroFigure", look: "hero.0009" } },
     { contentId: "enemy.bristlefoot", event: "sprite", asset: { type: "sprite", painter: "bristlefoot" } }, // 新造型（forest.js）；葉犬、月契狼留在 hound
-    { contentId: "enemy.buttonback", event: "sprite", asset: { type: "sprite", painter: "scarab" } },
-    { contentId: "enemy.mossbladder", event: "sprite", asset: { type: "sprite", painter: "spitter" } },
+    { contentId: "enemy.buttonback", event: "sprite", asset: { type: "sprite", painter: "buttonback" } },
+    { contentId: "enemy.mossbladder", event: "sprite", asset: { type: "sprite", painter: "mossbladder" } },
     { contentId: "enemy.burlmaul", event: "sprite", asset: { type: "sprite", painter: "burlmaul" } },
     { contentId: "enemy.slatepincer", event: "sprite", asset: { type: "sprite", painter: "slatepincer" } },
     { contentId: "enemy.riftcrown", event: "sprite", asset: { type: "sprite", painter: "riftcrown" } },

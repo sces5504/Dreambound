@@ -2,12 +2,12 @@
 // 用法：node demos/visual_styles/sheet.mjs <輸出.png> <對象,..> <姿勢,..> [倍率]
 //       node demos/visual_styles/sheet.mjs --check
 // 姿勢格式：state:t:facing:cycle:move  例 idle:0:down:3、attack:1:left:0:claw（facing＝down／side 給角色，left＝敵人面向左）。
-// 對象＝valkyrie、rivetshade（樣板）、bristlefoot、riftcrown（遊戲裡的繪製器）。
+// 對象＝valkyrie、rivetshade（樣板）＋遊戲裡的繪製器名稱（forest.js 的 FOREST_PAINTERS：bristlefoot、buttonback、mossbladder、slatepincer、burlmaul、riftcrown）。
 import { deflateSync } from "node:zlib";
 import { writeFileSync } from "node:fs";
 import { valkyrie, rivetshade } from "./fig_heroes.js";
-import { paintBristlefoot, paintRiftcrown } from "../../src/render/sprites/forest.js";
-const PAINT = { valkyrie, rivetshade, bristlefoot: paintBristlefoot, riftcrown: paintRiftcrown };
+import { FOREST_PAINTERS } from "../../src/render/sprites/forest.js";
+const PAINT = { valkyrie, rivetshade, ...FOREST_PAINTERS };
 /** 這張圖有沒有碰到畫布邊。新風格繪製器會裁掉空白，所以看它回報的 clipped；樣板角色（沒裁）直接看四邊。 */
 function touchesEdge(r) {
   if (r.clipped !== undefined) return r.clipped;

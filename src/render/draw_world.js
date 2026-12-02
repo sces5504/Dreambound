@@ -3,7 +3,7 @@
 import { drawOre } from "./interact_marks.js";
 import { PX } from "./ground.js";
 import { HERO_LOOKS, paintHeroFigure } from "./sprites/heroes.js";
-import { paintHero, paintHound, paintScarab, paintSpitter, paintBurlmaul, paintSlatepincer } from "./sprites/characters.js";
+import { paintHero, paintHound } from "./sprites/characters.js";
 import { FOREST_PAINTERS, FOREST_MOVE_KINDS } from "./sprites/forest.js";
 import { enemyAnim } from "./enemy_anim.js";
 import { ZONE_PAINTERS, ZONE_THEMES, ZONE_PROJECTILES } from "./zone_packs/index.js";
@@ -15,11 +15,11 @@ import { drawHunterMark } from "./hunter_fx.js";
 /** 靛痕庭樹冠色（墨藍紫，亮部帶淡紫）。 */
 const INK_LEAF = ["#0e1020", "#181a34", "#242650", "#333468", "#4b4886", "#7a70b0"];
 
-export const PAINTERS = { hero: paintHero, heroFigure: (pose) => paintHeroFigure(pose, HERO_LOOKS[pose.look] ?? HERO_LOOKS["hero.0006"]), hound: paintHound, scarab: paintScarab, spitter: paintSpitter, burlmaul: paintBurlmaul, slatepincer: paintSlatepincer,
+export const PAINTERS = { hero: paintHero, heroFigure: (pose) => paintHeroFigure(pose, HERO_LOOKS[pose.look] ?? HERO_LOOKS["hero.0006"]), hound: paintHound,
   hangblade: paintHangblade, rentsleeve: paintRentsleeve, hookspear: paintHookspear, inkeave: paintInkeave, emberhorn: paintEmberhorn, flintseal: paintFlintseal, foldedge: paintFoldedge,
   littleBaam: paintLittleBaam, moltenWhelp: paintMoltenWhelp,
   ...ZONE_PAINTERS, // 區域包的敵人繪製器（src/render/zone_packs/）
-  ...FOREST_PAINTERS }; // 新風格（外觀翻新）的繪製器：棘足、裂冠
+  ...FOREST_PAINTERS }; // 新風格（外觀翻新）的繪製器：暮穗林的敵人與首領
 
 /** 新風格繪製器的「招式 → 動作樣式」表（繪製器名稱 → 表）。有列在 STYLED 的繪製器會拿到動畫姿勢（src/render/enemy_anim.js）。 */
 const STYLED = new Set(Object.keys(FOREST_PAINTERS));
