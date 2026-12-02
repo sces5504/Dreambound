@@ -5,7 +5,19 @@
 // 注意：不能 import ground.js（ground.js 會 import 區域包總表，形成循環），這裡自己定義 PX。
 
 import { PixelBuffer, mix, hash2 } from "../pixel.js";
-import { tri } from "./zone_sky_sprites.js";
+
+/** 實心三角形（shade：顏色，或 shade(u)，u＝離第一個頂點的比例）。 */
+function tri(b, ax, ay, bx, by, cx, cy, shade) {
+  const minX = Math.floor(Math.min(ax, bx, cx)), maxX = Math.ceil(Math.max(ax, bx, cx));
+  const minY = Math.floor(Math.min(ay, by, cy)), maxY = Math.ceil(Math.max(ay, by, cy));
+  const area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+  if (!area) return;
+  for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+    const px = x + 0.5, py = y + 0.5;
+    const w1 = ((bx - px) * (cy - py) - (cx - px) * (by - py)) / area, w2 = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) / area, w3 = 1 - w1 - w2;
+    if (w1 >= 0 && w2 >= 0 && w3 >= 0) b.set(x, y, typeof shade === "function" ? shade(1 - w1) : shade);
+  }
+}
 
 const PX = 16; // 1 格 = 16 像素（同 src/render/ground.js）
 const OUTLINE = "#121626";

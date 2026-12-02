@@ -1,254 +1,194 @@
-// 風桅群島敵人與首領的程式像素圖（原創，外觀依規格包 portable/art/SKY_ENEMY_ART.md、BOSS_BATCH8_ART.md 的剪影與色彩描述）。
-// 每個 paintXxx(pose) 回傳 { buf, ax, ay, lights }：ax/ay 是腳底（浮空者＝影子）錨點；lights＝發光點（draw_world 疊在發光層）。
-// pose：action（idle／windup／charge／dash）、moving、hover、frame（0–3）、facingLeft。招式階段名稱見 src/sim/batches/zone_sky_enemies.js：
-//   巨軀 charge＝胸口聚光、dash＝放光束、windup＝抬臂；墜星核心 windup／charge＝星片收攏；暮星織者 charge＝舉手聚星、windup＝單手前指。
-// 呼叫者：src/render/zone_packs/zone_sky.js（painters 表 → draw_world.js PAINTERS）。
-// 註：英雄召喚物「芒童」已有 painter littleBaam（src/render/sprites/summons.js）；這裡的逐風幼影是敵人版，規格外觀不同（雲團＋尖耳），另外畫。
+// 風桅群島敵人與首領的新風格繪製器（外觀翻新，樣板 A）：折光奔影、逐光巨軀、藤縛雲軀、逐風幼影、墜星核心、暮星織者（首領）。
+// 造型照外觀規格包 ENEMIES_AND_BOSSES.md 的文字描述。簽名：(pose) => { buf, ax, ay, top, lights }；動畫欄位 state／t／cycle／move 由 src/render/enemy_anim.js 算。
+// 呼叫者：zone_sky.js（painters 表與新風格登記 styled）→ draw_world.js；素材綁定在 content/batches/zone_sky.js。畫法規則：docs/VISUAL_STYLE.md。
+import { Sheet, motion, by, zig, finishSprite, DARK } from "../sprites/style_kit.js";
+import { curve, arm, spike, hover } from "../sprites/creature_kit.js";
 
-import { PixelBuffer, mix } from "../pixel.js";
+const SP = { white: "#e6edf0", shade: "#b4c4cc", blue: "#4f8fd0", deep: "#2c5a9c", ring: "#12141c" }; // 同系靈體共用的顏色：霧白身體、藍色尖瓣、黑環眼
+const SKYLIGHT = [190, 225, 255];
 
-const OUTLINE = "#121626";
+/** 同系靈體的單一大環眼：黑環、中間一點亮。 */
+function ringEye(s, x, y, r) {
+  s.blob(x, y, r, r, SP.ring, -1);
+  s.px(Math.round(x) - (r > 2.4 ? 1 : 0), Math.round(y) - (r > 2.4 ? 1 : 0), SP.white, r > 2.4 ? 2 : 1, r > 2.4 ? 2 : 1);
+}
 
-export const SKY_PALETTES = {
-  prismrunner: { cloth: ["#1b2140", "#2a3358", "#3d4a78"], rim: "#8fb3c4", rune: "#f2e4b0", mist: ["#9fb6c8", "#c9d8e0", "#eef3f2"] },
-  lumenhulk: { cloud: ["#3c4c66", "#6a8296", "#9fb4c0", "#d2dfe2", "#f1f5f2"], joint: "#25304a", eye: "#151a2a", glow: "#fff1c0" },
-  vinehulk: { cloud: ["#2c3a50", "#4f667a", "#7d95a2", "#aabdc2", "#cfdad8"], joint: "#1e2638", root: ["#2a1d3a", "#4a3260", "#6e4c88"], eye: "#120f1e", glow: "#f3eaa8" },
-  gustling: { cloud: ["#8fa6b8", "#b9cad4", "#dde7ea", "#f6f9f8"], eye: "#1d2a4a", cheek: "#c8d8ee" },
-  starseed: { core: ["#0c0b1e", "#1c1a3c", "#2e2a5c"], shard: ["#3a3c88", "#5a64c0", "#8c9cf0"], spark: "#fff4d0" },
-  duskweaver: { robe: ["#141631", "#1e2244", "#2e2c5c", "#4a3a78", "#6e5aa0"], silver: "#c8d0e8", star: "#eef0ff", veil: "#9aa2c8", dark: "#07060f" },
-};
-
-const bob = (pose, amp = 1) => (pose.moving ? [0, -amp, 0, amp][pose.frame % 4] : [0, 0, -1, -1][pose.frame % 4]);
-const float = (pose, amp = 1) => [0, -amp, -amp, 0][pose.frame % 4];
-const done = (b, pose, ax, ay, extra = {}) => { b.outline(OUTLINE); return { buf: pose.facingLeft ? b.flipped() : b, ax, ay, ...extra }; };
-
-/** 實心三角形（shade：顏色，或 shade(u)，u＝離第一個頂點的比例）。zone_sky_props.js 也用。 */
-export function tri(b, ax, ay, bx, by, cx, cy, shade) {
-  const minX = Math.floor(Math.min(ax, bx, cx)), maxX = Math.ceil(Math.max(ax, bx, cx));
-  const minY = Math.floor(Math.min(ay, by, cy)), maxY = Math.ceil(Math.max(ay, by, cy));
-  const area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
-  if (!area) return;
-  for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
-    const px = x + 0.5, py = y + 0.5;
-    const w1 = ((bx - px) * (cy - py) - (cx - px) * (by - py)) / area, w2 = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) / area, w3 = 1 - w1 - w2;
-    if (w1 >= 0 && w2 >= 0 && w3 >= 0) b.set(x, y, typeof shade === "function" ? shade(1 - w1) : shade);
+/** 身體下端往下的尖瓣（像浮游的根／冰足）：n 片，從 (cx, y) 往下散開。spread＝張開的程度、len＝長度。 */
+function petals(s, cx, y, n, spread, len, color = SP.blue) {
+  for (let i = 0; i < n; i++) {
+    const k = n === 1 ? 0 : (i / (n - 1)) * 2 - 1, dx = k * spread, l = len * (1 - Math.abs(k) * 0.25);
+    const d = Math.hypot(dx, 1);
+    spike(s, cx + k * 3, y, dx / d, 1 / d, l, 1.9, i % 2 ? s.tone(color, -1) : color, k < 0 ? 0.15 : -0.1);
   }
 }
 
-/** 雲團的明暗（左上受光、下緣暗）：pal 由暗到亮。 */
-const cloudShade = (pal, bias = 0) => (dx, dy) => {
-  const l = -dx * 0.35 - dy * 0.85 + bias;
-  return l > 0.7 ? pal[pal.length - 1] : l > 0.3 ? pal[pal.length - 2] : l > -0.2 ? pal[pal.length - 3] : l > -0.6 ? pal[1] : pal[0];
-};
-
-// ================================================================ 折光奔影
-/** 修長前傾的人形，衣袍後擺裂成數片雲狀飄帶，頭部沒有五官（只有一道淡光縫）；深靛布面、灰青邊光、白金符紋。30×42，錨點 (14,40)。 */
-export function paintSkyPrismrunner(pose, P = SKY_PALETTES.prismrunner) {
-  const [cd, cm, cl] = P.cloth;
-  const b = new PixelBuffer(30, 42);
-  const t = pose.frame % 4;
-  const crouch = pose.action === "windup" ? 4 : 0;
-  const y = bob(pose) + crouch;
-  const lean = pose.moving ? 3 : 1;
-  // 後擺雲帶（向後飄，跑動時拉長）
-  const tail = pose.moving ? 4 : 1;
-  for (let i = 0; i < 3; i++) {
-    const sy = 22 + i * 3 + y, sway = [0, 1, 2, 1][(t + i) % 4];
-    b.line(14 + lean - 2, sy - 1, 3 - tail - sway, sy + 4 + i, i === 1 ? cm : cd, 2);
-    b.ellipse(3 - tail - sway, sy + 4 + i, 2.2, 1.5, P.mist[i === 0 ? 1 : 0]);
-    b.set(2 - tail - sway, sy + 3 + i, P.mist[2]);
-  }
-  // 腿（奔跑步態）
-  for (const [x, ph] of [[13, 0], [17, 2]]) {
-    const s = pose.moving ? [0, 2, 0, -2][(t + ph) % 4] : 0;
-    b.line(x, 29 + y - crouch, x + s, 39, cd, 2);
-    b.set(x + s + 1, 39, cm);
-  }
-  // 身軀（前傾的長袍）
-  b.ellipse(16 + lean, 22 + y, 5, 9, cm, (dx, dy) => (dx < -0.45 ? cd : dx > 0.55 && dy < 0.3 ? P.rim : dy < -0.6 ? cl : cm));
-  b.line(14 + lean, 16 + y, 15 + lean, 28 + y, P.rune, 1); // 白金符紋
-  b.set(17 + lean, 20 + y, P.rune); b.set(16 + lean, 24 + y, P.rune);
-  // 前臂（下砸時往前伸）
-  const reach = pose.action === "windup" ? 4 : 2;
-  b.line(19 + lean, 18 + y, 22 + lean + reach, 24 + y, cm, 2);
-  b.set(23 + lean + reach, 25 + y, P.rim);
-  // 兜帽頭（無五官，一道光縫）
-  b.ellipse(19 + lean, 10 + y, 4, 4.5, cd, (dx, dy) => (dx > 0.4 && dy < 0 ? cm : cd));
-  b.line(17 + lean, 8 + y, 22 + lean, 7 + y, cl, 1);
-  b.line(19 + lean, 11 + y, 22 + lean, 11 + y, P.mist[2], 1);
-  const lights = [{ x: 21 + lean, y: 11 + y, r: 2, c: [210, 235, 255] }];
-  if (pose.action === "windup") lights.push({ x: 15, y: 39, r: 5, c: [255, 240, 190] }); // 足下聚光
-  return done(b, pose, 14, 40, { lights });
+// ───────────────────────── 折光奔影 ─────────────────────────
+// 細長的白瓷靈體：長頸、小頭、頭上單一大黑環眼、頭側小尖角；身體下端分成幾片往下的藍色尖瓣。沒有四足獸身。
+/** 動作：移動時整體小幅飄、長頸跟著朝向；蓄勢長頸後收、尖瓣收攏，出手頭往前送、尖瓣張開。圖面向右，高約 37 像素。 */
+export function paintSkyPrismrunner(pose) {
+  const s = new Sheet(68, 66), m = motion(pose), sw = m.swing;
+  const gy = 58, wound = Math.max(0, -sw), struck = Math.max(0, sw);
+  const bx = 30 + struck * 2 - wound, top = gy - 20 + Math.round(-m.bob * 1.5 + m.flinch) + (m.walk ? 0 : Math.round(m.breathe));
+  petals(s, bx, top + 7, 4, by(sw, m.walk ? 0.55 : 0.35, 0.12, 0.8), gy - (top + 7));
+  s.blob(bx, top + 3, 5, 6.5, SP.white); // 水滴形的身體
+  s.blob(bx - 1, top + 5, 3, 3.5, SP.shade, -0.1);
+  const hx = bx + by(sw, 4, 0, 10), hy = top - 12 + wound * 3 + struck * 2; // 長頸與小頭
+  curve(s, [[bx + 1, top - 1], [bx + by(sw, 1, -3, 5), top - 6], [hx - 1, hy + 3]], 3.4, 2.4, SP.white);
+  s.blob(hx, hy, 3.6, 3.4, SP.white, 0.1);
+  spike(s, hx - 2, hy - 2, -0.6, -0.8, 5, 1.2, SP.shade); spike(s, hx + 1, hy - 3, 0.3, -0.95, 4, 1.1, SP.shade); // 頭側的小尖角
+  ringEye(s, hx + 1, hy, 2.2);
+  s.light(hx + 1, hy, 1.8 + wound * 2, SKYLIGHT);
+  return finishSprite(s, 30, gy, 37, pose.facingLeft);
 }
 
-// ================================================================ 巨軀（逐光巨軀／藤縛雲軀共用骨架）
-function paintHulk(pose, P, rooter) {
-  const c = P.cloud;
-  const b = new PixelBuffer(64, 58);
-  const t = pose.frame % 4;
-  const beam = pose.action === "dash", charge = pose.action === "charge", raise = pose.action === "windup";
-  const y = bob(pose, 1) + (charge ? 1 : 0);
-  // 下肢：一般型是兩根粗腿；藤縛型融進雲霧根鬚
-  if (rooter) {
-    for (let i = 0; i < 9; i++) {
-      const x0 = 20 + i * 3, wig = [0, 1, 0, -1][(t + i) % 4];
-      const reach = charge || raise ? 3 : 0;
-      b.line(x0, 40 + y, x0 + (i - 4) * 1.4 + wig, 54 + reach, P.root[i % 3 === 0 ? 0 : 1], 2);
-      b.set(x0 + (i - 4) * 1.4 + wig, 55 + reach, P.root[2]);
-    }
-    b.ellipse(32, 44 + y, 15, 5, c[1], cloudShade(c, -0.2));
-  } else {
-    for (const [x, ph] of [[24, 0], [40, 2]]) {
-      const s = pose.moving ? [0, 2, 0, -2][(t + ph) % 4] : 0;
-      b.ellipse(x + s, 46 + y * 0.5, 5, 8, c[1], cloudShade(c, -0.3));
-      b.rect(x - 5 + s, 52, 10, 3, P.joint);
-    }
+// ───────────────────────── 逐光巨軀／藤縛雲軀 ─────────────────────────
+// 放大的同系白色長頸靈體：單環眼與兩側鹿角式的長突、軀幹高厚、兩側垂著長臂（末端是藍色爪瓣）、下端多根藍尖肢。非人臉。
+// 藤縛雲軀共用同一副骨架（規格：差別放在纏根的技能效果）；這裡只把爪瓣的藍色調成偏青，方便分辨。
+
+/** 招式 → 動作樣式：beam＝冠角與胸身壓低、再整個挺起放光；root＝雙臂高舉再插向地面；其餘（melee）＝一側長臂抬起再掃下。 */
+const HULK_MOVES = { beam: "beam", root: "root" };
+
+/** 兩隻共用的畫法。claw＝爪瓣與尖肢的顏色。錨點＝腳底，高約 50 像素。 */
+function paintHulk(pose, claw) {
+  const s = new Sheet(112, 92), m = motion(pose), sw = m.swing, kind = pose.move;
+  const cx = 54, gy = 82, wound = Math.max(0, -sw), struck = Math.max(0, sw);
+  const bow = kind === "beam" ? wound * 5 - struck * 2 : 0; // 蓄勢時冠角與胸身先壓低
+  const dy = Math.round(m.bob * 1.5 + m.flinch * 2 + bow * 0.5) + (m.walk ? 0 : m.breathe * 0.6);
+  const baseY = gy - 13 + dy, shY = baseY - 19, shHalf = 10;
+  petals(s, cx, baseY, 5, by(sw, m.walk ? 0.5 : 0.4, 0.3, 0.6), gy - baseY, claw); // 下端的尖肢
+  s.poly([[cx - shHalf, shY + 2], [cx + shHalf, shY + 2], [cx + 7, baseY + 2], [cx - 7, baseY + 2]], SP.white); // 高厚的軀幹
+  s.blob(cx, shY + 4, shHalf, 6, SP.white, 0.1);
+  s.blob(cx, baseY - 3, 5, 6, SP.shade, -0.15);
+  for (const sg of [-1, 1]) { // 兩側的長臂與爪瓣
+    let hx = cx + sg * (shHalf + 6), hy = baseY + 4 + m.stride * sg * 2;
+    if (kind === "root") { hx = cx + sg * by(sw, shHalf + 6, shHalf + 9, shHalf + 7); hy = by(sw, hy, shY - 9, gy - 4); }
+    else if (kind === "beam") { hx = cx + sg * by(sw, shHalf + 6, shHalf + 4, shHalf + 12); hy = by(sw, hy, baseY + 6, shY + 6); }
+    else if (sg > 0) { hx = cx + by(sw, shHalf + 6, shHalf + 9, shHalf + 16); hy = by(sw, hy, shY - 10, baseY + 5); }
+    const j = arm(s, cx + sg * shHalf, shY + 4, hx, hy, 10.5, 10.5, sg, 4.4, SP.white, SP.shade, sg < 0 ? 0 : -0.2);
+    const ua = Math.atan2(j.hy - j.ey, j.hx - j.ex);
+    for (const k of [-0.5, 0, 0.5]) spike(s, j.hx, j.hy, Math.cos(ua + k), Math.sin(ua + k), 7, 1.5, claw);
   }
-  // 長臂垂地（抬臂＝近戰起手）
-  for (const s of [-1, 1]) {
-    const up = raise && s === 1 ? -14 : 0;
-    const sx = 32 + s * 17, hx = 32 + s * 25;
-    b.line(sx, 22 + y, hx, 36 + y + up * 0.6, c[2], 6);
-    b.line(hx, 36 + y + up * 0.6, hx + s * 1, 50 + y + up, c[1], 5);
-    b.ellipse(hx + s, 51 + y + up, 4, 3, c[2], cloudShade(c));
-    b.set(hx - 2, 37 + y + up * 0.6, P.joint); b.set(hx + 2, 37 + y + up * 0.6, P.joint); // 關節分節
-    if (rooter) { const wig = [0, 1, 2, 1][(t + (s > 0 ? 1 : 3)) % 4]; b.line(hx + s * 2, 40 + y + up * 0.6, hx + s * (4 + wig), 54 + up, P.root[1], 1); b.line(hx - s * 1, 42 + y + up * 0.6, hx - s * 1 + wig, 55 + up, P.root[0], 1); } // 垂墜藤索
+  const hx = cx, hy = shY - 13 + bow; // 長頸、小頭、鹿角式的冠角
+  curve(s, [[cx, shY], [cx, hy + 4]], 5, 3.4, SP.white);
+  for (const sg of [-1, 1]) {
+    curve(s, [[hx + sg * 3, hy - 1], [hx + sg * 9, hy - 5 + bow * 0.4], [hx + sg * 11, hy - 13 + bow * 0.8]], 2.6, 1, SP.shade, sg < 0 ? 0.1 : -0.1);
+    s.stroke(hx + sg * 8, hy - 4 + bow * 0.4, hx + sg * 14, hy - 7 + bow * 0.5, SP.shade); // 冠角的分岔
   }
-  // 胸背：高聳的雲團弧線（幾團疊成）
-  for (const [bx, by, rx, ry] of [[32, 30, 17, 13], [21, 21, 9, 8], [43, 21, 9, 8], [32, 17, 12, 9]]) b.ellipse(bx, by + y, rx, ry, c[2], cloudShade(c, by < 20 ? 0.2 : 0));
-  // 雲層邊緣的小凸塊
-  for (let i = 0; i < 12; i++) { const a = Math.PI * (1.05 + i * 0.075); b.ellipse(32 + Math.cos(a) * 16, 22 + Math.sin(a) * 13 + y, 2.5, 2, c[3]); }
-  // 頭（低垂、兩個暗色眼窩；放光束時往前抬）
-  const hy = 18 + y + (beam ? -1 : 2), hx = 32 + (beam ? 4 : 2);
-  b.ellipse(hx, hy, 7, 6, c[3], cloudShade(c, 0.3));
-  b.rect(hx - 4, hy - 1, 2, 2, P.eye); b.rect(hx + 2, hy - 1, 2, 2, P.eye);
-  if (beam) { b.ellipse(hx + 5, hy + 2, 2.5, 2, P.glow); }
-  // 胸口光（聚光／光束時亮）
-  const lit = charge || beam;
-  b.ellipse(34, 30 + y, lit ? 4 : 2.5, lit ? 3.5 : 2, lit ? P.glow : mix(c[2], P.glow, 0.4));
-  const lights = [{ x: 34, y: 30 + y, r: lit ? 8 : 3, c: rooter ? [240, 230, 150] : [255, 240, 190] }];
-  if (beam) lights.push({ x: hx + 5, y: hy + 2, r: 6, c: [255, 250, 220] });
-  return done(b, pose, 32, 55, { lights });
+  s.blob(hx, hy, 4.6, 4.4, SP.white, 0.1);
+  ringEye(s, hx, hy, 2.8);
+  s.light(hx, hy, 2 + (kind === "beam" ? wound * 3 + struck * 2 : wound), SKYLIGHT);
+  if (kind === "beam" && sw !== 0) s.light(cx, shY + 6, 3 + Math.abs(sw) * 3, SKYLIGHT); // 胸口聚光
+  return finishSprite(s, cx, gy, 51, pose.facingLeft);
 }
 
-/** 逐光巨軀：寬厚長臂的雲獸，霧白與青灰絨雲、深藍關節。64×58，錨點 (32,55)。 */
-export const paintSkyLumenhulk = (pose) => paintHulk(pose, SKY_PALETTES.lumenhulk, false);
-/** 藤縛雲軀：同骨架，下肢融入暗紫雲霧根鬚、兩臂垂藤，胸口低亮黃白光。64×58，錨點 (32,55)。 */
-export const paintSkyVinehulk = (pose) => paintHulk(pose, SKY_PALETTES.vinehulk, true);
+export const paintSkyLumenhulk = (pose) => paintHulk(pose, SP.blue);
+export const paintSkyVinehulk = (pose) => paintHulk(pose, "#3f9fae");
 
-// ================================================================ 逐風幼影
-/** 圓潤緊湊的雲團，短肢與兩撮尖耳；淺灰白、淡青陰影，深藍豆眼。24×26，錨點 (12,25)（身體浮在影子上方）。 */
-export function paintSkyGustling(pose, P = SKY_PALETTES.gustling) {
-  const c = P.cloud;
-  const b = new PixelBuffer(24, 26);
-  const t = pose.frame % 4;
-  const squish = pose.action === "windup" ? 1.5 : 0;
-  const y = 3 + float(pose) + squish;
-  // 短肢（快速小步）
-  for (const [x, ph] of [[8, 0], [15, 2]]) { const s = pose.moving ? [0, 1, 0, -1][(t + ph) % 4] : 0; b.rect(x + s, y + 14, 2, 3, c[0]); }
-  // 雲團身體（三團疊成）
-  b.ellipse(12, y + 10, 7 + squish, 5.5 - squish * 0.5, c[1], cloudShade(c));
-  b.ellipse(8, y + 8, 3.5, 3, c[2], cloudShade(c, 0.2));
-  b.ellipse(15, y + 7, 4, 3.5, c[2], cloudShade(c, 0.3));
-  // 尖耳兩撮
-  tri(b, 7, y + 5, 5, y - 1 + squish, 10, y + 4, (u) => (u < 0.3 ? c[3] : c[2]));
-  tri(b, 14, y + 4, 18, y - 1 + squish, 17, y + 5, (u) => (u < 0.3 ? c[3] : c[2]));
-  b.set(6, y + 1 + squish, c[0]); b.set(17, y + 1 + squish, c[0]);
-  // 眼鼻
-  b.set(10, y + 9, P.eye); b.set(10, y + 10, P.eye); b.set(15, y + 9, P.eye); b.set(15, y + 10, P.eye);
-  b.set(12, y + 11, P.eye);
-  b.set(8, y + 11, P.cheek); b.set(17, y + 11, P.cheek);
-  // 飄出的碎雲
-  b.set(3 - (t % 2), y + 12, c[2]); b.set(21 + (t % 2), y + 9, c[2]);
-  return done(b, pose, 12, 25, { lights: pose.action === "windup" ? [{ x: 12, y: y + 10, r: 4, c: [230, 245, 255] }] : [] });
+// ───────────────────────── 逐風幼影 ─────────────────────────
+// 較小的同系靈體：圓頭大、短頸、黑色圓環大眼，短身下端幾瓣透明的藍尖肢；頭大身小、沒什麼角突。浮空。
+/** 動作：輕快地上下浮、短瓣快速收合；攻擊前轉頭聚勢（頭後縮、眼亮）。高約 24 像素。 */
+export function paintSkyGustling(pose) {
+  const s = new Sheet(52, 54), m = motion(pose), sw = m.swing;
+  const cx = 24, gy = 46, wound = Math.max(0, -sw), struck = Math.max(0, sw);
+  const flap = Math.sin(((pose.cycle ?? 0) % 4) / 4 * Math.PI * 2); // 短瓣快速收合（4 格一圈）
+  const cy = gy - 13 + hover(m, 2) - Math.round(m.flinch * 2);
+  petals(s, cx, cy + 3, 3, by(sw, 0.45 + flap * 0.2, 0.15, 0.8), 8);
+  s.blob(cx, cy + 1, 3.6, 4, SP.shade); // 短身
+  const hx = cx + struck * 3 - wound * 2, hy = cy - 6 + wound;
+  s.blob(hx, hy, 5.6, 5.2, SP.white, 0.1); // 大圓頭
+  s.px(hx - 4, hy - 6, SP.shade, 1, 2); s.px(hx + 3, hy - 6, SP.shade, 1, 2); // 很短的角突
+  ringEye(s, hx + 1.5, hy, 2.8);
+  s.light(hx + 1.5, hy, 2 + wound * 2.5, [230, 245, 255]);
+  return finishSprite(s, cx, gy, 26, pose.facingLeft);
 }
 
-// ================================================================ 墜星核心
-/** 懸浮小核心被多枚尖角碎片環抱，如未展開的星花；近黑靛內核、紫藍晶片、白金亮點。30×36，錨點 (15,35)。 */
-export function paintSkyStarseed(pose, P = SKY_PALETTES.starseed) {
-  const b = new PixelBuffer(30, 36);
-  const t = pose.frame % 4;
-  const gather = pose.action === "windup" || pose.action === "charge";
-  const cy = 14 + float(pose, 1);
-  const spin = t * (Math.PI / 8) + (gather ? Math.PI / 16 : 0);
-  const reach = gather ? 7.5 : 10.5;
-  // 後方的碎片（先畫，比較暗）
-  const shard = (a, front) => {
-    const x0 = 15 + Math.cos(a) * (reach - 4), y0 = cy + Math.sin(a) * (reach - 4) * 0.7;
-    const x1 = 15 + Math.cos(a) * reach, y1 = cy + Math.sin(a) * reach * 0.7;
-    const nx = -Math.sin(a) * 1.6, ny = Math.cos(a) * 1.6 * 0.7;
-    tri(b, x1, y1, x0 + nx, y0 + ny, x0 - nx, y0 - ny, (u) => (u < 0.25 ? (front ? P.shard[2] : P.shard[1]) : front ? P.shard[1] : P.shard[0]));
-    if (front) b.set(Math.round(x1), Math.round(y1), P.spark);
-  };
-  for (let i = 0; i < 6; i++) { const a = spin + (i / 6) * Math.PI * 2; if (Math.sin(a) < 0) shard(a, false); }
-  // 內核
-  b.ellipse(15, cy, 5, 5, P.core[1], (dx, dy) => (dx * dx + dy * dy < 0.25 ? (gather ? P.shard[2] : P.core[2]) : dx > 0.3 && dy < -0.2 ? P.core[2] : P.core[0]));
-  b.set(14, cy - 1, P.spark); b.set(16, cy + 1, gather ? P.spark : P.shard[2]);
-  for (let i = 0; i < 6; i++) { const a = spin + (i / 6) * Math.PI * 2; if (Math.sin(a) >= 0) shard(a, true); }
-  // 浮影的光點（固定地面錨點）
-  b.set(15, 33, P.shard[0]); b.set(14, 34, P.core[2]); b.set(16, 34, P.core[2]);
-  return done(b, pose, 15, 35, { lights: [{ x: 15, y: cy, r: gather ? 7 : 3.5, c: [190, 200, 255] }, { x: 15, y: cy - 1, r: 1.5, c: [255, 245, 210] }] });
+// ───────────────────────── 墜星核心 ─────────────────────────
+// 半透明的球殼包著深色核心，裡面是偏紫的自發光。球殼只畫輪廓與高光（透明感），核心待機時脈動。
+const SS = { shell: "#b9a8e8", inner: "#2b2148", core: "#140d26", glow: "#d9c8ff", star: "#fff3c8" };
+
+/** 招式 → 動作樣式：selfDestruct＝整顆脹大、核光越來越亮；其餘＝核心聚光再往外放。 */
+const STARSEED_MOVES = { selfDestruct: "burst" };
+
+/** 高約 28 像素（球殼直徑約 22）。 */
+export function paintSkyStarseed(pose) {
+  const s = new Sheet(60, 60), m = motion(pose), sw = m.swing, burst = pose.move === "burst";
+  const cx = 28, gy = 52, wound = Math.max(0, -sw), struck = Math.max(0, sw);
+  const R = 11 + (burst ? wound * 2.5 + struck * 3 : struck * 1.5 - wound), cy = gy - 15 + Math.round(m.breathe * 0.8) - Math.round(m.flinch * 2);
+  s.blob(cx, cy, R, R, SS.inner, -0.3); // 球殼裡的暗紫
+  for (let i = 0; i < 28; i++) { // 球殼：只畫一圈輪廓，亮面那一側較亮
+    const a = (i / 28) * Math.PI * 2, x = cx + Math.cos(a) * (R - 0.5), y = cy + Math.sin(a) * (R - 0.5);
+    s.px(x, y, Math.cos(a - 3.9) > 0.2 ? SS.glow : SS.shell);
+  }
+  s.stroke(cx - R * 0.55, cy - R * 0.55, cx - R * 0.2, cy - R * 0.75, SS.glow); // 高光
+  const pulse = (m.walk ? 0 : m.breathe * 0.6) + wound * 2.5 + (burst ? struck * 3 : 0);
+  s.blob(cx, cy, 4.5 + pulse * 0.4, 4.5 + pulse * 0.4, SS.core, -0.2); // 深色核心
+  s.px(cx - 1, cy - 1, SS.glow, 2, 2); s.px(cx, cy, SS.star);
+  s.light(cx, cy, 3.5 + pulse * 1.6, [190, 170, 255]);
+  const orbit = ((pose.cycle ?? 0) / 16) * Math.PI * 2; // 殼裡繞著核心的星點
+  for (let i = 0; i < 3; i++) s.px(cx + Math.cos(orbit + i * 2.1) * (R - 4), cy + Math.sin(orbit + i * 2.1) * (R - 5) * 0.7, i ? SS.glow : SS.star);
+  return finishSprite(s, cx, gy, 15 + Math.ceil(R) + 2, pose.facingLeft);
 }
 
-// ================================================================ 暮星織者（首領）
+// ───────────────────────── 暮星織者（首領） ─────────────────────────
+// 白黑長袍的修長角冠人形：肩部外伸的尖片、臉小而暗、長布條與尖裂的衣襬拖在兩側、腿與腳細長。神祕的儀式者，浮空。
+const DW = { robe: "#dfe2e6", ink: "#1b1c26", trim: "#5a5f78", face: "#0f1016", star: "#ffe9a8" };
+
 /**
- * 細長浮空的披紗人形：長紗袍由墨藍漸暮紫，袖端垂下星線，臉蒙薄紗、沒有五官，頭後懸一枚暗星（黑核＋紫冕）；冷銀亮點。
- * 76×104，錨點 (38,102)（身體浮在影子上方約 10 像素）。
+ * 招式 → 動作樣式（招式名稱＝src/sim/batches/zone_sky_boss.js、zone_sky_boss_hard.js 的 startAction）：
+ *   cast＝雙臂抬起、兩側布條往外展（星柱、星落、種子、雷射、拉扯、星輝、轉階）；swipe＝一隻長臂拉開再橫掃；
+ *   dash＝身體前傾、雙臂往後收（星衝、直線斬）；hole＝雙臂往兩側平伸、維持（黑洞）。
  */
-export function paintSkyDuskweaver(pose, P = SKY_PALETTES.duskweaver) {
-  const r = P.robe;
-  const b = new PixelBuffer(76, 104);
-  const t = pose.frame % 4;
-  const raise = pose.action === "charge", point = pose.action === "windup", dash = pose.action === "dash";
-  const y = float(pose, 2) + (dash ? 2 : 0);
-  const lean = dash ? 4 : 0;
-  // 頭後的暗星（冕光、黑核、四道尖芒）
-  const sx = 38 + lean - 2, sy = 14 + y;
-  b.ellipse(sx, sy, 10, 10, r[3], (dx, dy) => (dx * dx + dy * dy > 0.7 ? r[4] : r[2]));
-  b.ellipse(sx, sy, 6, 6, P.dark);
-  for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) b.line(sx + dx * 8, sy + dy * 8, sx + dx * 14, sy + dy * 14, P.silver, 1);
-  b.set(sx - 2, sy - 2, r[4]);
-  // 紗袍下擺（越往下越寬、末端撕成數條，飄動）
-  for (let i = 0; i < 11; i++) {
-    const x0 = 30 + i * 1.6 + lean * 0.5, sway = [0, 1, 2, 1][(t + i) % 4] - 1;
-    const x1 = 22 + i * 3.2 + sway * 2, y1 = 88 + (i % 3) * 3;
-    b.line(x0, 52 + y, x1, y1 + y, r[i % 4 === 0 ? 1 : 2], 3);
-    b.set(x1, y1 + y + 2, r[3]);
+const DUSKWEAVER_MOVES = { pillar: "cast", starfall: "cast", createSeeds: "cast", laser: "cast", pullAtk: "cast", pullAfter: "cast", pullFail: "cast", starBuff: "cast", phaseChange: "cast", swipe: "swipe", stellarDash: "dash", lineAtk: "dash", blackhole: "hole" };
+/** 這隻自己的階段分類：hole＝黑洞持續中（維持出手姿勢）。 */
+const DUSKWEAVER_PHASES = { hole: "hold" };
+
+/** 錨點＝腳下的地面（浮空約 5 像素），高約 102 像素（含角冠）。 */
+export function paintSkyDuskweaver(pose) {
+  const s = new Sheet(156, 152), m = motion(pose), sw = m.swing, kind = pose.move || "cast";
+  const cx = 76, gy = 142, wound = Math.max(0, -sw), struck = Math.max(0, sw);
+  const fl = 5 + hover(m, 2), dy = -fl + Math.round(m.flinch * 2);
+  const hipY = gy - 42 + dy, shY = hipY - 33, headY = shY - 8, shHalf = 9, lag = m.lag * 3;
+  const lean = kind === "dash" ? struck * 6 - wound * 2 : kind === "swipe" ? sw * 2 : 0;
+  const flare = kind === "cast" || kind === "hole" ? wound + struck : 0; // 兩側布條往外展
+  for (const sg of [-1, 1]) { // 拖在兩側的長布條（墨黑，在身體後面）
+    const out = 12 + flare * 10, tipY = gy - 4 + dy - flare * 10;
+    s.poly([[cx + sg * 4, shY + 6], [cx + sg * 9, shY + 6], [cx + sg * (out + 6) - lag, tipY - 16], [cx + sg * (out + 9) - lag, tipY], [cx + sg * (out + 1) - lag, tipY - 10]], DW.ink, sg < 0 ? 0.1 : -0.1);
   }
-  // 袍身（細長）
-  b.ellipse(38 + lean, 52 + y, 9, 20, r[2], (dx, dy) => (dx < -0.45 ? r[1] : dx > 0.55 ? r[3] : dy < -0.6 ? r[3] : r[2]));
-  b.line(38 + lean, 36 + y, 38 + lean, 70 + y, r[1], 1); // 袍縫
-  for (let i = 0; i < 5; i++) b.set(34 + lean + i * 2, 44 + y + (i % 2) * 6, P.silver); // 冷銀亮點
-  // 袖與星線：舉手（聚星）時兩袖上揚；指向（施放）時一手前伸
-  const arm = (s) => {
-    const up = raise ? -18 : point && s === 1 ? -6 : 0;
-    const out = point && s === 1 ? 14 : 10;
-    const ex = 38 + lean + s * out, ey = 54 + y + up;
-    b.line(38 + lean + s * 7, 36 + y, ex, ey, r[4], 5);
-    b.line(38 + lean + s * 9, 35 + y, ex + s * 2, ey - 1, P.silver, 1); // 袖緣冷銀
-    tri(b, ex - s * 3, ey - 4, ex + s * 8, ey + 7, ex - s * 4, ey + 11, (u) => (u < 0.35 ? P.veil : u < 0.7 ? r[4] : r[3])); // 寬袖口
-    // 星線（從袖端垂下的細線＋星點）
-    for (let k = 0; k < 3; k++) {
-      const lx = ex + s * (k * 2 - 1), sway = [0, 1, 0, -1][(t + k) % 4];
-      const len = raise ? 10 + k * 3 : 16 + k * 5;
-      b.line(lx, ey + 6, lx + sway, ey + 6 + len, mix(r[4], P.silver, 0.4), 1);
-      b.set(lx + sway, ey + 6 + len, P.star);
-    }
-    return { x: ex, y: ey };
-  };
-  const L = arm(-1), R = arm(1);
-  // 頭（蒙紗、無五官；只有紗下一道微光）
-  b.ellipse(38 + lean, 26 + y, 6, 7, r[1], (dx, dy) => (dy > 0.5 ? r[2] : dx > 0.3 ? r[2] : r[1]));
-  tri(b, 38 + lean, 17 + y, 30 + lean, 34 + y, 46 + lean, 34 + y, (u) => (u < 0.5 ? P.veil : mix(P.veil, r[3], 0.5))); // 薄紗
-  b.line(35 + lean, 27 + y, 41 + lean, 27 + y, r[0], 1);
-  b.set(37 + lean, 27 + y, P.star); b.set(39 + lean, 27 + y, P.star);
-  // 漂浮的星屑
-  for (let k = 0; k < 4; k++) { const a = (t + k * 1.6) * 0.9; b.set(Math.round(38 + Math.cos(a) * 26), Math.round(60 + Math.sin(a) * 12 + y), k % 2 ? P.star : P.silver); }
-  const lights = [
-    { x: sx, y: sy, r: 9, c: [150, 120, 230] },
-    { x: 38 + lean, y: 27 + y, r: 2.5, c: [230, 235, 255] },
-    { x: L.x, y: L.y + 12, r: raise ? 6 : 3, c: [200, 210, 255] },
-    { x: R.x, y: R.y + 12, r: raise || point ? 6 : 3, c: [200, 210, 255] },
-  ];
-  return done(b, pose, 38, 102, { lights });
+  for (const sg of [-1, 1]) { // 細長的腿與腳（從衣襬下露出）
+    const fx = cx + sg * 3 + lean * 0.3, fy = gy - 2 + dy - Math.max(0, m.stride * sg) * 2;
+    s.limb(cx + sg * 2.5, hipY + 8, fx, fy - 2, 2.4, 1.8, DW.ink, -0.2);
+    s.px(fx - 1, fy - 1, DW.ink, 3, 2);
+  }
+  s.poly([[cx - shHalf + lean, shY], [cx + shHalf + lean, shY], [cx + 6 + lean * 0.5, hipY], ...zig(cx + 12 + lag, cx - 12 + lag, gy - 12 + dy, 9, 6)], DW.robe); // 白灰長袍、尖裂的衣襬
+  s.poly([[cx - 2 + lean, shY + 2], [cx + 2 + lean, shY + 2], [cx + 3 + lag * 0.5, gy - 22 + dy], [cx - 3 + lag * 0.5, gy - 22 + dy]], DW.ink, -0.1); // 中央的墨黑長片
+  s.px(cx - 5 + lean * 0.5, hipY - 1, DW.trim, 11, 2); // 腰帶
+  // 長臂（袖口寬、手細）
+  for (const sg of [-1, 1]) {
+    let hx = cx + sg * (shHalf + 3), hy = hipY - 1 + m.breathe * 0.5, glow = 0;
+    if (kind === "cast") { hx = cx + sg * by(sw, shHalf + 3, shHalf + 9, shHalf + 15); hy = by(sw, hy, shY + 2, shY - 12); glow = Math.abs(sw); }
+    else if (kind === "hole") { hx = cx + sg * by(sw, shHalf + 3, shHalf + 10, shHalf + 26); hy = by(sw, hy, shY - 4, shY + 6); glow = Math.abs(sw); }
+    else if (kind === "dash") { hx = cx + sg * (shHalf + 4) - by(sw, 0, 2, 8); hy = by(sw, hy, hipY - 6, hipY + 2); }
+    else if (sg > 0) { hx = cx + by(sw, shHalf + 3, shHalf - 6, shHalf + 26); hy = by(sw, hy, shY - 10, shY + 12); glow = Math.abs(sw); } // swipe：畫面右邊的手
+    const j = arm(s, cx + lean + sg * shHalf, shY + 3, hx, hy, 15, 15, sg, 4, DW.robe, DW.robe, sg < 0 ? 0 : -0.2);
+    s.limb(j.ex, j.ey, j.hx, j.hy, 3, 5.5, DW.robe, sg < 0 ? 0 : -0.2); // 寬袖口
+    const ua = Math.atan2(j.hy - j.ey, j.hx - j.ex);
+    for (const k of [-0.35, 0, 0.35]) s.stroke(j.hx, j.hy, j.hx + Math.cos(ua + k) * 5, j.hy + Math.sin(ua + k) * 5, DW.ink);
+    if (glow > 0) s.light(j.hx + Math.cos(ua) * 4, j.hy + Math.sin(ua) * 4, 2 + glow * 3.5, [255, 235, 180]);
+    spike(s, cx + lean + sg * (shHalf - 1), shY + 1, sg * 0.92, -0.38, 13, 3, DW.ink, sg < 0 ? 0.1 : -0.1); // 肩部外伸的尖片
+  }
+  // 頭：小而暗的臉、角冠
+  const hx = cx + lean, hy = headY;
+  for (const [lx, len] of [[-0.75, 9], [-0.35, 13], [0, 15], [0.35, 13], [0.75, 9]]) spike(s, hx + lx * 4, hy - 3, lx, -Math.sqrt(1 - lx * lx), len, 1.7, lx === 0 ? DW.robe : DW.ink, 0.1); // 角冠
+  s.blob(hx, hy, 4.6, 5, DW.robe, 0.1); // 兜帽／頭
+  s.blob(hx, hy + 1, 3, 3.4, DW.face, -1); // 暗色的小臉
+  s.px(Math.round(hx) - 2, Math.round(hy + 1), DW.star); s.px(Math.round(hx) + 1, Math.round(hy + 1), DW.star);
+  s.light(hx, hy + 1, 2 + flare * 1.5, [255, 235, 180]);
+  if (flare > 0.3) s.light(cx + lean, shY + 12, 3 + flare * 3, [200, 190, 255]); // 施法：胸前聚光
+  return finishSprite(s, cx, gy, 104, pose.facingLeft);
 }
+
+/** 新風格登記（zone_sky.js 併進區域包的 styled）：繪製器名稱 → { moves: 招式 → 動作樣式, phases: 這隻自己的階段分類 }。 */
+export const SKY_STYLED = {
+  skyPrismrunner: {}, skyLumenhulk: { moves: HULK_MOVES }, skyVinehulk: { moves: HULK_MOVES }, skyGustling: {},
+  skyStarseed: { moves: STARSEED_MOVES }, skyDuskweaver: { moves: DUSKWEAVER_MOVES, phases: DUSKWEAVER_PHASES },
+};

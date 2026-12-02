@@ -72,12 +72,12 @@
 
 | ID | 名稱 | 繪製器 | 舊圖（寬×高；錨點左／右／上；離地） | 半徑 | 招式（模擬的 action 名稱） | 狀態 |
 |---|---|---|---|---|---|---|
-| `enemy.prismrunner` | 折光奔影 | `skyPrismrunner` | 30×42；14／13／35 | 0.7 | attack、teleport、run | 待做 |
-| `enemy.lumenhulk` | 逐光巨軀 | `skyLumenhulk` | 64×58；31／30／49 | 0.9 | beam、melee、flee | 待做 |
-| `enemy.vinehulk` | 藤縛雲軀 | `skyVinehulk` | 64×58；31／31／49 | 0.9 | beam、melee、flee、root | 待做 |
-| `enemy.gustling` | 逐風幼影 | `skyGustling` | 24×26；10／10／24；離地 5 | 0.45 | summon、attack、reposition | 待做 |
-| `enemy.starseed` | 墜星核心 | `skyStarseed` | 30×36；11／12／28 | 0.65 | attack、selfDestruct | 待做 |
-| `enemy.duskweaver` | 暮星織者（首領） | `skyDuskweaver` | 76×104；26／27／102；離地 5 | 1.2 | pillar、teleport、swipe、stellarDash、starfall、createSeeds、blackhole、phaseChange、laser、lineAtk、pullAtk、altTeleport、starBuff | 待做 |
+| `enemy.prismrunner` | 折光奔影 | `skyPrismrunner` | 30×42；14／13／35 | 0.7 | attack、teleport、run | 做完｜一種樣式：長頸後收、尖瓣收攏 → 頭往前送、尖瓣張開 |
+| `enemy.lumenhulk` | 逐光巨軀 | `skyLumenhulk` | 64×58；31／30／49 | 0.9 | beam、melee、flee | 做完｜預設（melee）＝一側長臂抬起再掃下；beam＝冠角與胸身壓低再挺起放光 |
+| `enemy.vinehulk` | 藤縛雲軀 | `skyVinehulk` | 64×58；31／31／49 | 0.9 | beam、melee、flee、root | 做完｜和逐光巨軀共用 paintHulk（爪瓣偏青）；多一個 root＝雙臂高舉再插向地面 |
+| `enemy.gustling` | 逐風幼影 | `skyGustling` | 24×26；10／10／24；離地 5 | 0.45 | summon、attack、reposition | 做完｜一種樣式：頭後縮聚勢、眼亮 → 往前頂；短瓣 4 格一圈收合 |
+| `enemy.starseed` | 墜星核心 | `skyStarseed` | 30×36；11／12／28 | 0.65 | attack、selfDestruct | 做完｜預設＝核心聚光再放；burst（selfDestruct）＝整顆脹大、核光越來越亮 |
+| `enemy.duskweaver` | 暮星織者（首領） | `skyDuskweaver` | 76×104；26／27／102；離地 5 | 1.2 | pillar、teleport、swipe、stellarDash、starfall、createSeeds、blackhole、phaseChange、laser、lineAtk、pullAtk、altTeleport、starBuff | 做完｜cast（pillar、starfall、createSeeds、laser、pullAtk、starBuff、phaseChange）、swipe、dash（stellarDash、lineAtk）、hole（blackhole；hole 階段維持出手） |
 
 ### 寂鐘原
 
