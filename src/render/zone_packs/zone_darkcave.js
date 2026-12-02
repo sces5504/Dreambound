@@ -4,7 +4,7 @@
 // 敵人繪製器在 zone_darkcave_sprites.js。規則見 docs/ZONE_PACK_GUIDE.md。
 
 import { PixelBuffer, mix, hash2 } from "../pixel.js";
-import { paintAshwing, paintCragclaw, paintGloomshard, paintMisttail, paintBellwarden, paintLampseer, paintEchoshade } from "./zone_darkcave_sprites.js";
+import { paintAshwing, paintCragclaw, paintGloomshard, paintMisttail, paintBellwarden, paintLampseer, paintEchoshade, DC_STYLED } from "./zone_darkcave_sprites.js";
 
 const OUTLINE = "#0a0d14";
 const ROCK = ["#0f141c", "#18202b", "#222c3a", "#2e3c4a", "#3e5160", "#6b8a8b"]; // 暗 → 亮
@@ -255,6 +255,7 @@ export default {
     dcAshwing: paintAshwing, dcCragclaw: paintCragclaw, dcGloomshard: paintGloomshard, dcMisttail: paintMisttail,
     dcBellwarden: paintBellwarden, dcLampseer: paintLampseer, dcEchoshade: paintEchoshade,
   },
+  styled: DC_STYLED, // 新風格（外觀翻新）：這幾個繪製器會拿到動畫姿勢
   themes: {
     darkcave: {
       floor: ["#10151d", "#161d27", "#1c2531", "#222c3a", "#283545"], // 牆外與暗處：深石

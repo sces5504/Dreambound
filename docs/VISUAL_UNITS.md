@@ -38,13 +38,13 @@
 
 | ID | 名稱 | 繪製器 | 舊圖（寬×高；錨點左／右／上；離地） | 半徑 | 招式（模擬的 action 名稱） | 狀態 |
 |---|---|---|---|---|---|---|
-| `enemy.ashwing` | 灰絨掠翼 | `dcAshwing` | 34×30；16／16／28；離地 11 | 0.4 | bite、dash | 待做 |
-| `enemy.cragclaw` | 裂岩伏爪 | `dcCragclaw` | 46×30；17／15／24 | 0.85 | lunge、jump | 待做 |
-| `enemy.gloomshard` | 幽晶碎核 | `dcGloomshard` | 36×42；14／12／33；離地 17 | 0.6 | bolt、barrage、teleport | 待做 |
-| `enemy.misttail` | 霧尾潛行者 | `dcMisttail` | 50×22；27／15／12 | 0.6 | stream、kite、camo | 待做 |
-| `enemy.bellwarden` | 沉鐘守衛 | `dcBellwarden` | 46×52；21／20／46 | 0.9 | slam、hypnotize | 待做 |
-| `enemy.lampseer` | 洞燈司祭（首領） | `dcLampseer` | 76×90；25／34／78 | 0.8 | attack、blink、blinkBarrage、tunnelVision、hallucination、redFissure、greenOrb、substitution、yellowDiagram、purpleOrb | 待做 |
-| `enemy.echoshade` | 迴聲幻軀 | `dcEchoshade` | 76×90；27／34／79 | 0.8 | attack | 待做 |
+| `enemy.ashwing` | 灰絨掠翼 | `dcAshwing` | 34×30；16／16／28；離地 11 | 0.4 | bite、dash | 做完｜一種樣式：兩翼往後上方收 → 收翼俯衝；四格拍翼 |
+| `enemy.cragclaw` | 裂岩伏爪 | `dcCragclaw` | 46×30；17／15／24 | 0.85 | lunge、jump | 做完｜預設＝前足抬起再砸下；jump＝收足壓低再彈開；破甲＝岩甲碎裂、露出發亮內殼 |
+| `enemy.gloomshard` | 幽晶碎核 | `dcGloomshard` | 36×42；14／12／33；離地 17 | 0.6 | bolt、barrage、teleport | 做完｜預設＝單手聚光推出；both（barrage）＝雙臂張開 |
+| `enemy.misttail` | 霧尾潛行者 | `dcMisttail` | 50×22；27／15／12 | 0.6 | stream、kite、camo | 做完｜一種樣式：縮身抬頭、喉嚨亮 → 頭往前送、尾巴反甩（迷彩＝模擬的 alpha，沒動） |
+| `enemy.bellwarden` | 沉鐘守衛 | `dcBellwarden` | 46×52；21／20／46 | 0.9 | slam、hypnotize | 做完｜預設（slam）＝身體弓起再沿長軸前頂；hypno（hypnotize）＝膜鰭大張、頭端聚光。造型照規格改成魚龍／骨鰭游獸（舊圖是拿鐘的人形） |
+| `enemy.lampseer` | 洞燈司祭（首領） | `dcLampseer` | 76×90；25／34／78 | 0.8 | attack、blink、blinkBarrage、tunnelVision、hallucination、redFissure、greenOrb、substitution、yellowDiagram、purpleOrb | 做完｜cast（attack、redFissure、greenOrb、yellowDiagram、purpleOrb）、gather（tunnelVision、hallucination、substitution）、blink（blink、blinkBarrage：雙臂收胸前、袍片內收） |
+| `enemy.echoshade` | 迴聲幻軀 | `dcEchoshade` | 76×90；27／34／79 | 0.8 | attack | 做完｜和洞燈司祭共用骨架（paintSeer 的 bare）：衣袍少、裸骨、頭肩碎棘；cast |
 
 ### 熔脊
 
