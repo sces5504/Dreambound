@@ -306,7 +306,7 @@ function chainStart(world, e) {
     const len = curve(m.stepCurve, dist(st.known.x, st.known.y, st.pos.x, st.pos.y));
     st.pos = clampRoom(w, st.pos.x + Math.cos(st.angle) * len, st.pos.y + Math.sin(st.angle) * len, 0.5);
     const p = { ...st.pos };
-    spawnArea(w, { source: e, shape: { kind: "circle", x: p.x, y: p.y, r: m.radius }, delay: m.interval, ...hitOf(e, m), style: "holy", tags: { skill: "skyGust" }, hitstop: 0.01, onResolve: (w2) => emit(w2, "rmm.stardust", { x: p.x, y: p.y }) });
+    spawnArea(w, { source: e, shape: { kind: "circle", x: p.x, y: p.y, r: m.radius }, delay: m.interval, ...hitOf(e, m), style: "holy", tags: { skill: "skyGust" }, hitstop: 0.01 }); // 爆點的畫面由 area.hit 的配方負責（ENEMY_FX["enemy.gustling"]），不另外發事件
     st.i++;
     later(e, m.interval, (w2) => { const t = w2.hero; if (t.alive) st.known = { x: t.x, y: t.y }; step(w2); }, { bound: false });
   };
