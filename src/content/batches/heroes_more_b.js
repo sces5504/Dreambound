@@ -370,7 +370,9 @@ const fx = {
   "skill.scorch_slam": { charge: [e("lightning/charge-up", { at: "hero", follow: true, hold: "charge", light: 0.25 })], strike: [e("impacts/heavy-landing", { at: "mid", speed: 1.4, light: 0.3 }), e("fire/fire-ring", { at: "mid", speed: 1.6, opts: { reach: 40 }, light: 0.35 })] }, // 烈陽砸：錘擊地面＋火環（hammer-smash 轉向後是一根直立光柱，接觸表檢查換掉）
   "skill.vow_leap": { dash: [], strike: [e("impacts/ground-slam", { fit: "reach", speed: 1.5, light: 0.3 }), e("holy/smite", { speed: 1.5, light: 0.35 })], "strike.secondary": [] }, // 第一下：踏擊＋聖光開始落下；第二下（secondary）＝聖光落地，特效已在第一下播了（戒躍擊：躍起砸落）
   "skill.anvil_sanctum": { cast: [], zone: [e("holy/heal-aoe", { fit: "radius", once: 1, layer: "back", light: 0.2 })], strike: [e("scifi/emp-blast", { fit: "radius", speed: 1.4, light: 0.3 }), e("holy/sunburst", { speed: 1.4, light: 0.4 })], blink: [] }, // 聖砧域：祝福地面＋開場光爆
-  "skill.sun_rite": { cast: [], strike: [e("explosions/dirt-explosion", { speed: 1.6, life: 1, light: 0.3 }), e("fire/fire-ring", { speed: 2, opts: { reach: 44 }, light: 0.3 })], "strike.small": [e("impacts/hit-flash")], buff: [] }, // 浴陽：太陽爆炸＋追加火焰
+  // 燼泉禮：太陽光爆＋火環；增益 6 秒期間身上一直有火焰、迸出的火星與頭上的橘色日輪（使用者指示 2026-12-02「特效不夠，期間身上要有 buff 特效」；跟焚身的差別＝日輪）；追加火焰是小閃光
+  "skill.sun_rite": { cast: [], strike: [e("holy/sunburst", { speed: 1.3, light: 0.5, color: "#ff8a30" }), e("fire/fire-ring", { speed: 2, opts: { reach: 44 }, light: 0.3 })], "strike.small": [e("impacts/hit-flash")],
+    buff: [e("status/rage", { at: "hero", follow: true, hold: "seconds", light: 0.3, color: "#ff8a3a" }), e("holy/halo", { at: "hero", follow: true, hold: "seconds", light: 0.35, color: "#ff9a40" }), e("status/burning", { at: "hero", follow: true, hold: "seconds", speed: 0.8, light: 0.3 })] },
   "skill.steadfast_anvil": { strike: [e("impacts/shield-block", { at: "hero", face: true, speed: 1.4 })] }, // 堅砧：推擊
   "skill.mercy_hammer": { strike: [e("melee/spear-sweep", { at: "hero", turn: true, speed: 1.4 }), e("holy/feather-burst", { at: "tip", speed: 1.6 })], stack: [e("nature/healing-bloom", { at: "hero", speed: 2 })] }, // 慈光錘：光弧揮擊
   // 星屑
