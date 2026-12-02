@@ -1,16 +1,18 @@
-// 新風格（樣板 A）預覽頁的邏輯：一個舞台放四個對象，照上方按鈕選的動作、朝向、裂冠招式，每幀重畫。
-// 棘足與裂冠用遊戲裡的繪製器（src/render/sprites/forest.js）；女武神與鉚影還是樣板（fig_heroes.js，等角色階段接進遊戲）。
-// 只是展示用，不碰模擬。呼叫者：index.html。
-import { valkyrie, rivetshade } from "./fig_heroes.js";
+// 新風格（樣板 A）預覽頁的邏輯：一個舞台放八位角色＋暮穗林的棘足、裂冠，照上方按鈕選的動作、朝向、裂冠招式，每幀重畫。
+// 全部用遊戲裡的繪製器（角色 src/render/sprites/hero_styled.js、敵人 forest.js）。角色的「攻擊」這裡是武器拿在手上揮的示意；
+// 遊戲裡出手時武器另外畫、跟著瞄準方向（混合武器，見 docs/VISUAL_STYLE.md）。只是展示用，不碰模擬。呼叫者：index.html。
+import { paintStyledHero } from "../../src/render/sprites/hero_styled.js";
 import { paintBristlefoot, paintRiftcrown } from "../../src/render/sprites/forest.js";
 import { hash2 } from "../../src/render/pixel.js";
 
-const W = 250, H = 124, GROUND = 108; // 舞台的像素大小（放大前）
+const hero = (look) => (p) => paintStyledHero({ ...p, look });
+
+const W = 356, H = 124, GROUND = 108; // 舞台的像素大小（放大前）
+const HEROES = [["hero.verdedge", "女武神"], ["hero.flinttrail", "硝徑"], ["hero.rimeforge", "寒鑄"], ["hero.rivetshade", "鉚影"], ["hero.leafstitch", "綴頁"], ["hero.mosswhisper", "輕語"], ["hero.emberanvil", "赤鐵"], ["hero.cinderloom", "星屑"]];
 const SLOTS = [
-  { x: 30, label: "女武神（樣板）", paint: valkyrie, shadow: 7 },
-  { x: 76, label: "鉚影（樣板）", paint: rivetshade, shadow: 7 },
-  { x: 126, label: "棘足", paint: paintBristlefoot, shadow: 11 },
-  { x: 198, label: "裂冠（首領）", paint: paintRiftcrown, shadow: 20 },
+  ...HEROES.map(([look, label], i) => ({ x: 22 + i * 29, label, paint: hero(look), shadow: 7 })),
+  { x: 262, label: "棘足", paint: paintBristlefoot, shadow: 11 },
+  { x: 318, label: "裂冠（首領）", paint: paintRiftcrown, shadow: 20 },
 ];
 
 // 每種「動作」按鈕＝一串狀態，循環播放。秒數抓遊戲裡常見的長度（蓄勢 0.45、出手 0.14、收回 0.4）。
@@ -23,7 +25,7 @@ const MODES = {
   hit: { label: "受擊", seq: [["idle", 0.7], ["hit", 0.3]] },
 };
 const STATE_NAME = { idle: "待機", walk: "走路", windup: "蓄勢", attack: "出手", recover: "收回", hit: "受擊" };
-const FACINGS = { down: "正面", side: "側面" };
+const FACINGS = { down: "正面", up: "背面", side: "側面" };
 const MOVES = { slam: "砸地", claw: "爪擊", cast: "施法" }; // 裂冠的三種動作樣式（forest.js 的 RIFT_MOVES）
 
 const ui = { mode: "auto", facing: "down", move: "slam", zoom: 3 };

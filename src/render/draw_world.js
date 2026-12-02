@@ -3,6 +3,7 @@
 import { drawOre } from "./interact_marks.js";
 import { PX } from "./ground.js";
 import { HERO_LOOKS, paintHeroFigure } from "./sprites/heroes.js";
+import { STYLED_HEROES, paintStyledHero } from "./sprites/hero_styled.js";
 import { paintHero, paintHound } from "./sprites/characters.js";
 import { FOREST_PAINTERS, FOREST_MOVE_KINDS } from "./sprites/forest.js";
 import { enemyAnim } from "./enemy_anim.js";
@@ -15,7 +16,7 @@ import { drawHunterMark } from "./hunter_fx.js";
 /** 靛痕庭樹冠色（墨藍紫，亮部帶淡紫）。 */
 const INK_LEAF = ["#0e1020", "#181a34", "#242650", "#333468", "#4b4886", "#7a70b0"];
 
-export const PAINTERS = { hero: paintHero, heroFigure: (pose) => paintHeroFigure(pose, HERO_LOOKS[pose.look] ?? HERO_LOOKS["hero.0006"]), hound: paintHound,
+export const PAINTERS = { hero: paintHero, heroStyled: paintStyledHero, heroFigure: (pose) => paintHeroFigure(pose, HERO_LOOKS[pose.look] ?? HERO_LOOKS["hero.0006"]), hound: paintHound,
   hangblade: paintHangblade, rentsleeve: paintRentsleeve, hookspear: paintHookspear, inkeave: paintInkeave, emberhorn: paintEmberhorn, flintseal: paintFlintseal, foldedge: paintFoldedge,
   littleBaam: paintLittleBaam, moltenWhelp: paintMoltenWhelp,
   ...ZONE_PAINTERS, // 區域包的敵人繪製器（src/render/zone_packs/）
@@ -132,14 +133,28 @@ export function createWorldDrawer(rc) {
     const a = asset(h.contentId, "sprite");
     const deg = (h.dir * 180) / Math.PI;
     const facing = deg > -135 && deg < -45 ? "up" : deg > 45 && deg < 135 ? "down" : "side";
+    const painter = PAINTERS[a?.painter];
+    if (!painter) return { s: sprite(`fallback-hero`, () => fallbackSprite(h.r, "#6ad0c8")), facing, left: false };
+    if (a.painter === "heroStyled") return styledHeroSprite(h, a, facing);
     const left = Math.cos(h.dir) < -0.01;
     const walk = Math.floor(juice.time * 10) % 4;
     const action = h.action?.kind === "swing" || h.action?.kind === "shoot" ? "attack" : h.action?.kind ?? "idle";
-    const painter = PAINTERS[a?.painter];
-    if (!painter) return { s: sprite(`fallback-hero`, () => fallbackSprite(h.r, "#6ad0c8")), facing, left: false };
     const key = `hero|${a.painter}|${a.look ?? ""}|${JSON.stringify(a.palette ?? {})}|${facing}|${h.moving ? walk : 0}|${h.moving}|${action}`;
     const s = sprite(key, () => painter({ facing, walk, moving: !!h.moving, action, palette: a.palette, look: a.look }));
     return { s, facing, left };
+  }
+
+  /**
+   * 新風格的角色（src/render/sprites/hero_styled.js）。武器採「混合」：
+   *   沒在出手（armed）→ 武器畫在圖裡的手上；出手中 → 圖裡不畫、手往前伸，drawSword 從那隻手畫出跟著瞄準方向的武器。
+   * 正面與背面不左右翻轉（造型不對稱：持武器的手、披風偏一側；瞄準稍微偏左偏右就整個人鏡射會很閃），只有側面才翻。
+   * 走路 4 格、待機 16 格（頭髮與披風輕擺），每秒 8 格（樣板 A）。
+   */
+  function styledHeroSprite(h, a, facing) {
+    const armed = !h.action, moving = !!h.moving;
+    const cycle = Math.floor(juice.time * 8) % (moving ? 4 : 16);
+    const s = sprite(`heroStyled|${a.look}|${facing}|${moving ? 1 : 0}|${cycle}|${armed ? 1 : 0}`, () => paintStyledHero({ look: a.look, facing, moving, cycle, armed }));
+    return { s, facing, left: facing === "side" && Math.cos(h.dir) < -0.01, armed, styled: true };
   }
 
   function drawHero(ctx, em, h, c, world) {
@@ -152,7 +167,8 @@ export function createWorldDrawer(rc) {
   }
   function drawHeroBody(ctx, em, h, c, world) {
     const x = h.x * PX - c.x, y = h.y * PX - c.y;
-    const { s, facing, left } = heroSpriteFor(h, world);
+    const look = heroSpriteFor(h, world);
+    const { s, facing, left } = look;
     // 殘影（迴避、躍刺）
     const after = afterimages.some((a) => a.until > juice.time);
     const lastGhost = ghosts[ghosts.length - 1];
@@ -171,14 +187,18 @@ export function createWorldDrawer(rc) {
     shadow(ctx, x, y + 1, 7, 3);
     const blinking = h.invulnUntil > (world.tick) && !h.dodgeInvuln && Math.floor(juice.time * 20) % 2 === 0;
     const swordBehind = facing === "up";
-    if (swordBehind) drawSword(ctx, em, h, x, y, world);
+    if (swordBehind) drawSword(ctx, em, h, x, y, world, look);
     drawSpriteFlipped(ctx, s.canvas, x, y, s.ax, s.ay, left);
     if ((flashUntil.get(h.id) ?? 0) > juice.time || blinking) {
       ctx.globalAlpha = blinking ? 0.35 : 0.85;
       drawSpriteFlipped(ctx, s.white, x, y, s.ax, s.ay, left);
       ctx.globalAlpha = 1;
     }
-    if (!swordBehind) drawSword(ctx, em, h, x, y, world);
+    if (!swordBehind) drawSword(ctx, em, h, x, y, world, look);
+    if (s.meta.lights) for (const L of s.meta.lights) { // 新風格角色的發光點（紅眼、冰晶、星晶…）
+      em.fillStyle = `rgba(${L.c[0]},${L.c[1]},${L.c[2]},${0.28 + 0.06 * Math.sin(juice.time * 4 + h.id)})`;
+      em.beginPath(); em.arc(x + (left ? s.ax - L.x : L.x - s.ax), y - s.ay + L.y, L.r, 0, Math.PI * 2); em.fill();
+    }
     // 格擋：面前的青銅弧
     if (h.guard && h.guard.until > world.tick) {
       em.strokeStyle = "rgba(255,210,140,0.9)";
@@ -212,11 +232,23 @@ export function createWorldDrawer(rc) {
   const WEAPONS = {
     saber: { len: 13, swingLen: 14, critLen: 16, blade: "#c9d6d4", edge: "#eef8f4", grip: "#c49863", glow: "rgba(190,250,240,0.55)" },
     shortBlade: { len: 9, swingLen: 11, critLen: 12, blade: "#b8b0c8", edge: "#f0e8ff", grip: "#795249", glow: "rgba(200,170,255,0.6)" },
+    // 新風格角色（src/render/sprites/hero_styled.js 的 weapon）：只在出手時畫（平常武器畫在角色的圖裡）；長度、顏色對齊圖裡的武器。
+    //   back＝手後面還有多長（槍托、杖尾）；head＝武器頭的方塊（鍛錘）；float＝不是握在手上，是浮在瞄準方向的東西（書、星晶）
+    longsword: { len: 14, swingLen: 15, critLen: 17, blade: "#d5dde6", edge: "#ffffff", grip: "#e2aa3e", glow: "rgba(200,230,255,0.55)" },
+    slimBlade: { len: 16, swingLen: 17, critLen: 19, blade: "#cfd4da", edge: "#ffffff", grip: "#c9973e", glow: "rgba(255,130,130,0.5)" },
+    rifle: { len: 17, swingLen: 17, critLen: 17, back: 7, blade: "#80502c", edge: "#a2a8b2", grip: "#d0a045", glow: "rgba(255,200,120,0.5)", ranged: true },
+    crystalStaff: { len: 16, swingLen: 16, critLen: 16, back: 12, blade: "#22222a", edge: "#34343e", grip: "#5a4034", glow: "rgba(150,220,255,0.6)", ranged: true, gem: "#6fd0ff" },
+    branchStaff: { len: 15, swingLen: 15, critLen: 15, back: 12, blade: "#6a5034", edge: "#8f6e46", grip: "#f1ccac", glow: "rgba(200,255,180,0.5)", ranged: true, gem: "#f8f4e4" },
+    hammer: { len: 12, swingLen: 13, critLen: 14, back: 3, blade: "#4e3626", edge: "#6e4c36", grip: "#5e4436", glow: "rgba(255,160,80,0.55)", head: "#8f8780" },
+    book: { len: 10, swingLen: 10, critLen: 10, ranged: true, float: "book", glow: "rgba(200,170,255,0.5)" },
+    star: { len: 10, swingLen: 10, critLen: 10, ranged: true, float: "star", glow: "rgba(200,150,255,0.6)" },
     gun: { len: 14, swingLen: 14, critLen: 14, blade: "#3a3a38", edge: "#8a8478", grip: "#6a4a2a", glow: "rgba(255,200,120,0.5)", ranged: true },
     forkStaff: { len: 16, swingLen: 16, critLen: 16, blade: "#5a4636", edge: "#a8cdd4", grip: "#3b2e25", glow: "rgba(170,230,255,0.6)", ranged: true, tip: "#e6f9f6" },
   };
-  function drawSword(ctx, em, h, x, y, world) {
-    const look = HERO_LOOKS[asset(h.contentId, "sprite")?.look];
+  function drawSword(ctx, em, h, x, y, world, heroLook) {
+    if (heroLook?.styled && heroLook.armed) return; // 新風格的角色沒在出手：武器已經畫在圖裡的手上
+    const lookId = asset(h.contentId, "sprite")?.look, styled = heroLook?.styled ? STYLED_HEROES[lookId] : null;
+    const look = styled ?? HERO_LOOKS[lookId];
     const W = WEAPONS[look?.weapon] ?? WEAPONS.saber;
     const a = h.action;
     let angle = h.dir + (Math.cos(h.dir) < 0 ? -0.9 : 0.9); // 待機：斜下
@@ -239,12 +271,42 @@ export function createWorldDrawer(rc) {
     } else if (a?.kind === "guard") {
       angle = h.dir + Math.PI / 2; len = 14;
     }
-    const hx = x + Math.cos(h.dir) * (3 - recoil), hy = y - 11;
+    // 握武器的位置：新風格用圖裡那隻往前伸的手（繪製器回傳的 hand，相對腳底；面向左要鏡射），舊圖用固定高度
+    const grip = styled ? heroLook.s.meta.hand : null;
+    const hx = grip ? x + (heroLook.left ? -grip.x : grip.x) - Math.cos(angle) * recoil : x + Math.cos(h.dir) * (3 - recoil);
+    const hy = grip ? y + grip.y : y - 11;
     const ex = hx + Math.cos(angle) * len, ey = hy + Math.sin(angle) * len * 0.85;
-    pixelLine(ctx, hx, hy, ex, ey, W.blade);
-    pixelLine(ctx, hx, hy - 1, ex, ey - 1, W.edge);
+    if (W.float) { // 浮在瞄準方向的書／星晶：輕輕上下浮
+      const fx = Math.round(ex), fy = Math.round(ey - 2 + Math.sin(juice.time * 3 + h.id) * 1.2);
+      if (W.float === "book") { // 攤開的書：畫法對齊 sprites/hero_leafstitch.js 的 book
+        ctx.fillStyle = "#0d1216"; ctx.fillRect(fx - 7, fy - 4, 15, 9);
+        ctx.fillStyle = "#4d3172"; ctx.fillRect(fx - 6, fy - 3, 13, 7);
+        ctx.fillStyle = "#f2e9cc"; ctx.fillRect(fx - 5, fy - 2, 5, 4); ctx.fillRect(fx + 1, fy - 2, 5, 4);
+        ctx.fillStyle = "#c2c6d2"; ctx.fillRect(fx - 6, fy - 3, 1, 1); ctx.fillRect(fx + 6, fy - 3, 1, 1); ctx.fillRect(fx - 6, fy + 3, 1, 1); ctx.fillRect(fx + 6, fy + 3, 1, 1);
+      } else {
+        ctx.fillStyle = "#0d1216"; ctx.fillRect(fx - 1, fy - 4, 3, 9); ctx.fillRect(fx - 4, fy - 1, 9, 3);
+        ctx.fillStyle = "#b06ae0"; ctx.fillRect(fx, fy - 3, 1, 7); ctx.fillRect(fx - 3, fy, 7, 1);
+        ctx.fillStyle = "#f0d8ff"; ctx.fillRect(fx, fy, 1, 1);
+      }
+      em.fillStyle = W.glow;
+      em.beginPath(); em.arc(fx, fy, glow ? 6 : 4, 0, Math.PI * 2); em.fill();
+      return;
+    }
+    const bx = hx - Math.cos(angle) * (W.back ?? 0), by = hy - Math.sin(angle) * (W.back ?? 0) * 0.85; // 手後面的那一段（槍托、杖尾）
+    pixelLine(ctx, bx, by, ex, ey, W.blade);
+    pixelLine(ctx, bx, by - 1, ex, ey - 1, W.edge);
     ctx.fillStyle = W.grip;
     ctx.fillRect(Math.round(hx) - 1, Math.round(hy) - 1, 3, 2);
+    if (W.head) { // 鍛錘的錘頭：柄的末端一塊厚方塊
+      ctx.fillStyle = "#0d1216"; ctx.fillRect(Math.round(ex) - 4, Math.round(ey) - 4, 8, 7);
+      ctx.fillStyle = W.head; ctx.fillRect(Math.round(ex) - 3, Math.round(ey) - 3, 6, 5);
+      em.fillStyle = "rgba(255,150,60,0.7)"; em.fillRect(Math.round(ex) - 1, Math.round(ey) - 1, 2, 1);
+    }
+    if (W.gem) { // 杖頭的冰晶／白花
+      ctx.fillStyle = "#0d1216"; ctx.fillRect(Math.round(ex) - 2, Math.round(ey) - 3, 5, 6);
+      ctx.fillStyle = W.gem; ctx.fillRect(Math.round(ex) - 1, Math.round(ey) - 2, 3, 4);
+      em.fillStyle = W.glow; em.beginPath(); em.arc(Math.round(ex) + 0.5, Math.round(ey), 3.5, 0, Math.PI * 2); em.fill();
+    }
     if (W.tip) { // 叉杖頂端的冰晶叉口
       ctx.fillStyle = W.tip;
       ctx.fillRect(Math.round(ex) - 1, Math.round(ey) - 2, 1, 3);

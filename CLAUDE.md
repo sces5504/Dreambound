@@ -36,7 +36,7 @@
 AGENTS.md                  給 Codex 等其他 AI 代理的規範（黃金準則；音效任務只能改聲音的範圍）
 index.html                 進入點（載入 src/main.js）
 package.json               npm start / npm test / npm run goldens
-demos/visual_styles/       新風格（樣板 A）的預覽頁與檢查工具（npm start 後開 /demos/visual_styles/）：demo.js 預覽頁邏輯、fig_heroes.js 還沒接進遊戲的樣板角色（女武神、鉚影）、sheet.mjs 檢查工具（放大圖、邊緣檢查）；做法紀錄 docs/VISUAL_STYLE.md
+demos/visual_styles/       新風格（樣板 A）的預覽頁與檢查工具（npm start 後開 /demos/visual_styles/）：demo.js 預覽頁邏輯（八位角色＋棘足、裂冠）、sheet.mjs 檢查工具（放大圖、邊緣檢查）；做法紀錄 docs/VISUAL_STYLE.md
 tools/serve.mjs            本機靜態伺服器（埠被占用會自動換）
 tools/required_content_worklist.mjs  必做記憶／精粹對照工作表（規格 ID → 本作定義、處理器、規格文件）→ docs/required_content_worklist.json
 tools/freeze_sp_baseline.mjs 凍結單人逐 tick 基準（tests/baseline/；已凍結的不覆蓋；多人工作期間不要 --force）
@@ -150,8 +150,9 @@ src/render/                ── 畫面（只讀模擬）──
   ground.js / ambient.js / vfx.js / fx_bridge.js 地面預繪／螢火蟲光柱／預警與傷害數字（不能畫特效；reconcile＝範圍已經不在的預警自動收掉）／pixelfx 橋接（名稱由 fx_recipes.allFxNames 自動預載）
   ground_grid.js / room_fx.js 原版房間的地面與邊界預繪／房門、出口、傳送祭壇的 pixelfx
   icons.js / pixel.js      程式像素圖示／像素繪圖工具
-  sprites/                 characters.js（女武神舊圖＋森林四種敵人＋召喚物用的四足犬）、ink.js（靛痕庭敵人與首領）、heroes.js（九位角色外觀）、props.js（場景物件、地上物品、祭壇晶核）、summons.js（英雄召喚物：芒童、熔心幼龍）
-                           新風格（外觀翻新，docs/VISUAL_STYLE.md）：style.js 風格設定、style_kit.js 共用繪圖工具（Sheet、motion、finishSprite）、forest.js 暮穗林的新繪製器（棘足、裂冠）
+  sprites/                 characters.js（女武神舊圖（?assets=alt 用）＋召喚物用的四足犬）、ink.js（靛痕庭敵人與首領）、heroes.js（舊的人形：伊芮、選角畫面鎖住角色的剪影）、props.js（場景物件、地上物品、祭壇晶核）、summons.js（英雄召喚物：芒童、熔心幼龍）
+                           新風格（外觀翻新，docs/VISUAL_STYLE.md）：style.js 風格設定、style_kit.js 共用繪圖工具（Sheet、motion、finishSprite）、forest.js 暮穗林的新繪製器（五隻小怪＋裂冠）
+                           新風格的角色：hero_kit.js 共用畫法（frame、arm、legs、face…）、hero_<角色>.js 一位一個檔案（八位：正面／側面／背面＋武器）、hero_styled.js 登錄表（角色 id → 繪製器＋出手時的武器；paintHeroById 給選角與圖鑑；伊芮走 heroes.js 的舊圖）
 src/audio/sfx.js           WebAudio 程式音效＋可替換音檔槽（assets/audio/sounds.json）；prefetch.js＝讀取畫面預先下載音檔（cachedFetch）；音樂音量節點
 src/audio/music.js         背景音樂槽（assets/audio/music.json → assets/audio/music/）：pickMusicSlot 選曲、循環、淡入淡出；槽位表在 assets/audio/README.md
 src/input/input.js         鍵鼠 → 命令；KEY_LABELS（按鍵顯示名稱，介面共用）

@@ -5,7 +5,7 @@
 // 靈薄獄（大廳選了深度，state.limbo）：難度欄換成「靈薄獄・第 N 層」（不能選），幻膚預設跟著靈薄獄難度（開）；大廳用 node.repaintDifficulty() 重畫。
 import { t } from "../content/locale.js";
 import { KEY_LABELS as K } from "../input/input.js";
-import { paintHero } from "../render/sprites/characters.js";
+import { paintHeroById } from "../render/sprites/hero_styled.js";
 import { HERO_LOOKS, paintHeroFigure } from "../render/sprites/heroes.js";
 import { el, esc, fmt, hoverSounds } from "./dom.js";
 import { iconImg } from "./item_view.js";
@@ -47,7 +47,7 @@ export function selectScreen({ content, audio, actions }, state) {
     <div class="select-screen">
       <div class="select-inner panel" data-keep-scroll="selectInner">
         <div class="hero-col">
-          <div class="portrait"><canvas width="32" height="40"></canvas><div class="halo"></div></div>
+          <div class="portrait"><canvas width="48" height="56"></canvas><div class="halo"></div></div>
           <h2>${esc(t(hero.nameKey))}</h2>
           <div class="role">${esc(t(hero.id + ".title"))}</div>
           <div class="stats">
@@ -55,7 +55,7 @@ export function selectScreen({ content, audio, actions }, state) {
             <div><small>${esc(t("stat.abilityPower"))}</small><b>${p.abilityPower}</b></div><div><small>${esc(t("stat.armor"))}</small><b>${p.armor}</b></div>
             <div><small>${esc(t("stat.moveSpeed"))}</small><b>${p.moveSpeed}</b></div><div><small>${esc(t("stat.critChance"))}</small><b>${Math.round(p.critChance * 100)}%</b></div>
           </div>
-          <div class="roster">${heroes.map((h) => `<div class="hero-tile ${h.id === hero.id ? "selected" : ""}" data-hero="${h.id}" title="${esc(t(h.id + ".title"))}"><canvas width="32" height="40" data-portrait="${h.id}"></canvas><span>${esc(t(h.nameKey))}</span></div>`).join("")}${others.map((k) => `<div class="hero-tile locked" title="${esc(t("ui.locked"))}"><canvas width="32" height="40" data-look="${k}"></canvas></div>`).join("")}</div>
+          <div class="roster">${heroes.map((h) => `<div class="hero-tile ${h.id === hero.id ? "selected" : ""}" data-hero="${h.id}" title="${esc(t(h.id + ".title"))}"><canvas width="48" height="56" data-portrait="${h.id}"></canvas><span>${esc(t(h.nameKey))}</span></div>`).join("")}${others.map((k) => `<div class="hero-tile locked" title="${esc(t("ui.locked"))}"><canvas width="32" height="40" data-look="${k}"></canvas></div>`).join("")}</div>
         </div>
         <div class="loadout-col">
           <h3>${esc(t("ui.chooseLoadout"))}</h3>
@@ -79,9 +79,13 @@ export function selectScreen({ content, audio, actions }, state) {
       </div>
     </div>`);
   const pose = { facing: "down", walk: 0, moving: false, action: "idle" };
-  const paintOf = (h) => (h.sourceRef === "hero.0006" ? paintHero(pose) : paintHeroFigure(pose, HERO_LOOKS[h.sourceRef] ?? HERO_LOOKS["hero.0006"]));
-  node.querySelector(".portrait canvas").getContext("2d").drawImage(paintOf(hero).buf.toCanvas(), 0, 0);
-  node.querySelectorAll("canvas[data-portrait]").forEach((cv) => cv.getContext("2d").drawImage(paintOf(content.get(cv.dataset.portrait)).buf.toCanvas(), 0, 0));
+  /** 把角色的站姿畫進頭像畫布（48×56）：左右置中、腳底貼齊下緣（新風格的圖大小不一，不能從左上角貼）。 */
+  const drawPortrait = (cv, h) => {
+    const fig = paintHeroById(h, pose);
+    cv.getContext("2d").drawImage(fig.buf.toCanvas(), Math.round(cv.width / 2 - fig.ax), cv.height - 3 - fig.ay);
+  };
+  drawPortrait(node.querySelector(".portrait canvas"), hero);
+  node.querySelectorAll("canvas[data-portrait]").forEach((cv) => drawPortrait(cv, content.get(cv.dataset.portrait)));
   node.querySelectorAll(".hero-tile[data-hero]").forEach((n) => n.onclick = () => {
     if (state.heroId === n.dataset.hero) return;
     audio.ui("click");

@@ -11,19 +11,19 @@ export const ASSETS_DEFAULT = {
   assetVersion: 1,
   name: "default",
   bindings: [
-    { contentId: "hero.verdedge", event: "sprite", asset: { type: "sprite", painter: "hero" } },
-    { contentId: "hero.flinttrail", event: "sprite", asset: { type: "sprite", painter: "heroFigure", look: "hero.0005" } },
-    { contentId: "hero.rimeforge", event: "sprite", asset: { type: "sprite", painter: "heroFigure", look: "hero.0003" } },
-    { contentId: "hero.rivetshade", event: "sprite", asset: { type: "sprite", painter: "heroFigure", look: "hero.0004" } },
+    { contentId: "hero.verdedge", event: "sprite", asset: { type: "sprite", painter: "heroStyled", look: "hero.verdedge" } },
+    { contentId: "hero.flinttrail", event: "sprite", asset: { type: "sprite", painter: "heroStyled", look: "hero.flinttrail" } },
+    { contentId: "hero.rimeforge", event: "sprite", asset: { type: "sprite", painter: "heroStyled", look: "hero.rimeforge" } },
+    { contentId: "hero.rivetshade", event: "sprite", asset: { type: "sprite", painter: "heroStyled", look: "hero.rivetshade" } },
     { contentId: "hero.iren", event: "sprite", asset: { type: "sprite", painter: "heroFigure", look: "hero.0001" } },
-    { contentId: "hero.leafstitch", event: "sprite", asset: { type: "sprite", painter: "heroFigure", look: "hero.0002" } },
-    { contentId: "hero.mosswhisper", event: "sprite", asset: { type: "sprite", painter: "heroFigure", look: "hero.0007" } },
+    { contentId: "hero.leafstitch", event: "sprite", asset: { type: "sprite", painter: "heroStyled", look: "hero.leafstitch" } },
+    { contentId: "hero.mosswhisper", event: "sprite", asset: { type: "sprite", painter: "heroStyled", look: "hero.mosswhisper" } },
     { contentId: "skill.leaf_hound_call", event: "sprite", asset: { type: "sprite", painter: "hound", palette: ["#31453C", "#6B8D60", "#B4C493", "#F4DAAC"] } }, // 輕語的葉犬（召喚物）
     { contentId: "skill.little_baam", event: "sprite", asset: { type: "sprite", painter: "littleBaam", palette: ["#6a4a20", "#d8a440", "#ffe08a", "#fffbe0"] } }, // 芒童（召喚物，src/render/sprites/summons.js）
     { contentId: "skill.small_molten_core", event: "sprite", asset: { type: "sprite", painter: "moltenWhelp", palette: ["#2a1716", "#58302a", "#c2502a", "#ff9a3c", "#ffe0a0"] } }, // 熔心龍的幼龍（召喚物）
     { contentId: "skill.moon_pact_leap", event: "sprite", asset: { type: "sprite", painter: "hound", palette: ["#2E3345", "#7A8896", "#C8D4E0", "#F0F6FF"] } }, // 月契狼（召喚物）
-    { contentId: "hero.emberanvil", event: "sprite", asset: { type: "sprite", painter: "heroFigure", look: "hero.0008" } },
-    { contentId: "hero.cinderloom", event: "sprite", asset: { type: "sprite", painter: "heroFigure", look: "hero.0009" } },
+    { contentId: "hero.emberanvil", event: "sprite", asset: { type: "sprite", painter: "heroStyled", look: "hero.emberanvil" } },
+    { contentId: "hero.cinderloom", event: "sprite", asset: { type: "sprite", painter: "heroStyled", look: "hero.cinderloom" } },
     { contentId: "enemy.bristlefoot", event: "sprite", asset: { type: "sprite", painter: "bristlefoot" } }, // 新造型（forest.js）；葉犬、月契狼留在 hound
     { contentId: "enemy.buttonback", event: "sprite", asset: { type: "sprite", painter: "buttonback" } },
     { contentId: "enemy.mossbladder", event: "sprite", asset: { type: "sprite", painter: "mossbladder" } },

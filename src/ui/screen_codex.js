@@ -4,8 +4,7 @@
 
 import { t } from "../content/locale.js";
 import { difficultyScale } from "../run/difficulty.js";
-import { HERO_LOOKS, paintHeroFigure } from "../render/sprites/heroes.js";
-import { paintHero } from "../render/sprites/characters.js";
+import { paintHeroById } from "../render/sprites/hero_styled.js";
 import { PAINTERS } from "../render/draw_world.js";
 import { ASSETS_DEFAULT } from "../content/assets.js";
 import { el, esc, fmt, hoverSounds } from "./dom.js";
@@ -212,7 +211,7 @@ export function codexScreen({ content, audio, actions }, state) {
     const binding = ASSETS_DEFAULT.bindings.find((b) => b.contentId === def.id && b.event === "sprite");
     let img = null;
     try {
-      if (def.kind === "hero") img = def.sourceRef === "hero.0006" ? paintHero(pose) : paintHeroFigure(pose, HERO_LOOKS[def.sourceRef] ?? HERO_LOOKS["hero.0006"]);
+      if (def.kind === "hero") img = paintHeroById(def, pose);
       else if (binding && PAINTERS[binding.asset.painter]) img = PAINTERS[binding.asset.painter]({ ...pose, frame: 0, facingLeft: false });
     } catch { img = null; }
     if (!img) return;
