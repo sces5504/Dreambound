@@ -1,4 +1,5 @@
-// 程式繪製的角色像素圖（原創）：女武神與五種森林敵人。
+// 程式繪製的角色像素圖（原創）：女武神、四種森林敵人（鈕甲、苔囊、磐鉗、榆槌）與四足犬（召喚物葉犬、月契狼用）。
+// 棘足與裂冠已換成新風格，在 forest.js（外觀翻新，docs/VISUAL_STYLE.md）。
 // 每個 paintXxx(pose) 回傳 { buf: PixelBuffer, ax, ay }，ax/ay 是腳底錨點。
 // 造型依規格包美術簡報的剪影與色盤設計（art/hero_briefs.json、forest_enemy_briefs.json）。
 // 色盤可由素材清單覆寫（素材替換驗收用），所以每個函式都吃 palette 參數。
@@ -92,10 +93,10 @@ export const ENEMY_PALETTES = {
   "enemy.mossbladder": ["#323A38", "#55684B", "#89A863", "#DFDB99"],
   "enemy.burlmaul": ["#38352B", "#6B5136", "#A8774E", "#D5BE81"],
   "enemy.slatepincer": ["#2E3345", "#505771", "#898899", "#D7B876"],
-  "enemy.riftcrown": ["#2B3037", "#594635", "#A36A45", "#FFD695"],
 };
 
-/** 棘足：肩高臀低的四足獸，背上三道倒刺、額前硬甲。36×26，錨點 (18,23)。 */
+/** 四足犬：肩高臀低的四足獸，背上三道倒刺、額前硬甲。36×26，錨點 (18,23)。
+ *  現在只給召喚物用（葉犬、月契狼，色盤由素材清單給；使用者 2026-12-02：召喚物維持這個外形）。棘足自己的新造型在 forest.js。 */
 export function paintHound(pose, pal = ENEMY_PALETTES["enemy.bristlefoot"]) {
   const [d, m, l, h] = pal;
   const b = new PixelBuffer(36, 26);
@@ -240,45 +241,4 @@ export function paintBurlmaul(pose, pal = ENEMY_PALETTES["enemy.burlmaul"]) {
   b.set(20, 20, h); b.set(24, 20, h); // 眼
   b.outline(OUTLINE);
   return { buf: pose.facingLeft ? b.flipped() : b, ax: 22, ay: 48, crack: { x: 22, y: 27 } };
-}
-
-/** 裂冠（首領）：高大木石甲獸，頭頂一對斷裂枝冠，雙臂不對稱，開裂樹脂發光。96×96，錨點 (48,88)。 */
-export function paintRiftcrown(pose, pal = ENEMY_PALETTES["enemy.riftcrown"]) {
-  const [d, m, l, h] = pal;
-  const b = new PixelBuffer(96, 96);
-  const t = pose.frame % 4;
-  const crouch = pose.action === "charge" || pose.action === "windup" ? 3 : 0;
-  const y = (v) => v + crouch;
-  // 腳
-  for (const [x, ph] of [[36, 0], [58, 2]]) {
-    const s = pose.moving ? [0, 1, 0, -1][(t + ph) % 4] : 0;
-    b.ellipse(x + s, 84, 7, 4, d, (dx, dy) => (dy < 0 ? mix(d, m, 0.4) : d));
-    b.rect(x - 4 + s, y(66), 8, 17, d);
-  }
-  // 軀幹（黑岩＋樹皮）
-  b.ellipse(48, y(52), 22, 20, m, (dx, dy) => {
-    const crack = Math.abs(Math.sin(dx * 7 + dy * 3)) < 0.08;
-    return crack ? d : dx < -0.5 ? mix(m, d, 0.55) : dy < -0.5 ? mix(m, l, 0.35) : m;
-  });
-  b.ellipse(48, y(42), 17, 10, d, (dx, dy) => (dy < -0.3 ? mix(d, "#4a525c", 0.6) : d)); // 胸甲
-  // 開裂樹脂（發光層另畫）
-  b.line(41, y(40), 46, y(52), l); b.line(55, y(38), 51, y(50), l); b.line(48, y(56), 44, y(64), l);
-  // 不對稱雙臂
-  b.line(28, y(44), 16, y(64), m, 6);
-  b.ellipse(15, y(67), 7, 6, d, (dx, dy) => (dy < -0.2 ? mix(d, m, 0.5) : d));
-  b.line(68, y(44), 76, y(58), m, 5);
-  b.ellipse(77, y(60), 5, 5, m);
-  // 頭與斷裂枝冠
-  b.ellipse(48, y(28), 9, 8, d, (dx, dy) => (dy < -0.3 ? mix(d, m, 0.5) : d));
-  b.set(44, y(29), h); b.set(52, y(29), h); b.set(45, y(29), h); b.set(51, y(29), h);
-  const antler = (sx, dir) => {
-    b.line(sx, y(22), sx + dir * 10, y(8), l, 3);
-    b.line(sx + dir * 6, y(14), sx + dir * 15, y(13), l, 2);
-    b.line(sx + dir * 10, y(8), sx + dir * 12, y(2), mix(l, h, 0.3), 2);
-    b.line(sx + dir * 11, y(5), sx + dir * 17, y(4), l, 1); // 斷口
-  };
-  antler(42, -1);
-  antler(54, 1);
-  b.outline(OUTLINE);
-  return { buf: pose.facingLeft ? b.flipped() : b, ax: 48, ay: 88, cracks: [[44, y(46)], [53, y(44)], [46, y(60)]], crownY: y(6) };
 }

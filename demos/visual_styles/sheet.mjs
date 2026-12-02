@@ -1,34 +1,36 @@
-// 檢查工具：把樣板精靈畫成放大的 PNG（node，不需要瀏覽器），或檢查有沒有姿勢碰到畫布邊（＝被裁掉）。
-// 用法：node demos/visual_styles/sheet.mjs <輸出.png> <對象,..> <姿勢,..> [倍率] [風格 A/B/C]
+// 檢查工具：把新風格的精靈畫成放大的 PNG（node，不需要瀏覽器），或檢查有沒有姿勢碰到畫布邊（＝被裁掉）。
+// 用法：node demos/visual_styles/sheet.mjs <輸出.png> <對象,..> <姿勢,..> [倍率]
 //       node demos/visual_styles/sheet.mjs --check
-// 姿勢格式：state:t:facing:time  例 idle:0:down:0.4。對象＝valkyrie、rivetshade、bristlefoot、riftcrown。
+// 姿勢格式：state:t:facing:cycle:move  例 idle:0:down:3、attack:1:left:0:claw（facing＝down／side 給角色，left＝敵人面向左）。
+// 對象＝valkyrie、rivetshade（樣板）、bristlefoot、riftcrown（遊戲裡的繪製器）。
 import { deflateSync } from "node:zlib";
 import { writeFileSync } from "node:fs";
-const ROOT = new URL("./", import.meta.url).href;
-const { PROFILES } = await import(ROOT + "profiles.js");
-const H = await import(ROOT + "fig_heroes.js");
-const E = await import(ROOT + "fig_enemies.js");
-const PAINT = { ...H, ...E };
-if (process.argv[2] === "--check") { // 全部狀態 × 進度 × 時間跑一遍：不能丟錯、不能碰到畫布邊
+import { valkyrie, rivetshade } from "./fig_heroes.js";
+import { paintBristlefoot, paintRiftcrown } from "../../src/render/sprites/forest.js";
+const PAINT = { valkyrie, rivetshade, bristlefoot: paintBristlefoot, riftcrown: paintRiftcrown };
+/** 這張圖有沒有碰到畫布邊。新風格繪製器會裁掉空白，所以看它回報的 clipped；樣板角色（沒裁）直接看四邊。 */
+function touchesEdge(r) {
+  if (r.clipped !== undefined) return r.clipped;
+  const b = r.buf;
+  for (let x = 0; x < b.w; x++) if (b.data[x] || b.data[(b.h - 1) * b.w + x]) return true;
+  for (let y = 0; y < b.h; y++) if (b.data[y * b.w] || b.data[y * b.w + b.w - 1]) return true;
+  return false;
+}
+if (process.argv[2] === "--check") { // 全部狀態 × 進度 × 循環格 × 朝向 × 招式跑一遍：不能丟錯、不能碰到畫布邊
   let n = 0;
   const clipped = new Set();
-  for (const P of PROFILES) for (const [k, f] of Object.entries(PAINT)) for (const state of ["idle", "walk", "windup", "attack", "recover", "hit"]) for (const facing of ["down", "side"]) for (let t = 0; t <= 1.0001; t += 0.1) for (const time of [0, 0.13, 0.37, 0.61, 0.9]) {
-    const b = f({ state, t, facing, time }, P).buf;
+  for (const [k, f] of Object.entries(PAINT)) for (const state of ["idle", "walk", "windup", "attack", "recover", "hit"]) for (const facing of ["down", "side"]) for (const facingLeft of [false, true]) for (const move of ["", "slam", "claw", "cast"]) for (let t = 0; t <= 1.0001; t += 0.125) for (let cycle = 0; cycle < 16; cycle++) {
     n++;
-    let edge = false;
-    for (let x = 0; x < b.w; x++) if (b.data[x] || b.data[(b.h - 1) * b.w + x]) edge = true;
-    for (let y = 0; y < b.h; y++) if (b.data[y * b.w] || b.data[y * b.w + b.w - 1]) edge = true;
-    if (edge) clipped.add(`${P.id} ${k} ${state} ${facing}`);
+    if (touchesEdge(f({ state, t, facing, cycle, move, facingLeft }))) clipped.add(`${k} ${state} ${facing} ${move}`);
   }
   console.log(`${n} 個姿勢都畫得出來；碰到畫布邊：${[...clipped].join("、") || "沒有"}`);
   process.exit(clipped.size ? 1 : 0);
 }
-const [out, subjArg, poseArg, scaleArg, profArg] = process.argv.slice(2);
-const subjects = subjArg.split(","), poses = poseArg.split(",").map((p) => { const [state, t, facing, time] = p.split(":"); return { state, t: +t, facing, time: +(time ?? 0.4) }; });
+const [out, subjArg, poseArg, scaleArg] = process.argv.slice(2);
+const subjects = subjArg.split(","), poses = poseArg.split(",").map((p) => { const [state, t, facing, cycle, move] = p.split(":"); return { state, t: +(t ?? 0), facing: facing === "left" ? "down" : facing ?? "down", facingLeft: facing === "left", cycle: +(cycle ?? 0), move: move ?? "" }; });
 const S = +(scaleArg ?? 6);
-const profs = PROFILES.filter((p) => !profArg || profArg.includes(p.id));
 const cells = [];
-for (const P of profs) { const row = []; for (const sj of subjects) for (const pose of poses) row.push(PAINT[sj](pose, P)); cells.push(row); }
+for (const sj of subjects) cells.push(poses.map((pose) => PAINT[sj](pose)));
 const cw = Math.max(...cells.flat().map((c) => c.buf.w)) + 4, ch = Math.max(...cells.flat().map((c) => c.buf.h)) + 4;
 const W = cw * cells[0].length * S, Hh = ch * cells.length * S;
 const img = Buffer.alloc(W * Hh * 4);

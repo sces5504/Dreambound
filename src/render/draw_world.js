@@ -3,7 +3,9 @@
 import { drawOre } from "./interact_marks.js";
 import { PX } from "./ground.js";
 import { HERO_LOOKS, paintHeroFigure } from "./sprites/heroes.js";
-import { paintHero, paintHound, paintScarab, paintSpitter, paintBurlmaul, paintRiftcrown, paintSlatepincer } from "./sprites/characters.js";
+import { paintHero, paintHound, paintScarab, paintSpitter, paintBurlmaul, paintSlatepincer } from "./sprites/characters.js";
+import { FOREST_PAINTERS, FOREST_MOVE_KINDS } from "./sprites/forest.js";
+import { enemyAnim } from "./enemy_anim.js";
 import { ZONE_PAINTERS, ZONE_THEMES, ZONE_PROJECTILES } from "./zone_packs/index.js";
 import { paintHangblade, paintRentsleeve, paintHookspear, paintInkeave, paintEmberhorn, paintFlintseal, paintFoldedge } from "./sprites/ink.js";
 import { paintLittleBaam, paintMoltenWhelp } from "./sprites/summons.js";
@@ -13,10 +15,15 @@ import { drawHunterMark } from "./hunter_fx.js";
 /** 靛痕庭樹冠色（墨藍紫，亮部帶淡紫）。 */
 const INK_LEAF = ["#0e1020", "#181a34", "#242650", "#333468", "#4b4886", "#7a70b0"];
 
-export const PAINTERS = { hero: paintHero, heroFigure: (pose) => paintHeroFigure(pose, HERO_LOOKS[pose.look] ?? HERO_LOOKS["hero.0006"]), hound: paintHound, scarab: paintScarab, spitter: paintSpitter, burlmaul: paintBurlmaul, riftcrown: paintRiftcrown, slatepincer: paintSlatepincer,
+export const PAINTERS = { hero: paintHero, heroFigure: (pose) => paintHeroFigure(pose, HERO_LOOKS[pose.look] ?? HERO_LOOKS["hero.0006"]), hound: paintHound, scarab: paintScarab, spitter: paintSpitter, burlmaul: paintBurlmaul, slatepincer: paintSlatepincer,
   hangblade: paintHangblade, rentsleeve: paintRentsleeve, hookspear: paintHookspear, inkeave: paintInkeave, emberhorn: paintEmberhorn, flintseal: paintFlintseal, foldedge: paintFoldedge,
   littleBaam: paintLittleBaam, moltenWhelp: paintMoltenWhelp,
-  ...ZONE_PAINTERS }; // 區域包的敵人繪製器（src/render/zone_packs/）
+  ...ZONE_PAINTERS, // 區域包的敵人繪製器（src/render/zone_packs/）
+  ...FOREST_PAINTERS }; // 新風格（外觀翻新）的繪製器：棘足、裂冠
+
+/** 新風格繪製器的「招式 → 動作樣式」表（繪製器名稱 → 表）。有列在 STYLED 的繪製器會拿到動畫姿勢（src/render/enemy_anim.js）。 */
+const STYLED = new Set(Object.keys(FOREST_PAINTERS));
+const MOVE_KINDS = { ...FOREST_MOVE_KINDS };
 
 export function createWorldDrawer(rc) {
   const { recoil, fx, juice, markers, flashUntil, afterimages, ghosts, looping, sprite, fallbackSprite, asset } = rc;
@@ -262,14 +269,16 @@ export function createWorldDrawer(rc) {
     }
   }
 
-  function enemyPose(e) {
+  /** painterName＝這隻用的繪製器；新風格的才多算動畫姿勢（state／t／cycle／move）。 */
+  function enemyPose(e, world, painterName) {
     const ph = e.action?.phaseName ?? "";
     let action = "idle";
     if (ph === "windup" || ph === "lane" || ph === "mark" || ph.startsWith("track")) action = "windup";
     if (ph === "charge" || ph === "rise" || ph === "call") action = "charge";
     if (ph === "dash") action = "dash";
     // hover：浮空的召喚物（芒童、幼龍）靜止時也輪播影格；armorBroken／drawFlags：模擬給繪製器的外觀狀態（破甲裂殼、區域包自訂旗標）
-    return { action, moving: !!e.moving, hover: !!e.hover, frame: Math.floor(juice.time * 8 + e.id) % 4, facingLeft: Math.cos(e.dir) < 0, armorBroken: !!e.armorBroken, flags: e.drawFlags ?? null };
+    const pose = { action, moving: !!e.moving, hover: !!e.hover, frame: Math.floor(juice.time * 8 + e.id) % 4, facingLeft: Math.cos(e.dir) < 0, armorBroken: !!e.armorBroken, flags: e.drawFlags ?? null };
+    return STYLED.has(painterName) ? Object.assign(pose, enemyAnim(e, world, juice.time, MOVE_KINDS[painterName])) : pose;
   }
 
   function drawEnemy(ctx, em, e, c, world) {
@@ -279,10 +288,12 @@ export function createWorldDrawer(rc) {
     if (e.look) return drawModLook(ctx, em, e, c); // 房間修飾器的不動實體（夢魘之石、伏擊召喚陣）
     const a = asset(e.contentId, "sprite");
     const painter = PAINTERS[a?.painter];
-    const pose = enemyPose(e);
+    const pose = enemyPose(e, world, a?.painter);
     let s;
     if (painter) {
-      const key = `${e.contentId}|${a.painter}|${pose.action}|${pose.moving || pose.hover ? pose.frame : 0}|${pose.facingLeft}|${e.elite}|${pose.armorBroken ? 1 : 0}|${pose.flags ? JSON.stringify(pose.flags) : ""}`;
+      // 快取鍵要包含姿勢的每個變化：舊繪製器看 action＋走路影格；新風格看 state＋進度＋循環格＋招式樣式（都已切格）
+      const frameKey = pose.state ? `${pose.state}:${pose.t}:${pose.cycle}:${pose.move}` : `${pose.action}|${pose.moving || pose.hover ? pose.frame : 0}`;
+      const key = `${e.contentId}|${a.painter}|${frameKey}|${pose.facingLeft}|${e.elite}|${pose.armorBroken ? 1 : 0}|${pose.flags ? JSON.stringify(pose.flags) : ""}`;
       s = sprite(key, () => painter(pose, a.palette));
     } else {
       s = sprite(`fallback-${e.contentId}`, () => fallbackSprite(e.r, "#c86a50"));
@@ -333,9 +344,12 @@ export function createWorldDrawer(rc) {
       em.fillStyle = `rgba(170,230,90,${pulse})`;
       em.beginPath(); em.ellipse(lx(m.glow.x), ly(m.glow.y), m.glow.r * 0.8, m.glow.r * 0.9, 0, 0, Math.PI * 2); em.fill();
     }
-    // 發光點（靛痕庭敵人的眼、刃、燃角…）；首領狂暴時更亮
+    const charging = markers.find((mk) => mk.kind === "charge" && mk.id === e.id);
+    const chargeK = charging ? Math.min(1, charging.t / charging.life) : 0; // 大招蓄力的進度
+    // 發光點（靛痕庭敵人的眼、刃、燃角…）；首領狂暴時更亮；chargeGlow（裂冠）：蓄力越久越亮、第二階段更亮
+    const glowBoost = m.chargeGlow ? chargeK * 0.8 + (e.ai?.phase2 ? 0.25 : 0) : 0;
     if (m.lights) for (const L of m.lights) {
-      const k = (pose.action === "windup" ? 1 : 0.6) + 0.15 * Math.sin(juice.time * 4 + e.id) + (e.raging ? 0.3 : 0);
+      const k = (pose.action === "windup" ? 1 : 0.6) + 0.15 * Math.sin(juice.time * 4 + e.id) + (e.raging ? 0.3 : 0) + glowBoost;
       em.fillStyle = `rgba(${L.c[0]},${L.c[1]},${L.c[2]},${Math.min(1, 0.55 * k)})`;
       em.beginPath(); em.arc(lx(pose.facingLeft ? s.canvas.width - L.x : L.x), ly(L.y), L.r * scaleUp, 0, Math.PI * 2); em.fill();
     }
@@ -343,25 +357,16 @@ export function createWorldDrawer(rc) {
       em.fillStyle = `rgba(255,60,90,${0.2 + 0.08 * Math.sin(juice.time * 7)})`;
       em.beginPath(); em.ellipse(x, y, e.r * PX * 2.2, e.r * PX, 0, 0, Math.PI * 2); em.fill();
     }
-    const charging = markers.find((mk) => mk.kind === "charge" && mk.id === e.id);
     if (m.crack) {
-      const k = charging ? Math.min(1, charging.t / charging.life) : 0;
+      const k = chargeK;
       em.fillStyle = `rgba(255,200,100,${0.2 + k * 0.9})`;
       em.fillRect(Math.round(lx(m.crack.x)) - 1, Math.round(ly(m.crack.y)) - 6, 2 + Math.round(k * 2), 12);
     }
-    if (m.cracks) {
-      const k = charging ? Math.min(1, charging.t / charging.life) : 0;
-      const pulse = 0.45 + 0.25 * Math.sin(juice.time * 4) + k * 0.5 + (e.ai.phase2 ? 0.25 : 0);
-      for (const [cx2, cy2] of m.cracks) {
-        em.fillStyle = `rgba(255,${e.ai.phase2 ? 140 : 200},90,${Math.min(1, pulse)})`;
-        em.fillRect(Math.round(lx(pose.facingLeft ? 96 - cx2 : cx2)) - 1, Math.round(ly(cy2)) - 4, 3, 8);
-      }
-      if (charging) {
-        const r = 20 + 30 * (1 - Math.min(1, charging.t / charging.life));
-        em.strokeStyle = `rgba(255,180,90,${0.6 * Math.min(1, charging.t / charging.life)})`;
-        em.lineWidth = 2;
-        em.beginPath(); em.ellipse(x, y - 40, r, r * 0.8, 0, 0, Math.PI * 2); em.stroke();
-      }
+    if (charging && m.chargeGlow) { // 裂冠大招蓄力：往身上收縮的光環
+      const r = 20 + 30 * (1 - chargeK);
+      em.strokeStyle = `rgba(255,180,90,${0.6 * chargeK})`;
+      em.lineWidth = 2;
+      em.beginPath(); em.ellipse(x, y - 40, r, r * 0.8, 0, 0, Math.PI * 2); em.stroke();
     }
   }
 

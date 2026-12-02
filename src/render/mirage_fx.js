@@ -60,7 +60,7 @@ export function createMirageFx(rc) {
       em.lineWidth = 1;
       em.beginPath(); em.ellipse(x, y, e.r * PX * 1.5, e.r * PX * 0.65, 0, 0, Math.PI * 2); em.stroke();
       // 頭上：幻膚菱形記號
-      const top = y - (s.ay * scaleUp) - 4 - Math.round(pulse * 1.5);
+      const top = y - (s.top * scaleUp) - 4 - Math.round(pulse * 1.5);
       ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(Math.round(x) - 2, Math.round(top) - 2, 5, 5);
       em.fillStyle = rgba(rgb, 0.95);
       em.fillRect(Math.round(x), Math.round(top) - 2, 1, 5); em.fillRect(Math.round(x) - 2, Math.round(top), 5, 1);
@@ -70,7 +70,7 @@ export function createMirageFx(rc) {
       const k = 0.5 + 0.5 * Math.sin(juice.time * 5 + e.id);
       em.strokeStyle = `rgba(255,230,150,${0.45 + 0.3 * k})`;
       em.lineWidth = 1;
-      em.beginPath(); em.ellipse(x, y - s.ay * scaleUp * 0.5, e.r * PX * 1.3, s.ay * scaleUp * 0.6, 0, 0, Math.PI * 2); em.stroke();
+      em.beginPath(); em.ellipse(x, y - s.top * scaleUp * 0.5, e.r * PX * 1.3, s.top * scaleUp * 0.6, 0, 0, Math.PI * 2); em.stroke();
     }
   }
 

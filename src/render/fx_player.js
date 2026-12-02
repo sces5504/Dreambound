@@ -102,7 +102,7 @@ export function createFxPlayer(rc) {
     const img = s.canvas.getContext("2d").getImageData(0, 0, w, h);
     const px = new Uint32Array(img.data.buffer.slice(0)), data = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) { if (img.data[i * 4 + 3] > 40) { data[i] = 1; px[i] = (px[i] | 0xff000000) >>> 0; } else px[i] = 0; }
-    a = { sprite: true, mask: { w, h, data }, pixels: px, x: -Math.round(s.ax), y: -Math.round(s.ay), w, h, k: 2, head: [0, -Math.round(s.ay)], chest: [0, -Math.round(s.ay * 0.65)] };
+    a = { sprite: true, mask: { w, h, data }, pixels: px, x: -Math.round(s.ax), y: -Math.round(s.ay), w, h, k: 2, head: [0, -Math.round(s.top ?? s.ay)], chest: [0, -Math.round((s.top ?? s.ay) * 0.65)] };
     actorCache.set(s.canvas, a);
     return a;
   }

@@ -1,16 +1,10 @@
-// 樣板用的兩位角色：女武神、鉚影（正面與側面）。造型照使用者提供的角色圖（hero_references）。
-// 每位角色只定義「底色＋部件形狀」，位置都用風格設定裡的人形骨架（P.human）算，所以同一份畫法能套三種頭身。
-// 畫的順序固定：背後的布與頭髮 → 腳 → 裙／下襬 → 身體 → 手與武器 → 頭。呼叫者：demo.js。
-import { Sheet, motion, ik2, lerp } from "./kit.js";
+// 樣板用的兩位角色：女武神、鉚影（正面與側面）。造型照使用者提供的角色圖（hero_references）。還沒接進遊戲（等角色階段）。
+// 每位角色只定義「底色＋部件形狀」，位置都用風格設定裡的人形骨架（STYLE.human）算。
+// 畫的順序固定：背後的布與頭髮 → 腳 → 裙／下襬 → 身體 → 手與武器 → 頭。呼叫者：demo.js、sheet.mjs。
+import { Sheet, motion, ik2, lerp, by, zig } from "../../src/render/sprites/style_kit.js";
+import { STYLE } from "../../src/render/sprites/style.js";
 
 const DARK = "#14161c";
-
-/** 鋸齒下襬：從右到左、在 y 與 y-amp 之間來回的點（接在多邊形底邊）。 */
-function zig(right, left, y, amp, n) {
-  const pts = [];
-  for (let i = 0; i <= n; i++) pts.push([lerp(right, left, i / n), y - (i % 2 ? amp : 0)]);
-  return pts;
-}
 
 /** 一雙眼睛：左右對稱，size＝風格的眼睛大小（2 的時候加白色反光）。 */
 function eyes(s, cx, y, gap, color, size) {
@@ -19,9 +13,6 @@ function eyes(s, cx, y, gap, color, size) {
     if (size === 2) s.px(x, y, "#ffffff");
   }
 }
-
-/** 出手量 swing（-1 收到底、0 平常、+1 打出去）→ 在三個姿勢之間取值。 */
-const by = (swing, idle, wound, struck) => (swing < 0 ? lerp(idle, wound, -swing) : lerp(idle, struck, swing));
 
 /** 一把劍：握把在 (hx,hy)，朝 ang（度）伸出 len。curve＞0＝微彎的單刃刀。 */
 function sword(s, hx, hy, ang, len, { blade, guard, hilt, width = 1, curve = 0 }) {
@@ -68,13 +59,13 @@ function frame(pose, P) {
 /** 手臂自然垂下時，手離肩膀的高度（幾乎伸直；手臂比「肩到手」長太多的話手肘會往外頂，看起來像插腰）。 */
 const hang = (K) => (K.arm1 + K.arm2) * 0.96;
 
-const done = (f) => ({ buf: f.s.finish(), ax: f.cx, ay: f.fy, glow: f.s.glow, squash: f.m.crouch * 0.1 - f.m.bob * 0.05 });
+const done = (f) => ({ buf: f.s.finish(), ax: f.cx, ay: f.fy, lights: f.s.glow });
 
 // ───────────────────────── 女武神 ─────────────────────────
 const V = { hair: "#d8a53f", skin: "#eec4a0", ivory: "#e6dcc0", silver: "#aab3bf", blue: "#2f4c9e", blueDeep: "#1f3274", gold: "#e2aa3e", boot: "#b9b09c", steel: "#d5dde6", grip: "#6b4a2e" };
 const V_SWORD = { blade: V.steel, guard: V.gold, hilt: V.grip };
 
-export function valkyrie(pose, P) {
+export function valkyrie(pose, P = STYLE) {
   const f = frame(pose, P);
   return pose.facing === "side" ? valkyrieSide(f, P) : valkyrieFront(f, P);
 }
@@ -187,7 +178,7 @@ function valkyrieSide(f, P) {
 const R = { fur: "#80838c", furLight: "#c9cad0", cloak: "#2a2530", red: "#a8222c", iron: "#5c616c", brass: "#c9973e", eye: "#ff4646", lining: "#6a1720", leather: "#5b3a2a", blade: "#cfd4da", hilt: "#b02a30" };
 const R_SWORD = { blade: R.blade, guard: R.brass, hilt: R.hilt, curve: 0.5 };
 
-export function rivetshade(pose, P) {
+export function rivetshade(pose, P = STYLE) {
   const f = frame(pose, P);
   return pose.facing === "side" ? rivetshadeSide(f, P) : rivetshadeFront(f, P);
 }

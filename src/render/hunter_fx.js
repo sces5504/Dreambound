@@ -37,7 +37,7 @@ export function drawHunterMark(ctx, em, e, x, y, s, scaleUp, time) {
     em.globalAlpha = 1;
   }
   // 頭上：小紅三角（朝下）
-  const top = Math.round(y - s.ay * scaleUp - 6 - pulse * 1.5), cx = Math.round(x);
+  const top = Math.round(y - s.top * scaleUp - 6 - pulse * 1.5), cx = Math.round(x);
   ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(cx - 3, top - 1, 7, 5);
   em.fillStyle = RED;
   em.fillRect(cx - 2, top, 5, 1); em.fillRect(cx - 1, top + 1, 3, 1); em.fillRect(cx, top + 2, 1, 1);

@@ -80,12 +80,12 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
   resize();
   window.addEventListener("resize", resize);
 
-  /** 取得（或畫出並快取）一張精靈圖。缺繪製器時用替代圖。 */
+  /** 取得（或畫出並快取）一張精靈圖。缺繪製器時用替代圖。top＝身體站著的高度（頭上的記號用；新風格的圖會因為舉手而變高，ay 不能當身高）。 */
   function sprite(key, make) {
     let s = spriteCache.get(key);
     if (!s) {
       const r = make();
-      s = { canvas: r.buf.toCanvas(), white: r.buf.silhouette("#ffffff").toCanvas(), ghost: r.buf.silhouette("#2f8fa0").toCanvas(), ax: r.ax, ay: r.ay, meta: r };
+      s = { canvas: r.buf.toCanvas(), white: r.buf.silhouette("#ffffff").toCanvas(), ghost: r.buf.silhouette("#2f8fa0").toCanvas(), ax: r.ax, ay: r.ay, top: r.top ?? r.ay, meta: r };
       spriteCache.set(key, s);
       if (spriteCache.size > 2500) spriteCache.delete(spriteCache.keys().next().value);
     }

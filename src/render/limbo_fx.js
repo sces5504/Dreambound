@@ -79,7 +79,7 @@ export function createLimboFx(rc) {
     em.lineDashOffset = -t * 12;
     em.beginPath(); em.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); em.stroke();
     em.setLineDash([]); em.lineDashOffset = 0;
-    const top = (s?.ay ?? 16) * scaleUp;
+    const top = (s?.top ?? 16) * scaleUp;
     for (let i = 0; i < 3; i++) {
       const k = (t * 0.45 + i / 3 + e.id * 0.137) % 1;
       const px = x + Math.sin((k + i) * 6.28) * rx * 0.7, py = y - k * (top + 10);

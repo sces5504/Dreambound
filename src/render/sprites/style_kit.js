@@ -1,8 +1,8 @@
-// 外觀樣板的共用繪圖工具：在 PixelBuffer 上加「依風格自動上明暗、描邊」的圖形，以及動作用的小工具。
-// 重點：角色的畫法只寫「形狀＋底色」，明暗幾階、外框怎麼描、動作多滑順都交給風格設定（profiles.js）決定，
-// 所以同一份角色畫法可以套三種風格，選定後所有角色也會自動一致。
-// 呼叫者：fig_heroes.js、fig_enemies.js、demo.js。做法紀錄在 docs/VISUAL_STYLE.md。
-import { PixelBuffer, mix, pack } from "../../src/render/pixel.js";
+// 新風格（樣板 A，使用者 2026-12-02 選定）的共用繪圖工具：在 PixelBuffer 上加「自動上明暗、描邊」的圖形，以及動作用的小工具。
+// 重點：角色與敵人的畫法只寫「部件形狀＋底色」，明暗幾階、外框怎麼描都照 style.js，所以全部內容風格一致。
+// 呼叫者：src/render/sprites/ 裡新風格的繪製器（forest.js…）、demos/visual_styles/。規則見 docs/VISUAL_STYLE.md。
+import { PixelBuffer, mix, pack } from "../pixel.js";
+import { STYLE } from "./style.js";
 
 /** ImageData 的 32 位元像素 → "#rrggbb"。 */
 export function unpack(v) {
@@ -12,9 +12,9 @@ export function unpack(v) {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
 
-/** 一張依風格上色的畫布。P＝風格設定（profiles.js）。 */
+/** 一張依風格上色的畫布。P＝風格設定（預設 style.js 的 STYLE）。 */
 export class Sheet extends PixelBuffer {
-  constructor(w, h, P) {
+  constructor(w, h, P = STYLE) {
     super(w, h);
     this.P = P;
     this.glow = []; // 發光點（眼、爪尖、刃光）：{ x, y, r, c:[r,g,b] }，遊戲裡畫在發光層
@@ -156,28 +156,56 @@ export function ik2(sx, sy, tx, ty, l1, l2, bend = 1) {
 }
 
 /**
- * 姿勢 → 動作量（每個風格共用同一組量，只是幅度與滑順度不同）。
- * pose: { state: "idle"|"walk"|"windup"|"attack"|"recover"|"hit", t: 這個狀態的進度 0..1, time: 秒 }
+ * 姿勢 → 動作量（每隻都用同一組）。
+ * pose: { state: "idle"|"walk"|"windup"|"attack"|"recover"|"hit", t: 這個狀態的進度 0..1, cycle: 0..15 的循環格數（每秒 8 格） }
+ *   t 與 cycle 由呼叫者先量化成格數（src/render/enemy_anim.js），這裡不看時鐘 → 同樣的姿勢一定畫出同一張圖，精靈快取才有用。
  * 回傳：stride 跨步(-1..1)、bob 上下(0..1)、breathe 呼吸(-1..1)、lag 布料／頭髮落後(-1..1)、
  *       swing 出手(-1＝收到底、+1＝打出去)、crouch 蹲低(0..1)、flinch 受擊後縮(0..1)
  */
-export function motion(pose, P) {
-  let time = pose.time ?? 0;
-  if (P.fps) time = Math.floor(time * P.fps) / P.fps; // 低影格數：像素動畫的頓感
-  const st = pose.state, t = clamp(pose.t ?? 0, 0, 1);
+export function motion(pose, P = STYLE) {
+  const st = pose.state ?? "idle", t = clamp(pose.t ?? 0, 0, 1), c = pose.cycle ?? 0;
   const ease = (x) => x * x * (3 - 2 * x);
   const walk = st === "walk";
-  const w = time * Math.PI * 2 * 1.7;
+  const wp = ((c % 4) / 4) * Math.PI * 2, ip = ((c % 16) / 16) * Math.PI * 2; // 走路 4 格一圈、呼吸 16 格一圈
   let swing = 0, crouch = 0;
   if (st === "windup") { swing = -ease(t); crouch = ease(t); }
   else if (st === "attack") { swing = -1 + (2 + P.overshoot) * (1 - (1 - t) * (1 - t)); crouch = 1 - t; }
   else if (st === "recover") { swing = (1 + P.overshoot) * (1 - ease(t)); }
+  const round = (v) => Math.round(v * 1000) / 1000; // 去掉 sin 的浮點誤差（sin(π) 不是剛好 0）
   return {
-    time, walk, swing, crouch,
-    stride: walk ? Math.sin(w) : 0,
-    bob: walk ? Math.abs(Math.sin(w)) : 0,
-    breathe: Math.sin(time * 2.6),
-    lag: (walk ? Math.sin(w - 1.1) : Math.sin(time * 1.7 - 0.9) * 0.4) * P.lag - swing * 0.6 * P.lag,
+    walk, swing, crouch,
+    stride: walk ? round(Math.sin(wp)) : 0,
+    bob: walk ? round(Math.abs(Math.sin(wp))) : 0,
+    breathe: round(Math.sin(ip)),
+    lag: (walk ? Math.sin(wp - 1.1) : Math.sin(ip - 0.9) * 0.4) * P.lag - swing * 0.6 * P.lag,
     flinch: st === "hit" ? 1 - t : 0,
   };
+}
+
+/** 出手量 swing（-1 收到底、0 平常、+1 打出去）→ 在三個姿勢之間取值。 */
+export const by = (swing, idle, wound, struck) => (swing < 0 ? lerp(idle, wound, -swing) : lerp(idle, struck, swing));
+
+/** 鋸齒下襬：從右到左、在 y 與 y-amp 之間來回的點（接在多邊形底邊）。 */
+export function zig(right, left, y, amp, n) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) pts.push([lerp(right, left, i / n), y - (i % 2 ? amp : 0)]);
+  return pts;
+}
+
+/**
+ * 繪製器的收尾：描邊 → 裁掉四周空白 →（面向左就）水平翻轉，回傳遊戲要的 { buf, ax, ay, top, lights }。
+ * ax／ay＝腳底錨點（裁切、翻轉後的座標）；top＝身體站著時的高度（頭上的標記、血條用，不會因為舉手而跳動）；
+ * lights＝發光點（未翻轉的座標，draw_world 會自己依面向翻）；clipped＝圖碰到畫布邊（有東西被裁掉，檢查工具用）。
+ */
+export function finishSprite(sheet, ax, ay, top, facingLeft = false) {
+  sheet.finish();
+  let x0 = sheet.w, x1 = -1, y0 = sheet.h, y1 = -1;
+  for (let y = 0; y < sheet.h; y++) for (let x = 0; x < sheet.w; x++) if (sheet.data[y * sheet.w + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 < 0) { x0 = 0; x1 = 0; y0 = 0; y1 = 0; }
+  const clipped = x0 === 0 || y0 === 0 || x1 === sheet.w - 1 || y1 === sheet.h - 1;
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  let buf = new PixelBuffer(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) buf.data[y * w + x] = sheet.data[(y + y0) * sheet.w + x + x0];
+  if (facingLeft) buf = buf.flipped();
+  return { buf, ax: facingLeft ? w - (ax - x0) : ax - x0, ay: ay - y0, top, clipped, lights: sheet.glow.map((L) => ({ x: L.x - x0, y: L.y - y0, r: L.r, c: L.c })) };
 }

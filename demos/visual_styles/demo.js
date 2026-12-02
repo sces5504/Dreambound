@@ -1,18 +1,16 @@
-// 外觀樣板演示頁的邏輯：建立「目前遊戲＋三種樣板」四列舞台，照上方按鈕選的動作與朝向，每幀重畫四個對象。
-// 只是展示用，不接遊戲、不碰模擬。呼叫者：index.html。
-import { PROFILES } from "./profiles.js";
+// 新風格（樣板 A）預覽頁的邏輯：一個舞台放四個對象，照上方按鈕選的動作、朝向、裂冠招式，每幀重畫。
+// 棘足與裂冠用遊戲裡的繪製器（src/render/sprites/forest.js）；女武神與鉚影還是樣板（fig_heroes.js，等角色階段接進遊戲）。
+// 只是展示用，不碰模擬。呼叫者：index.html。
 import { valkyrie, rivetshade } from "./fig_heroes.js";
-import { bristlefoot, riftcrown } from "./fig_enemies.js";
-import { paintHero, paintHound, paintRiftcrown } from "../../src/render/sprites/characters.js";
-import { paintHeroFigure, HERO_LOOKS } from "../../src/render/sprites/heroes.js";
+import { paintBristlefoot, paintRiftcrown } from "../../src/render/sprites/forest.js";
 import { hash2 } from "../../src/render/pixel.js";
 
 const W = 250, H = 124, GROUND = 108; // 舞台的像素大小（放大前）
 const SLOTS = [
-  { key: "valkyrie", x: 30, label: "女武神", paint: valkyrie, shadow: 7 },
-  { key: "rivetshade", x: 76, label: "鉚影", paint: rivetshade, shadow: 7 },
-  { key: "bristlefoot", x: 126, label: "棘足（小怪）", paint: bristlefoot, shadow: 11 },
-  { key: "riftcrown", x: 198, label: "裂冠（首領）", paint: riftcrown, shadow: 20 },
+  { x: 30, label: "女武神（樣板）", paint: valkyrie, shadow: 7 },
+  { x: 76, label: "鉚影（樣板）", paint: rivetshade, shadow: 7 },
+  { x: 126, label: "棘足", paint: paintBristlefoot, shadow: 11 },
+  { x: 198, label: "裂冠（首領）", paint: paintRiftcrown, shadow: 20 },
 ];
 
 // 每種「動作」按鈕＝一串狀態，循環播放。秒數抓遊戲裡常見的長度（蓄勢 0.45、出手 0.14、收回 0.4）。
@@ -26,29 +24,20 @@ const MODES = {
 };
 const STATE_NAME = { idle: "待機", walk: "走路", windup: "蓄勢", attack: "出手", recover: "收回", hit: "受擊" };
 const FACINGS = { down: "正面", side: "側面" };
+const MOVES = { slam: "砸地", claw: "爪擊", cast: "施法" }; // 裂冠的三種動作樣式（forest.js 的 RIFT_MOVES）
 
-const ui = { mode: "auto", facing: "down", zoom: 3 };
+const ui = { mode: "auto", facing: "down", move: "slam", zoom: 3 };
 
-/** 現在時間 → 這一刻的狀態與進度。 */
+/** 現在時間 → 這一刻的姿勢。進度與循環格數照遊戲的方式切格（每秒 8 格；src/render/enemy_anim.js）。 */
 function poseAt(time) {
   const seq = MODES[ui.mode].seq, total = seq.reduce((a, [, d]) => a + d, 0);
+  const cycle = Math.floor(time * 8) % 16;
   let t = time % total;
   for (const [state, d] of seq) {
-    if (t < d) return { state, t: t / d, time };
+    if (t < d) return { state, t: Math.round((t / d) * 6) / 6, cycle, facing: ui.facing, move: ui.move, facingLeft: false };
     t -= d;
   }
-  return { state: "idle", t: 0, time };
-}
-
-/** 「目前遊戲」那一列：用現在的繪製器畫同樣四個對象，當作比較基準。 */
-function paintCurrent(key, pose) {
-  const walk = Math.floor(pose.time * 10) % 4, moving = pose.state === "walk";
-  const heroPose = { facing: pose.facing, walk, moving, action: pose.state === "attack" || pose.state === "windup" ? "attack" : "idle" };
-  const enemyPose = { action: pose.state === "windup" ? "windup" : pose.state === "attack" ? "dash" : "idle", moving, frame: Math.floor(pose.time * 8) % 4, facingLeft: false };
-  if (key === "valkyrie") return paintHero(heroPose);
-  if (key === "rivetshade") return paintHeroFigure(heroPose, HERO_LOOKS["hero.0004"]);
-  if (key === "bristlefoot") return paintHound(enemyPose);
-  return paintRiftcrown({ ...enemyPose, action: pose.state === "windup" ? "windup" : "idle" });
+  return { state: "idle", t: 0, cycle, facing: ui.facing, move: ui.move, facingLeft: false };
 }
 
 /** 暗色林地的地面（畫一次）。 */
@@ -84,54 +73,39 @@ function whiteOf(canvas) {
   return cv;
 }
 
-/** 畫一列舞台。profile＝null 表示「目前遊戲」。 */
-function drawStage(ctx, profile, time) {
+/** 畫舞台：四個對象、影子、受擊白閃、發光點。 */
+function drawStage(ctx, time) {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(ground, 0, 0);
-  const base = poseAt(time);
+  const pose = poseAt(time);
   for (const slot of SLOTS) {
-    const pose = { ...base, facing: ui.facing };
-    const r = profile ? slot.paint(pose, profile) : paintCurrent(slot.key, pose);
+    const r = slot.paint(pose);
     const cv = r.buf.toCanvas();
     const hit = pose.state === "hit" ? 1 - pose.t : 0;
-    const sq = profile ? (r.squash ?? 0) * profile.squash : 0;
-    const sx = 1 + sq, sy = 1 - sq;
-    const x = slot.x - hit * 2, y = GROUND;
     ctx.fillStyle = "rgba(4,6,8,0.4)"; // 影子（跟著腳底，不跟著圖的邊界）
-    ctx.beginPath(); ctx.ellipse(slot.x, y + 1, slot.shadow, slot.shadow * 0.38, 0, 0, Math.PI * 2); ctx.fill();
-    const dw = Math.round(cv.width * sx), dh = Math.round(cv.height * sy);
-    const dx = Math.round(x - r.ax * sx), dyy = Math.round(y - r.ay * sy);
-    ctx.drawImage(cv, dx, dyy, dw, dh);
-    if (hit > 0) { ctx.globalAlpha = 0.85 * hit; ctx.drawImage(whiteOf(cv), dx, dyy, dw, dh); ctx.globalAlpha = 1; }
-    if (r.glow?.length) { // 發光點（遊戲裡畫在發光層）
+    ctx.beginPath(); ctx.ellipse(slot.x, GROUND + 1, slot.shadow, slot.shadow * 0.38, 0, 0, Math.PI * 2); ctx.fill();
+    const dx = Math.round(slot.x - hit * 2 - r.ax), dy = Math.round(GROUND - r.ay);
+    ctx.drawImage(cv, dx, dy);
+    if (hit > 0) { ctx.globalAlpha = 0.85 * hit; ctx.drawImage(whiteOf(cv), dx, dy); ctx.globalAlpha = 1; }
+    if (r.lights?.length) { // 發光點（遊戲裡畫在發光層）
       ctx.globalCompositeOperation = "lighter";
       const pulse = (pose.state === "windup" ? 0.75 : 0.45) + 0.08 * Math.sin(time * 4);
-      for (const L of r.glow) {
+      for (const L of r.lights) {
         ctx.fillStyle = `rgba(${L.c[0]},${L.c[1]},${L.c[2]},${pulse})`;
-        ctx.beginPath(); ctx.arc(dx + L.x * sx, dyy + L.y * sy, L.r, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(dx + L.x, dy + L.y, L.r, 0, Math.PI * 2); ctx.fill();
       }
       ctx.globalCompositeOperation = "source-over";
     }
   }
-  return base;
+  return pose;
 }
 
 // ── 版面 ──
-const rowsEl = document.getElementById("rows");
-const stages = [];
-function addRow(profile) {
-  const row = document.createElement("section");
-  row.className = "row" + (profile ? "" : " current");
-  const title = profile ? profile.name : "目前遊戲（比較用）";
-  const tag = profile ? profile.tagline : "現在遊戲裡的畫法。棘足與裂冠是舊造型，新造型照你的描述重畫。";
-  const points = profile ? profile.points : ["角色畫布 32×40", "動作：走路 4 格、出手 1 個姿勢", "敵人：待機／蓄勢／衝刺 3 個姿勢"];
-  row.innerHTML = `<div class="stage"><canvas width="${W}" height="${H}"></canvas><div class="labels">${SLOTS.map((s) => `<span style="left:${(s.x / W) * 100}%">${s.label}</span>`).join("")}</div></div>
-    <div class="info"><h2>${title}</h2><p class="tag">${tag}</p><ul>${points.map((p) => `<li>${p}</li>`).join("")}</ul></div>`;
-  rowsEl.appendChild(row);
-  stages.push({ profile, ctx: row.querySelector("canvas").getContext("2d"), canvas: row.querySelector("canvas") });
-}
-for (const p of PROFILES) addRow(p);
-addRow(null);
+const canvas = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+canvas.width = W; canvas.height = H;
+const labels = document.getElementById("labels");
+labels.innerHTML = SLOTS.map((s) => `<span style="left:${(s.x / W) * 100}%">${s.label}</span>`).join("");
 
 function buttons(hostId, options, key) {
   const host = document.getElementById(hostId);
@@ -145,14 +119,11 @@ function buttons(hostId, options, key) {
 }
 buttons("modes", Object.entries(MODES).map(([k, m]) => [k, m.label]), "mode");
 buttons("facings", Object.entries(FACINGS), "facing");
+buttons("moves", Object.entries(MOVES), "move");
 buttons("zooms", [[2, "×2"], [3, "×3"], [4, "×4"]], "zoom");
 function refresh() {
   for (const b of document.querySelectorAll("button[data-key]")) b.classList.toggle("on", String(ui[b.dataset.key]) === b.dataset.value);
-  for (const s of stages) s.canvas.style.width = W * ui.zoom + "px";
-  rowsEl.style.setProperty("--stage", W * ui.zoom + "px");
-  for (const r of document.querySelectorAll(".row")) r.style.gridTemplateColumns = `${W * ui.zoom}px minmax(220px, 1fr)`;
-  for (const l of document.querySelectorAll(".labels")) l.style.width = W * ui.zoom + "px";
-  document.querySelector("main").style.maxWidth = document.querySelector("header").style.maxWidth = Math.max(1180, W * ui.zoom + 380) + "px";
+  canvas.style.width = labels.style.width = W * ui.zoom + "px";
 }
 refresh();
 
@@ -160,10 +131,8 @@ const nowEl = document.getElementById("now");
 let frozen = null; // 截圖用：window.__demo.at(秒) 固定時間
 window.__demo = { at: (t) => { frozen = t; }, play: () => { frozen = null; }, ui, refresh };
 function tick(ms) {
-  const time = frozen ?? ms / 1000;
-  let base = null;
-  for (const s of stages) base = drawStage(s.ctx, s.profile, time);
-  nowEl.textContent = "目前動作：" + STATE_NAME[base.state];
+  const pose = drawStage(ctx, frozen ?? ms / 1000);
+  nowEl.textContent = "目前動作：" + STATE_NAME[pose.state];
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
