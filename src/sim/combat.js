@@ -9,7 +9,7 @@ import { emit, ticks } from "./world.js";
 import { nextFloat } from "./rng.js";
 import { cameraProtected } from "./cutscene.js"; // 首領推鏡拉走鏡頭時的英雄無敵
 import { angleTo, wrapAngle } from "./geometry.js";
-import { applyStatus, applyElement, elementStacks } from "./statuses.js";
+import { applyStatus, applyElement, elementStacks, castUnstoppable } from "./statuses.js";
 import { chargeFromDamage, chargeFromKill } from "./ultimate_charge.js"; // 終極技戰鬥充能（規格 SkillTrigger.ChargeUltimate）
 import { checkMirageBreak, mirageOnHeroHit, mirageProtectedHit, delusionHealFactor } from "./mirage_skin.js";
 import { limboOnHeroHit } from "./limbo.js"; // 靈薄獄
@@ -172,10 +172,10 @@ function resolveDamage(world, hit) {
   }
 
   // 擊飛（本作以短暫失去控制表示：0.25 + 0.1×高度 秒，假設）；不可阻擋的目標不受影響
-  if (hit.knockup && !target.unstoppable && target.alive) applyStatus(world, target, "stun", { duration: 0.25 + 0.1 * hit.knockup, source });
+  if (hit.knockup && !target.unstoppable && !castUnstoppable(target) && target.alive) applyStatus(world, target, "stun", { duration: 0.25 + 0.1 * hit.knockup, source });
 
   // 擊退（不可阻擋的目標不受影響）
-  if (hit.knockback && (target.mass ?? 1) < 50 && !target.unstoppable) {
+  if (hit.knockback && (target.mass ?? 1) < 50 && !target.unstoppable && !castUnstoppable(target)) {
     const kdir = hit.knockback.dir ?? dir;
     const distance = hit.knockback.dist / Math.sqrt(target.mass ?? 1);
     target.knock = { dir: kdir, remaining: distance, speed: distance / (hit.knockback.time ?? 0.18) };

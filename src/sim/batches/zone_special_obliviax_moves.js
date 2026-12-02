@@ -361,7 +361,7 @@ export function backStep(world, e) {
         a.phases.push(...backStepInstance(w, self));
       },
     },
-  ]);
+  ], { onInterrupt: (w, self) => setCooldown(w, self, "backStep", m.cooldown) });
   return true;
 }
 

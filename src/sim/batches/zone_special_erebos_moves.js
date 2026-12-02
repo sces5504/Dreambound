@@ -59,7 +59,7 @@ export function meteor(world, e) {
   face(e, point.x, point.y);
   banner(world, "erebosMeteor");
   startAction(world, e, "meteor", [
-    { name: "charge", seconds: channelOf(e, m.channel), onEnd: (w, self) => meteorFall(w, self, point) },
+    { name: "charge", seconds: channelOf(e, m.channel), onEnd: (w, self) => meteorFall(w, self, point), onInterrupt: (w, self) => releaseCharge(w, self, "meteor") }, // 還沒放出隕石就被打斷：把鎖放掉，冷卻照算
     { name: "recover", seconds: postOf(e, m.post) },
   ]);
 }
@@ -171,7 +171,7 @@ export function teleport(world, e) {
       }
     } },
     { name: "recover", seconds: Math.max(1 / 60, m.extraDaze - 0.01) },
-  ]);
+  ], { unstoppable: true });
 }
 
 // ================================================================ 退步星瀑（At_StarRain → StarRain_Spawner → StarRain_Instance）

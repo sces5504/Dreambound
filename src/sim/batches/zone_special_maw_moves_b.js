@@ -42,7 +42,7 @@ export function moonlightPact(world, e) {
       onEnd: (w, self, a) => summonBeast(w, self, a.data.point),
     },
     { name: "recover", seconds: m.post, onEnd: (w, self) => resetForm(self) },
-  ]);
+  ], { unstoppable: true });
 }
 export function summonBeast(world, e, p) {
   const m = e.moves.moonlightPact;
@@ -99,7 +99,7 @@ export function purgatory(world, e) {
   startAction(world, e, "purgatory", [
     movePhase("charge", ch, { x: A.x, y: A.y }, easeInOutQuad, { phasing: true }),
     { name: "recover", seconds: postOf(e, m.post), onStart: (w, self) => trapRing(w, self) },
-  ]);
+  ], { unstoppable: true });
 }
 /** 規格 Spawner：數量 5＋ceil(玩家數×0.5)＋RoundToInt(特殊技能倍率×2)；第 i 個角度 360/數量×i、半徑 [0.25R, 0.8R]。回傳數量。 */
 export function trapCount(world, e) {

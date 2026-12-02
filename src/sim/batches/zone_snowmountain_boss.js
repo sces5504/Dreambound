@@ -480,7 +480,7 @@ export const MOVES = {
         return ev;
       }),
       ...landingPhases(e, m, m.post, (w, self) => setCooldown(w, self, "auraBladeRain", m.cooldown)),
-    ]);
+    ], { unstoppable: true });
   },
 };
 

@@ -54,7 +54,7 @@ export function shadowWalk(world, e) {
       name: "volley", seconds: m.count * m.interval,
       onStart: (w, self) => { for (let i = 0; i < m.count; i++) { if (i === 0) featherDrop(w, self); else afterEnemy(w, self, i * m.interval, (w2) => featherDrop(w2, self)); } },
     },
-  ]);
+  ], { unstoppable: true });
 }
 function featherDrop(world, e) {
   const m = e.moves.shadowWalk, h = hero(world);
@@ -182,7 +182,7 @@ export function precisionShot(world, e) {
       },
     },
     { name: "recover", seconds: postOf(e, m.post), onEnd: (w, self) => { resetForm(self); releaseCooldown(w, self, "precisionShot"); } },
-  ]);
+  ], { unstoppable: true });
 }
 /** 瞄準一步：目標預測角 → MoveTowardsAngle（距離越近轉越快）→ 自身 SmoothDamp（以指數平滑近似）。 */
 function trackAim(world, e, shape, dt) {

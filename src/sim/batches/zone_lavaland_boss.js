@@ -311,7 +311,7 @@ const MOVES = {
         },
       }),
       { name: "recover", seconds: m.postDelay },
-    ]);
+    ], { unstoppable: true });
   },
 
   /** 橫掃（pool 1，機率 0：實際只在突進命中後出現）：0.75 秒前搖 → r6 2×AD 火 → 撞牆擊退（施放者→受害者）。 */

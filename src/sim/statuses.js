@@ -18,10 +18,16 @@ export const ELEMENTS = {
 
 const TENACITY_STATUSES = new Set(["stun", "root", "slow", "silenced", "cripple"]);
 
+/**
+ * 敵人正在放「不會被打斷的招式」：整個招式（enemies/common.js startAction 的 opts.unstoppable；規格 unstoppableWhileCasting）
+ * 或只有目前這個階段（階段表裡寫 unstoppable: true）。這段時間當成不可阻擋。寫在招式上而不是改 e.unstoppable，就不用記得改回來。
+ */
+export const castUnstoppable = (t) => t.type === "enemy" && !!t.action && (!!t.action.unstoppable || !!t.action.phases?.[t.action.index]?.unstoppable);
+
 /** 套用或刷新狀態。cripple＝攻速降低 amount（詛咒「痛滯」，hero.js currentAttackSpeed）。 */
 export function applyStatus(world, target, name, { duration, amount = 0, dps = 0, source = null }) {
   if (!target.alive || !target.statuses) return;
-  if ((name === "stun" || name === "root") && target.unstoppable) return; // 不可阻擋：免疫控場（規格：首領、榆槌、小頭目）
+  if ((name === "stun" || name === "root") && (target.unstoppable || castUnstoppable(target))) return; // 不可阻擋：免疫控場（規格：首領、榆槌、小頭目；敵人放「不會被打斷的招式」時也是，enemies/common.js startAction）
   if (source && source.team !== target.team && cameraProtected(world, target)) return; // 首領推鏡拉走鏡頭：敵方控場也擋（src/sim/cutscene.js）
   if (target.tenacity && TENACITY_STATUSES.has(name)) { duration /= 1 + target.tenacity / 100; if (name === "slow") amount *= Math.max(0, 1 - target.tenacity / 100); } // 韌性（清醒夢「無害低語」；規格：控場計時 ×(1+韌性/100) 倍速、緩速強度 ×(1−韌性/100)）
   const until = world.tick + ticks(duration);

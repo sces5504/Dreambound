@@ -364,7 +364,7 @@ export function holyRainFire(world, e) {
   startAction(world, e, "holyRainFire", [
     { name: "charge", seconds: total, onStart: (w, self) => emit(w, "boss.charge", { entityId: self.id, seconds: m.move + m.afterMove }), onEnd: (w, self) => { self.invulnUntil = 0; } },
     { name: "recover", seconds: m.daze },
-  ]);
+  ], { onInterrupt: (w, self) => { self.invulnUntil = 0; } }); // 被打斷：無敵跟著解除（不然會無敵到下一次火雨）
   runSeq(world, e, (function* () {
     yield m.move + m.afterMove;
     for (let w = 0; w < m.waves; w++) {

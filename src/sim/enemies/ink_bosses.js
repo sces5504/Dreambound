@@ -9,7 +9,7 @@
 import { emit, ticks, moveEntity, schedule } from "../world.js";
 import { angleTo, dist, wrapAngle } from "../geometry.js";
 import { nextFloat, range as randRange } from "../rng.js";
-import { spawnArea, shapeHits } from "../areas.js";
+import { spawnArea, shapeHits, cancelAreasFrom } from "../areas.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
 import { startAction, setCooldown, ready, angleToHero, walkToward, inRange, enemyDamage, enemySpeed, createEnemy } from "./common.js";
@@ -66,7 +66,11 @@ function checkPhase(world, e) {
 
 function phaseShift(world, e, rage) {
   const p = e.params.phases;
+  // 轉相會直接丟掉正在放的招式（後面階段的 onEnd 不會跑）：把位移招留下的隱身／穿透／騰空清掉，還沒落下的預警一起取消，
+  // 不然在瞬移途中被打到門檻，首領會隱形著打完下一階段（2026-12-03 稽核修正）。
   e.action = null;
+  e.hidden = false; e.phasing = false; e.airborne = false;
+  cancelAreasFrom(world, e.id);
   e.invulnUntil = world.tick + ticks(p.stall);
   const h = world.hero;
   emit(world, "boss.phase", { entityId: e.id, x: e.x, y: e.y, rage });
@@ -90,7 +94,7 @@ function phaseShift(world, e, rage) {
         emit(w, "enemy.rage", { entityId: self.id, x: self.x, y: self.y });
       },
     },
-  ]);
+  ], { unstoppable: true });
 }
 
 /** 招式池選招。pool：[[名稱, 機率（每秒）, 條件?]]。 */
@@ -326,7 +330,7 @@ const A = {
       });
     }
     phases.push({ name: "end", seconds: 1.5 }, { name: "recover", seconds: 1 });
-    startAction(world, e, "sealCollapse", phases);
+    startAction(world, e, "sealCollapse", phases, { unstoppable: true });
   },
 };
 
@@ -537,7 +541,7 @@ const B = {
       });
     }
     phases.push({ name: "land", seconds: 2 }, { name: "recover", seconds: 0.75 });
-    startAction(world, e, "refractArray", phases);
+    startAction(world, e, "refractArray", phases, { unstoppable: true });
   },
 };
 

@@ -131,7 +131,7 @@ export function checkMirageBreak(world, e, dir = 0) {
   e.unstoppable = m.wasUnstoppable; // 先恢復，暈眩才不會被「不可阻擋」擋掉
   emit(world, "mirage.break", { entityId: e.id, skin: m.id, x: e.x, y: e.y, dir });
   if (p.breakStunDuration > 0.001) {
-    interruptEnemy(world, e);
+    (e.interrupt ?? interruptEnemy)(world, e); // e.interrupt＝這隻敵人自己包過的版本（區域包會多取消計時器）
     applyStatus(world, e, "stun", { duration: p.breakStunDuration });
   }
 }
@@ -264,7 +264,7 @@ const SPECIAL_ATTACKS = {
     if (!heroWithin(world, e, p.searchRange)) return;
     const at = predictHero(world, p.stomp.delay, predictionStrength(world.mirage.rng, world));
     const dir = angleTo(e.x, e.y, at.x, at.y);
-    interruptEnemy(world, e);
+    (e.interrupt ?? interruptEnemy)(world, e); // e.interrupt＝這隻敵人自己包過的版本（區域包會多取消計時器）
     e.dir = dir;
     startAction(world, e, "mirageStomp", [{ name: "windup", seconds: p.stomp.delay + 0.5 }]);
     spawnArea(world, {

@@ -93,7 +93,7 @@ export function tormentor(world, e) {
       onEnd: (w, self) => tormentorSpawner(w, self, slowType),
     },
     { name: "recover", seconds: postOf(e, m.post) },
-  ]);
+  ], { unstoppable: true });
 }
 function tormentorSpawner(world, e, slowType) {
   const m = e.moves.tormentor;
@@ -199,7 +199,7 @@ export function blackhole(world, e) {
   startAction(world, e, "blackhole", [
     { name: "charge", seconds: channelOf(e, m.channel) + m.castDelay, onEnd: (w, self) => vortex(w, self, p.x, p.y, { onEnd: (w2) => releaseCharge(w2, self, "blackhole") }) },
     { name: "recover", seconds: postOf(e, m.postDelay) },
-  ]);
+  ], { unstoppable: true });
 }
 /** 規格 LinearSweep(C → 目標)：從中心沿線走到撞到障礙前（近似）。 */
 function sweepFrom(world, from, to) {
@@ -286,7 +286,7 @@ export function antiGravity(world, e) {
     } },
     { name: "call", seconds: count * m.interval + m.minCastDuration },
     { name: "recover", seconds: postOf(e, m.postDelay), onEnd: (w, self) => releaseCharge(w, self, "antiGravity") },
-  ]);
+  ], { unstoppable: true });
 }
 /** 一個逆墜子體：預警 2.5 → 圈內（非 CC 免疫、沒有浮空標記）暈眩 1.5＋1.5＋0.15 並標記 → 下降 → 重新查範圍：2×AP、擊飛、暈眩 1 → 清掉全場標記。 */
 export function antiGravityChild(world, e, p) {

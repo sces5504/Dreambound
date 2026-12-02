@@ -115,7 +115,7 @@ function phaseChange(world, e) {
       },
     },
     { name: "recover", seconds: m.after },
-  ]);
+  ], { unstoppable: true });
 }
 
 // ---------------------------------------------------------------- AI
@@ -340,6 +340,7 @@ const MOVES = {
           for (let i = 0; i < m.starfalls; i++) later(self, (i * m.duration) / m.starfalls, (w2) => MOVES.starfall(w2, self, { waves: 1, count: m.starfallCount, cast: false }));
         },
         onEnd: (w, self) => { self.hidden = false; self.ai.hole = null; },
+        onInterrupt: (w, self) => { self.hidden = false; self.ai.hole = null; }, // 被打斷也要停止吸引（不然 holeTick 會一直拉）
       },
       { name: "recover", seconds: m.after },
     ]);

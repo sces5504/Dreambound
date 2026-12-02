@@ -195,7 +195,7 @@ export function goldRain(world, e) {
       jump(w, self, { x: A.x, y: A.y }); // 規格：重設躍刃震陣冷卻後向 arena.center 施放
     },
   });
-  startAction(world, e, "goldRain", phases);
+  startAction(world, e, "goldRain", phases, { unstoppable: true });
 }
 
 /** 刃雨（每 tick 由 preUpdate 呼叫）：每 0.1–0.2 秒一道，15%×存活英雄數 落在英雄身邊 5 格，其餘隨機。 */
@@ -493,7 +493,7 @@ export function doom(world, e) {
     },
     { name: "recover", seconds: m.postDelay, onStart: (w, self) => { self.invulnUntil = 0; } }, // 規格 Ongoing 的無敵到 postDelay 前（本作：清理點後即解除）
     { name: "recover", seconds: m.daze },
-  ]);
+  ], { onInterrupt: (w, self) => { self.invulnUntil = 0; self.phasing = false; } }); // 被打斷：無敵與穿透跟著解除
 }
 const roundHalfEven = (x) => { const f = Math.floor(x), d = x - f; if (Math.abs(d - 0.5) < 1e-9) return f % 2 === 0 ? f : f + 1; return Math.round(x); };
 

@@ -382,7 +382,7 @@ const MOVES = {
       name: "daze", seconds: 0.6,
       onStart: (w, self) => { self.ai.hallucinating = true; self.ai.realStart = frac(self); self.ai.nextCheck = w.enemyClock + ticks(m.checkGap); },
     });
-    startAction(world, e, "hallucination", phases);
+    startAction(world, e, "hallucination", phases, { unstoppable: true });
   },
 
   /** 熄燈獵場：隱身 2.5 秒 → 4 輪（傳送到目標身後 → 假動作 → 真攻擊）→ 回房間中央。 */
@@ -431,7 +431,7 @@ const MOVES = {
       return P;
     };
     phases[1].onEnd = (w, self, a) => pushRound(a, 0);
-    startAction(world, e, "tunnelVision", phases);
+    startAction(world, e, "tunnelVision", phases, { unstoppable: true });
   },
 };
 
@@ -577,7 +577,7 @@ function checkHallucination(world, e) {
     phases.push({ name: "stagger", seconds: m.stagger });
   }
   phases.push(blinkPhase(world, e, roomCenter(world), e.moves.blink.duration), { name: "settle", seconds: 0.1, onStart: (w, self) => setCooldown(w, self, "hallucination", m.cooldown) });
-  startAction(world, e, staggered ? "hallucinationBreak" : "hallucinationEnd", phases);
+  startAction(world, e, staggered ? "hallucinationBreak" : "hallucinationEnd", phases, { onInterrupt: (w, self) => setCooldown(w, self, "hallucination", m.cooldown) }); // 收尾被打斷：冷卻照樣開始算
 }
 
 /** 受擊替燈觸發：1 秒移燈到房間對側，原地留下幻軀（向後退 4 格、暈眩 2.5 秒、退場門檻 −25%）。 */
@@ -643,7 +643,7 @@ const caveSeeker = {
       e.ai.orbs = e.ai.orbs.filter((o) => o.alive && !o.exploded);
     }
     if (e.ai.hallucinating) checkHallucination(world, e);
-    if (e.ai.subTrigger) { e.ai.subTrigger = false; const busy = e.ai.hallucinating || e.ai.tunnel || e.action?.name === "hallucination" || e.action?.name === "tunnelVision"; if (!busy) triggerSubstitution(world, e); else e.ai.subArmed = true; }
+    if (e.ai.subTrigger) { e.ai.subTrigger = false; const busy = e.ai.hallucinating || e.ai.tunnel || ["hallucination", "tunnelVision", "hallucinationBreak", "hallucinationEnd"].includes(e.action?.name); /* 六燈辨影收尾中也算忙：不然替燈會丟掉收尾動作，冷卻永遠鎖在 9999 */ if (!busy) triggerSubstitution(world, e); else e.ai.subArmed = true; }
     return false;
   },
   think(world, e) {

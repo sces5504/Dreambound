@@ -293,9 +293,10 @@ function elementalTeleport(world, e) {
   const sx = e.x, sy = e.y;
   startAction(world, e, "teleport", [{
     name: "teleport", seconds: m.duration,
-    onStart: (w, self) => { self.hidden = true; self.phasing = true; self.ai.wasUnstoppable = self.unstoppable; self.unstoppable = true; emit(w, "enemy.blink", { entityId: self.id, fromX: sx, fromY: sy, toX: best.x, toY: best.y, style: "ink" }); },
+    unstoppable: true,
+    onStart: (w, self) => { self.hidden = true; self.phasing = true; emit(w, "enemy.blink", { entityId: self.id, fromX: sx, fromY: sy, toX: best.x, toY: best.y, style: "ink" }); },
     onTick: (w, self, a) => { const k = easeOutQuad(Math.min(1, a.t / m.duration)); self.x = sx + (best.x - sx) * k; self.y = sy + (best.y - sy) * k; },
-    onEnd: (w, self) => { self.hidden = false; self.phasing = false; self.unstoppable = self.ai.wasUnstoppable; moveEntity(w, self, 0, 0); },
+    onEnd: (w, self) => { self.hidden = false; self.phasing = false; moveEntity(w, self, 0, 0); },
   }]);
 }
 
@@ -370,7 +371,8 @@ function olmStream(world, e) {
     { name: "windup", seconds: windup, onStart: (w, self) => spawnArea(w, { source: self, visualOnly: true, style: "ink", delay: windup, shape: { kind: "rect", x: self.x, y: self.y, dir, offset: m.length / 2, length: m.length, width: m.r * 2 } }) },
     {
       name: "charge", seconds: streamTime,
-      onStart: (w, self, a) => { a.data.fired = 0; self.ai.wasUnstoppable = self.unstoppable; self.unstoppable = true; setCooldown(w, self, "stream", 999); },
+      unstoppable: true, // 吐流期間不可阻擋（寫在階段上：幻膚破盾打斷時不會留著關不掉）
+      onStart: (w, self, a) => { a.data.fired = 0; setCooldown(w, self, "stream", 999); },
       onTick: (w, self, a) => {
         while (a.data.fired < m.shots && a.t >= a.data.fired * m.gap) {
           a.data.fired++;
@@ -383,7 +385,8 @@ function olmStream(world, e) {
           });
         }
       },
-      onEnd: (w, self) => { self.unstoppable = self.ai.wasUnstoppable; setCooldown(w, self, "stream", m.cooldown); },
+      onEnd: (w, self) => setCooldown(w, self, "stream", m.cooldown),
+      onInterrupt: (w, self) => setCooldown(w, self, "stream", m.cooldown), // 幻膚破盾打斷：不然冷卻停在 999、再也不吐
     },
     { name: "recover", seconds: postOf(e, m.post) },
   ]);
