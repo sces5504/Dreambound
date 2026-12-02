@@ -40,6 +40,7 @@ export function protectHeroFromCamera(world, seconds, delay = 0) {
 
 /**
  * 推鏡（不鎖操作）：發 camera.cue 給顯示層（camera_director.js）。cue：{ focus: "hero" | { entityId } | { x, y }, zoom, seconds, shape? }。
+ * 使用者指示（2026-12-02）：**只有「有字幕的招式」（boss.ultimate／banner）、轉階、登場、結局才推鏡**；一般招式不要把鏡頭拉過去（已拿掉 11 處）。
  * 鏡頭被拉走（focusAway）→ 英雄從 CAMERA_LEAVE 秒後無敵到 推鏡秒數＋CAMERA_RETURN＋CAMERA_GRACE（所有首領招式的推鏡都經過這裡，不要直接 emit "camera.cue"）。
  */
 export function cameraCue(world, cue) {

@@ -131,7 +131,7 @@ export const AZURAK_HARD = {
         },
         onTick: (w, self) => { if (w.hero.alive) self.dir = turnToward(self.dir, angleToHero(w, self), 2 * DT); },
       },
-      { name: "recover", seconds: m.postDelay + m.post, onStart: (w, self) => cameraCue(w, { focus: { x: self.x, y: self.y }, zoom: 1.06, seconds: 0.5 }), onEnd: (w, self) => setCooldown(w, self, "doubleStomp", m.cooldown) },
+      { name: "recover", seconds: m.postDelay + m.post, onEnd: (w, self) => setCooldown(w, self, "doubleStomp", m.cooldown) },
     ]);
   },
 

@@ -11,7 +11,6 @@ import { applyStatus } from "../statuses.js";
 import { startAction, setCooldown, angleToHero, walkToward, enemySpeed, channelOf } from "../enemies/common.js";
 import { predictHero, predictionStrength, pullTo } from "../enemies/ink_enemies.js";
 import { DEG, later, useCharge, clampRoom, validPoint, insideCircle, placeAt, movePhase, hitOf, unionStrike } from "./zone_sky_kit.js";
-import { cameraCue } from "../cutscene.js"; // 推鏡（鏡頭離開英雄時給英雄無敵）
 
 /** normalize(insideUnitCircle)：隨機單位向量。 */
 const unit = (world) => { const a = nextFloat(world.rng) * Math.PI * 2; return { x: Math.cos(a), y: Math.sin(a) }; };
@@ -38,7 +37,7 @@ export function laserShot(world, e, x, y) {
 export function afterAtk(world, e, x, y) {
   const m = e.moves.pullAtk;
   const delay = m.afterTelegraph + m.afterDelay;
-  spawnArea(world, { source: e, shape: { kind: "circle", x, y, r: m.afterRadius }, delay, ...hitOf(e, m, m.afterCoef), style: "holy", tags: { skill: "nyxPullBurst" }, knockup: m.knockup, hitstop: 0.1, onResolve: (w) => { emit(w, "boss.land", { x, y }); cameraCue(w, { focus: { x, y }, zoom: 1.15, seconds: 0.5 }); } });
+  spawnArea(world, { source: e, shape: { kind: "circle", x, y, r: m.afterRadius }, delay, ...hitOf(e, m, m.afterCoef), style: "holy", tags: { skill: "nyxPullBurst" }, knockup: m.knockup, hitstop: 0.1, onResolve: (w) => { emit(w, "boss.land", { x, y }); } });
   startAction(world, e, "pullAfter", [{ name: "charge", seconds: delay }, { name: "recover", seconds: m.afterPost }]);
 }
 

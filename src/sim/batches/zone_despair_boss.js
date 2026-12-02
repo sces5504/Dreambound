@@ -83,7 +83,7 @@ export function burrowPhases(m, x, y, post = 0) {
       onStart: (w, self) => {
         self.x = x; self.y = y; self.hidden = false;
         self.dir = Math.PI / 2; // 規格：轉向鏡頭（entityCamAngle＋180＝朝畫面下方）
-        emit(w, "boss.land", { x, y }); cameraCue(w, { focus: { x, y }, zoom: 1.08, seconds: 0.7 });
+        emit(w, "boss.land", { x, y });
       },
     },
     ...(post > 0 ? [{ name: "recover", seconds: post }] : []),

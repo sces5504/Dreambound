@@ -243,7 +243,6 @@ const MOVES = {
         onStart: (w, self) => spawnArea(w, {
           source: self, shape: { kind: "circle", x: p.x, y: p.y, r: m.radius }, delay: cast + m.delay, ...hitOf(self, m), style: "boss", tags: { skill: "redFissure" }, hitstop: 0.08,
           onHit: (w2, t) => { applyElement(w2, t, "fire", 1, self); applyStatus(w2, t, "stun", { duration: m.stun, source: self }); },
-          onResolve: (w2) => cameraCue(w2, { focus: { x: p.x, y: p.y }, zoom: 1.08, seconds: 0.35 }),
         }),
       },
       { name: "recover", seconds: postOf(e, m.post) },
@@ -544,7 +543,6 @@ function orbExplode(world, e, orb, m) {
   if (orb.warnArea) cancelArea(world, orb.warnArea);
   if (orb.alive) { orb.alive = false; emit(world, "projectile.end", { projId: orb.id, style: orb.style, x: orb.x, y: orb.y, reason: "hit", team: orb.team }); }
   spawnArea(world, { source: e, shape: { kind: "circle", x: orb.x, y: orb.y, r: m.radius * strength }, delay: m.delay, damage: enemyDamage(e, m.coef, m.stat) * strength, type: "magic", style: "heavy", tags: { skill: "greenOrb" }, knockback: { dist: m.knockback, time: m.knockbackTime }, hitstop: 0.06 });
-  cameraCue(world, { focus: { x: orb.x, y: orb.y }, zoom: 1.06, seconds: 0.3 });
 }
 
 /** 生成迴聲幻軀：生命＝首領當下生命比例 × 幻軀上限；退場門檻＝設血後比例 − threshold。 */
@@ -627,11 +625,6 @@ function trackStage(world, e) {
   if (stage <= e.ai.stage) return;
   e.ai.stage = stage;
   emit(world, "lampseer.stage", { entityId: e.id, stage, x: e.x, y: e.y });
-  if (stage === 1 && !e.ai.stageCut) {
-    // 第一次跌破 75%：短暫運鏡提示新招式解鎖（不鎖操作、不改判定）
-    e.ai.stageCut = true;
-    cameraCue(world, { focus: { entityId: e.id }, zoom: 1.2, seconds: 0.9 });
-  }
 }
 
 const inHpRange = (f, max) => f > 0 && f < max;
