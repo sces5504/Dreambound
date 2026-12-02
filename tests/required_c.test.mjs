@@ -276,7 +276,7 @@ export default {
     t.ok(w.eventLog.some((x) => x.kind === "telegraph.cancel" && x.areaId === rings[0].areaId), "預警有收掉");
   },
 
-  "0116 護爐境：在自己腳下、護盾兩份、再按只能一次（移到自己當下位置）、場地 10 秒內不充能（需求 60＝規格 120 減半）"(t) {
+  "0116 護爐境：在自己腳下、護盾兩份、可以一直再按（使用者指示；每次移到自己當下位置）、場地 10 秒內不充能（需求 60＝規格 120 減半）"(t) {
     const p = P("skill.anvil_sanctum");
     t.eq([p.radius, p.duration, p.delay, p.shieldAp, p.shieldM, p.shieldTime, p.linger, p.checkInterval, p.selfMult], [4.95, 10, 0.3, 2, 1.5, 4, 0.4, 0.125, 2], "規格 hearthZone／hearthBlessing");
     t.ok(near(2 * 100 * (1 + 0.375 * 4), 500), "規格案例：等級 5 護盾 500");
@@ -291,11 +291,19 @@ export default {
     run(w, 70, {}, null, [[30, 30]]);
     h.x += 2;
     run(w, 1, { 0: { r: true } }, null, [[30, 30]]);
-    t.ok(near(g.tx, h.x) && g.moved, "第一次再按：目標＝自己當下位置");
-    const tx = g.tx;
+    t.ok(near(g.tx, h.x), "第一次再按：目標＝自己當下位置");
+    run(w, 30, {}, null, [[30, 30]]);
+    t.ok(Math.abs(g.x - h.x) < 0.2, "場地滑到自己身邊");
     h.x -= 4;
     run(w, 1, { 0: { r: true } }, null, [[30, 30]]);
-    t.eq(g.tx, tx, "第二次再按沒有作用");
+    t.ok(near(g.tx, h.x), "第二次再按也有作用（使用者指示：次數不限）");
+    run(w, 30, {}, null, [[30, 30]]);
+    t.ok(Math.abs(g.x - h.x) < 0.2, "場地又滑到自己身邊");
+    run(w, 60 * 9, {}, null, [[30, 30]]);
+    t.ok(!h.skills.r.state.ground, "場地壽命仍從最初建立算（10 秒後消失）");
+    const before = { x: h.x };
+    run(w, 1, { 0: { r: true } }, null, [[30, 30]]);
+    t.ok(!h.skills.r.state.ground && before.x === h.x, "場地消失後再按沒有作用（還沒充能）");
   },
 
   "0125 寂星定：其他技能（含迴避）分 4 次共減 3.5 秒；冷卻鎖 1 秒"(t) {

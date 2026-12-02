@@ -205,7 +205,8 @@ export const vowLeap = {
 
 /**
  * 護爐境（規格 skill.0116，終極）：自身施放，在腳下祝福地面 10 秒；先給自己護盾、再給場內的自己與友方各一份（自己在場內所以兩份），
- * 0.3 秒後場內敵人光傷；場內每 >0.125 秒刷新 0.4 秒增益（自己 ×2＋不可阻擋）；開場 1 秒後可再按一次，把場地平滑移到自己當下位置。
+ * 0.3 秒後場內敵人光傷；場內每 >0.125 秒刷新 0.4 秒增益（自己 ×2＋不可阻擋）；開場 1 秒後可再按，把場地平滑移到自己當下位置。
+ * 偏離規格（使用者指示 2026-12-02「原本只能再按一次回到身邊，改成可以按很多次」）：規格的第二配置只能用一次；本作場地還在就能一直再按。
  * 冷卻鎖到場地結束才開始算（lockCooldownUntilKilled）。
  */
 export const anvilSanctum = {
@@ -214,7 +215,7 @@ export const anvilSanctum = {
     const p = skill.params;
     lockCooldown(world, skill, p.duration);
     const st = skill.state;
-    st.ground = { x: hero.x, y: hero.y, tx: hero.x, ty: hero.y, vx: 0, vy: 0, until: world.tick + ticks(p.duration), movableAt: world.tick + ticks(p.moveAfter), moved: false, nextZone: 0, lastCheck: -Infinity };
+    st.ground = { x: hero.x, y: hero.y, tx: hero.x, ty: hero.y, vx: 0, vy: 0, until: world.tick + ticks(p.duration), movableAt: world.tick + ticks(p.moveAfter), nextZone: 0, lastCheck: -Infinity };
     st.recastUntil = st.ground.until;
     const amount = p.shieldAp * hero.stats.abilityPower * growth(skill, p.shieldM);
     addShield(world, hero, amount, p.shieldTime); // 規格：先給施放者
@@ -225,9 +226,9 @@ export const anvilSanctum = {
   },
   recast(world, hero, skill) {
     const g = skill.state.ground;
-    if (!g || g.moved || world.tick < g.movableAt) return;
-    g.moved = true; // 規格：第二配置只能用一次；場地壽命仍從最初建立算
+    if (!g || world.tick < g.movableAt) return; // 可以按很多次（使用者指示）；場地壽命仍從最初建立算
     g.tx = hero.x; g.ty = hero.y; // 自身模式：沒有指定點 → 角色當下位置
+    g.nextZone = Math.min(g.nextZone, world.tick + ticks(0.25)); // 場地移到定位後，地面特效馬上在新位置重播（不等原本每秒一次）
     emitFx(world, skill, "blink", { x: g.x, y: g.y, dir: angleTo(g.x, g.y, g.tx, g.ty), distance: dist(g.x, g.y, g.tx, g.ty) });
   },
   tick(world, hero, skill) {
