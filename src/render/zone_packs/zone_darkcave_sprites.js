@@ -2,7 +2,7 @@
 // 造型照外觀規格包 ENEMIES_AND_BOSSES.md 的文字描述。簽名：(pose) => { buf, ax, ay, top, lights }；動畫欄位 state／t／cycle／move 由 src/render/enemy_anim.js 算。
 // 呼叫者：zone_darkcave.js（painters 表與新風格登記 styled）→ draw_world.js；素材綁定在 content/batches/zone_darkcave.js。畫法規則：docs/VISUAL_STYLE.md。
 import { Sheet, motion, lerp, by, zig, finishSprite, DARK } from "../sprites/style_kit.js";
-import { jointLeg, curve, beastLeg, arm, hover } from "../sprites/creature_kit.js";
+import { jointLeg, curve, beastLeg, arm, hover, spike as rockSpike } from "../sprites/creature_kit.js";
 
 // ───────────────────────── 灰絨掠翼 ─────────────────────────
 // 真蝙蝠式的小飛獸：小頭尖耳、兩片大塊酒紅翼膜、黑色硬翼骨、小後足，身體懸在翼根之間。沒有羽毛。
@@ -83,8 +83,7 @@ export function paintGloomshard(pose) {
   const s = new Sheet(72, 66), m = motion(pose), sw = m.swing, both = pose.move === "both";
   const cx = 34, gy = 60, wound = Math.max(0, -sw), fl = hover(m, 1.5);
   const hipY = gy - 20 + fl - m.flinch, shY = hipY - 12, headY = shY - 4, lag = m.lag * 2, lean = both ? 0 : sw * 1.5;
-  /** 一根晶棘：從 (x,y) 往 (dx,dy) 方向伸 len。 */
-  const spike = (x, y, dx, dy, len, w = 2) => s.poly([[x - dy * w, y + dx * w], [x + dx * len, y + dy * len], [x + dy * w, y - dx * w]], GS.shard, 0.15);
+  const spike = (x, y, dx, dy, len, w = 2) => rockSpike(s, x, y, dx, dy, len, w, GS.shard); // 一根暗晶棘
   s.poly([[cx - 4, hipY - 1], [cx + 4, hipY - 1], ...zig(cx + 7 + lag, cx - 7 + lag, gy - 5 + fl, 5, 5)], GS.hem, -0.1); // 破布下襬（不到地）
   s.blob(cx + lean, shY + 5, 5.5, 7, GS.core, 0.2); // 發光的身軀
   s.poly([[cx - 6 + lean, shY], [cx - 1 + lean, shY + 1], [cx - 3 + lean, shY + 9], [cx - 6.5 + lean, shY + 8]], GS.armor); // 左右兩塊紫黑甲

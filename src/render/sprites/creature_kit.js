@@ -1,4 +1,4 @@
-// 新風格（樣板 A）敵人的共用畫法：節肢腿、四足獸的腿、人形的腿與手臂、袍子、尾巴／飄帶、浮空的上下飄。
+// 新風格（樣板 A）敵人的共用畫法：節肢腿、四足獸的腿、人形的腿與手臂、袍子、尾巴／飄帶、錐刺、浮空的上下飄。
 // 這裡只放「好幾隻都會用到的肢體」；每隻的輪廓、色塊、辨識特徵還是寫在各區自己的繪製器裡（規格包 SIMPLE_ART_TARGET：相近骨架可共用動作模板）。
 // 呼叫者：src/render/sprites/forest.js、ink.js 與 src/render/zone_packs/ 的新風格繪製器。規則：docs/VISUAL_STYLE.md。
 import { ik2, lerp, zig } from "./style_kit.js";
@@ -70,6 +70,11 @@ export function arm(s, sx, sy, tx, ty, l1, l2, bend, w, upper, lower = upper, bi
  */
 export function robe(s, cx, topY, hemY, topHalf, hemHalf, color, lag = 0, o = {}) {
   s.poly([[cx - topHalf, topY], [cx + topHalf, topY], ...zig(cx + hemHalf + lag, cx - hemHalf + lag, hemY, o.amp ?? 3, o.teeth ?? 6)], color, o.bias ?? 0);
+}
+
+/** 一根錐刺（晶棘、岩刺、骨刺）：從 (x, y) 往 (dx, dy) 方向伸 len，根部半寬 w。 */
+export function spike(s, x, y, dx, dy, len, w, color, bias = 0.15) {
+  s.poly([[x - dy * w, y + dx * w], [x + dx * len, y + dy * len], [x + dy * w, y - dx * w]], color, bias);
 }
 
 /** 浮空單位這一格往上飄幾像素（待機與移動都用同一個呼吸節奏）。 */

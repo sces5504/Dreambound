@@ -50,12 +50,12 @@
 
 | ID | 名稱 | 繪製器 | 舊圖（寬×高；錨點左／右／上；離地） | 半徑 | 招式（模擬的 action 名稱） | 狀態 |
 |---|---|---|---|---|---|---|
-| `enemy.cinderwalker` | 裂焰行者 | `lavaCinderwalker` | 32×48；13／12／46 | 0.45 | cinderLine、cinderBlast、cinderResidue、cinderBackstep、cinderShift | 待做 |
-| `enemy.riftspider` | 赤縫伏蛛 | `lavaRiftspider` | 44×30；22／19／23 | 0.6 | spiderBite、spiderShot、spiderJump | 待做 |
-| `enemy.forgefist` | 赤爐重拳 | `lavaForgefist` | 60×56；28／27／41 | 1.3 | forgeVolley、forgeRing | 待做 |
-| `enemy.scorchtracker` | 燎痕追跡者 | `lavaScorchtracker` | 40×28；20／19／24 | 0.45 | wolfBite、wolfBlast | 待做 |
-| `enemy.lava_pillar` | 熔脈立柱 | `lavaPillar` | 28×64；12／11／61 | 0.7 | pillarBolt | 待做 |
-| `enemy.cinder_titan` | 赤燼泰坦（首領） | `lavaCinderTitan` | 84×96；41／40／86 | 1 | titanPunch、titanAltPunch、titanWallStun、titanStomp、titanJump、titanMeteor、titanRoar、titanBreath、titanShield、titanDash、titanSwipe、titanBomb | 待做 |
+| `enemy.cinderwalker` | 裂焰行者 | `lavaCinderwalker` | 32×48；13／12／46 | 0.45 | cinderLine、cinderBlast、cinderResidue、cinderBackstep、cinderShift | 做完｜預設＝雙手收胸前再一起往前導火（burn 階段維持出手）；blast（cinderBlast）＝雙手高舉再下壓 |
+| `enemy.riftspider` | 赤縫伏蛛 | `lavaRiftspider` | 44×30；22／19／23 | 0.6 | spiderBite、spiderShot、spiderJump | 做完｜預設（咬）＝前足抬起再撲；spit（spiderShot）＝前半身抬高、口器聚光；jump（spiderJump）＝收足壓低再彈開 |
+| `enemy.forgefist` | 赤爐重拳 | `lavaForgefist` | 60×56；28／27／41 | 1.3 | forgeVolley、forgeRing | 做完｜預設（forgeVolley）＝扭腰收右拳再砸下（punch 階段維持出手）；ring（forgeRing）＝雙拳高舉再砸地 |
+| `enemy.scorchtracker` | 燎痕追跡者 | `lavaScorchtracker` | 40×28；20／19／24 | 0.45 | wolfBite、wolfBlast | 做完｜一種樣式：弓背張口 → 往前撲咬。自爆（wolfBlast）沒有招式動作可讀（模擬只發預警圈），維持平常姿勢 |
+| `enemy.lava_pillar` | 熔脈立柱 | `lavaPillar` | 28×64；12／11／61 | 0.7 | pillarBolt | 做完｜不會動：裂光跟著呼吸明滅 |
+| `enemy.cinder_titan` | 赤燼泰坦（首領） | `lavaCinderTitan` | 84×96；41／40／86 | 1 | titanPunch、titanAltPunch、titanWallStun、titanStomp、titanJump、titanMeteor、titanRoar、titanBreath、titanShield、titanDash、titanSwipe、titanBomb | 做完｜punch（titanPunch、titanSwipe、titanWallStun）、punchL（titanAltPunch：換左臂）、stomp（titanStomp、titanJump）、dash（titanDash）、roar（titanRoar、titanBreath、titanMeteor、titanShield、titanBomb） |
 
 ### 霜燧峰
 
