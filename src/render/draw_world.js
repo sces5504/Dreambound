@@ -4,20 +4,22 @@ import { drawOre } from "./interact_marks.js";
 import { PX } from "./ground.js";
 import { HERO_LOOKS, paintHeroFigure } from "./sprites/heroes.js";
 import { STYLED_HEROES, paintStyledHero } from "./sprites/hero_styled.js";
-import { paintHero, paintHound } from "./sprites/characters.js";
+import { paintHero } from "./sprites/characters.js";
 import { FOREST_PAINTERS, FOREST_MOVE_KINDS } from "./sprites/forest.js";
-import { enemyAnim } from "./enemy_anim.js";
+import { enemyAnim, summonAnim } from "./enemy_anim.js";
 import { ZONE_PAINTERS, ZONE_THEMES, ZONE_PROJECTILES, ZONE_STYLED } from "./zone_packs/index.js";
 import { INK_PAINTERS, INK_STYLED } from "./sprites/ink.js";
 import { paintLittleBaam, paintMoltenWhelp } from "./sprites/summons.js";
+import { paintLeafHound, paintMoonWolf, SUMMON_MOVES } from "./sprites/summons_styled.js";
 import { paintTrunk, paintCanopy, paintRock, paintPillar, paintCampfireBase, paintShrine, paintBrazier, paintBrokenBough, paintAltar, paintGroundItem, paintShrineCore, RARITY_COLOR } from "./sprites/props.js";
 import { drawHunterMark } from "./hunter_fx.js";
 
 /** 靛痕庭樹冠色（墨藍紫，亮部帶淡紫）。 */
 const INK_LEAF = ["#0e1020", "#181a34", "#242650", "#333468", "#4b4886", "#7a70b0"];
 
-export const PAINTERS = { hero: paintHero, heroStyled: paintStyledHero, heroFigure: (pose) => paintHeroFigure(pose, HERO_LOOKS[pose.look] ?? HERO_LOOKS["hero.0006"]), hound: paintHound,
+export const PAINTERS = { hero: paintHero, heroStyled: paintStyledHero, heroFigure: (pose) => paintHeroFigure(pose, HERO_LOOKS[pose.look] ?? HERO_LOOKS["hero.0006"]),
   littleBaam: paintLittleBaam, moltenWhelp: paintMoltenWhelp,
+  leafHound: paintLeafHound, moonWolf: paintMoonWolf, // 新風格的召喚物：輕語的葉犬、月契狼（sprites/summons_styled.js）
   ...ZONE_PAINTERS, // 區域包的敵人繪製器（src/render/zone_packs/）
   ...FOREST_PAINTERS, ...INK_PAINTERS }; // 新風格（外觀翻新）的繪製器：暮穗林、靛痕庭的敵人與首領
 
@@ -25,7 +27,8 @@ export const PAINTERS = { hero: paintHero, heroStyled: paintStyledHero, heroFigu
  * 新風格的繪製器（繪製器名稱 → { moves: 招式 → 動作樣式, phases: 自己的階段分類 }）。有列在這裡的會拿到動畫姿勢（src/render/enemy_anim.js）。
  * 暮穗林在 sprites/forest.js、靛痕庭在 sprites/ink.js，其餘各區由區域包登記（zone_packs/index.js 的 ZONE_STYLED）。
  */
-export const STYLED = { ...Object.fromEntries(Object.keys(FOREST_PAINTERS).map((k) => [k, { moves: FOREST_MOVE_KINDS[k] }])), ...INK_STYLED, ...ZONE_STYLED };
+export const STYLED = { ...Object.fromEntries(Object.keys(FOREST_PAINTERS).map((k) => [k, { moves: FOREST_MOVE_KINDS[k] }])), ...INK_STYLED, ...ZONE_STYLED,
+  leafHound: { moves: SUMMON_MOVES }, moonWolf: { moves: SUMMON_MOVES } };
 
 export function createWorldDrawer(rc) {
   const { recoil, fx, juice, markers, flashUntil, afterimages, ghosts, looping, sprite, fallbackSprite, asset } = rc;
@@ -345,7 +348,8 @@ export function createWorldDrawer(rc) {
     // hover：浮空的召喚物（芒童、幼龍）靜止時也輪播影格；armorBroken／drawFlags：模擬給繪製器的外觀狀態（破甲裂殼、區域包自訂旗標）
     const pose = { action, moving: !!e.moving, hover: !!e.hover, frame: Math.floor(juice.time * 8 + e.id) % 4, facingLeft: Math.cos(e.dir) < 0, armorBroken: !!e.armorBroken, flags: e.drawFlags ?? null };
     const st = STYLED[painterName];
-    return st ? Object.assign(pose, enemyAnim(e, world, juice.time, st.moves, st.phases)) : pose;
+    if (!st) return pose;
+    return Object.assign(pose, e.type === "summon" ? summonAnim(e, juice.time) : enemyAnim(e, world, juice.time, st.moves, st.phases)); // 召喚物的動作資料跟敵人不一樣
   }
 
   function drawEnemy(ctx, em, e, c, world) {

@@ -78,3 +78,48 @@ export function enemyAnim(e, world, time, moveKinds = null, phaseKinds = null) {
   if ((before === "windup" || kind === "strike") && since < STRIKE_SECONDS) return striking(since < STRIKE_SECONDS / 2 ? 0.5 : 1, move);
   return settling();
 }
+
+/** 召喚物上一幀還在蓄勢（實體 → 樣式）：蓄勢結束的那一刻用它知道「剛出手」。 */
+const summonWound = new WeakMap();
+/** 召喚物剛出手的時刻（實體 → { at, move }）。 */
+const summonStruck = new WeakMap();
+const LEAP_PREP_TICKS = 12; // 月契狼起跳前的準備（skill.moon_pact_leap 的 leapPrep 0.2 秒；只影響蓄勢姿勢收多快）
+
+/**
+ * 英雄召喚物（輕語的葉犬、月契狼）→ 姿勢，欄位同 enemyAnim。它們的動作資料跟敵人不一樣（src/sim/batches/heroes_more_summons.js）：
+ *   普攻＝{ kind: "attack", t, windup }（都是 tick；蓄勢完當下判定，action 直接清掉，沒有「出手中」的階段）→ 蓄勢、出手姿勢停一下、收回。
+ *   月契狼的跳躍＝{ kind: "leap", phaseName: "windup" → "dash" }（heroes_more_nachia.js）→ 蹬低、整段伸展、落地收回。
+ * 呼叫者：draw_world.js 的 enemyPose。
+ */
+export function summonAnim(e, time) {
+  const now = Number.isFinite(time) ? time : 0;
+  const beat = Math.floor(now * FPS + (Number(e.id) || 0));
+  const a = e.action;
+  if (a?.kind === "leap") {
+    summonWound.delete(e);
+    if (a.phaseName === "dash") { lastStrike.set(e, { at: now, move: "leap" }); return { state: "attack", t: 1, cycle: 0, move: "leap" }; }
+    return { state: "windup", t: quantize(a.t / LEAP_PREP_TICKS, 4), cycle: 0, move: "leap" };
+  }
+  if (a?.kind === "attack") {
+    summonWound.set(e, "bite");
+    return { state: "windup", t: quantize(a.t / Math.max(1, a.windup), 4), cycle: 0, move: "bite" };
+  }
+  if (summonWound.has(e)) { // 上一幀還在蓄勢、現在沒有動作＝剛咬下去（被暈眩打斷的不算）
+    if (!e.statuses?.stun) summonStruck.set(e, { at: now, move: summonWound.get(e) });
+    summonWound.delete(e);
+  }
+  const hit = summonStruck.get(e);
+  if (hit) {
+    const since = now - hit.at;
+    if (since >= 0 && since < STRIKE_SECONDS) { lastStrike.set(e, { at: now, move: hit.move }); return { state: "attack", t: since < STRIKE_SECONDS / 2 ? 0.5 : 1, cycle: 0, move: hit.move }; }
+    summonStruck.delete(e);
+  }
+  const s = lastStrike.get(e);
+  if (s) {
+    const k = (now - s.at) / (e.moving ? RECOVER_WALKING : RECOVER_SECONDS);
+    if (k >= 0 && k < 1) return { state: "recover", t: Math.floor(k * 4) / 4, cycle: 0, move: s.move };
+    lastStrike.delete(e);
+  }
+  const state = e.moving ? "walk" : "idle";
+  return { state, t: 0, cycle: beat % (state === "walk" ? 4 : 16), move: "" };
+}

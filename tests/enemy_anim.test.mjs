@@ -1,6 +1,6 @@
 // 敵人的動作狀態（src/render/enemy_anim.js，只給畫面用）：招式階段 → 蓄勢／出手／收回的姿勢，以及多人客端看到的敵人也算得出同樣的姿勢。
 // 外觀翻新（docs/VISUAL_STYLE.md）V4 驗收用：這裡只讀模擬與連線的資料，不改任何東西。
-import { enemyAnim } from "../src/render/enemy_anim.js";
+import { enemyAnim, summonAnim } from "../src/render/enemy_anim.js";
 import { PAINTERS, STYLED } from "../src/render/draw_world.js";
 import { ASSETS_DEFAULT } from "../src/content/assets.js";
 import { match } from "./net_harness.mjs";
@@ -74,6 +74,28 @@ const tests = {
     }
     t.ok(painted > 20, `畫了 ${painted} 次`);
     t.ok(hostActing > 0 && seen.windup > 0 && seen.attack > 0, `客端看得到敵人蓄勢與出手：${JSON.stringify(seen)}（房主出招中的敵人次數 ${hostActing}）`);
+  },
+  "召喚物（葉犬、月契狼）：咬＝蓄勢 → 出手停一下 → 收回；被暈眩打斷不算出手；月契狼的跳躍用 leap"(t) {
+    const hound = { id: 1, moving: false, action: { kind: "attack", t: 10, windup: 20 } };
+    const w = summonAnim(hound, 1.0);
+    t.eq([w.state, w.t, w.move], ["windup", 0.5, "bite"]);
+    hound.action = null; // 蓄勢完當下判定，模擬直接把 action 清掉
+    const hit = summonAnim(hound, 1.02);
+    t.eq([hit.state, hit.move], ["attack", "bite"], "剛咬下去：出手姿勢");
+    t.eq(summonAnim(hound, 1.3).state, "recover", "之後收回");
+    t.eq(summonAnim(hound, 3).state, "idle", "收完回待機");
+    const stunned = { id: 2, moving: false, action: { kind: "attack", t: 5, windup: 20 } };
+    summonAnim(stunned, 1.0);
+    stunned.action = null; stunned.statuses = { stun: { until: 99 } };
+    t.ok(summonAnim(stunned, 1.02).state !== "attack", "蓄勢被暈眩打斷：不播出手");
+    const wolf = { id: 3, moving: false, action: { kind: "leap", phaseName: "windup", t: 6 } };
+    t.eq([summonAnim(wolf, 1).state, summonAnim(wolf, 1).move], ["windup", "leap"]);
+    wolf.action = { kind: "leap", phaseName: "dash", t: 3 };
+    t.eq([summonAnim(wolf, 1.1).state, summonAnim(wolf, 1.1).move], ["attack", "leap"]);
+    for (const name of ["leafHound", "moonWolf"]) {
+      t.ok(STYLED[name]?.moves?.bite && STYLED[name]?.moves?.leap, `${name} 登記了 bite／leap 兩種動作樣式`);
+      for (const pose of [w, hit, { state: "walk", cycle: 2 }, { state: "attack", t: 1, cycle: 0, move: "leap" }]) t.ok(PAINTERS[name]({ ...pose, facingLeft: false }), `${name} 的 ${pose.state} 畫得出來`);
+    }
   },
 };
 

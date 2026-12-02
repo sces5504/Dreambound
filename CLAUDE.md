@@ -129,7 +129,7 @@ src/run/                   ── 一局的流程與存檔 ──
   encounters.js / difficulty.js / commands.js 波次生成／難度（簡單／普通／困難／夢魘＋區域索引縮放 zoneScaling：週目前 before、週目後 after 段，照規格）／命令編碼
 src/render/                ── 畫面（只讀模擬）──
   renderer.js              每幀流程、鏡頭、共用畫面狀態 rc
-  enemy_anim.js            敵人的動作狀態（只給畫面用）：模擬的招式階段 → 新風格繪製器的姿勢（state／t／cycle／move）；階段分類 windup／hold／loop／strike／rest（可只改某一招的某個階段）；draw_world.js 的 enemyPose 呼叫
+  enemy_anim.js            敵人的動作狀態（只給畫面用）：模擬的招式階段 → 新風格繪製器的姿勢（state／t／cycle／move）；階段分類 windup／hold／loop／strike／rest（可只改某一招的某個階段）；summonAnim＝英雄召喚物（葉犬、月契狼）的姿勢；draw_world.js 的 enemyPose 呼叫
   camera_director.js       運鏡導演：cutscene.*／camera.cue 事件 → 鏡頭目標與縮放、電影黑邊、首領名稱字卡
   zone_packs/              區域包的畫面（敵人繪製器 painters、新風格登記 styled（招式樣式、階段分類、外觀旗標）、地面／樹冠／場景物件主題 themes；選用 projectiles＝投射物 style 畫法、draws＝每幀 top／overlay），index.js 合併進 draw_world／ground／lighting／renderer；各區敵人的新風格繪製器在 zone_<區>_sprites.js，特殊首領一位一個 zone_special_<首領>_sprites.js（zone_special_<首領>.js 只留主題、場景物件、流程畫面）
   interact_marks.js        「可以互動」的畫面提示：礦石本體、腳下呼吸光圈、頭上小菱形、混沌漩渦（3 選 1 上方）
@@ -150,7 +150,7 @@ src/render/                ── 畫面（只讀模擬）──
   ground.js / ambient.js / vfx.js / fx_bridge.js 地面預繪／螢火蟲光柱／預警與傷害數字（不能畫特效；reconcile＝範圍已經不在的預警自動收掉）／pixelfx 橋接（名稱由 fx_recipes.allFxNames 自動預載）
   ground_grid.js / room_fx.js 原版房間的地面與邊界預繪／房門、出口、傳送祭壇的 pixelfx
   icons.js / pixel.js      程式像素圖示／像素繪圖工具
-  sprites/                 characters.js（女武神舊圖（?assets=alt 用）＋召喚物用的四足犬）、heroes.js（舊的人形：伊芮、選角畫面鎖住角色的剪影）、props.js（場景物件、地上物品、祭壇晶核）、summons.js（英雄召喚物：芒童、熔心幼龍）
+  sprites/                 characters.js（女武神舊圖（?assets=alt 用））、heroes.js（舊的人形：伊芮、選角畫面鎖住角色的剪影）、props.js（場景物件、地上物品、祭壇晶核）、summons.js（英雄召喚物：芒童、熔心幼龍）、summons_styled.js（新風格的英雄召喚物：輕語的葉犬、月契狼）
                            新風格（外觀翻新，docs/VISUAL_STYLE.md；逐隻進度 docs/VISUAL_UNITS.md）：style.js 風格設定、style_kit.js 共用繪圖工具（Sheet、motion、finishSprite）、creature_kit.js 敵人共用的肢體畫法（節肢腿、四足、人形的腿與手臂、袍子、尾巴、直刃、錐刺、浮空飄動）、forest.js 暮穗林的新繪製器（五隻小怪＋裂冠）、ink.js 靛痕庭的新繪製器（五隻＋兩位首領）
                            新風格的角色：hero_kit.js 共用畫法（frame、arm、legs、face…）、hero_<角色>.js 一位一個檔案（八位：正面／側面／背面＋武器）、hero_styled.js 登錄表（角色 id → 繪製器＋出手時的武器；paintHeroById 給選角與圖鑑；伊芮走 heroes.js 的舊圖）
 src/audio/sfx.js           WebAudio 程式音效＋可替換音檔槽（assets/audio/sounds.json）；prefetch.js＝讀取畫面預先下載音檔（cachedFetch）；音樂音量節點
