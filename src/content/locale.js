@@ -299,7 +299,7 @@ export const LOCALE = {
     "mirage.sanctification.name": "幻膚・聖庇", "mirage.sanctification.desc": "讓 5.5 格內最多 8 隻其他怪物得到「庇護」（免疫傷害；離它 7 格就斷）。先打破它的護盾！",
     "mirage.status.delusional": "迷惘 {n}%", "mirage.status.silenced": "封語", "mirage.status.protected": "庇護",
     "fx.mirage.delusional": "迷惘", "fx.mirage.healReduced": "治療被削弱", "fx.mirage.silenced": "封語", "fx.mirage.ignored": "清明", "fx.mirage.shieldBreak": "護盾碎裂", "fx.mirage.break": "幻膚破碎",
-    "room.type.combat": "戰鬥", "room.type.rest": "營火", "room.type.event": "林間祠", "room.type.boss": "首領", "room.type.shop": "商人",
+    "room.type.combat": "戰鬥", "room.type.rest": "營火", "room.type.event": "林間祠", "room.type.boss": "首領", "room.type.shop": "商人", "room.type.merchant": "商人",
     "enemy.bristlefoot.desc": "四足獵犬。近身撲咬，會直線衝鋒穿過戰場。", "enemy.buttonback.desc": "成群的小甲蟲，貼身啃咬。", "enemy.mossbladder.desc": "遠程苔囊，吐出酸液後向後跳開。",
     "enemy.slatepincer.desc": "石殼鉗蟲。突刺與跳躍砸地；當小頭目時會沿途召喚鈕甲。", "enemy.burlmaul.desc": "榆木巨槌，永久不可阻擋；蓄力重錘與狂怒。", "enemy.riftcrown.desc": "暮穗林之主。放射飛彈、踩踏落點、延遲突刺；困難難度會召喚、放直線波與追蹤踩踏。",
     "move.bite": "撲咬", "move.charge": "衝鋒", "move.nip": "啃咬", "move.spit": "吐酸", "move.melee": "近身揮擊", "move.backdash": "後跳", "move.lunge": "突刺", "move.jump": "跳躍砸地",

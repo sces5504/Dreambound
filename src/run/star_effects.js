@@ -106,17 +106,26 @@ export function shopExtraCount(content, run, nodeIndex) {
   return n;
 }
 
+/** 拆解的夢塵加成比例（星座：拆解加成、記憶另加；Bismuth −35%）。只算、不改任何東西。 */
+function dismantleBonus(content, run, item) {
+  const isSkill = item.kind === "skill";
+  const atk = dismantleAtkStar(content, run);
+  return starValue(content, run.stars, "dismantleBonus") + (isSkill ? starValue(content, run.stars, "dismantleSkillBonus") : 0) - (atk ? content.get(atk.id).params.dismantleReduction : 0);
+}
+const dismantleAtkStar = (content, run) => (run.stars ?? []).find(({ id }) => content.has(id) && content.get(id).params.effects?.dismantleAtkSpd);
+
+/** 拆解前顯示給玩家看的夢塵（跟 starsOnDismantle 真的給的一樣；介面的拆解按鈕與提示用）。 */
+export const dismantlePreview = (content, run, item, baseDust) => Math.round(baseDust * (1 + dismantleBonus(content, run, item)));
+
 /** 拆解：回傳得到的夢塵（並加上金幣、攻速層數）。沒有星座時＝round(基礎值)。 */
 export function starsOnDismantle(content, run, item, baseDust) {
-  const isSkill = item.kind === "skill";
-  let bonus = starValue(content, run.stars, "dismantleBonus") + (isSkill ? starValue(content, run.stars, "dismantleSkillBonus") : 0);
-  const atk = (run.stars ?? []).find(({ id }) => content.has(id) && content.get(id).params.effects?.dismantleAtkSpd);
+  const bonus = dismantleBonus(content, run, item);
+  const atk = dismantleAtkStar(content, run);
   if (atk) {
-    // Bismuth：每拆一件攻速永久 +v（依稀有度倍率），但夢塵 −35%。層數記在星的紀錄上（存檔會一起存）
+    // Bismuth：每拆一件攻速永久 +v（依稀有度倍率），但夢塵 −35%（算在 dismantleBonus 裡）。層數記在星的紀錄上（存檔會一起存）
     const p = content.get(atk.id).params;
     const mult = { common: p.commonMult, rare: p.rareMult, epic: p.epicMult, legendary: p.legendaryMult }[content.get(item.id).rarity ?? "common"] ?? 1;
     atk.stacks = Math.round(((atk.stacks ?? 0) + mult) * 100) / 100;
-    bonus -= p.dismantleReduction;
   }
   const gained = Math.round(baseDust * (1 + bonus));
   run.dust += gained;

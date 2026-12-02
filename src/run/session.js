@@ -364,10 +364,23 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     refreshHero(w, type);
     // 多人：詛咒、清醒夢的效果是全隊共用的——這次提交如果改到它們（拿到／解除詛咒），其他人的英雄也要照新的重建
     if (coopRun() && w) runRef.players.forEach((_, i) => { if (i !== (seat ?? 0)) forPlayer(i, () => refreshHero(w, type)); });
+    persistHpAfterClear(w);
     if (midRunSaveAllowed(w)) store.save(s.run); // 戰鬥中（還沒清房）不寫續玩存檔：清房時一起存（規格 IsEligibleForMidRunSave）
     else s.unsavedCommits = true;
     syncLoot();
     return result;
+  }
+
+  /**
+   * 清完的房間（或非戰鬥房）裡生命變了（指引祭壇補血、崩解祭壇付生命換金幣…）：跟著這次提交寫回 run。
+   * 不寫的話重開遊戲會退回清房當時的生命——補的血不見，付掉的生命退回來但金幣留著（可以重複刷）。
+   */
+  function persistHpAfterClear(w) {
+    const run = s.run;
+    if (!w?.hero?.alive || !w.flags.cleared || run.phase !== "room") return;
+    const hp = Math.max(1, Math.round(w.hero.hp));
+    run.hp = hp; // 清過的房間重建時用這個
+    if (run.roomEntry && !run.cleared.includes(run.currentNode)) run.roomEntry.hp = hp; // 非戰鬥房（還沒離開）重建時用進房時的生命
   }
 
   /**
@@ -829,6 +842,8 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     }
     // 戰鬥中被擋下的提交：清房後補存（被獵人佔領的回訪房不走上面的清房分支，也要存）
     if (s.unsavedCommits && w.flags.cleared && run.phase === "room") { s.unsavedCommits = false; store.save(run); }
+    // 迎接波打完、房間也清了：記下來（不記的話每次重開遊戲都再刷一次迎接波、再拿一次它的金幣，出口也重新鎖上）
+    if (w.welcome?.state === "done" && run.roomEntry?.hunted && run.phase === "room" && run.cleared.includes(run.currentNode)) { run.roomEntry.hunted = false; store.save(run); }
     syncAfterClear(w);
     // 終局（樞光庭：三誓斷界者死亡後的光柱演出完成）：放下手持物、成功結算（只提交一次）
     if (w.flags.dropHeldRequested) { w.flags.dropHeldRequested = false; if (run.held && run.phase === "room") commit("dropHeld", dropHeld(run, w.hero)); }

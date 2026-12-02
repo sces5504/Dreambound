@@ -10,6 +10,7 @@ import { editShrineCost } from "../run/room_props.js";
 import { guidanceCost } from "../run/star_effects.js"; // 指引祭壇的實際價格
 import { KEY_LABELS } from "../input/input.js";
 import { ACTIVE_SLOTS, dustValue, wellRefund, findGem, sellValue } from "../run/run.js";
+import { dismantlePreview } from "../run/star_effects.js";
 import { destinyCost } from "../run/room_props.js";
 import { el, esc, fmt } from "./dom.js";
 import { iconImg, itemCard } from "./item_view.js";
@@ -211,7 +212,7 @@ export function createHud({ content }) {
       key = `item${item.uid}${run.held?.uid ?? ""}`;
       html = `${itemCard(content, item, esc(extra))}
         <div class="prompt-keys"><span><span class="kbd">${KEY_LABELS.interact}</span>${esc(t(run.held ? "ui.prompt.swapHeld" : "ui.prompt.pickup"))}</span>
-        <span><span class="kbd hold-key">${KEY_LABELS.dismantle}</span>${esc(fmt(t("ui.prompt.dismantle"), { n: dustValue(content, item) + wellRefund(item) }))}</span></div>`;
+        <span><span class="kbd hold-key">${KEY_LABELS.dismantle}</span>${esc(fmt(t("ui.prompt.dismantle"), { n: dismantlePreview(content, run, item, dustValue(content, item)) + wellRefund(item) }))}</span></div>`;
     } else if (near?.kind === "buy") {
       const g = near.goods;
       key = `buy${g.uid}${(run.gold ?? 0) >= g.price}`;

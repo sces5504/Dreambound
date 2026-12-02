@@ -6,7 +6,8 @@
 
 import { t } from "../content/locale.js";
 import { KEY_LABELS } from "../input/input.js";
-import { ACTIVE_SLOTS, upgradeCost, dustValue, wellRefund, sellValue } from "../run/run.js";
+import { ACTIVE_SLOTS, upgradeCost, dustValue, wellRefund, sellValue, hasMerchant } from "../run/run.js";
+import { dismantlePreview } from "../run/star_effects.js";
 import { editShrineCost } from "../run/room_props.js";
 import { el, esc, hoverSounds } from "./dom.js";
 import { iconImg, itemCard, rarityOf } from "./item_view.js";
@@ -50,9 +51,9 @@ export function createEditPanel({ content, audio, actions }) {
       return `<button class="btn small up" ${attr}>${esc(t("ui.edit.shrine." + kind))} ${cost}${esc(t("ui.edit.unit." + kind))}</button>`;
     };
     const eq = run.equipment;
-    const shop = run.map.nodes[run.currentNode]?.type === "merchant"; // 商人房：可以賣出
+    const shop = hasMerchant(content, run); // 這裡有商人（商人房沒撤離，或無人商店）：可以賣出
     // 拆解（夢塵）／賣出（金幣）按鈕；target 寫成 data-t="skill:q" / "essence:q:1" / "held"
-    const acts = (item, tgt) => `<span class="item-acts"><button class="btn tiny act-dis" data-dis="${tgt}" title="${esc(t("ui.held.dismantle"))}">${esc(t("ui.act.dismantle"))} +${dustValue(content, item) + wellRefund(item)}</button>${shop ? `<button class="btn tiny act-sell" data-sell="${tgt}" title="${esc(t("ui.act.sell"))}">${esc(t("ui.act.sell"))} +${sellValue(content, item)}</button>` : ""}</span>`;
+    const acts = (item, tgt) => `<span class="item-acts"><button class="btn tiny act-dis" data-dis="${tgt}" title="${esc(t("ui.held.dismantle"))}">${esc(t("ui.act.dismantle"))} +${dismantlePreview(content, run, item, dustValue(content, item)) + wellRefund(item)}</button>${shop ? `<button class="btn tiny act-sell" data-sell="${tgt}" title="${esc(t("ui.act.sell"))}">${esc(t("ui.act.sell"))} +${sellValue(content, item)}</button>` : ""}</span>`;
     const skillCard = (slot) => {
       const s = eq.slots[slot];
       const def = s ? content.get(s.id) : null;

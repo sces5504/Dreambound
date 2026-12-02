@@ -646,7 +646,8 @@ export function buyItem(content, run, uid, at) {
 /** 這裡有商人可以賣東西：商人房，或房間固定設施有無人商店（樞光庭起點房；規格 PropEnt_Merchant_Unmanned 繼承 Jonas）。 */
 export function hasMerchant(content, run) {
   const node = run.map.nodes[run.currentNode];
-  return node.type === "merchant" || !!(node.roomId && content.has(node.roomId) && content.get(node.roomId).params.fixedProps?.some((f) => f.kind === "unmannedMerchant"));
+  if (node.type === "merchant") return !merchantFled(node); // 被獵人佔領、商人撤離了：沒人收
+  return !!(node.roomId && content.has(node.roomId) && content.get(node.roomId).params.fixedProps?.some((f) => f.kind === "unmannedMerchant"));
 }
 
 /** 把手上的物品賣給商人（0.7 倍價值）。 */
