@@ -4,14 +4,18 @@
 // 呼叫者：draw_world.js 的 enemyPose。繪製器怎麼用這些欄位：src/render/sprites/style_kit.js 的 motion。
 
 // 招式階段的名字分三類（名字來自 src/sim/enemies/ 與 src/sim/batches/zone_*.js 的 startAction）。沒列到的一律當「收招」。
+// 這兩個集合是全遊戲共用的：加名字前先確認別區沒有把同一個名字用成相反的意思；有衝突就用繪製器自己的表（phaseKinds）蓋過去。
 /** 蓄勢：身體收起來、武器往後拉，進度 0 → 1。 */
-const WINDUP = new Set(["windup", "charge", "call", "channel", "rise", "mark", "aim", "lane", "warn", "seek", "roar", "cast"]);
+const WINDUP = new Set(["windup", "charge", "call", "channel", "rise", "mark", "aim", "lane", "warn", "seek", "roar", "cast", "lock", "crouch", "stomp", "settle", "descend", "decide"]);
 /** 出手中：整段維持「打出去」的姿勢（衝刺、跳躍、連發…）。 */
-const HOLD = new Set(["dash", "jump", "blink", "strike", "throw", "volley", "shoot", "sweep", "barrage", "air", "thrust", "spin", "slam", "stomp", "storm", "step", "teleport", "shift", "land"]);
-const HOLD_PREFIX = /^(wave|fall|lines|seed)/;
+const HOLD = new Set(["dash", "jump", "blink", "strike", "throw", "volley", "shoot", "sweep", "barrage", "air", "thrust", "spin", "slam", "storm", "teleport", "shift", "land",
+  "second", "leap", "bite", "push", "curve", "fan", "rush", "fly"]);
+const HOLD_PREFIX = /^(wave|fall|lines|seed|step)/;
 
-function phaseKind(name) {
+/** over＝這隻繪製器自己的「階段名稱 → windup／hold／rest」（沒有就看上面兩個共用集合）。 */
+function phaseKind(name, over) {
   if (!name) return "none";
+  if (over?.[name]) return over[name];
   if (WINDUP.has(name) || name.startsWith("track")) return "windup";
   if (HOLD.has(name) || HOLD_PREFIX.test(name)) return "hold";
   return "rest";
@@ -34,8 +38,9 @@ const quantize = (v, steps) => Math.round(clamp01(v) * steps) / steps;
  *   state：idle／walk／windup／attack／recover；t：這個狀態的進度（已切格）；cycle：走路與呼吸的循環格數；
  *   move：這一招的動作樣式（moveKinds＝繪製器檔案裡「招式名稱 → 樣式」的表；沒有表或沒列到＝""）。
  * time＝畫面時鐘（秒）：輪播走路與呼吸、計算出手後收回的進度。
+ * phaseKinds＝這隻自己的階段分類（選用；同一個階段名字在這隻身上的意思跟共用集合不一樣時才給）。
  */
-export function enemyAnim(e, world, time, moveKinds = null) {
+export function enemyAnim(e, world, time, moveKinds = null, phaseKinds = null) {
   const now = Number.isFinite(time) ? time : 0;
   const beat = Math.floor(now * FPS + (Number(e.id) || 0));
   const loop = (state) => ({ state, t: 0, cycle: beat % (state === "walk" ? 4 : 16), move: "" });
@@ -53,8 +58,8 @@ export function enemyAnim(e, world, time, moveKinds = null) {
   };
   if (!a) return settling();
   const move = moveKinds?.[a.name] ?? "";
-  const kind = phaseKind(a.phaseName);
-  const before = phaseKind(a.phases?.[a.index - 1]?.name); // 上一個階段是哪一類（客端也有 phases 的名字）
+  const kind = phaseKind(a.phaseName, phaseKinds);
+  const before = phaseKind(a.phases?.[a.index - 1]?.name, phaseKinds); // 上一個階段是哪一類（客端也有 phases 的名字）
   const since = Number.isFinite(a.t) ? Math.max(0, a.t) : 0; // 這個階段已經過了幾秒
 
   if (kind === "windup") {

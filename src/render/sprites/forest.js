@@ -1,9 +1,8 @@
 // 暮穗林敵人的新風格繪製器（外觀翻新，樣板 A）：棘足、鈕甲、苔囊、磐鉗、榆槌、裂冠。造型照外觀規格包 ENEMIES_AND_BOSSES.md 的文字描述。
 // 簽名跟舊繪製器一樣：(pose) => { buf, ax, ay, top, lights }。pose 多了動畫欄位 state／t／cycle／move（src/render/enemy_anim.js 算）。
 // 呼叫者：draw_world.js 的 PAINTERS（綁定在 src/content/assets.js）。畫法規則：docs/VISUAL_STYLE.md。
-import { Sheet, motion, ik2, lerp, by, zig, finishSprite } from "./style_kit.js";
-
-const DARK = "#14161c";
+import { Sheet, motion, ik2, lerp, by, zig, finishSprite, DARK } from "./style_kit.js";
+import { jointLeg } from "./creature_kit.js";
 
 // ───────────────────────── 棘足 ─────────────────────────
 // 苔綠覆葉、肩背高高隆起、頭埋在兩肩之間、長前臂大爪、後足短、暗色腹部。
@@ -65,14 +64,6 @@ export function paintBristlefoot(pose) {
   s.light(ex + 0.5, ey + 0.5, 1.4, [255, 220, 110]);
   foreArm(false);
   return finishSprite(s, 24, gy, 25, pose.facingLeft); // 錨點在身體中間偏前（肩的下方）
-}
-
-// ───────────────────────── 節肢類共用 ─────────────────────────
-/** 節肢的一條腿：髖 → 膝 → 腳尖（兩節，越往腳尖越細）；tipColor＝腳尖的一點亮色（遠側的腿不給）。點＝[x, y]。 */
-function jointLeg(s, hip, knee, tip, w, color, bias = 0, tipColor = null) {
-  s.limb(hip[0], hip[1], knee[0], knee[1], w, w * 0.8, color, bias);
-  s.limb(knee[0], knee[1], tip[0], tip[1], w * 0.8, 1, color, bias);
-  if (tipColor) s.px(tip[0], tip[1], tipColor);
 }
 
 // ───────────────────────── 鈕甲 ─────────────────────────

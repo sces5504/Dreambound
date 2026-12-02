@@ -1,10 +1,10 @@
 // 新風格（樣板 A）角色的共用畫法：這一格的身體位置（frame）、兩節手臂、眼睛、劍、收尾。
 // 每位角色自己一個檔案（hero_<角色>.js），只寫「底色＋部件形狀」；位置都用風格設定裡的人形骨架（STYLE.human）算。
 // 畫的順序固定：背後的布與頭髮 → 腳 → 裙／下襬 → 身體 → 手與武器 → 頭。呼叫者：hero_*.js。規則：docs/VISUAL_STYLE.md。
-import { Sheet, motion, ik2, lerp, zig, finishSprite } from "./style_kit.js";
+import { Sheet, motion, ik2, lerp, zig, finishSprite, DARK, aim } from "./style_kit.js";
 import { STYLE } from "./style.js";
 
-export const DARK = "#14161c";
+export { DARK, aim };
 
 /** 一雙眼睛：左右對稱，各一個像素。 */
 export function eyes(s, cx, y, gap, color) {
@@ -35,9 +35,6 @@ export function pole(s, x0, y0, x1, y1, color) {
   s.stroke(x0 + ox, y0 + oy, x1 + ox, y1 + oy, s.tone(color, -1));
   s.stroke(x0, y0, x1, y1, color);
 }
-
-/** 角度（度）→ 單位方向 [x, y]。0＝畫面右、90＝往下、-90＝往上。 */
-export const aim = (deg) => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
 
 /** 兩節手臂：肩 → 手，回傳手的位置（hx, hy）。upper／lower＝上臂、前臂的底色；w＝前臂加粗（寬袖）。 */
 export function arm(s, K, sx, sy, tx, ty, bend, upper, lower, w = 0) {

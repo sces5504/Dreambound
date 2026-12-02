@@ -7,8 +7,8 @@ import { STYLED_HEROES, paintStyledHero } from "./sprites/hero_styled.js";
 import { paintHero, paintHound } from "./sprites/characters.js";
 import { FOREST_PAINTERS, FOREST_MOVE_KINDS } from "./sprites/forest.js";
 import { enemyAnim } from "./enemy_anim.js";
-import { ZONE_PAINTERS, ZONE_THEMES, ZONE_PROJECTILES } from "./zone_packs/index.js";
-import { paintHangblade, paintRentsleeve, paintHookspear, paintInkeave, paintEmberhorn, paintFlintseal, paintFoldedge } from "./sprites/ink.js";
+import { ZONE_PAINTERS, ZONE_THEMES, ZONE_PROJECTILES, ZONE_STYLED } from "./zone_packs/index.js";
+import { INK_PAINTERS, INK_STYLED } from "./sprites/ink.js";
 import { paintLittleBaam, paintMoltenWhelp } from "./sprites/summons.js";
 import { paintTrunk, paintCanopy, paintRock, paintPillar, paintCampfireBase, paintShrine, paintBrazier, paintBrokenBough, paintAltar, paintGroundItem, paintShrineCore, RARITY_COLOR } from "./sprites/props.js";
 import { drawHunterMark } from "./hunter_fx.js";
@@ -17,14 +17,15 @@ import { drawHunterMark } from "./hunter_fx.js";
 const INK_LEAF = ["#0e1020", "#181a34", "#242650", "#333468", "#4b4886", "#7a70b0"];
 
 export const PAINTERS = { hero: paintHero, heroStyled: paintStyledHero, heroFigure: (pose) => paintHeroFigure(pose, HERO_LOOKS[pose.look] ?? HERO_LOOKS["hero.0006"]), hound: paintHound,
-  hangblade: paintHangblade, rentsleeve: paintRentsleeve, hookspear: paintHookspear, inkeave: paintInkeave, emberhorn: paintEmberhorn, flintseal: paintFlintseal, foldedge: paintFoldedge,
   littleBaam: paintLittleBaam, moltenWhelp: paintMoltenWhelp,
   ...ZONE_PAINTERS, // 區域包的敵人繪製器（src/render/zone_packs/）
-  ...FOREST_PAINTERS }; // 新風格（外觀翻新）的繪製器：暮穗林的敵人與首領
+  ...FOREST_PAINTERS, ...INK_PAINTERS }; // 新風格（外觀翻新）的繪製器：暮穗林、靛痕庭的敵人與首領
 
-/** 新風格繪製器的「招式 → 動作樣式」表（繪製器名稱 → 表）。有列在 STYLED 的繪製器會拿到動畫姿勢（src/render/enemy_anim.js）。 */
-const STYLED = new Set(Object.keys(FOREST_PAINTERS));
-const MOVE_KINDS = { ...FOREST_MOVE_KINDS };
+/**
+ * 新風格的繪製器（繪製器名稱 → { moves: 招式 → 動作樣式, phases: 自己的階段分類 }）。有列在這裡的會拿到動畫姿勢（src/render/enemy_anim.js）。
+ * 暮穗林在 sprites/forest.js、靛痕庭在 sprites/ink.js，其餘各區由區域包登記（zone_packs/index.js 的 ZONE_STYLED）。
+ */
+export const STYLED = { ...Object.fromEntries(Object.keys(FOREST_PAINTERS).map((k) => [k, { moves: FOREST_MOVE_KINDS[k] }])), ...INK_STYLED, ...ZONE_STYLED };
 
 export function createWorldDrawer(rc) {
   const { recoil, fx, juice, markers, flashUntil, afterimages, ghosts, looping, sprite, fallbackSprite, asset } = rc;
@@ -343,7 +344,8 @@ export function createWorldDrawer(rc) {
     if (ph === "dash") action = "dash";
     // hover：浮空的召喚物（芒童、幼龍）靜止時也輪播影格；armorBroken／drawFlags：模擬給繪製器的外觀狀態（破甲裂殼、區域包自訂旗標）
     const pose = { action, moving: !!e.moving, hover: !!e.hover, frame: Math.floor(juice.time * 8 + e.id) % 4, facingLeft: Math.cos(e.dir) < 0, armorBroken: !!e.armorBroken, flags: e.drawFlags ?? null };
-    return STYLED.has(painterName) ? Object.assign(pose, enemyAnim(e, world, juice.time, MOVE_KINDS[painterName])) : pose;
+    const st = STYLED[painterName];
+    return st ? Object.assign(pose, enemyAnim(e, world, juice.time, st.moves, st.phases)) : pose;
   }
 
   function drawEnemy(ctx, em, e, c, world) {
@@ -414,7 +416,8 @@ export function createWorldDrawer(rc) {
     // 發光點（靛痕庭敵人的眼、刃、燃角…）；首領狂暴時更亮；chargeGlow（裂冠）：蓄力越久越亮、第二階段更亮
     const glowBoost = m.chargeGlow ? chargeK * 0.8 + (e.ai?.phase2 ? 0.25 : 0) : 0;
     if (m.lights) for (const L of m.lights) {
-      const k = (pose.action === "windup" ? 1 : 0.6) + 0.15 * Math.sin(juice.time * 4 + e.id) + (e.raging ? 0.3 : 0) + glowBoost;
+      const winding = pose.state ? pose.state === "windup" : pose.action === "windup"; // 新風格：任何蓄勢階段都變亮
+      const k = (winding ? 1 : 0.6) + 0.15 * Math.sin(juice.time * 4 + e.id) + (e.raging ? 0.3 : 0) + glowBoost;
       em.fillStyle = `rgba(${L.c[0]},${L.c[1]},${L.c[2]},${Math.min(1, 0.55 * k)})`;
       em.beginPath(); em.arc(lx(pose.facingLeft ? s.canvas.width - L.x : L.x), ly(L.y), L.r * scaleUp, 0, Math.PI * 2); em.fill();
     }

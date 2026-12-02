@@ -9,6 +9,11 @@ export function unpack(v) {
   return "#" + ((1 << 24) | ((v & 255) << 16) | (((v >> 8) & 255) << 8) | ((v >> 16) & 255)).toString(16).slice(1);
 }
 
+/** 最深的細節色（眼洞、鼻腔、嘴縫）。 */
+export const DARK = "#14161c";
+/** 角度（度）→ 單位方向 [x, y]。0＝畫面右、90＝往下、-90＝往上。 */
+export const aim = (deg) => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
 

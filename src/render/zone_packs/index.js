@@ -12,6 +12,9 @@ import zonespecial from "./zone_special.js";
 
 const ALL = [zonedarkcave, zonelavaland, zonesnowmountain, zonesky, zonedespair, zonespecial];
 export const ZONE_PAINTERS = Object.assign({}, ...ALL.map((p) => p.painters ?? {}));
+// 新風格（外觀翻新，docs/VISUAL_STYLE.md）的繪製器：區域包在 styled 列出「繪製器名稱 → 設定」，draw_world.js 才會給它動畫姿勢（state／t／cycle／move）。
+//   設定＝{ moves: 招式名稱 → 動作樣式（選用）, phases: 這隻自己的階段分類（選用，見 enemy_anim.js）, looks: 外觀旗標的所有值（選用，檢查工具逐一畫） }
+export const ZONE_STYLED = Object.assign({}, ...ALL.map((p) => p.styled ?? {}));
 export const ZONE_THEMES = Object.assign({}, ...ALL.map((p) => p.themes ?? {}));
 // 選用：projectiles＝投射物 style → 畫法 (ctx, em, p, c, world)（draw_world.js drawProjectile）；
 //   draws＝每幀額外畫的東西 [{ top(sctx, ectx, c, world, rc)?, overlay(octx, world, rc)? }]（renderer.js：top 在前景特效之後、overlay 在覆蓋層最後）。

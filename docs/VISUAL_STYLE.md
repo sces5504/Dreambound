@@ -1,6 +1,6 @@
 # 外觀翻新：風格與做法紀錄
 
-> 2026-12-02 開始。**現況：使用者選定樣板 A（精修現行）；棘足與裂冠已經用新風格接進遊戲，其餘照這份做。**
+> 2026-12-02 開始。**現況：使用者選定樣板 A（精修現行）；暮穗林、八位角色、靛痕庭已換新風格，其餘各區照 `docs/PLAN.md` 的 V3 分階段做；逐隻的進度在 `docs/VISUAL_UNITS.md`。**
 > 規格來源：`/Users/roy/Documents/ChatGPT/sodrecomp/deliverables/visual_overhaul 2/`（先讀 `START_HERE_CLAUDE.md`、`VISUAL_ONLY_CONTRACT.md`、`SIMPLE_ART_TARGET.md`）。
 > 交接文件的重點已整理在本檔最後一節。
 
@@ -21,7 +21,8 @@
 |---|---|
 | `src/render/sprites/style.js` | 風格設定 `STYLE`（樣板 A 的定案數字；要整體調畫風只改這裡） |
 | `src/render/sprites/style_kit.js` | `Sheet`（在 `PixelBuffer` 上加依風格上明暗的 `blob` 橢圓、`poly` 多邊形、`limb` 手腳；`light` 發光點）、`ik2`（兩節手臂／腿的關節）、`motion`（姿勢 → 動作量）、`by`、`zig`、`finishSprite`（描邊、裁空白、翻面） |
-| `src/render/sprites/forest.js` | 暮穗林的新風格繪製器：棘足、裂冠（之後同一區的其他敵人也放這裡；別區開自己的檔案） |
+| `src/render/sprites/forest.js`、`ink.js` | 暮穗林、靛痕庭的新風格繪製器（檔案最後匯出繪製器表與設定 `INK_STYLED`）。其餘各區在 `src/render/zone_packs/` 原本的檔案裡原地重寫 |
+| `src/render/sprites/creature_kit.js` | 敵人共用的肢體畫法：`jointLeg` 節肢腿、`beastLeg`／`beastLegs` 四足獸的腿、`bipedLegs` 人形的腿、`arm` 兩節手臂、`robe` 袍子與破邊下襬、`curve` 尾巴／飄帶、`hover` 浮空的上下飄 |
 | `src/render/enemy_anim.js` | 模擬的「招式階段」→ 繪製器的姿勢（`state`／`t`／`cycle`／`move`）；只讀實體，不在實體上寫東西 |
 | `src/render/sprites/hero_kit.js` | 角色共用的畫法：`frame`（這一格頭肩腰腳的位置）、`arm`、`legs`、`face`、`wavyHair`、`sword`、`pole`、`done`（收尾，回傳手的位置 `hand`） |
 | `src/render/sprites/hero_<角色>.js` | 一位角色一個檔案（八個）：正面 `front`、側面 `side`、背面 `back`，加上自己的武器與帽子 |
@@ -73,8 +74,20 @@
 - **招式 → 動作樣式**：一隻有好幾招時，在繪製器的檔案寫一張表（例：`RIFT_MOVES`：砸地 slam＝踩踏／追蹤踩踏／大招，爪擊 claw＝衝刺，施法 cast＝飛彈／直線／召喚／閃現），`pose.move` 拿到的是樣式名稱。不是每招一套動畫，是幾招共用一個樣式（規格包 `SIMPLE_ART_TARGET.md`）。
 - 多人客端：動作資料（`e.action` 的名字、階段、`t`、`until`、`phases` 的名字）有同步，同一套算法直接可用。
 
-**接一隻新的敵人**：1. 在該區的 sprites 檔寫 `paintXxx(pose)`；2. 加進該檔匯出的繪製器表（`FOREST_PAINTERS`），有多招就加進招式表（`FOREST_MOVE_KINDS`）；3. `src/content/assets.js` 把 `painter` 指過去；
-4. 舊繪製器沒人用了就刪掉；5. `sheet.mjs --check`、看圖、進遊戲看每一招；6. 跑第 4 節的測試。別的區域開新檔時，在 `draw_world.js` 的 `PAINTERS`／`STYLED`／`MOVE_KINDS` 各併一行。
+**接一隻新的敵人（或翻新一隻舊的）**：
+1. 在該區的檔案**原地重寫** `paintXxx(pose)`（繪製器名稱、匯出的函式名稱都不改，內容綁定與測試的 import 才不用動）。先看 `docs/VISUAL_UNITS.md` 那一列：舊圖的尺寸與落腳點、判定半徑、有哪些招式。
+2. 招式分成 2–4 種動作樣式，寫一張「招式名稱 → 樣式」的表；舊圖用 `pose.action === "charge"` 區分的姿勢（例：環爆 vs 出拳）要用樣式接回來。
+3. 登記成新風格：暮穗林／靛痕庭在檔案最後的 `…_STYLED`；區域包在 `export default` 加 `styled: { 繪製器名稱: { moves, phases, looks } }`
+   （`moves`＝招式表；`phases`＝這隻自己的階段分類，同一個名字跟共用集合意思不同時才給；`looks`＝外觀旗標 `pose.flags` 的所有值，檢查工具逐一畫）。
+   `zone_packs/index.js` 併成 `ZONE_STYLED`，`draw_world.js` 的 `STYLED` 有列到的才會拿到動畫姿勢。
+4. 這一區模擬用到的階段名稱（`grep 'name: "' src/sim/batches/zone_<區>*.js`，還有 `dashPhase("…")`、`movePhase("…")` 這類）沒列在 `enemy_anim.js` 的就補上；加之前確認別區沒有相反的用法。
+5. 外觀旗標（`pose.flags`＝模擬的 `e.drawFlags`、`pose.armorBroken`）每個值都要畫得出看得出差別的圖；沒有旗標、沒有 `state`（屍體、特效用的站姿）也要畫得出來。
+6. `sheet.mjs --check <名稱>`、看放大圖、跑第 4 節的測試、進遊戲看。更新 `docs/VISUAL_UNITS.md` 那一列。
+
+**畫的時候容易犯的錯**（靛痕庭的教訓）：
+- 手臂的目標離肩膀太近，手肘會往外頂（像插腰或鐵絲）：垂手的目標距離抓「上臂＋前臂」的 0.9–0.96。
+- 正面站姿的人形**用畫面右邊（面向的那一側）的手出招**，手伸出身體輪廓才看得出來；從身後那隻手橫過身體打，白色手臂疊在白色胸口上會看不見（裂冠的爪很大所以例外）。
+- 出招的肢體另外畫時，原本站著的那一隻要先拿掉（燼角伏獸拍擊：`beastLegs` 的 `noFront`），不然會多一條腿。
 
 ## 3. 已經畫的對象與設計依據
 
@@ -96,8 +109,8 @@
 | 赤鐵 `hero.emberanvil` | 同上（`hero.emberanvil.png`） | 魁梧（肩寬）、亂翹紅髮與大鬍子、皮甲扣帶、米色捲袖與大手套、皮條戰裙與紅垂布、破舊紅披風、日輪紋大鍛錘 |
 | 星屑 `hero.cinderloom` | 同上（`hero.cinderloom.png`） | **女性**：銀紫短波浪髮、寬檐紫巫師帽（金月扣）、收腰深紫外套（金邊、下擺展開、紫紅內襯）、細腿短跟靴、掌上的星晶 |
 
-暮穗林六隻、八位角色＝已接進遊戲（伊芮沒有新圖，維持舊的人形）。
-還沒做的：其餘 58 個敵人與首領；角色的閃避／格擋／施法沒有專屬姿勢（出手一律是「持武器的手往前伸」）。
+暮穗林六隻、八位角色、靛痕庭七隻＝已接進遊戲（伊芮沒有新圖，維持舊的人形）。靛痕庭以後每隻保留的特徵寫在 `docs/VISUAL_UNITS.md` 與各繪製器上方的註解，這張表不再逐隻加。
+還沒做的：其餘 47 個敵人與首領（`docs/PLAN.md` V3-2 起）；角色的閃避／格擋／施法沒有專屬姿勢（出手一律是「持武器的手往前伸」）。
 
 ### 3.1 角色的做法（八位都一樣）
 
@@ -120,9 +133,10 @@
 
 ## 4. 檢查工具
 
-- `node demos/visual_styles/sheet.mjs --check`：全部對象 × 狀態 × 進度 × 循環格 × 朝向 × 招式樣式跑一遍，不能丟錯、不能碰到畫布邊（58 萬個姿勢，約 2 分鐘；角色含「武器在手上」與「出手」兩種）。
+- `node demos/visual_styles/sheet.mjs --check [對象,..]`：每個對象把**遊戲裡真的會出現的姿勢**都畫一遍（待機 16 格、走路 4 格；每個招式樣式的蓄勢 7 格、出手 2 格、收回 4 格；× 面向左右 × 外觀旗標 × 破甲；角色含「武器在手上」與「出手」），不能丟錯、不能碰到畫布邊。約 1 秒。
+- `node demos/visual_styles/sheet.mjs --list`：列出全部對象與各自的招式樣式、外觀旗標。
 - `node demos/visual_styles/sheet.mjs <輸出.png> <對象,..> <姿勢,..> [倍率]`：用 node 直接呼叫繪製器，畫成放大的 PNG 來看細節，不用開瀏覽器。
-  姿勢＝`state:t:facing:cycle:move`，例：`… out.png riftcrown idle:0:down:0,windup:1:down:0:claw,attack:1:left:0:slam 4`。
+  姿勢＝`state:t:facing:cycle:move:flags`，例：`… out.png riftcrown idle:0:down:0,windup:1:down:0:claw,attack:1:left:0:slam 4`；外觀旗標寫在最後一欄（`idle:0:down:0::form=dual+broken`）。
   角色：`… out.png cinderloom,verdedge idle:0:down:0,walk:0:side:1,idle:0:up:0,idle:0:down:0:unarmed 6`（`unarmed`＝遊戲裡出手時的圖）。
 - 每改一批跑：`node tests/run_all.mjs sp_baseline`、`replay`、`assets`、`fx_recipes`，收尾 `npm test`。**不可以重錄基準**。
 - 進遊戲看（`?mute=1`）：每一招的蓄勢與出手、面向左的發光點有沒有對齊、小頭目（放大 1.3 倍）、圖鑑的圖示。
@@ -145,7 +159,8 @@
 - 先給三種樣板選 → 選了 A。順序（提議，未確認）：森林其餘四隻 → 角色 → 一區一區的敵人與首領。
 - 英雄的武器＝**混合**：站著、走路時畫在圖裡的手上（像樣板 A）；出手時換成跟著瞄準方向揮的武器（第 3.1 節）。
 - 角色要長得像選定的樣板 A（一位一位細畫，不要用共用人形批次產生）；星屑是女性。
-- 「這批 zone 1＋玩家角色的畫完，就先暫停讓我實測」→ 暮穗林＋八位角色做完就停，等使用者實測，不往別區做。
+- 「這批 zone 1＋玩家角色的畫完，就先暫停讓我實測」→ 暮穗林＋八位角色做完先停。
+- 同日稍後：「接下來分階段把 zone2-4 以及其他全部 overhaul 做完。先規劃好然後開工」→ 照 `docs/PLAN.md` 的 V3-0 … V3-7、V4 一階段一階段做完，不用每階段等確認。
 
 ## 7. 純外觀的界線（摘要）
 
