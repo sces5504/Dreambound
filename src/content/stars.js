@@ -15,7 +15,7 @@ const D = (shape, hue = "#ff9a6a") => ({ shape, hue });
 const L = (shape, hue = "#8fe0a0") => ({ shape, hue });
 const I = (shape, hue = "#b8a8ff") => ({ shape, hue });
 
-/** 預設格數（Mist＝青鋒的上限；沒有登記的角色用這個）。 */
+/** 預設格數（Mist＝女武神的上限；沒有登記的角色用這個）。 */
 export const STAR_SLOTS = { D: 6, L: 5, I: 3, F: 4 };
 /** 每位角色的格數上限（規格 travelers.json maxCount；使用者指示：全部解鎖＝用最大值）。鍵是角色資料的 sourceRef。 */
 export const HERO_STAR_SLOTS = {
@@ -24,7 +24,7 @@ export const HERO_STAR_SLOTS = {
   "hero.0003": { D: 3, L: 6, I: 4, F: 5 }, // Cetus（霜鍛）
   "hero.0004": { D: 9, L: 3, I: 3, F: 3 }, // Husk（鉚影）
   "hero.0005": { D: 6, L: 4, I: 4, F: 4 }, // Lacerta（燧痕）
-  "hero.0006": { D: 6, L: 5, I: 3, F: 4 }, // Mist（青鋒）
+  "hero.0006": { D: 6, L: 5, I: 3, F: 4 }, // Mist（女武神）
   "hero.0007": { D: 4, L: 5, I: 4, F: 5 }, // Nachia
   "hero.0008": { D: 5, L: 7, I: 3, F: 3 }, // Vesper
   "hero.0009": { D: 7, L: 2, I: 6, F: 3 }, // Yubar

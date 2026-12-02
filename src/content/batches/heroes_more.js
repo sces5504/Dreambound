@@ -1,4 +1,4 @@
-// 內容批次「heroes_more」（規格資料夾補齊，2026-11-27 夜）：三位角色 伊芮（hero.0001）、綴頁（hero.0002）、蘚語（hero.0007）
+// 內容批次「heroes_more」（規格資料夾補齊，2026-11-27 夜）：三位角色 伊芮（hero.0001）、綴頁（hero.0002）、輕語（hero.0007）
 // 的角色資料、普攻、迴避、被動與全部角色技能。格式見 src/content/batches/index.js 檔頭。
 // 規格來源：game_spec_pack/portable/AURENA_*.md、BISMUTH_*.md、NACHIA_*.md（＋同名 json）、hero_loadouts.json、hero_attack_parameters.json、
 //           catalogs/travelers.json（基礎屬性）、assets/by_type/*（數值）。顯示名稱用 portable 文件與 art/hero_briefs.json 的原創名稱。
@@ -131,7 +131,7 @@ const definitions = [
       scatter: 1, gap: 0.1, hitDelay: 0.1, radius: 1, dmg: { drop: { ad: 1.7, type: "physical", element: "dark", attackEffect: 0, proc: 1 } },
     }),
 
-  // ═════════════ 蘚語 ═════════════
+  // ═════════════ 輕語 ═════════════
   // 普攻 attack.0007：冷卻 1、通道 0.35、射程 6、初速 80（暴擊 120）、碰撞半徑 0.25、終點 8
   skill("moss_staff", "basic", "rangedBasic", "attack.0007", { shape: "leaf", hue: "#b4c493" }, MOSS,
     { cooldown: 1, channel: 0.35, critChannel: 0.35, range: 6, endDistance: 8, speed: 80, critSpeed: 120, radius: 0.25, muzzle: 0.5, style: "mossMote", ratio: 1 }),
@@ -183,7 +183,7 @@ const locale = {
   // ---- 角色（名稱：art/hero_briefs.json；稱號本作命名）----
   "hero.iren.name": "伊芮", "hero.iren.title": "銅翼療者",
   "hero.leafstitch.name": "綴頁", "hero.leafstitch.title": "懸書旅人",
-  "hero.mosswhisper.name": "蘚語", "hero.mosswhisper.title": "林伴召者",
+  "hero.mosswhisper.name": "輕語", "hero.mosswhisper.title": "林伴召者",
   // ---- 伊芮 ----
   "skill.iren_claw.name": "銅翼爪", // 本作命名
   "skill.iren_claw.desc": "前臂翼片向前半圓揮出（{p.range} 格）：主目標 1 AD 物理（{dmg.basic}），其他目標一半。",
@@ -218,7 +218,7 @@ const locale = {
   "skill.open_slash.desc": "書頁朝 {p.targetRange} 格內最近的敵人（沒有就朝游標）展開斬面：{p.delay} 秒後前方 {p.length}×{p.width} 格 {dmg.slash}，擊退。第一個命中使你移速 +{p.speedBase}%＋{p.speedPerLevel}%/級 {p.speedTime} 秒。{p.charges} 充能、冷卻 {p.cooldown} 秒。",
   "skill.dusk_rain.name": "暮雨",
   "skill.dusk_rain.desc": "按下開始蓄力（可移動、自身緩速 {p.selfSlow}%；{p.chargeFull} 秒蓄滿、{p.chargeMax} 秒自動放出），再按一次放出。蓄越久墨點越多（1 到 {p.countBase}＋{p.countPerLevel}×等級 發）：{p.startDelay} 秒後輪流落在 {p.targetRange} 格內的敵人身上，每點 {p.radius} 格 {dmg.drop}。冷卻 {p.cooldown} 秒。",
-  // ---- 蘚語 ----
+  // ---- 輕語 ----
   "skill.moss_staff.name": "苔環杖", // 本作命名
   "skill.moss_staff.desc": "杖頭送出一團苔光：1 AD 物理（{dmg.basic}）。射程 {p.range} 格。",
   "skill.leaf_waltz.name": "葉旋步",
@@ -252,7 +252,7 @@ const behaviors = {
   bismuthEmberRing: { kinds: ["skill"], validate: needDmg(["cooldown", "inner", "outer", "ticks", "interval"]) },
   bismuthOpenSlash: { kinds: ["skill"], validate: needDmg(["cooldown", "length", "width", "delay"]) },
   bismuthDuskRain: { kinds: ["skill"], validate: needDmg(["cooldown", "chargeFull", "chargeMax", "countBase", "countCap"]) },
-  // 蘚語
+  // 輕語
   nachiaLeafWaltz: { kinds: ["skill"], validate: need(["distance", "speed", "charges", "rechargeTime", "buffRadius"]) },
   nachiaPackHeart: { kinds: ["skill"], validate: needDmg(["bondTime", "burstRadius"]) },
   nachiaLifeCircle: { kinds: ["skill"], validate: need(["shareBase", "healBase", "addBase"]) },
@@ -280,7 +280,7 @@ const fx = {
   "skill.ember_ring": { zone: [e("fire/fire-ring", { at: "hero", follow: true, fit: "reach", once: 3, light: 0.3 })], strike: [] }, // 燼環：繞身火環
   "skill.open_slash": { cast: [], strike: [e("melee/spear-sweep", { at: "mid", turn: true, fit: "reach", speed: 1.5 })] }, // 開卷斬：書頁斬面
   "skill.dusk_rain": { charge: [e("arcane/spell-charge", { at: "hero", follow: true, life: 1.2 })], release: [], zone: [e("shadow/hex-sigil", { fit: "radius", once: 0.2, perSpot: true, layer: "back" })], strike: [e("water/ripples", { speed: 1.5 })] }, // 暮雨：墨點落下（落點預兆）＋地面墨圈
-  // 蘚語
+  // 輕語
   "skill.pack_heart": { stack: [], mark: [], strike: [e("explosions/plasma-explosion", { speed: 1.6, light: 0.3 })] }, // 群心：暖白爆發圈
   "skill.life_circle": {}, // 生息環：只有治療事件（由舊事件處理）
   "skill.leaf_hound_call": { cast: [], zone: [e("nature/leaf-storm", { once: 0.5, fit: "radius" })], strike: [e("melee/claw-swipe", { at: "tip", turn: true, speed: 1.4, light: 0.25 })], "strike.rect": [e("melee/uppercut", { at: "mid", turn: true, speed: 1.6 })] }, // 葉犬令：落地＋葉犬撲咬

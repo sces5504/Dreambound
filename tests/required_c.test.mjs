@@ -1,6 +1,6 @@
 // 必做記憶逐項核對 C 組（src/content/batches/heroes_more_b.js 的 22 項，docs/batches/required_audit_c.md）：
 // 把規格包 portable/test_selected_content_06/07/11/12/13/15/16/17/18.mjs 的關鍵案例移植成本作的數值／行為檢查。
-// 處理器在 src/sim/batches/heroes_more_b_vesper.js（赤砧）、_yubar.js（星屑匠）、_extra.js（既有角色的額外特性）。
+// 處理器在 src/sim/batches/heroes_more_b_vesper.js（赤鐵）、_yubar.js（星屑）、_extra.js（既有角色的額外特性）。
 import { createContent } from "../src/content/index.js";
 import { createWorld, stepWorld, ticks } from "../src/sim/world.js";
 import { newRun } from "../src/run/run.js";

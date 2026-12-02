@@ -54,7 +54,7 @@ ScalingValue 的 AddedMultiplierPerLevel 0.25／0.1875／0.125／0.0875 → 本�
 ## 本作設計與假設（都在資料或程式註解標了）
 
 - **使用者規則優先（不影響移動）**：斥盾、積霆蓄力、狂爪、淵核的自身緩速拿掉；裂界光、衡光施放中照常移動；化焰球、狂爪不自動朝游標移動，改為照常走（化焰球另給大幅加速，速度約 10 格／秒）。
-- **召喚物**（2026-11-27 改為實體）：芒童與熔心龍的幼龍現在是真的召喚物實體，共用 `src/sim/batches/heroes_more_summons.js`（type "summon"、team "hero"，敵人的範圍與投射物打得到；蘚語的林息令、生息環、葉旋步等「所有召喚物」效果也作用在它們身上）。為此該系統加了可選項：stationary／unstoppable／body／aggro／firstAttack／attack.resolve／think／dieOnUnequip／hover（預設關，葉犬月獸行為不變）。
+- **召喚物**（2026-11-27 改為實體）：芒童與熔心龍的幼龍現在是真的召喚物實體，共用 `src/sim/batches/heroes_more_summons.js`（type "summon"、team "hero"，敵人的範圍與投射物打得到；輕語的林息令、生息環、葉旋步等「所有召喚物」效果也作用在它們身上）。為此該系統加了可選項：stationary／unstoppable／body／aggro／firstAttack／attack.resolve／think／dieOnUnequip／hover（預設關，葉犬月獸行為不變）。
   - 芒童：92 生命、40 護甲、不動、不可阻擋（規格 UnstoppableEffect），20 秒；每 1.5 秒（起手 0.35 秒）以瞬間光束 strike 打 5.5 格內最近敵人（規格 Ai_R_SummonLittleBaam_Baam_Atk），英雄為傷害來源；超過 10 隻殺最舊的。落點用 walkablePoint 修正。
   - 幼龍：229 生命、100 護甲、無時限；每 3–5 秒或離英雄 > 5 格換盤旋點（規格 Sum_L_SmallMoltenCore_Dragon）；英雄普攻的攻擊效果 → 從幼龍位置吐火（skillProjectile，飛行的火球），命中回復幼龍 5% 最大生命；主動只有幼龍在場才能用；幼龍死亡後切到重生配置，10 秒（受冷卻縮減）後重新召喚；卸下記憶時消失。
   - 兩者的攻擊命中後觸發「召喚物自己的」攻擊效果（actorAttackEffect：群心結契、蛇紋祝禱），傷害 attackEffect 0＋REACTION 標記，不觸發英雄的攻擊效果、不會無限連鎖。

@@ -249,7 +249,7 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
       if (!e.alive) continue;
       if (e.type === "hero") drawables.push({ y: e.y, draw: () => drawHero(sctx, ectx, e, c, world) });
       else if (e.type === "enemy") drawables.push({ y: e.y, draw: () => drawEnemy(sctx, ectx, e, c, world) });
-      else if (e.type === "summon") drawables.push({ y: e.y, draw: () => drawEnemy(sctx, ectx, e, c, world) }); // 召喚物（蘚語的葉犬等）用敵人的畫法
+      else if (e.type === "summon") drawables.push({ y: e.y, draw: () => drawEnemy(sctx, ectx, e, c, world) }); // 召喚物（輕語的葉犬等）用敵人的畫法
       else if (e.type === "projectile") drawables.push({ y: e.y, draw: () => drawProjectile(sctx, ectx, e, c, world) });
       else if (e.type === "pickup") drawables.push({ y: e.y, draw: () => draw.drawPickup(sctx, ectx, e, c) });
       else if (e.type === "prop" && e.look) drawables.push({ y: e.y, draw: () => drawEnemy(sctx, ectx, e, c, world) }); // 有 look 的道具（多人的遺魂）：走 drawModLook

@@ -126,7 +126,7 @@ export default {
     const { w, run } = arena(["fish_scales"]);
     const e = enemy(w), max0 = w.hero.maxHp;
     hitHero(w, e, 100);
-    t.eq(w.hero.maxHp, Math.round(max0 - 100 * 0.3 * 0.7), "青鋒是近戰");
+    t.eq(w.hero.maxHp, Math.round(max0 - 100 * 0.3 * 0.7), "女武神是近戰");
     const boss = enemy(w, "enemy.riftcrown", 10, 10);
     hitHero(w, boss, 100);
     t.ok(Math.abs(w.lucidFx.fishScales.amount - (21 + 28)) < 1e-6, "首領 0.4×0.7");

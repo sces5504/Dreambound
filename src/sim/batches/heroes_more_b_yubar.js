@@ -1,4 +1,4 @@
-// 星屑匠 Cinderloom（規格 Hero_Yubar，hero.0009）的技能處理器。資料與數值在 src/content/batches/heroes_more_b.js。
+// 星屑 Cinderloom（規格 Hero_Yubar，hero.0009）的技能處理器。資料與數值在 src/content/batches/heroes_more_b.js。
 //   普攻：星屑彈（共用 rangedBasic）　迴避：閃星 starFlicker（skill.0070）
 //   Q：迴乙光 etherLoop（0075）、新星爆 novaBurst（0084）　R：墜星劫 starCataclysm（0094）、靜息 stillBreath（0125）
 //   被動：異質核 exoticCore（0028）、匯星點 starConvergence（0025）

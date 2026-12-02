@@ -49,7 +49,7 @@
 
 | 規格 | 本作 id | 名稱 | 狀態 |
 |---|---|---|---|
-| Gem_L_CamillasGift (0047) | essence.gift_blossom | 贈禮花 | 完成（2026-11-27：售價 sellGold、每區 +sellPerWorld；破碎換品質 10 的黯裂扣、不重建英雄；來源＝青鋒星座「故人之禮」） |
+| Gem_L_CamillasGift (0047) | essence.gift_blossom | 贈禮花 | 完成（2026-11-27：售價 sellGold、每區 +sellPerWorld；破碎換品質 10 的黯裂扣、不重建英雄；來源＝女武神星座「故人之禮」） |
 | Gem_L_ChaosApple (0048) | essence.discord_apple | 紛爭果 | 完成（本作設計：每進房間換一次；同房間重建沿用；84 個 slot:any 記憶都測過能變形、施放、換回） |
 | Gem_L_Culinary (0094) | essence.kitchen_spice | 廚藝香 | 完成（2026-11-27，本作設計：食材自動收進 world.stats.ingredients；商人旁的料理鍋＝兩顆選項珠，屬性記在 run.chaos） |
 | Gem_L_DivineFaith (0049) | essence.devout_lamp | 虔信燈 | 完成（2026-11-27：層數 gem.state.stacks，整局保留） |

@@ -141,7 +141,7 @@
   測試情境下房主真的施放了 152 組，152 組全部預演成功——動作種類、位移（誤差 < 0.3 格）跟房主一致；起手特效 143 組完全一樣，另外 9 組是房主多了「被動掛在施放上的觸發特效」（預演的都對得上、只是少那幾個，等房主送來再播）；
   房主沒施放的 13 組預演也都說不會施放；沒有當掉；預演前後房間（障礙物、關著的格子、區段狀態）不變。
   **普攻進行中按技能**（實戰最常見）：標準普攻的動作是純資料，沙盒照樣跑完它，按鍵緩衝也是模擬自己的規則 → 算出「再過幾個 tick 才起手」（近戰等揮擊判定、遠程等射完），本機的姿勢／特效／位移都延到那一刻。
-  逐 tick 比對（近戰青鋒、遠程硝徑 × 兩種技能 × 普攻開始後第 0–24 tick 按）：預演的延遲跟房主每一筆都相同。
+  逐 tick 比對（近戰女武神、遠程硝徑 × 兩種技能 × 普攻開始後第 0–24 tick 按）：預演的延遲跟房主每一筆都相同。
   第一次逐角色量測時抓到葉綴整位角色預演不出來（他的被動永久替換普攻，沙盒一看到就放棄，而且是安靜地失敗）→ 改成只有「正在打被替換的普攻」時才放棄。
   機器人對打 40 秒的位置平均誤差（單程延遲 0／50／100／150ms）：0.03／0.18／0.41／0.62 格，跟加預演之前同級。
   已知限制：快照不含函式，沙盒裡的英雄沒有精華／星座掛的觸發（預演的是技能本體的起手）；只預演起手那個 tick 的特效，之後的階段（蓄力後發射、命中）等房主；
@@ -551,7 +551,7 @@
 - **三誓斷界者：拿掉破壞地形**（使用者：「不要有那個破壞地形的機制」）：刪除 `src/sim/batches/zone_special_primus_arena.js`（8 塊片塊、打碎、救回扣半血、腳下受保護、倒下後復原）。轉換序列等 2 秒後直接進適應球／起身（不再落墜刃，轉換短約 1 秒、少用幾次 RNG）；斷域墜刃一律落在目標位置；拋離的刃只看房間可走格；資料拿掉 arena、keepUnbroken 等。場地、終局走廊、地板接縫（裝飾）照舊。交接：docs/zones/special.md「場地片塊（已拿掉）」、special_primus.md 開頭註記。
 - **聚式光彈躲得掉**（傷害數值不變）：通道中畫瞄準線（跟著英雄、最後 0.3 秒鎖定）→ 直線光彈（速 10、半徑 0.35、射程 14，不追蹤），**碰到才算**，迴避無敵穿過；連鎖先畫 0.45 秒瞄準線，同一人時從命中點後方 4 格彈回；打空且 r2.75 內沒人就結束（規格會飛向隨機點）。新參數在資料標假設；`projectiles.js` 加 `onEnd(world, p, reason)`。
 - **裂地冠龍・裂地震鏈不追蹤**：三條鏈沿起手方向直線前進（＝通道中的瞄準線），`chainTurnDeg` 保留不用（偏離規格，寫在資料與 docs/zones/despair.md）。
-- **青鋒被動震動變小**：event_fx.js `PASSIVE_SHAKE`（守鋒 guardedge、先鋒權 vanguardStack／vanguard 的命中，與 vanguard.finish）：shake × 0.58（位移＝shake²，約 1/3），暴擊／重擊附帶的畫面推近 zoomKick 與色差 × 1/3。其他技能不變。瀏覽器量過 camera.shake：守鋒暴擊 0.28→0.162、先鋒終結 0.5→0.29，其他技能暴擊 0.28、重擊暴擊 0.5、迎刃 parry 0.5 不變。
+- **女武神被動震動變小**：event_fx.js `PASSIVE_SHAKE`（守鋒 guardedge、先鋒權 vanguardStack／vanguard 的命中，與 vanguard.finish）：shake × 0.58（位移＝shake²，約 1/3），暴擊／重擊附帶的畫面推近 zoomKick 與色差 × 1/3。其他技能不變。瀏覽器量過 camera.shake：守鋒暴擊 0.28→0.162、先鋒終結 0.5→0.29，其他技能暴擊 0.28、重擊暴擊 0.5、迎刃 parry 0.5 不變。
 - **鏡頭被拉走時無敵**（使用者指示）：`src/sim/cutscene.js` 新增 `cameraCue`（取代所有首領的 `emit("camera.cue")`，49 處、21 個檔）。焦點不是英雄（首領、座標點；看英雄的拉遠鏡頭不算）→ `hero.cameraInvulnFrom/Until`：從 0.1 秒後（`CAMERA_LEAVE`：鏡頭真的離開；推鏡同一刻落下的判定是鏡頭還看著英雄時預警的，照常命中）到 推鏡秒數＋0.4（`CAMERA_RETURN`：renderer 每 tick 追 14%，鏡頭追回英雄）＋0.2 秒。
   演出（startCutscene）的鏡頭離開英雄的，結束（含略過）時補 0.6 秒（演出中本來就無敵）。`cameraProtected` 在 combat.js（傷害）與 statuses.js（敵方控場）檢查；不動迴避的無敵（不觸發迴避成功）。**不擋**沒有傷害的位移（拉人、擊退）。假設：0.1／0.4 秒。測試：新檔 tests/camera_invuln.test.mjs（含「模擬裡不能直接 emit camera.cue」守門）。
   **平衡影響**：首領大招前搖推鏡期間的命中會被擋掉，例如寂鐘原全場環弧踐踏第一波、翻滾起手 2.8 秒、空殼陣針反擊、熔脊與各特殊首領的推鏡招式。zone_despair／lavaland／obliviax 三個測試改成先斷言有鏡頭無敵、再清掉驗招式本身。
@@ -567,7 +567,7 @@
 - **地圖「危險」**：使用者說明——走太慢，獵人會一路佔領，後面的節點就變危險。不改移動速度（使用者：不要亂改）。地圖節點加滑鼠停留說明卡（房型、每個修飾器名稱＋類別＋效果說明、小頭目、獵人佔領／即將佔領）。
   - 規格 HUNTER_PROGRESSION.md 的被佔領房間：進房時迎接波（回訪也有）、依整局獵人等級機率給怪物「獵人增益」（生命／攻擊／能力強度 %、體型變大、AI 預判）、人口倍率、幻象機率、商人撤離；本作目前簡化成生命與強度 +10%×獵人等級（假設）。等使用者決定要不要照規格做。
 - **即將被佔領的節點**（獵人下一回合會佔領，狀態 AboutToBeTaken）：橘色脈動光圈＋警示三角（迷霧中的節點也會標），圖例「即將危險」，說明卡寫「再走一步就會變成被佔領的危險房」。
-- 三個背景代理進行中：規格玩法（血包、首領後回滿、記憶升級減冷卻與等級成長稽核、商人 6／8、星座滿級數值、夢屑之星內建）、首領與戰鬥（終局首領拿掉破壞地形、聚式光彈可躲、裂地震鏈不追蹤、青鋒被動震動、鏡頭被拉走時無敵、汲取之星無花、盾類範圍）、全遊戲稽核（docs/GAME_AUDIT.md）。
+- 三個背景代理進行中：規格玩法（血包、首領後回滿、記憶升級減冷卻與等級成長稽核、商人 6／8、星座滿級數值、夢屑之星內建）、首領與戰鬥（終局首領拿掉破壞地形、聚式光彈可躲、裂地震鏈不追蹤、女武神被動震動、鏡頭被拉走時無敵、汲取之星無花、盾類範圍）、全遊戲稽核（docs/GAME_AUDIT.md）。
 
 ## 特效稽核修正（2026-11-30 深夜，背景代理）
 - 依使用者對 `docs/FX_TIMING_AUDIT.md` 的逐項決定修正；每項狀態寫在該檔最上面「處理結果」。規則與新機制寫進 `docs/FX_PIPELINE.md`（「手上偏移的補正」「持續型攻擊與時機」）。
@@ -772,8 +772,8 @@
 - 星座 304／305 可裝：新增「貓之友」（商人身旁的貓，每次造訪摸一次；本作設計）、「敲竹槓」（商人房生成看不見的商人身體，每下 4 金幣、上限依等級；金幣經 world.flags.runGold 直接進 run）。只剩「清明之星」：妄念（Delusion）只出現在本作沒有的區域／模式（GameMod_MirageSkin、Primus、Polaris），沒有來源。
 - **決策（本作設計，依 /goal「可依試玩調整」與使用者「平衡照規格」）**：
   - 靛痕庭維持第二區（本作只有兩區；縮放用區域索引 1）。
-  - 機器人遠程改成在理想距離繞圈橫移（不站樁）；之後 6 種子：青鋒、赤砧 5/6，寒鑄、鉚影 4/6，伊芮、星屑匠、蘚語 3/6，硝徑、綴頁 2/6（31/54）。
-  - 角色數值一律照規格不改。（改機器人前）6 種子實測（最佳機器人、普通）：青鋒、赤砧、寒鑄 5/6；伊芮、星屑匠、鉚影 3/6；綴頁、蘚語 2/6；硝徑 1/6（都打到靛痕庭首領狂暴後才倒，差距主要是機器人不會玩遠程）。伊芮實測中等，不加強。
+  - 機器人遠程改成在理想距離繞圈橫移（不站樁）；之後 6 種子：女武神、赤鐵 5/6，寒鑄、鉚影 4/6，伊芮、星屑、輕語 3/6，硝徑、綴頁 2/6（31/54）。
+  - 角色數值一律照規格不改。（改機器人前）6 種子實測（最佳機器人、普通）：女武神、赤鐵、寒鑄 5/6；伊芮、星屑、鉚影 3/6；綴頁、輕語 2/6；硝徑 1/6（都打到靛痕庭首領狂暴後才倒，差距主要是機器人不會玩遠程）。伊芮實測中等，不加強。
   - 殉光、燼環照規格（已處理）。
 
 ## 星座收尾（2026-11-27 上午）
@@ -798,8 +798,8 @@
 **最後一輪驗證（顯示層）**：瀏覽器跑 full_run_seed16 重播（兩區、22 房、勝利、與基準一致、主控台無新錯誤、音效啟動）；164 個記憶的預覽逐一跑 300 tick 無例外；特效配方機械篩查後禁用 19 種擋視野／畫道具／把角色變石頭冰塊的 pixelfx（BANNED_PFX）並替換；配方發光上限 0.45、一次性 >3 秒特效自動 2.2 秒淡出（skill_fx.js）。226 項測試全過。
 **已照規格處理**：殉光、燼環。**決策已定（見「收尾決策」）**。
 **下一步（自動迭代時依序做）**：
-1. 新內容的特效目視（約 170 個新記憶／精華配方沒在圖鑑預覽過；部分召喚物攻擊光太亮遮住精靈，例如蘚語葉犬）。
-2. 遠程／召喚角色的機器人（星屑匠、綴頁、蘚語）與平衡實測。
+1. 新內容的特效目視（約 170 個新記憶／精華配方沒在圖鑑預覽過；部分召喚物攻擊光太亮遮住精靈，例如輕語葉犬）。
+2. 遠程／召喚角色的機器人（星屑、綴頁、輕語）與平衡實測。
 3. run 層永久加成：歸炬／屠刃／金爆、寒衝、霜楔、gem.state（御暴冠、虔信燈…）、精華品質變更（血契珀、遠途籌）。
 4. 首領魂祭壇（森林首領後掉獨特記憶，例：狂爪）、獨特精華來源、引路針、廚藝香、贈禮花售出。
 5. 芒童／熔心龍精靈、商人攤位數、heroMaxHp 算特質最大生命、tickCharges maxCharges 1。
@@ -821,7 +821,7 @@
   - `src/run/run_events.js`：歸炬銷毀、赤冥槍換高稀有記憶、精華 break／consume／killProgress、永久屬性 run.permStats（heroSetup→createHero、heroMaxHp）；world.huntLevel；tests/run_events.test.mjs。
   - 殘留指引光環照規格回復強度遞減（之前恆 ×3，靛痕庭弓手打不死）。編輯面板按鈕依祭壇（升級／餵食／昇華／重鑄＋單位）。機器人：劫火隕星不炸自己。
   - 226 項測試全過，基準重生（原因：大量新內容改變掉落與地圖修飾器）。
-  - 平衡（最佳機器人、普通、兩區完整一局）：9 角色 × 4 種子 15/36 勝（青鋒、赤砧 4/4；星屑匠、綴頁、蘚語 0/4——機器人不會玩遠程／召喚，人類待測）。掉落改規格表後裝備變弱是主因之一。
+  - 平衡（最佳機器人、普通、兩區完整一局）：9 角色 × 4 種子 15/36 勝（女武神、赤鐵 4/4；星屑、綴頁、輕語 0/4——機器人不會玩遠程／召喚，人類待測）。掉落改規格表後裝備變弱是主因之一。
 - **（已完成，見上）原整合待辦**：
   1. 掉落稀有度（規格 LootManager.json）：一般表 傳說 0.0125（精華 0.015）／史詩 0.135／稀有 0.3／其餘常見；High 表（高稀有祭壇、小頭目）傳說 0.075／史詩 0.35／稀有 0.575；獨特 0（只從特殊來源）。抽法：一個亂數，累積門檻嚴格小於。rollSkill／rollEssence 改用。
   2. world.flags.consumedSkills（歸炬）→ 從 run.equipment 移除；crimsonLanceLodged（赤冥槍）；essenceEvents（killProgress／break／consume／statGain）。
@@ -829,13 +829,13 @@
   4. run 層永久加成（歸炬、屠刃、金爆、寒衝、霜楔、gem.state）。
   5. 機器人：劫火隕星別炸自己。重生基準、平衡、瀏覽器檢查。
 - 批次 memories_rare_b 完成（28：稀有 11、傳說 10、獨特 7）。待整合（run 層）：**歸炬的記憶銷毀**（world.flags.consumedSkills 要從 run.equipment 移除，否則每房一次免費復活）、歸炬／屠刃／金爆的永久加成、忘咆讀 world.huntLevel（roomSetup 要傳）、芒童／熔心龍沒有精靈、rollSkill 依稀有度加權、狂爪是森林首領魂專屬掉落（首領魂祭壇未做）。已補 .r-unique 顏色。
-- 批次 heroes_more 完成：伊芮 hero.iren（Aurena）、綴頁 hero.leafstitch（Bismuth）、蘚語 hero.mosswhisper（Nachia）＋召喚系統（src/sim/batches/heroes_more_summons.js，type "summon"）。已接：素材綁定、召喚物繪製、召喚物受擊不閃紅、機器人暖裂／銅芒血量門檻。待決定：燼環（規格空心環）前 3 擊改由內向外擴、伊芮單人偏弱（規格數值未改）。
+- 批次 heroes_more 完成：伊芮 hero.iren（Aurena）、綴頁 hero.leafstitch（Bismuth）、輕語 hero.mosswhisper（Nachia）＋召喚系統（src/sim/batches/heroes_more_summons.js，type "summon"）。已接：素材綁定、召喚物繪製、召喚物受擊不閃紅、機器人暖裂／銅芒血量門檻。待決定：燼環（規格空心環）前 3 擊改由內向外擴、伊芮單人偏弱（規格數值未改）。
 - 批次 essences_common_rare（34）、essences_epic_legendary（49）完成。修好全域 bug：emit() 的資料 kind 會蓋掉事件名稱（精華、掉落、首領大招橫幅的特效／音效從來沒播過）→ 改放 subKind。贈禮花破碎改成 essence.0001；精華掉落池排除 excludeFromPool。
   - 待整合（run 層）：world.flags.essenceEvents（killProgress／break／consume／statGain）、每顆精華的跨房狀態（gem.state）、引路針、廚藝香、獵人旗標 hunter:true、寒衝與霜楔的永久最大生命、精華品質變更。
 - 批次 memories_epic_legendary 完成（史詩 22 個，sim 拆 _a/_b；交接 docs/batches/memories_epic_legendary.md）。
   - 待整合：赤冥槍（CrimsonLance）的「銷毀記憶＋首領獎勵」要在 session 讀 world.flags.crimsonLanceLodged（roommods 批次完成後做）。
   - 待使用者決定：殉光（FinalExplosion）低血時犧牲不致死又必得 +150%，要改回規格（可致死）還是拿掉加成？機器人會對附近放劫火隕星把自己炸到 1 血暈 3 秒（autopilot 待調）。
-- 批次 heroes_more_b 完成：赤砧 hero.emberanvil（Vesper）、星屑匠 hero.cinderloom（Yubar）＋現有四角色 6 個額外特質（本作分配）；素材綁定已加。限制：寒衝的永久最大生命只在當房（需 run 層儲存）。
+- 批次 heroes_more_b 完成：赤鐵 hero.emberanvil（Vesper）、星屑 hero.cinderloom（Yubar）＋現有四角色 6 個額外特質（本作分配）；素材綁定已加。限制：寒衝的永久最大生命只在當房（需 run 層儲存）。
 - 批次 memories_common_rare_a 完成（23 個記憶；交接 docs/batches/memories_common_rare_a.md）。待目視：scifi/tractor-beam、status/petrified、spawn/shatter-death 的配方大小方向。掉落池已排除 excludeFromPool。
 - 結算熟練度完成（`src/run/mastery.js`＋結算畫面熟練度條；tests/mastery.test.mjs）。批次處理器合併改成「最後合併、循環 import 時延到微任務」（避免批次檔 import essences.js 造成 TDZ）。
 - 首領 pool 1 完成（`src/sim/enemies/ink_bosses_hard.js`：A 燧光步／煙返扇／合紋拳／奔燧，B 雙鋒迴手／短影移／背切影／返矛印；困難／夢魘使用——假設：規格是每輪部分區域）。投射物支援負加速度（minSpeed）。首領稱號各自（enemy.<id>.title）。靛痕庭樹冠墨色、墨漬改半透明。
@@ -907,7 +907,7 @@
 - **平衡發現**（`node tools/balance.mjs 4`）：完美機器人 100%；閃避 75% 的機器人勝率 0–25%、55% 全滅，全部死在首領。規格首領 8000 生命，但本作森林只有 6 個房間的配裝成長。
 
 ### 首領平衡＝補上規格的成長系統（2026-11-27）
-- 讀規格原始碼找到漏掉的成長：**英雄等級**（Hero.cs：升級所需 floor((50+10L)·1.2^L)、上限 30；GameManager：擊殺經驗 5×類型倍率（次級 0.25／一般 1／小頭目 8／首領 16）×±10%，隨機取整；EntityStatus.OnLevelChanged：升級時目前生命加上最大生命增加量）、青鋒成長（HP +25%/級、AD/AP +2、護甲 +1）、**回復球**（Ai_RegenOrb：15% 最大生命分 6 次；機率在低血 5%／滿血 2.5% 之間內插，小頭目與首領必掉）。
+- 讀規格原始碼找到漏掉的成長：**英雄等級**（Hero.cs：升級所需 floor((50+10L)·1.2^L)、上限 30；GameManager：擊殺經驗 5×類型倍率（次級 0.25／一般 1／小頭目 8／首領 16）×±10%，隨機取整；EntityStatus.OnLevelChanged：升級時目前生命加上最大生命增加量）、女武神成長（HP +25%/級、AD/AP +2、護甲 +1）、**回復球**（Ai_RegenOrb：15% 最大生命分 6 次；機率在低血 5%／滿血 2.5% 之間內插，小頭目與首領必掉）。
 - 新檔 `src/sim/progression.js`（expToNext、statAtLevel、onEnemyKilled、gainExp、updatePickups）；鈕甲標 monsterType "lesser"；run.level／run.exp（進房時記在 roomEntry，遭遇中重開回到進房等級）；HUD 等級＋經驗條；升級特效／音效；回復球畫面與光。
 - **難度照規格補齊**（diffEasy/Normal/Hard/Nightmare）：新增「簡單」（敵人 HP −15%、強度 −20%、移速 −10%、攻速 −15%、首領特殊技 ×0.1、回復球 ×1.6）；困難／夢魘的移速攻速加成；延遲突刺機率＝0.35×難度特殊技能倍率；首領困難池看 hardBoss。（規格的 *FactorBeforeLoop 乘在區域索引上，森林區域 0 沒有作用，已確認。）
 - 地圖加長兩層（到首領前約 7 個房間；規格森林 22 節點、玩家會多探索；**假設**）。
@@ -970,7 +970,7 @@
 
 ### 接手清單（下一步，依序）
 **使用者第二次回饋（2026-11-27）→ 依 docs/PLAN.md「第三版階段」13–20 執行，優先於下列舊項目。**
-1. **PLAN 階段 9／13：更多角色**（硝徑 hero.0005、寒鑄 0003、鉚影 0004，數值與技能見 docs/spec/HEROES.md）；接 sprites/heroes.js 的 HERO_LOOKS／paintHeroFigure 到 draw_world（目前只有青鋒用舊圖）。選角畫面的角色列會自動列出 content.all("hero")。
+1. **PLAN 階段 9／13：更多角色**（硝徑 hero.0005、寒鑄 0003、鉚影 0004，數值與技能見 docs/spec/HEROES.md）；接 sprites/heroes.js 的 HERO_LOOKS／paintHeroFigure 到 draw_world（目前只有女武神用舊圖）。選角畫面的角色列會自動列出 content.all("hero")。
 2. UI 精緻化第二輪：技能列滑過顯示說明（目前只有編輯面板有說明卡）、地圖節點說明、結算動畫、字級在小視窗的縮放（800×600 時選角畫面需要捲動）。
 3. 平衡：機器人全勝且房內幾乎不掉血 → 戰鬥房可能偏簡單；用 tools/balance.mjs（需先改成新 API：picks/equipment）跑不同技巧機器人。
 4. PLAN 待辦：商人／升級之井（夢塵用途）、小頭目特效、規格世界生成（更多房間）、混沌／首領魂祭壇。
@@ -999,7 +999,7 @@
 - **即時驗證（2026-11-26）**：預覽分頁在背景時遊戲仍以每秒 60 tick、約 34 fps 即時執行，已用即時截圖確認戰鬥與特效；右鍵躍刺以真實滑鼠測過。Shift 迴避：自動化工具送出的 Shift 沒有 code/key（工具限制），程式同時接受 `ShiftLeft/ShiftRight` 與 `key === "Shift"`。
 - **音效量測**：加了除錯用音量表（`__db.audio.peak()`）。真實點擊後音效引擎 running；環境音峰值約 0.07，命中瞬間升到約 0.40，確認有聲音輸出。Shift（左右）以標準 ShiftLeft/ShiftRight 鍵盤事件經輸入監聽器驗證會迴避。
 - **打擊感補強**：敵人受擊時橫向擠壓並往後仰（重擊／暴擊更大，首領較小），0.14–0.2 秒彈回；敵人死亡改為白閃→往擊退方向傾倒→由上往下化為發光餘燼（純顯示層，`draw_world.js` 的 recoilOf / drawCorpse）。已在空曠的首領房單獨截圖確認：約 0.2 秒時只剩根足與煙塵；溶解邊緣改為 2 像素亮芯＋外暈，截圖可清楚看到金色切線。
-- **標題示範戰鬥**：標題畫面背後由自動駕駛的青鋒（不會倒下）在林間岔口／苔窪／傾頹迴廊輪流清怪，清完或 70 秒換一場；不出音效、不存檔（`main.js` 的 makeAttract）。
+- **標題示範戰鬥**：標題畫面背後由自動駕駛的女武神（不會倒下）在林間岔口／苔窪／傾頹迴廊輪流清怪，清完或 70 秒換一場；不出音效、不存檔（`main.js` 的 makeAttract）。
 - **下一步（可選）**：放入真實音檔、更多角色動畫幀、更多房型與敵人、音樂。
 
 ### 已知問題／待辦
@@ -1019,7 +1019,7 @@
 - hitstop 在模擬內（world.hitstop）；見切慢動作用 `world.enemyClock`（敵方每 3 tick 走 1 步）。
 - 戰鬥房：領祭壇獎勵後出口才充能開啟。非戰鬥房一進來就開。
 - 存檔安全節點：開局、進房前、清房產生選項後、領獎後；結算後刪續玩、存 lastResult。
-- 原創名稱沿用規格包的 Dreambound 原創名（青鋒、暮穗林、裂冠…），ID 用自己的命名空間（`hero.verdedge` 等），`sourceRef` 只作出處註記。
+- 原創名稱沿用規格包的 Dreambound 原創名（女武神、暮穗林、裂冠…），ID 用自己的命名空間（`hero.verdedge` 等），`sourceRef` 只作出處註記。
 
 ## 執行
 - 啟動：`npm start` → http://localhost:5173（Claude 預覽用 `.claude/launch.json` 的 dreambound）。
@@ -1053,7 +1053,7 @@
 
 ## 接手筆記（2026-11-27，用量上限中斷）
 - 角色專屬星（尚未實作）：規格 catalogs/stars.json 的鍵格式 `Se_Star_<Hero>_<D|L|I|F>_<Name>`；行為在 behavior/csharp/Se_Star_<Hero>_*.cs。
-  - 本作角色對應：青鋒 verdedge＝Mist（26 顆，F 類分 FL 疾刺／LG 突刺／PR 招架／UD 不屈）；其餘角色看 heroes.js 的 sourceRef 對 catalogs/travelers.json（Hero_Aurena…Hero_Yubar）。
+  - 本作角色對應：女武神 verdedge＝Mist（26 顆，F 類分 FL 疾刺／LG 突刺／PR 招架／UD 不屈）；其餘角色看 heroes.js 的 sourceRef 對 catalogs/travelers.json（Hero_Aurena…Hero_Yubar）。
   - Mist 數值已查（D_AttackDamage 3/6/9/12；D_BonusOnDash AD 5/8/11＋暴擊 0.1/0.15/0.2 持續 2.5 秒，衝刺或瞬移觸發；L_MovSpeed 3/6/9/12%，生命>90% 時 ×1.5；L_ArmorWithPenalty 護甲 15/25/35/45，受傷後停用 3 秒；L_AddedDodgeWithPenalty 閃避 +1 次、受傷增幅 0.25/0.15/0.05；F_FL_DecreasedCooldownAndCharge 冷卻 −6、充能 −2；F_LG_RangeAndSpeed 射程 ×(1+rangeAmp)；F_UD_HealLostHealth 不屈時回復 35% 已損生命（6 次／0.1 秒）；F_UD_ExplosionDamage 持續 −50%、爆炸 AP 係數 ×3；F_PR_AllDirections 招架任意方向、全技能冷卻 +1.5）。
   - 做法：stars.js 加 `heroId` 欄位與 F 類；STAR_SLOTS 改為依角色（Mist：D 3→6、L 2→5、I 1→3、F 2→4）；star_board／codex 只顯示所選角色的專屬星；run.validStars 過濾 heroId。
 - 墨境區域：背景代理在寫 docs/spec/INK_ZONE.md（可能未完成，接手時先檢查檔案是否完整）；之後實作 zone.inkcourt（order 1）。

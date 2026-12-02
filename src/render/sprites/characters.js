@@ -1,4 +1,4 @@
-// 程式繪製的角色像素圖（原創）：青鋒與五種森林敵人。
+// 程式繪製的角色像素圖（原創）：女武神與五種森林敵人。
 // 每個 paintXxx(pose) 回傳 { buf: PixelBuffer, ax, ay }，ax/ay 是腳底錨點。
 // 造型依規格包美術簡報的剪影與色盤設計（art/hero_briefs.json、forest_enemy_briefs.json）。
 // 色盤可由素材清單覆寫（素材替換驗收用），所以每個函式都吃 palette 參數。
@@ -10,7 +10,7 @@ const OUTLINE = "#0d1216";
 export const HERO_PALETTE = { dark: "#233D46", mid: "#537D7F", light: "#D3E5DD", copper: "#C49863", skin: "#E6C2A0", skinShade: "#B88866", pants: "#2E3B40", boot: "#2A221E" };
 
 /**
- * 青鋒。pose: { facing: "down"|"up"|"side", walk: 0..3, moving, action: "idle"|"attack"|"dash"|"guard"|"cast"|"hurt", palette }
+ * 女武神。pose: { facing: "down"|"up"|"side", walk: 0..3, moving, action: "idle"|"attack"|"dash"|"guard"|"cast"|"hurt", palette }
  * 32×40，錨點 (16, 37)。
  */
 export function paintHero(pose) {

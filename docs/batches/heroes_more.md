@@ -1,4 +1,4 @@
-# 批次 heroes_more：伊芮、綴頁、蘚語（2026-11-27 夜）
+# 批次 heroes_more：伊芮、綴頁、輕語（2026-11-27 夜）
 
 > 給之後接手的人：三位規格角色已做成可選、可玩。檔案只有本批次自己的：
 > - 資料／文字／驗證／特效配方：`src/content/batches/heroes_more.js`
@@ -40,7 +40,7 @@
 
 四個 Q／R 同時列在 q 與 r 候選（規格：兩槽同一組、各自選）。資料的 slot 寫 "q"。
 
-### 蘚語 Mosswhisper — `hero.mosswhisper`（hero.0007，Hero_Nachia）
+### 輕語 Mosswhisper — `hero.mosswhisper`（hero.0007，Hero_Nachia）
 屬性：HP 190（+20%）、AD 33（+0）、AP 46（+2）、護甲 0、移速 5、半徑 0.46。
 
 | 規格 | 本作 id | 名稱 | 處理器 |
@@ -69,7 +69,7 @@
 ## 規格沒寫清楚、本作決定的地方（程式／資料註解有標）
 
 - 伊芮普攻暴擊配置是半徑 1.1 的整圓：本作兩配置都用 180° 半圓（meleeBasic 只支援一種扇形）。
-- 伊芮、綴頁、蘚語的技能命中 `attackEffect` 多數為 0：規格的傷害實例（DamageInstance 類、GoldenBurst、Reduction、ValiantHeart）沒有呼叫攻擊效果，資料明寫的 0 照用。
+- 伊芮、綴頁、輕語的技能命中 `attackEffect` 多數為 0：規格的傷害實例（DamageInstance 類、GoldenBurst、Reduction、ValiantHeart）沒有呼叫攻擊效果，資料明寫的 0 照用。
   所以裂甲、環羽、群心、生息環、蛇紋祝禱主要由普攻觸發（規格行為）。
 - 暖裂／銅芒的生命支付：直接扣血（`payHealth`，不經 dealDamage，避免受擊無敵），計入 damageTaken，發 `hero.pay` 事件（目前沒有畫面處理）。
 - 環羽的「技能使用事件」＝施放完成（onCast）＋迴避（onDodge）。治療事件只由本批次的治療（`heroHeal`）觸發。
@@ -113,7 +113,7 @@
 ## CLAUDE.md 檔案地圖建議新增
 
 ```
-src/content/batches/heroes_more.js   伊芮／綴頁／蘚語：角色、技能資料、文字、驗證、特效配方
+src/content/batches/heroes_more.js   伊芮／綴頁／輕語：角色、技能資料、文字、驗證、特效配方
 src/sim/batches/heroes_more.js       三位角色的處理器總表 → heroes_more_aurena／bismuth／nachia.js
 src/sim/batches/heroes_more_summons.js 召喚物系統（type "summon"，本作設計）；heroes_more_common.js 共用小工具
 ```
@@ -123,5 +123,5 @@ src/sim/batches/heroes_more_summons.js 召喚物系統（type "summon"，本作�
 - `npm test`：本批次的每個主動技能都能施放並打到敵人（skills.test）、被動撐過戰鬥、內容規約與特效配方都通過。
   其他失敗（replay／flow／assets 重播「現在不能選路」、stars 數量上限、hit-spark 用量）在把本批次清空後仍然存在，來自其他批次。
 - 2026-11-27 最後一次 main `npm test`：186 通過、8 失敗；失敗的全是 replay／assets 重播（「現在不能選路」）與 stars 數量上限，把本批次清空後同樣失敗，來自其他批次。
-- 腳本試玩（每種起始配裝 30 秒戰鬥、機器人整局，在只留本批次的副本裡跑）：沒有例外；綴頁與蘚語可打到第一區首領／第二區，伊芮見待辦 3。
+- 腳本試玩（每種起始配裝 30 秒戰鬥、機器人整局，在只留本批次的副本裡跑）：沒有例外；綴頁與輕語可打到第一區首領／第二區，伊芮見待辦 3。
 - 瀏覽器煙霧測試（三位角色各開一局打 10 秒）：沒有主控台錯誤，HUD 正常；召喚物在加 renderer 那一行之前看不到本體。

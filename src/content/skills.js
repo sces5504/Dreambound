@@ -3,7 +3,7 @@
 // 係數成長：SkillDefault（g×m）＝ 1+0.25·m·(等級−1)；首版技能等級 1，所以係數即基礎值。
 
 export const SKILLS = [
-  // ---------------------------------------------------------------- 青鋒 hero.0006
+  // ---------------------------------------------------------------- 女武神 hero.0006
   {
     id: "skill.edge_combo", kind: "skill", slot: "basic", behavior: "meleeBasic", nameKey: "skill.edge_combo.name", descKey: "skill.edge_combo.desc", sourceRef: "attack.0006",
     icon: { shape: "blade", hue: "#d3e5dd" },

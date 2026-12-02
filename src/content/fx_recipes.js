@@ -20,7 +20,7 @@ export const PAL = {
   ink: ["#0e0a1c", "#2a1f50", "#5a46a0", "#9a86e0", "#d8ccff", "#ffffff"], // 靛痕庭：墨紫
   ember: ["#2a0e08", "#6a2410", "#c0601a", "#ffb050", "#fff0c0"], // 燼橙
   holy: ["#2a1a06", "#7a4e12", "#d49a3a", "#ffd27a", "#fff4d0", "#ffffff"], // 白金光
-  teal: ["#0a2a30", "#1b6a72", "#43c7c0", "#bdfcf2", "#ffffff"], // 青鋒（凜決）
+  teal: ["#0a2a30", "#1b6a72", "#43c7c0", "#bdfcf2", "#ffffff"], // 女武神（凜決）
   gold: ["#2a1a06", "#7a4e12", "#d49a3a", "#ffd27a", "#fff4d0"],
   cyan: ["#06202a", "#145a6a", "#3fb7d0", "#a8f0ff", "#ffffff"],
   lava: ["#14060a", "#380a10", "#6e1210", "#ac2410", "#e8501a", "#ff8c2a", "#ffd25a"],
@@ -52,7 +52,7 @@ export const HERO_FX = {
     dodge: [e("status/haste", { at: "hero", follow: true, speed: 2, life: 0.3, light: 0.2, native: true })],
     hurt: [e("impacts/blunt-hit", { speed: 1.6, light: 0.3, color: "#ff6a5a" }), e("impacts/hit-spark", { aim: true, speed: 1.2, color: "#ff7a60", opts: { height: 14 } })],
   },
-  // 青鋒：青綠刀光、命中火花（原本素材清單的配色）
+  // 女武神：青綠刀光、命中火花（原本素材清單的配色）
   "hero.verdedge": { "hit.color": "#43c7c0", swing: [e("melee/sword-slash", { turn: true, fit: true, k: 0.92, light: 0.4, color: "#7ff0e0" })] },
   // 鉚影：快斬（偏紫鋼）。刀光蓋滿整個打擊範圍（射程 3 格、60°；2026-11-30 使用者：普攻斬擊範圍大一點），重擊再加一道交叉雙斬
   "hero.rivetshade": {
@@ -76,7 +76,7 @@ export const EVENT_FX = {
   "hit.enemy.other": [e("impacts/hit-spark", { aim: true, speed: 1.3, light: 0.3, color: "#ffd8a0", opts: { height: 10 } })], // 召喚物、精華、持續傷害
   "hit.enemy.heavy": [e("impacts/blunt-hit", { speed: 1.5, light: 0.3, color: "#ffe6b4" })],
   "hit.summon": [e("impacts/hit-spark", { aim: true, speed: 1.5, light: 0.25, color: "#ffb0a0", opts: { height: 8 } })],
-  // ---- 英雄的舊事件（青鋒的招式、常見技能）----
+  // ---- 英雄的舊事件（女武神的招式、常見技能）----
   thrust: [e("melee/thrust", { turn: true, fit: "reach", light: 0.4, color: "#fff0c8" })],
   "thrust.hit": [e("impacts/hit-spark", { at: "tip", aim: true, speed: 1.4, opts: { height: 10 } })],
   "cast.lunge": [e("impacts/heavy-landing", { speed: 2.2, light: 0.15, pal: PAL.dust })], // 躍起的塵土

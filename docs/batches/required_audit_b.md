@@ -1,6 +1,6 @@
 # 必做記憶逐項核對：第 B 組（heroes_more.js 的 20 項，2026-11-30）
 
-> 範圍：`docs/required_content_worklist.json` 裡 contentFiles[0] = `src/content/batches/heroes_more.js` 的 20 項（伊芮、綴頁、蘚語的角色記憶）。
+> 範圍：`docs/required_content_worklist.json` 裡 contentFiles[0] = `src/content/batches/heroes_more.js` 的 20 項（伊芮、綴頁、輕語的角色記憶）。
 > 規格：`game_spec_pack/portable/AURENA_TRAITS.md`、`AURENA_Q.md`、`AURENA_R.md`、`BISMUTH_BOOK.md`、`BISMUTH_BURST_RING.md`、`BISMUTH_SLASH_CHARGE.md`、
 > `LEGACY_CONTENT_PRESENTATION.md`、`SELECTED_MEMORIES_11.md`（疾頁行）、`NACHIA_TRAITS.md`、`NACHIA_Q.md`、`NACHIA_R.md`，加上同名 json、contracts、
 > `assets/by_type/*`（逐項數值）與 `behavior/csharp/*.cs`（行為原始碼）。
@@ -41,7 +41,7 @@
 
 ## 其他發現
 
-- 普攻（不在這 20 項）：伊芮羽刃 `skill.iren_feather` 的碰撞半徑同樣是 0.425（資產 0.85），綴頁／蘚語普攻也是減半寫法；這是普攻的共同寫法，沒有動，留給普攻核對。
+- 普攻（不在這 20 項）：伊芮羽刃 `skill.iren_feather` 的碰撞半徑同樣是 0.425（資產 0.85），綴頁／輕語普攻也是減半寫法；這是普攻的共同寫法，沒有動，留給普攻核對。
 - 召喚物的 `bornTick` 由 `addEntity` 設定（world.js），葉犬淘汰與生息環延長依此計算，沒有問題。
 - `docs/batches/heroes_more.md`（舊批次交接）有幾處現在過時：疾頁行「不重置普攻」、燼環「前 3 次由內向外擴張」、銅芒半徑。以本檔為準。
 - 新增／改動的特效配方（落頁 proj `arcane/arcane-orb`、暮雨 zone `shadow/hex-sigil`、環羽 stack `arcane/arcane-missiles`）都是 pixelfx 配方項目，沒有改任何 render 檔；還沒在瀏覽器圖鑑預覽過。
@@ -49,5 +49,5 @@
 ## 驗證
 
 - `node tests/run_all.mjs required_b`：24 個測試全過（每項至少一個）。燼環間歇重疊與追蹤彈／羽的「中間擋著敵人」兩個測試，在把修正改回舊寫法的副本裡會失敗（確認測試真的驗到修正）。
-- `npm test`（2026-11-30，其他組同時在改）：551 通過、17 失敗；依失敗項目的主題判斷都不是本組（不是乾淨的對照重跑）：replay／assets 重播（基準待主線統一重生；案例是青鋒等角色）、required_d、skills › skill.rewind_memory、zone_special。
+- `npm test`（2026-11-30，其他組同時在改）：551 通過、17 失敗；依失敗項目的主題判斷都不是本組（不是乾淨的對照重跑）：replay／assets 重播（基準待主線統一重生；案例是女武神等角色）、required_d、skills › skill.rewind_memory、zone_special。
   開工前基準是 466 全過；本組改到的共用檔只有 `skill_kit.js` 的可選 `onlyId`（沒傳時行為不變）。

@@ -2,7 +2,7 @@
 
 範圍：`docs/required_content_worklist.json` 中 contentFiles[0]＝`src/content/batches/heroes_more_b.js` 的 22 項。
 規格：規格包 `portable/SELECTED_CONTENT_06.md`、`SELECTED_MEMORIES_07/11/12/13/15/16/17/18.md`＋同號 `selected_content_parameters_*.json`＋`test_selected_content_*.mjs`。
-資料：`src/content/batches/heroes_more_b.js`。處理器：`src/sim/batches/heroes_more_b_vesper.js`（赤砧）、`_yubar.js`（星屑匠）、`_extra.js`（既有角色的額外特性）、`_util.js`（共用工具）。
+資料：`src/content/batches/heroes_more_b.js`。處理器：`src/sim/batches/heroes_more_b_vesper.js`（赤鐵）、`_yubar.js`（星屑）、`_extra.js`（既有角色的額外特性）、`_util.js`（共用工具）。
 測試：`tests/required_c.test.mjs`（22 項，每項一個，測試名稱以 specId 開頭）。
 
 結果：**符合 1／已修正 21／未完成 0**。核心數值與行為都照規格；表中「未做／假設」欄列出仍與規格不同的次要部分（多是引擎沒有對應機制或使用者規則優先），已一併列在交接回報。
@@ -48,5 +48,5 @@
 
 ## 給主線
 
-- 回放基準（replay、assets）會改變，是預期的：赤砧和星屑匠的技能冷卻、範圍都改了。不要在本組重生基準。
+- 回放基準（replay、assets）會改變，是預期的：赤鐵和星屑的技能冷卻、範圍都改了。不要在本組重生基準。
 - 規格的 **Default 傷害類型**（0065、0073）：引擎只有 physical／magic／true。要支援的話需要改共用的 `content_rules.js` DAMAGE_TYPES、`describe.js` TYPE、`locale.js` dmgtype。

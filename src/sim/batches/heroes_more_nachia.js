@@ -1,4 +1,4 @@
-// 蘚語 Nachia（規格 hero.0007，portable/NACHIA_Q.md、NACHIA_R.md、NACHIA_TRAITS.md）的技能處理器。
+// 輕語 Nachia（規格 hero.0007，portable/NACHIA_Q.md、NACHIA_R.md、NACHIA_TRAITS.md）的技能處理器。
 //   被動：群心 nachiaPackHeart（skill.0029）、生息環 nachiaLifeCircle（skill.0024）
 //   迴避：葉旋步 nachiaLeafWaltz（skill.0066，結尾給召喚物護盾＋攻速）
 //   Q：葉犬令 nachiaLeafHoundCall（skill.0085）、月契躍 nachiaMoonPact（skill.0082）

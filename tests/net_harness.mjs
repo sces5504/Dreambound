@@ -23,7 +23,7 @@ export function deepEq(a, b) {
 }
 
 /** 一場兩人連線：房主＋一位客端。net＝假網路設定。 */
-export function match({ net = {}, seed = 21, players = PLAYERS } = {}) { // players：每個座位的角色（預設房主青鋒、客端硝徑）
+export function match({ net = {}, seed = 21, players = PLAYERS } = {}) { // players：每個座位的角色（預設房主女武神、客端硝徑）
   const hub = createHub(net);
   const session = createSession({ content, storage: createMemoryStorage(), coop: true, onWorldCreated: (w) => { w.strictHero = true; } });
   session.newCoopRun({ seed, players });

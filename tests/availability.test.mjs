@@ -12,7 +12,7 @@ const content = createContent();
 export default {
   "拿不到的內容：仍在內容裡（圖鑑、舊存檔），但標成 excludeFromPool＋unavailable；角色候選清單拿掉截擊律"(t) {
     for (const id of UNAVAILABLE_CONTENT) { t.ok(content.has(id), `${id} 還在`); t.ok(content.get(id).unavailable && content.get(id).excludeFromPool, `${id} 標記`); }
-    t.ok(!content.get("hero.verdedge").slots.identity.includes("skill.parry_master"), "青鋒被動候選沒有截擊律");
+    t.ok(!content.get("hero.verdedge").slots.identity.includes("skill.parry_master"), "女武神被動候選沒有截擊律");
     const dv = dejavuPool(content); t.ok(![...dv.skills, ...dv.essences].some((d) => UNAVAILABLE_CONTENT.has(d.id)), "既視感選不到");
   },
 

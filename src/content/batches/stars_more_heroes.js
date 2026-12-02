@@ -30,8 +30,8 @@ function s(h, key, cat, behavior, ref, params, shape, name, desc, extra = {}) {
 }
 const F = (skillRef, more = {}) => ({ skillRef, ...more });
 
-// ======================= 青鋒（Mist，hero.0006）=======================
-s("mist", "attack_damage", "D", "starStatFlat", "Se_Star_Mist_D_AttackDamage", { stat: "attackDamage", values: [3, 6, 9, 12] }, "blade", "青鋒之刃", "攻擊力 +{s.values}。");
+// ======================= 女武神（Mist，hero.0006）=======================
+s("mist", "attack_damage", "D", "starStatFlat", "Se_Star_Mist_D_AttackDamage", { stat: "attackDamage", values: [3, 6, 9, 12] }, "blade", "女武神之刃", "攻擊力 +{s.values}。");
 s("mist", "dash_edge", "D", "starMods", "Se_Star_Mist_D_BonusOnDash", { values: [5, 8, 11], crit: [0.1, 0.15, 0.2], duration: 2.5, on: { event: "displace", mods: [{ stat: "attackDamage", add: "values" }, { stat: "critChance", add: "crit" }], duration: "duration" } }, "thrust", "疾影之鋒", "衝刺或瞬移後 {p.duration} 秒內，攻擊力 +{s.values}、暴擊率 +{spct.crit}。");
 s("mist", "boss_high_hp", "D", "starMods", "Se_Star_Mist_D_BossDamageOnHighHp", { values: [0.2, 0.25, 0.3, 0.35], threshold: 0.9, hitAmp: { amp: "values", boss: true, selfHpAbove: "threshold" } }, "crown", "從容挑王", "生命高於 {pct.threshold} 時，對首領的傷害 +{spct.values}。");
 s("mist", "hunter_bane", "D", "starMods", "Se_Star_Mist_D_HunterDamage", { values: [0.2, 0.25, 0.3], hitAmp: { amp: "values", hunter: true } }, "eye", "逐獵之星", "對獵人的傷害 +{spct.values}（本作：被獵人佔領的房間裡的敵人）。");

@@ -76,7 +76,7 @@ export default {
     t.eq(fit.used.I, caps.I);
     t.eq(fit.used.F, caps.F);
   },
-  "專屬星：別的角色帶不進來；青鋒的星青鋒可以帶"(t) {
+  "專屬星：別的角色帶不進來；女武神的星女武神可以帶"(t) {
     const run = newRun(content, { seed: 3, heroId: "hero.flinttrail", stars: [{ id: "star.mist_attack_damage", level: 4 }, { id: "star.lac_attack_damage", level: 3 }] });
     t.eq(run.stars.map((s) => s.id), ["star.lac_attack_damage"]);
     const mine = newRun(content, { seed: 3, heroId: "hero.verdedge", stars: [{ id: "star.mist_attack_damage", level: 4 }] });

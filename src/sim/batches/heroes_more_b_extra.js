@@ -1,5 +1,5 @@
 // 既有四位角色的額外特性（規格 Identity 特性 skill.0133–0146，依主題分配；資料在 src/content/batches/heroes_more_b.js）的處理器。
-//   青鋒：卸鋒式 parryMaster（0138）＋卸鋒 parryGuard（0146）
+//   女武神：卸鋒式 parryMaster（0138）＋卸鋒 parryGuard（0146）
 //   硝徑：爆炎步 blastArtist（0135）、燃拳 burningFist（0133）
 //   寒鑄：寒息 iceColdPresence（0136）＋寒衝 iceDash（0145）、痛連 sharedPain（0141）
 //   鉚影：四重殞 deathQuartet（0139）
@@ -24,7 +24,7 @@ function makeSkillInstance(world, skillId, slot, level) {
   };
 }
 
-// ---------------------------------------------------------------- 青鋒：截擊律／截刃步
+// ---------------------------------------------------------------- 女武神：截擊律／截刃步
 /** 截擊結束：身體半徑除回（規格 outerRadius 乘 1.4 再除回、四捨五入兩位）。 */
 function endParry(hero, a) {
   if (a && a.baseR != null) { hero.r = a.baseR; a.baseR = null; }

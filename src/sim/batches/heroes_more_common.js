@@ -1,5 +1,5 @@
-// 批次「heroes_more」（伊芮、綴頁、蘚語）共用的小工具：瞄準點、同距取偶、飛行時間、純顯示的點投射物、
-// 對英雄或召喚物給增益、會觸發「治療事件」的治療（伊芮環羽、蘚語群心用）。
+// 批次「heroes_more」（伊芮、綴頁、輕語）共用的小工具：瞄準點、同距取偶、飛行時間、純顯示的點投射物、
+// 對英雄或召喚物給增益、會觸發「治療事件」的治療（伊芮環羽、輕語群心用）。
 // 呼叫者：src/sim/batches/heroes_more_aurena.js、heroes_more_bismuth.js、heroes_more_nachia.js、heroes_more_summons.js。
 // 注意循環 import：這裡只在函式內使用 hero.js／skill_kit.js 的東西。
 
@@ -78,13 +78,13 @@ export function buffAny(world, target, stat, amount, seconds, key) {
 }
 export const buffSum = (world, e, stat) => (e.buffs ?? []).reduce((s, b) => s + (b.stat === stat && b.until > world.tick ? b.amount : 0), 0);
 
-/** 英雄給「自己或友方」的有益效果時通知被動（蘚語群心：結契）。 */
+/** 英雄給「自己或友方」的有益效果時通知被動（輕語群心：結契）。 */
 export function notifyBenefit(world, hero, target) {
   for (const fn of hero.hmOnBenefit ?? []) fn(world, hero, target);
 }
 
 /**
- * 英雄造成的治療（會觸發治療事件：伊芮環羽、蘚語群心）。opts.chain＝由治療事件自己引發（不再觸發，防循環）。
+ * 英雄造成的治療（會觸發治療事件：伊芮環羽、輕語群心）。opts.chain＝由治療事件自己引發（不再觸發，防循環）。
  * 回傳實際回復量。
  */
 export function heroHeal(world, hero, target, amount, reason, opts = {}) {

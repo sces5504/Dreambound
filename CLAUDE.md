@@ -44,7 +44,7 @@ tools/import_spec_rooms.mjs 原版房間轉換器（規格包導航網格＋場�
 src/main.js                瀏覽器入口：遊戲迴圈、控制器 actions、網址參數（?replay= ?assets= ?demo=1 ?mute=1；多人開發入口 ?mp=host｜join&room=代號，見 src/net/mp_boot.js）、除錯 window.__db
 src/content/               ── 遊戲資料（穩定 ID）──
   heroes.js                角色（基礎屬性、起始配裝候選 slots）
-  skills.js                技能：青鋒專屬＋常見技能（任何槽可裝）
+  skills.js                技能：女武神專屬＋常見技能（任何槽可裝）
   skills_flinttrail.js / skills_rimeforge.js / skills_rivetshade.js  三位規格角色的技能資料
   skill_fx_recipes.js      每個技能／精華的 pixelfx 特效配方（依名稱與說明挑選，可混合；規則見 docs/CONTENT_RULES.md）
   fx_recipes.js            其他所有戰鬥特效的配方：事件 EVENT_FX、英雄普攻 HERO_FX、投射物 PROJECTILE_FX、敵方範圍 AREA_FX、區域 ZONE_FX、個別敵人 ENEMY_FX、幻膚 MIRAGE_FX（docs/FX_PIPELINE.md）
@@ -148,7 +148,7 @@ src/render/                ── 畫面（只讀模擬）──
   ground.js / ambient.js / vfx.js / fx_bridge.js 地面預繪／螢火蟲光柱／預警與傷害數字（不能畫特效；reconcile＝範圍已經不在的預警自動收掉）／pixelfx 橋接（名稱由 fx_recipes.allFxNames 自動預載）
   ground_grid.js / room_fx.js 原版房間的地面與邊界預繪／房門、出口、傳送祭壇的 pixelfx
   icons.js / pixel.js      程式像素圖示／像素繪圖工具
-  sprites/                 characters.js（青鋒舊圖＋森林敵人）、ink.js（靛痕庭敵人與首領）、heroes.js（九位角色外觀）、props.js（場景物件、地上物品、祭壇晶核）、summons.js（英雄召喚物：芒童、熔心幼龍）
+  sprites/                 characters.js（女武神舊圖＋森林敵人）、ink.js（靛痕庭敵人與首領）、heroes.js（九位角色外觀）、props.js（場景物件、地上物品、祭壇晶核）、summons.js（英雄召喚物：芒童、熔心幼龍）
 src/audio/sfx.js           WebAudio 程式音效＋可替換音檔槽（assets/audio/sounds.json）；prefetch.js＝讀取畫面預先下載音檔（cachedFetch）；音樂音量節點
 src/audio/music.js         背景音樂槽（assets/audio/music.json → assets/audio/music/）：pickMusicSlot 選曲、循環、淡入淡出；槽位表在 assets/audio/README.md
 src/input/input.js         鍵鼠 → 命令；KEY_LABELS（按鍵顯示名稱，介面共用）

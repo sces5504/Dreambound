@@ -1,4 +1,4 @@
-// 必做記憶逐項核對（第 B 組：src/content/batches/heroes_more.js 的 20 項＝伊芮、綴頁、蘚語的角色技能）。
+// 必做記憶逐項核對（第 B 組：src/content/batches/heroes_more.js 的 20 項＝伊芮、綴頁、輕語的角色技能）。
 // 每項至少一個測試：用真的模擬（英雄站在鈕甲前、敵人不動也不打人）驗證規格的核心數值或核心行為。
 // 規格：game_spec_pack/portable/AURENA_*.md、BISMUTH_*.md、NACHIA_*.md、SELECTED_MEMORIES_11.md（疾頁行）。
 // 核對結果與證據：docs/batches/required_audit_b.md。
@@ -56,7 +56,7 @@ const attackEffect = (w, t, type = "basicMain", strength = 1) => {
 };
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
 const buffOf = (h, key) => h.buffs.filter((b) => b.key === key);
-/** 蘚語在英雄旁召喚一隻葉犬（點英雄右邊 2 格）。 */
+/** 輕語在英雄旁召喚一隻葉犬（點英雄右邊 2 格）。 */
 function callHound(w) {
   const h = w.hero;
   h.skills.q.charges = h.skills.q.maxCharges; h.skills.q.cooldownUntil = 0;
@@ -351,7 +351,7 @@ export default {
     t.eq(fxOf(w2, "skill.dusk_rain", "zone").length, 1, "沒蓄力：1 發");
   },
 
-  // ───────────── 蘚語 ─────────────
+  // ───────────── 輕語 ─────────────
   "skill.0085 葉犬令：落點 r2 2 AP、擊飛並暈眩 0.4 秒；葉犬 生命 140、護甲 23+7L、25 秒；最多 5 隻（淘汰最舊）"(t) {
     const w = arena("hero.mosswhisper", { q: "skill.leaf_hound_call" });
     const h = w.hero;

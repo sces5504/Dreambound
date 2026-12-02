@@ -24,7 +24,7 @@ export default {
     t.eq(expToNext(30), 0, "30 級封頂");
   },
 
-  "青鋒每級成長：HP +25%、AD +2、AP +2、護甲 +1"(t) {
+  "女武神每級成長：HP +25%、AD +2、AP +2、護甲 +1"(t) {
     const def = content.get("hero.verdedge");
     const l3 = statAtLevel(def.params, def.growth, 3);
     t.eq([l3.maxHp, l3.attackDamage, l3.abilityPower, l3.armor], [375, 55, 37, 4]);

@@ -66,7 +66,7 @@ export default {
     t.eq(curseWeight(content, run, "affliction_paralytic", 1), 0, "僵夢病只有極");
     t.eq(curseWeight(content, run, "affliction_paralytic", 3), 0.5);
     t.eq(curseWeight(content, run, "soft_skin", 1), 0, "軟膚沒有輕");
-    t.ok(!curseViable(content, run, "soft_skin"), "初始青鋒護甲 ≤ 20、沒有護盾記憶");
+    t.ok(!curseViable(content, run, "soft_skin"), "初始女武神護甲 ≤ 20、沒有護盾記憶");
     run.chaos = { armor: 30 };
     t.ok(curseViable(content, run, "soft_skin"), "護甲 > 20");
     run.curses = [{ id: "brain_fog", strength: 1, type: "kills", need: 10, progress: 0 }];

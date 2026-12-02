@@ -1,6 +1,6 @@
 // 內容批次「heroes_more_b」（規格資料夾補齊，2026-11-27 夜）：兩位新角色＋既有四位角色的額外特性。
-//   赤砧 Emberanvil（規格 Hero_Vesper，hero.0008）：錘、太陽之火與光、坦克兼自我回復。
-//   星屑匠 Cinderloom（規格 Hero_Yubar，hero.0009）：星塵投射、光屬性施術。
+//   赤鐵 Emberanvil（規格 Hero_Vesper，hero.0008）：錘、太陽之火與光、坦克兼自我回復。
+//   星屑 Cinderloom（規格 Hero_Yubar，hero.0009）：星塵投射、光屬性施術。
 // 數值照規格包 catalogs/travelers.json、spec/skills/St_*.md、assets/by_type/*.json；規格沒寫的標「假設」，自己的決定標「本作設計」。
 // 技能名稱：規格包沒有這兩位的原創名稱，全部為「本作命名」。處理器在 src/sim/batches/heroes_more_b*.js。
 // 格式見 src/content/batches/index.js 檔頭。
@@ -15,7 +15,7 @@ const v = (fields, dmg = false) => ({ kinds: ["skill"], validate: (p) => [...nee
 
 const e = (fx, o = {}) => ({ fx, ...o });
 
-// 赤砧第 4 擊的前方七頂點多邊形（規格 parameters_07 swipe_attack.range／hit_reactive_push.range 的 points；x＝右、y＝前）
+// 赤鐵第 4 擊的前方七頂點多邊形（規格 parameters_07 swipe_attack.range／hit_reactive_push.range 的 points；x＝右、y＝前）
 const FOURTH_POLY = [
   { x: 4.27392, y: 2.2464 }, { x: 2.3184, y: 4.78656 }, { x: 0, y: 5.184 }, { x: -2.3184, y: 4.78656 }, { x: -4.27392, y: 2.2464 }, { x: -1.4112, y: 0 }, { x: 1.4112, y: 0 },
 ];
@@ -40,7 +40,7 @@ const HEROES = [
   },
 ];
 
-// ---------------------------------------------------------------- 赤砧（Vesper）的技能
+// ---------------------------------------------------------------- 赤鐵（Vesper）的技能
 const EMBERANVIL = [
   {
     // 規格 attack.0008（At_Atk_VesperMace）：冷卻 1、通道 0.2（暴擊 0.15）、射程 2.45；普通＝前方 1.78 處半徑 1.9 的圓，暴擊＝前方扇形多邊形（最遠 5.18、寬 ±4.27）
@@ -127,7 +127,7 @@ const EMBERANVIL = [
   },
 ];
 
-// ---------------------------------------------------------------- 星屑匠（Yubar）的技能
+// ---------------------------------------------------------------- 星屑（Yubar）的技能
 const CINDERLOOM = [
   {
     // 規格 attack.0009（At_Atk_YubarStardust）：冷卻 0.5、通道 0、射程 6.6、碰撞半徑 0.75、初速 200（暴擊 80）。
@@ -207,7 +207,7 @@ const CINDERLOOM = [
 
 // ---------------------------------------------------------------- 既有四位角色的額外特性（規格 skill.0133–0146 的 Identity 特性）
 // 規格包沒有寫這六個特性屬於誰（loadout 都沒有列），依主題分配給既有角色（本作設計）：
-//   決鬥大師 → 青鋒、華麗的藝術家／燃燒之拳 → 硝徑、極寒氣魄／痛苦分擔 → 寒鑄、死亡四重奏 → 鉚影。
+//   決鬥大師 → 女武神、華麗的藝術家／燃燒之拳 → 硝徑、極寒氣魄／痛苦分擔 → 寒鑄、死亡四重奏 → 鉚影。
 const FIRE = { color: "#ff9a4a", style: "fire" };
 const FROST = { color: "#bfe8ff", style: "frost" };
 const EXTRA = [
@@ -282,10 +282,10 @@ const EXTRA = [
 
 // ---------------------------------------------------------------- 文字（zh-TW）
 const locale = {
-  "hero.emberanvil.name": "赤砧", "hero.emberanvil.title": "烈陽鍛錘",
-  "hero.cinderloom.name": "星屑匠", "hero.cinderloom.title": "星塵施術者",
+  "hero.emberanvil.name": "赤鐵", "hero.emberanvil.title": "烈陽鍛錘",
+  "hero.cinderloom.name": "星屑", "hero.cinderloom.title": "星塵施術者",
 
-  "skill.anvil_mace.name": "赤砧錘", // 本作命名
+  "skill.anvil_mace.name": "赤鐵錘", // 本作命名
   "skill.anvil_mace.desc": "揮錘砸向前方 {p.circleOffset} 格處（半徑 {p.circleRadius}）：主目標 1 AD 物理（{dmg.basic}），其他目標一半。暴擊時改為 {p.critReach} 格的大扇形。",
   "skill.anvil_charge.name": "破陣踏", // 本作命名
   "skill.anvil_charge.desc": "獲得 {pct.shieldRatio} 最大生命的護盾 {p.shieldTime} 秒並朝游標衝刺最多 {p.distance} 格（途中不受碰撞，但不是無敵）。撞到敵人時立刻停下，對前方敵人造成 {pct.hpRatio} 最大生命的物理傷害並擊退、擊飛。結束時重置普攻。{p.charges} 充能、每 {p.rechargeTime} 秒補 1。",
@@ -365,7 +365,7 @@ const behaviors = {
 
 // ---------------------------------------------------------------- 特效配方（依名稱與說明挑 pixelfx；欄位見 skill_fx_recipes.js 檔頭）
 const fx = {
-  // 赤砧
+  // 赤鐵
   "skill.anvil_charge": { strike: [e("impacts/crit-hit", { speed: 1.4 }), e("impacts/blunt-hit", { at: "tip", turn: true })] }, // 砧衝：撞擊
   "skill.scorch_slam": { charge: [e("lightning/charge-up", { at: "hero", follow: true, hold: "charge", light: 0.25 })], strike: [e("impacts/heavy-landing", { at: "mid", speed: 1.4, light: 0.3 }), e("fire/fire-ring", { at: "mid", speed: 1.6, opts: { reach: 40 }, light: 0.35 })] }, // 烈陽砸：錘擊地面＋火環（hammer-smash 轉向後是一根直立光柱，接觸表檢查換掉）
   "skill.vow_leap": { dash: [], strike: [e("impacts/ground-slam", { fit: "reach", speed: 1.5, light: 0.3 }), e("holy/smite", { speed: 1.5, light: 0.35 })], "strike.secondary": [] }, // 第一下：踏擊＋聖光開始落下；第二下（secondary）＝聖光落地，特效已在第一下播了（戒躍擊：躍起砸落）
@@ -373,7 +373,7 @@ const fx = {
   "skill.sun_rite": { cast: [], strike: [e("explosions/dirt-explosion", { speed: 1.6, life: 1, light: 0.3 }), e("fire/fire-ring", { speed: 2, opts: { reach: 44 }, light: 0.3 })], "strike.small": [e("impacts/hit-flash")], buff: [] }, // 浴陽：太陽爆炸＋追加火焰
   "skill.steadfast_anvil": { strike: [e("impacts/shield-block", { at: "hero", face: true, speed: 1.4 })] }, // 堅砧：推擊
   "skill.mercy_hammer": { strike: [e("melee/spear-sweep", { at: "hero", turn: true, speed: 1.4 }), e("holy/feather-burst", { at: "tip", speed: 1.6 })], stack: [e("nature/healing-bloom", { at: "hero", speed: 2 })] }, // 慈光錘：光弧揮擊
-  // 星屑匠
+  // 星屑
   "skill.star_flicker": { blink: [e("arcane/blink-in", { at: "end", speed: 1.6 }), e("arcane/blink-out", { at: "hero", speed: 1.6 })] }, // 閃星：瞬移
   "skill.ether_loop": { cast: [], proj: [e("lightning/ball-lightning", { light: 0.3 })], strike: [e("explosions/plasma-explosion", { speed: 1.4, light: 0.4 }), e("nature/root-snare", { speed: 1.4 })] }, // 迴乙光：乙太球＋爆炸定身
   "skill.nova_burst": { cast: [], zone: [e("explosions/plasma-explosion", { once: 0.5, light: 0.3 })], strike: [e("explosions/plasma-explosion", { speed: 1.5, light: 0.5 }), e("arcane/mana-burst", { speed: 1.8 })] }, // 新星爆：星體＋引爆

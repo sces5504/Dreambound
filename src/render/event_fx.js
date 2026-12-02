@@ -13,7 +13,7 @@ import { playAreaHit } from "./area_hit_fx.js";
 const ZONE_STYLE = { ink: "ink", rain: "ink", hole: null, light: "holy", fire: "heavy", frost: "frost" }; // null＝模擬自己有持續範圍（lasting 區域），不重複畫
 let zoneSeq = 0;
 
-// 青鋒被動（守鋒的破綻追擊、先鋒權的進度與終結）造成的震動倍率。使用者指示（2026-11-30）：「青峰被動造成的震動，小一點（不要影響別的招式）」。
+// 女武神被動（守鋒的破綻追擊、先鋒權的進度與終結）造成的震動倍率。使用者指示（2026-11-30）：「女武神被動造成的震動，小一點（不要影響別的招式）」。
 // 震動位移＝shake²（renderer.js shakeOffset），倍率 0.58 ≈ 位移的三分之一；暴擊／重擊附帶的畫面推近（zoomKick）與色差（aberration）是線性的，×1/3。
 // 只看這幾個命中標籤，其他技能不變。
 const PASSIVE_SHAKE = { guardedge: 0.58, vanguardStack: 0.58, vanguard: 0.58 };

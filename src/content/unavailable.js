@@ -4,7 +4,7 @@
 // 呼叫者：src/content/index.js。
 
 export const UNAVAILABLE_CONTENT = new Set([
-  "skill.parry_master", // 截擊律（青鋒的被動候選）
+  "skill.parry_master", // 截擊律（女武神的被動候選）
   // 伊芮：角色本身＋專屬記憶（Q／R／被動候選、普攻、迴避）
   "hero.iren", "skill.warm_rift", "skill.copper_glint", "skill.pressing_pulse", "skill.echo_ring", "skill.rending_claw", "skill.ring_feathers", "skill.iren_claw", "skill.feather_step",
   // 精華

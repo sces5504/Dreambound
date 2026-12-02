@@ -173,7 +173,7 @@ export default {
     const p = P("skill.whirl_blade");
     t.eq([p.dmg.spin.proc, p.dmg.spin.attackEffect], [0.5, 0.35]);
   },
-  // ------------------------------------------------------------------ 青鋒（skills.js）
+  // ------------------------------------------------------------------ 女武神（skills.js）
   "skill.0021 守鋒：重充嚴格超過 max(0.5, 6−0.7(L−1))；扣格後才傷害，傷害標暴擊、觸發係數＝強度；掃描略過無敵"(t) {
     const p = P("skill.guardedge");
     t.ok(near(guardedgeRecharge(p, 1), 6) && near(guardedgeRecharge(p, 20), 0.5), "門檻");

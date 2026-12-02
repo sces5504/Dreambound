@@ -10,7 +10,7 @@ export const LOCALE = {
     "game.title": "夢縛 Dreambound",
     "game.subtitle": "暮穗林之夢",
 
-    "hero.verdedge.name": "青鋒",
+    "hero.verdedge.name": "女武神",
     "hero.verdedge.title": "林間決鬥者",
     "hero.flinttrail.name": "硝徑", "hero.flinttrail.title": "火線遊俠",
     "hero.rimeforge.name": "寒鑄", "hero.rimeforge.title": "霜爐術士",
@@ -47,7 +47,7 @@ export const LOCALE = {
     "loadout.verdedge.riposte.name": "迎刃・反擊流",
     "loadout.verdedge.riposte.desc": "讀準敵招，迎刃格擋或迴避，先鋒權標記單一目標，第六擊斬出致命一刀。",
 
-    "skill.edge_combo.name": "青鋒四連",
+    "skill.edge_combo.name": "女武神四連",
     "skill.quickstep.name": "追風步",
     "skill.lunge.name": "躍刺",
     "skill.edge_combo.desc": "前方半圓斬（{p.range} 格）：主目標 1 AD 物理（{dmg.basic}），其他目標一半。暴擊 ×2。",

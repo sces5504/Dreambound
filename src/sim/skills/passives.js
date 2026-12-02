@@ -1,4 +1,4 @@
-// 青鋒的兩種被動（identity 槽，規格 MIST_TRAITS.md）。被動沒有按鍵：canUse 永遠 false，靠 tick 與命中掛鉤運作。
+// 女武神的兩種被動（identity 槽，規格 MIST_TRAITS.md）。被動沒有按鍵：canUse 永遠 false，靠 tick 與命中掛鉤運作。
 // 呼叫者：src/sim/skills/index.js（登錄）、hero.js（init／tick）；迎刃（riposte.js）與凜決（resolve.js）呼叫 hero.refillMarks／refillMarkOn／resetMark。
 //
 // 守鋒：每 >0.25 秒掃描 r9，沒有破綻的敵人（略過出生中、無敵）給 3 格。攻擊效果命中有破綻的敵人 → 先扣 1 格，再追加

@@ -1,5 +1,5 @@
-// 赤砧 Emberanvil（規格 Hero_Vesper，hero.0008）的技能處理器。資料與數值在 src/content/batches/heroes_more_b.js。
-//   普攻：赤砧錘 maceBasic（attack.0008）　迴避：砧衝 anvilCharge（skill.0065）
+// 赤鐵 Emberanvil（規格 Hero_Vesper，hero.0008）的技能處理器。資料與數值在 src/content/batches/heroes_more_b.js。
+//   普攻：赤鐵錘 maceBasic（attack.0008）　迴避：砧衝 anvilCharge（skill.0065）
 //   Q：烈陽砸 scorchSlam（0073）、戒躍擊 vowLeap（0074）　R：聖砧域 anvilSanctum（0116）、浴陽 sunRite（0091）
 //   被動：堅砧 steadfastAnvil（0032）、慈光錘 mercyHammer（0030）
 // 呼叫者：src/sim/batches/heroes_more_b.js（彙整後由 sim/skills/index.js 登錄）。命中一律用 strike／skillProjectile。
@@ -14,7 +14,7 @@ import { startCooldown, castComplete, growth } from "../skills/skill_common.js";
 import { ready, cast, stepCast, strike, emitFx, dashAction, stepDash, victimsIn } from "../skills/skill_kit.js";
 import { passive, lerp, aimAngle, aimPoint, addBuff, attackSpeedOf as currentAttackSpeed, assistedAngle, rollBasicCrit, cutByMaxRatio, startDodge, stepDodge, dodgeBase, lockCooldown, polyStrike } from "./heroes_more_b_util.js";
 
-/** 赤砧錘：普通＝前方 circleOffset 處半徑 circleRadius 的圓；暴擊＝前方 critReach 的大扇形。主目標 ×1、其他 ×0.5，1 AD 物理。 */
+/** 赤鐵錘：普通＝前方 circleOffset 處半徑 circleRadius 的圓；暴擊＝前方 critReach 的大扇形。主目標 ×1、其他 ×0.5，1 AD 物理。 */
 export const maceBasic = {
   canUse: (world, hero, skill) => world.tick >= skill.cooldownUntil,
   use(world, hero, skill, slot) {

@@ -29,7 +29,7 @@ const CROSS_BLUE = ["#081028", "#142c62", "#2654aa", "#4a8cf0", "#8cc0ff", "#d8e
 
 export const SKILL_FX = {
   ...BATCH_FX, // 批次內容（src/content/batches/）
-  // ===== 青鋒 =====
+  // ===== 女武神 =====
   "skill.lunge": { strike: [e("impacts/heavy-landing", { at: "hero", speed: 1.6 }), e("melee/thrust", { at: "start", turn: true, fit: "reach" })] }, // 躍刺：落地＋刺擊
   "skill.fleche": { strike: [e("melee/thrust", { at: "start", turn: true, fit: "reach" }), e("impacts/hit-spark", { at: "tip" })] }, // 閃刺：突刺
   "skill.resolve": { buff: [e("lightning/thunderclap", { at: "hero", fit: "reach", size: 3, speed: 1.5, light: 0.35 })] }, // 凜決：開場爆發（雷鳴環）；持續期間的地面符文在 event_fx
