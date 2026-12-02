@@ -103,7 +103,8 @@ export function inRange(world, e, range) {
  * 被暈眩或打斷：取消預警與動作。招式跑到一半被清掉時，後面階段的 onEnd 不會跑，所以這裡負責善後（2026-12-03 稽核修正）：
  *   1. 這個階段、這個招式自己寫的 onInterrupt（還冷卻、放掉鎖…）。
  *   2. 小怪：隱身／穿透／騰空／跳躍高度／可否被打，回到牠第一次出招前的樣子（restFlags），不然會卡成隱形或浮空。
- *      首領不自動還原（牠們有長時間隱身、不可選取的流程），改用招式的 unstoppable（不會被打斷）或 onInterrupt。
+ *      首領有長時間隱身、不可選取的流程，所以只還原「這個招式開始時還正常」的旗標（startFlags）；
+ *      其餘用招式的 unstoppable（不會被打斷）或 onInterrupt 處理。
  */
 export function interruptEnemy(world, e) {
   const a = e.action;
@@ -114,6 +115,15 @@ export function interruptEnemy(world, e) {
   a.phases[a.index]?.onInterrupt?.(world, e, a);
   a.onInterrupt?.(world, e, a);
   if (e.restFlags) Object.assign(e, e.restFlags);
+  else if (a.startFlags) {
+    // 首領：只把「這個招式開始時還正常、途中才改掉」的旗標改回來（招式開始時就隱身的流程不動它）
+    const s = a.startFlags;
+    if (!s.hidden) e.hidden = false;
+    if (!s.phasing) e.phasing = false;
+    if (!s.airborne) e.airborne = false;
+    if (!s.jumpHeight) e.jumpHeight = 0;
+    if (s.hittable) e.hittable = true;
+  }
 }
 
 // 敵人用自己的時鐘 world.enemyClock（打擊停頓時不走）
@@ -176,8 +186,9 @@ function turnDir(from, to, maxStep) {
  *   onInterrupt(world, e, action)：招式被打斷（interruptEnemy）時的善後；某個階段專用的寫在那個階段的 onInterrupt。
  */
 export function startAction(world, e, name, phases, opts = null) {
-  if (!e.boss && !e.restFlags) e.restFlags = { hidden: !!e.hidden, phasing: !!e.phasing, airborne: !!e.airborne, jumpHeight: e.jumpHeight ?? 0, hittable: e.hittable }; // 第一次出招前的樣子（interruptEnemy 還原用）
-  e.action = { name, phases, index: -1, t: 0, until: 0, data: {}, unstoppable: !!opts?.unstoppable, onInterrupt: opts?.onInterrupt ?? null };
+  const flags = { hidden: !!e.hidden, phasing: !!e.phasing, airborne: !!e.airborne, jumpHeight: e.jumpHeight ?? 0, hittable: e.hittable };
+  if (!e.boss && !e.restFlags) e.restFlags = flags; // 小怪：第一次出招前的樣子（interruptEnemy 還原用）
+  e.action = { name, phases, index: -1, t: 0, until: 0, data: {}, unstoppable: !!opts?.unstoppable, onInterrupt: opts?.onInterrupt ?? null, startFlags: e.boss ? flags : null };
   e.moving = false;
   advancePhase(world, e);
   emit(world, "enemy.action", { entityId: e.id, action: name });

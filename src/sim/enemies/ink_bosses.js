@@ -66,6 +66,7 @@ function checkPhase(world, e) {
 
 function phaseShift(world, e, rage) {
   const p = e.params.phases;
+  // 轉相動作標成不可阻擋（假設：規格的轉相是狀態效果、不是可打斷的施放；兩個大招 sealCollapse／refractArray 同理——整段無敵的招式不該被暈掉）。
   // 轉相會直接丟掉正在放的招式（後面階段的 onEnd 不會跑）：把位移招留下的隱身／穿透／騰空清掉，還沒落下的預警一起取消，
   // 不然在瞬移途中被打到門檻，首領會隱形著打完下一階段（2026-12-03 稽核修正）。
   e.action = null;

@@ -93,6 +93,7 @@ function phaseChange(world, e) {
   emit(world, "boss.ultimate", { entityId: e.id, kind: "nyxPhase" });
   startCutscene(world, { id: "duskweaver.phase", seconds: 1.5, shots: [{ t: 0, focus: { entityId: e.id }, zoom: 1.45, ease: 0.35 }, { t: 1.05, focus: "hero", zoom: 1, ease: 0.4 }] });
   const c = center(world);
+  // 轉相標成不可阻擋（假設，同靛痕庭：轉相不是可打斷的施放；被暈掉的話 inPhaseChange 永遠不會解除）
   startAction(world, e, "phaseChange", [
     { name: "stagger", seconds: m.stagger },
     {

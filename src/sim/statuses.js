@@ -97,7 +97,7 @@ export function updateStatuses(world) {
           let dmg = 3.5 * (e.hpScale ?? 1) * (1 + (s.stacks - 1) * 0.3) * (1 + (source?.fireAmp ?? 0));
           if (e.type === "hero") dmg *= 0.25;
           if (e.boss) dmg *= 0.2;
-          dealDamage(world, { source, target: e, base: dmg, type: "magic", tags: { proc: true, skill: "burn", dot: true }, procs: false, quiet: true });
+          dealDamage(world, { source, target: e, base: dmg, type: "magic", tags: { proc: true, skill: "burn", dot: true, statusTick: true }, procs: false, quiet: true }); // statusTick：身上狀態的跳傷害，不給受擊無敵（combat.js）
           if (!e.alive) break;
         }
         s.ticked = true;
@@ -107,7 +107,7 @@ export function updateStatuses(world) {
         s.nextTick = world.tick + ticks(s.gap);
         s.ticksLeft--;
         const source = world.entities.find((x) => x.id === s.sourceId) ?? null;
-        dealDamage(world, { source, target: e, base: s.perTick, type: "magic", tags: { proc: true, skill: s.skillTag ?? "bleed", dot: true }, procs: false });
+        dealDamage(world, { source, target: e, base: s.perTick, type: "magic", tags: { proc: true, skill: s.skillTag ?? "bleed", dot: true, statusTick: true }, procs: false });
         if (!e.alive) break;
       }
       if (world.tick >= s.until) {

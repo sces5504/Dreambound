@@ -3,8 +3,9 @@
 **目前狀態**：使用者的九項修改做完；四路稽核做完，明確的 bug 已修（清單與還沒修的都在 `docs/GAME_AUDIT.md` 的「第二輪稽核」）。
 **接手清單**：
 1. **基準還沒重錄（要先問使用者）**：`npm test` 1081 通過、13 失敗，失敗的全是基準類——`sp_baseline` 7 個（hero_rimeforge_darkcave、hero_rivetshade_kilnridge_easy、hero_mosswhisper_windmast、hero_emberanvil_hushbell、hero_cinderloom_nightmare、boss_lampseer、boss_cinder_titan）、`replay` 5 個、`assets` 1 個。
-   原因都是這一輪刻意改的行為：清房後的生命會存檔（存檔摘要變了）、首領沒字幕的招式不再推鏡（英雄少了推鏡無敵）、逐風幼影的連環爆點不再發 `rmm.stardust` 事件、燃燒不給無敵、敵人被打斷的善後、赤鐵／霜燧記憶的不可阻擋改寫法。
-   使用者同意後：`node tools/freeze_sp_baseline.mjs --force`（只重錄這 7 個情境）與 `npm run goldens`。
+   原因都是這一輪刻意改的行為：清房後的生命會存檔（存檔摘要變了）、首領沒字幕的招式不再推鏡（英雄少了推鏡無敵）、逐風幼影的連環爆點不再發 `rmm.stardust` 事件、身上燃燒／流血的跳傷害不給無敵、別的技能動作中不能再按、敵人被打斷的善後。
+   使用者同意後：`node tools/freeze_sp_baseline.mjs hero_rimeforge_darkcave hero_rivetshade_kilnridge_easy hero_mosswhisper_windmast hero_emberanvil_hushbell hero_cinderloom_nightmare boss_lampseer boss_cinder_titan --force`（**一定要帶情境名稱**，不帶名稱的 `--force` 會把 29 個全部重錄）與 `npm run goldens`。
+   逐筆提交回頭比對過每個失敗是哪一筆造成的：`99f442a` 推鏡（兩位首領）、`1dcb93c` 連環爆點（輕語）、`e86ea00` 存檔（重播與 hushbell 只有存檔摘要不同）、`6f7d06d` 狀態跳傷害不給無敵與再按限制（重播、rimeforge、rivetshade、泰坦）、`ae2729f` 敵人被打斷的善後（重播、cinderloom）。沒有例外中斷造成的失敗；「現在不能選路」是固定輸入的腳本在行為改變後對不上房間進度，重錄就會消失。
 2. 推送 `mp/framework`（＝重新部署）前問使用者。
 3. `docs/GAME_AUDIT.md` 第二輪的 R2（還沒修的 bug）、R3（規格不符，要使用者決定）、R4（視覺）等使用者挑。
 4. 熄燈獵場「出來沒打」：不是 bug，是規格的假動作（普通難度每輪 65% 機率、0–2 次；困難以上沒有）。問了使用者要不要拿掉或做得更明顯，等回覆。
@@ -30,7 +31,7 @@
 
 ### 沒驗到的
 - 首領的打斷修正只用無頭腳本與預覽世界驗（稽核 B 的重現腳本全部轉為「不再發生」），沒有在瀏覽器裡開「無害低語」實打。
-- 血條位置只在暮穗林的房間裡生八隻不同區的怪看過；幻膚菱形、獵人三角的新位置沒有逐隻看。
+- 血條、幻膚菱形＋護盾條、獵人三角（含兩個疊在一起）在暮穗林的房間裡生其他區的怪看過（迴聲幻軀、熔脈立柱、鉤矛巡影、赤爐重拳、灰絨掠翼、裂焰行者…），主控台沒有錯誤；沒有 60 隻逐隻看。跳躍中的敵人、破甲後的屍體沒有在畫面上等到。
 - 多人（客端）沒有重新實測；`net_*`、`coop_*` 測試都過。
 
 ---

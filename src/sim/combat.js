@@ -159,9 +159,11 @@ function resolveDamage(world, hit) {
   if (source?.team === "hero") world.stats.damageDealt += dealt;
   if (target.type === "hero") {
     world.stats.damageTaken += dealt;
-    // 受擊後短暫無敵，避免被連段秒殺。持續傷害（燃燒、流血每一跳）不算：燃燒每 0.25 秒跳一次、無敵 0.3 秒，
-    // 身上著火反而變成擋掉六成的攻擊（2026-12-02 稽核）
-    if (!hit.tags?.dot) { target.invulnUntil = world.tick + ticks(0.3); target.dodgeInvuln = false; }
+    // 受擊後短暫無敵，避免被連段秒殺。身上狀態的跳傷害（燃燒、流血每一跳，tags.statusTick）不算：燃燒每 0.25 秒跳一次、無敵 0.3 秒，
+    // 身上著火反而變成擋掉六成的攻擊（2026-12-02 稽核）。
+    // 地面的持續傷害（毒霧、熔岩地，tags.dot）照舊會給無敵——那會讓地面傷害只吃到一部分的跳數、站在裡面還能擋別的攻擊，
+    // 但改掉等於所有地面傷害變痛，是平衡上的決定，留給使用者（docs/GAME_AUDIT.md 第二輪 R3）。
+    if (!hit.tags?.statusTick) { target.invulnUntil = world.tick + ticks(0.3); target.dodgeInvuln = false; }
     target.hurtTick = world.tick;
   }
 
