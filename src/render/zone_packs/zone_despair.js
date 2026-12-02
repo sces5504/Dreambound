@@ -5,7 +5,7 @@
 // 敵人繪製器在 zone_despair_sprites.js。規則見 docs/ZONE_PACK_GUIDE.md。
 
 import { PixelBuffer, hash2 } from "../pixel.js";
-import { paintDisplacer, paintDreadBug, paintFly, paintRat, paintArtillery, paintSpawner, paintPillar, paintEgg, paintAzurak } from "./zone_despair_sprites.js";
+import { paintDisplacer, paintDreadBug, paintFly, paintRat, paintArtillery, paintSpawner, paintPillar, paintEgg, paintAzurak, DESPAIR_STYLED } from "./zone_despair_sprites.js";
 
 const OUTLINE = "#0d0b12";
 const ASH = ["#1b1a22", "#292836", "#3a3746", "#4e4657", "#6a5d6a", "#8a7379", "#b0908a", "#d3ae9d"]; // 暗 → 亮（區域色盤延伸）
@@ -208,6 +208,7 @@ export default {
     despairDisplacer: paintDisplacer, despairDreadBug: paintDreadBug, despairFly: paintFly, despairRat: paintRat, despairArtillery: paintArtillery,
     despairSpawner: paintSpawner, despairPillar: paintPillar, despairEgg: paintEgg, despairAzurak: paintAzurak,
   },
+  styled: DESPAIR_STYLED, // 新風格（外觀翻新）：這幾個繪製器會拿到動畫姿勢
   themes: {
     despair: {
       floor: ["#141319", "#1b1a22", "#22202b", "#292836", "#322f3e"], // 牆外與空洞：清楚的深色暗底

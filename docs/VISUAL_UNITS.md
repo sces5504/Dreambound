@@ -83,15 +83,15 @@
 
 | ID | 名稱 | 繪製器 | 舊圖（寬×高；錨點左／右／上；離地） | 半徑 | 招式（模擬的 action 名稱） | 狀態 |
 |---|---|---|---|---|---|---|
-| `enemy.despair_displacer` | 裂隙穿行獸 | `despairDisplacer` | 44×26；16／20／23 | 0.6 | attack、dash、blink、egg | 待做 |
-| `enemy.despair_dreadbug` | 躍棘甲蟲 | `despairDreadBug` | 38×32；16／17／23 | 0.7 | attack、jump、jumpBack | 待做 |
-| `enemy.despair_fly` | 灰針翅獸 | `despairFly` | 34×40；12／16／36；離地 17 | 0.35 | attack、melee、paralyze | 待做 |
-| `enemy.despair_rat` | 裂囊奔鼠 | `despairRat` | 32×20；16／12／13 | 0.35 | attack、kite、explosion | 待做 |
-| `enemy.despair_artillery` | 囊砲重獸 | `despairArtillery` | 56×54；18／23／44 | 1.6 | barrage、melee | 待做 |
-| `enemy.despair_spawner` | 裂巢孵化器 | `despairSpawner` | 52×40；23／22／28 | 1.4 | spawn | 待做 |
-| `enemy.despair_pillar` | 碎輪石柱 | `despairPillar` | 32×46；13／12／37 | 1 | — | 待做 |
-| `enemy.despair_egg` | 裂隙蛋殼 | `despairEgg` | 18×20；7／6／15 | 0.5 | — | 待做 |
-| `enemy.despair_azurak` | 裂冠地龍（首領） | `despairAzurak` | 104×84；44／49／76 | 3 | atk、summonDisplacers、stompBlock、stompGlobal、stompTarget、roll、altAtk、spawnMonsters、doubleStomp、roarAtk、stompProjectile | 待做 |
+| `enemy.despair_displacer` | 裂隙穿行獸 | `despairDisplacer` | 44×26；16／20／23 | 0.6 | attack、dash、blink、egg | 做完｜預設＝頭胸後縮再往前咬；dash＝整條拉直、背棘往後伏。分節身體照循環格數波動 |
+| `enemy.despair_dreadbug` | 躍棘甲蟲 | `despairDreadBug` | 38×32；16／17／23 | 0.7 | attack、jump、jumpBack | 做完｜預設＝壓腹、前鉤抬高再鉤下；jump（jump、jumpBack）＝騰空縮腿 |
+| `enemy.despair_fly` | 灰針翅獸 | `despairFly` | 34×40；12／16／36；離地 17 | 0.35 | attack、melee、paralyze | 做完｜預設＝口器往前推出；charge（paralyze）＝腹部鼓起聚光。拍翼兩格交替、前後兩層錯開 |
+| `enemy.despair_rat` | 裂囊奔鼠 | `despairRat` | 32×20；16／12／13 | 0.35 | attack、kite、explosion | 做完｜一種樣式：縮身、腹囊漲亮 → 往前竄 |
+| `enemy.despair_artillery` | 囊砲重獸 | `despairArtillery` | 56×54；18／23／44 | 1.6 | barrage、melee | 做完｜預設（melee）＝前足抬起再刺下；barrage＝腹部壓縮、前端抬高、砲口聚光（fire 階段維持出手） |
+| `enemy.despair_spawner` | 裂巢孵化器 | `despairSpawner` | 52×40；23／22／28 | 1.4 | spawn | 做完｜不會走：呼吸；蓄勢／出手時殼瓣張開、內縫亮 |
+| `enemy.despair_pillar` | 碎輪石柱 | `despairPillar` | 32×46；13／12／37 | 1 | — | 做完｜不會動：受擊晃一下；windup 狀態出現亮裂紋 |
+| `enemy.despair_egg` | 裂隙蛋殼 | `despairEgg` | 18×20；7／6／15 | 0.5 | — | 做完｜不會動：windup 狀態（模擬只給階段名稱）中心縫光大亮 |
+| `enemy.despair_azurak` | 裂冠地龍（首領） | `despairAzurak` | 104×84；44／49／76 | 3 | atk、summonDisplacers、stompBlock、stompGlobal、stompTarget、roll、altAtk、spawnMonsters、doubleStomp、roarAtk、stompProjectile | 做完｜strike（atk、altAtk）、stomp（stompBlock、stompGlobal、stompTarget、doubleStomp、stompProjectile）、roar（roarAtk、summonDisplacers、spawnMonsters；roar 階段維持出手）、roll（出手時收成重甲團，用 pose.frame 轉） |
 
 ### 特殊首領／樞光庭
 
