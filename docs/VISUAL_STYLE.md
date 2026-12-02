@@ -1,14 +1,15 @@
 # 外觀翻新：風格與做法紀錄
 
-> 2026-12-02 開始。**現況：使用者選定樣板 A（精修現行）；暮穗林、八位角色、靛痕庭已換新風格，其餘各區照 `docs/PLAN.md` 的 V3 分階段做；逐隻的進度在 `docs/VISUAL_UNITS.md`。**
+> 2026-12-02 開始。**現況：使用者選定樣板 A（精修現行）；八位角色＋全部 60 個敵人／首領都換成新風格（V0–V4 做完，2026-12-02），等使用者實測。逐隻的紀錄與 V4 驗收在 `docs/VISUAL_UNITS.md`。**
 > 規格來源：`/Users/roy/Documents/ChatGPT/sodrecomp/deliverables/visual_overhaul 2/`（先讀 `START_HERE_CLAUDE.md`、`VISUAL_ONLY_CONTRACT.md`、`SIMPLE_ART_TARGET.md`）。
 > 交接文件的重點已整理在本檔最後一節。
 
 ## 1. 怎麼看
 
 - **遊戲裡**：`npm start`，測試控制台（`~`）`fight enemy.riftcrown` 打裂冠、`miniboss spinning_arrow enemy.bristlefoot` 放一隻棘足（小頭目）；圖鑑「敵人」分頁點招式看演示。
-- **預覽頁**：`http://localhost:<埠>/demos/visual_styles/`——一個舞台放棘足、裂冠（遊戲裡的繪製器）與女武神、鉚影（還沒接進遊戲的樣板）。
+- **預覽頁**：`http://localhost:<埠>/demos/visual_styles/`——上半是一個舞台：八位角色＋棘足、裂冠（都是遊戲裡的繪製器），
   上方按鈕切動作（自動輪播／待機／走路／攻擊／受擊）、角色朝向、裂冠招式（砸地／爪擊／施法）、放大倍率。
+  下半「全部敵人與首領」（`roster.js`）：60 個單位一格一張小卡，自動輪播待機 → 走路 → 蓄勢 → 出手 → 收回，每輪換一個招式樣式，播完換下一個形態／階段／姿態。
   截圖時用 `__demo.ui.mode = "attack"; __demo.refresh(); __demo.at(秒)` 固定時間，`__demo.play()` 恢復。
 - 當初三選一的樣板頁（A／B／C 並排）在提交 `6291c16`，需要回頭比較再 `git show`。
 
@@ -70,6 +71,8 @@
 - 「蓄勢完直接命中」的招式（咬擊、砸地：`windup → recover`）：收招的前 0.14 秒是出手姿勢。衝刺類（`windup → dash → recover`）衝的時候就是出手姿勢。
 - 出手姿勢結束後一律用 0.4 秒收回（招式結束後馬上走路就 0.2 秒），**就算模擬的收招很短或招式已經結束**也收完（棘足衝撞的收招只有 0.05 秒）。
   這是唯一的畫面記憶：`lastStrike`（`WeakMap`，實體 → 最後一次畫出手姿勢的畫面時間），不寫在實體上。
+- 這隻自己的階段分類（登記的 `phases`）有四種值：`windup`、`hold`（出手中，整段同一張圖）、`loop`（出手中，但循環格 `cycle` 照走）、`rest`（收招）。
+  **出手姿勢要繼續動的（滾動的甲團、浮空的長引導、炮台模式）用 `loop`**：新風格的精靈快取鍵只有 `state:t:cycle:move`＋朝向＋破甲＋旗標，**沒有 `pose.frame`**，所以繪製器只能看 `pose.cycle` 來動；`hold` 的 `cycle` 固定是 0。
 - 連續兩段蓄勢（標記 → 蓄力）第二段維持收到底，不重來。沒列到的階段名字當收招。新區域有新的階段名字就加進那兩個集合。
 - **招式 → 動作樣式**：一隻有好幾招時，在繪製器的檔案寫一張表（例：`RIFT_MOVES`：砸地 slam＝踩踏／追蹤踩踏／大招，爪擊 claw＝衝刺，施法 cast＝飛彈／直線／召喚／閃現），`pose.move` 拿到的是樣式名稱。不是每招一套動畫，是幾招共用一個樣式（規格包 `SIMPLE_ART_TARGET.md`）。
 - 多人客端：動作資料（`e.action` 的名字、階段、`t`、`until`、`phases` 的名字）有同步，同一套算法直接可用。
@@ -83,6 +86,9 @@
 4. 這一區模擬用到的階段名稱（`grep 'name: "' src/sim/batches/zone_<區>*.js`，還有 `dashPhase("…")`、`movePhase("…")` 這類）沒列在 `enemy_anim.js` 的就補上；加之前確認別區沒有相反的用法。
 5. 外觀旗標（`pose.flags`＝模擬的 `e.drawFlags`、`pose.armorBroken`）每個值都要畫得出看得出差別的圖；沒有旗標、沒有 `state`（屍體、特效用的站姿）也要畫得出來。
 6. `sheet.mjs --check <名稱>`、看放大圖、跑第 4 節的測試、進遊戲看。更新 `docs/VISUAL_UNITS.md` 那一列。
+
+**外觀旗標很多的首領**（空殼巡獵者 17 種、曙核守望者 6 種）：不要寫一長串 if，寫一張「旗標 → 姿勢」的表（例：`zone_special_obliviax_sprites.js` 的 `HUNTER_POSE`＋`poseKey(flags)`），
+身體畫法只有一份、吃表裡的角度與位置；模擬沒給旗標時（屍體、特效）用待機那一列。兩個形態的首領（晝蝕雙相者）同一副骨架、換材質表。
 
 **畫的時候容易犯的錯**（靛痕庭的教訓）：
 - 手臂的目標離肩膀太近，手肘會往外頂（像插腰或鐵絲）：垂手的目標距離抓「上臂＋前臂」的 0.9–0.96。
@@ -138,6 +144,7 @@
 - `node demos/visual_styles/sheet.mjs <輸出.png> <對象,..> <姿勢,..> [倍率]`：用 node 直接呼叫繪製器，畫成放大的 PNG 來看細節，不用開瀏覽器。
   姿勢＝`state:t:facing:cycle:move:flags`，例：`… out.png riftcrown idle:0:down:0,windup:1:down:0:claw,attack:1:left:0:slam 4`；外觀旗標寫在最後一欄（`idle:0:down:0::form=dual+broken`）。
   角色：`… out.png cinderloom,verdedge idle:0:down:0,walk:0:side:1,idle:0:up:0,idle:0:down:0:unarmed 6`（`unarmed`＝遊戲裡出手時的圖）。
+- `node demos/visual_styles/real_poses.mjs [敵人 id,..]`：用圖鑑的預覽世界**真的跑**每個單位（約 10 秒），每一刻的姿勢都畫一遍，列出每招實際出現過的狀態與外觀旗標；有丟錯或碰到畫布邊就失敗。
 - 每改一批跑：`node tests/run_all.mjs sp_baseline`、`replay`、`assets`、`fx_recipes`，收尾 `npm test`。**不可以重錄基準**。
 - 進遊戲看（`?mute=1`）：每一招的蓄勢與出手、面向左的發光點有沒有對齊、小頭目（放大 1.3 倍）、圖鑑的圖示。
 

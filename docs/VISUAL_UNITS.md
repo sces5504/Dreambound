@@ -110,3 +110,105 @@
 | `enemy.erebos_vortex` | 黑渦之核 | `erebosVortexSprite` | 48×36；18／20／16 | 0.6 | — | 做完｜暗核＋兩圈斷續環帶、碎屑往裡捲；白渦（flags.white）蒼白核、碎屑往外 |
 | `enemy.light_warden` | 曙核守望者（首領） | `lightWardenSprite` | 80×88；30／30／57 | 1.5 | beamAtk、beamBarrage、lightning、summon | 做完｜金褐與骨白的浮空鎧甲巨人（寬肩、角冠、長臂、成排翼刃、垂掛甲片）；六種姿態看 flags.mode、招式中照樣浮動（階段分類 loop） |
 | `enemy.light_mote` | 曙塵 | `lightMoteSprite` | 24×28；5／5／21 | 0.5 | pulse | 做完｜白金光核＋四片繞行的短光片；蓄勢光片外張 |
+
+## V4 驗收紀錄（2026-12-02）
+
+對照規格包 `VISUAL_ACCEPTANCE.md`。結論：**60 個單位全部換成樣板 A、都登記成新風格、遊戲與圖鑑都畫得出來；模擬的結果沒有變**。
+
+| 項目 | 怎麼驗的 | 結果 |
+|---|---|---|
+| 每個 ID 都有新圖 | 規格包 `enemy_animation_bindings.json` 的 60 個 ID → 素材綁定的繪製器 → `draw_world.js` 的 `STYLED` | 60／60 |
+| 每個會出現的姿勢都畫得出來 | `node demos/visual_styles/sheet.mjs --check`（招式樣式 × 外觀旗標 × 破甲 × 左右） | 26484 個姿勢，沒有丟錯、沒有碰到畫布邊 |
+| 真的打起來的姿勢 | `node demos/visual_styles/real_poses.mjs`：用圖鑑的預覽世界跑每個單位（首領含各情境），每一刻的姿勢都畫 | 60 個單位、5703 張不同的圖、問題 0 個 |
+| 後段階段／形態 | 同上，實際跑到的外觀旗標 | 三誓 4 種（greatsword、spells＋破甲、dual＋破甲、none＋破甲）、雙相 2 種、暮顎 7 種形態（架勢分左右）、巡獵者 13 種、引路者 3 種（含第 2 階段與失衡）、守望者 6 種、黑渦白色 |
+| 多人客端 | `tests/enemy_anim.test.mjs`：客端觀看世界裡的敵人算得出同樣的姿勢、畫得出來、看得到蓄勢與出手 | 通過 |
+| 模擬沒有變 | `npm test`（單人逐 tick 基準 29、回放 6、多人同步；**沒有重錄任何基準**） | 全過 |
+| 舊圖還能切回去 | `?assets=alt` 開一局打一場 | 沒有錯誤 |
+| 圖鑑 | 「敵人」分頁的清單圖示、詳情預覽、點招式看演示（晝蝕雙相者獸相的招式） | 都是新圖，主控台沒有錯誤 |
+| 遊戲內 | 每區的小怪放出來看、首領用測試控制台 `fight`（各階段的紀錄在 `docs/PROGRESS.md`） | 主控台沒有錯誤 |
+| 預覽頁 | `/demos/visual_styles/` 下半「全部敵人與首領」60 張小卡自動輪播（`roster.js`） | 60 張都在播，主控台沒有錯誤 |
+
+### 每個單位的招式用哪個動作樣式
+
+不是每招一套動畫（規格包也這樣要求）：幾招共用一個樣式；「（通用）」＝用那一隻的通用出手（一樣有蓄勢 → 出手 → 收回）。
+下表是 `real_poses.mjs` 實際跑到的招式（模擬裡的招式名稱，跟規格包 moveKeys 的拼法不一定一樣）。走位類的招式（後撤、換位、閃現、逃跑）都沒有另外的姿勢。
+用外觀旗標畫的首領（空殼巡獵者、曙核守望者）招式不分樣式，姿勢直接跟著模擬給的旗標換。
+
+| ID | 名稱 | 動作樣式＝實際跑到的招式（模擬的招式名稱） | 外觀旗標數 |
+|---|---|---|---|
+| `enemy.bristlefoot` | 棘足 | （通用）＝charge、bite | — |
+| `enemy.buttonback` | 鈕甲 | （通用）＝nip | — |
+| `enemy.mossbladder` | 苔囊 | （通用）＝spit、melee、backdash | — |
+| `enemy.slatepincer` | 磐鉗 | （通用）＝lunge、jump | — |
+| `enemy.burlmaul` | 榆槌 | （通用）＝rage、powerBomb、swipe | — |
+| `enemy.riftcrown` | 裂冠 | cast＝blink、missiles、spawn、lines；claw＝dashAttack；slam＝stomp、trackingStomp | — |
+| `enemy.hangblade` | 懸刃侍 | （通用）＝charge | — |
+| `enemy.rentsleeve` | 裂袖刀影 | （通用）＝blink、double | — |
+| `enemy.hookspear` | 鉤矛巡影 | thrust＝dash、thrust；sweep＝sweep | — |
+| `enemy.inkeave` | 墨簷哨 | rain＝rain；shoot＝retreat | — |
+| `enemy.emberhorn` | 燼角伏獸 | roar＝entry、fireRain；pounce＝pounce；swipe＝swipe | — |
+| `enemy.flintseal` | 燧紋守者 | sweep＝stepArc、wheelSweep；palm＝palms、lightSpear、flintRush、unionFist、smokeFan；seal＝gatherSeal、phase、sealCollapse | — |
+| `enemy.foldedge` | 折鋒游衛 | thrust＝slantStep、curveStep、lineThrust、twinReturn、backCut；hammer＝rockHammer；cast＝shadowShift、spearMark、phase、refractArray | — |
+| `enemy.ashwing` | 灰絨掠翼 | （通用）＝dash、bite | — |
+| `enemy.cragclaw` | 裂岩伏爪 | jump＝jump；（通用）＝lunge | — |
+| `enemy.gloomshard` | 幽晶碎核 | （通用）＝bolt；both＝barrage | — |
+| `enemy.misttail` | 霧尾潛行者 | （通用）＝stream | — |
+| `enemy.bellwarden` | 沉鐘守衛 | hypno＝hypnotize；（通用）＝slam | — |
+| `enemy.lampseer` | 洞燈司祭 | cast＝attack、greenOrb、purpleOrb；blink＝blinkBarrage；gather＝hallucination | — |
+| `enemy.echoshade` | 迴聲幻軀 | cast＝attack | — |
+| `enemy.cinderwalker` | 裂焰行者 | （通用）＝cinderLine、cinderBackstep；blast＝cinderBlast | — |
+| `enemy.riftspider` | 赤縫伏蛛 | spit＝spiderShot；（通用）＝spiderBite；jump＝spiderJump | — |
+| `enemy.forgefist` | 赤爐重拳 | （通用）＝forgeVolley；ring＝forgeRing | — |
+| `enemy.scorchtracker` | 燎痕追跡者 | （通用）＝wolfBite | — |
+| `enemy.lava_pillar` | 熔脈立柱 | （沒有招式） | — |
+| `enemy.cinder_titan` | 赤燼泰坦 | punch＝titanPunch；stomp＝titanStomp、titanJump；punchL＝titanAltPunch；dash＝titanDash；roar＝titanShield、titanBreath、titanBomb | — |
+| `enemy.rimedancer` | 冰棱舞者 | （通用）＝attack、doubleSwipe；break＝iceBreaker | — |
+| `enemy.driftshard` | 遊離晶簇 | （通用）＝attack | — |
+| `enemy.notchaxe` | 裂牙斧客 | jump＝jump；（通用）＝attack；throw＝throw | — |
+| `enemy.rimestalker` | 霜徑獵手 | pounce＝pounce；（通用）＝attack | — |
+| `enemy.northoath` | 北境鐵誓 | call＝sword；（通用）＝attack | — |
+| `enemy.winterking` | 凜冬獵王 | call＝roar、summonSword、summonArrow、deathFromAbove、auraBladeRain；cross＝auraBlade、auraExplosion；slash＝attack、auraSlice；slashL＝swipe；spin＝whirlwind | — |
+| `enemy.prismrunner` | 折光奔影 | （通用）＝teleport、attack | — |
+| `enemy.lumenhulk` | 逐光巨軀 | beam＝beam；（通用）＝melee | — |
+| `enemy.vinehulk` | 藤縛雲軀 | beam＝beam；root＝root；（通用）＝melee | — |
+| `enemy.gustling` | 逐風幼影 | （通用）＝reposition、attack | — |
+| `enemy.starseed` | 墜星核心 | （通用）＝attack、mirageStomp；burst＝selfDestruct | — |
+| `enemy.duskweaver` | 暮星織者 | （通用）＝teleport、altTeleport、phaseChange；dash＝stellarDash、lineAtk；cast＝pillar、laser、pullAtk、pullAfter、createSeeds、starfall、starBuff；swipe＝swipe | — |
+| `enemy.despair_displacer` | 裂隙穿行獸 | dash＝dash；（通用）＝blink、attack | — |
+| `enemy.despair_dreadbug` | 躍棘甲蟲 | jump＝jump；（通用）＝attack | — |
+| `enemy.despair_fly` | 灰針翅獸 | （通用）＝attack、melee；charge＝paralyze | — |
+| `enemy.despair_rat` | 裂囊奔鼠 | （通用）＝attack | — |
+| `enemy.despair_artillery` | 囊砲重獸 | barrage＝barrage；（通用）＝melee | — |
+| `enemy.despair_spawner` | 裂巢孵化器 | （沒有招式） | — |
+| `enemy.despair_pillar` | 碎輪石柱 | （沒有招式） | — |
+| `enemy.despair_egg` | 裂隙蛋殼 | （沒有招式） | — |
+| `enemy.despair_azurak` | 裂冠地龍 | （通用）＝burrow；strike＝atk、altAtk；stomp＝stompTarget、stompProjectile、stompGlobal、stompBlock；roar＝summonDisplacers、spawnMonsters；roll＝roll | — |
+| `enemy.trioath` | 三誓斷界者 | dash＝dash、jump、dashAttack；swing＝forceAtk、swipe、adaptAtk、rageAtk；cast＝grab、goldRain、starfall、doom、smiteStorm、iceBlock、arbalest、massDelusion | 4 |
+| `enemy.polaris` | 晝蝕雙相者 | throw＝holyAtk；dash＝holyDash、monsterSlashDash、monsterDash、monsterSmite；cast＝holyPurgatory、holyScatter、holyRainFire、monsterPizzaLightning；（通用）＝daze；claw＝monsterAtk、monsterCircularSwipe、monsterAtk2；roar＝monsterScream；slam＝monsterJumpStomp | 2 |
+| `enemy.polaris_beacon` | 銀輝信標 | （沒有招式） | — |
+| `enemy.maw_devourer` | 暮顎吞誓者 | aim＝darkSpear、precisionShot；slash＝atk；cast＝scatterShot、annihilation、purgatory、moonlightPact、chainReaction；dash＝shadowWalk | 8 |
+| `enemy.maw_pactbeast` | 棘契伴獸 | （通用）＝atk | — |
+| `enemy.obliviax_hunter` | 空殼巡獵者 | （通用）＝atk、shadowWalk、turnAtk、dashAtk、turretMode、backStep、artillery、needleAtk、needleBurst | 17 |
+| `enemy.obliviax_phantom` | 黑曜承影 | （沒有招式） | 2 |
+| `enemy.erebos` | 無晝引路者 | thrust＝atk、teleport；raise＝starRain、meteor；slam＝ripple；spread＝tormentor | 3 |
+| `enemy.erebos_slowbuoy` | 緩流浮標 | （沒有招式） | — |
+| `enemy.erebos_beambuoy` | 聚光浮標 | （沒有招式） | — |
+| `enemy.erebos_vortex` | 黑渦之核 | （沒有招式） | 2 |
+| `enemy.light_warden` | 曙核守望者 | （通用）＝summon、beamAtk、beamBarrage、lightning | 6 |
+| `enemy.light_mote` | 曙塵 | （通用）＝pulse | — |
+
+### 實際跑起來沒有蓄勢／出手姿勢的招式（3 個）
+
+- 晝蝕雙相者 `daze`（暈眩）：本來就是站著不動，用收招姿勢。
+- 晝蝕雙相者 `monsterSmite`（獸相的落雷）：招式只有一個收招階段，傷害來自地上的預警圈，身體不動。
+- 空殼巡獵者 `shadowWalk`：這招期間牠是隱形的，現身的姿勢由旗標 `shadow＋appear` 畫。
+
+### 實際跑的時候沒遇到的外觀旗標
+
+只在檢查圖（`sheet.mjs`）上看過，預覽世界 60 秒內沒走到：暮顎吞誓者的 `star`（星刃形態）、空殼巡獵者的 `charge`／`land`／`laugh`／`vanish`、黑曜承影的 `rise`／`dash`。圖都畫得出來，但沒有在真的戰鬥裡看過那一刻。
+
+### 這一階段另外改的
+
+- 裂冠地龍（`enemy.despair_azurak`）的翻滾（`dash` 階段）原本整段是同一張圖，甲團不會轉；階段分類改成 `loop`、甲團的花紋跟著循環格轉。
+- 新測試 `tests/enemy_anim.test.mjs`（5 條）：待機／走路的循環、蓄勢進度、出手停留與收回、繪製器自己的 `hold`／`loop`、多人客端的姿勢。
+

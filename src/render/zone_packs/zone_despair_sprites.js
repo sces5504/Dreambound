@@ -230,7 +230,7 @@ const AZ = { shell: "#1d1e24", plate: "#2f323b", bone: "#a9a596", teal: "#4fd0bc
  */
 const AZURAK_MOVES = { atk: "strike", altAtk: "strike", stompBlock: "stomp", stompGlobal: "stomp", stompTarget: "stomp", doubleStomp: "stomp", stompProjectile: "stomp", roarAtk: "roar", summonDisplacers: "roar", spawnMonsters: "roar", roll: "roll" };
 /** 這隻自己的階段分類：roar＝咆哮放出去的那一段（維持出手）。 */
-const AZURAK_PHASES = { roar: "hold" };
+const AZURAK_PHASES = { roar: "hold", dash: "loop" }; // dash＝翻滾中：維持甲團、循環格照走（球才會轉）
 
 /** 翻滾中的重甲團：甲片繞一圈、甲縫發光。spin＝0–3（畫面的輪播格數，讓它看起來在滾）。 */
 function azurakBall(s, cx, cy, spin) {
@@ -249,7 +249,7 @@ function azurakBall(s, cx, cy, spin) {
 export function paintAzurak(pose) {
   const s = new Sheet(184, 122), m = motion(pose), sw = m.swing, kind = pose.move || "strike";
   const gy = 108, wound = Math.max(0, -sw), struck = Math.max(0, sw);
-  if (kind === "roll" && pose.state === "attack") { azurakBall(s, 88, gy - 27, (pose.frame ?? 0) % 4); return finishSprite(s, 88, gy, 60, pose.facingLeft); }
+  if (kind === "roll" && pose.state === "attack") { azurakBall(s, 88, gy - 27, (pose.cycle ?? 0) % 4); return finishSprite(s, 88, gy, 60, pose.facingLeft); }
   const rear = kind === "stomp" ? wound * 9 - struck * 2 : kind === "roar" ? (wound + struck) * 5 : kind === "roll" ? -wound * 3 : 0; // 前半身抬起
   const bx = 84 + (kind === "strike" ? struck * 3 - wound * 2 : 0), byy = gy - 22 + Math.round(m.bob * 1.5 + m.flinch * 2 + (kind === "roll" ? wound * 4 : 0)) + (m.walk ? 0 : m.breathe * 0.7);
   const flare = kind === "roar" ? wound + struck : 0, glow = flare + (kind === "stomp" ? wound : 0);

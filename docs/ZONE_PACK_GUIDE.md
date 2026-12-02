@@ -10,8 +10,8 @@
 | `src/content/batches/zone_<區>.js` | `export default { definitions, locale, behaviors, assets }`：敵人／首領資料、房間、區域定義、zh-TW 文字、行為驗證、素材綁定 |
 | `src/sim/batches/zone_<區>.js` | `export default { enemyAi }`：behavior 名稱 → AI 模組 `{ think, act, preUpdate? }`（合併進 `src/sim/enemies/index.js` 的 ENEMY_AI） |
 | `src/sim/batches/zone_<區>_*.js`（可選） | AI 太多時拆出去的檔案（例：`zone_lavaland_boss.js`） |
-| `src/render/zone_packs/zone_<區>.js` | `export default { painters, themes }`：敵人繪製器、地面／樹冠／場景物件主題 |
-| `src/render/zone_packs/zone_<區>_*.js`（可選） | 繪製器太多時拆出去 |
+| `src/render/zone_packs/zone_<區>.js` | `export default { painters, styled, themes }`：敵人繪製器、新風格登記（招式樣式、階段分類、外觀旗標）、地面／樹冠／場景物件主題 |
+| `src/render/zone_packs/zone_<區>_sprites.js` | 這一區敵人的新風格繪製器（2026-12-02 外觀翻新後全部在這裡；做法 `docs/VISUAL_STYLE.md` 第 2.3 節） |
 | `tests/zone_<區>.test.mjs` | 你的測試（run_all 自動找 `*.test.mjs`） |
 | `docs/zones/<區>.md` | 交接文件：做了什麼、規格來源、假設、沒做完的 |
 
@@ -66,6 +66,7 @@
 
 ## 畫面（`src/render/zone_packs/zone_<區>.js`）
 
+- **敵人的圖一律照新風格（樣板 A）畫**：`docs/VISUAL_STYLE.md` 第 2 節（規則、共用工具 `style_kit.js`／`creature_kit.js`、「接一隻新的敵人」步驟）。繪製器 `(pose) => { buf, ax, ay, top, lights, clipped }` 放在 `zone_<區>_sprites.js`，並在 `export default` 的 `styled` 登記，才會拿到蓄勢／出手／收回的姿勢。下面這一行是舊簽名（舊繪製器仍然能跑，但不要再照它寫新的）。
 - `painters: { <painter 名>: (pose, palette?) => { buf, ax, ay } }`，簽名照 `src/render/sprites/ink.js`（PixelBuffer、`pose.action`／`pose.t`／`pose.facing`…，看 draw_world.js drawEnemy 怎麼呼叫）。素材綁定在 content 的 `assets`：`{ contentId: "enemy.xxx", event: "sprite", asset: { type: "sprite", painter: "<painter 名>" } }`。
 - `themes: { <主題名>: { floor, dirt（5 階色碼，暗→亮）, litter, grass, flowers（色碼陣列）, tiles（布林，石板縫）, canopy（6 階樹冠色）或 paintCanopy(size, variant) → { buf, ax, ay }, ambient: "rgb(r,g,b)", ambientBoss, props: { <地標 type>: (p) => { buf, ax, ay } } } }`。缺的欄位用森林值。色盤照 zone_briefs.json。
 - 外觀照 `<區>_ENEMY_ART.md` 的剪影與色盤；像素風、俯視 3/4、敵人 24–40 px、首領 48–80 px；不同敵人剪影要一眼分得出來。
