@@ -65,6 +65,9 @@ function frame(pose, P) {
   };
 }
 
+/** 手臂自然垂下時，手離肩膀的高度（幾乎伸直；手臂比「肩到手」長太多的話手肘會往外頂，看起來像插腰）。 */
+const hang = (K) => (K.arm1 + K.arm2) * 0.96;
+
 const done = (f) => ({ buf: f.s.finish(), ax: f.cx, ay: f.fy, glow: f.s.glow, squash: f.m.crouch * 0.1 - f.m.bob * 0.05 });
 
 // ───────────────────────── 女武神 ─────────────────────────
@@ -107,11 +110,11 @@ function valkyrieFront(f, P) {
     if (P.detail) { s.px(cx - 1, sy + 3, V.gold, 2, 1); s.px(cx - 1, sy + 2, V.gold); s.px(cx, sy + 2, V.gold); }
     for (const sg of [-1, 1]) s.poly([[cx + sg * (hh + 1.5), hp - 1], [cx + sg * (hh - 1.5), hp - 1], [cx + sg * (hh - 0.5), hp + 3.5], [cx + sg * (hh + 2.5), hp + 2.5]], V.silver);
   });
-  // 左手（畫面右側）拎著披布
-  arm(s, K, cx + sh, sy + 1.5, cx + sh + 1.5, hp + 0.5 + m.breathe * 0.4, -1, V.skin, V.silver);
+  // 左手（畫面右側）自然垂在身側
+  arm(s, K, cx + sh, sy + 1.5, cx + sh + 0.8 - m.stride * 0.8, sy + 1.5 + hang(K), -1, V.skin, V.silver);
   // 持劍手（畫面左側）與長劍：收勢舉到肩後，出手往前下方劈
   const sw = m.swing;
-  const hand = arm(s, K, cx - sh, sy + 1.5, by(sw, cx - sh - 2, cx - sh - 3.5, cx - sh + 3), by(sw, hp + 1, sy - 3, hp + 2), 1, V.skin, V.silver);
+  const hand = arm(s, K, cx - sh, sy + 1.5, by(sw, cx - sh - 1.2, cx - sh - 3.5, cx - sh + 3), by(sw, sy + 1.5 + hang(K), sy - 3, hp + 2), 1, V.skin, V.silver);
   sword(s, hand.hx, hand.hy, by(sw, 112, 250, 40), K.blade, { ...V_SWORD, width: P.detail ? 1 : 2 });
   // 銀羽肩甲
   for (const sg of [-1, 1]) s.part(() => {
@@ -225,7 +228,7 @@ function rivetshadeFront(f, P) {
   });
   // 持刀手（畫面左側，機械爪）與細長單刃刀
   const sw = m.swing;
-  const hand = arm(s, K, cx - sh, sy + 2, by(sw, cx - sh - 2, cx - sh - 3.5, cx - sh + 3.5), by(sw, hp + 2, sy - 2, hp + 3), 1, R.iron, R.iron);
+  const hand = arm(s, K, cx - sh, sy + 2, by(sw, cx - sh - 1.2, cx - sh - 3.5, cx - sh + 3.5), by(sw, sy + 2 + hang(K), sy - 2, hp + 3), 1, R.iron, R.iron);
   s.px(hand.hx - 0.5, hand.hy - 0.5, R.brass);
   sword(s, hand.hx, hand.hy, by(sw, 118, 248, 35), K.blade + 2, { ...R_SWORD, width: P.detail ? 1 : 2 });
   // 披肩領口與黃銅扣
@@ -261,10 +264,10 @@ function rivetshadeSide(f, P) {
   // 黑披風往後展開（紅色內襯露在尖端）
   const capeBack = (drop, color) => s.poly([[cx - 2, sy], [cx + 2, sy], [cx + 1, hp + 2], ...zig(cx - 1 + tl * 0.3, cx - sh - fl * 0.8 + tl, hem - 3 + drop, 3, 4), [cx - sh - 1 + tl * 0.4, sy + 5]], color);
   s.part(() => { capeBack(1.5, R.red); capeBack(0, R.cloak); });
-  // 趾足：膝往前、腳跟往後
+  // 趾足：站直，膝只微微往前
   for (const sg of [-1, 1]) {
     const lift = Math.max(0, m.stride * sg) * K.stepPx, fx = cx + sg * m.stride * K.stepPx * 1.3 + (sg > 0 ? 0.5 : -0.5);
-    const len = (fy - hp - 2) / 2 + 0.8, j = ik2(cx, hp + 2, fx, fy - 1.5 - lift, len, len, -1);
+    const len = (fy - hp - 3.5) / 2 + 0.2, j = ik2(cx, hp + 2, fx, fy - 1.5 - lift, len, len, -1); // 腿幾乎伸直，只留一點趾足的彎（彎太多會像半蹲）
     s.part(() => {
       s.limb(cx, hp + 2, j.ex, j.ey, K.limb + 0.4, K.limb, R.iron, sg < 0 ? -0.5 : 0);
       s.limb(j.ex, j.ey, j.hx, j.hy, K.limb, K.limb - 0.3, R.iron, sg < 0 ? -0.5 : 0);
