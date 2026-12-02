@@ -12,7 +12,7 @@ import { aimAngle, currentMoveSpeed } from "../hero.js";
 import { addBuff } from "../essences.js";
 import { spawnProjectile } from "../projectiles.js";
 import { startCooldown, castComplete, skillDamage, skillReady, growth, specDamage } from "../skills/skill_common.js";
-import { ready, cast, stepCast, strike, skillProjectile, emitFx, dashAction, stepDash, victimsIn } from "../skills/skill_kit.js";
+import { ready, cast, stepCast, strike, skillProjectile, emitFx, dashAction, stepDash, victimsIn, holdUnstoppable, releaseUnstoppable } from "../skills/skill_kit.js";
 import { aimTarget, aimPoint, enemiesNear, lockCooldown, ACTIVE_SLOTS } from "./memories_common_rare_a_kit.js";
 import { polyArea } from "./memories_rare_b_kit.js"; // 規格多邊形範圍（2026-11-30 必做核對）
 
@@ -91,8 +91,8 @@ export const boneCrusher = {
     const before = hero.shields.length;
     addShield(world, hero, hero.maxHp * (p.shieldBase + p.shieldPerLevel * skill.level), p.maxTime + p.shieldLinger);
     const shield = hero.shields.length > before ? hero.shields[hero.shields.length - 1] : null;
-    hero.action = { kind: "boneCharge", slot, t: 0, allowMove: false, dir, speed: p.initSpeed, hitIds: [], carried: [], shield, wasUnstoppable: !!hero.unstoppable };
-    hero.unstoppable = true;
+    hero.action = { kind: "boneCharge", slot, t: 0, allowMove: false, dir, speed: p.initSpeed, hitIds: [], carried: [], shield };
+    holdUnstoppable(hero, skill.def.id);
     hero.phasing = true;
     hero.dir = dir;
     emit(world, "cast", { heroId: hero.id, skill: "boneCrusher", x: hero.x, y: hero.y, dir });
@@ -142,7 +142,7 @@ function boneCollide(world, hero, skill) {
   const a = hero.action;
   hero.action = null;
   hero.phasing = false;
-  hero.unstoppable = a.wasUnstoppable;
+  releaseUnstoppable(world, hero, skill.def.id);
   if (a.shield) a.shield.until = world.tick + ticks(p.shieldLinger);
   strike(world, hero, skill, { kind: "circle", x: hero.x, y: hero.y, r: p.blastRadius }, p.dmg.blast, {
     each: (t) => ({ knockup: p.knockup, knockback: { dist: p.blastKnockback, time: 0.25, dir: angleTo(hero.x, hero.y, t.x, t.y) }, hitstop: 0.08 }),

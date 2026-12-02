@@ -11,7 +11,7 @@ import { aimAngle } from "../hero.js";
 import { addBuff } from "../essences.js";
 import { spawnProjectile } from "../projectiles.js";
 import { startCooldown, castComplete, skillDamage, skillReady, specDamage, cooldownMultiplier } from "../skills/skill_common.js";
-import { ready, cast, stepCast, strike, skillProjectile, emitFx, victimsIn } from "../skills/skill_kit.js";
+import { ready, cast, stepCast, strike, skillProjectile, emitFx, victimsIn, holdUnstoppable, releaseUnstoppable } from "../skills/skill_kit.js";
 import { spawnSummon, ownerSkill } from "./heroes_more_summons.js";
 import { actorAttackEffect } from "./heroes_more_nachia.js";
 import { walkablePoint } from "./heroes_more_common.js";
@@ -371,7 +371,7 @@ export const pyranaFireball = {
     st.armor = byLevel(skill, p.armorBase, p.armorPerLevel);
     setBuffOwner(st, hero);
     hero.armor += st.armor;
-    hero.unstoppable = true;
+    holdUnstoppable(hero, skill.def.id);
     delete hero.statuses.el_fire;
     st.immune = (w, target, hit, dealt) => (hit.element === "fire" ? 0 : dealt);
     (hero.incomingMods ??= []).push(st.immune);
@@ -417,7 +417,7 @@ function fireballSpeed(world, hero, skill) {
 function endFireball(world, hero, skill) {
   const st = skill.state;
   if (hero.action?.kind === "fireball") hero.action = null;
-  hero.unstoppable = false;
+  releaseUnstoppable(world, hero, skill.def.id);
   if (isBuffOwner(st, hero) && st.armor) { hero.armor -= st.armor; st.armor = 0; }
   if (hero.incomingMods) hero.incomingMods = hero.incomingMods.filter((m) => m !== st.immune);
   hero.buffs = hero.buffs.filter((b) => b.key !== "pyranaFireball");

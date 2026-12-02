@@ -11,7 +11,7 @@ import { dealDamage, heal, addShield } from "../combat.js";
 import { applyStatus } from "../statuses.js";
 import { shapeHits } from "../areas.js";
 import { startCooldown, castComplete, growth } from "../skills/skill_common.js";
-import { ready, cast, stepCast, strike, emitFx, dashAction, stepDash, victimsIn } from "../skills/skill_kit.js";
+import { ready, cast, stepCast, strike, emitFx, dashAction, stepDash, victimsIn, holdUnstoppable, releaseUnstoppable } from "../skills/skill_kit.js";
 import { passive, lerp, aimAngle, aimPoint, addBuff, attackSpeedOf as currentAttackSpeed, assistedAngle, rollBasicCrit, cutByMaxRatio, startDodge, stepDodge, dodgeBase, lockCooldown, polyStrike } from "./heroes_more_b_util.js";
 
 /** 赤鐵錘：普通＝前方 circleOffset 處半徑 circleRadius 的圓；暴擊＝前方 critReach 的大扇形。主目標 ×1、其他 ×0.5，1 AD 物理。 */
@@ -122,7 +122,7 @@ export const scorchSlam = {
     const armor = p.armorBase + p.armorPerLevel * skill.level;
     hero.armor += armor;
     hero.scorchArmor = armor; // 記在英雄身上：重建英雄後不會扣到沒加過的護甲
-    hero.unstoppable = true;
+    holdUnstoppable(hero, skill.def.id);
     hero.skills.basic.cooldownUntil = 0; // 規格：施放時重置普攻
     emitFx(world, skill, "charge", { x: hero.x, y: hero.y, seconds: p.chargeTime });
   },
@@ -141,7 +141,7 @@ export const scorchSlam = {
     skill.state.recastUntil = 0;
     hero.armor -= hero.scorchArmor ?? 0;
     hero.scorchArmor = 0;
-    hero.unstoppable = false;
+    releaseUnstoppable(world, hero, skill.def.id);
     startCooldown(world, skill, p.cooldown);
     const dir = (hero.dir = aimAngle(hero));
     // 規格：滿蓄 length 7.3125／width 3.375 是縮放係數；判定盒寬＝width、深＝boxDepth×length、中心前移 boxOffset×length（後緣在 −0.25×length）
@@ -181,7 +181,7 @@ export const vowLeap = {
     const dir = (hero.dir = angleTo(hero.x, hero.y, sx, sy));
     const stomp = (w) => {
       if (!hero.alive) return;
-      hero.unstoppable = false;
+      releaseUnstoppable(w, hero, skill.def.id);
       // 2026-11-30 使用者指示：總傷害不變、分 2 下對上畫面——落地踏擊（ground-slam）＋ secondDelay 秒後聖光落下（holy/smite）；
       //   只有第一下觸發攻擊效果與觸發係數（第二下 attackEffect 0、proc 0）。
       const shape = { kind: "circle", x: sx, y: sy, r: p.radius }, half = { ...p.dmg.stomp, ad: p.dmg.stomp.ad / 2 };
@@ -193,7 +193,7 @@ export const vowLeap = {
       cast(world, hero, skill, slot, p.nearDelay, "vowLeap", stomp);
       return;
     }
-    hero.unstoppable = true;
+    holdUnstoppable(hero, skill.def.id);
     const seconds = clamp(d / (p.speed * (hero.currentMoveMultiplier?.(world) ?? 1)), p.minTime, p.maxTime); // 規格：移速已算進時長
     dashAction(world, hero, skill, slot, dir, Math.max(0, d - p.gap), seconds, { onEnd: stomp });
     for (const fn of hero.hooks.onDisplace) fn(world, hero, { kind: "skill", dir, distance: d });
@@ -258,7 +258,7 @@ export const anvilSanctum = {
       hero.attackHaste = (hero.attackHaste ?? 0) + want.haste - had.haste;
       hero.sanctumBuff = want;
     }
-    if (on) { hero.unstoppable = true; hero.sanctumUnstoppable = true; } else if (hero.sanctumUnstoppable) { hero.unstoppable = false; hero.sanctumUnstoppable = false; }
+    if (on) { holdUnstoppable(hero, skill.def.id); hero.sanctumUnstoppable = true; } else if (hero.sanctumUnstoppable) { releaseUnstoppable(world, hero, skill.def.id); hero.sanctumUnstoppable = false; }
   },
 };
 
@@ -285,10 +285,9 @@ export const sunRite = {
     const p = skill.params;
     lockCooldown(world, skill, p.channel + p.duration);
     hero.skills.basic.cooldownUntil = 0;
-    const wasUnstoppable = hero.unstoppable;
-    hero.unstoppable = true; // 規格：施放期間不可阻擋
+    holdUnstoppable(hero, skill.def.id); // 規格：施放期間不可阻擋
     cast(world, hero, skill, slot, p.channel, "sunRite", (w) => {
-      hero.unstoppable = wasUnstoppable || !!hero.sanctumUnstoppable;
+      releaseUnstoppable(w, hero, skill.def.id);
       schedule(w, p.delay, (w2) => {
         if (!hero.alive) return;
         strike(w2, hero, skill, { kind: "circle", x: hero.x, y: hero.y, r: p.radius }, p.dmg.blast, {

@@ -17,7 +17,7 @@ import { aimAngle } from "../hero.js";
 import { dodgeDash } from "../skills/dodge_dash.js";
 import { rollBasicCrit } from "../skills/melee_basic.js";
 import { startCooldown, castComplete, skillReady, skillDamage } from "../skills/skill_common.js";
-import { ready, strike, emitFx, dashAction, stepDash } from "../skills/skill_kit.js";
+import { ready, strike, emitFx, dashAction, stepDash, holdUnstoppable, releaseUnstoppable } from "../skills/skill_kit.js";
 import { aimPoint, enemiesNear, pointShot, spendAttack, basicCooldownTicks, roundEven } from "./heroes_more_common.js";
 
 const L = (skill) => skill.level ?? 1;
@@ -179,9 +179,8 @@ export const bismuthEmberRing = {
     const st = skill.state, d = skill.params.star?.dashDistance ?? 4, dir = aimAngle(hero);
     if (!(st.dashesLeft > 0)) { st.recastUntil = 0; return; }
     if (--st.dashesLeft <= 0) st.recastUntil = 0;
-    const was = hero.unstoppable;
-    hero.unstoppable = true;
-    dashAction(world, hero, skill, skill.slot, dir, d, d / (skill.params.star?.dashSpeed ?? 25), { ease: (x) => x, onEnd: () => { hero.unstoppable = was; } });
+    holdUnstoppable(hero, skill.def.id);
+    dashAction(world, hero, skill, skill.slot, dir, d, d / (skill.params.star?.dashSpeed ?? 25), { ease: (x) => x, onEnd: (w) => releaseUnstoppable(w, hero, skill.def.id) });
     for (const fn of hero.hooks.onDisplace) fn(world, hero, { kind: "dash", dir, distance: d });
   },
   step: stepDash, // 只有「奔火」的衝刺會用到

@@ -9,6 +9,7 @@ import { heal, addShield } from "../combat.js";
 import { applyStatus, applyElement, elementStacks } from "../statuses.js";
 import { spawnProjectile } from "../projectiles.js";
 import { cutCooldown, cutCooldownRatio, skillReady } from "../skills/skill_common.js";
+import { grantUnstoppable } from "../skills/skill_kit.js";
 import { SKILL_HANDLERS } from "../skills/index.js";
 import { gv, clamp01, every, elemOf, inCombat, isBossLike, setArmorBonus, setStatBonus, castEmpower, gemDamage, enemiesNear, selfDamage, essenceEvent, activeSkills, setCdMult, selfDot, immune, evalCurve } from "./essences_epic_legendary_kit.js";
 import { skillHealFilter } from "./essences_common_rare_kit.js";
@@ -473,11 +474,7 @@ const essences = {
       if (w.tick < st.readyAt) return;
       st.readyAt = w.tick + ticks(p.cooldown);
       setArmorBonus(w, h, "bulwark", armor, p.duration);
-      const token = (h.elBulwarkToken ?? 0) + 1;
-      h.elBulwarkToken = token;
-      const wasUnstoppable = h.unstoppable;
-      h.unstoppable = true;
-      schedule(w, p.duration, () => { if (h.elBulwarkToken === token && !wasUnstoppable) h.unstoppable = false; });
+      grantUnstoppable(w, h, p.duration);
       emit(w, "essence.proc", { kind: "elBulwark", x: h.x, y: h.y });
     });
   },
@@ -730,11 +727,7 @@ const essences = {
       setStatBonus(w, h, "liberty", { attackDamage: ad, abilityPower: ap, maxHp: hp }, seconds);
       emit(w, "essence.proc", { kind: "elUnbound", x: h.x, y: h.y });
       if (!ult) return;
-      const token = (h.elLibertyToken ?? 0) + 1;
-      h.elLibertyToken = token;
-      const was = h.unstoppable;
-      h.unstoppable = true;
-      schedule(w, seconds, () => { if (h.elLibertyToken === token && !was) h.unstoppable = false; });
+      grantUnstoppable(w, h, seconds);
     });
   },
 

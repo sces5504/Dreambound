@@ -7,6 +7,7 @@ import { gainExp, expToNext } from "../src/sim/progression.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { applyElement } from "../src/sim/statuses.js";
 import { rebuildHero } from "../src/sim/hero.js";
+import { grantUnstoppable } from "../src/sim/skills/skill_kit.js";
 
 const content = createContent();
 const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
@@ -40,8 +41,28 @@ const tests = {
     const w = arena("hero.rimeforge", { q: "skill.forge_throw", w: "skill.frost_fang" });
     const armor = w.hero.armor;
     run(w, 400, (i) => ({ w: i === 5 || i === 45, q: i === 40 })); // 霜牙第一段 → 開始蓄鑄擲 → 再按霜牙
-    t.eq([w.hero.armor, !!w.hero.unstoppable, !!w.hero.unstoppableHold], [armor, false, false], "蓄力結束後護甲、不可阻擋都還原");
+    t.eq([w.hero.armor, !!w.hero.unstoppable, Object.keys(w.hero.unstoppableHolds ?? {}).length], [armor, false, 0], "蓄力結束後護甲、不可阻擋都還原");
     t.ok(w.hero.skills.q.cooldownUntil > w.tick, "鑄擲有進冷卻（沒有變成可以無限重放）");
+  },
+  "兩個不可阻擋重疊：先結束的不會把另一個關掉，全部結束後也不會留著關不掉"(t) {
+    // 限時（精華「壁壘印」那一類）＋持續（蓄力）：直接用共用函式疊起來檢查
+    const w = arena("hero.rimeforge", { q: "skill.forge_throw" });
+    const h = w.hero;
+    grantUnstoppable(w, h, 1); // 1 秒
+    run(w, 10, (i) => ({ q: i === 2 })); // 開始蓄鑄擲（持續型）
+    t.ok(h.unstoppable, "兩個都在");
+    run(w, 70); // 限時的到期，蓄力還在（鑄擲最多蓄 2 秒多）
+    t.ok(h.action?.kind === "charge" && h.unstoppable, "限時的到期後，蓄力中仍然不可阻擋");
+    run(w, 400);
+    t.eq(!!h.unstoppable, false, "蓄力結束：解除");
+    // 反過來：蓄力先結束，限時的還沒到
+    run(w, 600); h.skills.q.cooldownUntil = 0;
+    run(w, 5, (i) => ({ q: i === 2 }));
+    grantUnstoppable(w, h, 10);
+    run(w, 500);
+    t.ok(h.action?.kind !== "charge" && h.unstoppable, `蓄力放完後，限時的還在（動作 ${h.action?.kind}，不可阻擋 ${h.unstoppable}）`);
+    run(w, 120);
+    t.eq(!!h.unstoppable, false, "限時的到期：解除");
   },
   "升級不洗掉身上的暫時護甲：效果到期後護甲回到基礎值，不會變成負的"(t) {
     const w = arena("hero.rimeforge", { q: "skill.forge_throw" });

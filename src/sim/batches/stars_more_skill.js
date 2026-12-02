@@ -7,6 +7,7 @@ import { ticks, schedule, emit, enemiesOf } from "../world.js";
 import { heal, addShield, dealDamage } from "../combat.js";
 import { applyStatus, applyElement, elementStacks } from "../statuses.js";
 import { cutCooldown, cutCooldownRatio, specDamage } from "../skills/skill_common.js";
+import { grantUnstoppable } from "../skills/skill_kit.js";
 import { addBuff } from "../essences.js";
 import { nextFloat } from "../rng.js";
 import { val, applyMods, countElementSkills, every, onHurt, cutDodge, hpRatio } from "./stars_more_kit.js";
@@ -186,7 +187,7 @@ function castEffect(world, hero, def, level, skill, e) {
       case "healMissingBelow": if (hpRatio(h) < V(e.threshold)) heal(w, h, (h.maxHp - h.hp) * V(e.ratio), "star"); break;
       case "healMax": heal(w, h, h.maxHp * V(e.ratio), "star"); break;
       case "shieldMax": addShield(w, h, h.maxHp * V(e.ratio), V(e.duration ?? 2)); break;
-      case "unstoppable": h.unstoppable = true; schedule(w, V(e.duration), (ww) => { if (ww.hero === h) h.unstoppable = false; }); break;
+      case "unstoppable": grantUnstoppable(w, h, V(e.duration)); break;
       case "removeDelusion": if (h.statuses.delusional) { delete h.statuses.delusional; emit(w, "status", { targetId: h.id, status: "delusional", on: false }); } break; // 幻膚・迷惘（src/sim/mirage_skin.js）
       case "invuln": h.invulnUntil = Math.max(h.invulnUntil, w.tick + ticks(V(e.duration))); h.dodgeInvuln = false; break;
       case "buff": { const undo = applyMods(w, h, def, level, e.mods, { permanent: false }); schedule(w, V(e.duration), () => undo()); break; }

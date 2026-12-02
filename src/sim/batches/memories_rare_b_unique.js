@@ -11,7 +11,7 @@ import { aimAngle, currentAttackSpeed, consumePress } from "../hero.js";
 import { SKILL_HANDLERS } from "../skills/index.js";
 import { addBuff } from "../essences.js";
 import { startCooldown, castComplete, skillDamage, specDamage, cutCooldown } from "../skills/skill_common.js";
-import { ready, cast, stepCast, dashAction, stepDash, strike, emitFx, victimsIn } from "../skills/skill_kit.js";
+import { ready, cast, stepCast, dashAction, stepDash, strike, emitFx, victimsIn, holdUnstoppable, releaseUnstoppable } from "../skills/skill_kit.js";
 import { curHero, byLevel, circle, aimPoint, invuln, chainFatal, polyArea, wallDistance, setBuffOwner, isBuffOwner } from "./memories_rare_b_kit.js";
 
 /** 規格 beamVisit：逐實體 nextHit／lastSeen。首次看見（或離開超過 interval 後重入）立即命中；連續看見時 now>=next 才命中、next+=interval；now 必須 < end。 */
@@ -195,7 +195,7 @@ export const herWorld = {
       st.armor = byLevel(skill, p.armorBase, p.armorPerLevel);
       setBuffOwner(st, hero);
       hero.armor += st.armor;
-      hero.unstoppable = true;
+      holdUnstoppable(hero, skill.def.id);
       hero.action = { kind: "blackhole", slot, t: 0, duration: ticks(p.duration), allowMove: true, nextTick: ticks(p.tickInterval) + 1 };
       emitFx(w, skill, "buff", { x: hero.x, y: hero.y, seconds: p.duration });
       castComplete(w, hero, skill);
@@ -220,7 +220,7 @@ export const herWorld = {
     if (a.t >= a.duration) {
       const st = skill.state;
       hero.action = null;
-      hero.unstoppable = false;
+      releaseUnstoppable(world, hero, skill.def.id);
       if (isBuffOwner(st, hero) && st.armor) { hero.armor -= st.armor; st.armor = 0; }
       startCooldown(world, skill, p.cooldown);
       const bx = hero.x, by = hero.y;
@@ -252,7 +252,7 @@ export const hysteria = {
       const gap = () => Math.floor(clawCadence(p.clawInterval, currentAttackSpeed(w, hero)) * 60) + 1;
       skill.state.frenzy = { kind: "hysteria", slot, t: 0, endTick: w.tick + ticks(p.duration), allowMove: true, nextClaw: gap(), right: false, dash: null };
       hero.action = skill.state.frenzy;
-      hero.unstoppable = true;
+      holdUnstoppable(hero, skill.def.id);
       emitFx(w, skill, "buff", { x: hero.x, y: hero.y, seconds: p.duration });
       castComplete(w, hero, skill);
     });
@@ -309,7 +309,7 @@ export const hysteria = {
 function endFrenzy(world, hero, skill) {
   if (hero.action === skill.state.frenzy) hero.action = null;
   skill.state.frenzy = null;
-  hero.unstoppable = false;
+  releaseUnstoppable(world, hero, skill.def.id);
   emitFx(world, skill, "end", { x: hero.x, y: hero.y });
   startCooldown(world, skill, skill.params.cooldown);
 }

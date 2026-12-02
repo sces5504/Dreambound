@@ -10,7 +10,7 @@ import { applyStatus } from "../statuses.js";
 import { dealDamage, heal, killEntity } from "../combat.js";
 import { startCooldown, castComplete, skillDamage, cutCooldownRatio, growth, specDamage, skillReady } from "../skills/skill_common.js";
 import { startUltimateCharge } from "../ultimate_charge.js";
-import { victimsIn, ready, cast, stepCast, dashAction, stepDash, emitFx, strike, skillProjectile } from "../skills/skill_kit.js";
+import { victimsIn, ready, cast, stepCast, dashAction, stepDash, emitFx, strike, skillProjectile, holdUnstoppable, releaseUnstoppable } from "../skills/skill_kit.js";
 
 // ---------------------------------------------------------------- 共用小工具（本批次）
 // 注意循環 import：不要 import ../hero.js 或 ../essences.js（批次檔在它們之前載入），需要的小工具在這裡各寫一份。
@@ -439,8 +439,7 @@ export const epJusticeGuillotine = {
     // 位移完成時目標仍活著才改成它當下位置；傷害來源位置固定在初始位置。
     const travel = d < p.destGap ? d : d - p.destGap;
     const start = { x: t.x, y: t.y };
-    const wasUnstoppable = !!hero.unstoppable;
-    hero.unstoppable = true;
+    holdUnstoppable(hero, skill.def.id);
     emit(world, "cast", { heroId: hero.id, skill: "justiceGuillotine", x: hero.x, y: hero.y, dir });
     castComplete(world, hero, skill); // 施放完成＝建立實例的當下、傷害之前（規格 channel 0；OnCastComplete → OnCastCompleteBeforePrepare；B3：迴響鉚等才收得到這次的命中）
     dashAction(world, hero, skill, slot, dir, travel, p.dashTime, {
@@ -452,7 +451,7 @@ export const epJusticeGuillotine = {
             each: () => ({ amp: mult - 1, critFlag: mult > p.critThreshold, knockup: 3, hitstop: 0.18, origin: start }),
           });
         });
-        schedule(w, p.descendTime + p.postDelay, (w2) => { if (w2.hero === hero && !wasUnstoppable) hero.unstoppable = false; });
+        schedule(w, p.descendTime + p.postDelay, (w2) => releaseUnstoppable(w2, hero, skill.def.id));
       },
     });
     displace(world, hero, "dash");

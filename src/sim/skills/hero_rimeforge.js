@@ -14,7 +14,7 @@ import { applyStatus } from "../statuses.js";
 import { addShield, dealDamage } from "../combat.js";
 import { aimAngle, currentAttackSpeed } from "../hero.js";
 import { startCooldown, castComplete, growth, skillReady, specDamage } from "./skill_common.js";
-import { ready, cast, stepCast, strike, skillProjectile, emitFx, dashAction, stepDash, setOwner } from "./skill_kit.js";
+import { ready, cast, stepCast, strike, skillProjectile, emitFx, dashAction, stepDash, setOwner, holdUnstoppable, releaseUnstoppable } from "./skill_kit.js";
 import { rollBasicCrit } from "./melee_basic.js";
 import { strengthOf } from "./passives.js";
 
@@ -198,8 +198,7 @@ export const forgeThrow = {
     skill.state.recastUntil = world.tick + hero.action.max + 1;
     skill.state.armor = p.armorBase + p.armorPerLevel * skill.level;
     hero.armor += skill.state.armor;
-    hero.unstoppable = true;
-    hero.unstoppableHold = true;
+    holdUnstoppable(hero, skill.def.id);
     emitFx(world, skill, "charge", { x: hero.x, y: hero.y, seconds: p.chargeMax });
   },
   step(world, hero, skill) {
@@ -216,8 +215,7 @@ export const forgeThrow = {
     skill.state.recastUntil = 0;
     hero.armor -= skill.state.armor ?? 0;
     skill.state.armor = 0;
-    hero.unstoppableHold = false;
-    if (!(hero.unstoppableUntil > world.tick)) hero.unstoppable = false;
+    releaseUnstoppable(world, hero, skill.def.id);
     startCooldown(world, skill, p.cooldown);
     const dir = (hero.dir = aimAngle(hero));
     const d = clamp(dist(hero.x, hero.y, hero.input.ax, hero.input.ay), 0, p.range);
@@ -259,8 +257,7 @@ export const frostGuard = {
     hero.armor += armor;
     schedule(world, p.buffTime, (w) => { if (w.hero === hero) hero.armor -= armor; });
     addShield(world, hero, p.shieldAp * hero.stats.abilityPower * growth(skill, 0.5) * p.selfShieldMult, p.buffTime);
-    hero.unstoppable = true;
-    hero.unstoppableHold = true;
+    holdUnstoppable(hero, skill.def.id);
     hero.skills.basic.cooldownUntil = 0;
     hero.dir = aimAngle(hero);
     const full = ticks(p.chargeTime / Math.max(1, currentAttackSpeed(world, hero)));
@@ -280,8 +277,7 @@ export const frostGuard = {
     const rel = frostGuardRelease(p, a ? a.t / a.full : 0);
     hero.action = null;
     skill.state.recastUntil = 0;
-    hero.unstoppableHold = false;
-    if (!(hero.unstoppableUntil > world.tick)) hero.unstoppable = false;
+    releaseUnstoppable(world, hero, skill.def.id);
     const dir = (hero.dir = aimAngle(hero));
     schedule(world, p.delay, (w) => {
       if (!hero.alive) return;

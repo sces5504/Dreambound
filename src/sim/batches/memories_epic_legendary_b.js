@@ -7,7 +7,7 @@ import { angleTo, dist, clamp, lerp } from "../geometry.js";
 import { applyStatus, applyElement, elementStacks } from "../statuses.js";
 import { addShield, heal } from "../combat.js";
 import { startCooldown, castComplete, skillDamage, cutCooldown, cutCooldownRatio, growth, skillReady } from "../skills/skill_common.js";
-import { victimsIn, ready, cast, stepCast, dashAction, stepDash, emitFx, strike, skillProjectile } from "../skills/skill_kit.js";
+import { victimsIn, ready, cast, stepCast, dashAction, stepDash, emitFx, strike, skillProjectile, holdUnstoppable, releaseUnstoppable } from "../skills/skill_kit.js";
 import { ACTIVE, lvl, byLevel, targetPoint, displace, isMeleeHero, teleport, syncBonus, aimAngle, attackSpeedNow, lockCooldown, releaseLockedCooldown } from "./memories_epic_legendary_a.js";
 
 // 規格 Ai_E_MassCleanse：可淨化狀態＋Slow／Cripple／Root／Silence／Stun／Blind／ArmorReduction／HealReduction 類效果＋擾視（迷惘）；元素狀態另計數
@@ -53,8 +53,8 @@ export const epMassCleanse = {
   tick(world, hero, skill) {
     const st = skill.state;
     const on = st.unstoppableUntil > world.tick;
-    if (on && !hero._epCleanseUnstoppable) { hero._epCleanseUnstoppable = true; hero._epCleansePrev = !!hero.unstoppable; hero.unstoppable = true; }
-    else if (!on && hero._epCleanseUnstoppable) { hero._epCleanseUnstoppable = false; if (!hero._epCleansePrev) hero.unstoppable = false; }
+    if (on && !hero._epCleanseUnstoppable) { hero._epCleanseUnstoppable = true; holdUnstoppable(hero, skill.def.id); }
+    else if (!on && hero._epCleanseUnstoppable) { hero._epCleanseUnstoppable = false; releaseUnstoppable(world, hero, skill.def.id); }
   },
   step() {},
 };

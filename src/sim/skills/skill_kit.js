@@ -66,20 +66,29 @@ export function setOwner(state, hero) {
 }
 
 /**
- * 限時「不可阻擋」（規格 UnstoppableEffect：免疫控場與擊退，不是無敵）。到期時若沒有更長的不可阻擋就解除。
- * 用 hero.unstoppableUntil 記最晚到期；持續型（鑄霜投蓄力）另設 hero.unstoppableHold。（2026-11-30 必做核對 A 組新增）
+ * 英雄的「不可阻擋」（規格 UnstoppableEffect：免疫控場與擊退，不是無敵）。英雄身上所有來源都走下面三個函式，
+ * 不要直接寫 hero.unstoppable = true／false——兩個效果重疊時，直接寫會讓先結束的把另一個關掉，或永遠關不掉（2026-12-03 稽核修正）。
+ *   限時的（知道幾秒）：grantUnstoppable(world, hero, 秒數)；用 hero.unstoppableUntil 記最晚到期。
+ *   持續的（蓄力、架盾、引導，不知道何時結束）：開始 holdUnstoppable(hero, key)、結束 releaseUnstoppable(world, hero, key)；
+ *   key＝誰給的（通常是技能 id），記在 hero.unstoppableHolds，各記各的。
+ * hero.unstoppable 只是「現在有沒有任何一個來源」的結果，給 statuses.js／combat.js 讀。
  */
 export function grantUnstoppable(world, hero, seconds) {
-  const until = world.tick + Math.max(1, ticks(seconds));
-  // 已經被別的效果設成不可阻擋（不是這個函式給的）→ 到期時不要替它解除
-  if (hero.unstoppable && !(hero.unstoppableUntil > world.tick) && !hero.unstoppableHold) hero.unstoppableForeign = true;
-  hero.unstoppableUntil = Math.max(hero.unstoppableUntil ?? 0, until);
+  const s = Math.max(seconds, 1 / 60);
+  hero.unstoppableUntil = Math.max(hero.unstoppableUntil ?? 0, world.tick + ticks(s));
   hero.unstoppable = true;
-  schedule(world, seconds, (w) => {
-    if (w.tick < (hero.unstoppableUntil ?? 0) || hero.unstoppableHold) return;
-    if (hero.unstoppableForeign) { hero.unstoppableForeign = false; return; }
-    hero.unstoppable = false;
-  });
+  schedule(world, s, (w) => refreshUnstoppable(w, hero));
+}
+export function holdUnstoppable(hero, key) {
+  (hero.unstoppableHolds ??= {})[key] = true;
+  hero.unstoppable = true;
+}
+export function releaseUnstoppable(world, hero, key) {
+  if (hero.unstoppableHolds) delete hero.unstoppableHolds[key];
+  refreshUnstoppable(world, hero);
+}
+function refreshUnstoppable(world, hero) {
+  hero.unstoppable = (hero.unstoppableUntil ?? 0) > world.tick || Object.keys(hero.unstoppableHolds ?? {}).length > 0;
 }
 
 /**

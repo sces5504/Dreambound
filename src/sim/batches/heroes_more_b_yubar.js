@@ -9,7 +9,7 @@ import { dist, dist2, angleTo, segmentHitsCircle } from "../geometry.js";
 import { dealDamage, addShield } from "../combat.js";
 import { applyStatus } from "../statuses.js";
 import { startCooldown, castComplete, cutCooldown, growth, cooldownMultiplier } from "../skills/skill_common.js";
-import { ready, cast, stepCast, strike, skillProjectile, emitFx, victimsIn, dashAction, stepDash } from "../skills/skill_kit.js";
+import { ready, cast, stepCast, strike, skillProjectile, emitFx, victimsIn, dashAction, stepDash, holdUnstoppable, releaseUnstoppable } from "../skills/skill_kit.js";
 import { ACTIVE, passive, lerp, aimAngle, aimPoint, addBuff, startDodge, stepDodge, dodgeBase, lockCooldown, releaseCooldownLock, curveAt } from "./heroes_more_b_util.js";
 
 /** 迴避充能全滿（規格 SetChargeAll）。 */
@@ -123,15 +123,14 @@ export const etherLoop = {
 function etherDash(world, hero, skill, slot) {
   const p = skill.params, st = p.star;
   const dir = hero.dir, hit = new Set();
-  const wasUnstoppable = hero.unstoppable;
-  hero.unstoppable = true;
+  holdUnstoppable(hero, skill.def.id);
   const sweep = (w) => {
     const shape = { kind: "circle", x: hero.x, y: hero.y, r: p.radius + hero.r };
     strike(w, hero, skill, shape, p.dmg.path, { filter: (t) => !hit.has(t.id), onHit: (t) => hit.add(t.id), fx: { quiet: true } });
   };
   dashAction(world, hero, skill, slot, dir, st.dash, st.dashTime ?? 0.4, {
     ease: (x) => x, onTick: sweep,
-    onEnd: (w) => { sweep(w); hero.unstoppable = wasUnstoppable; castComplete(w, hero, skill); },
+    onEnd: (w) => { sweep(w); releaseUnstoppable(w, hero, skill.def.id); castComplete(w, hero, skill); },
   });
   for (const fn of hero.hooks.onDisplace) fn(world, hero, { kind: "dash", dir, distance: st.dash });
   const s = skill.state;

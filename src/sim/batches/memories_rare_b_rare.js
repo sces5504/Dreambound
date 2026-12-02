@@ -10,7 +10,7 @@ import { heal, killEntity } from "../combat.js";
 import { aimAngle } from "../hero.js";
 import { addBuff } from "../essences.js";
 import { startCooldown, castComplete, skillDamage, skillReady, specDamage, cutCooldown } from "../skills/skill_common.js";
-import { ready, cast, stepCast, strike, skillProjectile, emitFx, victimsIn } from "../skills/skill_kit.js";
+import { ready, cast, stepCast, strike, skillProjectile, emitFx, victimsIn, holdUnstoppable, releaseUnstoppable } from "../skills/skill_kit.js";
 import { spawnSummon, summonsOf, ownerSkill } from "./heroes_more_summons.js";
 import { actorAttackEffect } from "./heroes_more_nachia.js";
 import { walkablePoint } from "./heroes_more_common.js";
@@ -173,7 +173,7 @@ export const repulsiveShield = {
     skill.state.recastUntil = world.tick + ticks(seconds); // 規格 cancelable：0.5 秒不可取消窗之後再按可收盾
     hero.action = { kind: "guard", slot, t: 0, duration: ticks(seconds), open: ticks(p.uncancellable), allowMove: true }; // 本作設計：規格自身緩速 30%，使用者規則不減速
     hero.guard = { until: world.tick + ticks(seconds), dir, halfArc: Math.PI / 2, onBlock: (w, h, hit) => repel(w, h, skill, hit) };
-    hero.unstoppable = true;
+    holdUnstoppable(hero, skill.def.id);
     emit(world, "cast", { heroId: hero.id, skill: "repulsiveShield", x: hero.x, y: hero.y, dir });
     emitFx(world, skill, "buff", { x: hero.x, y: hero.y, dir, seconds, halfArc: hero.guard.halfArc }); // halfArc：畫面照真正的格擋角度畫扇形（custom/guard-arc）
     castComplete(world, hero, skill);
@@ -193,7 +193,7 @@ export const repulsiveShield = {
 function endShield(world, hero, skill) {
   hero.action = null;
   hero.guard = null;
-  hero.unstoppable = false;
+  releaseUnstoppable(world, hero, skill.def.id);
   skill.state.recastUntil = 0;
   emitFx(world, skill, "end", { x: hero.x, y: hero.y });
   startCooldown(world, skill, skill.params.cooldown);
