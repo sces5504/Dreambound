@@ -41,6 +41,9 @@ export function contentRefs(content) {
 }
 
 /** 任意值 → 純資料。函式、亂數產生器、TypedArray、Map／Set 丟掉；內容物件換成參照。 */
+// path＝目前正在處理的物件鏈：遇到「自己包含自己」的循環參照（例：技能狀態裡存了英雄物件）就略過那個欄位，
+// 不然會無限遞迴、整個同步丟錯（房主每個 tick 都出錯：自己的畫面掉事件、客端收不到狀態）。
+const path = new Set();
 function plain(value, refs, skip = null) {
   if (value === null || value === undefined) return value ?? null;
   const t = typeof value;
@@ -49,17 +52,22 @@ function plain(value, refs, skip = null) {
   if (t !== "object") return undefined; // 函式、symbol
   const ref = refs.toRef.get(value);
   if (ref) return ref;
+  if (path.has(value)) return undefined; // 循環參照：略過
   if (Array.isArray(value)) {
     if (value.length && value.every((x) => typeof x === "function")) return undefined; // 鉤子清單
-    return value.map((x) => plain(x, refs) ?? null);
+    path.add(value);
+    try { return value.map((x) => plain(x, refs) ?? null); } finally { path.delete(value); }
   }
   if (ArrayBuffer.isView(value) || value instanceof Map || value instanceof Set || value instanceof WeakMap || isRng(value)) return undefined;
   const out = {};
-  for (const key of Object.keys(value)) {
-    if (skip?.has(key)) continue;
-    const v = plain(value[key], refs);
-    if (v !== undefined) out[key] = v;
-  }
+  path.add(value);
+  try {
+    for (const key of Object.keys(value)) {
+      if (skip?.has(key)) continue;
+      const v = plain(value[key], refs);
+      if (v !== undefined) out[key] = v;
+    }
+  } finally { path.delete(value); }
   return out;
 }
 

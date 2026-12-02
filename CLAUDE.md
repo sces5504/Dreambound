@@ -140,11 +140,12 @@ src/render/                ── 畫面（只讀模擬）──
   limbo_fx.js              靈薄獄的畫面：首領／小頭目的暗紅光環、房間外圍結晶（首領房除外）、關螢火蟲
   mirage_fx.js             幻膚的畫面：怪物染色與記號、護盾條、聖庇連線、mirage.* 事件（配方 MIRAGE_FX）、迷惘畫面邊緣
   miniboss_fx.js           小頭目隨機特技的畫面：miniboss.* 事件與命中（配方在 fx_recipes.js EVENT_FX）、頭上的特技名稱
+  mate_feedback.js         多人：隊友造成的畫面回饋（鏡頭震動、閃光、色差）只留一點點的規則（feedbackScale；renderer.js handleEvents 用）
   hunter_fx.js             獵人增益怪物的紅色外框、光環、頭上三角（標記）
   skill_fx.js              技能特效：先播配方（skill_fx_recipes.js），沒有才用 fx_recipes.js 的 SKILL_FALLBACK_FX；精華觸發
   draw_world.js            草、道具、英雄、敵人、投射物、祭壇、門、樹冠
   lighting.js / overlay.js / post.js 光照圖／不受光覆蓋層／WebGL 後製
-  ground.js / ambient.js / vfx.js / fx_bridge.js 地面預繪／螢火蟲光柱／預警與傷害數字（不能畫特效）／pixelfx 橋接（名稱由 fx_recipes.allFxNames 自動預載）
+  ground.js / ambient.js / vfx.js / fx_bridge.js 地面預繪／螢火蟲光柱／預警與傷害數字（不能畫特效；reconcile＝範圍已經不在的預警自動收掉）／pixelfx 橋接（名稱由 fx_recipes.allFxNames 自動預載）
   ground_grid.js / room_fx.js 原版房間的地面與邊界預繪／房門、出口、傳送祭壇的 pixelfx
   icons.js / pixel.js      程式像素圖示／像素繪圖工具
   sprites/                 characters.js（青鋒舊圖＋森林敵人）、ink.js（靛痕庭敵人與首領）、heroes.js（九位角色外觀）、props.js（場景物件、地上物品、祭壇晶核）、summons.js（英雄召喚物：芒童、熔心幼龍）
@@ -191,7 +192,7 @@ src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
 src/vendor/peerjs/         第三方 MIT WebRTC 函式庫 PeerJS 1.5.5（不要直接改；只有多人用 WebRTC 時載入）
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
                            單人逐 tick 基準（多人改造的安全網）：sp_scenarios.mjs（29 個情境）、sp_trace.mjs（錄製＋逐 tick 雜湊）、sp_baseline.test.mjs、baseline/（凍結的腳本與摘要）；
-                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；同步：net_snapshot.test.mjs、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）
+                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；隊友震動與預警後援：mate_feedback.test.mjs；同步：net_snapshot.test.mjs（含「每個記憶施放後狀態裡沒有實體物件」）、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）
 docs/                      PROGRESS、PLAN（含「多人合作」階段 M0–M7 與延後清單）、MULTIPLAYER_STATUS（多人現況總覽，接手先看）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、GAME_AUDIT（全遊戲稽核）、ENEMY_MOVES_AUDIT（小頭目與小怪的招式對照規格：小頭目已做完、小怪的差異清單待修）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
                            ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要、LOOPS.md 週目與難度成長、LIMBO.md 靈薄獄、COOP.md 合作模式規格摘要）、AUDIO_REQUESTS（需要音效工作配合的事項）
 assets/audio/              自訂音檔：sounds.json（音效）、music.json＋music/（背景音樂）；README 有全部槽位

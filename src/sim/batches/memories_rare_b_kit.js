@@ -130,3 +130,12 @@ export function wallDistance(world, x, y, dir, max) {
   }
   return max;
 }
+
+/**
+ * 「這個加成是加在哪一個英雄物件上」的記號：房內換配裝會換一個新的英雄物件（屬性重算），舊的加成自然不見，不能再扣一次。
+ * 用 WeakMap 記，**不要把英雄物件存進技能狀態**（例：st.armorHero = hero）——那是循環參照，多人同步打包狀態時會無限遞迴、整個丟錯
+ * （2026-12-02：房主的畫面掉事件、預警留在地上，客端收不到狀態）。
+ */
+const buffOwner = new WeakMap();
+export const setBuffOwner = (st, hero) => { buffOwner.set(st, hero); };
+export const isBuffOwner = (st, hero) => buffOwner.get(st) === hero;

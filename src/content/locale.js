@@ -228,7 +228,7 @@ export const LOCALE = {
     "key.do.move": "移動", "key.do.attack": "普攻", "key.do.q": "技能 1", "key.do.w": "技能 2", "key.do.e": "技能 3", "key.do.r": "技能 4",
     "key.do.dodge": "迴避", "key.do.interact": "互動／撿起", "key.do.dismantle": "拆解", "key.do.edit": "編輯配裝", "key.do.pause": "暫停",
     // ---- 星座 ----
-    "ui.stars": "星座", "ui.stars.hint": "局外成長：全部已解鎖（最高等級）。每類可放的數量有上限，點選裝上／卸下。", "ui.stars.builtIn": "所有角色內建：", "star.cat.D": "毀滅", "star.cat.L": "生命", "star.cat.I": "想像", "ui.stars.level": "等級",
+    "ui.stars": "星座", "ui.stars.hint": "每類可放的數量有上限，點選裝上／卸下。", "star.cat.D": "毀滅", "star.cat.L": "生命", "star.cat.I": "想像", "ui.stars.level": "等級",
     "star.attack_damage.name": "鋒芒之星", "star.attack_damage.desc": "攻擊力 +{s.values}。",
     "star.ability_power.name": "睿思之星", "star.ability_power.desc": "法力 +{s.values}。",
     "star.attack_speed.name": "疾風之星", "star.attack_speed.desc": "攻擊速度 +{s.values}%。",

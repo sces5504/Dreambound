@@ -19,6 +19,7 @@ import { SKILL_HANDLERS } from "../sim/skills/index.js";
 import { nearExit } from "../sim/room_sections.js";
 import { badgesHtml, marshChoiceText } from "./run_badges.js"; // 清醒夢與詛咒的徽章、苦難之種的選項文字
 import { slotLocked } from "../sim/curses.js"; // 詛咒封住的槽
+import { fishScalesOf } from "../sim/lucid_dreams.js"; // 清醒夢「魚鱗」扣掉的最大生命（血條的灰色段）
 
 export function createHud({ content }) {
   const root = document.getElementById("hud");
@@ -79,7 +80,7 @@ export function createHud({ content }) {
         <div class="hud-prompt hidden"></div>
         <div class="hud-held hidden"></div>
         <div class="hud-bottom">
-          <div class="hp-wrap"><div class="hud-status"></div><div class="hp-label"><span><span class="lv"></span><span class="hero-name"></span></span><span class="hpnum"></span></div><div class="hp-bar"><div class="lag"></div><div class="fill"></div><div class="shield"></div><div class="ticks"></div></div><div class="exp-bar"><div class="fill"></div></div></div>
+          <div class="hp-wrap"><div class="hud-status"></div><div class="hp-label"><span><span class="lv"></span><span class="hero-name"></span></span><span class="hpnum"></span></div><div class="hp-bar"><div class="lag"></div><div class="fill"></div><div class="shield"></div><div class="lost"></div><div class="ticks"></div></div><div class="exp-bar"><div class="fill"></div></div></div>
           <div class="skillbar">
             <div class="slot-col fixed"><div class="sk small" data-s="movement"><span class="art"></span><div class="cd"></div><div class="pips"></div><span class="key">${esc(KEY_LABELS.dodge)}</span></div></div>
             ${ACTIVE_SLOTS.map(slotCol).join("")}
@@ -93,7 +94,7 @@ export function createHud({ content }) {
     els = {
       room: q(".room"), wave: q(".wave"), boss: q(".boss-bar"), bossName: q(".boss-bar .name"), bossTitle: q(".boss-bar .title"),
       bossFill: q(".boss-bar .fill"), bossLag: q(".boss-bar .lag"), prompt: q(".hud-prompt"), held: q(".hud-held"),
-      heroName: q(".hero-name"), hpnum: q(".hpnum"), hpFill: q(".hp-bar .fill"), hpLag: q(".hp-bar .lag"), hpShield: q(".hp-bar .shield"),
+      heroName: q(".hero-name"), hpnum: q(".hpnum"), hpFill: q(".hp-bar .fill"), hpLag: q(".hp-bar .lag"), hpShield: q(".hp-bar .shield"), hpLost: q(".hp-bar .lost"),
       sk: Object.fromEntries([...root.querySelectorAll(".sk")].map((n) => [n.dataset.s, n])),
       sockets: Object.fromEntries([...root.querySelectorAll(".slot-col[data-s]")].map((n) => [n.dataset.s, [...n.querySelectorAll(".socket")]])),
       dust: q(".hud-dust .n"), gold: q(".hud-dust .g"), lv: q(".lv"), expFill: q(".exp-bar .fill"), status: q(".hud-status"),
@@ -310,11 +311,14 @@ export function createHud({ content }) {
     // 清醒夢與詛咒（跨房）：左上的徽章列（src/ui/run_badges.js；滑過看說明）
     const bk = JSON.stringify([run.limbo ?? null, run.lucidDreams ?? null, run.curses ?? null]); // 靈薄獄深度也在徽章列
     if (bk !== badgeKey) { badgeKey = bk; els.badges.innerHTML = badgesHtml(run); }
-    const pct = Math.max(0, h.hp / h.maxHp) * 100;
+    // 清醒夢「魚鱗」扣掉的最大生命：留在血條右邊變成灰色（整條＝原本的最大生命），玩家才看得出被扣了多少
+    const lost = fishScalesOf(w, h), full = h.maxHp + lost;
+    const pct = Math.max(0, h.hp / full) * 100;
     els.hpFill.style.width = pct + "%";
     els.hpLag.style.width = pct + "%";
+    els.hpLost.style.width = (lost / full) * 100 + "%";
     const shield = h.shields.reduce((s, x) => s + x.amount, 0);
-    els.hpShield.style.width = Math.min(100, (shield / h.maxHp) * 100) + "%";
+    els.hpShield.style.width = Math.min(100, (shield / full) * 100) + "%";
     els.hpnum.textContent = h.hideHealth ? "? / ?" : `${Math.ceil(Math.max(0, h.hp))} / ${h.maxHp}`; // 詛咒「無知之福」：看不見自己的生命
     els.hpBar.classList.toggle("hidden-hp", !!h.hideHealth);
     els.lv.textContent = `${t("ui.level")} ${h.level}`;

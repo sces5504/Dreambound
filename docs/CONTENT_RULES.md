@@ -28,6 +28,9 @@
 - 非範圍的傷害（延遲區域、自訂投射物）用 `specDamage(hero, skill, p.dmg.名字)` 算數值，不要自己寫係數乘法。
 - 施放不影響移動（使用者指示）：`allowMove: true`；位移類技能用 `dashAction`。
 - 施放完成呼叫 `castComplete(world, hero, skill)`（精華與被動的施放觸發）。
+- **技能狀態（`skill.state`）與實體上的欄位只放純資料**：不要存英雄、敵人、投射物這些實體物件（例：`st.armorHero = hero`、`st.proj = 投射物`）。
+  多人同步會把狀態整份打包，存到英雄自己就是循環參照（2026-12-02 的 bug：房主每個 tick 出錯、畫面掉事件、預警留在地上）。
+  要記「是哪個實體」就存 id，或用模組裡的 `WeakMap`（例：`memories_rare_b_kit.js` 的 `setBuffOwner`／`isBuffOwner`）。`tests/net_snapshot.test.mjs` 會逐個記憶檢查。
 
 ## 特效配方（2026-11-27 使用者第四次回饋）
 

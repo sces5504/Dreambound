@@ -7,6 +7,7 @@ import { nextFloat, int } from "../rng.js";
 import { dealDamage } from "../combat.js";
 import { spawnProjectile } from "../projectiles.js";
 import { gemValue } from "../essences.js";
+import { withHero } from "../heroes.js";
 
 export const gv = (p, q) => gemValue(p, q);
 export const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -25,13 +26,13 @@ export const enemiesNear = (world, hero, x, y, r) => enemiesOf(world, hero.team)
 export const monstersNear = (world, hero, x, y, r) => enemiesNear(world, hero, x, y, r).filter((e) => e.type === "enemy");
 export const pick = (world, list) => (list.length ? list[int(world.rng, list.length)] : null);
 
-/** 英雄還是這個房間目前的英雄（換配裝會重建英雄，舊的循環要停）。 */
-export const current = (world, hero) => hero.alive && world.hero === hero;
+/** 英雄還是這個房間裡的英雄（換配裝會重建英雄，舊的循環要停）。多人：看他還在不在 world.heroes 裡，不看「焦點英雄」（計時器沒有焦點時會認錯人）。 */
+export const current = (world, hero) => hero.alive && world.heroes.includes(hero);
 
-/** 每 seconds 秒執行一次 fn(world)，英雄被重建或死亡就停止。 */
+/** 每 seconds 秒執行一次 fn(world)，英雄被重建或死亡就停止。fn 以這位英雄為焦點執行（多人：world.hero＝他）。 */
 export function loop(world, hero, seconds, fn) {
-  const step = (w) => { if (!current(w, hero)) return; fn(w); schedule(w, seconds, step); };
-  schedule(world, seconds, step);
+  const step = (w) => { if (!current(w, hero)) return; withHero(w, hero, () => { fn(w); schedule(w, seconds, step); }); };
+  withHero(world, hero, () => schedule(world, seconds, step));
 }
 
 /** 持有者受到傷害時（含被護盾吸收）呼叫 fn(world, hero, hit, dealt)。生命尚未扣除，需要看扣血後的結果請 schedule。 */

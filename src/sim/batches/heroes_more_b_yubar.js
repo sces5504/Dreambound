@@ -21,6 +21,8 @@ function refillDodge(hero) {
   m.cooldownUntil = 0;
 }
 
+/** 光梭的投射物（state.shuttle 物件 → 投射物實體）。用 WeakMap 記，不放進技能狀態：狀態裡存實體物件，多人同步時會被整份複製（存到英雄自己還會循環參照）。 */
+const shuttleProj = new WeakMap();
 /** 結束一個投射物（並通知顯示層）。 */
 function endProj(world, p) {
   if (!p?.alive) return;
@@ -57,8 +59,9 @@ export const etherLoop = {
       const x = hero.x + Math.cos(dir) * p.startFront, y = hero.y + Math.sin(dir) * p.startFront;
       const proj = skillProjectile(w, hero, skill, { x, y, dir, speed: p.speed, r: p.radius, range: p.length, pierce: true, passWalls: true, dmg: p.dmg.path, fx: { quiet: true } });
       const st = skill.state;
-      if (st.shuttle) endProj(w, st.shuttle.proj);
-      st.shuttle = { phase: "forward", proj };
+      if (st.shuttle) endProj(w, shuttleProj.get(st.shuttle));
+      st.shuttle = { phase: "forward" };
+      shuttleProj.set(st.shuttle, proj);
       st.orb = { phase: "control", x, y, until: w.tick + ticks(p.window) };
       st.recastUntil = st.orb.until;
       castComplete(w, hero, skill);
@@ -77,16 +80,17 @@ export const etherLoop = {
     if (orb && world.tick >= orb.until) { st.orb = null; st.recastUntil = 0; } // 普通模式逾時：只銷毀控制實例
     const sh = st.shuttle;
     if (!sh) return;
-    const pr = sh.proj;
+    const pr = shuttleProj.get(sh);
+    if (!pr) { st.shuttle = null; return; } // 狀態的複本（客端的技能預演沙盒）沒有投射物實體：不處理
     if (pr?.alive && st.orb) { st.orb.x = pr.x; st.orb.y = pr.y; } // 控制實例每畫格保存光梭位置
     if (sh.phase === "forward") {
       if (pr?.alive) { pr.speed = Math.max(p.endSpeed, pr.speed - p.decel * DT); return; }
       // 去程完成：從當下位置建立追蹤施放者的回程（新的投射物＝新的命中去重）
       sh.phase = "back";
-      sh.proj = skillProjectile(world, hero, skill, {
+      shuttleProj.set(sh, skillProjectile(world, hero, skill, {
         x: pr.x, y: pr.y, dir: angleTo(pr.x, pr.y, hero.x, hero.y), speed: p.backSpeed, maxSpeed: p.backMaxSpeed, accel: p.backAccel,
         r: p.radius, range: 80, pierce: true, passWalls: true, homingId: hero.id, turnRate: 25, dmg: p.dmg.path,
-      });
+      }));
       return;
     }
     if (pr?.alive && dist(pr.x, pr.y, hero.x, hero.y) > hero.r + 0.5) return;
@@ -131,7 +135,7 @@ function etherDash(world, hero, skill, slot) {
   });
   for (const fn of hero.hooks.onDisplace) fn(world, hero, { kind: "dash", dir, distance: st.dash });
   const s = skill.state;
-  if (s.shuttle) { endProj(world, s.shuttle.proj); s.shuttle = null; }
+  if (s.shuttle) { endProj(world, shuttleProj.get(s.shuttle)); s.shuttle = null; }
   s.orb = { phase: "dash", proj: null, x: hero.x, y: hero.y, until: world.tick + ticks(st.window ?? 1.5) };
   s.recastUntil = s.orb.until;
 }

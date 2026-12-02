@@ -8,6 +8,7 @@
 
 import { ticks, schedule } from "../world.js";
 import { starParam } from "../stars.js";
+import { withHero } from "../heroes.js";
 
 /** 取數值：數字直接用；字串是 params 的鍵（"-鍵" 取負值）。 */
 export function val(def, level, x) {
@@ -171,12 +172,12 @@ export function ensureAmpHooks(hero) {
  * 規格的「生命低於…時」「有護盾時」等條件效果用這個輪詢（0.25 秒，假設）。
  */
 export function every(world, hero, seconds, fn) {
+  // 多人：看這位英雄還在不在 world.heroes 裡（計時器沒有焦點時 world.hero 會認錯人），fn 以他為焦點執行
   const loop = (w) => {
-    if (w.hero !== hero || !hero.alive) return;
-    fn(w, hero);
-    schedule(w, seconds, loop);
+    if (!w.heroes.includes(hero) || !hero.alive) return;
+    withHero(w, hero, () => { fn(w, hero); schedule(w, seconds, loop); });
   };
-  schedule(world, seconds, loop);
+  withHero(world, hero, () => schedule(world, seconds, loop));
 }
 
 /** 迴避只剩 1 次充能時：共用的充能補充（tickCharges）只處理 2 次以上，這裡補上單次充能的回復。 */

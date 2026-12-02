@@ -16,6 +16,7 @@ import { createAmbient } from "./ambient.js";
 import { createEventFx } from "./event_fx.js";
 import { createMirageFx } from "./mirage_fx.js";
 import { createMiniBossFx } from "./miniboss_fx.js";
+import { feedbackScale } from "./mate_feedback.js";
 import { createLimboFx } from "./limbo_fx.js"; // 靈薄獄：房間外圍裝飾、首領光環
 import { createCurseFx } from "./curse_fx.js"; // 詛咒與清醒夢（心錨、事件特效）
 import { createWorldDrawer } from "./draw_world.js";
@@ -163,9 +164,22 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
   rc.curseFx = createCurseFx(rc); // 詛咒與清醒夢（src/render/curse_fx.js）
   const roomFx = createRoomFx(rc); // 原版房間的房門、出口、傳送祭壇特效（src/render/room_fx.js）
   const { handleEvents: eventFx } = createEventFx(rc);
-  function handleEvents(events, world) {
+  /** who：多人才給（src/net/mp_session.js drawEvents：{ localId, mate }）；單人不給＝全部照常。隊友造成的畫面回饋調輕（src/render/mate_feedback.js）。 */
+  function handleEvents(events, world, who = null) {
     for (const ev of events) if (ev.kind.startsWith("cutscene.") || ev.kind === "camera.cue") director.handle(ev);
-    eventFx(events, world);
+    if (!who) { eventFx(events, world); return; }
+    for (const ev of events) {
+      const k = feedbackScale(ev, world, who, (areaId) => vfx.telegraphs.get(areaId)?.sourceId);
+      if (k >= 1) { eventFx([ev], world); continue; }
+      // 記下處理前的畫面回饋，處理完只留增加量的一小部分
+      const b = { shake: cam.shake, flash: juice.flash, color: juice.flashColor, ab: juice.aberration, zoom: juice.zoomKick, wave: juice.wave, desat: juice.desat };
+      eventFx([ev], world);
+      cam.shake = b.shake + Math.max(0, cam.shake - b.shake) * k;
+      if (juice.flash > b.flash) { juice.flash = b.flash + (juice.flash - b.flash) * k; if (b.flash > 0) juice.flashColor = b.color; }
+      if (juice.aberration > b.ab) juice.aberration = b.ab + (juice.aberration - b.ab) * k;
+      if (juice.zoomKick > b.zoom) juice.zoomKick = b.zoom + (juice.zoomKick - b.zoom) * k;
+      juice.wave = b.wave; juice.desat = b.desat;
+    }
   }
   const draw = createWorldDrawer(rc);
   rc.spriteOf = draw.spriteOf; // fx_player：死亡、閃現等特效用敵人自己的精靈當身體
@@ -179,6 +193,7 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
     if (lastWin !== sizeKey()) resize();
     juice.time += dt;
     vfx.update(dt);
+    vfx.reconcile(world, juice.time); // 後援：範圍已經不在了的預警收掉（src/render/vfx.js）
     fx.update(dt);
     for (let i = transientLights.length - 1; i >= 0; i--) { transientLights[i].t += dt; if (transientLights[i].t >= transientLights[i].life) transientLights.splice(i, 1); }
     for (let i = markers.length - 1; i >= 0; i--) { markers[i].t += dt; if (markers[i].t >= markers[i].life) markers.splice(i, 1); }

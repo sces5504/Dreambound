@@ -42,6 +42,7 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
   }
   const seats = [{ peer: null, state: "ok" }]; // 座位 → { peer（null＝房主自己）, queue: [{ seq, cmd }], received（收到的最新序號）, consumed（用掉的最新序號）, last }
   let world = null, epoch = 0, n = 0, prev = null, pending = [], lastEvents = [];
+  let snapErrors = 0; // 打包／送出狀態出錯的次數（只用來控制錯誤訊息不要洗版）
   const editRequests = [], mapRequests = []; // 每個座位被請求打開編輯面板／地圖的次數（refreshUiHints）
   const opSeats = new Set(); // 房主給了測試控制台權限的座位（控制台指令 op）
   const botSeats = new Set(); // 由電腦代打的座位（控制台指令 bot <座位>；玩家不在、想讓他的英雄繼續打的時候用）
@@ -287,14 +288,21 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
       // 主程式在離開房間後就不再呼叫 tick 了，等下一個 tick 才通知的話客端永遠收不到（戰敗時客端卡在房間裡、顯示「房主沒有回應」）。
       if (session.world !== w || session.view !== "room") { if (session.view !== "room") leaveRoom(); return; } // 換了新房間：下個 tick 再處理
       if (w.tick % SNAP_EVERY) return;
-      refreshUiHints(w);
-      const state = captureState(w, refs);
-      const msg = { t: "snap", epoch, n: ++n, tick: w.tick, ack: seats.map((s) => s.consumed ?? 0) };
-      const d = diffState(prev, state);
-      if (d !== undefined) msg.d = d;
-      if (pending.length) { msg.ev = pending; pending = []; }
-      prev = state;
-      for (const s of remoteSeats()) transport.send(s.peer, msg);
+      // 打包與送出包在 try 裡：這裡出錯（例：狀態裡有打包不了的東西）不能讓房主自己的這個 tick 也壞掉——
+      // 以前錯誤往外丟，主程式這一幀就拿不到事件（takeEvents 沒被呼叫），房主的畫面掉事件、預警留在地上。
+      try {
+        refreshUiHints(w);
+        const state = captureState(w, refs);
+        const msg = { t: "snap", epoch, n: ++n, tick: w.tick, ack: seats.map((s) => s.consumed ?? 0) };
+        const d = diffState(prev, state);
+        if (d !== undefined) msg.d = d;
+        if (pending.length) { msg.ev = pending; pending = []; }
+        prev = state;
+        for (const s of remoteSeats()) transport.send(s.peer, msg);
+      } catch (err) {
+        snapErrors++;
+        if (snapErrors === 1 || snapErrors % 600 === 0) console.error(`[多人] 狀態同步出錯（第 ${snapErrors} 次；客端會暫時收不到更新）`, err);
+      }
     },
     /** 測試控制台：每個座位的狀態。 */
     seatInfo: () => seats.map((s, i) => ({ seat: i, name: names[i] ?? "", host: s.peer === null && !s.bot, state: s.state ?? "ok", silentMs: s.peer === null ? 0 : Math.round(now() - s.lastSeen), queued: s.queue?.length ?? 0, consumed: s.consumed ?? 0, op: opSeats.has(i), bot: botSeats.has(i), ...(s.stats ? { input: { ...s.stats, target: Math.round((s.target ?? 1) * 10) / 10 } } : {}) })),

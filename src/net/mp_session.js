@@ -59,10 +59,10 @@ export function hostFacade(session, host, seat = 0, meta = {}) {
       revive(i) { const w = session.world, h = w?.heroes[i]; return !!h && reviveHero(w, h, 1); },
     },
     local: (world, fn) => (world?.heroes?.length > 1 && world.heroes[seat] ? withHero(world, world.heroes[seat], fn) : fn()),
-    /** 畫面處理事件：每一段以「那位英雄」為焦點（隊友的招式特效才會跟著隊友）。draw(events) 由主程式給。 */
+    /** 畫面處理事件：每一段以「那位英雄」為焦點（隊友的招式特效才會跟著隊友）。draw(events, who) 由主程式給；who＝{ localId, mate }：這一段是不是隊友的（隊友造成的鏡頭震動要調輕，src/render/renderer.js feedbackScale）。 */
     drawEvents(world, events, draw) {
       const localId = world?.heroes?.[seat]?.id;
-      for (const run of eventRuns(events, localId)) withHero(world, heroById(world, run.heroId) ?? world.heroes[seat], () => draw(run.events));
+      for (const run of eventRuns(events, localId)) withHero(world, heroById(world, run.heroId) ?? world.heroes[seat], () => draw(run.events, { localId, mate: run.heroId !== localId }));
     },
     /** 只跟自己有關的事件（HUD 的技能閃光等不要被隊友的事件觸發）。 */
     ownEvents: (world, events) => { const id = world?.heroes?.[seat]?.id; return events.filter((ev) => ev.heroId === undefined || ev.heroId === id); },
@@ -128,7 +128,7 @@ export function clientFacade(client, meta = {}) {
       const localId = world.heroes[client.seat]?.id;
       for (const run of eventRuns(events, localId)) {
         world.focusHero = run.heroId === localId ? null : world.heroes.find((h) => h.id === run.heroId) ?? null;
-        try { draw(run.events); } finally { world.focusHero = null; }
+        try { draw(run.events, { localId, mate: run.heroId !== localId }); } finally { world.focusHero = null; }
       }
     },
     ownEvents: (world, events) => { const id = world.heroes[client.seat]?.id; return events.filter((ev) => ev.heroId === undefined || ev.heroId === id); },

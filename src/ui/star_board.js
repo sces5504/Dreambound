@@ -37,13 +37,6 @@ export function starsForRun(content, idsOrProfile, heroId = null) {
 
 const CAT_COLOR = { D: "#ffa07a", L: "#8fe0a0", I: "#b8a8ff", F: "#f0d080" };
 
-/** 內建星的提示：「所有角色內建：夢屑之星（擊殺時 18% 機率得到 2 夢塵）」。 */
-function builtInNote(content) {
-  const list = content.all("star").filter((s) => s.builtIn);
-  if (!list.length) return "";
-  return `<span class="sb-hint">${esc(t("ui.stars.builtIn"))}${list.map((s) => `<b>${esc(t(s.nameKey))}</b>（${describe(content, s)}）`).join("、")}</span>`;
-}
-
 /** 彈性星指定的技能名稱（找 sourceRef 相同的技能）。 */
 function skillNameOf(content, star) {
   if (!star.skillRef && !star.skillId) return null;
@@ -85,7 +78,7 @@ export function openStarBoard({ content, audio, heroId = null }, profile, onClos
     }).join("");
     host.innerHTML = "";
     const heroName = heroId && content.has(heroId) ? `・${esc(t(content.get(heroId).nameKey))}` : "";
-    const node = el(`<div class="star-board panel"><div class="sb-top"><h2>${esc(t("ui.stars"))}${heroName}</h2><span class="sb-hint">${esc(t("ui.stars.hint"))}</span>${builtInNote(content)}<button class="btn small primary" data-a="close">${esc(t("ui.edit.close"))}</button></div><div class="sb-cols" style="grid-template-columns:repeat(4,1fr);max-height:72vh;overflow:auto">${cols}</div></div>`);
+    const node = el(`<div class="star-board panel"><div class="sb-top"><h2>${esc(t("ui.stars"))}${heroName}</h2><span class="sb-hint">${esc(t("ui.stars.hint"))}</span><button class="btn small primary" data-a="close">${esc(t("ui.edit.close"))}</button></div><div class="sb-cols" style="grid-template-columns:repeat(4,1fr);max-height:72vh;overflow:auto">${cols}</div></div>`);
     host.appendChild(node);
     node.querySelectorAll(".sb-star").forEach((n) => n.onclick = () => {
       const id = n.dataset.id;

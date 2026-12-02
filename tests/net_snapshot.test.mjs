@@ -9,6 +9,11 @@ import { createContent } from "../src/content/index.js";
 import { captureState, diffState, applyDiff, reviveState, contentRefs } from "../src/net/snapshot.js";
 import { replayScript } from "./sp_trace.mjs";
 import { multiWorld, runTicks } from "./multi_harness.mjs";
+import { createSession } from "../src/run/session.js";
+import { createMemoryStorage } from "../src/run/save.js";
+import { baseRun, playerRuns } from "../src/run/players.js";
+import { chooseNextNode } from "../src/bot/route.js";
+import { SKILL_HANDLERS } from "../src/sim/skills/index.js";
 
 const dir = fileURLToPath(new URL("./baseline/", import.meta.url));
 const content = createContent(), refs = contentRefs(content);
@@ -99,4 +104,65 @@ tests["差異的基本規則：沒變＝undefined、巢狀只留有變的、刪�
   t.eq(Object.keys(d.o).sort(), ["gone", "p"]);
   t.ok(deepEq(applyDiff(wire(a), wire(d)), b));
 };
+/** 實體的狀態裡有沒有存「別的實體物件」（或自己）：回傳找到的路徑。同步時這種欄位會被整份複製，存到自己或互相存就是循環參照。 */
+function entityRefs(world) {
+  const ents = new Set([...world.entities, ...world.heroes]), found = new Set();
+  for (const root of ents) {
+    const stack = new Set();
+    (function walk(v, path, depth) {
+      if (v === null || typeof v !== "object" || depth > 12 || v instanceof Map || v instanceof Set || v instanceof WeakMap || ArrayBuffer.isView(v)) return;
+      if (depth > 0 && ents.has(v)) { found.add(`${root.type}${path.replace(/\.\d+/g, ".#")} → ${v.type}`); return; }
+      if (stack.has(v)) return;
+      stack.add(v);
+      for (const k of Object.keys(v)) if (k !== "def" && k !== "params" && k !== "moves" && k !== "hooks" && k !== "input") walk(v[k], `${path}.${k}`, depth + 1);
+      stack.delete(v);
+    })(root, "", 0);
+  }
+  return [...found];
+}
+
+tests["循環參照不會讓打包狀態無限遞迴：自己包含自己的欄位被略過，其他照常"] = (t) => {
+  const w = multiWorld({ heroIds: ["hero.verdedge", "hero.rimeforge"], god: true });
+  runTicks(w, 30);
+  const hero = w.heroes[0];
+  hero.skills.q.state.selfRef = hero; // 以前有記憶這樣寫（st.armorHero = hero）：房主每個 tick 丟錯、畫面掉事件、預警留在地上
+  const loop = { name: "a" }; loop.me = loop; hero.testLoop = [loop];
+  t.eq(entityRefs(w).filter((p) => p.includes("selfRef")).length, 1, "檢查工具抓得到這種欄位");
+  const state = wire(captureState(w, refs));
+  const h = state.entities[hero.id];
+  t.ok(h && !("selfRef" in h.skills.q.state) && h.testLoop[0].name === "a" && !("me" in h.testLoop[0]), "循環的欄位略過，其他欄位還在");
+  t.ok(h.skills.q.cooldownUntil !== undefined && state.entities[w.heroes[1].id], "其餘狀態完整");
+};
+
+tests["每個能施放的記憶：施放之後，狀態裡沒有存任何實體物件（英雄、敵人…）——用 id 或另外的表記"] = (t) => {
+  const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+  const skills = content.all("skill").filter((d) => ["q", "r", "any", "movement"].includes(d.slot) && SKILL_HANDLERS[d.behavior]?.use && !d.unavailable);
+  const heroOf = (d) => content.all("hero").find((h) => JSON.stringify(h.params.slots ?? h.params).includes(d.id))?.id ?? "hero.flinttrail";
+  const bad = [];
+  for (const def of skills) {
+    const session = createSession({ content, storage: createMemoryStorage(), coop: true });
+    session.newCoopRun({ seed: 21, players: [{ id: "a", heroId: "hero.verdedge" }, { id: "b", heroId: heroOf(def) }] });
+    const guest = playerRuns(baseRun(session.run))[1];
+    const key = def.slot === "movement" ? "dodge" : "q";
+    if (def.slot === "movement") guest.equipment.movement = def.id; else guest.equipment.slots.q = { uid: 9001, id: def.id, level: 1 };
+    session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 })));
+    const w = session.world;
+    w.devGod = true;
+    for (let i = 0; i < 90; i++) session.step([idle, idle]);
+    const hero = w.heroes[1], enemy = w.entities.find((e) => e.type === "enemy" && e.alive);
+    if (enemy) { hero.x = enemy.x - 2.5; hero.y = enemy.y; }
+    const aim = { ...idle, ax: enemy?.x ?? hero.x + 3, ay: enemy?.y ?? hero.y };
+    const refsSeen = new Set();
+    // 按一下、放開、過一會再按一下（蓄力放開、再次施放），中間每 5 個 tick 檢查一次
+    for (let i = 0; i < 240 && session.view === "room" && session.world === w; i++) {
+      session.step([idle, { ...aim, [key]: i === 0 || i === 1 || i === 50 || i === 51 || i === 120 }]);
+      w.events.length = 0;
+      if (i % 5 === 0) for (const p of entityRefs(w)) refsSeen.add(p);
+    }
+    if (refsSeen.size) bad.push(`${def.id}：${[...refsSeen].join("、")}`);
+    else captureState(w, refs);
+  }
+  t.eq(bad, [], `有記憶把實體物件存進狀態（${bad.length} 個）`);
+};
+
 export default tests;

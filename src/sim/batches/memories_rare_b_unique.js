@@ -12,7 +12,7 @@ import { SKILL_HANDLERS } from "../skills/index.js";
 import { addBuff } from "../essences.js";
 import { startCooldown, castComplete, skillDamage, specDamage, cutCooldown } from "../skills/skill_common.js";
 import { ready, cast, stepCast, dashAction, stepDash, strike, emitFx, victimsIn } from "../skills/skill_kit.js";
-import { curHero, byLevel, circle, aimPoint, invuln, chainFatal, polyArea, wallDistance } from "./memories_rare_b_kit.js";
+import { curHero, byLevel, circle, aimPoint, invuln, chainFatal, polyArea, wallDistance, setBuffOwner, isBuffOwner } from "./memories_rare_b_kit.js";
 
 /** 規格 beamVisit：逐實體 nextHit／lastSeen。首次看見（或離開超過 interval 後重入）立即命中；連續看見時 now>=next 才命中、next+=interval；now 必須 < end。 */
 export function beamVisit(record, now, interval, end) {
@@ -193,7 +193,7 @@ export const herWorld = {
     lockCooldown(world, skill, p.channel + p.duration); // 規格 lockCooldownUntilKilled
     cast(world, hero, skill, slot, p.channel, "herWorld", (w) => {
       st.armor = byLevel(skill, p.armorBase, p.armorPerLevel);
-      st.armorHero = hero;
+      setBuffOwner(st, hero);
       hero.armor += st.armor;
       hero.unstoppable = true;
       hero.action = { kind: "blackhole", slot, t: 0, duration: ticks(p.duration), allowMove: true, nextTick: ticks(p.tickInterval) + 1 };
@@ -221,7 +221,7 @@ export const herWorld = {
       const st = skill.state;
       hero.action = null;
       hero.unstoppable = false;
-      if (st.armorHero === hero && st.armor) { hero.armor -= st.armor; st.armor = 0; }
+      if (isBuffOwner(st, hero) && st.armor) { hero.armor -= st.armor; st.armor = 0; }
       startCooldown(world, skill, p.cooldown);
       const bx = hero.x, by = hero.y;
       schedule(world, p.blastDelay, (w) => {

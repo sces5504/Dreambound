@@ -49,7 +49,7 @@ const GENERIC = [
 
 const LOCALE = {
   "star.cat.F": "彈性",
-  "ui.stars.hint": "局外成長：全部已解鎖（最高等級）。每位角色每類的格數不同，放不下的星會佔彈性格；彈性星只在裝著指定技能時生效。點選裝上／卸下。",
+  "ui.stars.hint": "每位角色每類的格數不同，放不下的星會佔彈性格；彈性星只在裝著指定技能時生效。點選裝上／卸下。", // 使用者 2026-12-02：不用寫「全部已解鎖」
   "ui.stars.unavailable": "本作尚未有這個系統（圖鑑收錄，暫時不能裝）",
   "ui.stars.heroOnly": "專屬",
   "ui.stars.skillOnly": "需裝備",

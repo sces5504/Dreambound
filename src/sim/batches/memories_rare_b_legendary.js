@@ -15,7 +15,7 @@ import { ready, cast, stepCast, strike, skillProjectile, emitFx, victimsIn } fro
 import { spawnSummon, ownerSkill } from "./heroes_more_summons.js";
 import { actorAttackEffect } from "./heroes_more_nachia.js";
 import { walkablePoint } from "./heroes_more_common.js";
-import { curHero, byLevel, circle, aimPoint, pickTarget, enemiesNear, shuffled, cutByMaxRatio, whenGone, invuln, chainFatal, currentGold, isReaction, REACTION } from "./memories_rare_b_kit.js";
+import { curHero, byLevel, circle, aimPoint, pickTarget, enemiesNear, shuffled, cutByMaxRatio, whenGone, invuln, chainFatal, currentGold, isReaction, REACTION, setBuffOwner, isBuffOwner } from "./memories_rare_b_kit.js";
 import { lockCooldown } from "./memories_common_rare_a_kit.js";
 
 const targetReady = (world, hero, skill) => skillReady(world, skill) && !!pickTarget(world, hero, skill.params.range);
@@ -369,7 +369,7 @@ export const pyranaFireball = {
     Object.assign(st, { until: world.tick + ticks(p.baseDuration), extra: 0, recastOpen: world.tick + ticks(p.recastDelay), hitAt: {} });
     st.recastUntil = st.until;
     st.armor = byLevel(skill, p.armorBase, p.armorPerLevel);
-    st.armorHero = hero;
+    setBuffOwner(st, hero);
     hero.armor += st.armor;
     hero.unstoppable = true;
     delete hero.statuses.el_fire;
@@ -418,7 +418,7 @@ function endFireball(world, hero, skill) {
   const st = skill.state;
   if (hero.action?.kind === "fireball") hero.action = null;
   hero.unstoppable = false;
-  if (st.armorHero === hero && st.armor) { hero.armor -= st.armor; st.armor = 0; }
+  if (isBuffOwner(st, hero) && st.armor) { hero.armor -= st.armor; st.armor = 0; }
   if (hero.incomingMods) hero.incomingMods = hero.incomingMods.filter((m) => m !== st.immune);
   hero.buffs = hero.buffs.filter((b) => b.key !== "pyranaFireball");
   st.recastUntil = 0;

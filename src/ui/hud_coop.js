@@ -8,6 +8,7 @@ import { nodeRevealed } from "../run/map_fog.js";
 import { t } from "../content/locale.js";
 import { el, esc, fmt } from "./dom.js";
 import { KEY_LABELS } from "../input/input.js";
+import { fishScalesOf } from "../sim/lucid_dreams.js";
 
 const CHAT_SHOW_MS = 9000; // 一則訊息顯示多久
 const CHAT_KEEP = 8; // 輸入時最多顯示幾則
@@ -66,16 +67,18 @@ export function createCoopHud({ actions = null } = {}) {
       box.innerHTML = "";
       mates.clear();
       for (const { i } of others) {
-        const node = el(`<div class="coop-mate"><div class="who"><b>${esc(party[i]?.name || t("mp.lobby.noName"))}</b><span><em></em><small class="lv"></small></span></div><div class="hp-bar"><div class="fill"></div></div></div>`);
+        const node = el(`<div class="coop-mate"><div class="who"><b>${esc(party[i]?.name || t("mp.lobby.noName"))}</b><span><em></em><small class="lv"></small></span></div><div class="hp-bar"><div class="fill"></div><div class="lost"></div></div></div>`);
         box.appendChild(node);
-        mates.set(i, { node, fill: node.querySelector(".fill"), lv: node.querySelector(".lv"), tag: node.querySelector("em") });
+        mates.set(i, { node, fill: node.querySelector(".fill"), lost: node.querySelector(".lost"), lv: node.querySelector(".lv"), tag: node.querySelector("em") });
       }
     }
     for (const { h, i } of others) {
       const m = mates.get(i);
       if (!m) continue;
       const down = !!h.knockedOut || h.alive === false;
-      m.fill.style.width = `${Math.max(0, Math.min(100, down ? 0 : (h.hp / Math.max(1, h.maxHp)) * 100))}%`;
+      const lost = fishScalesOf(world, h), full = Math.max(1, h.maxHp + lost); // 清醒夢「魚鱗」扣掉的最大生命：灰色段（同自己的血條）
+      m.fill.style.width = `${Math.max(0, Math.min(100, down ? 0 : (h.hp / full) * 100))}%`;
+      m.lost.style.width = `${(lost / full) * 100}%`;
       m.lv.textContent = fmt(t("mp.hud.level"), { n: h.level ?? 1 });
       m.tag.textContent = h.away ? t("mp.hud.away") : down ? t("mp.hud.down") : "";
       m.node.classList.toggle("down", down || !!h.away);

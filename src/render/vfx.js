@@ -35,6 +35,22 @@ export function createVfx() {
       telegraphs.set(ev.areaId, { ...ev, shape: { ...ev.shape }, born: performance.now() });
     },
     removeTelegraph(id) { telegraphs.delete(id); },
+    /**
+     * 後援：預警對應的範圍已經不在世界裡超過 0.6 秒、卻還沒被收掉 → 收掉。
+     * 正常是 telegraph.cancel／area.hit 事件來收；這裡接住「事件沒送到」的情況（多人掉事件、同步出錯），預警才不會一直留在地上。
+     * 畫面自己加的持續區域（areaId 是字串 zone…）有自己的計時，不在這裡管。renderer.js 每幀呼叫。
+     */
+    reconcile(world, time) {
+      if (!telegraphs.size) return;
+      let alive = null;
+      for (const [id, tele] of telegraphs) {
+        if (typeof id !== "number") continue;
+        alive ??= new Set(world.entities.filter((e) => e.alive && e.type === "area").map((e) => e.id));
+        if (alive.has(id)) { tele.goneAt = null; continue; }
+        tele.goneAt ??= time;
+        if (time - tele.goneAt > 0.6) telegraphs.delete(id);
+      }
+    },
     /** 追蹤踩踏的預警會移動：每幀從模擬實體同步形狀。 */
     syncTelegraph(id, shape) { const t = telegraphs.get(id); if (t) t.shape = { ...shape }; },
 

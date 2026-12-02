@@ -501,6 +501,21 @@ export default {
     t.eq(createAssembler().add(splitMessage({ a: 1 }, 9)[0]), { a: 1 });
   },
 
+  "狀態裡有循環參照（例：技能狀態存了英雄物件）：房主照常跑、自己的事件不掉、客端照樣收到更新"(t) {
+    // 2026-12-02 的 bug：這種欄位讓打包狀態無限遞迴 → 房主每個 tick 丟錯 → 房主的畫面掉一半事件（預警留在地上）、客端收不到狀態
+    const m = match({ net: { latency: 40 } });
+    m.run(60);
+    const w = m.session.world, hero = w.heroes[0];
+    hero.skills.q.state.selfRef = hero;
+    const tick0 = m.frame.world.tick, snaps0 = m.client.stats.snaps;
+    let hostEvents = 0;
+    m.run(120, { until: () => { hostEvents += m.host.takeEvents().length; return false; } });
+    t.ok(m.session.world === w && w.tick >= 180, "房主沒有因此停下來");
+    t.ok(hostEvents > 0, `房主自己的事件照樣拿得到（${hostEvents} 筆）`);
+    t.ok(m.client.stats.snaps - snaps0 > 50 && m.frame.world.tick > tick0 + 100, "客端照樣收到更新");
+    t.ok(!("selfRef" in m.frame.world.heroes[0].skills.q.state), "循環的欄位沒有送過去");
+  },
+
   "小頭目的特技（血棘）：客端看得到牠帶的特技、收到蓄力與預警移動的事件，追人的主刺在客端的位置跟房主一樣"(t) {
     const m = match({ net: { latency: 40 } });
     m.run(30, { hostCmd: idle, clientCmd: idle });

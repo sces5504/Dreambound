@@ -172,7 +172,8 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: .12em;
 .dejavu-chip small { color: var(--muted); font-size: 11px; }
 .dejavu-chip.empty b { color: var(--muted); }
 .dejavu-buttons { display: flex; gap: 8px; }
-.dejavu-buttons .btn { flex: 1; }
+.dejavu-buttons .btn { flex: 1 1 auto; padding: 7px 10px; white-space: nowrap; } /* 右欄很窄：按鈕的字不換行（「選擇清醒夢」原本會斷成兩行），寬度依字數分 */
+.lobby-side .btn { white-space: nowrap; }
 .lobby-sep { height: 1px; background: linear-gradient(90deg, transparent, var(--gold-dim), transparent); margin: 4px 0; }
 .dejavu-window { width: min(1180px, 95vw); max-height: 92vh; padding: 18px 22px; display: flex; flex-direction: column; animation: rise .3s both; }
 .dv-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; min-height: 0; flex: 1; }
@@ -239,6 +240,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: .12em;
 .hp-bar { height: 14px; background: linear-gradient(#1a0c0b, #0c0606); border: 1px solid #5a4430; position: relative; overflow: hidden; box-shadow: 0 0 0 1px #000, 0 0 18px rgba(0, 0, 0, .6); }
 .hp-bar .lag { position: absolute; inset: 0 auto 0 0; background: #f2e2c0; transition: width .5s ease .25s; }
 .hp-bar .fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#f07a5c, #c23a26 55%, #8e2216); transition: width .08s; box-shadow: inset 0 1px 0 rgba(255, 210, 190, .5); }
+.hp-bar .lost { position: absolute; inset: 0 0 0 auto; width: 0; background: repeating-linear-gradient(135deg, #5c5c63 0 3px, #44444a 3px 6px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); transition: width .3s ease; } /* 清醒夢「魚鱗」扣掉的最大生命：灰色、留在條上 */
 .hp-bar .shield { position: absolute; left: 0; bottom: 0; height: 4px; background: linear-gradient(90deg, #bff0ff, #6ac8ff); box-shadow: 0 0 8px rgba(120, 210, 255, .9); }
 .exp-bar { height: 3px; margin-top: 3px; background: #0c0e12; border: 1px solid #2a2c30; box-shadow: 0 0 0 1px #000; }
 .exp-bar .fill { height: 100%; background: linear-gradient(90deg, #8fd0ff, #e6f4ff); box-shadow: 0 0 6px rgba(150, 210, 255, .8); transition: width .25s; }

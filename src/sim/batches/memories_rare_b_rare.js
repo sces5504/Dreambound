@@ -14,7 +14,7 @@ import { ready, cast, stepCast, strike, skillProjectile, emitFx, victimsIn } fro
 import { spawnSummon, summonsOf, ownerSkill } from "./heroes_more_summons.js";
 import { actorAttackEffect } from "./heroes_more_nachia.js";
 import { walkablePoint } from "./heroes_more_common.js";
-import { curHero, byLevel, circle, aimPoint, pickTarget, enemiesNear, randomOf, shuffled, cutByMaxRatio, whenGone, invuln, isReaction, REACTION, polyArea } from "./memories_rare_b_kit.js";
+import { curHero, byLevel, circle, aimPoint, pickTarget, enemiesNear, randomOf, shuffled, cutByMaxRatio, whenGone, invuln, isReaction, REACTION, polyArea, setBuffOwner, isBuffOwner } from "./memories_rare_b_kit.js";
 import { lockCooldown } from "./memories_common_rare_a_kit.js";
 
 const targetReady = (world, hero, skill) => skillReady(world, skill) && !!pickTarget(world, hero, skill.params.range);
@@ -311,9 +311,10 @@ export const somersault = {
     hero.action = { kind: "somersault", slot, t: 0, duration: ticks(p.jump + p.post), land: ticks(p.jump), allowMove: true };
     addBuff(world, hero, "moveSpeed", p.speed / 100, p.speedTime, { decay: true, key: "somersault" });
     // 暴擊加成：重施放時先移除舊的（規格：找到同來源的狀態就銷毀）
-    if (st.critAmt && st.critHero === hero) hero.stats.critChance -= st.critAmt;
+    if (st.critAmt && isBuffOwner(st, hero)) hero.stats.critChance -= st.critAmt;
     const v = byLevel(skill, p.critBase, p.critPerLevel), token = (st.critToken ?? 0) + 1;
-    Object.assign(st, { critAmt: v, critHero: hero, critToken: token });
+    Object.assign(st, { critAmt: v, critToken: token });
+    setBuffOwner(st, hero); // 加在哪個英雄物件上（不存進狀態：見 memories_rare_b_kit.js setBuffOwner）
     hero.stats.critChance += v;
     schedule(world, p.critTime, (w) => { if (st.critToken === token && w.hero === hero) { hero.stats.critChance -= v; st.critAmt = 0; } });
     emit(world, "cast", { heroId: hero.id, skill: "somersault", x: hero.x, y: hero.y, dir: hero.dir });
@@ -336,7 +337,7 @@ export const staticDischarge = {
     hero.action = { kind: "charge", slot, t: 0, allowMove: true, max: ticks(p.maxCharge), full: ticks(p.chargeTime), botRelease: ticks(p.chargeTime) }; // 本作設計：規格蓄力自身緩速 30%，使用者規則不減速
     st.recastUntil = world.tick + ticks(p.maxCharge);
     st.armor = byLevel(skill, p.armorBase, p.armorPerLevel);
-    st.armorHero = hero;
+    setBuffOwner(st, hero);
     hero.armor += st.armor;
     emit(world, "cast", { heroId: hero.id, skill: "staticDischarge", x: hero.x, y: hero.y });
     emitFx(world, skill, "charge", { x: hero.x, y: hero.y, seconds: p.chargeTime });
@@ -361,7 +362,7 @@ function discharge(world, hero, skill) {
   if (a) hero.action = null;
   st.recastUntil = 0;
   startCooldown(world, skill, p.cooldown);
-  if (st.armorHero === hero && st.armor) {
+  if (isBuffOwner(st, hero) && st.armor) {
     const armor = st.armor;
     st.armor = 0;
     schedule(world, p.armorLinger, (w) => { if (w.hero === hero) hero.armor -= armor; });
