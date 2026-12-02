@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- 外觀樣板演示頁：三種風格各畫同樣四個對象（女武神、鉚影、棘足、裂冠），讓使用者選方向。
+     獨立頁面，不接遊戲。開法：npm start 後開 /demos/visual_styles/。邏輯在 demo.js。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dreambound 外觀樣板（三選一）</title>
+<style>
+  :root { --bg: #0e1213; --panel: #161c1d; --line: #2a3435; --ink: #e6e2d4; --dim: #9aa39c; --warm: #e8b46a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.6 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  header { padding: 20px 28px 8px; max-width: 1180px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; letter-spacing: 0.04em; }
+  header p { margin: 0; color: var(--dim); }
+  .bar { position: sticky; top: 0; z-index: 5; background: rgba(14, 18, 19, 0.94); border-bottom: 1px solid var(--line); }
+  .bar-in { max-width: 1180px; margin: 0 auto; padding: 10px 28px; display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
+  .group { display: flex; align-items: center; gap: 6px; }
+  .group > span { color: var(--dim); font-size: 12px; margin-right: 2px; }
+  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); padding: 4px 12px; border-radius: 4px; cursor: pointer; }
+  button:hover { border-color: #4a5a5a; }
+  button.on { background: #3a2f1c; border-color: var(--warm); color: #ffe2b0; }
+  #now { margin-left: auto; color: var(--warm); min-width: 9em; text-align: right; }
+  main { max-width: 1180px; margin: 0 auto; padding: 18px 28px 60px; display: grid; gap: 22px; }
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; }
+  .stage { position: relative; }
+  .stage canvas { display: block; width: 100%; image-rendering: pixelated; border-radius: 3px; }
+  .labels { position: relative; height: 22px; margin-top: 4px; color: var(--dim); font-size: 12px; }
+  .labels span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .info h2 { font-size: 16px; margin: 0 0 2px; color: #ffe2b0; }
+  .info .tag { margin: 0 0 8px; }
+  .info ul { margin: 0; padding-left: 18px; color: var(--dim); }
+  .info li { margin: 2px 0; }
+  .row.current .info h2 { color: var(--dim); }
+  footer { max-width: 1180px; margin: 0 auto; padding: 0 28px 40px; color: var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dreambound 外觀樣板（三選一）</h1>
+  <p>同樣四個對象（女武神、鉚影、棘足、裂冠）用三種風格各畫一次。全部是程式畫的像素圖，放大倍率跟遊戲裡差不多。選一個方向，之後所有角色、敵人、首領都照那一套規則畫。</p>
+</header>
+<div class="bar"><div class="bar-in">
+  <div class="group" id="modes"><span>動作</span></div>
+  <div class="group" id="facings"><span>角色朝向</span></div>
+  <div class="group" id="zooms"><span>放大</span></div>
+  <div id="now"></div>
+</div></div>
+<main id="rows"></main>
+<footer>背面的角色圖、其餘角色與敵人，會在選定風格之後照同一套規則製作。做法紀錄在 docs/VISUAL_STYLE.md。</footer>
+<script type="module" src="./demo.js"></script>
+</body>
+</html>

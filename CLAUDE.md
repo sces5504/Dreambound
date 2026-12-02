@@ -11,7 +11,7 @@
 
 ## 新對話／壓縮後的接手順序（必做）
 
-0. **多人合作的工作先看 `docs/MULTIPLAYER_STATUS.md`**（現況總覽：做到哪、怎麼運作、不能破壞的東西、踩過的坑、進行中的項目）。
+0. **外觀翻新（角色／敵人／首領的造型與動作）的工作先看 `docs/VISUAL_STYLE.md`**；**多人合作的工作先看 `docs/MULTIPLAYER_STATUS.md`**（現況總覽：做到哪、怎麼運作、不能破壞的東西、踩過的坑、進行中的項目）。
 1. **`docs/PROGRESS.md`** 最上面的「目前狀態」與「接手清單」——現在做到哪、哪些寫了還沒接通、下一步。
 2. **`docs/PLAN.md`** 第二版的階段表與待辦（使用者回饋、優先順序）。
 3. 需要數值或行為時看 `docs/spec/*.md`；需要架構時看 `docs/ARCHITECTURE.md`；驗收看 `docs/ACCEPTANCE.md`。
@@ -36,6 +36,7 @@
 AGENTS.md                  給 Codex 等其他 AI 代理的規範（黃金準則；音效任務只能改聲音的範圍）
 index.html                 進入點（載入 src/main.js）
 package.json               npm start / npm test / npm run goldens
+demos/visual_styles/       外觀翻新的三種風格樣板（獨立演示頁，不接遊戲；npm start 後開 /demos/visual_styles/）：kit.js 依風格上色的繪圖工具、profiles.js 三個風格設定、fig_heroes.js／fig_enemies.js 樣板對象、sheet.mjs 檢查工具；做法紀錄 docs/VISUAL_STYLE.md
 tools/serve.mjs            本機靜態伺服器（埠被占用會自動換）
 tools/required_content_worklist.mjs  必做記憶／精粹對照工作表（規格 ID → 本作定義、處理器、規格文件）→ docs/required_content_worklist.json
 tools/freeze_sp_baseline.mjs 凍結單人逐 tick 基準（tests/baseline/；已凍結的不覆蓋；多人工作期間不要 --force）
@@ -193,7 +194,7 @@ src/vendor/peerjs/         第三方 MIT WebRTC 函式庫 PeerJS 1.5.5（不要�
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
                            單人逐 tick 基準（多人改造的安全網）：sp_scenarios.mjs（29 個情境）、sp_trace.mjs（錄製＋逐 tick 雜湊）、sp_baseline.test.mjs、baseline/（凍結的腳本與摘要）；
                            多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；隊友震動與預警後援：mate_feedback.test.mjs；同步：net_snapshot.test.mjs（含「每個記憶施放後狀態裡沒有實體物件」）、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）
-docs/                      PROGRESS、PLAN（含「多人合作」階段 M0–M7 與延後清單）、MULTIPLAYER_STATUS（多人現況總覽，接手先看）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、GAME_AUDIT（全遊戲稽核）、ENEMY_MOVES_AUDIT（小頭目與小怪的招式對照規格：小頭目已做完、小怪的差異清單待修）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
+docs/                      PROGRESS、PLAN（含「多人合作」階段 M0–M7 與延後清單）、VISUAL_STYLE（外觀翻新：風格樣板、做法紀錄、使用者的決定；外觀工作先看）、MULTIPLAYER_STATUS（多人現況總覽，接手先看）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、GAME_AUDIT（全遊戲稽核）、ENEMY_MOVES_AUDIT（小頭目與小怪的招式對照規格：小頭目已做完、小怪的差異清單待修）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
                            ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要、LOOPS.md 週目與難度成長、LIMBO.md 靈薄獄、COOP.md 合作模式規格摘要）、AUDIO_REQUESTS（需要音效工作配合的事項）
 assets/audio/              自訂音檔：sounds.json（音效）、music.json＋music/（背景音樂）；README 有全部槽位
 ```

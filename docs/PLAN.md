@@ -67,6 +67,16 @@
 5. 混沌祭壇、首領魂祭壇（skill.0130）
 6. 其餘五位角色（伊芮、綴頁、輕語，0008／0009 規格缺）
 
+## 外觀翻新（2026-12-02 開工；純外觀，不動模擬／流程／連線）
+做法、使用者的決定、界線都在 `docs/VISUAL_STYLE.md`。規格包 `sodrecomp/deliverables/visual_overhaul 2/`。
+| 階段 | 內容 | 狀態 |
+|---|---|---|
+| V0 | 四個角色改名；三種風格樣板（`demos/visual_styles/`） | 做完，**等使用者選風格** |
+| V1 | 選定的風格搬進 `src/render/sprites/`；接女武神、鉚影、森林整組（五隻小怪＋裂冠）；葉犬／月契狼拆出繪製器 | 待做 |
+| V2 | 其餘六位角色（伊芮不動）、選角頭像框放大 | 待做 |
+| V3 | 其餘六區＋特殊首領的敵人，一區一批；每批跑 sp_baseline／replay／assets／fx_recipes | 待做 |
+| V4 | 逐項驗收（規格包 `VISUAL_ACCEPTANCE.md`）、多人客端畫面 | 待做 |
+
 ## 多人合作（2026-12-01 開工討論後）
 
 決策全文與查證資料：**docs/MULTIPLAYER_HANDOFF.md 第 6 節**（每一題的決定、現況調查、網路查證）。規格：`game_spec_pack/portable/COOP_*.md`、`CLAUDE_COOP_HANDOFF.md`。分支 `mp/framework`。
