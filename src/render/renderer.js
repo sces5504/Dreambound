@@ -114,6 +114,7 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
     transientLights.length = 0;
     afterimages.length = 0;
     markers.length = 0;
+    sustains.length = 0; // 上一間房還沒播完的持續效果（箭雨落點、落地震波、光掃）：不然會在新房間的舊座標繼續播
     corpses.length = 0;
     recoil.clear();
     juice.desat = 0;
@@ -182,6 +183,7 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
     }
   }
   const draw = createWorldDrawer(rc);
+  rc.headTopOf = draw.headTopOf; // 敵人頭頂的高度：血條、護盾條、頭上的記號共用
   rc.spriteOf = draw.spriteOf; // fx_player：死亡、閃現等特效用敵人自己的精靈當身體
   const { drawLighting } = createLighting(rc);
   const { drawOverlayUi } = createOverlay(rc);

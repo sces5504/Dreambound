@@ -518,7 +518,7 @@ export function createEventFx(rc) {
     const played = fxp.play(list, at, world, null, `death${ev.targetId}`);
     // 身體特效（敵人自己的精靈）沒播出來（精靈沒畫過／模組還在載入）：退回原本的屍體淡出
     const bodyPlayed = played.some((inst) => inst.fx.options.actor?.sprite);
-    if (dead && !bodyPlayed) corpses.push({ contentId: dead.contentId, x: dead.x, y: dead.y, dir: dead.dir, elite: dead.elite, boss: dead.boss, born: juice.time, life: dead.boss ? 2.2 : 0.55, kickDir: recoil.get(dead.id)?.dir ?? 0 });
+    if (dead && !bodyPlayed) corpses.push({ contentId: dead.contentId, x: dead.x, y: dead.y, dir: dead.dir, elite: dead.elite, boss: dead.boss, flags: dead.drawFlags ?? null, scale: (dead.miniBoss ? 1.3 : 1) * (dead.renderScale ?? 1), born: juice.time, life: dead.boss ? 2.2 : 0.55, kickDir: recoil.get(dead.id)?.dir ?? 0 });
     if (ev.boss) {
       flash(0.8, [1, 0.95, 0.8]); shake(1.2); wave(ev.x, ev.y, 2.5); juice.aberration = 2;
       addLight(ev.x, ev.y, 18, [1, 0.8, 0.5], 1.6, 2.5);

@@ -8,7 +8,7 @@ export function createOverlay(rc) {
     const hero = world.hero;
     for (const e of world.entities) {
       if (!e.alive || e.type !== "enemy" || e.spawning || e.boss) continue;
-      const x = Math.round(e.x * PX - c.x), y = Math.round(e.y * PX - c.y - (e.r * PX * 2.6 + 6) * (e.elite ? 1.2 : 1));
+      const x = Math.round(e.x * PX - c.x), y = Math.round(e.y * PX - c.y - rc.headTopOf(e) - 5); // 血條在頭頂上方 5 像素（頭頂＝待機姿勢的精靈高度，draw_world.js headTopOf）
       if (e.hp < e.maxHp) {
         const w = Math.round(12 + e.r * 10);
         octx.fillStyle = "rgba(0,0,0,0.7)"; octx.fillRect(x - w / 2 - 1, y - 1, w + 2, 4);
@@ -30,7 +30,7 @@ export function createOverlay(rc) {
     if (van?.targetId) {
       const t = world.entities.find((e) => e.id === van.targetId && e.alive);
       if (t) {
-        const x = Math.round(t.x * PX - c.x), y = Math.round(t.y * PX - c.y - t.r * PX * 2.6 - 10);
+        const x = Math.round(t.x * PX - c.x), y = Math.round(t.y * PX - c.y - rc.headTopOf(t) - 12);
         for (let i = 0; i < 6; i++) {
           octx.fillStyle = i < van.stacks ? "#ffe2a0" : "rgba(120,100,70,0.7)";
           octx.fillRect(x - 11 + i * 4, y, 3, 2);

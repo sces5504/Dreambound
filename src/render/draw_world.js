@@ -369,7 +369,7 @@ export function createWorldDrawer(rc) {
     } else {
       s = sprite(`fallback-${e.contentId}`, () => fallbackSprite(e.r, "#c86a50"));
     }
-    const scaleUp = (e.miniBoss ? 1.3 : 1) * (e.renderScale ?? 1); // renderScale：獵人增益的體型（src/sim/hunted.js）
+    const scaleUp = scaleUpOf(e); // 小頭目 1.3 × 獵人增益的體型（src/sim/hunted.js）
     // 出生：從種殼裡長出來
     if (e.spawning) {
       const k = 1 - Math.max(0, (e.spawnUntil - world.tick) / 45);
@@ -383,11 +383,8 @@ export function createWorldDrawer(rc) {
     }
     // 磐鉗跳躍：身體沿弧線升起，影子留在地面縮小
     const lift = (e.jumpHeight ?? 0) * 34;
-    shadow(ctx, x, y + 1, e.r * PX * 1.2 * (1 - lift / 200), e.r * PX * 0.5 * (1 - lift / 200));
-    if (lift > 0) {
-      drawScaled(ctx, s.canvas, x, y - lift, s.ax, s.ay, scaleUp, 1);
-      return;
-    }
+    const alpha = e.alpha ?? 1; // 偽裝／半隱形（模擬設定）：影子與發光部位也跟著淡，不然看得到一團影子和兩顆眼睛
+    shadow(ctx, x, y + 1, e.r * PX * 1.2 * (1 - lift / 200), e.r * PX * 0.5 * (1 - lift / 200), 0.38 * alpha);
     // 榆槌狂怒：腳下紅色怒氣
     if (e.speedBonusUntil > world.enemyClock) {
       em.fillStyle = `rgba(255,70,40,${0.22 + 0.1 * Math.sin(juice.time * 9)})`;
@@ -399,16 +396,21 @@ export function createWorldDrawer(rc) {
     }
     const stunned = !!e.statuses?.stun;
     const rk = recoilOf(e);
-    const bx = x + rk.ox + (stunned ? Math.sin(juice.time * 40) : 0), by = y + rk.oy;
-    drawScaled(ctx, s.canvas, bx, by, s.ax, s.ay, scaleUp, e.alpha ?? 1, rk.sx, rk.sy); // e.alpha：偽裝／半隱形（模擬設定）
+    // 身體的位置：受擊後仰、暈眩抖動、跳躍升空（lift）都算進去；下面疊在身上的東西（閃白、幻膚、獵人外框、發光點）都用這個位置
+    const bx = x + rk.ox + (stunned ? Math.sin(juice.time * 40) : 0), by = y + rk.oy - lift;
+    drawScaled(ctx, s.canvas, bx, by, s.ax, s.ay, scaleUp, alpha, rk.sx, rk.sy);
     if ((flashUntil.get(e.id) ?? 0) > juice.time) drawScaled(ctx, s.white, bx, by, s.ax, s.ay, scaleUp, e.boss ? 0.45 : 0.85, rk.sx, rk.sy);
-    if (e.mirage || e.statuses?.mirageProtected) rc.mirage?.drawEnemy(ctx, em, e, bx, by, s, scaleUp, world); // 幻膚光澤與記號（src/render/mirage_fx.js）
-    if (e.hunter) drawHunterMark(ctx, em, e, bx, by, s, scaleUp, juice.time); // 獵人增益：紅色外框與記號（src/render/hunter_fx.js）
+    // 頭上的記號從「頭頂」往上排：血條（受傷才有）→ 幻膚護盾條 → 幻膚菱形 → 獵人三角，互不重疊
+    const head = headTopOf(e);
+    const barRoom = (e.hp < e.maxHp ? 6 : 0) + (e.shields?.some((sh) => sh.mirage) ? 4 : 0);
+    if (e.mirage || e.statuses?.mirageProtected) rc.mirage?.drawEnemy(ctx, em, e, bx, by, s, scaleUp, world, head + barRoom); // 幻膚光澤與記號（src/render/mirage_fx.js）
+    if (e.hunter) drawHunterMark(ctx, em, e, bx, by, s, scaleUp, juice.time, head + barRoom + (e.mirage ? 7 : 0)); // 獵人增益：紅色外框與記號（src/render/hunter_fx.js）
     if (e.limboBoss) rc.limboFx?.drawBossAura(ctx, em, e, bx, by, s, scaleUp); // 靈薄獄的首領裝飾（src/render/limbo_fx.js）
-    if (e.statuses?.chill) drawScaled(ctx, s.white, x, y, s.ax, s.ay, scaleUp, 0.25);
+    if (e.statuses?.chill) drawScaled(ctx, s.white, bx, by, s.ax, s.ay, scaleUp, 0.25 * alpha, rk.sx, rk.sy);
+    if (alpha < 0.5) return; // 偽裝中：不畫發光部位
     // 發光部位
     const m = s.meta;
-    const lx = (px) => x + (px - s.ax) * scaleUp, ly = (py) => y + (py - s.ay) * scaleUp;
+    const lx = (px) => bx + (px - s.ax) * scaleUp, ly = (py) => by + (py - s.ay) * scaleUp;
     if (m.eye) { em.fillStyle = "rgba(255,230,160,0.9)"; em.fillRect(Math.round(lx(m.eye.x)), Math.round(ly(m.eye.y)), 1, 1); }
     if (m.glow) {
       const pulse = pose.action === "windup" ? 0.75 : 0.35 + 0.1 * Math.sin(juice.time * 3 + e.id);
@@ -463,21 +465,29 @@ export function createWorldDrawer(rc) {
 
   /** 敵人死亡：白閃 → 往擊退方向傾倒並由上而下化為發光餘燼。 */
   /** 敵人的站姿精靈（屍體與 pixelfx 死亡／閃現特效的身體共用）。 */
-  function idleSprite(contentId, dir, elite) {
+  function idleSprite(contentId, dir, elite, flags = null) {
     const a = asset(contentId, "sprite");
     const painter = PAINTERS[a?.painter];
     const facingLeft = Math.cos(dir) < 0;
+    // flags：模擬給繪製器的外觀旗標（首領的形態…）——死亡、閃現的身體要跟當下的形態一樣（北辰魔物形態不能溶成白色的聖形態）
     return painter
-      ? sprite(`${contentId}|${a.painter}|idle|0|${facingLeft}|${elite}`, () => painter({ action: "idle", moving: false, frame: 0, facingLeft }, a.palette))
+      ? sprite(`${contentId}|${a.painter}|idle|0|${facingLeft}|${elite}|${flags ? JSON.stringify(flags) : ""}`, () => painter({ action: "idle", moving: false, frame: 0, facingLeft, flags }, a.palette))
       : sprite(`fallback-${contentId}`, () => fallbackSprite(0.5, "#c86a50"));
   }
   /** fx_player 用：實體 → 精靈（{ canvas, ax, ay }）。 */
-  const spriteOf = (e) => (e?.contentId ? idleSprite(e.contentId, e.dir ?? 0, e.elite) : null);
+  const spriteOf = (e) => (e?.contentId ? idleSprite(e.contentId, e.dir ?? 0, e.elite, e.drawFlags ?? null) : null);
+  /** 敵人畫出來放大幾倍（小頭目 1.3 × 獵人增益的體型 renderScale）。 */
+  const scaleUpOf = (e) => (e.miniBoss ? 1.3 : 1) * (e.renderScale ?? 1);
+  /**
+   * 這隻敵人的頭頂離腳下幾像素（用待機姿勢量，不會跟著出招跳動；含放大）：血條、幻膚護盾條、頭上的名稱與記號共用（overlay.js、mirage_fx.js、hunter_fx.js）。
+   * 以前用判定半徑估（r × 2.6），換成新風格後很多隻不準：血條畫在身體裡（殘響影、熔柱）或飄在頭上很遠（絕望孵巢、鍛拳）。
+   */
+  const headTopOf = (e) => { const s = spriteOf(e); return Math.round((s?.ay ?? e.r * PX * 2.6) * scaleUpOf(e)); };
 
   function drawCorpse(ctx, em, cp, c) {
-    const s = idleSprite(cp.contentId, cp.dir, cp.elite);
+    const s = idleSprite(cp.contentId, cp.dir, cp.elite, cp.flags ?? null);
     const t = (juice.time - cp.born) / cp.life;
-    const k = cp.elite ? 1.3 : 1;
+    const k = cp.scale ?? (cp.elite ? 1.3 : 1);
     const x = cp.x * PX - c.x + Math.cos(cp.kickDir) * 6 * Math.min(1, t * 3), y = cp.y * PX - c.y + t * 3;
     const h = s.ay * k;
     const cut = Math.max(0, Math.min(1, (t - 0.15) / 0.85)); // 由上往下溶解的比例
@@ -819,7 +829,9 @@ export function createWorldDrawer(rc) {
     if (!held || !h.alive) return;
     const def = world.content.get(held.id);
     const s = sprite(`item|${held.kind}|${def.icon?.hue}|${def.rarity ?? "common"}`, () => paintGroundItem(held.kind, def.icon?.hue, def.rarity ?? "common"));
-    const x = h.x * PX - c.x, y = h.y * PX - c.y - 30 + Math.sin(juice.time * 3) * 1;
+    const look = heroSpriteFor(h, world);
+    const tall = look.styled ? look.s.top : 24; // 新風格的人形比較高（36）：物品浮在頭頂上方，不要蓋住頭（舊圖維持原本的高度）
+    const x = h.x * PX - c.x, y = h.y * PX - c.y - tall - 6 + Math.sin(juice.time * 3) * 1;
     blit(ctx, s, x, y);
     em.fillStyle = hexA(def.icon?.hue ?? "#ffffff", 0.5);
     em.beginPath(); em.ellipse(x, y - 8, 5, 5, 0, 0, Math.PI * 2); em.fill();
@@ -907,5 +919,5 @@ export function createWorldDrawer(rc) {
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
   }
 
-  return { spriteOf, drawCorpse, setEmberSink, blit, shadow, drawTufts, drawProp, drawHero, drawEnemy, drawProjectile, drawAltar, drawGroundItem, drawHeldItem, drawPickup, drawShopGoods, drawMerchant, drawGoldStone, drawRoomProp, drawTreeFire, drawDoors, drawCanopies, drawSpriteFlipped };
+  return { spriteOf, headTopOf, drawCorpse, setEmberSink, blit, shadow, drawTufts, drawProp, drawHero, drawEnemy, drawProjectile, drawAltar, drawGroundItem, drawHeldItem, drawPickup, drawShopGoods, drawMerchant, drawGoldStone, drawRoomProp, drawTreeFire, drawDoors, drawCanopies, drawSpriteFlipped };
 }

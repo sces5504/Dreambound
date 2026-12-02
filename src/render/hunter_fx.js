@@ -22,7 +22,7 @@ function outlineOf(white) {
 }
 
 /** 畫獵人記號。ctx：場景層，em：加光層；(x, y)：腳底像素；s：精靈（white＝白色剪影、ax/ay＝錨點）；scaleUp：精靈縮放。 */
-export function drawHunterMark(ctx, em, e, x, y, s, scaleUp, time) {
+export function drawHunterMark(ctx, em, e, x, y, s, scaleUp, time, head = s.top * scaleUp) { // head：頭上的記號從腳下往上幾像素開始（draw_world.js 算好，避開血條與幻膚記號）
   const pulse = 0.5 + 0.5 * Math.sin(time * 4 + e.id);
   // 腳下：暗紅光環（細線，不填滿，不擋預警）
   em.strokeStyle = `rgba(255,60,40,${0.45 + 0.3 * pulse})`;
@@ -37,7 +37,7 @@ export function drawHunterMark(ctx, em, e, x, y, s, scaleUp, time) {
     em.globalAlpha = 1;
   }
   // 頭上：小紅三角（朝下）
-  const top = Math.round(y - s.top * scaleUp - 6 - pulse * 1.5), cx = Math.round(x);
+  const top = Math.round(y - head - 6 - pulse * 1.5), cx = Math.round(x);
   ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(cx - 3, top - 1, 7, 5);
   em.fillStyle = RED;
   em.fillRect(cx - 2, top, 5, 1); em.fillRect(cx - 1, top + 1, 3, 1); em.fillRect(cx, top + 2, 1, 1);

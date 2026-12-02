@@ -43,7 +43,7 @@ export function createMirageFx(rc) {
   }
 
   /** draw_world drawEnemy 畫完身體後呼叫：幻膚光澤（加光層的染色剪影，緩慢起伏）＋腳下色環＋頭上小菱形；庇護中的金色光圈。 */
-  function drawEnemy(ctx, em, e, x, y, s, scaleUp, world) {
+  function drawEnemy(ctx, em, e, x, y, s, scaleUp, world, head = s.top * scaleUp) { // head：頭上的記號從腳下往上幾像素開始（draw_world.js 算好，避開血條）
     if (e.mirage) {
       const color = skinColor(world, e.mirage.id), rgb = hexRgb(color);
       const pulse = 0.5 + 0.5 * Math.sin(juice.time * 3 + e.id);
@@ -60,7 +60,7 @@ export function createMirageFx(rc) {
       em.lineWidth = 1;
       em.beginPath(); em.ellipse(x, y, e.r * PX * 1.5, e.r * PX * 0.65, 0, 0, Math.PI * 2); em.stroke();
       // 頭上：幻膚菱形記號
-      const top = y - (s.top * scaleUp) - 4 - Math.round(pulse * 1.5);
+      const top = y - head - 4 - Math.round(pulse * 1.5);
       ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(Math.round(x) - 2, Math.round(top) - 2, 5, 5);
       em.fillStyle = rgba(rgb, 0.95);
       em.fillRect(Math.round(x), Math.round(top) - 2, 1, 5); em.fillRect(Math.round(x) - 2, Math.round(top), 5, 1);
@@ -96,7 +96,7 @@ export function createMirageFx(rc) {
     for (const e of world.entities) {
       if (!e.alive || !e.mirage || e.spawning || e.boss) continue;
       const left = e.shields.filter((s) => s.mirage).reduce((sum, s) => sum + s.amount, 0);
-      const x = Math.round(e.x * PX - cam.x), y = Math.round(e.y * PX - cam.y - (e.r * PX * 2.6 + 6) * (e.elite ? 1.2 : 1)) - 4;
+      const x = Math.round(e.x * PX - cam.x), y = Math.round(e.y * PX - cam.y - rc.headTopOf(e) - 5) - 4; // 血條的上面一格（overlay.js）
       const w = Math.round(12 + e.r * 10);
       octx.fillStyle = "rgba(0,0,0,0.7)"; octx.fillRect(x - w / 2 - 1, y - 1, w + 2, 4);
       octx.fillStyle = skinColor(world, e.mirage.id);
