@@ -22,7 +22,7 @@
 | `src/render/sprites/style.js` | 風格設定 `STYLE`（樣板 A 的定案數字；要整體調畫風只改這裡） |
 | `src/render/sprites/style_kit.js` | `Sheet`（在 `PixelBuffer` 上加依風格上明暗的 `blob` 橢圓、`poly` 多邊形、`limb` 手腳；`light` 發光點）、`ik2`（兩節手臂／腿的關節）、`motion`（姿勢 → 動作量）、`by`、`zig`、`finishSprite`（描邊、裁空白、翻面） |
 | `src/render/sprites/forest.js` | 暮穗林的新風格繪製器：棘足、裂冠（之後同一區的其他敵人也放這裡；別區開自己的檔案） |
-| `src/render/enemy_anim.js` | 模擬的「招式階段」→ 繪製器的姿勢（`state`／`t`／`cycle`／`move`）；只讀不寫 |
+| `src/render/enemy_anim.js` | 模擬的「招式階段」→ 繪製器的姿勢（`state`／`t`／`cycle`／`move`）；只讀實體，不在實體上寫東西 |
 | `demos/visual_styles/` | 預覽頁（`index.html`、`demo.js`）、樣板角色 `fig_heroes.js`（女武神、鉚影，角色階段搬進 `src/render/sprites/`）、檢查工具 `sheet.mjs` |
 
 ### 2.1 風格設定（`STYLE`，樣板 A）
@@ -63,7 +63,9 @@
 **模擬的階段怎麼變成姿勢**（`src/render/enemy_anim.js`，不改模擬、不在實體上存東西）：
 - 階段名字分三類：蓄勢（`windup`、`charge`、`call`、`rise`、`mark`、`track…`…）→ `windup`，進度＝這個階段走了多少（`a.t` 秒 ÷ 總長；`a.until` 是敵人時鐘的 tick）；
   出手中（`dash`、`jump`、`blink`、`wave…`、`fall…`…）→ `attack` 定格；其餘（`recover`、`daze`…）＝收招。
-- 「蓄勢完直接命中」的招式（咬擊、砸地：`windup → recover`）：收招的前 0.14 秒是出手姿勢，再用 0.4 秒收回，然後待機。衝刺類（`windup → dash → recover`）衝的時候已經是出手姿勢，收招直接收回。
+- 「蓄勢完直接命中」的招式（咬擊、砸地：`windup → recover`）：收招的前 0.14 秒是出手姿勢。衝刺類（`windup → dash → recover`）衝的時候就是出手姿勢。
+- 出手姿勢結束後一律用 0.4 秒收回（招式結束後馬上走路就 0.2 秒），**就算模擬的收招很短或招式已經結束**也收完（棘足衝撞的收招只有 0.05 秒）。
+  這是唯一的畫面記憶：`lastStrike`（`WeakMap`，實體 → 最後一次畫出手姿勢的畫面時間），不寫在實體上。
 - 連續兩段蓄勢（標記 → 蓄力）第二段維持收到底，不重來。沒列到的階段名字當收招。新區域有新的階段名字就加進那兩個集合。
 - **招式 → 動作樣式**：一隻有好幾招時，在繪製器的檔案寫一張表（例：`RIFT_MOVES`：砸地 slam＝踩踏／追蹤踩踏／大招，爪擊 claw＝衝刺，施法 cast＝飛彈／直線／召喚／閃現），`pose.move` 拿到的是樣式名稱。不是每招一套動畫，是幾招共用一個樣式（規格包 `SIMPLE_ART_TARGET.md`）。
 - 多人客端：動作資料（`e.action` 的名字、階段、`t`、`until`、`phases` 的名字）有同步，同一套算法直接可用。

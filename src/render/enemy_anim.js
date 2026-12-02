@@ -1,5 +1,6 @@
 // 敵人的動作狀態（只給畫面用）：把模擬裡「正在放哪一招、走到哪個階段」換成新風格繪製器看得懂的姿勢。
-// 只讀實體、不寫任何東西（不改模擬）；同樣的實體狀態一定算出同樣的結果，多人客端也一樣（動作資料有同步）。
+// 只讀實體、不在實體上寫任何東西（不改模擬）；多人客端也一樣（動作資料有同步）。
+// 唯一的記憶是 lastStrike（畫面自己的）：出手姿勢最後一次出現的時間，用來把手收回來——就算招式已經結束。
 // 呼叫者：draw_world.js 的 enemyPose。繪製器怎麼用這些欄位：src/render/sprites/style_kit.js 的 motion。
 
 // 招式階段的名字分三類（名字來自 src/sim/enemies/ 與 src/sim/batches/zone_*.js 的 startAction）。沒列到的一律當「收招」。
@@ -17,8 +18,12 @@ function phaseKind(name) {
 }
 
 const STRIKE_SECONDS = 0.14; // 「蓄勢完直接命中」的招式（咬擊、砸地）：命中後出手姿勢停留多久
-const RECOVER_SECONDS = 0.4; // 收回平常姿勢要多久（招式的收招比這個長就站著等，比這個短就被下一個動作接走）
+const RECOVER_SECONDS = 0.4; // 出手之後收回平常姿勢要多久（招式的收招比這個短也照樣收完，不會突然跳回待機）
+const RECOVER_WALKING = 0.2; // 招式結束馬上開始走的話，收快一點（不然會維持出手姿勢滑行）
 const FPS = 8; // 樣板 A：動作每秒 8 格（src/render/sprites/style.js 的 fps）
+
+/** 實體物件 → { at: 畫面時間, move }：最後一次畫出手姿勢的時刻。WeakMap：實體消失就自動清掉，不同世界的實體也不會撞在一起。 */
+const lastStrike = new WeakMap();
 
 const clamp01 = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
 /** 進度切成 steps 格（精靈快取才不會每幀一張）。 */
@@ -28,30 +33,38 @@ const quantize = (v, steps) => Math.round(clamp01(v) * steps) / steps;
  * 實體 → 姿勢 { state, t, cycle, move }。
  *   state：idle／walk／windup／attack／recover；t：這個狀態的進度（已切格）；cycle：走路與呼吸的循環格數；
  *   move：這一招的動作樣式（moveKinds＝繪製器檔案裡「招式名稱 → 樣式」的表；沒有表或沒列到＝""）。
- * time＝畫面時鐘（秒），只用來輪播走路與呼吸。
+ * time＝畫面時鐘（秒）：輪播走路與呼吸、計算出手後收回的進度。
  */
 export function enemyAnim(e, world, time, moveKinds = null) {
-  const beat = Math.floor((Number.isFinite(time) ? time : 0) * FPS + (Number(e.id) || 0));
-  const loop = (state) => ({ state, t: 0, cycle: ((beat % (state === "walk" ? 4 : 16)) + 16) % 16, move: "" });
-  const resting = () => loop(e.moving ? "walk" : "idle");
+  const now = Number.isFinite(time) ? time : 0;
+  const beat = Math.floor(now * FPS + (Number(e.id) || 0));
+  const loop = (state) => ({ state, t: 0, cycle: beat % (state === "walk" ? 4 : 16), move: "" });
   const a = e.action;
-  if (!a) return resting();
+  const striking = (t, move) => { lastStrike.set(e, { at: now, move }); return { state: "attack", t, cycle: 0, move }; };
+  /** 沒在蓄勢也沒在出手：剛出過手就收回，不然走路或待機。 */
+  const settling = () => {
+    const s = lastStrike.get(e);
+    if (s) {
+      const k = (now - s.at) / (e.moving && !a ? RECOVER_WALKING : RECOVER_SECONDS);
+      if (k >= 0 && k < 1) return { state: "recover", t: Math.floor(k * 4) / 4, cycle: 0, move: s.move };
+      lastStrike.delete(e);
+    }
+    return loop(e.moving ? "walk" : "idle");
+  };
+  if (!a) return settling();
   const move = moveKinds?.[a.name] ?? "";
   const kind = phaseKind(a.phaseName);
   const before = phaseKind(a.phases?.[a.index - 1]?.name); // 上一個階段是哪一類（客端也有 phases 的名字）
   const since = Number.isFinite(a.t) ? Math.max(0, a.t) : 0; // 這個階段已經過了幾秒
 
   if (kind === "windup") {
+    lastStrike.delete(e);
     if (before === "windup") return { state: "windup", t: 1, cycle: 0, move }; // 連續兩段蓄勢（標記 → 蓄力）：第二段維持收到底，不重來
     const left = Math.max(0, ((a.until ?? 0) - (world.enemyClock ?? 0)) / 60); // until 是敵人時鐘的 tick（每秒 60）
     return { state: "windup", t: quantize(since / (since + left), 6), cycle: 0, move };
   }
-  if (kind === "hold") return { state: "attack", t: 1, cycle: 0, move };
-  // 收招：先把「打出去」的姿勢停一下（只有蓄勢完直接命中的招式需要，衝刺類在衝的時候已經是出手姿勢），再收回
-  const strike = before === "windup" ? STRIKE_SECONDS : 0;
-  if (before === "windup" && since < strike) return { state: "attack", t: since < strike / 2 ? 0.5 : 1, cycle: 0, move };
-  if ((before === "windup" || before === "hold") && since < strike + RECOVER_SECONDS) {
-    return { state: "recover", t: Math.floor(clamp01((since - strike) / RECOVER_SECONDS) * 4) / 4, cycle: 0, move };
-  }
-  return resting();
+  if (kind === "hold") return striking(1, move);
+  // 收招：蓄勢完直接命中的招式（沒有「出手中」的階段），先把打出去的姿勢停一下，再收回
+  if (before === "windup" && since < STRIKE_SECONDS) return striking(since < STRIKE_SECONDS / 2 ? 0.5 : 1, move);
+  return settling();
 }
