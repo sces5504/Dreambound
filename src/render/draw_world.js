@@ -186,7 +186,9 @@ export function createWorldDrawer(rc) {
     }
     shadow(ctx, x, y + 1, 7, 3);
     const blinking = h.invulnUntil > (world.tick) && !h.dodgeInvuln && Math.floor(juice.time * 20) % 2 === 0;
-    const swordBehind = facing === "up";
+    // 面向上：武器畫在身體後面。浮空的書／星晶例外（不然出手時會被頭與帽子擋住）
+    const floating = look.styled && WEAPONS[STYLED_HEROES[asset(h.contentId, "sprite")?.look]?.weapon]?.float;
+    const swordBehind = facing === "up" && !floating;
     if (swordBehind) drawSword(ctx, em, h, x, y, world, look);
     drawSpriteFlipped(ctx, s.canvas, x, y, s.ax, s.ay, left);
     if ((flashUntil.get(h.id) ?? 0) > juice.time || blinking) {
@@ -203,7 +205,7 @@ export function createWorldDrawer(rc) {
     if (h.guard && h.guard.until > world.tick) {
       em.strokeStyle = "rgba(255,210,140,0.9)";
       em.lineWidth = 2;
-      em.beginPath(); em.arc(x, y - 6, 13, h.guard.dir - h.guard.halfArc * 0.6, h.guard.dir + h.guard.halfArc * 0.6); em.stroke();
+      em.beginPath(); em.arc(x, y - (look.styled ? 10 : 6), look.styled ? 15 : 13, h.guard.dir - h.guard.halfArc * 0.6, h.guard.dir + h.guard.halfArc * 0.6); em.stroke();
     }
     // 凜決架式：腳下青光
     if (Object.values(h.skills).some((sk) => sk.def.behavior === "resolve" && sk.state.activeUntil > world.tick)) {
@@ -214,7 +216,8 @@ export function createWorldDrawer(rc) {
     if (h.shields.length) {
       em.strokeStyle = `rgba(140,220,255,${0.5 + 0.2 * Math.sin(juice.time * 6)})`;
       em.lineWidth = 1;
-      em.beginPath(); em.ellipse(x, y - 12, 11, 15, 0, 0, Math.PI * 2); em.stroke();
+      const tall = look.styled ? s.top : 24; // 新風格的人形比較高：護盾圈跟著身高（舊圖維持原本的大小）
+      em.beginPath(); em.ellipse(x, y - tall / 2, look.styled ? 13 : 11, tall / 2 + 3, 0, 0, Math.PI * 2); em.stroke();
     }
   }
 
