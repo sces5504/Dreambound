@@ -431,13 +431,14 @@ const tests = {
     const keys = new Set();
     for (const flags of modes) for (const action of ["idle", "windup", "dash"]) {
       const s = paintObliviaxHunter({ action, moving: action === "idle", frame: 1, facingLeft: action === "dash", flags });
-      t.ok(s.buf.w === 72 && s.buf.h === 84 && s.ax === 36 && s.ay === 80 && s.lights.length > 0, `${flags?.mode}/${action}`);
-      if (action === "windup") keys.add(Array.from(s.buf.data).join(","));
+      // 新風格（樣板 A）的圖會裁掉四周空白，尺寸隨姿勢變：檢查落在首領的合理範圍、錨點在圖內、沒有碰到畫布邊
+      t.ok(s.buf.w >= 40 && s.buf.w <= 220 && s.buf.h >= 40 && s.buf.h <= 170 && s.ax > 0 && s.ax < s.buf.w && s.ay > 30 && !s.clipped && s.lights.length > 0, `${flags?.mode}/${action}`);
+      if (action === "windup") keys.add(s.buf.w + "x" + s.buf.h + ":" + Array.from(s.buf.data).join(","));
     }
     t.ok(keys.size >= 13, `不同姿勢 ${keys.size}`);
     const a = paintObliviaxPhantom({ action: "idle", frame: 0, facingLeft: false, flags: { mode: "rise" } });
     const d = paintObliviaxPhantom({ action: "idle", frame: 0, facingLeft: false, flags: { mode: "dash" } });
-    t.ok(a.buf.w === 40 && a.buf.h === 56 && a.buf.data.some((v, i) => v !== d.buf.data[i]), "幻軀兩種姿勢");
+    t.ok(a.buf.w >= 30 && a.buf.w <= 110 && a.buf.h >= 24 && a.buf.h <= 70 && (a.buf.w !== d.buf.w || a.buf.h !== d.buf.h || a.buf.data.some((v, i) => v !== d.buf.data[i])), "幻軀兩種姿勢");
   },
 };
 

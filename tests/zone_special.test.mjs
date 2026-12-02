@@ -250,7 +250,8 @@ const tests = {
   "繪製器：四種武器模組與破甲都畫得出來"(t) {
     for (const form of ["greatsword", "spells", "dual", "none"]) for (const armorBroken of [false, true]) {
       const s = paintTrioath({ form, armorBroken, action: "idle", frame: 0, facingLeft: false });
-      t.ok(s.buf.w === 72 && s.buf.h === 88 && s.lights.length > 0, form);
+      // 新風格（樣板 A）的圖會裁掉四周空白，尺寸隨武器模組變：檢查落在首領的合理範圍、沒有碰到畫布邊
+      t.ok(s.buf.w >= 30 && s.buf.w <= 130 && s.buf.h >= 60 && s.buf.h <= 130 && !s.clipped && s.lights.length > 0, form);
     }
   },
 };

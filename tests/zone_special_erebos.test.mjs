@@ -271,7 +271,7 @@ const tests = {
     const base = { action: "idle", moving: false, hover: true, frame: 0, facingLeft: false, armorBroken: false, flags: { phase: 1 } };
     for (const pose of [base, { ...base, action: "windup" }, { ...base, action: "charge", frame: 3 }, { ...base, moving: true, frame: 1 }, { ...base, flags: { phase: 2 } }, { ...base, flags: { phase: 2, stagger: true }, facingLeft: true }, { ...base, flags: null }]) {
       const s = paintErebos(pose);
-      t.ok(s.buf.w >= 48 && s.buf.w <= 80 && s.buf.h >= 48 && s.buf.h <= 90, "首領 48–80 px");
+      t.ok(s.buf.w >= 48 && s.buf.w <= 96 && s.buf.h >= 48 && s.buf.h <= 112 && !s.clipped, "首領 48–96 px 寬（新風格：高挑、含骨杖，高到 112）");
       t.ok(s.buf.data.some((v) => v), "有像素");
     }
     for (const fn of [paintErebosSlowBuoy, paintErebosBeamBuoy]) t.ok(fn(base).buf.data.some((v) => v));

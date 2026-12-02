@@ -348,22 +348,25 @@ const tests = {
       t.ok(b.alive, "首領還在");
     }
   },
-  "繪製器：六種姿態都畫得出來、80×88、有光點；浮動影格；曙塵與場景物件"(t) {
+  "繪製器：六種姿態都畫得出來、首領尺寸、有光點；浮動影格；曙塵與場景物件"(t) {
     const seen = new Set();
     for (const mode of ["idle", "aim", "fire", "barrage", "storm", "summon"]) for (const action of ["idle", "windup", "charge"]) {
       const s = paintLightWarden({ action, moving: false, hover: true, frame: 1, facingLeft: action === "windup", flags: { mode } });
-      t.ok(s.buf.w === 80 && s.buf.h === 88 && s.lights.length >= 2 && s.ax === 40 && s.ay === 84, `${mode}/${action}`);
-      seen.add(Array.from(s.buf.data.slice(0, 80 * 60)).join(",").length + mode);
+      // 新風格（樣板 A）的圖會裁掉四周空白，尺寸隨姿態變：檢查落在首領的合理範圍、錨點在圖內、沒有碰到畫布邊
+      t.ok(s.buf.w >= 60 && s.buf.w <= 176 && s.buf.h >= 88 && s.buf.h <= 176 && s.lights.length >= 2 && s.ax > 0 && s.ax < s.buf.w && s.ay > 80 && !s.clipped, `${mode}/${action}`);
+      if (action === "idle") seen.add(s.buf.w + "x" + s.buf.h + ":" + Array.from(s.buf.data).reduce((h, v) => (h * 31 + v) >>> 0, 0));
     }
-    const a = paintLightWarden({ action: "idle", hover: true, frame: 0, facingLeft: false, flags: { mode: "idle" } });
-    const c = paintLightWarden({ action: "idle", hover: true, frame: 2, facingLeft: false, flags: { mode: "idle" } });
-    t.ok(a.buf.data.some((v, i) => v !== c.buf.data[i]), "浮動影格");
+    t.eq(seen.size, 6, "六種姿態六張不同的圖");
+    // 新風格的浮動看循環格 cycle（src/render/enemy_anim.js），不看舊的 frame
+    const a = paintLightWarden({ action: "idle", state: "idle", t: 0, cycle: 0, hover: true, frame: 0, facingLeft: false, flags: { mode: "idle" } });
+    const c = paintLightWarden({ action: "idle", state: "idle", t: 0, cycle: 4, hover: true, frame: 2, facingLeft: false, flags: { mode: "idle" } });
+    t.ok(a.ay !== c.ay || a.buf.w !== c.buf.w || a.buf.data.some((v, i) => v !== c.buf.data[i]), "浮動影格");
     const st = paintLightWarden({ action: "idle", hover: true, frame: 0, facingLeft: false, flags: { mode: "storm" } });
-    t.ok(st.buf.data.some((v, i) => v !== a.buf.data[i]), "姿態改變外觀");
+    t.ok(st.buf.w !== a.buf.w || st.buf.h !== a.buf.h || st.buf.data.some((v, i) => v !== a.buf.data[i]), "姿態改變外觀");
     const noFlags = paintLightWarden({ action: "windup", moving: false, frame: 0, facingLeft: false });
-    t.ok(noFlags.buf.w === 80, "沒有 flags 也能畫");
+    t.ok(noFlags.buf.w >= 60 && noFlags.buf.data.some((v) => v), "沒有 flags 也能畫");
     const m = paintLightMote({ action: "idle", frame: 0, hover: true, facingLeft: false });
-    t.ok(m.buf.w === 24 && m.lights.length === 1, "曙塵");
+    t.ok(m.buf.w >= 12 && m.buf.w <= 32 && m.lights.length === 1, "曙塵");
     const pr = paintLightJailPrism({ w: 1.6, h: 1.6 }), sh = paintLightShardCluster({ w: 3, h: 2.4 });
     t.ok(pr.buf.data.some((v) => v) && sh.buf.data.some((v) => v), "場景物件");
   },

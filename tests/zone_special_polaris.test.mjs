@@ -311,7 +311,8 @@ const tests = {
   "畫面：兩種形態的精靈都畫得出來且不同（48–88 px），信標也是"(t) {
     const pose = (form, action = "idle") => ({ action, moving: false, hover: false, frame: 1, facingLeft: false, armorBroken: false, flags: form ? { form } : null });
     const h = paintPolaris(pose("holy")), m = paintPolaris(pose("monster")), d = paintPolaris(pose(null));
-    t.ok(h.buf.w >= 48 && h.buf.w <= 80 && m.buf.w >= 48 && m.buf.w <= 80 && m.buf.h <= 80, "寬 48–80");
+    // 新風格（樣板 A）的圖會裁掉四周空白：修長的人形站姿寬 24–80、高 60–90，兩相同一副骨架
+    t.ok(h.buf.w >= 24 && h.buf.w <= 80 && m.buf.w >= 24 && m.buf.w <= 80 && h.buf.h >= 60 && h.buf.h <= 90 && m.buf.h >= 60 && m.buf.h <= 90 && !h.clipped && !m.clipped, "寬 24–80、高 60–90");
     t.ok(h.buf.w !== m.buf.w || h.buf.h !== m.buf.h, "剪影尺寸不同");
     t.eq([d.buf.w, d.buf.h], [h.buf.w, h.buf.h], "沒有旗標畫晝相");
     for (const a of ["windup", "charge", "dash"]) { t.ok(paintPolaris(pose("holy", a)).buf); t.ok(paintPolaris(pose("monster", a)).buf); }

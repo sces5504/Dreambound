@@ -12,7 +12,7 @@ const HOLD = new Set(["dash", "jump", "blink", "strike", "throw", "volley", "sho
   "second", "leap", "bite", "push", "curve", "fan", "rush", "fly"]);
 const HOLD_PREFIX = /^(wave|fall|lines|seed|step)/;
 
-/** over＝這隻繪製器自己的「階段名稱 → windup／hold／rest」（沒有就看上面兩個共用集合）。 */
+/** over＝這隻繪製器自己的「階段名稱 → windup／hold／loop／rest」（沒有就看上面兩個共用集合）。loop＝跟 hold 一樣維持出手姿勢，但循環格數 cycle 照走（0..15）。 */
 function phaseKind(name, over) {
   if (!name) return "none";
   if (over?.[name]) return over[name];
@@ -69,6 +69,7 @@ export function enemyAnim(e, world, time, moveKinds = null, phaseKinds = null) {
     return { state: "windup", t: quantize(since / (since + left), 6), cycle: 0, move };
   }
   if (kind === "hold") return striking(1, move);
+  if (kind === "loop") { lastStrike.set(e, { at: now, move }); return { state: "attack", t: 1, cycle: beat % 16, move }; } // 出手中但圖要繼續動（滾動、浮空的長引導）
   // 收招：蓄勢完直接命中的招式（沒有「出手中」的階段），先把打出去的姿勢停一下，再收回
   if (before === "windup" && since < STRIKE_SECONDS) return striking(since < STRIKE_SECONDS / 2 ? 0.5 : 1, move);
   return settling();

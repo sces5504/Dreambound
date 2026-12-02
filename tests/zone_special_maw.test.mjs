@@ -318,12 +318,14 @@ const tests = {
   "繪製器：七種形態 × 四種姿勢都畫得出來；伴獸會浮動"(t) {
     for (const form of ["maw", "stance", "hunter", "radiant", "pact", "star", "overdrive", undefined]) for (const action of ["idle", "windup", "dash", "charge"]) {
       const s = paintMawDevourer({ form, action, moving: action === "idle", frame: 2, facingLeft: action === "dash" });
-      t.ok(s.buf.w === 80 && s.buf.h === 64 && s.lights.length > 0, `${form}/${action}`);
+      // 新風格（樣板 A）的圖會裁掉四周空白，尺寸隨形態變：檢查落在首領的合理範圍、沒有碰到畫布邊
+      t.ok(s.buf.w >= 24 && s.buf.w <= 130 && s.buf.h >= 60 && s.buf.h <= 120 && !s.clipped && s.lights.length > 0, `${form}/${action}`);
     }
     const viaFlags = paintMawDevourer({ action: "idle", moving: false, frame: 0, facingLeft: false, flags: { form: "star" } });
     t.ok(viaFlags.lights.some((l) => l.c[0] === 255 && l.c[1] === 230), "pose.flags.form 也能切形態");
-    const a = paintMawPactBeast({ action: "idle", frame: 0, hover: true, facingLeft: false }), b2 = paintMawPactBeast({ action: "idle", frame: 2, hover: true, facingLeft: false });
-    t.ok(a.buf.w === 44 && a.buf.data.some((v, i) => v !== b2.buf.data[i]), "浮動影格");
+    // 新風格的待機起伏看循環格 cycle（src/render/enemy_anim.js），不看舊的 frame
+    const a = paintMawPactBeast({ action: "idle", state: "idle", t: 0, cycle: 0, frame: 0, hover: true, facingLeft: false }), b2 = paintMawPactBeast({ action: "idle", state: "idle", t: 0, cycle: 4, frame: 2, hover: true, facingLeft: false });
+    t.ok(a.buf.w >= 36 && a.buf.w <= 80 && (a.buf.h !== b2.buf.h || a.ay !== b2.ay || a.buf.data.some((v, i) => v !== b2.buf.data[i])), "待機起伏影格");
   },
 };
 

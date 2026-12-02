@@ -1,118 +1,19 @@
-// 樞光庭與三誓斷界者的畫面（原創程式像素圖）：首領繪製器 spTrioath、主題 "pivotlight"（地面色、場景物件畫法）。
-// 外觀照 portable/art/BOSS_BATCH8_ART.md「三誓斷界者」：無五官封閉面罩、深石青外甲、暖灰內袍、琥珀裂光；
-//   武器模組互斥：巨刃（greatsword）／術式光核（spells）／雙刃（dual）／轉階中空手跪姿（none）；破甲層（armorBroken）只換甲片。
+// 樞光庭與三誓斷界者的區域包畫面：主題 "pivotlight"（地面色、場景物件畫法）＋首領流程的畫面＋把首領繪製器 spTrioath 接進來。
+// 首領的畫法在 zone_special_primus_sprites.js（新風格，樣板 A；武器模組 greatsword／spells／dual／none 與破甲）。
 // 區域色盤照 zone_briefs.json：#282C47 #505D7D #9BABC1 #F4DDAB（無反光方形石板、外框亮線、多面刻度柱、折面門廊、開口環）。
-// 武器模組讀 pose.flags.form（模擬設 e.drawFlags）、破甲讀 pose.armorBroken（draw_world.js enemyPose 已傳入）；沒有時畫巨刃形態。
 // 另外（OATH_* 流程契約的畫面，特效一律 pixelfx）：拋離的巨刃／雙刃（沿垂直曲線 0→6→0 的高弧）、適應球（讀 world.primusOrbs）、
 //   終局的門檻與光柱（讀 world.primusEnding）都在 draws.top 用 rc.fx.spawn 生成；白幕（畫面轉場）與光柱提示文字在 draws.overlay。只讀模擬狀態。
 // 呼叫者：src/render/zone_packs/zone_special.js → draw_world.js 的 PAINTERS／ZONE_PROJECTILES、ground.js／lighting.js 的主題、renderer.js 的 ZONE_DRAWS。
 
-import { PixelBuffer, mix, hash2 } from "../pixel.js";
+import { PixelBuffer, hash2 } from "../pixel.js";
 import { t as tr } from "../../content/locale.js";
+import { paintTrioath, PRIMUS_STYLED } from "./zone_special_primus_sprites.js";
+
+export { paintTrioath };
 
 const PX = 16; // 1 格 = 16 像素（同 ground.js；不 import 以免循環載入）
 
 const OUTLINE = "#0b0c14";
-const ARMOR = ["#17262b", "#284247", "#3f6764", "#6f9a90"]; // 深石青甲
-const ROBE = ["#36312e", "#57504a", "#857b70"]; // 暖灰內袍
-const AMBER = ["#9a5a1e", "#e0913a", "#f4ddab", "#fff4d8"]; // 琥珀裂光（含區域色 #F4DDAB）
-const MASK = ["#1c1f2a", "#2c3140"];
-
-const done = (b, pose, ax, ay, extra = {}) => { b.outline(OUTLINE); return { buf: pose.facingLeft ? b.flipped() : b, ax, ay, ...extra }; };
-
-/**
- * 三誓斷界者：高大的界域守衛，低而穩的重心、寬肩甲、長袍下擺；面罩只有一道琥珀縫光。72×88，錨點 (36,84)。
- * 武器依 pose.form：greatsword 厚重不對稱巨刃斜扛／壓下、spells 雙掌前收束的多面光核、dual 兩把細長異形刃、none 空手低跪。
- */
-export function paintTrioath(pose) {
-  const form = pose.form ?? pose.flags?.form ?? "greatsword";
-  const broken = !!pose.armorBroken;
-  const b = new PixelBuffer(72, 88);
-  const t = pose.frame % 4;
-  const wind = pose.action === "windup" || pose.action === "charge";
-  const kneel = form === "none" ? 7 : 0;
-  const lean = pose.action === "dash" ? 3 : 0;
-  const yy = (v) => v + kneel;
-  const [a0, a1, a2, a3] = ARMOR, [r0, r1, r2] = ROBE, [m0, m1, m2, m3] = AMBER;
-
-  // 腳（甲靴）＋長袍下擺
-  for (const [x, ph] of [[29, 0], [43, 2]]) {
-    const s = pose.moving ? [0, 1, 0, -1][(t + ph) % 4] : 0;
-    b.rect(x - 4 + s + lean, yy(66), 8, 18 - kneel, a0);
-    b.rect(x - 4 + s + lean, yy(66), 8, 3, a1);
-  }
-  b.ellipse(36 + lean, yy(62), 15, 12, r1, (dx, dy) => (dx < -0.45 ? r0 : dy > 0.55 ? mix(r1, r0, 0.5) : Math.abs(dx) < 0.08 ? r0 : r1));
-  // 袍上的琥珀裂光（縫）
-  b.line(36 + lean, yy(54), 35 + lean, yy(72), m1, 1);
-  // 軀幹甲殼（破甲時缺片、露出內袍與裂光）
-  b.ellipse(36 + lean, yy(44), 14, 15, a2, (dx, dy) => {
-    if (broken && dx > 0.15 && dy > -0.3 && dy < 0.45 && (Math.floor(dx * 9 + dy * 5) % 2 === 0)) return r1; // 缺片
-    if (Math.abs(dy + 0.15) < 0.06 || Math.abs(dx + dy * 0.4) < 0.05) return a0; // 甲片接縫
-    return dy < -0.5 ? a3 : dx < -0.45 ? a1 : a2;
-  });
-  if (broken) { b.line(40 + lean, yy(40), 46 + lean, yy(50), m2, 1); b.line(43 + lean, yy(44), 41 + lean, yy(52), m1, 1); }
-  // 寬肩甲（左右不對稱：右肩較高的稜）
-  for (const s of [-1, 1]) {
-    const sx = 36 + lean + s * 15, sy = yy(32) - (s > 0 ? 2 : 0);
-    if (broken && s > 0) { b.ellipse(sx, sy + 2, 6, 4, a1); continue; } // 破甲：右肩甲掉了
-    b.ellipse(sx, sy, 9, 6, a2, (dx, dy) => (dy < -0.3 ? a3 : dx * s > 0.5 ? a1 : a2));
-    b.line(sx - 6 * s, sy - 4, sx + 5 * s, sy - 7, a3, 2); // 肩稜
-  }
-  // 頭：封閉面罩，只有一道橫縫光
-  b.ellipse(36 + lean, yy(21), 8, 9, MASK[1], (dx, dy) => (dx < -0.4 ? MASK[0] : dy < -0.55 ? mix(MASK[1], a2, 0.5) : MASK[1]));
-  b.line(29 + lean, yy(14), 43 + lean, yy(14), a2, 2); // 冠緣
-  b.line(31 + lean, yy(22), 41 + lean, yy(22), wind ? m3 : m2, 1); // 面罩縫光
-  const lights = [{ x: 36 + lean, y: yy(22), r: wind ? 4 : 2, c: [255, 220, 160] }];
-
-  if (form === "greatsword") {
-    // 厚重、略不對稱的巨刃：待機斜扛右肩，蓄力時高舉、刃口亮起
-    const up = wind ? -10 : 0;
-    const hx = 52 + lean, hy = yy(46);
-    b.line(hx - 6, hy + 2, hx + 2, hy - 4, a0, 3); // 握柄
-    const tipX = wind ? 64 : 68, tipY = wind ? 8 : 18 + up;
-    const bx = hx + 1, by = hy - 8; // 刃根
-    const len = Math.hypot(tipX - bx, tipY - by), nx = -(tipY - by) / len, ny = (tipX - bx) / len; // 刃寬方向
-    const steel = mix(a3, "#c9d6d0", 0.45);
-    for (let k = -3; k <= 3; k++) {
-      const taper = Math.abs(k) >= 3 ? 0.8 : 1; // 刃尖收窄
-      const ex = Math.round(tipX - (tipX - bx) * (1 - taper) + nx * k * 0.6), ey = Math.round(tipY - (tipY - by) * (1 - taper) + ny * k * 0.6);
-      b.line(Math.round(bx + nx * k), Math.round(by + ny * k), ex, ey, k === -3 ? a1 : k === 3 ? (wind ? m3 : m2) : k === 0 ? mix(steel, "#ffffff", 0.25) : steel, 1);
-    }
-    for (let q = 0.25; q < 0.9; q += 0.22) b.set(Math.round(bx + (tipX - bx) * q - nx), Math.round(by + (tipY - by) * q - ny), m1); // 刃身的琥珀紋
-    b.rect(hx - 4, hy - 9, 9, 3, a1); // 護手（不對稱）
-    b.set(hx + 5, hy - 10, m2);
-    lights.push({ x: tipX - 2, y: tipY + 4, r: wind ? 6 : 3, c: [255, 200, 120] });
-  } else if (form === "spells") {
-    // 術式：雙掌前收束的多面琥珀光核＋細碎刻線
-    const cx = 36 + lean, cy = yy(40) + (wind ? -6 : 0);
-    for (const s of [-1, 1]) b.line(cx + s * 13, yy(36), cx + s * 6, cy + 2, a1, 3);
-    const R = wind ? 6 : 4;
-    b.ellipse(cx, cy, R, R, m1, (dx, dy) => (Math.abs(dx) + Math.abs(dy) < 0.55 ? m3 : dx + dy < 0 ? m2 : m1));
-    for (let i = 0; i < 6; i++) {
-      const ang = (i / 6) * Math.PI * 2 + t * 0.5, rr = R + 5;
-      b.set(Math.round(cx + Math.cos(ang) * rr), Math.round(cy + Math.sin(ang) * rr * 0.7), i % 2 ? m2 : m0);
-      b.set(Math.round(cx + Math.cos(ang) * (rr + 1)), Math.round(cy + Math.sin(ang) * (rr + 1) * 0.7), m1);
-    }
-    lights.push({ x: cx, y: cy, r: wind ? 9 : 6, c: [255, 210, 140] });
-  } else if (form === "dual") {
-    // 雙刃：兩把細長異形刃，左右交錯
-    for (const s of [-1, 1]) {
-      const hx = 36 + lean + s * 16, hy = yy(48);
-      const tx = hx + s * (wind ? 16 : 12), ty = hy - (wind ? 26 : 18) + (s > 0 ? 0 : 4);
-      b.line(hx, hy, tx, ty, mix(a3, "#d8e4de", 0.5), 2);
-      b.line(hx + s, hy, tx + s, ty + 1, m2, 1);
-      b.line(tx, ty, tx - s * 3, ty - 3, m3, 1); // 鉤尖
-      b.rect(hx - 2, hy - 1, 4, 3, a0);
-      lights.push({ x: tx, y: ty, r: wind ? 4 : 2, c: [255, 215, 150] });
-    }
-  } else {
-    // 空手跪姿：武器碎落，掌心按地、身上裂光外洩
-    for (const s of [-1, 1]) b.line(36 + s * 14, yy(36), 36 + s * 18, yy(60), a1, 3);
-    b.line(30, yy(30), 42, yy(58), m1, 1);
-    lights.push({ x: 36, y: yy(44), r: 8, c: [255, 190, 110] });
-  }
-  return done(b, pose, 36, 84, { lights });
-}
 
 // ---------------------------------------------------------------- 場景物件（theme.props）
 
@@ -348,6 +249,7 @@ function drawEndingOverlay(octx, world, rc) {
 
 export default {
   painters: { spTrioath: paintTrioath },
+  styled: PRIMUS_STYLED,
   // 拋離的刃不用幾何圖形畫（draw_world 跳過這兩種 style），本體是 drawTop 生成的 pixelfx
   projectiles: { trioathGreatBlade: () => {}, trioathTwinBlade: () => {} },
   draws: [{ top: drawTop, overlay: drawEndingOverlay }],

@@ -97,16 +97,16 @@
 
 | ID | 名稱 | 繪製器 | 舊圖（寬×高；錨點左／右／上；離地） | 半徑 | 招式（模擬的 action 名稱） | 狀態 |
 |---|---|---|---|---|---|---|
-| `enemy.trioath` | 三誓斷界者（首領） | `spTrioath` | 72×88；25／34／73 | 0.85 | spawnAttack、dash、forceAtk、swipe、grab、jump、drop、goldRain、adaptAtk、arbalest、iceBlock、iceClaw、smiteStorm、starfall、doom、rageAtk、dashAttack、massDelusion、massSilence | 待做 |
-| `enemy.polaris` | 晝蝕雙相者（首領） | `polarisSprite` | 64×88；19／18／79 | 0.7 | holyAtk、holyDash、holyShortGuard、holyScatter、flame、holyCleanse、holyCounter、holyGoldenSpear、holyPurgatory、holyRainFire、holySummon、monsterAtk、monsterDash、monsterSlashDash、monsterCircularSwipe、monsterJumpStomp、monsterPizzaLightning、monsterScream、monsterSmite | 待做 |
-| `enemy.polaris_beacon` | 銀輝信標 | `polarisBeaconSprite` | 32×40；9／14／29 | 0.6 | smite | 待做 |
-| `enemy.maw_devourer` | 暮顎吞誓者（首領） | `spMawDevourer` | 80×64；37／33／51 | 0.65 | atk、shadowWalk、darkSpear、pillarOfFlame、scatterShot、precisionShot、chainReaction、annihilation、moonlightPact、purgatory、cataclysm、shadowOverdrive、chomp、sliceThroat | 待做 |
-| `enemy.maw_pactbeast` | 棘契伴獸 | `spMawPactBeast` | 44×44；18／15／32 | 0.7 | atk | 待做 |
-| `enemy.obliviax_hunter` | 空殼巡獵者（首領） | `obliviaxHunter` | 72×84；33／22／75 | 1 | atk、dashAtk、turnAtk、turretMode、needleAtk、artillery、backStep、shadowWalk、chargeSequence、laugh | 待做 |
-| `enemy.obliviax_phantom` | 黑曜承影 | `obliviaxPhantom` | 40×56；12／11／47 | 0.45 | — | 待做 |
-| `enemy.erebos` | 無晝引路者（首領） | `erebosGuideSprite` | 64×84；23／19／79 | 1.22 | atk、meteor、ripple、teleport、starRain、gaze、tormentor、blackhole、antiGravity | 待做 |
-| `enemy.erebos_slowbuoy` | 緩流浮標 | `erebosSlowBuoySprite` | 28×26；14／13／14 | 0.5 | — | 待做 |
-| `enemy.erebos_beambuoy` | 聚光浮標 | `erebosBeamBuoySprite` | 22×42；11／10／36 | 0.5 | — | 待做 |
-| `enemy.erebos_vortex` | 黑渦之核 | `erebosVortexSprite` | 48×36；18／20／16 | 0.6 | — | 待做 |
-| `enemy.light_warden` | 曙核守望者（首領） | `lightWardenSprite` | 80×88；30／30／57 | 1.5 | beamAtk、beamBarrage、lightning、summon | 待做 |
-| `enemy.light_mote` | 曙塵 | `lightMoteSprite` | 24×28；5／5／21 | 0.5 | pulse | 待做 |
+| `enemy.trioath` | 三誓斷界者（首領） | `spTrioath` | 72×88；25／34／73 | 0.85 | spawnAttack、dash、forceAtk、swipe、grab、jump、drop、goldRain、adaptAtk、arbalest、iceBlock、iceClaw、smiteStorm、starfall、doom、rageAtk、dashAttack、massDelusion、massSilence | 做完｜正面高大白髮戰士（單側重肩甲、長披風、分節腿甲、另一側暗金）；武器模組 greatsword／spells／dual／none 各自獨立部件、破甲；樣式 swing、dash、cast |
+| `enemy.polaris` | 晝蝕雙相者（首領） | `polarisSprite` | 64×88；19／18／79 | 0.7 | holyAtk、holyDash、holyShortGuard、holyScatter、flame、holyCleanse、holyCounter、holyGoldenSpear、holyPurgatory、holyRainFire、holySummon、monsterAtk、monsterDash、monsterSlashDash、monsterCircularSwipe、monsterJumpStomp、monsterPizzaLightning、monsterScream、monsterSmite | 做完｜修長女性人形（兜帽、胸甲、長布與裙片、赤足）；晝相／獸相同骨架換材質（獸相多爪、背後蝕光碎片、單眼）、破甲裂光；樣式 throw、dash、guard、cast、claw、slam、roar |
+| `enemy.polaris_beacon` | 銀輝信標 | `polarisBeaconSprite` | 32×40；9／14／29 | 0.6 | smite | 做完｜浮空的白銀光晶＋兜帽似的白蓋與短布條、底下光圈；蓄勢變亮 |
+| `enemy.maw_devourer` | 暮顎吞誓者（首領） | `spMawDevourer` | 80×64；37／33／51 | 0.65 | atk、shadowWalk、darkSpear、pillarOfFlame、scatterShot、precisionShot、chainReaction、annihilation、moonlightPact、purgatory、cataclysm、shadowOverdrive、chomp、sliceThroat | 做完｜纖細黑色人形（長髮、尾飾、兩對羽刃）；七種形態改羽刃角度與刃緣色（stance 分左右）；樣式 slash、cast、aim、dash |
+| `enemy.maw_pactbeast` | 棘契伴獸 | `spMawPactBeast` | 44×44；18／15／32 | 0.7 | atk | 做完｜冷月灰藍的四足狼形（長吻、尖耳、長尾、背棘）；走路對角步、撲咬 |
+| `enemy.obliviax_hunter` | 空殼巡獵者（首領） | `obliviaxHunter` | 72×84；33／22／75 | 1 | atk、dashAtk、turnAtk、turretMode、needleAtk、artillery、backStep、shadowWalk、chargeSequence、laugh | 做完｜側面的黑色外骨骼獵手（後伸長頭骨、背棘、細腰、大爪、反關節腿、鋸齒長尾）；17 種旗標姿勢（姿勢表）、揮爪看出手進度 |
+| `enemy.obliviax_phantom` | 黑曜承影 | `obliviaxPhantom` | 40×56；12／11／47 | 0.45 | — | 做完｜跟首領同一個輪廓縮小、靛黑配紫灰邊光；rise／dash 兩種姿勢 |
+| `enemy.erebos` | 無晝引路者（首領） | `erebosGuideSprite` | 64×84；23／19／79 | 1.22 | atk、meteor、ripple、teleport、starRain、gaze、tormentor、blackhole、antiGravity | 做完｜枯瘦高挑的死靈法師（骨甲、紫袍、撕裂長袖、節瘤骨杖）；階段 1／2（星冠、完整星軌）、失衡彎身；樣式 thrust、raise、slam、spread |
+| `enemy.erebos_slowbuoy` | 緩流浮標 | `erebosSlowBuoySprite` | 28×26；14／13／14 | 0.5 | — | 做完｜浮空暗紫核心＋三片繞行的骨白符片、腳下暗紫環 |
+| `enemy.erebos_beambuoy` | 聚光浮標 | `erebosBeamBuoySprite` | 22×42；11／10／36 | 0.5 | — | 做完｜細長尖核＋兩側骨白浮片、面向側箭頭骨片；蓄光變亮 |
+| `enemy.erebos_vortex` | 黑渦之核 | `erebosVortexSprite` | 48×36；18／20／16 | 0.6 | — | 做完｜暗核＋兩圈斷續環帶、碎屑往裡捲；白渦（flags.white）蒼白核、碎屑往外 |
+| `enemy.light_warden` | 曙核守望者（首領） | `lightWardenSprite` | 80×88；30／30／57 | 1.5 | beamAtk、beamBarrage、lightning、summon | 做完｜金褐與骨白的浮空鎧甲巨人（寬肩、角冠、長臂、成排翼刃、垂掛甲片）；六種姿態看 flags.mode、招式中照樣浮動（階段分類 loop） |
+| `enemy.light_mote` | 曙塵 | `lightMoteSprite` | 24×28；5／5／21 | 0.5 | pulse | 做完｜白金光核＋四片繞行的短光片；蓄勢光片外張 |
