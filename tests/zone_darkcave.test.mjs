@@ -133,6 +133,8 @@ const tests = {
       w.hero.hp = w.hero.maxHp;
       boss = boss ?? w.entities.find((e) => e.contentId === "enemy.lampseer");
       if (boss?.ai.tunnel) boss.ai.tunnelSeen = true;
+      if (boss?.action?.name === "tunnelVision" && boss.ai.wasHidden && !boss.hidden) boss.ai.reveals = (boss.ai.reveals ?? 0) + 1; // 測試自己記：獵場中從隱身變成現身的次數
+      if (boss) boss.ai.wasHidden = !!boss.hidden;
       if (boss?.ai.tunnelSeen && !boss.ai.tunnel && !boss.action) boss.ai.tunnelDone = true;
       if (boss && i === 60 * 5) { boss.hp = boss.maxHp * 0.39; boss.ai.lastBlinkHp = 0.39; boss.cooldowns.hallucination = 1e9; }
     }
@@ -177,7 +179,7 @@ const tests = {
     t.ok(stunned, "有在通道中被暈眩");
     t.ok(w.eventLog.filter((e) => e.kind === "enemy.action" && e.action === "stream").length >= 2, "之後還會再吐流");
   },
-  "洞燈司祭：普通難度熄燈獵場（含假動作）會跑完並回到中央"(t) {
+  "洞燈司祭：普通難度熄燈獵場會跑完並回到中央；沒有假動作，每次現身都真的出爪（使用者指示）"(t) {
     const w = arena("enemy.lampseer", { boss: true });
     let boss = null;
     for (let i = 0; i < 60 * 70 && !(boss?.ai.tunnelDone); i++) {
@@ -185,12 +187,15 @@ const tests = {
       w.hero.hp = w.hero.maxHp;
       boss = boss ?? w.entities.find((e) => e.contentId === "enemy.lampseer");
       if (boss?.ai.tunnel) boss.ai.tunnelSeen = true;
+      if (boss?.action?.name === "tunnelVision" && boss.ai.wasHidden && !boss.hidden) boss.ai.reveals = (boss.ai.reveals ?? 0) + 1; // 測試自己記：獵場中從隱身變成現身的次數
+      if (boss) boss.ai.wasHidden = !!boss.hidden;
       if (boss?.ai.tunnelSeen && !boss.ai.tunnel && !boss.action) boss.ai.tunnelDone = true;
       if (boss && i === 60 * 5) { boss.hp = boss.maxHp * 0.39; boss.ai.lastBlinkHp = 0.39; boss.cooldowns.hallucination = 1e9; }
     }
     t.ok(boss.ai.tunnelDone && !boss.hidden && boss.hittable, "跑完、現身、可被打");
     const claws = w.eventLog.filter((e) => e.kind === "telegraph" && e.sourceId === boss.id && e.shape.kind === "rect" && e.shape.width === 4.6).length;
     t.eq(claws, 4, "四輪爪擊");
+    t.eq(boss.ai.reveals, 5, "獵場中現身 5 次＝4 次出爪＋最後閃回中央 1 次（沒有現身後又消失的假動作）");
   },
   "落燈連射：波數半整數取偶、每波 4／6／7 發、幻軀 1 發"(t) {
     t.eq([roundHalfEven(2.5), roundHalfEven(3.5), roundHalfEven(4.5), roundHalfEven(2.49), roundHalfEven(4.51)], [2, 4, 4, 2, 5]);

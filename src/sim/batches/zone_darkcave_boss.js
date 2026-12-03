@@ -24,7 +24,6 @@ const DEG = Math.PI / 180;
 const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
 const frac = (e) => e.hp / e.maxHp;
 const hardPool = (world) => !!world.encounter?.scale?.hardBoss;
-const specialMult = (world) => world.encounter?.scale?.specialSkill ?? 0.25; // 規格 GetSpecialSkillChanceMultiplier（普通 0.25）
 const roomParams = (world) => world.content.get(world.roomId)?.params ?? {};
 const roomCenter = (world) => roomParams(world).center ?? { x: world.room.w / 2, y: world.room.h / 2 };
 const hitOf = (e, m, coef = m.coef) => ({ damage: enemyDamage(e, coef, m.stat ?? "ap"), type: "magic", element: m.element ?? null });
@@ -385,7 +384,10 @@ const MOVES = {
     startAction(world, e, "hallucination", phases, { unstoppable: true });
   },
 
-  /** 熄燈獵場：隱身 2.5 秒 → 4 輪（傳送到目標身後 → 假動作 → 真攻擊）→ 回房間中央。 */
+  /**
+   * 熄燈獵場：隱身 2.5 秒 → 4 輪（傳送到目標身後 → 現身 → 攻擊）→ 回房間中央。
+   * 偏離規格（使用者指示 2026-12-03「不要假動作，每次都要實際攻擊」）：規格在普通難度每輪有 65% 機率先做 0–2 次假動作（現身、蓄力、又消失），本作拿掉，每次現身都真的打。
+   */
   tunnelVision(world, e) {
     const m = e.moves.tunnelVision;
     setCooldown(world, e, "tunnelVision", 9999); // 實例存活鎖冷卻
@@ -403,20 +405,12 @@ const MOVES = {
         },
       },
     ];
-    // 每輪的階段在上一輪進行時才補上（假動作次數、等待都在當下抽）
+    // 每輪的階段在上一輪進行時才補上（等待秒數在當下抽）
     const pushRound = (a, round) => {
       const P = a.phases;
       P.push(seekPhase(world, e, m), { name: "appear", seconds: 0.01, onStart: (w, self, a2) => {
         reveal(self);
-        const fakes = specialMult(w) < m.specialBelow && nextFloat(w.rng) < m.fakeChance ? int(w.rng, m.maxFake + 1) : 0;
         const ins = [];
-        for (let f = 0; f < fakes; f++) {
-          if (f > 0) ins.push({ name: "hide", seconds: 0.01, onStart: (_w, s) => vanish(s) }, seekPhase(w, self, m), { name: "appear", seconds: 0.01, onStart: (_w, s) => reveal(s) });
-          ins.push(
-            { name: "windup", seconds: randRange(w.rng, m.fakeWait[0], m.fakeWait[1]), onStart: (w3, s) => { s.dir = angleToHero(w3, s); emit(w3, "enemy.charge", { entityId: s.id, seconds: 0.4 }); } },
-            { name: "hide", seconds: randRange(w.rng, m.fakeHide[0], m.fakeHide[1]), onStart: (_w, s) => vanish(s), onEnd: (_w, s) => reveal(s) },
-          );
-        }
         ins.push(realAttackPhase(w, self, m, round, hard));
         if (round < rounds - 1) {
           ins.push({ name: "linger", seconds: randRange(w.rng, m.disappearDelay[0], m.disappearDelay[1]) + (hard ? m.hardExtraDelay : 0) });

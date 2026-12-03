@@ -120,10 +120,9 @@ const ENEMIES = [
         // 雙重移燈（生命 < 50%）：0.3 秒施法 → 0 秒、0.7 秒各一次移燈閃身，暈眩 1.4
         blinkBarrage: { cooldown: 10, channel: 0.3, count: 2, interval: 0.7 },
         // ---- pool 0（普通）----
-        // 熄燈獵場（生命 < 40%）：隱身 2.5 秒 → 4 輪「出現在目標身後 → 假動作 0–2 次 → 爪擊（0.5 秒後 6 點多邊形 1×AP 暗）」→ 回中央
+        // 熄燈獵場（生命 < 40%）：隱身 2.5 秒 → 4 輪「出現在目標身後 → 爪擊（0.5 秒後 6 點多邊形 1×AP 暗）」→ 回中央。規格的假動作（普通難度 65%、0–2 次）依使用者指示拿掉（2026-12-03）
         tunnelVision: {
           cooldown: 50, channel: 0.25, initDelay: 2.5, baseCount: 2, perPlayer: 2, yaw: [120, 240], behind: 3, appear: 0.15,
-          fakeChance: 0.65, maxFake: 2, fakeWait: [0.25, 0.75], fakeHide: [0.5, 1.15], specialBelow: 0.5,
           clawDelay: 0.5, clawCoef: 1, clawKnockback: 1.25, clawKnockbackTime: 0.25,
           disappearDelay: [0.95, 1.25], hardExtraDelay: 1.5, appearDelay: [0.35, 2.5], endDelay: 2, postDaze: 1.5,
           // pool 1 的真攻擊：首輪內圈（0.85 秒、圓 r7.5）、次輪外環（1.15 秒、半徑 5–40 的環），之後隨機；2.7×AP 暗
