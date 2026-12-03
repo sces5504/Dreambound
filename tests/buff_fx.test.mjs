@@ -5,7 +5,9 @@ import { createContent } from "../src/content/index.js";
 import { createWorld, stepWorld } from "../src/sim/world.js";
 import { newRun } from "../src/run/run.js";
 import { createFxPlayer, heroBuffActive } from "../src/render/fx_player.js";
-import { orbitAura, onState, ON_SECONDS } from "../src/content/buff_fx.js";
+import { orbitAura, onState, onBuff, ON_SECONDS } from "../src/content/buff_fx.js";
+import { withHero } from "../src/sim/heroes.js";
+import { multiWorld } from "./multi_harness.mjs";
 
 const content = createContent();
 const WATCHED = ["state", "buff", "override"];
@@ -163,5 +165,22 @@ export default {
     s = stage();
     s.fxp.play(orbitAura({ ...onState("until"), self: true }), { ...ev, targetId: hero.id + 9999 }, w, null, "k");
     t.eq(s.held(), 0, "增益給了別人（召喚物）：英雄身上不播");
+  },
+
+  "多人：兩位英雄放同一招各有一份、各看各的狀態；其中一位的增益結束或倒地只收他那一份"(t) {
+    const w = multiWorld({ heroIds: ["hero.verdedge", "hero.verdedge"] }); // 嚴格模式：沒指定英雄就讀 world.hero 會丟錯誤（每幀的檢查不能讀它）
+    const [a, b] = w.heroes, s = stage();
+    const items = orbitAura(onBuff("testAura"));
+    const give = (h, ticks) => h.buffs.push({ key: "testAura", stat: "moveSpeed", amount: 0, until: w.tick + ticks });
+    const cast = (h) => withHero(w, h, () => s.fxp.play(items, { phase: "buff", x: h.x, y: h.y, heroId: h.id }, w, null, "skill.test:buff")); // 同 mp_session.drawEvents：以那位英雄為焦點
+    give(a, 600); give(b, 600);
+    cast(a); s.step(); cast(b); s.step();
+    t.eq(s.held(), 4, "兩位英雄各一份（身後＋身前），隊友的不會被自己的擋掉");
+    cast(a); cast(b); s.step();
+    t.eq(s.held(), 4, "再施放不疊加");
+    b.buffs.length = 0; s.step();
+    t.eq(s.held(), 2, "隊友的增益結束：只收隊友那一份");
+    a.knockedOut = true; s.step();
+    t.eq(s.held(), 0, "倒地（多人的 knockedOut）就收");
   },
 };

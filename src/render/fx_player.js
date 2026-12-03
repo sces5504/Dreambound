@@ -5,6 +5,7 @@
 
 import { PX } from "./ground.js";
 import { PROJECTILE_FX, ENEMY_FX, ZONE_FX } from "../content/fx_recipes.js";
+import { heroById, isActiveHero } from "../sim/heroes.js";
 
 /** "#rrggbb" → [r, g, b]。 */
 export const hexToRgb = (hex) => { const n = parseInt((hex ?? "#ffffff").slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -88,9 +89,9 @@ const TIMED_HOLDS = ["seconds", "stance"], WATCHED_HOLDS = ["state", "buff", "ov
 /** 這個配方項目是不是「跟著英雄、撐一段時間」的（每位英雄各登記一份，不疊加）。 */
 const isHeroHeld = (it) => (it.follow === true || it.follow === "hero") && !it.once && !it.sustain && [...TIMED_HOLDS, ...WATCHED_HOLDS].includes(it.hold);
 
-/** 用 id 找英雄（換配裝會重建英雄物件，所以每次重新找，不留物件）。 */
-const heroById = (world, id) => (world.heroes ?? []).find((h) => h.id === id) ?? (world.hero?.id === id ? world.hero : null);
-const heroGone = (h) => !h || h.alive === false || !!h.knockedOut;
+/** 用 id 找英雄（換配裝會重建英雄物件，所以每次重新找，不留物件）；倒下、倒地、離開這一局＝不在了（src/sim/heroes.js 的規則）。 */
+const heroOf = (world, id) => (world.heroes ? heroById(world, id) : world.hero?.id === id ? world.hero : null); // 每幀都會問：多人房間不能在沒指定英雄時讀 world.hero
+const heroGone = (h) => !isActiveHero(h);
 
 /** 增益還在不在（只讀模擬狀態；hold "state"／"buff"／"override" 用，測試與檢查工具也用）。同一個技能裝在兩個槽時，任何一個還在就算。 */
 export function heroBuffActive(world, hero, it, skillId) {
@@ -282,8 +283,8 @@ export function createFxPlayer(rc) {
         // 增益還在就持續；先等它出現（最多 grace 秒），出現過又不在了＝結束（用掉、提早結束、時間到、英雄倒下）
         const heroId = hero.id, giveUp = juice.time + (it.grace ?? BUFF_GRACE);
         let seen = false;
-        extra.until = () => { const on = heroBuffActive(world, heroById(world, heroId), it, ev.skillId); seen ||= on; return !on && (seen || juice.time > giveUp || heroGone(heroById(world, heroId))); };
-      } else if (hold && heldKey) { const heroId = hero.id, until = juice.time + hold; extra.until = () => juice.time > until || heroGone(heroById(world, heroId)); } // 看秒數的：英雄倒下也收掉
+        extra.until = () => { const on = heroBuffActive(world, heroOf(world, heroId), it, ev.skillId); seen ||= on; return !on && (seen || juice.time > giveUp || heroGone(heroOf(world, heroId))); };
+      } else if (hold && heldKey) { const heroId = hero.id, until = juice.time + hold; extra.until = () => juice.time > until || heroGone(heroOf(world, heroId)); } // 看秒數的：英雄倒下也收掉
       else if (hold || watched) { const until = juice.time + (hold || 0.6); extra.until = () => juice.time > until; } // watched 卻沒跟著英雄（配方寫錯）：當成 0.6 秒，不會永遠留著
       let made = null;
       if (it.sustain) extra.until = () => juice.time > (made?.keepUntil ?? 0);
