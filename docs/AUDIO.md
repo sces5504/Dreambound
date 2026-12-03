@@ -106,7 +106,7 @@
 | `miniboss.thornFly` | `enemy_bolt` | 血棘飛出（200ms 一次） | src/sim/miniboss_effects.js:107 |
 | `miniboss.zone` | `ice_hit` | 冰環區域 | src/sim/miniboss_effects.js:180 |
 | `miniboss.bleed` | `proc` | 血棘流血 | src/sim/miniboss_effects.js:89 |
-| `boss.intro` | `boss_intro` `boss_intro_holy` `boss_intro_ice` `boss_intro_fire` `boss_intro_star` `boss_intro_dark` `boss_intro_earth` | 首領登場（一次）：依首領屬性（聖、冰、火、星、暗、大地） | src/sim/encounter.js:135<br>src/sim/enemies/ink_bosses.js:59 |
+| `boss.intro` | `boss_intro` `boss_intro_holy` `boss_intro_ice` `boss_intro_fire` `boss_intro_star` `boss_intro_dark` `boss_intro_earth` | 首領登場（一次）：依首領屬性（聖、冰、火、星、暗、大地） | src/sim/encounter.js:144<br>src/sim/enemies/ink_bosses.js:59 |
 | `boss.phase` | `boss_phase` `boss_phase_holy` `boss_phase_ice` `boss_phase_fire` `boss_phase_star` `boss_phase_dark` `boss_phase_earth` | 首領轉階段（一次）：依首領屬性 | src/sim/enemies/ink_bosses.js:77 |
 | `boss.partnerDown` | `boss_phase` `boss_phase_holy` `boss_phase_ice` `boss_phase_fire` `boss_phase_star` `boss_phase_dark` `boss_phase_earth` | 雙首領之一倒下（另一位狂暴） | src/sim/combat.js:245 |
 | `enemy.rage` | `boss_phase` `boss_phase_holy` `boss_phase_ice` `boss_phase_fire` `boss_phase_star` `boss_phase_dark` `boss_phase_earth` | 敵人狂暴（首領＝依屬性） | src/sim/batches/zone_special_maw.js:110<br>src/sim/batches/zone_special_maw_moves_b.js:188<br>src/sim/batches/zone_special_polaris.js:149<br>src/sim/batches/zone_special_polaris.js:204<br>src/sim/batches/zone_special_polaris_monster.js:181<br>src/sim/batches/zone_special_primus_phase.js:210<br>…共 8 處 |
@@ -125,9 +125,9 @@
 | `enemy.beamGrow` | （刻意安靜） | 光束變長：只是更新 | src/sim/batches/zone_special_erebos_moves_b.js:174 |
 | `enemy.camo` | （刻意安靜） | 敵人隱身：刻意安靜（不洩露位置） | src/sim/batches/zone_darkcave.js:361 |
 | `door.seal` | `door_seal` | 封門（進戰鬥） | src/sim/encounter.js:32<br>src/sim/room_sections.js:53 |
-| `door.open` | `exit_open` | 門打開 | src/sim/encounter.js:188<br>src/sim/room_sections.js:88 |
+| `door.open` | `exit_open` | 門打開 | src/sim/encounter.js:197<br>src/sim/room_sections.js:88 |
 | `exit.open` | `exit_open` | 出口打開 | src/sim/encounter.js:122<br>src/sim/tutorial.js:121 |
-| `room.clear` | `room_clear` | 清房（一次） | src/sim/encounter.js:187 |
+| `room.clear` | `room_clear` | 清房（一次） | src/sim/encounter.js:196 |
 | `section.clear` | （刻意安靜） | 區段清完：清房另有 room.clear | src/sim/room_sections.js:87 |
 | `link.warp` | `warp` | 區段之間傳送 | src/sim/room_sections.js:169 |
 | `rmm.warp` | `warp` | 房間修飾器傳送 | src/sim/batches/roommods_more.js:136 |
@@ -233,11 +233,11 @@
   
   | kind | 音效鍵 | 呼叫位置 |
   |---|---|---|
-  | `click` | `ui_click` | src/ui/lucid_window.js:55<br>src/ui/lucid_window.js:68<br>src/ui/mates_panel.js:68<br>src/ui/mates_panel.js:73<br>src/ui/screen_codex.js:223<br>src/ui/screen_codex.js:224<br>src/ui/screen_codex.js:225<br>src/ui/screen_codex.js:232<br>src/ui/screen_lobby.js:78<br>src/ui/screen_lobby.js:79<br>src/ui/screen_lobby.js:80<br>src/ui/screen_lobby.js:81<br>src/ui/screen_lobby.js:83<br>src/ui/screen_lobby.js:84<br>src/ui/screen_lobby.js:85<br>src/ui/screen_lobby.js:86<br>src/ui/screen_lobby.js:181<br>src/ui/screen_lobby.js:193<br>src/ui/screen_lobby.js:214<br>src/ui/screen_lobby.js:242<br>src/ui/screen_map.js:167<br>src/ui/screen_pause.js:34<br>src/ui/screen_pause.js:43<br>src/ui/screen_results.js:40<br>src/ui/screen_results.js:41<br>src/ui/screen_select.js:91<br>src/ui/screen_select.js:102<br>src/ui/screen_select.js:117<br>src/ui/screen_select.js:127<br>src/ui/screen_select.js:137<br>src/ui/screen_title.js:26<br>src/ui/screen_title.js:27<br>src/ui/screen_title.js:28 |
-| `close` | `ui_close` | src/ui/lucid_window.js:64<br>src/ui/screen_codex.js:243<br>src/ui/screen_lobby.js:248<br>src/ui/screen_map.js:197<br>src/ui/screen_pause.js:31<br>src/ui/star_board.js:95 |
+  | `click` | `ui_click` | src/ui/lobby_help.js:42<br>src/ui/lobby_help.js:75<br>src/ui/lucid_window.js:55<br>src/ui/lucid_window.js:68<br>src/ui/mates_panel.js:68<br>src/ui/mates_panel.js:73<br>src/ui/screen_codex.js:223<br>src/ui/screen_codex.js:224<br>src/ui/screen_codex.js:225<br>src/ui/screen_codex.js:232<br>src/ui/screen_lobby.js:79<br>src/ui/screen_lobby.js:80<br>src/ui/screen_lobby.js:81<br>src/ui/screen_lobby.js:82<br>src/ui/screen_lobby.js:84<br>src/ui/screen_lobby.js:85<br>src/ui/screen_lobby.js:86<br>src/ui/screen_lobby.js:87<br>src/ui/screen_lobby.js:182<br>src/ui/screen_lobby.js:194<br>src/ui/screen_lobby.js:215<br>src/ui/screen_lobby.js:244<br>src/ui/screen_map.js:167<br>src/ui/screen_pause.js:34<br>src/ui/screen_pause.js:43<br>src/ui/screen_results.js:40<br>src/ui/screen_results.js:41<br>src/ui/screen_select.js:91<br>src/ui/screen_select.js:102<br>src/ui/screen_select.js:117<br>src/ui/screen_select.js:127<br>src/ui/screen_select.js:137<br>src/ui/screen_title.js:26<br>src/ui/screen_title.js:27<br>src/ui/screen_title.js:28 |
+| `close` | `ui_close` | src/ui/lobby_help.js:72<br>src/ui/lucid_window.js:64<br>src/ui/screen_codex.js:243<br>src/ui/screen_lobby.js:250<br>src/ui/screen_map.js:197<br>src/ui/screen_pause.js:31<br>src/ui/star_board.js:95 |
 | `deny` | `ui_deny` | src/ui/edit_panel.js:105<br>src/ui/star_board.js:88 |
 | `equip` | `ui_equip` | src/ui/edit_panel.js:105<br>src/ui/star_board.js:91 |
 | `hover` | `ui_hover` | src/ui/dom.js:11<br>src/ui/edit_panel.js:117<br>src/ui/mates_panel.js:79 |
-| `open` | `ui_open` | src/ui/screen_lobby.js:180<br>src/ui/screen_lobby.js:213<br>src/ui/screen_pause.js:30<br>src/ui/screen_select.js:133 |
-| `start` | `ui_start` | src/ui/screen_lobby.js:217<br>src/ui/screen_select.js:139 |
+| `open` | `ui_open` | src/ui/lobby_help.js:40<br>src/ui/screen_lobby.js:181<br>src/ui/screen_lobby.js:214<br>src/ui/screen_pause.js:30<br>src/ui/screen_select.js:133 |
+| `start` | `ui_start` | src/ui/lobby_help.js:89<br>src/ui/screen_lobby.js:218<br>src/ui/screen_select.js:139 |
   

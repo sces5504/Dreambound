@@ -264,3 +264,23 @@
 - **沒有自己配方的首領**：三誓斷界者、幽渦術者、曙核守望者等的命中特效走通用配方。
 - **看不清楚的圖**：暮顎吞誓者、巡獵者幻影、幽渦渦核、裂袖刀影、墨簷哨在暗色地面上對比太低；沉鐘守衛的影子寬度不對。
 - **還是舊圖**：芒童、熔心幼龍（英雄召喚物）；三位遠程角色的普攻投射物都是預設的青綠光彈。
+
+## 2026-12-03 第三輪（推上線前：受擊無敵查證、規格包還沒加的、可疑特效）
+
+**受擊無敵**：原版規格**沒有**一般的受擊無敵（Hero.cs 受傷只 MarkAsInCombat；英雄不會僵直 `StaggerSettings.HeroDefault enabled=false`）。規格有的是：
+- `Se_HeroOneShotProtection`：生命 ≥80% 時被打到 ≤15% → 改成留 15%（窗口 0.5 秒，每房一次）。**本作沒做**。
+- 星座「膽小鬼人偶」`Se_Star_L_PostHitDamageImmune`：受傷後 1 秒免疫傷害，冷卻 14／12／10 秒。本作的 `post_hit_immune`（霧鏡之星，src/sim/stars.js starHitImmune）是「擋掉一下」，跟規格不同。
+- 本作現在每次受傷 0.3 秒無敵（src/sim/combat.js:171，本作自己加的；身上狀態的跳傷、地面持續傷害已排除，使用者 2026-12-03 決定）。使用者沒有對 0.3 秒本身做過決定。
+
+**規格包還沒加的**（英雄 9／9、星座 305／305、記憶與精華除了 removed.js 都在，處理器都不是空的）：
+1. 五位特殊首領（顎甲、遺忘獵者、厄瑞玻斯、曙核守望者、晝蝕雙相者）正常遊玩到不了，只有測試控制台 `fight`（入口流程：末日之口任務、獵人綁架、輝光碎片→神秘之地、約拿斯密室→無星之路）。
+2. 區域專屬房間修飾器約 15 種（礦潮穴 DarkCondensationZone／VeilOfDark、寂鐘原 SymbioteHabitat／ToxicArea／UnstableRatSwarm、熔脊 FireDevil／MeteoricLife／RiskOfMeteors、風桅 GazeOfErebos／GravityTraining／StarCookie、霜燧 ArcticTerritory／SpawnPileOfSnow）——當初理由「沒有那一區」已經不成立。
+3. 區域索引 ≥2 的祭壇：淨化祭壇、Paradox、MirrorOfRemorse、Entanglement、JonasChamberRift。
+4. 其他：幸運祭壇、中途放棄結算、區域路線代幣、熟練度的小頭目擊殺、鎏影遊蜥（金蜥蜴）、星塵說書人、訓練假人、CorruptedChaos、寶物商人、藏寶圖任務、漆黑礦石（5%）。小怪招式差異與首領規格差異見 ENEMY_MOVES_AUDIT §3、本檔第二輪。
+5. 過期註解：gem_effects.js:69、run_events.js:44（說「本作沒有」的首領現在有了）、zone_special_primus.js:110（清醒夢已存在，惡清醒夢的星塵加成卻算 0）。
+
+**可疑特效**（靜態檢查）：
+- 側視特效還在用：heavy-cleave（斷罪巨劍、屠場重斬）、ice-spikes（寒潮俯衝，且固定 7.5 格 > 判定 4.6）、spear-sweep（mercy_hammer、開卷斬）、earth-spike（鑽地、bone_crusher、小頭目血棘）、frost-nova（冰殼、寒衝、寒氣擴散、寒冷衝擊波）、spin-slash（迴刃、飛刃圍舞、蝕心重擊）。
+- 特效大小對不上判定：湮滅戰吼（20 格錐形 vs 約 4 格）、冰川巨槌、巨顎吞噬、沉默割喉、燼泉禮。
+- 8 個觸發型精華觸發時完全沒有特效：binding_ring、crimson_crucible、sprout_core、overflow_cup、rimeplate_link、aftergold_scale、feather_etch、rimegap_awl。
+- 特殊首領（三誓、厄瑞玻斯、曙核守望者、棘契伴獸）沒有 ENEMY_FX；綴頁、輕語、燼織的普攻用預設青色彈。芒童、熔心幼龍還是舊圖。

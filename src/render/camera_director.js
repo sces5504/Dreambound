@@ -1,7 +1,7 @@
 // 運鏡導演（只在顯示層）：讀模擬的 cutscene.start／cutscene.skip／cutscene.end 與 camera.cue 事件，
 // 決定鏡頭要看哪裡、拉多近，並畫電影黑邊與首領名稱字卡（DOM 疊層，不受後製縮放影響）。
 // 時間跟著模擬 tick 走（tickCamera 每 tick 呼叫 tick()），所以同一段演出在任何螢幕更新率下鏡頭路徑都一樣。
-// 鏡頭腳本 shots：[{ t 秒, focus: "hero" | { entityId } | { x, y }, zoom, ease 秒（追上需要的大約時間） }]，由 src/sim/cutscene.js 的呼叫者提供。
+// 鏡頭腳本 shots：[{ t 秒, focus: "hero" | { entityId, dx?, dy? } | { x, y }, zoom, ease 秒（追上需要的大約時間） }]，由 src/sim/cutscene.js 的呼叫者提供。
 // 呼叫者：renderer.js（handle、tick、target、zoom、reset）。
 
 import { t as tr } from "../content/locale.js";
@@ -79,8 +79,10 @@ export function createCameraDirector({ dom = true } = {}) {
     if (!s) return null;
     let p = null;
     if (s.focus === "hero" || !s.focus) p = world.hero;
-    else if (s.focus.entityId !== undefined) p = world.entities.find((e) => e.id === s.focus.entityId) ?? world.hero;
-    else p = s.focus;
+    else if (s.focus.entityId !== undefined) {
+      const e = world.entities.find((en) => en.id === s.focus.entityId);
+      p = e ? { x: e.x + (s.focus.dx ?? 0), y: e.y + (s.focus.dy ?? 0) } : world.hero; // dx／dy：跟著實體、再偏一點（首領登場的遠景）
+    } else p = s.focus;
     return { x: p.x, y: p.y, k: Math.min(1, DT / Math.max(0.05, (s.ease ?? 0.6) * 0.45)) };
   }
 

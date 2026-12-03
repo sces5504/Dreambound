@@ -741,14 +741,14 @@ export const EVENT_SITES = {
   "src/sim/tutorial.js:121"
  ],
  "boss.intro": [
-  "src/sim/encounter.js:135",
+  "src/sim/encounter.js:144",
   "src/sim/enemies/ink_bosses.js:59"
  ],
  "room.clear": [
-  "src/sim/encounter.js:187"
+  "src/sim/encounter.js:196"
  ],
  "door.open": [
-  "src/sim/encounter.js:188",
+  "src/sim/encounter.js:197",
   "src/sim/room_sections.js:88"
  ],
  "spawn": [
@@ -1085,7 +1085,16 @@ export const UI_SITES = {
   "src/ui/edit_panel.js:105",
   "src/ui/star_board.js:88"
  ],
+ "open": [
+  "src/ui/lobby_help.js:40",
+  "src/ui/screen_lobby.js:181",
+  "src/ui/screen_lobby.js:214",
+  "src/ui/screen_pause.js:30",
+  "src/ui/screen_select.js:133"
+ ],
  "click": [
+  "src/ui/lobby_help.js:42",
+  "src/ui/lobby_help.js:75",
   "src/ui/lucid_window.js:55",
   "src/ui/lucid_window.js:68",
   "src/ui/mates_panel.js:68",
@@ -1094,18 +1103,18 @@ export const UI_SITES = {
   "src/ui/screen_codex.js:224",
   "src/ui/screen_codex.js:225",
   "src/ui/screen_codex.js:232",
-  "src/ui/screen_lobby.js:78",
   "src/ui/screen_lobby.js:79",
   "src/ui/screen_lobby.js:80",
   "src/ui/screen_lobby.js:81",
-  "src/ui/screen_lobby.js:83",
+  "src/ui/screen_lobby.js:82",
   "src/ui/screen_lobby.js:84",
   "src/ui/screen_lobby.js:85",
   "src/ui/screen_lobby.js:86",
-  "src/ui/screen_lobby.js:181",
-  "src/ui/screen_lobby.js:193",
-  "src/ui/screen_lobby.js:214",
-  "src/ui/screen_lobby.js:242",
+  "src/ui/screen_lobby.js:87",
+  "src/ui/screen_lobby.js:182",
+  "src/ui/screen_lobby.js:194",
+  "src/ui/screen_lobby.js:215",
+  "src/ui/screen_lobby.js:244",
   "src/ui/screen_map.js:167",
   "src/ui/screen_pause.js:34",
   "src/ui/screen_pause.js:43",
@@ -1121,21 +1130,17 @@ export const UI_SITES = {
   "src/ui/screen_title.js:28"
  ],
  "close": [
+  "src/ui/lobby_help.js:72",
   "src/ui/lucid_window.js:64",
   "src/ui/screen_codex.js:243",
-  "src/ui/screen_lobby.js:248",
+  "src/ui/screen_lobby.js:250",
   "src/ui/screen_map.js:197",
   "src/ui/screen_pause.js:31",
   "src/ui/star_board.js:95"
  ],
- "open": [
-  "src/ui/screen_lobby.js:180",
-  "src/ui/screen_lobby.js:213",
-  "src/ui/screen_pause.js:30",
-  "src/ui/screen_select.js:133"
- ],
  "start": [
-  "src/ui/screen_lobby.js:217",
+  "src/ui/lobby_help.js:89",
+  "src/ui/screen_lobby.js:218",
   "src/ui/screen_select.js:139"
  ]
 };

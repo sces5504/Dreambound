@@ -18,9 +18,9 @@ const EREBOS = {
     intro: {
       seconds: 3.6,
       shots: [
-        { t: 0, focus: { x: 25, y: 25 }, zoom: 0.85, ease: 1 },
-        { t: 1.3, focus: { x: 25, y: 16.5 }, zoom: 1.55, ease: 0.7 },
-        { t: 2.6, focus: { x: 25, y: 16.5 }, zoom: 1.8, ease: 0.4 },
+        { t: 0, focus: { boss: true, dy: 3 }, zoom: 0.85, ease: 1 },
+        { t: 1.3, focus: { boss: true, dy: -0.4 }, zoom: 1.55, ease: 0.7 },
+        { t: 2.6, focus: { boss: true, dy: -0.4 }, zoom: 1.8, ease: 0.4 },
         { t: 3.15, focus: "hero", zoom: 1, ease: 0.45 },
       ],
     },
