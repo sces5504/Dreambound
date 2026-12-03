@@ -133,7 +133,7 @@ const locale = {
   "skill.sneeze.name": "霆息", // 規格 portable 原創名
   "skill.sneeze.desc": "一個巨大又清爽的噴嚏的記憶：朝前方用力打一個噴嚏。這個記憶完全沒有用。冷卻 {p.cooldown} 秒。",
   "skill.sparkling_water_gun.name": "淨泡", // 規格 portable 原創名
-  "skill.sparkling_water_gun.desc": "射出 {p.length} 格的穿透汽泡水柱：敵人受 1 點純粹傷害並暈眩 {p.stun} 秒；自己回復 {pct.healAp} 法力的生命並清除火焰層數。{p.charges} 格充能，冷卻 {p.cooldown} 秒，只在戰鬥中減少。",
+  "skill.sparkling_water_gun.desc": "射出 {p.length} 格的穿透汽泡水柱：敵人受 1 點純粹傷害並暈眩 {p.stun} 秒；自己回復 {pct.healAp} 法力的生命並清除火焰層數，被水柱碰到的隊友也一樣。{p.charges} 格充能，冷卻 {p.cooldown} 秒，只在戰鬥中減少。",
   "skill.starfall.name": "墜星雨", // 規格 portable 原創名
   "skill.starfall.desc": "周圍 {p.radius} 格內有敵人時才能施放：對 {p.searchRadius} 格內的隨機敵人（生命越高越容易被選中）降下約 4 顆星星（{p.countBase}＋每級 {p.countPerLevel} 顆），每顆造成 {dmg.star}。冷卻 {p.cooldown} 秒。",
   "skill.shadow_walk.name": "潛影穿行", // 本作命名
@@ -163,7 +163,7 @@ const locale = {
   "skill.immolation.name": "焚身", // 本作命名
   "skill.immolation.desc": "點燃自己 {p.duration} 秒：分 {p.selfTicks} 次失去目前生命的 {pct.sacrifice}（不會致死），移速 +{p.speedBase}%（每級 +{p.speedPerLevel}%），每 {p.burnInterval} 秒對 {p.radius} 格內的敵人造成 {dmg.burn}。結束後才開始冷卻 {p.cooldown} 秒。",
   "skill.inspire.name": "勵嘯", // 本作命名
-  "skill.inspire.desc": "怒吼鼓舞自己 {p.duration} 秒並重置普攻：攻速 +{p.hasteBase}%（每級 +{p.hastePerLevel}%），每次攻擊追加 {dmg.bonus}；自己受到 {p.selfMultiplier} 倍效果。結束後才開始冷卻 {p.cooldown} 秒。",
+  "skill.inspire.desc": "怒吼鼓舞自己與 {p.radius} 格內的隊友 {p.duration} 秒並重置普攻：攻速 +{p.hasteBase}%（每級 +{p.hastePerLevel}%），每次攻擊追加 {dmg.bonus}；自己受到 {p.selfMultiplier} 倍效果。結束後才開始冷卻 {p.cooldown} 秒。",
 };
 
 const need = (fields) => (p) => fields.filter((f) => typeof p[f] !== "number" || !Number.isFinite(p[f])).map((f) => `參數 ${f} 必須是數字`);

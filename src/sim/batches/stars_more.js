@@ -12,7 +12,8 @@ import { nextFloat } from "../rng.js";
 import { val, applyMods, modsMaxHp, countElementSkills, every, onHurt, cutDodge, hpRatio, hasShield } from "./stars_more_kit.js";
 import { starSkillMods } from "./stars_more_skill.js";
 import { dropRegenOrb } from "../progression.js";
-import { seatTag } from "../heroes.js";
+import { seatTag, matesOf } from "../heroes.js";
+import { grantUnstoppable } from "../skills/skill_kit.js";
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const ELEMENT_KEYS = ["el_fire", "el_cold", "el_light", "el_dark"];
@@ -409,15 +410,16 @@ export const STAR_MORE_HANDLERS = {
   },
 
   /**
-   * 護群（Se_Star_Nachia_L_AllyUnstoppable）：英雄給友方（本作設計：單人遊戲的友方＝自己的召喚物）有益效果時（治療、護盾、增益；
-   * heroes_more_common.js notifyBenefit），對方不可阻擋 v 秒（召喚物 ×(1+summonAmp)）；每個目標 perTarget 秒一次。
+   * 護群（Se_Star_Nachia_L_AllyUnstoppable）：英雄給友方（召喚物；多人還有隊友）有益效果時（治療、護盾、增益；
+   * heroes_more_common.js notifyBenefit），對方不可阻擋 v 秒（召喚物 ×(1+summonAmp)，隊友一倍）；每個目標 perTarget 秒一次。
    */
   starAllyUnstoppable(world, hero, def, v, { level }) {
     const last = new Map();
     (hero.hmOnBenefit ??= []).push((w, h, target) => {
-      if (!target?.alive || target === h || target.type !== "summon") return;
+      if (!target?.alive || target === h || (target.type !== "summon" && target.type !== "hero")) return;
       if (w.tick - (last.get(target.id) ?? -1e9) < ticks(val(def, level, "perTarget"))) return;
       last.set(target.id, w.tick);
+      if (target.type === "hero") { grantUnstoppable(w, target, v); return; } // 多人的隊友：走英雄的不可阻擋（各來源各記各的）
       const seconds = v * (1 + val(def, level, "summonAmp"));
       if (target.starBaseUnstoppable === undefined) target.starBaseUnstoppable = !!target.unstoppable;
       target.unstoppable = true;
@@ -432,17 +434,22 @@ export const STAR_MORE_HANDLERS = {
   },
 
   /**
-   * 分光（Se_Star_Aurena_L_ShareHeal）：自己回復生命時，radius 格內生命比例最低（未滿血）的友方召喚物回復回復量的 v（本作設計：友方＝召喚物）。
+   * 分光（Se_Star_Aurena_L_ShareHeal）：自己回復生命時，radius 格內生命比例最低（未滿血）的友方回復回復量的 v（友方＝召喚物＋多人的隊友）。
    * 掛在 combat.js heal 的 target.onHealed；分出去的治療不會再分。
    */
   starShareHeal(world, hero, def, v, { level }) {
-    (hero.onHealed ??= []).push((w, h, gained) => {
+    (hero.onHealed ??= []).push((w, h, gained, reason) => {
+      if (reason === "starShare") return; // 分出去的治療不會再分（多人：兩位都有這顆星時不會互相來回分）
       const radius = val(def, level, "radius");
       let best = null, bestRatio = 0.999;
       for (const e of w.entities) {
         if (!e.alive || e.type !== "summon" || e.team !== h.team || dist(e, h) > radius + e.r) continue;
         const r = e.hp / Math.max(1, e.maxHp);
         if (r < bestRatio) { best = e; bestRatio = r; }
+      }
+      for (const m of matesOf(w, h, h, radius)) { // 多人：隊友也算友方（比例一樣低時召喚物優先＝單人的順序不變）
+        const r = m.hp / Math.max(1, m.maxHp);
+        if (r < bestRatio) { best = m; bestRatio = r; }
       }
       if (best) heal(w, best, gained * v, "starShare");
     });

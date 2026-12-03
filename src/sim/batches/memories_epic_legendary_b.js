@@ -7,7 +7,8 @@ import { angleTo, dist, clamp, lerp } from "../geometry.js";
 import { applyStatus, applyElement, elementStacks } from "../statuses.js";
 import { addShield, heal } from "../combat.js";
 import { startCooldown, castComplete, skillDamage, cutCooldown, cutCooldownRatio, growth, skillReady } from "../skills/skill_common.js";
-import { victimsIn, ready, cast, stepCast, dashAction, stepDash, emitFx, strike, skillProjectile, holdUnstoppable, releaseUnstoppable } from "../skills/skill_kit.js";
+import { victimsIn, ready, cast, stepCast, dashAction, stepDash, emitFx, strike, skillProjectile, holdUnstoppable, releaseUnstoppable, grantUnstoppable } from "../skills/skill_kit.js";
+import { matesOf } from "../heroes.js";
 import { ACTIVE, lvl, byLevel, targetPoint, displace, isMeleeHero, teleport, syncBonus, aimAngle, attackSpeedNow, lockCooldown, releaseLockedCooldown } from "./memories_epic_legendary_a.js";
 
 // 規格 Ai_E_MassCleanse：可淨化狀態＋Slow／Cripple／Root／Silence／Stun／Blind／ArmorReduction／HealReduction 類效果＋擾視（迷惘）；元素狀態另計數
@@ -19,8 +20,8 @@ function cutCooldownByFullRatio(world, skill, ratio) {
 }
 
 // ---------------------------------------------------------------- 淨域 St_E_MassCleanse（skill.0046）
-// 淨化目標地點（9 格內、半徑 3.5）：敵人受到 3 AP 光並被擊飛；範圍內的英雄（單人遊戲的「友方」）不可阻擋 1.5 秒、
-// 移除大部分負面狀態，每移除一種元素狀態回復 0.8 AP 生命。
+// 淨化目標地點（9 格內、半徑 3.5）：敵人受到 3 AP 光並被擊飛；範圍內的友方（自己；多人還有圈內的隊友）不可阻擋 1.5 秒、
+// 移除大部分負面狀態，每移除一種元素狀態回復 0.8 AP 生命（治療量看施放者的 AP）。
 export const epMassCleanse = {
   ...ready,
   use(world, hero, skill) {
@@ -37,17 +38,22 @@ export const epMassCleanse = {
       if (!hero.alive) return;
       strike(w, hero, skill, shape, p.dmg.cleanse, { each: () => ({ knockup: 1, hitstop: 0.04 }) }); // 規格 knockupAmount 1、doKnockback 0（沒有水平擊退）
     });
-    if (dist(hero.x, hero.y, pt.x, pt.y) <= p.radius + hero.r) {
+    /** 淨化一位友方：清負面狀態、每種元素狀態回一次血、解除詛咒。 */
+    const cleanse = (who) => {
       let elements = 0;
-      for (const key of Object.keys(hero.statuses)) {
-        if (key.startsWith("el_")) { elements++; delete hero.statuses[key]; emit(world, "status", { targetId: hero.id, status: key, on: false }); }
-        else if (CLEANSABLE.includes(key)) { delete hero.statuses[key]; emit(world, "status", { targetId: hero.id, status: key, on: false }); }
+      for (const key of Object.keys(who.statuses)) {
+        if (key.startsWith("el_")) { elements++; delete who.statuses[key]; emit(world, "status", { targetId: who.id, status: key, on: false }); }
+        else if (CLEANSABLE.includes(key)) { delete who.statuses[key]; emit(world, "status", { targetId: who.id, status: key, on: false }); }
       }
-      if (elements) heal(world, hero, hero.stats.abilityPower * p.healAp * growth(skill, 1) * elements, "massCleanse");
+      if (elements) heal(world, who, hero.stats.abilityPower * p.healAp * growth(skill, 1) * elements, "massCleanse");
       if (world.activeCurses?.length) world.flags.cleanseCurses = true; // 規格 Ai_E_MassCleanse：CurseStatusEffect 全部銷毀（run 層移除：src/run/run_events.js）
+      emitFx(world, skill, "buff", { x: who.x, y: who.y, seconds: p.unstoppable });
+    };
+    if (dist(hero.x, hero.y, pt.x, pt.y) <= p.radius + hero.r) {
+      cleanse(hero);
       skill.state.unstoppableUntil = world.tick + ticks(p.unstoppable);
-      emitFx(world, skill, "buff", { x: hero.x, y: hero.y, seconds: p.unstoppable });
     }
+    for (const mate of matesOf(world, hero, pt, p.radius)) { cleanse(mate); grantUnstoppable(world, mate, p.unstoppable); } // 多人：圈內的隊友
     castComplete(world, hero, skill);
   },
   tick(world, hero, skill) {

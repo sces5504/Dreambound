@@ -33,6 +33,14 @@ export const isActiveHero = (hero) => !!hero && hero.alive && !hero.knockedOut &
 export const isPresentHero = (hero) => isActiveHero(hero) && !hero.away;
 export const presentHeroes = (world) => world.heroes.filter(isPresentHero);
 /**
+ * 多人：這位英雄的隊友（在場、沒倒地、不含自己）。at＋r 有給＝只要離 at 在 r 格內的（算上身體半徑）。單人＝[]。
+ * 「給友方」的治療／護盾／增益用它找隊友（規格 COOP_CONTENT_RULES「友方範圍」：範圍與條件照各能力自己的規格，不是一律全隊）。
+ */
+export function matesOf(world, hero, at = null, r = Infinity) {
+  if (world.heroes.length <= 1) return [];
+  return world.heroes.filter((m) => m !== hero && isPresentHero(m) && (!at || Math.hypot(m.x - at.x, m.y - at.y) <= r + m.r));
+}
+/**
  * 多人的連線狀態（房主端 src/net/host.js 呼叫）：away＝失聯（清掉輸入、留在場上）；left＝保留期到了或主動離開（從這一局移除：
  * 不能行動、打不到、不畫、不算人數）。
  */
@@ -84,6 +92,11 @@ const RETARGET_SECONDS = [1, 4];
 export function targetHero(world, enemy) {
   const heroes = world.heroes;
   if (heroes.length <= 1) return heroes[0] ?? null;
+  // 嘲諷（燼泉禮）：期間內一直打嘲諷他的那位英雄（規格 COOP_CONTENT_RULES「原指定仇恨／強制嘲諷優先；目標失效時才重選」）。不抽亂數。
+  if (enemy.tauntHeroId && enemy.tauntUntil > world.tick) {
+    const taunter = heroById(world, enemy.tauntHeroId);
+    if (isActiveHero(taunter)) { enemy.targetHeroId = taunter.id; return taunter; }
+  }
   let target = enemy.targetHeroId ? heroById(world, enemy.targetHeroId) : null;
   const due = !enemy.action && world.tick >= (enemy.retargetAt ?? 0);
   if (!isActiveHero(target) || due) {

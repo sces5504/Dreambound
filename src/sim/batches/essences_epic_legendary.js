@@ -5,7 +5,7 @@
 import { emit, schedule, ticks, enemiesOf, addEntity, moveEntity, nearestEnemyOf } from "../world.js";
 import { dist, dist2, angleTo, wrapAngle } from "../geometry.js";
 import { nextFloat, int } from "../rng.js";
-import { seatTag } from "../heroes.js";
+import { seatTag, matesOf } from "../heroes.js";
 import { heal, addShield } from "../combat.js";
 import { applyStatus, applyElement, elementStacks } from "../statuses.js";
 import { spawnProjectile } from "../projectiles.js";
@@ -68,14 +68,23 @@ const essences = {
     });
   },
 
-  /** 綻芽接（Gem_E_Blossom）：此技能傷害 −70%；造成傷害時把傷害量的一部分轉為治療（規格隨機治療附近友方，單人＝自己）。 */
+  /** 綻芽接（Gem_E_Blossom）：此技能傷害 −70%；造成傷害時把傷害量的一部分轉為治療，治療 20 格內隨機一位友方（自己與多人的隊友；
+   *  權重＝clamp(1−生命比例, 0.001, 1)，越缺血越容易被選到）。只有自己一個候選時不抽亂數（單人＝自己，結果不變）。 */
   elBlossom(world, hero, skill, p, q) {
     if (!skill) return;
     const ratio = gv(p.ratio, q);
     skill.hitMods.push(() => ({ amp: -p.reduce }));
     skill.onSkillHit.push((w, h, t, hit, r) => {
       if (!r?.amount) return;
-      if (heal(w, h, r.amount * ratio, "essence") > 0) emit(w, "essence.proc", { kind: "elBloomHeal", x: h.x, y: h.y });
+      const pool = [h, ...matesOf(w, h, h, 20)];
+      let who = h;
+      if (pool.length > 1) {
+        const weights = pool.map((e) => Math.min(1, Math.max(0.001, 1 - e.hp / Math.max(1, e.maxHp))));
+        let roll = nextFloat(w.rng) * weights.reduce((a, b) => a + b, 0);
+        who = pool[pool.length - 1];
+        for (let i = 0; i < pool.length; i++) { roll -= weights[i]; if (roll < 0) { who = pool[i]; break; } }
+      }
+      if (heal(w, who, r.amount * ratio, "essence") > 0) emit(w, "essence.proc", { kind: "elBloomHeal", x: who.x, y: who.y });
     });
   },
 

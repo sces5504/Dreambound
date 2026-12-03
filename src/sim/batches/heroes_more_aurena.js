@@ -15,14 +15,15 @@ import { startCooldown, castComplete, cutCooldownRatio, skillReady, growth } fro
 import { lockUltimateCharge } from "../ultimate_charge.js";
 import { ready, cast, stepCast, strike, skillProjectile, emitFx, dashAction, stepDash, victimsIn } from "../skills/skill_kit.js";
 import { aimPoint, heroHeal, payHealth, lifeRatio } from "./heroes_more_common.js";
+import { matesOf } from "../heroes.js";
 
 const isBoss = (t) => !!(t.boss || t.miniBoss);
 const linear = (x) => x;
 /** 只打某一個目標的小範圍命中（被動追加傷害用；仍走 strike 才有統一特效）。 */
 const strikeOne = (world, hero, skill, t, dmg, each = {}) =>
   strike(world, hero, skill, { kind: "circle", x: t.x, y: t.y, r: t.r + 0.05 }, dmg, { filter: (x) => x === t, each: () => each });
-/** 範圍內的友方召喚物（伊芮的治療可給友方；單人時通常沒有）。 */
-const alliesIn = (world, hero, test) => world.entities.filter((e) => e.alive && e.type === "summon" && e.team === hero.team && test(e));
+/** 範圍內的友方（伊芮的治療可給友方）：友方召喚物＋多人的隊友（在場、沒倒地；不含自己）。單人時通常沒有。 */
+const alliesIn = (world, hero, test) => [...world.entities.filter((e) => e.alive && e.type === "summon" && e.team === hero.team && test(e)), ...matesOf(world, hero).filter(test)];
 
 // ───────────── 被動 ─────────────
 
@@ -170,6 +171,7 @@ export const aurenaCopperGlint = {
           skillProjectile(w2, hh, skill, {
             x: hh.x + Math.cos(ja) * jr, y: hh.y + Math.sin(ja) * jr, dir,
             speed: p.speed, r: p.radius, range: p.length, pierce: true, dmg: p.dmg.shot,
+            onAllyHit: (w3, mate) => heroHeal(w3, hh, mate, p.allyHealAp * hh.stats.abilityPower * growth(skill, p.allyHealM), "copperGlint"), // 規格：命中友方＝治療（0.18 AP，成長 ×0.75）
           });
         });
       }

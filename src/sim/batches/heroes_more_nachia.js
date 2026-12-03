@@ -18,6 +18,8 @@ import { lockUltimateCharge } from "../ultimate_charge.js";
 import { ready, cast, stepCast, strike, skillProjectile, emitFx, easeOutQuad } from "../skills/skill_kit.js";
 import { aimPoint, walkablePoint, enemiesNear, pointShot, buffAny, heroHeal, heroShield, notifyBenefit } from "./heroes_more_common.js";
 import { spawnSummon, summonsOf, ownerSkill } from "./heroes_more_summons.js";
+import { matesOf, heroById, withHero } from "../heroes.js";
+import { setArmorBonus } from "./essences_epic_legendary_kit.js";
 
 const L = (skill) => skill.level ?? 1;
 const isBoss = (t) => !!(t.boss || t.miniBoss);
@@ -35,10 +37,24 @@ function ensureHeroAttackEffect(hero) {
  */
 export function actorAttackEffect(world, actor, target, info) {
   if (info.type === "others" || !(info.strength > 0.001)) return;
+  if (!world.hero?.alive) return;
+  // 多人：結契／祝禱掛在隊友身上時，爆發與追擊彈算在給的人（輕語）身上——以他為焦點執行（狀態上記了 ownerId；單人沒有這個欄位）
+  for (const key of ["pack_bond", "serpent_blessing"]) {
+    const st = actor.statuses?.[key], owner = st?.ownerId ? heroById(world, st.ownerId) : null;
+    if (owner && owner !== world.hero) withHero(world, owner, () => actorEffectOf(world, actor, target, info, key));
+    else actorEffectOf(world, actor, target, info, key);
+  }
+}
+/** 多人：隊友的攻擊效果也要走 actorAttackEffect（他身上可能有結契／祝禱）。英雄重建後掛點會不見，所以輕語的被動每 tick 補掛。 */
+const linkMates = (world, hero) => { for (const m of matesOf(world, hero)) ensureHeroAttackEffect(m); };
+/** 狀態要不要記「是誰給的」：多人才記（單人的狀態資料不變）。 */
+const ownerTag = (world, hero) => (world.heroes.length > 1 ? { ownerId: hero.id } : {});
+
+function actorEffectOf(world, actor, target, info, which) {
   const h = world.hero;
   if (!h?.alive) return;
   // 群心：結契持有者觸發攻擊效果 → 在受害者位置 0.15 秒後爆發，消耗結契
-  const bond = actor.statuses?.pack_bond;
+  const bond = which === "pack_bond" ? actor.statuses?.pack_bond : null;
   if (bond && bond.until > world.tick) {
     delete actor.statuses.pack_bond;
     emit(world, "status", { targetId: actor.id, status: "pack_bond", on: false });
@@ -52,7 +68,7 @@ export function actorAttackEffect(world, actor, target, info) {
     });
   }
   // 蛇紋祝禱：受益者每次攻擊效果，從受益者射出追蹤彈（暈眩 0.5×強度秒、1 AP×強度、治療受益者）
-  const bless = actor.statuses?.serpent_blessing;
+  const bless = which === "serpent_blessing" ? actor.statuses?.serpent_blessing : null;
   if (bless && bless.until > world.tick && target.alive) {
     const sk = ownerSkill(world, bless.skillId, bless.snap);
     const p = sk.params, strength = info.strength;
@@ -83,11 +99,13 @@ export const nachiaPackHeart = {
       const cur = target.statuses.pack_bond;
       if (cur && cur.until > w.tick) { cur.until = w.tick + ticks(p.bondTime); return; }
       st.lastBond[target.id] = w.tick;
-      target.statuses.pack_bond = { until: w.tick + ticks(p.bondTime), skillId: skill.id, snap: { id: skill.id, def: skill.def, params: skill.params, level: skill.level, slot: skill.slot, hitMods: [], onSkillHit: [] } };
+      if (target.type === "hero" && target !== h) ensureHeroAttackEffect(target); // 多人：隊友結契 → 他的攻擊效果也要能引爆
+      target.statuses.pack_bond = { until: w.tick + ticks(p.bondTime), skillId: skill.id, ...ownerTag(w, h), snap: { id: skill.id, def: skill.def, params: skill.params, level: skill.level, slot: skill.slot, hitMods: [], onSkillHit: [] } };
       emit(w, "status", { targetId: target.id, status: "pack_bond", on: true });
       emitFx(w, skill, "stack", { x: target.x, y: target.y, stacks: 2 });
     });
   },
+  tick(world, hero) { linkMates(world, hero); },
 };
 
 /** 生息環：召喚物分享英雄的攻速／移速加成與護甲（比例 0.35+0.15L）；英雄每次攻擊效果（非 Others）治療所有召喚物並延長有限時長。 */
@@ -132,6 +150,12 @@ export const nachiaLeafWaltz = {
       heroShield(world, hero, s, p.shieldRatio * s.maxHp * p.summonMul, p.buffTime, "leafWaltz");
       buffAny(world, s, "attackSpeed", (p.haste * p.summonMul) / 100, p.buffTime, "leafWaltz");
       if (st?.armor) buffAny(world, s, "armor", st.armor, p.buffTime, "waltzArmor"); // 星座「鐵步舞」：目標護甲（召喚物系統讀 buffs 的 armor）
+    }
+    // 多人：圈內的隊友也是友方（規格：每個合格對象先銷毀既有同類增益再套新的；召喚物才 ×2，隊友一倍；護盾看對象自己的最大生命）
+    for (const m of matesOf(world, hero, hero, p.buffRadius)) {
+      heroShield(world, hero, m, p.shieldRatio * m.maxHp, p.buffTime, "leafWaltz");
+      buffAny(world, m, "attackSpeed", p.haste / 100, p.buffTime, "leafWaltz");
+      if (st?.armor) setArmorBonus(world, m, "waltzArmor", st.armor, p.buffTime);
     }
     // 星座「獨舞」（Se_Star_Nachia_L_SelfWaltz）：增益也給自己，效果 selfMul 倍（「鐵步舞」的護甲也照比例）
     if (st?.selfMul) {
@@ -323,8 +347,13 @@ export const nachiaGroveCommand = {
 function blessTarget(world, hero, skill, target) {
   const p = skill.params;
   const until = world.tick + ticks(p.duration);
+  if (target.type === "hero" && target !== hero) { // 多人：祝禱隊友 → 他的攻擊效果也射蛇紋彈；護甲在到期時對一次帳（平常由 tick 逐 tick 對）
+    ensureHeroAttackEffect(target);
+    const id = target.id;
+    schedule(world, p.duration + 0.05, (w) => { const m = heroById(w, id); if (m) syncSerpentArmor(w, m); });
+  }
   target.statuses.serpent_blessing = {
-    until, skillId: skill.id, armor: p.armorBase + p.armorPerLevel * L(skill),
+    until, skillId: skill.id, armor: p.armorBase + p.armorPerLevel * L(skill), ...ownerTag(world, hero),
     snap: { id: skill.id, def: skill.def, params: skill.params, level: skill.level, slot: skill.slot, hitMods: [], onSkillHit: [] },
   };
   emit(world, "status", { targetId: target.id, status: "serpent_blessing", on: true });
@@ -334,13 +363,21 @@ function blessTarget(world, hero, skill, target) {
   emitFx(world, skill, "buff", { x: target.x, y: target.y, seconds: 0.6, targetId: target.id });
 }
 
-/** 蛇紋祝禱（終極）：對游標附近的召喚物或自己施放；自己為主目標時，10 格內最近的召喚物為第二目標。12 秒護甲 50+5L、Haste 20+5L；受益者每次攻擊效果射出追蹤彈。 */
+/** 英雄身上的祝禱護甲（重建英雄時 armor 會重算，所以記在英雄身上對帳）。 */
+function syncSerpentArmor(world, hero) {
+  const b = hero.statuses.serpent_blessing;
+  const want = b && b.until > world.tick ? b.armor : 0;
+  const had = hero.hmSerpentArmor ?? 0;
+  if (want !== had) { hero.armor += want - had; hero.hmSerpentArmor = want; }
+}
+
+/** 蛇紋祝禱（終極）：對游標附近的友方（召喚物；多人還有隊友）或自己施放；自己為主目標時，10 格內最近的友方為第二目標，否則第二目標＝自己。12 秒護甲 50+5L、Haste 20+5L；受益者每次攻擊效果射出追蹤彈。 */
 export const nachiaSerpentBlessing = {
   init(world, hero) { ensureHeroAttackEffect(hero); },
   canUse: (world, hero, skill) => skillReady(world, skill) && !(skill.state.activeUntil > world.tick),
   use(world, hero, skill) {
     const p = skill.params;
-    const summons = summonsOf(world);
+    const summons = [...summonsOf(world), ...matesOf(world, hero)]; // 規格：目標遮罩＝自身與盟友（多人的隊友排在召喚物後面，單人的選擇不變）
     const atCursor = summons.filter((s) => dist(s.x, s.y, hero.input.ax, hero.input.ay) <= p.pickRadius + s.r && dist(s.x, s.y, hero.x, hero.y) <= p.range)
       .sort((a, b) => dist(a.x, a.y, hero.input.ax, hero.input.ay) - dist(b.x, b.y, hero.input.ax, hero.input.ay))[0];
     const primary = atCursor ?? hero;
@@ -357,11 +394,9 @@ export const nachiaSerpentBlessing = {
     castComplete(world, hero, skill);
   },
   tick(world, hero, skill) {
-    // 英雄護甲（重建英雄時 armor 會重算，所以記在英雄身上逐 tick 對帳）
-    const b = hero.statuses.serpent_blessing;
-    const want = b && b.until > world.tick ? b.armor : 0;
-    const had = hero.hmSerpentArmor ?? 0;
-    if (want !== had) { hero.armor += want - had; hero.hmSerpentArmor = want; }
+    syncSerpentArmor(world, hero);
+    for (const m of matesOf(world, hero)) syncSerpentArmor(world, m); // 多人：被祝禱的隊友
+    linkMates(world, hero);
   },
 };
 

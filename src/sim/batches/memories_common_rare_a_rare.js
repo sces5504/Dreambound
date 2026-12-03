@@ -1,6 +1,6 @@
 // 批次 memories_common_rare_a：稀有掉落記憶的處理器（擾旗、黯弩、裂骨衝、獠噬、刃嵐、黯雷、焰鞭、凍痕、凜槌、霜闊劍、點燼、焚身、勵嘯）。
 // 數值在 src/content/batches/memories_common_rare_a.js 的 params；規格來源 behavior/csharp/Ai_R_*.cs、Se_R_*.cs、Sum_R_*.cs。
-// 使用者規則：招式不影響移動（自身緩速、硬直不做）。單人遊戲：「友軍」效果作用於自己。持續效果放在 skill.state，由 tick 推進（重建英雄也不會斷）。
+// 使用者規則：招式不影響移動（自身緩速、硬直不做）。「友軍」效果：自己＋（多人）各招式範圍內的隊友（勵嘯）。持續效果放在 skill.state，由 tick 推進（重建英雄也不會斷）。
 // 呼叫者：memories_common_rare_a.js（登錄表）。
 
 import { ticks, schedule, emit, moveEntity } from "../world.js";
@@ -14,6 +14,7 @@ import { spawnProjectile } from "../projectiles.js";
 import { startCooldown, castComplete, skillDamage, skillReady, growth, specDamage } from "../skills/skill_common.js";
 import { ready, cast, stepCast, strike, skillProjectile, emitFx, dashAction, stepDash, victimsIn, holdUnstoppable, releaseUnstoppable } from "../skills/skill_kit.js";
 import { aimTarget, aimPoint, enemiesNear, lockCooldown, ACTIVE_SLOTS } from "./memories_common_rare_a_kit.js";
+import { matesOf, heroById, withHero } from "../heroes.js";
 import { polyArea } from "./memories_rare_b_kit.js"; // 規格多邊形範圍（2026-11-30 必做核對）
 
 const apValue = (hero, skill, ap, m) => hero.stats.abilityPower * ap * growth(skill, m);
@@ -456,7 +457,22 @@ export const immolationAura = {
   step() {},
 };
 
-/** 勵嘯（St_R_Inspire）：怒吼鼓舞 4 秒：攻速提升，每次攻擊（攻擊效果）追加傷害；自己受到 200% 效果（單人遊戲只有自己）。重置普攻；結束後才開始冷卻。 */
+/**
+ * 多人：勵嘯給隊友的增益——隊友每次攻擊效果，追加一筆算在怒吼者身上的傷害（一般份量，不是自己的 200%）。
+ * 狀態 inspire_roar 記在隊友身上（{ until, ownerId, skillId, snap }）；掛點掛在隊友的英雄上（英雄重建會掉，怒吼者的 tick 每 tick 補掛）。
+ */
+function roarMateHook(mate) {
+  if (mate.hmRoarAE) return;
+  mate.hmRoarAE = true;
+  mate.hooks.onAttackEffect.push((w, h, target, info) => {
+    const st = h.statuses.inspire_roar, owner = st && st.until > w.tick ? heroById(w, st.ownerId) : null;
+    if (!owner?.alive) return;
+    const sk = Object.values(owner.skills).find((s) => s?.id === st.skillId) ?? st.snap;
+    withHero(w, owner, () => skillDamage(w, owner, sk, target, { ...sk.params.dmg.bonus, amp: info.strength - 1, origin: { x: h.x, y: h.y } }));
+  });
+}
+
+/** 勵嘯（St_R_Inspire）：怒吼鼓舞 4 秒：攻速提升，每次攻擊（攻擊效果）追加傷害；自己受到 200% 效果，範圍內的隊友（多人）是一般份量。重置普攻；結束後才開始冷卻。 */
 export const inspireRoar = {
   canUse: (world, hero, skill) => skillReady(world, skill) && !(skill.state.until > world.tick),
   init(world, hero, skill) {
@@ -471,6 +487,12 @@ export const inspireRoar = {
     lockCooldown(world, skill, p.duration);
     skill.state.until = world.tick + ticks(p.duration);
     addBuff(world, hero, "attackSpeed", ((p.hasteBase + p.hastePerLevel * skill.level) * p.selfMultiplier) / 100, p.duration, { key: "inspire" });
+    for (const mate of matesOf(world, hero, hero, p.radius)) { // 多人：範圍內的隊友（規格：範圍內的有益目標各一個增益，不是施放者的沒有 selfMultiplier）
+      addBuff(world, mate, "attackSpeed", (p.hasteBase + p.hastePerLevel * skill.level) / 100, p.duration, { key: "inspire" });
+      mate.statuses.inspire_roar = { until: world.tick + ticks(p.duration), ownerId: hero.id, skillId: skill.id, snap: { id: skill.id, def: skill.def, params: skill.params, level: skill.level, slot: skill.slot, hitMods: [], onSkillHit: [] } };
+      roarMateHook(mate);
+      emitFx(world, skill, "buff", { x: mate.x, y: mate.y, r: p.radius, seconds: p.duration });
+    }
     hero.skills.basic.cooldownUntil = 0;
     emit(world, "cast", { heroId: hero.id, skill: "inspireRoar", x: hero.x, y: hero.y });
     emitFx(world, skill, "buff", { x: hero.x, y: hero.y, r: p.radius, seconds: p.duration });
@@ -479,6 +501,7 @@ export const inspireRoar = {
   tick(world, hero, skill) {
     const st = skill.state;
     if (st.until && world.tick >= st.until) { st.until = 0; startCooldown(world, skill, skill.params.cooldown); }
+    if (st.until) for (const mate of matesOf(world, hero)) if (mate.statuses.inspire_roar?.until > world.tick) roarMateHook(mate);
   },
   step() {},
 };

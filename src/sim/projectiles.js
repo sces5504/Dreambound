@@ -2,14 +2,15 @@
 // 建立時發 projectile.spawn，結束時發 projectile.end；顯示層用實體位置畫彈心與拖尾。
 
 import { addEntity, emit, victimsOf, solidRects } from "./world.js";
-import { focusOn, pushFocus, popFocus } from "./heroes.js";
+import { focusOn, pushFocus, popFocus, matesOf } from "./heroes.js";
 import { circleRectPush, dist2, angleTo, turnToward } from "./geometry.js";
 import { dealDamage } from "./combat.js";
 import { isSolidForShots } from "./room_grid.js";
 
 /**
  * @param {object} o { source, team, x, y, dir, speed, maxSpeed, accel, r, maxDist, damage, type, tags,
- *                     homingId, turnRate, pierce, passWalls, onHit, onHitRaw, onEnd, style, knockback, hitstop }
+ *                     homingId, turnRate, pierce, passWalls, onHit, onHitRaw, onEnd, style, knockback, hitstop,
+ *                     onAllyHit（多人：英雄的投射物碰到隊友時呼叫一次 fn(world, 隊友)，不擋投射物；伊芮銅芒、淨泡的「命中友方時治療」）}
  *   onEnd(world, p, reason)：投射物結束時呼叫（reason：range 飛完、wall 撞牆、hit 命中消失），例：聚式光彈打空後在終點找下一個目標。
  */
 export function spawnProjectile(world, o) {
@@ -23,7 +24,7 @@ export function spawnProjectile(world, o) {
     damage: o.damage ?? 0, dmgType: o.type ?? "physical", tags: o.tags ?? {},
     homingId: o.homingId ?? 0, turnRate: o.turnRate ?? 0,
     pierce: !!o.pierce, passWalls: !!o.passWalls, hitIds: [],
-    onHit: o.onHit ?? null, onHitRaw: o.onHitRaw ?? null, onEnd: o.onEnd ?? null, style: o.style ?? "spit", element: o.element ?? null,
+    onHit: o.onHit ?? null, onHitRaw: o.onHitRaw ?? null, onEnd: o.onEnd ?? null, onAllyHit: o.onAllyHit ?? null, style: o.style ?? "spit", element: o.element ?? null,
     knockback: o.knockback ?? null, hitstop: o.hitstop ?? 0, canCrit: !!o.canCrit,
   });
   emit(world, "projectile.spawn", { projId: p.id, style: p.style, x: p.x, y: p.y, dir: p.dir, team: p.team });
@@ -77,6 +78,12 @@ export function updateProjectiles(world, heroDt, enemyDt) {
       if (!result && target.invulnUntil > world.tick) continue; // 穿過迴避／無敵中的目標
       // 被格擋時投射物消失
       if (!p.pierce) { endProjectile(world, p, "hit"); break; }
+    }
+    // 多人：碰到隊友（每位一次；不算命中、不擋投射物）
+    if (p.alive && p.onAllyHit && world.heroes.length > 1) for (const mate of matesOf(world, world.heroes.find((h) => h.id === p.sourceId) ?? world.hero)) {
+      if (mate.team !== p.team || p.hitIds.includes(mate.id) || dist2(p.x, p.y, mate.x, mate.y) > (p.r + mate.r) ** 2) continue;
+      p.hitIds.push(mate.id);
+      p.onAllyHit(world, mate);
     }
   }
   popFocus(world);

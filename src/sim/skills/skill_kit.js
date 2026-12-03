@@ -118,6 +118,7 @@ export function skillProjectile(world, hero, skill, o) {
     speed: o.speed, maxSpeed: o.maxSpeed ?? o.speed, accel: o.accel ?? 0, r: o.r ?? 0.3, maxDist: o.range,
     pierce: limit > 1, passWalls: o.passWalls ?? true, damage: 0, style: "skill", homingId: o.homingId ?? 0, turnRate: o.turnRate ?? 0,
     tags: { slot: skill.slot },
+    onAllyHit: o.onAllyHit ?? null, // 多人：碰到隊友時 fn(world, 隊友)（命中友方時治療；src/sim/projectiles.js）
     onHitRaw: (w, t) => {
       if (hits >= limit || (o.onlyId && t.id !== o.onlyId)) return false;
       hits++;

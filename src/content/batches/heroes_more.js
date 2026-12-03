@@ -83,6 +83,7 @@ const definitions = [
     {
       cooldown: 4, channel: 0.01, minHpRatio: 0.08, sacrifice: 0.08, shots: 3, interval: 0.0769, jitter: 0.5, speed: 40, radius: 0.85, length: 14,
       dmg: { shot: { ap: 0.95, attackEffect: 0, proc: 1 } },
+      allyHealAp: 0.18, allyHealM: 0.75, // 命中友方時的治療（規格 Ai_Q_Reduction_Projectile healAmount；多人的隊友、友方召喚物）
     }),
   // 迫脈 skill.0098：冷卻 7.5、點選 3.5（夾限）；羽步速度 ×1.1；生命 < 60% 強化（冷卻縮減比率 0.25）；4 秒、1 次；擊退 1.5（0.35 秒）；1.25 AD；強化治療 0.67 AP（g×0.75）；bossAmp 1、lowAmp 1
   skill("pressing_pulse", "r", "aurenaPressingPulse", "skill.0098", { shape: "wind", hue: "#d8b070" }, COPPER,
@@ -196,9 +197,9 @@ const locale = {
   "skill.ring_feathers.name": "環羽",
   "skill.ring_feathers.desc": "身邊環繞最多 {p.maxStacks} 片羽；每次施放技能或迴避 +{p.stacksPerCast} 片。有羽時 Haste +{p.haste}，普攻改為射出羽刃。每次攻擊效果命中都射出一片追蹤羽：{dmg.feather}，命中後你回復 {p.selfHealAp} AP；你治療未滿血的友方時，也送出一片羽為其回復 {p.allyHealAp} AP。",
   "skill.warm_rift.name": "暖裂",
-  "skill.warm_rift.desc": "付出 {pct.costBase}＋{pct.costPerStack}×枯竭層數 的最大生命（生命要高於代價），朝前方 {p.arcDeg}° 扇形（{p.radius} 格，每層枯竭範圍 +{pct.rangePerStack}）推出暖光：{dmg.burst}。只打到一個目標時 +{pct.singleAmp} 並暴擊；已有枯竭時再 +{pct.perStackAmp}×層數 並暴擊。施放後枯竭 +1（最多 {p.maxStacks} 層，{p.witherTime} 秒後清空）。冷卻 {p.cooldown} 秒。",
+  "skill.warm_rift.desc": "付出 {pct.costBase}＋{pct.costPerStack}×枯竭層數 的最大生命（生命要高於代價），朝前方 {p.arcDeg}° 扇形（{p.radius} 格，每層枯竭範圍 +{pct.rangePerStack}）推出暖光：{dmg.burst}，扇形裡的友方回復 {p.healAp} AP。只打到一個目標時 +{pct.singleAmp} 並暴擊；已有枯竭時再 +{pct.perStackAmp}×層數 並暴擊。施放後枯竭 +1（最多 {p.maxStacks} 層，{p.witherTime} 秒後清空）。冷卻 {p.cooldown} 秒。",
   "skill.copper_glint.name": "銅芒",
-  "skill.copper_glint.desc": "生命高於 {pct.minHpRatio} 才能施放：付出 {pct.sacrifice} 最大生命，朝游標連射 {p.shots} 發穿透的銅芒（{p.length} 格）：每發 {dmg.shot}。射擊期間暫停普攻。冷卻 {p.cooldown} 秒。",
+  "skill.copper_glint.desc": "生命高於 {pct.minHpRatio} 才能施放：付出 {pct.sacrifice} 最大生命，朝游標連射 {p.shots} 發穿透的銅芒（{p.length} 格）：每發 {dmg.shot}；穿過友方時為其回復 {p.allyHealAp} AP。射擊期間暫停普攻。冷卻 {p.cooldown} 秒。",
   "skill.pressing_pulse.name": "迫脈",
   "skill.pressing_pulse.desc": "以羽步衝向點選位置（{p.range} 格內），重置普攻並給一次必定暴擊。{p.duration} 秒內下一次普攻命中時擊退目標並追加 {dmg.pulse}（首領 +{pct.bossAmp} 並暴擊）。生命低於 {pct.threshold}（施放時再放寬 2%）時強化：本招冷卻 −{pct.cutRatio}，追加傷害 +{pct.lowAmp} 並暴擊，且回復 {p.healAp} AP 生命。冷卻 {p.cooldown} 秒。",
   "skill.echo_ring.name": "迴響圈",
@@ -222,7 +223,7 @@ const locale = {
   "skill.moss_staff.name": "苔環杖", // 本作命名
   "skill.moss_staff.desc": "杖頭送出一團苔光：1 AD 物理（{dmg.basic}）。射程 {p.range} 格。",
   "skill.leaf_waltz.name": "葉旋步",
-  "skill.leaf_waltz.desc": "迴避 {p.distance} 格並重置普攻。結束時 {p.buffRadius} 格內的召喚物得到 {p.buffTime} 秒護盾（最大生命 {pct.shieldRatio}×{p.summonMul}）與 Haste +{p.haste}×{p.summonMul}。{p.charges} 充能、每 {p.rechargeTime} 秒補 1。",
+  "skill.leaf_waltz.desc": "迴避 {p.distance} 格並重置普攻。結束時 {p.buffRadius} 格內的友方得到 {p.buffTime} 秒護盾（最大生命 {pct.shieldRatio}）與 Haste +{p.haste}，召喚物兩項都 ×{p.summonMul}。{p.charges} 充能、每 {p.rechargeTime} 秒補 1。",
   "skill.pack_heart.name": "群心",
   "skill.pack_heart.desc": "你治療、護盾或增益友方（含自己）時，對方結契 {p.bondTime} 秒。結契者的普攻類攻擊效果命中時消耗結契，在目標處 {p.burstDelay} 秒後爆發（{p.burstRadius} 格）：{dmg.burst}（依攻擊效果強度）。",
   "skill.life_circle.name": "生息環",
@@ -234,7 +235,7 @@ const locale = {
   "skill.grove_command.name": "林息令",
   "skill.grove_command.desc": "點選 {p.range} 格內下令：{p.searchRadius} 格內有敵人時所有召喚物集中攻擊它，否則移動到該處。你與召喚物 {p.buffTime} 秒 Haste +{p.hasteBase}＋{p.hastePerLevel}/級。冷卻 {p.cooldown} 秒。",
   "skill.serpent_blessing.name": "蛇紋祝禱",
-  "skill.serpent_blessing.desc": "終極。祝福游標處的召喚物（沒有就祝福自己，並分給 {p.secondRadius} 格內最近的召喚物）{p.duration} 秒：護甲 +{p.armorBase}＋{p.armorPerLevel}/級、Haste +{p.hasteBase}＋{p.hastePerLevel}/級，召喚物立即回復 {pct.summonHeal} 生命。受祝福者每次普攻類攻擊效果命中都射出蛇紋彈：{dmg.bolt}（依強度）並暈眩 {p.boltStun} 秒，再為受祝福者回復 {pct.boltHealBase}＋{pct.boltHealPerLevel}/級 最大生命。祝福期間不充能。",
+  "skill.serpent_blessing.desc": "終極。祝福游標處的召喚物或隊友（沒有就祝福自己，並分給 {p.secondRadius} 格內最近的召喚物或隊友；祝福別人時自己也得到）{p.duration} 秒：護甲 +{p.armorBase}＋{p.armorPerLevel}/級、Haste +{p.hasteBase}＋{p.hastePerLevel}/級，召喚物立即回復 {pct.summonHeal} 生命。受祝福者每次普攻類攻擊效果命中都射出蛇紋彈：{dmg.bolt}（依強度）並暈眩 {p.boltStun} 秒，再為受祝福者回復 {pct.boltHealBase}＋{pct.boltHealPerLevel}/級 最大生命。祝福期間不充能。",
 };
 
 const behaviors = {

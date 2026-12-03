@@ -14,7 +14,7 @@ const definitions = [
   // ===== 史詩 =====
   ess("frost_quake_core", "epic", "cast", "skill", "elAftershock", "essence.0018", "#a8d8ff", { delay: 0.85, radius: 4, apRatio: G(1), hpRatio: G(0.1), stun: 0.5, knockup: 1, armorPerHit: G(3, 0.5), maxHits: 5 }), // 規格 Gem_E_Aftershock；衝擊波半徑 4 為假設
   ess("cold_apathy_scale", "epic", "skillHit", "skill", "elApathy", "essence.0019", "#9ec4e8", { reduce: 0.25, armor: G(15, 0.5), duration: 5 }), // Gem_E_Apathy
-  ess("bloom_graft", "epic", "skillHit", "skill", "elBlossom", "essence.0020", "#f0a8d0", { reduce: 0.7, ratio: G(0.15, 0.5) }), // Gem_E_Blossom（單人：治療自己）
+  ess("bloom_graft", "epic", "skillHit", "skill", "elBlossom", "essence.0020", "#f0a8d0", { reduce: 0.7, ratio: G(0.15, 0.5) }), // Gem_E_Blossom（治療 20 格內隨機一位友方；單人＝自己）
   ess("mercy_vein", "common", "skillHit", "skill", "elClemency", "essence.0021", "#b8f0c8", { ratio: G(0.03, 0.5) }), // Gem_E_Clemency；稀有度依必做清單（2026-11-29）覆寫為 common
   ess("crimson_bloom_core", "epic", "basicHit", "holder", "elCrimson", "essence.0022", "#c02848", { adRatio: G(0.5), healAd: G(0.125, 0.75), bossHeal: 1, radius: 2, delay: 0.1 }), // Gem_E_Crimson；基礎半徑 2 為假設
   ess("dire_pulse_sand", "epic", "passive", "skill", "elDireness", "essence.0023", "#e07070", { threshold: 0.5, haste: G(55, 1.25), interval: 0.25 }), // Gem_E_Direness
@@ -76,7 +76,7 @@ const T = (key, name, desc) => ({ [`essence.${key}.name`]: name, [`essence.${key
 const locale = {
   ...T("frost_quake_core", "霜震核", "施放此技能 {p.delay} 秒後，在身邊 {p.radius} 格放出寒冷衝擊波：{g.apRatio} AP＋{g.hpRatio} 額外生命的寒冷魔法傷害，並暈眩 {p.stun} 秒。每命中一個敵人護甲 +{g.armorPerHit}（最多算 {p.maxHits} 個；命中首領直接取最大值），持續到下次施放此技能。"),
   ...T("cold_apathy_scale", "寒漠鱗", "持有者造成的所有傷害 −{pct.reduce}。此技能造成寒冷傷害時，護甲 +{g.armor}，持續 {p.duration} 秒。"),
-  ...T("bloom_graft", "綻芽接", "此技能對敵人的傷害 −{pct.reduce}；但每次造成傷害，都把傷害量的 {gpct.ratio} 轉為治療。"),
+  ...T("bloom_graft", "綻芽接", "此技能對敵人的傷害 −{pct.reduce}；但每次造成傷害，都把傷害量的 {gpct.ratio} 轉為治療（治療附近隨機一位友方，越缺血越容易選到；單人＝自己）。"),
   ...T("mercy_vein", "息戰露", "此技能造成傷害時，回復傷害量 {gpct.ratio} 的生命。"),
   ...T("crimson_bloom_core", "緋綻核", "每第 4 次普攻強化：命中主目標時引發緋紅爆炸，{g.adRatio} AD 暗屬性物理傷害，半徑 {p.radius} 格 ×（1＋暴擊率）。每命中一個敵人回復 {g.healAd} AD 生命（首領 +{pct.bossHeal}）。"),
   ...T("dire_pulse_sand", "危弦核", "生命越低，此技能冷卻越短；生命在 {pct.threshold} 以下時縮短最多（相當於 {g.haste} 技能急速）。"),

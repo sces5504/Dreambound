@@ -1,7 +1,7 @@
 // 批次 memories_common_rare_a：常見掉落記憶的處理器（曙線、蝕霧行、冰殼、連環壁、熾弦、回焰井、霆息、淨泡、墜星雨、影行）。
 // 數值在 src/content/batches/memories_common_rare_a.js 的 params；規格來源 behavior/csharp/Ai_C_*.cs、Se_C_*.cs。
 // 使用者規則：招式不影響移動 → 規格的自身緩速（selfSlow）與施放後硬直（postDaze）不做；非位移類技能 allowMove。
-// 單人遊戲：規格「友軍」的治療／護盾都作用在英雄自己（本作設計）。呼叫者：memories_common_rare_a.js（登錄表）。
+// 規格「友軍」的治療／護盾：自己的部分作用在英雄自己（本作設計）；多人的隊友照各招式自己的條件（淨泡＝水彈碰到）。呼叫者：memories_common_rare_a.js（登錄表）。
 
 import { ticks, schedule, emit } from "../world.js";
 import { angleTo, dist, wrapAngle } from "../geometry.js";
@@ -270,8 +270,13 @@ export const sparklingWaterGun = {
         x: hero.x + Math.cos(dir) * p.startFront, y: hero.y + Math.sin(dir) * p.startFront, dir, speed: p.speed, r: p.radius, range: p.length, pierce: true,
         dmg: { type: "true", attackEffect: 0, proc: 1 }, // 規格 PureDamage(1)：沒有係數，基礎 0 → 結算最少 1 點
         onHit: (t) => applyStatus(w, t, "stun", { duration: p.stun, source: hero }),
+        onAllyHit: (w2, mate) => { // 多人：水彈碰到隊友＝治療他並清掉他身上的火（規格 Ai_C_SparklingWaterGun：不是敵對／中立的命中）
+          heal(w2, mate, apHeal(hero, skill, p.healAp, p.healM), "sparklingWaterGun");
+          if (mate.statuses.el_fire) { delete mate.statuses.el_fire; emit(w2, "status", { targetId: mate.id, status: "el_fire", on: false }); }
+          emitFx(w2, skill, "buff", { x: mate.x, y: mate.y });
+        },
       });
-      // 單人遊戲：規格「命中友軍時治療並清除火焰」改為施放時作用於自己（本作設計）
+      // 規格「命中友軍時治療並清除火焰」：自己的部分改為施放時作用於自己（本作設計；隊友要被水彈碰到）
       heal(w, hero, apHeal(hero, skill, p.healAp, p.healM), "sparklingWaterGun");
       if (hero.statuses.el_fire) { delete hero.statuses.el_fire; emit(w, "status", { targetId: hero.id, status: "el_fire", on: false }); }
       emitFx(w, skill, "buff", { x: hero.x, y: hero.y });

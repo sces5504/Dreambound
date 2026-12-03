@@ -165,7 +165,7 @@ const locale = {
   "skill.lizardly_blessing.name": "鱗雷祝",
   "skill.lizardly_blessing.desc": "{p.duration} 秒內：移速 +{p.speed}%、攻速 +{p.hasteBase}%（每級 +{p.hastePerLevel}%），但受到敵人的傷害 +{pct.takenBase}（每級 +{pct.takenPerLevel}）。期間第一次傷害每個敵人時放出電擊，造成 {dmg.shock}；每擊敗一個敵人得到 {p.goldBase} 金幣（每級 +{p.goldPerLevel}）。冷卻 {p.cooldown} 秒。",
   "skill.mass_cleanse.name": "群靈滌淨",
-  "skill.mass_cleanse.desc": "淨化目標地點（{p.range} 格內、半徑 {p.radius} 格）：敵人受到 {dmg.cleanse} 並被短暫擊飛；若你站在範圍內，得到 {p.unstoppable} 秒不可阻擋、移除大部分負面狀態，每移除一種元素狀態回復 {p.healAp} AP 生命。冷卻 {p.cooldown} 秒。",
+  "skill.mass_cleanse.desc": "淨化目標地點（{p.range} 格內、半徑 {p.radius} 格）：敵人受到 {dmg.cleanse} 並被短暫擊飛；站在範圍內的你與隊友得到 {p.unstoppable} 秒不可阻擋、移除大部分負面狀態，每移除一種元素狀態回復 {p.healAp} AP 生命。冷卻 {p.cooldown} 秒。",
   "skill.mystic_dagger.name": "秘儀飛匕",
   "skill.mystic_dagger.desc": "擲出秘儀飛匕（{p.length} 格）：對第一個命中的敵人造成 {dmg.dagger} 並觸發攻擊效果；命中時所有記憶的冷卻減少 {p.cutBase} 秒（每級 +{p.cutPerLevel}）。冷卻 {p.cooldown} 秒。",
   "skill.permafrost.name": "萬年封凍",

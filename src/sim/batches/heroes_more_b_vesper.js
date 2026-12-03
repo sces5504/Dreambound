@@ -305,7 +305,7 @@ export const sunRite = {
         if (!hero.alive) return;
         strike(w2, hero, skill, { kind: "circle", x: hero.x, y: hero.y, r: p.radius }, p.dmg.blast, {
           each: (t) => ({ knockback: { dist: p.knockback, dir: angleTo(hero.x, hero.y, t.x, t.y), time: 0.1 } }),
-          onHit: (t) => { t.tauntUntil = w2.tick + ticks(p.duration); }, // 嘲諷：單人遊戲敵人本來就以英雄為目標，僅記錄（本作設計）
+          onHit: (t) => { t.tauntUntil = w2.tick + ticks(p.duration); if (w2.heroes.length > 1) t.tauntHeroId = hero.id; }, // 嘲諷：單人敵人本來就以英雄為目標，僅記錄；多人＝期間內改打施放者（src/sim/heroes.js targetHero）
         });
       });
       const st = skill.state;
