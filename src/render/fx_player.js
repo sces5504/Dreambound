@@ -251,6 +251,7 @@ export function createFxPlayer(rc) {
       for (const k of it.evOpts ?? []) if (ev[k] !== undefined) opts[k] = ev[k]; // evOpts：把事件欄位原樣交給特效選項（例：格擋範圍的 halfArc）
       const sizeKey = it.fit === true ? adj.size : typeof it.fit === "string" ? it.fit : null;
       if (sizeKey) opts[sizeKey] = Math.max(4, a.reach * PX * (it.k ?? adj.k ?? 1));
+      if (it.fitWidth && ev.shape?.width) opts[it.fitWidth] = ev.shape.width * PX; // 矩形判定的寬也交給特效（custom/claw-rake）
       // actor：特效要畫「身體」時用誰的精靈——"target"＝事件的目標、"hero"＝施放的英雄、其他（"required"…）＝事件的實體。沒給的話 pixelfx 會畫自己的替身人形。
       if (it.actor) { const act = actorOf(it.actor === "hero" ? hero : it.actor === "target" ? entity(world, ev.targetId) : entity(world, ev.entityId ?? ev.targetId), world); if (act) opts.actor = act; else if (it.actor === "required") return; }
       const handOn = adj.hand && (!adj.turnOnly || it.turn);
