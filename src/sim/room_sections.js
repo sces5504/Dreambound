@@ -2,14 +2,18 @@
 //   英雄第一次走進某個戰鬥區段 → 關上該區段的房門（Room_Barrier）→ 刷這個區段的波次 → 全滅 → 開門、區段清除；
 //   所有戰鬥區段都清除 → 清房（祭壇、出口充能）。出口要走到旁邊按 F（規格 Rift_RoomExit 是互動；session.js onInteract 用 nearExit）。
 //   島與島之間的傳送祭壇（規格 Shrine_Despair）：走上去就傳到對面的目標點。
+//   防呆（本作設計）：開戰中被關在門外、走不回來的敵人（傳送類招式落到門的另一邊）拉回戰鬥區，不然房間永遠清不了。
 // 呼叫者：encounter.js（startEncounterIfReady → startSectionIfEntered；clearRoom → finishSection）、world.js（每 tick tickSectionRoom）。
 
 import { emit, ticks } from "./world.js";
 import { primaryHero, activeHeroes, presentHeroes } from "./heroes.js";
-import { pointInPoly, nearestOpen, cellIndex } from "./room_grid.js";
+import { pointInPoly, nearestOpen, cellIndex, openCell } from "./room_grid.js";
+import { flowField } from "./room_path.js";
 
 const EXIT_RANGE = 1.8; // 離出口多近可以按 F 離開
 const LINK_RANGE = 0.9; // 踩到傳送祭壇的距離
+const STRANDED_EVERY = 30; // 每幾 tick 檢查一次有沒有敵人被關在門外（0.5 秒）
+const STRANDED_GRACE = 3; // 連續幾秒都走不回來才拉（會自己傳送回來的敵人不用管）
 const LINK_COOLDOWN = 2; // 傳送後幾秒內不再觸發（規格單向門的 2 秒冷卻，假設沿用）
 
 /** 這一場戰鬥用哪一組波次：第 k 個戰鬥區段用 encounter.sectionWaves[k]（run 層產生），沒有就用整房的波次。 */
@@ -103,8 +107,42 @@ function setDoors(world, section, closed) {
 
 /** 每 tick：傳送祭壇。 */
 export function tickSectionRoom(world) {
+  rescueStranded(world);
   if (world.heroes.length > 1) { for (const h of activeHeroes(world)) warpAtLink(world, h); return; } // 多人：每位英雄各自踩傳送祭壇
   warpAtLink(world, primaryHero(world));
+}
+
+/**
+ * 開戰中的區段關著門：敵人如果跑到門外、而且走不回區段裡（傳送類的招式穿過門，例：幽晶碎核的「傳送拉開」），
+ * 英雄打不到牠、房間清不了。每 0.5 秒檢查一次，連續 3 秒都這樣的敵人移到區段裡離牠最近的可走格（畫面播一次瞬移）。
+ * 只管「閒著」的一般敵人：出招中、隱身、穿透、空中、出場中、被擊退中的先等牠閒下來；首領與首領房不管。
+ * 在區段外但走得回來的（走廊）不算。平常沒有敵人在區段外時只查一次格子，不算路徑。
+ */
+function rescueStranded(world) {
+  const room = world.room, grid = room.grid;
+  if (!grid || world.tick % STRANDED_EVERY || world.nodeType === "boss") return; // 首領房不管：首領的召喚物、機關有自己的場地規則
+  const section = room.sections.find((s) => s.state === "active" && s.doorCells?.length);
+  if (!section) return;
+  const inside = (section.cellSet ??= new Set(section.cells));
+  let reach = null;
+  for (const e of world.entities) {
+    if (!e.alive || e.type !== "enemy" || e.boss) continue;
+    const i = cellIndex(grid, e.x, e.y);
+    let stranded = !inside.has(i);
+    if (stranded) {
+      reach ??= flowField(world, grid, section.cells.find((j) => openCell(grid, j)) ?? -1); // 從區段裡走得到哪些格
+      stranded = i < 0 || reach[i] < 0;
+    }
+    if (!stranded) { if (e.strandedSince !== undefined) delete e.strandedSince; continue; }
+    e.strandedSince ??= world.tick;
+    if (world.tick - e.strandedSince < ticks(STRANDED_GRACE)) continue;
+    if (e.action || e.hidden || e.phasing || e.airborne || e.spawning || e.knock || e.hittable === false) continue; // 等牠閒下來
+    const p = nearestOpen(grid, e.x, e.y, { filter: (j) => inside.has(j) });
+    if (!p) continue;
+    delete e.strandedSince;
+    emit(world, "enemy.blink", { entityId: e.id, fromX: e.x, fromY: e.y, toX: p.x, toY: p.y, style: "ink" });
+    e.x = p.x; e.y = p.y;
+  }
 }
 
 function warpAtLink(world, hero) {

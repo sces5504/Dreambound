@@ -6,8 +6,8 @@ import { LAYOUTS_BY_ZONE } from "../src/content/room_layouts/index.js";
 import { createWorld, stepWorld } from "../src/sim/world.js";
 import { buildRoomLayout } from "../src/sim/room_build.js";
 import { createRng } from "../src/sim/rng.js";
-import { cellIndex, openCell, isWalkable } from "../src/sim/room_grid.js";
-import { lineOfSight } from "../src/sim/room_path.js";
+import { cellIndex, openCell, isWalkable, cellCenter } from "../src/sim/room_grid.js";
+import { lineOfSight, pathSteps, reachableSpot } from "../src/sim/room_path.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
 import { newRun } from "../src/run/run.js";
 import { createSession } from "../src/run/session.js";
@@ -145,6 +145,33 @@ export default {
     t.eq(s.view, "map", "清完後機器人按 F 從出口離開");
     t.ok(s.run.cleared.includes(idx), "房間記為已清");
     t.ok(s.log.some((l) => l.type === "exit"), "有離開紀錄");
+  },
+
+  "被關在門外的敵人會被拉回戰鬥區（傳送類招式穿過門，例：幽晶碎核）；傳送落點檢查 reachableSpot 不會給門另一邊的點"(t) {
+    const s = createSession({ content, storage: createMemoryStorage() });
+    s.newRun({ seed: 16, heroId: "hero.verdedge" });
+    const idx = s.run.map.nodes[s.run.currentNode].edges.find((i) => s.run.map.nodes[i].type === "combat");
+    s.run.map.nodes[idx].roomId = "room.spec_0156"; // 兩個戰鬥區段、第一區有房門
+    s.run.map.nodes[idx].mods = [];
+    s.chooseNode(idx);
+    const w = s.world;
+    w.devGod = true;
+    for (let i = 0; i < 60 * 60 && !(w.flags.sealed && w.entities.some((e) => e.type === "enemy" && e.alive && !e.spawning)); i++) s.step(autopilot(w));
+    const section = w.room.sections.find((x) => x.state === "active"), g = w.room.grid;
+    t.ok(section?.doorCells.length && w.flags.sealed, "第一區開戰、門關著");
+    const foe = w.entities.find((e) => e.type === "enemy" && e.alive && !e.spawning);
+    // 門外的一個點：關門後從敵人這邊走不到的可走格
+    let out = null;
+    for (let i = 0; i < g.walk.length && !out; i++) { if (!openCell(g, i)) continue; const p = cellCenter(g, i); if (pathSteps(w, foe.x, foe.y, p.x, p.y) < 0) out = p; }
+    t.ok(out, "關門後有走不到的可走格（門外）");
+    const spot = reachableSpot(w, foe.x, foe.y, out.x, out.y);
+    t.ok(pathSteps(w, foe.x, foe.y, spot.x, spot.y) >= 0, "reachableSpot 換成走得到的點");
+    foe.action = null; foe.x = out.x; foe.y = out.y; // 模擬傳送落到門外
+    const stuck = () => { foe.action = null; foe.cooldowns = Object.fromEntries(Object.keys(foe.cooldowns ?? {}).map((k) => [k, Infinity])); }; // 這個案例裡牠不會自己走回來
+    for (let i = 0; i < 60; i++) { stuck(); stepWorld(w, idle()); }
+    t.ok(!new Set(section.cells).has(cellIndex(g, foe.x, foe.y)), "1 秒：還沒拉（會自己回來的敵人先不管）");
+    for (let i = 0; i < 60 * 3; i++) { stuck(); stepWorld(w, idle()); }
+    t.ok(new Set(section.cells).has(cellIndex(g, foe.x, foe.y)), `連續 3 秒走不回來 → 拉回區段：${foe.x.toFixed(1)},${foe.y.toFixed(1)}`);
   },
 
   "林火修飾器在原版房間也有樹可以燒（邊界上的樹 room.edgeTrees），燃燒的樹都在可走區旁邊"(t) {

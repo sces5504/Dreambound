@@ -18,6 +18,7 @@ import { applyStatus, elementStacks } from "../statuses.js";
 import { hitHeroes } from "../heroes.js";
 import { startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, postOf, channelOf, enemySpeed, thinkSeconds } from "../enemies/common.js";
 import { clampRoom } from "../enemies/ink_enemies.js";
+import { reachableSpot } from "../room_path.js";
 import { BOSS_AI } from "./zone_darkcave_boss.js";
 
 const DEG = Math.PI / 180;
@@ -292,6 +293,7 @@ function elementalTeleport(world, e) {
     score += ds >= m.awayDist ? 1 : -2 * (m.awayDist - ds);
     if (score > bestScore) { bestScore = score; best = c; } // 嚴格更高才換
   }
+  best = reachableSpot(world, e.x, e.y, best.x, best.y); // 本作：落點不能在關著的門或牆的另一邊（不然牠被關在戰鬥區外、房間清不了）
   const sx = e.x, sy = e.y;
   startAction(world, e, "teleport", [{
     name: "teleport", seconds: m.duration,

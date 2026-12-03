@@ -1,8 +1,9 @@
 // 規格房間的尋路：直線視線檢查、BFS 流場（從目標格往外擴的步數表，每 0.25 秒重算一次）、
 // 「下一步往哪走」（沿流場往目標前進、挑視線內最遠的路點，轉角才不會卡牆）。確定性（沒有亂數）。
-// 呼叫者：enemies/common.js walkToward（敵人追擊）、bot/autopilot.js（機器人走到區段、祭壇、出口）。
+// reachableSpot：傳送類招式的落點檢查（不能落到關著的門或牆的另一邊）。
+// 呼叫者：enemies/common.js walkToward（敵人追擊）、bot/autopilot.js（機器人走到區段、祭壇、出口）、room_sections.js（被關在門外的敵人）、傳送類的敵人招式。
 
-import { cellIndex, cellCenter, openCell } from "./room_grid.js";
+import { cellIndex, cellCenter, openCell, nearestOpen } from "./room_grid.js";
 
 const REFRESH_TICKS = 15; // 流場重算間隔
 const LOOKAHEAD = 10; // 沿流場往前看幾格挑路點
@@ -119,4 +120,18 @@ export function routeTarget(world, x, y, tx, ty) {
     if (here < bestSteps) { bestSteps = here; best = l.from; }
   }
   return best;
+}
+
+/**
+ * 傳送／瞬移的落點：要跟出發點連通（不能穿到關著的門或牆的另一邊，不然那隻敵人誰都打不到）。
+ * (x, y) 從 (fromX, fromY) 走得到就原樣回傳；走不到 → 換成走得到的格子裡離它最近的；沒有格子的房間（舊矩形房）原樣回傳。
+ */
+export function reachableSpot(world, fromX, fromY, x, y) {
+  const grid = world.room.grid;
+  if (!grid) return { x, y };
+  const from = cellIndex(grid, fromX, fromY);
+  if (from < 0 || !openCell(grid, from)) return { x, y };
+  const dist = flowField(world, grid, from), i = cellIndex(grid, x, y);
+  if (i >= 0 && dist[i] >= 0) return { x, y };
+  return nearestOpen(grid, x, y, { filter: (j) => dist[j] >= 0 }) ?? { x: fromX, y: fromY };
 }
