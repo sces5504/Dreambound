@@ -522,7 +522,17 @@ b.val { color: var(--gold-hi); font-weight: 600; }
 .mate-card { border: 1px solid #2c2d27; background: rgba(0, 0, 0, .25); padding: 10px 10px 8px; margin-bottom: 10px; }
 .mate-card:last-child { margin-bottom: 0; }
 .mate-card.down .mc-portrait { filter: grayscale(1) brightness(.6); }
-.mc-head { display: flex; gap: 10px; align-items: center; }
+.mc-head { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.mc-head:hover b { color: #fff3c8; }
+.mc-arrow { flex: none; width: 0; height: 0; border-left: 6px solid var(--gold); border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform .15s; }
+.mate-card.open .mc-arrow, .mates-panel:not(.folded) > h3 .mc-arrow { transform: rotate(90deg); }
+.mate-card:not(.open) .mc-body, .mates-panel.folded .mp-list { display: none; }
+.mate-card:not(.open) { padding: 6px 10px; }
+.mate-card:not(.open) .mc-portrait { width: 36px; height: 42px; }
+.mates-panel > h3 { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.mates-panel > h3 small { color: var(--muted); font-size: 13px; letter-spacing: 0; }
+.mates-panel.folded { width: auto; padding: 10px 14px; }
+.mates-panel.folded > h3 { margin-bottom: 0; }
 .mc-portrait { width: 48px; height: 56px; image-rendering: pixelated; flex: none; background: radial-gradient(ellipse at 50% 80%, rgba(217, 179, 106, .18), transparent 70%); border-bottom: 1px solid #3a3a32; }
 .mc-who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .mc-who b { color: var(--gold-hi); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -533,7 +543,7 @@ b.val { color: var(--gold-hi); font-weight: 600; }
 .mc-money i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; }
 .mc-money .gold i { border-radius: 50%; background: radial-gradient(#fff2b0, #e0a020); }
 .mc-money .dust i { transform: rotate(45deg); background: linear-gradient(135deg, #f2eaff, #9a7ae0); }
-.mc-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 10px 0 8px; }
+.mc-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 12px 0 8px; }
 .mc-slot { --rc: #3a3a32; position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 2px 6px; border: 1px solid color-mix(in srgb, var(--rc) 55%, #2c2d27); background: color-mix(in srgb, var(--rc) 8%, transparent); }
 .mc-slot.empty { border-style: dashed; }
 .mc-slot .kbd { position: absolute; top: -7px; left: -5px; font-size: 10px; padding: 0 4px; min-width: 0; }
