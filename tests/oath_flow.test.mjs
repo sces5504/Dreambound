@@ -240,6 +240,36 @@ export default {
     t.eq(log.filter((x) => x === "ending").length, 1, "只提交一次");
     t.ok(!log.includes("cleared") && !log.includes("exit"), "沒有一般清房與出口");
   },
+  "多人的終局：每位英雄都鎖技能、回滿、傳送到門檻；第二位在光柱旁按 F 也能啟動；演出完成標記結局（嚴格模式：沒有漏讀 world.hero）"(t) {
+    const eq = (heroId) => ({ heroId, equipment: newRun(content, { seed: 1, heroId }).equipment, hp: null });
+    const encounter = { kind: "boss", boss: "enemy.trioath", scale: { hp: 1, damage: 0.3, specialSkill: 0.25 }, initialDelay: 0.1, difficulty: "normal" };
+    const w = createWorld({ content, roomId: "room.pivot_ring", roomSeed: 11, nodeType: "boss", depth: 1, encounter, heroSetups: [eq("hero.verdedge"), eq("hero.flinttrail")] });
+    w.strictHero = true;
+    const [a, guest] = w.heroes;
+    const run = (n, cmd = idle()) => { for (let i = 0; i < n; i++) { stepWorld(w, [idle(), cmd]); for (const h of w.heroes) if (h.alive && !h.knockedOut) h.hp = Math.max(h.hp, 1); } };
+    let b = null;
+    for (let i = 0; i < 60 * 8 && !b?.ai.init; i++) { stepWorld(w, [idle({ my: i < 50 ? -1 : 0 }), idle({ my: i < 50 ? -1 : 0 })]); b = bossOf(w); }
+    t.ok(b?.ai.init, "首領開始");
+    const kill = () => { b.invulnUntil = 0; dealDamage(w, { source: guest, target: b, base: b.hp + shield(b) + 99999, type: "true" }); };
+    for (const h of w.heroes) h.invulnUntil = Infinity; // 這個案例只看終局流程，不讓英雄在三相途中倒下
+    kill(); run(60 * 16); kill(); run(60 * 12);
+    t.eq(b.ai.phase, "rage");
+    b.shields = []; kill();
+    t.ok(!b.alive && w.primusEnding?.stage === "death", "真正死亡 → 終局開始");
+    t.eq(w.heroes.map((h) => !!h.castLock), [true, true], "兩位都鎖技能");
+    guest.hp = 5;
+    run(60 * 13.2);
+    const th = w.primusEnding.threshold, E = P.ending;
+    t.ok(w.heroes.every((h) => Math.hypot(h.x - th.x, h.y - th.y) <= E.jitter + 3), `兩位都被傳送到門檻附近：${w.heroes.map((h) => `${h.x.toFixed(1)},${h.y.toFixed(1)}`)}`);
+    t.eq(guest.hp, guest.maxHp, "第二位也回滿");
+    t.ok(!w.primusEnding.pillarUsed && !w.flags.ending, "還沒用光柱");
+    guest.x = w.primusEnding.pillar.x; guest.y = w.primusEnding.pillar.y + 1;
+    stepWorld(w, [idle(), idle({ interact: true })]);
+    t.ok(w.primusEnding.pillarUsed, "第二位按 F 用光柱");
+    run(60 * 12);
+    t.eq(w.flags.ending, "pureWhiteDream");
+    t.ok(w.heroes.every((h) => h.endingAction === "walkIn"), "兩位都走進光裡");
+  },
   "可達性：三相的 AI 鏈都派得出各自的招式（霜爪旋域規格不派送，除外）"(t) {
     const w = ring({ damage: 0.05 });
     const b = ready(w);

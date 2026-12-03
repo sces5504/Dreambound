@@ -5,6 +5,7 @@
 //   world.flags.ending 由 src/run/session.js 交給 run.js concludeEnding 結算為勝利（只提交一次）。
 //   終局區不換房：原版首領房（room.spec_0054）的門檻與光柱在場地右邊的走廊（規格同房遠處的終局區，轉換器平移過來；房間 params.ending），
 //   舊的手做開口環沒有 params.ending，用首領資料的位置（同一個開口環裡）。流程狀態放在 world.primusEnding（畫面讀它畫白幕、門檻與光柱）。
+// 多人：終局是全隊的——每位英雄都鎖技能、回滿、傳送到門檻（倒地的救起）；任何一位在光柱旁按 F 就啟動；演出時每個人都走進光裡。
 // 呼叫者：zone_special_primus.js（e.onDeath）。
 
 import { emit, schedule } from "../world.js";
@@ -14,6 +15,8 @@ import { applyStatus } from "../statuses.js";
 import { startCutscene, cameraCue } from "../cutscene.js";
 import { cancelAreasFrom } from "../areas.js";
 import { rollRange, inRoom, displace } from "./zone_special_kit.js";
+import { isPresentHero } from "../heroes.js";
+import { reviveHero } from "../knockout.js";
 import { throwTwinBlades } from "./zone_special_primus_blades.js";
 
 const sec = (ticks) => ticks / 60;
@@ -51,8 +54,11 @@ function clearMindStatuses(world) {
   }
 }
 
-/** 英雄與其召喚物（倒地不排除）。 */
-const party = (world) => [world.hero, ...world.entities.filter((x) => x.alive && x.type === "summon" && x.ownerId === world.hero?.id)].filter((x) => x?.alive);
+/** 全隊的英雄與他們的召喚物（倒地不排除）。 */
+function party(world) {
+  const ids = new Set(world.heroes.map((h) => h.id));
+  return [...world.heroes, ...world.entities.filter((x) => x.alive && x.type === "summon" && ids.has(x.ownerId))].filter((x) => x?.alive);
+}
 
 /** 規格 Primus_Ending.StartPrimusDeath：清掉敵方角色、停用技能／迴避／編輯，之後的時間點都用世界時鐘（scaled）。 */
 function startPrimusDeath(world, e) {
@@ -64,8 +70,7 @@ function startPrimusDeath(world, e) {
     threshold: { ...place.threshold }, pillarAt: { ...place.pillar }, pillar: null, pillarUsed: false, director: null, done: false,
   };
   for (const x of world.entities.slice()) if (x.alive && x !== e && x.team === "enemy" && (x.type === "enemy" || x.type === "summon")) killEntity(world, x, null);
-  const h = world.hero;
-  if (h) h.castLock = true; // 全能力施放鎖（普攻、迴避、Q/W/E/R）；走路可以
+  for (const h of world.heroes) h.castLock = true; // 全能力施放鎖（普攻、迴避、Q/W/E/R）；走路可以
   world.flags.editLocked = true; // 技能編輯鎖（session.edit 讀）
   emit(world, "trioath.ending", { stage: "death" });
   cameraCue(world, { focus: { entityId: e.id }, zoom: 1.3, seconds: E.whiteFade });
@@ -87,6 +92,7 @@ function recover(world, e, state) {
   for (const x of party(world)) {
     if (x.type === "hero") { const prev = x.onFatal; x.onFatal = (w, self) => w.tick < until || !!prev?.(w, self); }
     for (const k of Object.keys(x.statuses ?? {})) if (k === "delusional" || k.startsWith("el_")) { delete x.statuses[k]; emit(world, "status", { targetId: x.id, status: k, on: false }); }
+    if (x.type === "hero" && x.knockedOut) reviveHero(world, x, 1); // 多人：還倒著的人救起來一起走（規格：倒地不排除）
     x.hp = x.maxHp;
     x.moving = false; x.knock = null; x.action = null; // 停止行走、取消通道與位移
     if (x.type === "hero") x.castLock = true;
@@ -115,9 +121,12 @@ function recover(world, e, state) {
 function watchPillar(world, e, state) {
   const poll = (w) => {
     if (state.pillarUsed || w.primusEnding !== state) return;
-    const h = w.hero;
-    if (w.flags.interactRequested && h?.alive && dist(h.x, h.y, state.pillar.x, state.pillar.y) <= e.params.ending.pillarRange) {
+    // 單人看 world.flags（跟以前一樣）；多人看每位英雄自己按的 F（hero.interactRequested，session 每 tick 清）——任何一位在光柱旁按就算
+    const solo = w.heroes.length <= 1;
+    const user = w.heroes.find((h) => (solo ? w.flags.interactRequested : h.interactRequested) && isPresentHero(h) && dist(h.x, h.y, state.pillar.x, state.pillar.y) <= e.params.ending.pillarRange);
+    if (user) {
       w.flags.interactRequested = false;
+      if (!solo) user.interactRequested = false; // 這一下 F 用掉了（session 不再拿去做別的互動）
       usePillar(w, e, state);
       return;
     }
@@ -135,7 +144,7 @@ export function usePillar(world, e, state = world.primusEnding) {
   const E = e.params.ending;
   state.pillarUsed = true;
   state.stage = "pillar";
-  const heroes = [world.hero].filter((x) => x?.alive);
+  const heroes = world.heroes.filter((x) => x?.alive);
   state.counts = { standing: heroes.length, near: heroes.filter((x) => dist(x.x, x.y, state.pillar.x, state.pillar.y) <= 7).length }; // 規格有算、沒有用
   for (const x of world.entities) if (x.alive && (x.type === "hero" || x.type === "summon" || x.type === "enemy")) applyStatus(world, x, "stun", { duration: E.beforeCutsceneDelay + 1, source: null });
   emit(world, "trioath.ending", { stage: "pillar", x: state.pillar.x, y: state.pillar.y });
@@ -144,7 +153,7 @@ export function usePillar(world, e, state = world.primusEnding) {
 }
 
 function playDirector(world, e, state) {
-  const E = e.params.ending, D = E.director, h = world.hero;
+  const E = e.params.ending, D = E.director, heroes = world.heroes.filter((x) => x?.alive);
   state.stage = "director";
   const id = "trioath.ending";
   state.director = { id, start: world.tick, seconds: D.seconds };
@@ -158,12 +167,13 @@ function playDirector(world, e, state) {
     title: { nameKey: "enemy.trioath.ending", subKey: "zone.pivotlight.name" },
   });
   // 準備角色：本地英雄以外的模型隱藏；英雄換成結局動作（依角色 id 對應，找不到用第一個）
-  for (const x of world.entities) if (x.alive && x !== h && (x.type === "summon" || x.type === "enemy")) x.hidden = true;
-  const action = D.byHero[h?.contentId ?? h?.heroId] ?? D.actions[0];
-  if (h?.alive && action.kind === "walkIn") {
+  for (const x of world.entities) if (x.alive && (x.type === "summon" || x.type === "enemy")) x.hidden = true;
+  heroes.forEach((h, i) => { // 多人：每個人都走進光裡，左右排開一點（單人：偏移 0，跟以前一樣）
+    const action = D.byHero[h.contentId ?? h.heroId] ?? D.actions[0];
+    if (action.kind !== "walkIn") return;
     h.endingAction = action.kind; // 畫面：收起武器（本作只記旗標）
-    displace(world, h, state.pillar.x, state.pillar.y + 0.6, action.seconds, { force: true });
-  }
+    displace(world, h, state.pillar.x + (i - (heroes.length - 1) / 2) * 0.9, state.pillar.y + 0.6, action.seconds, { force: true });
+  });
   // 完成回呼：只有演出結束（含略過）才結算；world.flags.ending 由 session 經共用結局守門提交一次
   const poll = (w) => {
     if (w.cutscene?.id === id) return schedule(w, 1 / 60, poll);
