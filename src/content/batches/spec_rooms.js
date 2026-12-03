@@ -83,7 +83,7 @@ for (const [specId, l] of Object.entries(EXTRA_LAYOUTS)) {
     const boss = definitions.find((d) => d.id === `room.spec_${bossSpec.slice(5)}`);
     if (boss) boss.params.antechamber = id;
     locale[`${id}.name`] = `${info.name}・首領前廳`;
-  } else locale[`${id}.name`] = "夢縛教學・甦醒之林";
+  } else locale[`${id}.name`] = "幻夢深境教學・甦醒之林";
   definitions.push({
     id, kind: "room", behavior: "rest", nameKey: `${id}.name`, sourceRef: specId,
     params: {

@@ -7,7 +7,7 @@ import { MINIBOSS_EFFECT_TEXT } from "./miniboss_effects.js";
 
 export const LOCALE = {
   "zh-TW": {
-    "game.title": "夢縛 Dreambound",
+    "game.title": "幻夢深境 Dreambound",
     "game.subtitle": "暮穗林之夢",
 
     "hero.verdedge.name": "女武神",

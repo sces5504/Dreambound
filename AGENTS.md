@@ -1,4 +1,4 @@
-# AGENTS.md — 給 Codex 做音效／音樂用的專案規範（Dreambound／夢縛）
+# AGENTS.md — 給 Codex 做音效／音樂用的專案規範（Dreambound／幻夢深境）
 
 > 這份只給 **Codex 做音效與音樂** 時使用。Claude（以及其他工作，例如多人遊戲）照 `CLAUDE.md`，不讀這份。
 

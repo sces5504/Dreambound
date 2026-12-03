@@ -9,7 +9,7 @@ export function titleScreen({ audio, actions }, hasSave) {
     <div class="title-screen">
       <div class="title-logo">
         <div class="crest"></div>
-        <h1>夢縛</h1>
+        <h1>幻夢深境</h1>
         <div class="en">DREAMBOUND</div>
         <div class="sub">${esc(t("game.subtitle"))}</div>
       </div>
