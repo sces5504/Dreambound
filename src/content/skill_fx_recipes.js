@@ -24,7 +24,7 @@
 // 空陣列＝這個階段不播 pixelfx（只有輕微的通用光點）。{}＝這個技能的特效由舊事件處理（render/event_fx.js）。
 
 import { BATCH_FX, BATCH_ESSENCE_FX } from "./batches/index.js";
-import { onState, onBuff, ON_OVERRIDE, orbitAura, riseAura, ringAura, glintAura, heldFx } from "./buff_fx.js";
+import { onState, onBuff, slotKeys, ON_OVERRIDE, orbitAura, riseAura, ringAura, glintAura, heldFx } from "./buff_fx.js";
 
 const e = (fx, o = {}) => ({ fx, ...o });
 const ICE_FIST = ["#0c1430", "#162c5c", "#1f4f94", "#2f7fcc", "#58b4ec", "#9bdcff", "#d8f4ff", "#ffffff"]; // 冰拳架式
@@ -110,6 +110,9 @@ export const SKILL_FX = {
 /** 精華的觸發特效（essence.proc 事件的 kind → 配方；color 為上色用）。 */
 export const ESSENCE_FX = {
   ...BATCH_ESSENCE_FX,
+  // 連風環、逐汐滴：施放後的攻速／移速加成期間身上有特效（使用者指示 2026-12-03：持續型增益期間身上要有特效；模擬在加成建立時發 essence.proc）
+  "essence.gale_ring": { color: "#a8f0d8", procKind: "gale", proc: [...orbitAura(onBuff(slotKeys("gale")), { count: 2, speed: 1.7 })] }, // 兩顆青綠光點繞身快轉
+  "essence.tide_drop": { color: "#80b0f0", procKind: "tide", proc: [...heldFx("water/ripples", onBuff(slotKeys("tide")), { layer: "back", light: 0.2 })] }, // 腳下的水波
   "essence.echo_rivet": { color: "#d8d0ff", procKind: "echo", proc: [e("water/ripples", { at: "hero", speed: 1.6, life: 1, light: 0.3 })] }, // 迴響鉚：迴響波紋
   "essence.refract_prism": { color: "#fff0c0", procKind: "prism", proc: [e("arcane/mana-burst", { at: "hero", speed: 2, light: 0.4 })] }, // 折光稜：折射的光與符文
   "essence.dusk_core": { color: "#b890ff", procKind: "void", proc: [e("explosions/implosion", { light: 0.5 })] }, // 暮核：暗屬性內爆

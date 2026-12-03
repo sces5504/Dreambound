@@ -84,7 +84,10 @@ export const HANDLERS_B = {
     if (!skill) return;
     const key = `ecrSunkstar${skill.slot}`;
     const st = { amount: 0, until: -1 };
-    const apply = (w, h) => { st.until = w.tick + ticks(p.duration); addBuff(w, h, "attackSpeed", st.amount / 100, p.duration, { key }); };
+    const apply = (w, h) => {
+      if (w.tick > st.until) emit(w, "essence.proc", { kind: "ecr_sunkstar", x: h.x, y: h.y }); // 加成從沒有變成有的那一下才發（刷新不發），只給畫面用（使用者指示 2026-12-03：持續型增益期間身上要有特效）
+      st.until = w.tick + ticks(p.duration); addBuff(w, h, "attackSpeed", st.amount / 100, p.duration, { key });
+    };
     skill.onSkillHit.push((w, h, t, hit, res) => {
       if (w.tick > st.until) st.amount = 0;
       const cap = gv(elementOf(h, hit, res) === "dark" ? p.maxDark : p.maxNormal, q);

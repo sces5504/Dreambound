@@ -153,7 +153,10 @@ const BASE_ESSENCE_HANDLERS = {
   castAttackSpeed(world, hero, skill, p, q) {
     if (!skill) return;
     const v = gemValue(p.haste, q) / 100;
-    skill.onCast.push((w, h) => addBuff(w, h, "attackSpeed", v, p.duration, { key: `gale${skill.slot}` }));
+    skill.onCast.push((w, h) => {
+      addBuff(w, h, "attackSpeed", v, p.duration, { key: `gale${skill.slot}` });
+      emit(w, "essence.proc", { kind: "gale", x: h.x, y: h.y }); // 只給畫面用（使用者指示 2026-12-03：持續型增益期間身上要有特效）
+    });
   },
 
   castSpeed(world, hero, skill, p, q) {
@@ -164,7 +167,7 @@ const BASE_ESSENCE_HANDLERS = {
     const refresh = (w, h) => {
       const b = h.buffs.find((x) => x.key === key && x.until > w.tick);
       if (b) { b.start = w.tick; b.until = w.tick + ticks(p.duration); }
-      else addBuff(w, h, "moveSpeed", v, p.duration, { decay: true, key });
+      else { addBuff(w, h, "moveSpeed", v, p.duration, { decay: true, key }); emit(w, "essence.proc", { kind: "tide", x: h.x, y: h.y }); } // 事件只在建立時發（刷新不發），只給畫面用（使用者指示 2026-12-03：持續型增益期間身上要有特效）
     };
     skill.onCast.push(refresh);
     skill.onSkillHit.push((w, h, t, hit) => { if ((skill.convertElement ?? hit.element) === "fire") refresh(w, h); });

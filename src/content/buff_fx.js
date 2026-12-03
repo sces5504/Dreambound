@@ -13,6 +13,8 @@
 
 export const onState = (state, grace) => ({ hold: "state", state, ...(grace !== undefined ? { grace } : {}) });
 export const onBuff = (buff, grace) => ({ hold: "buff", buff, ...(grace !== undefined ? { grace } : {}) });
+/** 精華的加成 key 常是「名字＋槽位」（galeq、galew…）：名字太短時用這個列出四個槽的完整 key，不會誤中別的加成。 */
+export const slotKeys = (head) => ["q", "w", "e", "r"].map((slot) => head + slot);
 export const ON_OVERRIDE = { hold: "override" };
 /** 包在 onBuff／onState 外面：事件指明受益者（targetId）不是這位英雄就不播（增益可能給了召喚物的招式）。 */
 export const selfOnly = (hold) => ({ ...hold, self: true });

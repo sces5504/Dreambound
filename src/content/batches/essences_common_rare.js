@@ -111,6 +111,7 @@ const essenceFx = {
   ...FX("bloodbond_amber", "#e04050", "ecr_bloodbond", [e("explosions/implosion", { at: "hero", speed: 2, life: 0.7, light: 0.3 })]), // 以血換命：血往身上收（原本 life-steal 固定從右邊飛來，稽核 C0）
   ...FX("glintfall_anchor", "#fff2b0", "ecr_glintfall", [e("arcane/star-fall", { speed: 1.6, light: 0.4 })]), // 落星
   ...FX("dusktwine_pearl", "#b088ff", "ecr_dusktwine", [e("impacts/hit-spark", { speed: 1.8, light: 0.3 })]), // 暮片命中
+  ...FX("sunkstar_band", "#8090e0", "ecr_sunkstar", [...orbitAura(onBuff("ecrSunkstar"), { count: 2, speed: 1.3 })]), // 沉星帶：攻速加成期間兩顆星藍光點繞身（使用者指示 2026-12-03：持續型增益期間身上要有特效；加成建立時模擬才發事件）
   ...FX("aperture_mirror", "#a8d8ff", "ecr_aperture", [e("arcane/spell-charge", { at: "hero", speed: 1.6, light: 0.3 }), ...riseAura(onBuff("ecrAperture"), { count: 9 })]), // 法力湧現；加成期間往上飄的藍色光點（使用者指示 2026-12-03：持續型增益期間身上要有特效）
   ...FX("lightreturn_channel", "#fff0b0", "ecr_lightreturn", [e("lightning/zap-hit", { at: "hero", speed: 2, light: 0.2 })]), // 光回流
   ...FX("frostledger_wedge", "#a8e0ff", "ecr_frostledger", [e("ice/freeze", { speed: 1.5, light: 0.3 })]), // 凍結暈眩
