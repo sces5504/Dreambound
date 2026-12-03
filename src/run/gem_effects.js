@@ -9,7 +9,7 @@
 // 每個函式在沒有相關精華時都不改任何東西、不擲任何亂數（沒有這些精華的重播與基準完全一致）。
 
 import { ACTIVE_SLOTS, dropItem } from "./run.js";
-import { playerRuns } from "./players.js";
+import { playerRuns, isCoop } from "./players.js";
 import { addChoiceGroup, rollSkillOf, rollEssenceOf } from "./room_props.js";
 import { createRng, hashSeed, int, shuffle, restoreRng, snapshotRng } from "../sim/rng.js";
 import { hunterStatus } from "./mapgen.js";
@@ -109,24 +109,31 @@ function clearQuest(run) {
 const DISHES = [["cookAd", 0.5], ["cookAp", 0.5], ["cookArmor", 0.5], ["cookCrit", 1], ["cookHp", 2], ["cookGold", 3]];
 const dishAmount = (k, n) => Math.max(1, Math.ceil(k * n));
 
-/** 有食材時在商人旁擺料理鍋（兩顆選項珠，source "cooking"）；已經擺了就更新份量（之後又多了食材）。 */
+/**
+ * 有食材時在商人旁擺料理鍋（兩顆選項珠，source "cooking"）；已經擺了就更新份量（之後又多了食材）。
+ * 多人（規格 COOP_RULES「料理／個人資源兌換：候選與材料依本人持久資料，只消耗本人材料」）：每位有食材的玩家各有自己的鍋
+ * （選項珠記 owner＝玩家 id；別人看不到也不能用，session.js syncLootFor 依 owner 濾掉），菜色各抽各的。單人沒有 owner 欄位。
+ */
 function placeCookingPot(content, run, nodeIndex) {
   const n = run.ingredients ?? 0;
   if (n <= 0) return;
   run.roomProps = run.roomProps ?? {};
-  const open = (run.roomProps[nodeIndex] ?? []).filter((p) => p.kind === "choice" && p.source === "cooking" && !p.used);
+  const owner = isCoop(run) ? run.playerId : undefined, seat = isCoop(run) ? run.playerIndex : 0;
+  const open = (run.roomProps[nodeIndex] ?? []).filter((p) => p.kind === "choice" && p.source === "cooking" && !p.used && p.owner === owner);
   if (open.length) { for (const p of open) p.option.n = dishAmount(DISHES.find(([t]) => t === p.option.type)[1], n); return; }
-  const rng = createRng(hashSeed(`${run.seed}:cooking:${run.zoneIndex ?? 0}:${nodeIndex}`));
+  const rng = createRng(hashSeed(`${run.seed}:cooking:${run.zoneIndex ?? 0}:${nodeIndex}${seat > 0 ? `:${seat}` : ""}`));
   const order = shuffle(rng, DISHES.map((_, i) => i)).slice(0, 2);
   const altar = content.get(run.map.nodes[nodeIndex].roomId)?.params?.altar ?? { x: 15, y: 8.5 };
   // 本作設計：鍋子擺在商人左邊（規格：商人往裂隙方向 1.5 格）
-  addChoiceGroup(run, nodeIndex, { x: altar.x - 5.5, y: altar.y - 1 }, "cooking", order.map((i) => ({ type: DISHES[i][0], n: dishAmount(DISHES[i][1], n) })));
+  const group = addChoiceGroup(run, nodeIndex, { x: altar.x - 5.5, y: altar.y - 1 }, "cooking", order.map((i) => ({ type: DISHES[i][0], n: dishAmount(DISHES[i][1], n) })));
+  if (owner !== undefined) for (const p of run.roomProps[nodeIndex]) if (p.group === group) p.owner = owner;
 }
 
 /** 選一道菜：用掉全部食材，永久屬性（記在 run.chaos，跟混沌祭壇的屬性一起套用）或金幣。 */
 export function cookDish(content, run, prop) {
   const n = run.ingredients ?? 0;
   if (n <= 0) return { ok: false, reason: "empty" };
+  if (prop.owner !== undefined && prop.owner !== run.playerId) return { ok: false, reason: "not-yours" }; // 多人：只能用自己的鍋
   const [type, k] = DISHES.find(([t]) => t === prop.option.type);
   const amount = dishAmount(k, n);
   const chaos = (run.chaos = run.chaos ?? {});

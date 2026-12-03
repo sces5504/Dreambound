@@ -13,7 +13,7 @@ import { spawnArea, shapeHits } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
-import { hitHeroes } from "../heroes.js";
+import { hitHeroes, heroById, isActiveHero, withHero } from "../heroes.js";
 import { startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, postOf, channelOf, enemySpeed } from "./common.js";
 
 const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
@@ -350,9 +350,17 @@ function pounce(world, e) {
     dashPhase("leap", m.duration, dir, m.distance, {
       phasing: false,
       onTick: (w, self, a) => {
+        const box = { kind: "rect", x: self.x, y: self.y, dir, offset: self.r + 1.2, length: 3, width: m.width };
+        if (w.heroes.length > 1) { // 多人：矩形碰到的每一位都抓（規格：咬擊序列「全部被抓目標共享計數」）；抓到誰記在 a.data.ids
+          for (const h of hitHeroes(w)) {
+            if (a.data.ids?.includes(h.id) || h.invulnUntil > w.tick || !shapeHits(box, h.x, h.y, h.r)) continue;
+            a.data.grabbed = true; (a.data.ids ??= []).push(h.id);
+          }
+          return;
+        }
         if (a.data.grabbed) return;
         const h = w.hero; // 撲咬判定：身體前方的矩形碰到英雄就抓住（迴避無敵中抓不到）
-        if (!(h.invulnUntil > w.tick) && shapeHits({ kind: "rect", x: self.x, y: self.y, dir, offset: self.r + 1.2, length: 3, width: m.width }, h.x, h.y, h.r)) a.data.grabbed = true;
+        if (!(h.invulnUntil > w.tick) && shapeHits(box, h.x, h.y, h.r)) a.data.grabbed = true;
       },
     }),
     {
@@ -361,6 +369,20 @@ function pounce(world, e) {
         const h = w.hero;
         if (!a.data.grabbed) { setCooldown(w, self, "pounce", m.cooldown * m.missRefund * (self.mods.pounceCooldown ?? 1)); return; }
         const tx = self.x + Math.cos(dir) * (self.r + 1), ty = self.y + Math.sin(dir) * (self.r + 1);
+        if (w.heroes.length > 1) { // 多人：被抓到的每一位都拖過來、暈眩、一起被咬
+          const ids = a.data.ids ?? [];
+          const caught = () => ids.map((id) => heroById(w, id)).filter(isActiveHero);
+          for (const v of caught()) { pullTo(w, v, tx, ty, 0.1); applyStatus(w, v, "stun", { duration: m.stun, source: self }); }
+          emit(w, "beast.grab", { entityId: self.id, x: tx, y: ty });
+          for (const [at, coef] of m.bites) schedule(w, at, (w2) => {
+            if (!self.alive) return;
+            for (const v of caught()) withHero(w2, v, () => {
+              emit(w2, "beast.bite", { entityId: self.id, x: v.x, y: v.y, dir: angleTo(self.x, self.y, v.x, v.y), big: coef >= 1 });
+              dealDamage(w2, { source: self, target: v, base: enemyDamage(self, coef, m.stat), type: "magic", tags: { skill: "beastBite" }, hitstop: coef >= 1 ? 0.08 : 0.03 });
+            });
+          });
+          return;
+        }
         pullTo(w, h, tx, ty, 0.1);
         applyStatus(w, h, "stun", { duration: m.stun, source: self });
         emit(w, "beast.grab", { entityId: self.id, x: tx, y: ty });

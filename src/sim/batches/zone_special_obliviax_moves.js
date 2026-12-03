@@ -6,7 +6,7 @@ import { emit, ticks } from "../world.js";
 import { dist, angleTo } from "../geometry.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
-import { hitHeroes } from "../heroes.js";
+import { hitHeroes, standingOf } from "../heroes.js";
 import { startAction, setCooldown, channelOf, postOf } from "../enemies/common.js";
 import { warnArea, afterEnemy, movePhase, easeOutQuad, banner, lerp, cancel } from "./zone_special_kit.js";
 import {
@@ -224,7 +224,7 @@ export function needleAtk(world, e) {
       name: "charge", seconds: m.stance,
       onStart: (w, self) => {
         // 規格：maxDamageTakeCount += (存活英雄數−1)×2（直接改欄位，本作用區域變數，假設）
-        self.ai.needle = { count: 0, max: m.count + (1 - 1) * m.perExtraHero, start: w.enemyClock, last: -Infinity };
+        self.ai.needle = { count: 0, max: m.count + (standingOf(w) - 1) * m.perExtraHero, start: w.enemyClock, last: -Infinity };
         self.ai.needleArmor = (self.ai.needleArmor ?? 0) + m.armor;
         self.armor = (self.armor ?? 0) + m.armor;
         emit(w, "boss.charge", { entityId: self.id, seconds: m.stance });

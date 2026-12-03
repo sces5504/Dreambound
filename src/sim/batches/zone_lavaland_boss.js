@@ -13,7 +13,7 @@ import { spawnArea, shapeHits, cancelArea } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
-import { hitHeroes } from "../heroes.js";
+import { hitHeroes, standingOf } from "../heroes.js";
 import { startAction, angleToHero, walkToward, inRange, enemySpeed, createEnemy } from "../enemies/common.js";
 import { predictHero, clampRoom } from "../enemies/ink_enemies.js";
 import { startCutscene } from "../cutscene.js";
@@ -261,7 +261,7 @@ const MOVES = {
         name: "call", seconds: m.post,
         onStart: (w, self) => {
           self.ai.inv.shield = true; syncInvuln(self);
-          const count = clamp(2 + 1, 3, 5) - (specialMult(w) < 0.9 ? 1 : 0); // 單人：存活英雄 1
+          const count = clamp(2 + standingOf(w), 3, 5) - (specialMult(w) < 0.9 ? 1 : 0); // 2＋存活英雄數（單人 1）
           const spots = shuffle(w.rng, pillarSpots(w).slice()).slice(0, count);
           self.ai.pillarIds = spots.map((s) => {
             const p = createEnemy(w, PILLAR_ID, s.x, s.y, { scale: w.encounter.scale, spawnTime: self.moves.titanShield.pillarSpawn, mirage: false });

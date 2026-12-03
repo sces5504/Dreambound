@@ -4,6 +4,7 @@
 //   所以首領 AI 被過場暫停時，已放出的光束照樣照時間轉動、判定。首領被定住（規格 StartDaze）＝startAction 一個只為了擋住 AI 的動作。
 // 呼叫者：zone_special_light.js（AI）、tests/zone_special_light.test.mjs。規格：portable/LIGHT_ELEMENTAL_BEAMS.md、_LIGHTNING.md、_SUMMON.md。
 
+import { isActiveHero } from "../heroes.js";
 import { emit, enemiesOf } from "../world.js";
 import { angleTo, dist } from "../geometry.js";
 import { nextFloat } from "../rng.js";
@@ -286,7 +287,7 @@ export const summonReady = (e) => (e.ai.summonCd ?? 0) <= 0;
 /** 召喚數＝entries 數＋英雄數（excludeDeadPlayers＝false：倒地的英雄也算）。 */
 export function summonCount(world, e) {
   const m = e.moves.summon, h = world.hero;
-  const heroes = h && (!m.excludeDead || h.alive) ? 1 : 0;
+  const heroes = world.heroes.length > 1 ? world.heroes.filter((x) => !x.left && (!m.excludeDead || isActiveHero(x))).length : h && (!m.excludeDead || h.alive) ? 1 : 0; // 多人：每位英雄都算（倒地的也算，除非 excludeDead）
   return m.entries.length + heroes;
 }
 

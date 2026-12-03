@@ -8,7 +8,7 @@ import { createWorld, stepWorld, ticks } from "../src/sim/world.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
 import { ENEMY_AI } from "../src/sim/enemies/index.js";
 import { persistentZone } from "../src/sim/enemies/ink_enemies.js";
-import { withEnemy } from "../src/sim/heroes.js";
+import { withEnemy, playersOf, standingOf } from "../src/sim/heroes.js";
 import { newRun, heroSetupOf } from "../src/run/run.js";
 
 const content = createContent();
@@ -78,6 +78,35 @@ const tests = {
     const [a, b] = countHits(world, "sealCollapse", 90, { done: (hits) => hits[0] >= waves || hits[1] >= waves, pin: spots });
     t.eq(a, waves, "第一位英雄：每一波都中");
     t.eq(b, waves, "第二位英雄（不是首領瞄準的那位）：每一波也都中");
+  },
+
+  "抓咬：燼角伏獸撲過來時，撲到的兩位英雄都被抓住、暈眩，每一口兩位都咬到"(t) {
+    // 兩位英雄並排站在牠撲過來的路上（撲咬判定寬 3.2）
+    const world = arena("room.riftcrown_clearing", [[18, 21.3], [18, 22.7]]);
+    const foe = createEnemy(world, "enemy.emberhorn", 24.5, 22, {});
+    foe.spawning = false;
+    let stunned = [false, false];
+    const hits = world.heroes.map(() => 0);
+    // 三口裡的第二口會被「剛受傷的短暫無敵」擋掉（單人也是這樣）→ 每位實際中 2 口
+    for (let i = 0; i < ticks(8) && hits.some((n) => n < 2); i++) {
+      stepWorld(world, world.heroes.map(() => idle));
+      world.heroes.forEach((h, k) => { if (h.statuses?.some?.((st) => st.id === "stun") || h.statuses?.stun) stunned[k] = true; });
+      for (const ev of world.events.splice(0)) if (ev.kind === "hit" && ev.targetType === "hero" && ev.tag === "beastBite") hits[world.heroes.findIndex((h) => h.id === ev.targetId)]++;
+    }
+    t.eq(hits, [2, 2], "兩位被咬到的次數一樣（跟單人一樣是 2 口）");
+    t.eq(stunned, [true, true], "兩位都被暈住");
+  },
+
+  "人數公式：playersOf＝沒離開的玩家數（倒地也算）、standingOf＝還站著的英雄數；單人永遠是 1"(t) {
+    const world = arena("room.riftcrown_clearing", [[17, 22], [19, 22]]);
+    t.eq([playersOf(world), standingOf(world)], [2, 2]);
+    world.heroes[1].knockedOut = true;
+    t.eq([playersOf(world), standingOf(world)], [2, 1], "倒地：玩家數不變，站著的少一位");
+    world.heroes[1].knockedOut = false; world.heroes[1].left = true;
+    t.eq([playersOf(world), standingOf(world)], [1, 1], "離開：兩個都不算");
+    const run = newRun(content, { seed: 3, heroId: "hero.verdedge" });
+    const solo = createWorld({ content, roomId: "room.riftcrown_clearing", roomSeed: 7, nodeType: "rest", depth: 0, encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetup: heroSetupOf(run, run.hp) });
+    t.eq([playersOf(solo), standingOf(solo)], [1, 1], "單人");
   },
 };
 

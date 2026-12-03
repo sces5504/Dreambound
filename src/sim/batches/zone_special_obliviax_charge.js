@@ -6,7 +6,7 @@
 import { emit, ticks, schedule } from "../world.js";
 import { dist } from "../geometry.js";
 import { dealDamage } from "../combat.js";
-import { hitHeroes } from "../heroes.js";
+import { hitHeroes, standingOf } from "../heroes.js";
 import { startCutscene, cameraCue } from "../cutscene.js";
 import { createEnemy, startAction, setCooldown, channelOf } from "../enemies/common.js";
 import { spawnProjectile } from "../projectiles.js";
@@ -78,7 +78,7 @@ export function chargeSequence(world, e) {
 /** 開始幻影攻陣的時間表（也可以直接呼叫：測試）。回傳 chargeTimeline。 */
 export function startSpawner(world, e) {
   const m = e.moves.chargeSequence;
-  const T = chargeTimeline(m, 1);
+  const T = chargeTimeline(m, standingOf(world)); // 每波 4＋人數−1 道（單人 1）
   const id = (e.ai.chargeSeq = (e.ai.chargeSeq ?? 0) + 1);
   const live = () => e.alive && e.ai.charge?.id === id;
   const center = arenaOf(world); // 規格 Obliviax_BossRoomCenter（沒有就用房間中心）

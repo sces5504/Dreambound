@@ -2,6 +2,7 @@
 // 規格：portable/NYX_LASER_ATTACK.md、NYX_LINE_ATTACK.md、NYX_PULL_ATTACK.md、NYX_ALT_TELEPORT.md、NYX_STAR_BUFF.md。
 // 由 zone_sky_boss.js 的招式池呼叫（HARD[name]）。星躍線、星束、餘波也會被連躍星扇／披星巡獵直接建立。
 
+import { standingOf } from "../heroes.js";
 import { emit } from "../world.js";
 import { angleTo, dist } from "../geometry.js";
 import { nextFloat, range as randRange, int } from "../rng.js";
@@ -232,7 +233,7 @@ export const HARD = {
           if (a.t >= a.data.nextRain) {
             a.data.nextRain = a.t + randRange(w.rng, m.rainInterval[0], m.rainInterval[1]);
             let p;
-            if (nextFloat(w.rng) < m.rainChance * 1 && h.alive) { const o = insideCircle(w, m.rainSpread); p = validPoint(w, h.x + o.x, h.y + o.y); }
+            if (nextFloat(w.rng) < m.rainChance * standingOf(w) && h.alive) { const o = insideCircle(w, m.rainSpread); p = validPoint(w, h.x + o.x, h.y + o.y); }
             else { const o = insideCircle(w, m.rainRange); p = { x: self.x + o.x, y: self.y + o.y }; }
             laserShot(w, self, p.x, p.y);
           }

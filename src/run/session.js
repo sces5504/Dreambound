@@ -306,7 +306,8 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     const stands = shopStandPositions(w.room.def?.params?.shopStands ? w.room.def.params : content.get(w.roomId).params, goods.length); // 6–10 件：多的攤位排在外圈（shop_stands.js）
     const shop = goods.map((g, i) => ({ ...g, x: stands[i]?.x ?? 15, y: stands[i]?.y ?? 12 })).filter((g) => !g.sold);
     // 房間修飾器的道具（指引祭壇、升級之井；金礦石是模擬實體）
-    const props = (run.roomProps?.[node] ?? []).map((p, index) => ({ ...p, index, lockedNow: !!p.locked && !run.cleared.includes(node) })).filter((p) => p.kind !== "goldStone" && p.kind !== "dreamStone"); // 礦石是模擬實體（src/sim/room_mods.js），不是 F 互動的道具
+    const props = (run.roomProps?.[node] ?? []).map((p, index) => ({ ...p, index, lockedNow: !!p.locked && !run.cleared.includes(node) })).filter((p) => p.kind !== "goldStone" && p.kind !== "dreamStone") // 礦石是模擬實體（src/sim/room_mods.js），不是 F 互動的道具
+      .filter((p) => p.owner === undefined || p.owner === run.playerId); // 多人：只屬於某位玩家的道具（料理鍋）別人看不到
     const rift = run.dreamRift?.node === node && run.dreamRift.x !== undefined ? { x: run.dreamRift.x, y: run.dreamRift.y, confirm: s.riftConfirmUntil > w.tick } : null; // 「初始之夢」裂隙（畫面、HUD 讀）
     const unmanned = content.get(w.roomId).params.fixedProps?.find((f) => f.kind === "unmannedMerchant"); // 無人商店（樞光庭起點房）：看不見的商人，一樣能賣東西
     w.loot = { node, shrine, dreamRift: rift, items: run.items[node] ?? [], held: run.held, dust: run.dust, gold: run.gold, equipment: run.equipment, shop, merchant: w.nodeType === "merchant" && !fled ? w.room.altar : unmanned ? { x: unmanned.x, y: unmanned.y } : null, merchantHidden: !!unmanned && w.nodeType !== "merchant", props, mods: run.map.nodes[node].mods ?? [] };
@@ -857,7 +858,11 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     if (w.welcome?.state === "done" && run.roomEntry?.hunted && run.phase === "room" && run.cleared.includes(run.currentNode)) { run.roomEntry.hunted = false; store.save(run); }
     syncAfterClear(w);
     // 終局（樞光庭：三誓斷界者死亡後的光柱演出完成）：放下手持物、成功結算（只提交一次）
-    if (w.flags.dropHeldRequested) { w.flags.dropHeldRequested = false; if (run.held && run.phase === "room") commit("dropHeld", dropHeld(run, w.hero)); }
+    if (w.flags.dropHeldRequested) {
+      w.flags.dropHeldRequested = false;
+      if (coopRun()) runRef.players.forEach((_, i) => forPlayer(i, () => { if (s.run.held && s.run.phase === "room" && w.hero) commit("dropHeld", dropHeld(s.run, w.hero)); })); // 多人：每位玩家手上的都放下（放在他自己腳邊）
+      else if (run.held && run.phase === "room") commit("dropHeld", dropHeld(run, w.hero));
+    }
     if (w.flags.ending && run.phase === "room") {
       syncPersist(w);
       if (concludeEnding(content, run, summarizeWorld(w), w.flags.ending)) { s.log.push({ type: "ending", ending: w.flags.ending, node: run.currentNode, tick: w.tick }); store.save(run); }

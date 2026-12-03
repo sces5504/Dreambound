@@ -11,7 +11,7 @@ import { emit, schedule } from "../world.js";
 import { dist, angleTo } from "../geometry.js";
 import { heal } from "../combat.js";
 import { applyStatus } from "../statuses.js";
-import { hitHeroes } from "../heroes.js";
+import { hitHeroes, standingOf } from "../heroes.js";
 import { startCutscene, cameraCue } from "../cutscene.js";
 import { ready } from "../enemies/common.js";
 import { lerp, clamp, shieldOf, clearTransient, displace, banner, arenaOf } from "./zone_special_kit.js";
@@ -51,7 +51,7 @@ export function installAdaptation(world, e) {
     if (e.ai.phase === "transition") return { amp: -1, zero: true }; // ApplyRawMultiplier(0)：含元素狀態來源（combat.js 讀 zero＝0 傷害）
     if (hit.tags?.dot || hit.tags?.proc) return null; // 元素狀態來源：不計因子、不加值
     const c = (hit.base ?? 0) / e.ap; // 原始量 ÷ 首領當下 AP（沒有分母下限）
-    if (e.ai.phase === "force") e.ai.dealtFactor += c / 1; // ÷ 存活英雄數（單人 1）
+    if (e.ai.phase === "force") e.ai.dealtFactor += c / standingOf(w); // ÷ 存活英雄數（單人 1）
     return { flat: (target.maxHp * A.maxHp + Math.max(0, target.hp) * A.currentHp + shieldOf(target) * A.currentShield) * c };
   }];
 }

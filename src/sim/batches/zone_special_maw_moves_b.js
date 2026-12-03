@@ -7,7 +7,7 @@ import { angleTo, dist } from "../geometry.js";
 import { spawnProjectile } from "../projectiles.js";
 import { shapeHits } from "../areas.js";
 import { dealDamage, heal, addShield } from "../combat.js";
-import { hitHeroes } from "../heroes.js";
+import { hitHeroes, playersOf } from "../heroes.js";
 import { startCutscene, cameraCue } from "../cutscene.js";
 import { createEnemy, startAction, setCooldown, channelOf, postOf, enemyDamage, inRange, ready, walkToward, enemySpeed } from "../enemies/common.js";
 import { DEG, easeOutQuad, easeInOutQuad, lerp, roll, rollRange, insideCircle, arenaOf, inRoom, pathable, warnArea, afterEnemy, movePhase, displace, useCharge, banner, cancel } from "./zone_special_kit.js";
@@ -105,7 +105,7 @@ export function purgatory(world, e) {
 /** 規格 Spawner：數量 5＋ceil(玩家數×0.5)＋RoundToInt(特殊技能倍率×2)；第 i 個角度 360/數量×i、半徑 [0.25R, 0.8R]。回傳數量。 */
 export function trapCount(world, e) {
   const m = e.moves.purgatory;
-  return m.base + Math.ceil(1 * 0.5) + roundEven(special(world) * 2);
+  return m.base + Math.ceil(playersOf(world) * 0.5) + roundEven(special(world) * 2);
 }
 export function trapRing(world, e) {
   const m = e.moves.purgatory, A = arenaOf(world), n = trapCount(world, e);

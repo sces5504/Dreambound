@@ -2,6 +2,7 @@
 // 每個函式＝一次施放：設冷卻／充能、開始動作（通道 → 判定 → 收招）；長流程（扇雷、落星、落擊線）用 runSeq 序列。
 // 數值在 content/batches/zone_special_polaris.js 的 moves；誰在什麼時候放哪招由 zone_special_polaris.js 的獸相 AI 決定。
 
+import { standingOf } from "../heroes.js";
 import { startAction, setCooldown, channelOf, postOf } from "../enemies/common.js";
 import { applyElement } from "../statuses.js";
 import { easeOutQuad, easeInOutQuad, linear, movePhase, useCharge, addMover, banner, randomArenaPoint } from "./zone_special_kit.js";
@@ -158,7 +159,7 @@ export function monsterJumpStomp(world, e) {
 /** 擴爆後的落雨：120 顆、每 0.05 秒；Random.value < 0.2×存活英雄數 → 英雄身旁 5.5 內，否則場地隨機點。 */
 function* starfall(world, e) {
   const m = e.moves.monsterJumpStomp;
-  const alive = hero(world)?.alive ? 1 : 0;
+  const alive = world.heroes.length > 1 ? standingOf(world) : hero(world)?.alive ? 1 : 0; // 存活英雄數（多人：站著的人數）
   for (let k = 0; k < m.starCount; k++) {
     const h = hero(world);
     let p;

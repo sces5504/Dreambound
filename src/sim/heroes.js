@@ -36,6 +36,13 @@ export const presentHeroes = (world) => world.heroes.filter(isPresentHero);
  * 多人：這位英雄的隊友（在場、沒倒地、不含自己）。at＋r 有給＝只要離 at 在 r 格內的（算上身體半徑）。單人＝[]。
  * 「給友方」的治療／護盾／增益用它找隊友（規格 COOP_CONTENT_RULES「友方範圍」：範圍與條件照各能力自己的規格，不是一律全隊）。
  */
+/**
+ * 首領招式裡「＋英雄數／玩家數」的數量公式用（規格各首領文件）。單人永遠回傳 1（原本就寫死 1，結果不變）。
+ *   playersOf＝這一局的玩家數（已經離開的不算；倒地的算）；standingOf＝還站著的英雄數（至少 1）。
+ */
+export const playersOf = (world) => (world.heroes.length <= 1 ? 1 : Math.max(1, world.heroes.filter((h) => !h.left).length));
+export const standingOf = (world) => (world.heroes.length <= 1 ? 1 : Math.max(1, world.heroes.filter(isActiveHero).length));
+
 export function matesOf(world, hero, at = null, r = Infinity) {
   if (world.heroes.length <= 1) return [];
   return world.heroes.filter((m) => m !== hero && isPresentHero(m) && (!at || Math.hypot(m.x - at.x, m.y - at.y) <= r + m.r));

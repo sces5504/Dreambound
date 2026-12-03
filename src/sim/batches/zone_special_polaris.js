@@ -6,6 +6,7 @@
 // 決策每 0.25 秒（首領）；規格的「sample < 機率×dt」用 dt＝0.25，擲骰先於可用檢查（耗亂數順序照 BOSS_POLARIS.md）。
 // 招式在 zone_special_polaris_holy.js／_monster.js，共用工具（序列、驅動器、狀態）在 zone_special_polaris_kit.js。
 
+import { standingOf } from "../heroes.js";
 import { emit, ticks, schedule } from "../world.js";
 import { killEntity, heal } from "../combat.js";
 import { startCutscene, cameraCue } from "../cutscene.js";
@@ -77,7 +78,7 @@ function installAdaptiveDamage(world, e) {
   const mod = (w, target, hitInfo, dealt) => {
     if (!e.alive || hitInfo.source !== e) return dealt;
     if (hitInfo.tags?.proc) return dealt;
-    const n = (hitInfo.base ?? 0) / Math.max(1e-6, e.ap);
+    const n = (hitInfo.base ?? 0) / Math.max(1e-6, e.ap) / standingOf(w); // ÷ 首領 AP ÷ 存活英雄數（單人 1）
     if (!hitInfo.tags?.polarisNoAdapt || hitInfo.tags?.skill === "polarisBleed") e.ai.factor += n; // 規格：淨焰不統計，首領本體（流血）仍統計
     if (e.ai.inTransition) return 0;
     if (hitInfo.tags?.polarisNoAdapt) return dealt;

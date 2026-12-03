@@ -283,6 +283,7 @@ function startStrayMemory(content, run) {
 export function useRoomProp(content, run, index, ctx) {
   const prop = run.roomProps?.[run.currentNode]?.[index];
   if (!prop || prop.used) return { ok: false };
+  if (prop.owner !== undefined && prop.owner !== run.playerId) return { ok: false, reason: "not-yours" }; // 多人：只屬於某位玩家的道具（料理鍋）
   const here = run.currentNode, hx = ctx.x, hy = ctx.y;
   switch (prop.kind) {
     case "choice": return pickChoice(content, run, prop, ctx);

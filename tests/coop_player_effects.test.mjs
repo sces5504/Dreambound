@@ -1,10 +1,11 @@
 // 多人：「房間之間」的星座／精華效果要算在對的玩家身上（2026-12-03 多人 bug 搜尋抓到的：以前只算到第一位玩家）。
 // 換區（每區金幣的星座、贈禮花漲價、引路針任務）、房裡留給 run 層的事件（一次性記憶銷毀、永久屬性、精華破碎）、
-// 清房的收穫（精華品質變化、食材）。單人不變由 tests/sp_baseline.test.mjs 負責。
+// 清房的收穫（精華品質變化、食材）、料理鍋（每人一個，只用自己的食材）。單人不變由 tests/sp_baseline.test.mjs 負責。
 import { createContent } from "../src/content/index.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage } from "../src/run/save.js";
-import { advanceZone } from "../src/run/run.js";
+import { advanceZone, enterNode } from "../src/run/run.js";
+import { useRoomProp } from "../src/run/room_props.js";
 import { playerRun, playerRuns, baseRun } from "../src/run/players.js";
 import { applyWorldFlags } from "../src/run/run_events.js";
 import { applyClearGains } from "../src/run/gem_effects.js";
@@ -84,5 +85,29 @@ export default {
     s.forPlayer(0, () => applyClearGains(content, s.run, { gemQuality: { [amber.uid]: -40 }, ingredients: 3 }, { x: 10, y: 10 }));
     t.eq(amber.quality, 260, "第二位的精華品質有扣到");
     t.eq([a.ingredients ?? 0, b.ingredients ?? 0], [0, 3], "食材給第二位（他裝著廚藝香）");
+  },
+  "料理鍋：每位有食材的玩家各有自己的鍋；別人的鍋不能用；煮了只用掉自己的食材"(t) {
+    const s = coopSession();
+    const base = baseRun(s.run), [a, b] = playerRuns(s.run);
+    a.ingredients = 4; b.ingredients = 2;
+    const m = base.map.nodes.find((n) => n.type === "merchant");
+    t.ok(m, "這張地圖有商人");
+    s.forPlayer(0, () => { s.run.phase = "map"; s.run.devTeleport = m.index; enterNode(content, s.run, m.index); });
+    const pots = base.roomProps[m.index].filter((p) => p.kind === "choice" && p.source === "cooking");
+    t.eq(pots.map((p) => p.owner), ["host", "host", "guest", "guest"], "兩位各兩道菜，記著是誰的");
+    const mine = pots.filter((p) => p.owner === "guest"), theirs = pots.filter((p) => p.owner === "host");
+    const use = (run, prop) => useRoomProp(content, run, base.roomProps[m.index].indexOf(prop), { x: prop.x, y: prop.y, hp: 100, maxHp: 100 });
+    const wrong = use(b, theirs[0]);
+    t.eq([wrong.ok, wrong.reason], [false, "not-yours"], "用別人的鍋：拒絕");
+    t.ok(theirs.every((p) => !p.used), "被拒絕時別人的鍋沒有被用掉");
+    t.ok(use(b, mine[0]).ok, "用自己的鍋");
+    t.eq([a.ingredients, b.ingredients], [4, 0], "只用掉自己的食材");
+    t.ok(mine.every((p) => p.used) && theirs.every((p) => !p.used), "自己的那一組消失，別人的還在");
+    // 只有一位有食材：只有他有鍋
+    const s2 = coopSession(TWO, 32), base2 = baseRun(s2.run);
+    playerRuns(s2.run)[1].ingredients = 3;
+    const m2 = base2.map.nodes.find((n) => n.type === "merchant");
+    s2.forPlayer(0, () => { s2.run.phase = "map"; s2.run.devTeleport = m2.index; enterNode(content, s2.run, m2.index); });
+    t.eq(base2.roomProps[m2.index].filter((p) => p.source === "cooking").map((p) => p.owner), ["guest", "guest"], "沒有食材的人沒有鍋");
   },
 };

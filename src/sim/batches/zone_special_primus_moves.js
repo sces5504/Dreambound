@@ -3,6 +3,7 @@
 // 判定一律有預警（spawnArea 會畫出形狀與倒數）；沒有傷害的招（鉗刃牽引、映界擾視）也先畫範圍。
 // 假設（規格多邊形的完整父鏈縮放沒有重建）：多邊形以扇形／矩形近似，見資料檔註解。
 
+import { standingOf, playersOf } from "../heroes.js";
 import { emit, ticks, moveEntity, enemiesOf } from "../world.js";
 import { angleTo, dist } from "../geometry.js";
 import { applyStatus } from "../statuses.js";
@@ -158,7 +159,7 @@ export function goldRain(world, e) {
   setCooldown(world, e, "goldRain", m.cooldown);
   banner(world, "trioathGoldRain");
   const A = arenaOf(world);
-  const waves = m.waves + 1; // 規格 waveCount＋gamePlayers.Count（單人 1）
+  const waves = m.waves + playersOf(world); // 規格 waveCount＋gamePlayers.Count（單人 1）
   const vanish = (seconds) => ({ name: "vanish", seconds, onStart: (w, self) => { setVanished(self, true); self.invulnUntil = Infinity; } });
   const appear = (k) => ({
     name: "strike", seconds: m.wait,
@@ -205,7 +206,7 @@ export function tickGoldRain(world, e) {
   g.next = world.enemyClock + ticks(rollRange(world, m.rainInterval[0], m.rainInterval[1]));
   const h = hero(world);
   let p;
-  if (h?.alive && roll(world) < m.rainTargeted * 1) { const o = insideCircle(world, m.rainSpread); p = inRoom(world, h.x + o.x, h.y + o.y); }
+  if (h?.alive && roll(world) < m.rainTargeted * standingOf(world)) { const o = insideCircle(world, m.rainSpread); p = inRoom(world, h.x + o.x, h.y + o.y); }
   else p = randomArenaPoint(world);
   strike(world, e, { shape: circle(p.x, p.y, m.rainRadius), delay: m.rainDelay, coef: m.rainCoef, stat: m.stat, tag: "trioathRainDrop", style: "holy", hitstop: 0 });
 }
@@ -450,7 +451,7 @@ export function smiteStorm(world, e) {
 export function starfall(world, e) {
   const m = e.moves.starfall;
   setCooldown(world, e, "starfall", m.cooldown);
-  const count = m.base + m.perPlayer * 1;
+  const count = m.base + m.perPlayer * playersOf(world);
   for (let k = 0; k < count; k++) {
     const make = (w) => {
       const h = w.hero;

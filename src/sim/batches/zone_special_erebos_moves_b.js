@@ -2,6 +2,7 @@
 // 持續型的東西（光束 22 秒、黑渦 9 秒）是首領的「持續物件」（kit addThing，由首領 preUpdate 每 tick 推進）；浮標是裝置實體，自己有 AI。
 // 規格：portable/EREBOS_GAZE.md、EREBOS_TORMENTORS.md、EREBOS_BLACKHOLE.md、EREBOS_ANTI_GRAVITY.md（＋behavior/csharp 同名 C#）。數值在 content/batches/zone_special_erebos.js。
 
+import { standingOf } from "../heroes.js";
 import { emit, ticks, moveEntity, DT } from "../world.js";
 import { angleTo, dist } from "../geometry.js";
 import { shapeHits } from "../areas.js";
@@ -275,7 +276,7 @@ export function antiGravity(world, e) {
   const m = e.moves.antiGravity;
   useCharge(world, e, "antiGravity", { lock: true });
   banner(world, "erebosAntiGravity");
-  const count = m.base + 1; // 規格 spawnCount＋存活英雄數（單人）
+  const count = m.base + standingOf(world); // 規格 spawnCount＋存活英雄數（單人 1）
   e.ai.floatMarks = new Set();
   startAction(world, e, "antiGravity", [
     { name: "charge", seconds: channelOf(e, m.channel) + m.startDelay, onEnd: (w, self) => {

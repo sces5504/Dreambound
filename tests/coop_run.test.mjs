@@ -500,4 +500,20 @@ export default {
     single.chooseNode(chooseNextNode(single.run, { targetRooms: 7 }));
     t.ok(!single.edit({ type: "give", to: 1, currency: "gold", amount: 1 }).ok, "單人：拒絕");
   },
+
+  "結局放下手上的物品：每位玩家手上的都放下（放在自己腳邊），不是只有第一位"(t) {
+    const session = createSession({ content, storage: createMemoryStorage(), coop: true });
+    session.newCoopRun({ seed: 5, players: TWO });
+    session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 })));
+    const base = baseRun(session.run), [a, b] = playerRuns(session.run);
+    a.held = { kind: "essence", uid: base.uidSeq++, id: "essence.gift_blossom", quality: 100 };
+    b.held = { kind: "essence", uid: base.uidSeq++, id: "essence.kitchen_spice", quality: 100 };
+    const uids = [a.held.uid, b.held.uid], before = (base.items[base.currentNode] ?? []).length;
+    session.world.flags.dropHeldRequested = true;
+    session.step(botCommands(session));
+    t.eq([a.held, b.held], [null, null], "兩位手上都空了");
+    const dropped = base.items[base.currentNode].filter((it) => uids.includes(it.uid));
+    t.eq(dropped.length, 2, "兩件都在地上");
+    t.eq(base.items[base.currentNode].length, before + 2);
+  },
 };
