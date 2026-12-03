@@ -29,6 +29,7 @@ export function createEventFx(rc) {
 
   /** 查 EVENT_FX 播出（col：重新上色的 [r,g,b]；沒有就用配方自己的顏色）。 */
   const run = (key, ev, world, col = null) => fxp.play(EVENT_FX[key], ev, world, col, key);
+  const chargeFx = new Map(); // 敵人 id → 牠最近一次蓄力（enemy.charge／boss.charge）播出來的特效；被打斷時用來收掉
   /** 英雄配方：依角色覆寫，沒有就用通用。 */
   const heroFx = (world, key) => HERO_FX[world.hero?.contentId]?.[key] ?? HERO_FX["*"][key];
   const heroColor = (world) => hexToRgb(heroFx(world, "hit.color"));
@@ -262,7 +263,7 @@ export function createEventFx(rc) {
           break;
         case "boss.charge": {
           const b = entityById(world, ev.entityId);
-          if (b) { markers.push({ kind: "charge", id: b.id, t: 0, life: ev.seconds }); run("boss.charge", ev, world); }
+          if (b) { markers.push({ kind: "charge", id: b.id, t: 0, life: ev.seconds }); chargeFx.set(b.id, run("boss.charge", ev, world)); }
           break;
         }
         case "boss.mark": markers.push({ kind: "reticle", id: ev.targetId, t: 0, life: ev.seconds }); run("boss.mark", ev, world); break;
@@ -285,7 +286,13 @@ export function createEventFx(rc) {
         case "boss.roar": run("boss.roar", ev, world); shake(0.6); wave(ev.x, ev.y, 1.8); juice.aberration = Math.max(juice.aberration, 1.2); break;
         case "enemy.charge": {
           const e = entityById(world, ev.entityId);
-          if (e) { markers.push({ kind: "charge", id: e.id, t: 0, life: ev.seconds, breakable: ev.breakable }); run("enemy.charge", ev, world); }
+          if (e) { markers.push({ kind: "charge", id: e.id, t: 0, life: ev.seconds, breakable: ev.breakable }); chargeFx.set(e.id, run("enemy.charge", ev, world)); }
+          break;
+        }
+        case "enemy.interrupt": { // 招式被打斷（暈眩、破幻膚…）：蓄力的光與蓄力記號馬上收掉，不然會播完整段（2026-12-03 稽核 D）
+          for (const inst of chargeFx.get(ev.entityId) ?? []) inst?.fx.stop();
+          chargeFx.delete(ev.entityId);
+          for (let i = markers.length - 1; i >= 0; i--) if (markers[i].kind === "charge" && markers[i].id === ev.entityId) markers.splice(i, 1);
           break;
         }
         case "enemy.dash": {
