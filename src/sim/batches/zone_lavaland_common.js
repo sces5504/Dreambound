@@ -93,7 +93,6 @@ export const specialMult = (world) => world.encounter?.scale?.specialSkill ?? 0.
  *   距離＝knockbackMaxDist × max(0.25, 特殊技能機率倍率) × distMul ＋ addDist；速度＝knockbackSpeed × speedMul。
  *   撞到邊界（牆、障礙）就停在那裡，再受 wallStunDmg × dmgMul 與暈眩 wallStunDuration；沒撞到就只是擊退。
  * 控場免疫（不可阻擋）的目標不受影響。
- * 注意：命中時英雄剛拿到 0.3 秒受擊無敵，撞牆傷害會被吞掉——撞牆時若不是迴避中的無敵就先清掉受擊無敵（本作處理）。
  */
 export function wallStun(world, source, target, dir, ws, { distMul = 1, speedMul = 1, dmgMul = 1, addDist = 0 } = {}) {
   if (!target?.alive || target.unstoppable) return;
@@ -105,7 +104,6 @@ export function wallStun(world, source, target, dir, ws, { distMul = 1, speedMul
     onWall: (w) => {
       if (target.knock) target.knock.remaining = 0; // 停在撞到的位置
       if (!target.alive) return;
-      if (target.type === "hero" && !target.dodgeInvuln) target.invulnUntil = Math.min(target.invulnUntil, w.tick);
       emit(w, "boss.land", { x: target.x, y: target.y, entityId: target.id, wallStun: true }); // 撞牆的衝擊（借用首領落地特效）
       const r = dealDamage(w, { source, target, base: wallDmg, type: "magic", tags: { skill: "infernusWallStun" }, hitstop: 0.08 });
       if (r) applyStatus(w, target, "stun", { duration: ws.stunTime, source });

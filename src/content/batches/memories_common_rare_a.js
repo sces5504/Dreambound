@@ -192,7 +192,9 @@ const fx = {
   "skill.flaming_whip": { cast: [], strike: [e("nature/vine-whip", { at: "hero", turn: true, fit: "reach" }), e("fire/spirit-flame", { speed: 1.6, life: 0.6 })], proc: [] }, // 焰鞭：火焰長鞭
   // 霜噬印記：兩次強化普攻還沒用完的期間，頭上冰色小星＋腳下冰環（使用者指示 2026-12-03：持續型增益期間身上要有特效；按下當下仍然沒有爆發特效）
   "skill.frostbite": { buff: [...glintAura(onState("until")), ...ringAura(onState("until"), { radius: 11 })], stack: [e("ice/snowflake-burst", { speed: 2.2, light: 0.3, opts: { count: 7 } }), e("impacts/hit-spark", { aim: true, speed: 1.4, light: 0.35, color: "#bfeaff", opts: { height: 14 } })], end: [] }, // 霜噬印記：按下時沒有特效（只是強化接下來的普攻；2026-11-30 使用者），強化普攻打中才爆霜花
-  "skill.glacial_hammer": { cast: [], strike: [e("melee/hammer-smash", { at: "mid", face: true }), e("ice/snowflake-burst", { at: "tip", speed: 2, light: 0.3 })] }, // 凜槌：冰槌砸地
+  // 凜槌：起手時一柄巨大冰槌從高處落向槌頭中心（4.11 格處，fall＝施放 0.1＋延遲 0.35，正好在判定那一刻砸到地面、裂地、碎冰；使用者 2026-12-03「還要加上巨錘錘下的特效」），
+  //   命中時槌頭中心範圍（半徑 2.2）的寒霜衝擊（聲音家族＝冰）＋照判定大小（7 格、50°）掃過的冰光
+  "skill.glacial_hammer": { cast: [e("custom/ice-hammer", { at: "origin", ahead: 4.11, aim: true, light: 0.4, opts: { size: 30, fall: 0.45 } })], strike: [e("ice/frost-nova", { at: "origin", ahead: 4.11, speed: 1.6, light: 0.3, opts: { reach: 35 } }), e("custom/arc-sweep", { at: "origin", aim: true, fit: "radius", evOpts: ["halfArc"], speed: 0.9, light: 0.3 })] },
   "skill.great_frost_sword": { cast: [], strike: [e("melee/heavy-cleave", { at: "hero", turn: true, fit: "reach" }), e("ice/icicle-fall", { at: "tip", speed: 2 })] }, // 霜闊劍：巨劍橫掃
   "skill.ignite": { cast: [], "strike.small": [e("explosions/small-explosion", { speed: 2, light: 0.3 })], strike: [e("explosions/small-explosion", { fit: "radius", speed: 1.5, light: 0.45 })] }, // 點燼：點火／燃燒爆炸
   "skill.immolation": { buff: [...riseAura({ hold: 3.5 }, { count: 8, color: "#ff8a3a" }), ...heldFx("fire/spirit-flame", { hold: 3.5 }, { layer: "back", light: 0.3 }), e("fire/fire-ring", { at: "hero", speed: 1.5, light: 0.3 })], strike: [], end: [] }, // 焚身：全身著火＋火環

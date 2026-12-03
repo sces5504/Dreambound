@@ -592,6 +592,7 @@ export default {
     const { w, h, foes, step } = setup({ gems: [{ id: "essence.soul_lantern", quality: 40 }] });
     h.maxHp = 100;
     h.hp = 10;
+    h.oneShot = { eligible: false, expires: -1 }; // 測的是魂燈：滿血時打開的單次致命傷害保護窗口（0.7 秒）不先救
     hurtHero(w, foes[0], 50);
     t.ok(h.alive, "救回");
     step(1);

@@ -130,7 +130,10 @@ export default {
     run(w, 60 * 60, (world, i) => idle({ my: i < 60 ? -1 : 0, mx: Math.sin(world.tick / 50), ax: world.hero.x, ay: world.hero.y - 1 }));
     const boss = w.entities.find((e) => e.boss);
     boss.hp = boss.maxHp * 0.5;
-    run(w, 60 * 90, (world) => idle({ mx: Math.sin(world.tick / 50), ax: world.hero.x, ay: world.hero.y - 1 }));
+    boss.moves = { ...boss.moves, specialAttack: { ...boss.moves.specialAttack, chancePerSecond: 1 } }; // 每秒 0.2 的機率只在兩次衝撞之間擲，測試裡拉高，只看「困難池有這招」
+    // 英雄留在首領附近（低血特殊攻擊的距離 15 格；沒有受擊無敵後英雄常被衝撞連續擊退到很遠）
+    const near = (world) => { const h = world.hero, d = Math.hypot(boss.x - h.x, boss.y - h.y); return d > 8 ? { mx: (boss.x - h.x) / d, my: (boss.y - h.y) / d } : { mx: Math.sin(world.tick / 50) }; };
+    run(w, 60 * 90, (world) => idle({ ...near(world), ax: world.hero.x, ay: world.hero.y - 1 }));
     const moves = new Set(kinds(w, "enemy.action").filter((e) => e.entityId === boss.id).map((e) => e.action));
     for (const m of ["spawn", "lines", "trackingStomp", "specialAttack"]) t.ok(moves.has(m), `用過 ${m}（${[...moves]}）`);
     t.ok(!moves.has("missiles") && !moves.has("stomp"), "困難池沒有主招");

@@ -79,8 +79,8 @@ export function applyCurses(world, hero, curses = []) {
         break;
       case "lethargy": hero.outgoingAmp = (1 + (hero.outgoingAmp ?? 0)) * (1 - def.dealt[i]) - 1; break;
       case "hallucinatory": hero.healAmp = (hero.healAmp ?? 1) * (1 - def.healCut[i]); break;
-      case "fragmented_being": (hero.incomingMods ??= []).push((w, h, hit, d) => (fromEnemy(hit, h) ? d * (1 + def.taken[i]) : d)); break;
-      case "fragility": (hero.incomingMods ??= []).push((w, h, hit, d) => (fromEnemy(hit, h) && h.hp / h.maxHp < def.threshold[i] ? 9999999 : d)); break;
+      case "fragmented_being": hero.oneShotOff = (hero.oneShotOff ?? 0) + 1; (hero.incomingMods ??= []).push((w, h, hit, d) => (fromEnemy(hit, h) ? d * (1 + def.taken[i]) : d)); break;
+      case "fragility": hero.oneShotOff = (hero.oneShotOff ?? 0) + 1; (hero.incomingMods ??= []).push((w, h, hit, d) => (fromEnemy(hit, h) && h.hp / h.maxHp < def.threshold[i] ? 9999999 : d)); break;
       case "unstable_energy":
         hero.hooks.onCast.push((w, h, sk) => {
           if (!ACTIVE.includes(sk.slot)) return;
@@ -194,7 +194,7 @@ function tickAnchor(world, hero, def, i) {
   s.anchor = null; s.grace = def.grace;
   const inv = hero.invulnUntil;
   hero.invulnUntil = 0;
-  dealDamage(world, { source: null, target: hero, base: hero.hp * def.damageCurrentHp[i], type: "true", tags: { self: true, skill: "curse", unblockable: true } });
+  dealDamage(world, { source: null, target: hero, base: hero.hp * def.damageCurrentHp[i], type: "true", tags: { self: true, skill: "curse", unblockable: true, ignoreImmunity: true } }); // ignoreImmunity：單次致命保護也擋不住（規格 IgnoreDamageImmunity）
   hero.invulnUntil = Math.max(inv, hero.invulnUntil);
   applyStatus(world, hero, "slow", { duration: def.slowSeconds, amount: 0.5 });
 }

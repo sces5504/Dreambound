@@ -858,6 +858,7 @@ const essences = {
    *  本作：建好英雄的下一 tick 才套用（等其他精華加完最大生命）；卸下時依保存的比例回填生命（session.js）。 */
   elSupersymmetry(world, hero, skill, p, q, gem) {
     const ratio = gv(p.ratio, q), cost = gv(p.castCost, q);
+    hero.oneShotOff = (hero.oneShotOff ?? 0) + 1; // 規格：裝著盾心時關掉單次致命傷害保護（src/sim/one_shot_protection.js）
     const origMax = () => Math.max(1, Math.round(hero.stats.maxHp)); // 覆寫前的最大生命（升級、暫時加成都反映在 stats.maxHp）
     const shield = () => {
       let s = hero.shields.find((x) => x.key === "shieldHeart");
@@ -1046,7 +1047,7 @@ const essences = {
       essenceEvent(w, { id: "essence.soul_lantern", uid: gem.uid, kind: "consume" });
       schedule(w, 0, (w2) => {
         if (!h.alive) return;
-        h.invulnUntil = Math.max(h.invulnUntil, h.fatalProtectUntil); // combat.js 在致命保護後會把無敵改成 0.3 秒，這裡補回
+        h.invulnUntil = Math.max(h.invulnUntil, h.fatalProtectUntil); // 保險：確定保命無敵還在
         let over = 0;
         const grab = (w3, t, r) => { over = r.overflow; };
         (h.onHealResult ??= []).push(grab);

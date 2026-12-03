@@ -99,13 +99,13 @@ export const EVENT_SITES = {
   "src/sim/batches/essences_epic_legendary.js:775",
   "src/sim/batches/essences_epic_legendary.js:819",
   "src/sim/batches/essences_epic_legendary.js:841",
-  "src/sim/batches/essences_epic_legendary.js:883",
-  "src/sim/batches/essences_epic_legendary.js:910",
-  "src/sim/batches/essences_epic_legendary.js:929",
-  "src/sim/batches/essences_epic_legendary.js:956",
-  "src/sim/batches/essences_epic_legendary.js:999",
-  "src/sim/batches/essences_epic_legendary.js:1015",
-  "src/sim/batches/essences_epic_legendary.js:1045",
+  "src/sim/batches/essences_epic_legendary.js:884",
+  "src/sim/batches/essences_epic_legendary.js:911",
+  "src/sim/batches/essences_epic_legendary.js:930",
+  "src/sim/batches/essences_epic_legendary.js:957",
+  "src/sim/batches/essences_epic_legendary.js:1000",
+  "src/sim/batches/essences_epic_legendary.js:1016",
+  "src/sim/batches/essences_epic_legendary.js:1046",
   "src/sim/essences.js:97",
   "src/sim/essences.js:120",
   "src/sim/essences.js:145",
@@ -159,11 +159,11 @@ export const EVENT_SITES = {
  ],
  "shield": [
   "src/sim/batches/essences_common_rare_kit.js:78",
-  "src/sim/batches/essences_epic_legendary.js:884",
+  "src/sim/batches/essences_epic_legendary.js:885",
   "src/sim/batches/zone_sky_boss.js:114",
   "src/sim/batches/zone_sky_boss_hard.js:208",
   "src/sim/batches/zone_special_obliviax_charge.js:57",
-  "src/sim/combat.js:287"
+  "src/sim/combat.js:288"
  ],
  "orb.drop": [
   "src/sim/batches/essences_epic_legendary.js:461",
@@ -173,7 +173,7 @@ export const EVENT_SITES = {
   "src/sim/batches/essences_epic_legendary_kit.js:125",
   "src/sim/batches/essences_epic_legendary_kit.js:166",
   "src/sim/batches/memories_epic_legendary_a.js:338",
-  "src/sim/combat.js:156"
+  "src/sim/combat.js:158"
  ],
  "dodge": [
   "src/sim/batches/heroes_more_b_extra.js:68",
@@ -270,7 +270,7 @@ export const EVENT_SITES = {
  ],
  "death": [
   "src/sim/batches/roommods_more.js:78",
-  "src/sim/combat.js:225"
+  "src/sim/combat.js:226"
  ],
  "rmm.warp": [
   "src/sim/batches/roommods_more.js:136"
@@ -316,7 +316,7 @@ export const EVENT_SITES = {
   "src/sim/batches/zone_darkcave.js:43",
   "src/sim/batches/zone_despair_boss.js:304",
   "src/sim/batches/zone_despair_kit.js:51",
-  "src/sim/batches/zone_lavaland_common.js:148",
+  "src/sim/batches/zone_lavaland_common.js:146",
   "src/sim/batches/zone_snowmountain_boss.js:252",
   "src/sim/batches/zone_snowmountain_enemies.js:85",
   "src/sim/enemies/basic_enemies.js:87",
@@ -454,7 +454,7 @@ export const EVENT_SITES = {
   "src/sim/batches/zone_despair_boss_hard.js:265",
   "src/sim/batches/zone_lavaland_boss.js:63",
   "src/sim/batches/zone_lavaland_boss.js:206",
-  "src/sim/batches/zone_lavaland_common.js:109",
+  "src/sim/batches/zone_lavaland_common.js:107",
   "src/sim/batches/zone_sky_boss.js:105",
   "src/sim/batches/zone_sky_boss.js:341",
   "src/sim/batches/zone_sky_boss_hard.js:41",
@@ -567,7 +567,7 @@ export const EVENT_SITES = {
  ],
  "lava.ground": [
   "src/sim/batches/zone_lavaland_boss.js:494",
-  "src/sim/batches/zone_lavaland_common.js:128"
+  "src/sim/batches/zone_lavaland_common.js:126"
  ],
  "lava.chain": [
   "src/sim/batches/zone_lavaland_enemies.js:67"
@@ -675,14 +675,14 @@ export const EVENT_SITES = {
  ],
  "heal": [
   "src/sim/boss_heal.js:36",
-  "src/sim/combat.js:274"
+  "src/sim/combat.js:275"
  ],
  "hero.death": [
-  "src/sim/combat.js:233",
+  "src/sim/combat.js:234",
   "src/sim/knockout.js:37"
  ],
  "boss.partnerDown": [
-  "src/sim/combat.js:245"
+  "src/sim/combat.js:246"
  ],
  "curse.zap": [
   "src/sim/curses.js:118"
@@ -789,7 +789,7 @@ export const EVENT_SITES = {
   "src/sim/hero.js:109"
  ],
  "hero.rebuild": [
-  "src/sim/hero.js:158"
+  "src/sim/hero.js:159"
  ],
  "hunter.buff": [
   "src/sim/hunted.js:42"
@@ -889,6 +889,9 @@ export const EVENT_SITES = {
  "mirage.healReduced": [
   "src/sim/mirage_skin.js:401"
  ],
+ "hero.oneShotSave": [
+  "src/sim/one_shot_protection.js:29"
+ ],
  "exp.gain": [
   "src/sim/progression.js:90"
  ],
@@ -965,7 +968,7 @@ export const EVENT_SITES = {
   "src/sim/tutorial.js:80"
  ],
  "room.enter": [
-  "src/sim/world.js:93"
+  "src/sim/world.js:94"
  ],
  "rmm.curseLifted": [
   "src/run/run_events.js:93",

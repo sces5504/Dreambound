@@ -233,6 +233,7 @@ export default {
     const { session, world: w } = coopRoom(["hero.verdedge", "hero.verdedge"], (p, i) => { p.equipment.gems.q[0] = { uid: 9100 + i, id: LANTERN, quality: 100 }; });
     const [a, b] = w.heroes, runs = playerRuns(baseRun(session.run));
     b.invulnUntil = 0;
+    b.oneShot = { eligible: false, expires: -1 }; // 測的是魂燈：不讓單次致命傷害保護（滿血 0.7 秒內）先救（src/sim/one_shot_protection.js）
     dealDamage(w, { source: null, target: b, base: 99999, type: "true" });
     t.eq([b.alive, !!b.knockedOut, b.hp >= 1], [true, false, true], "第二位被救起來（沒有倒地）");
     for (let i = 0; i < 5; i++) session.step(w.heroes.map(() => idle));
@@ -242,6 +243,7 @@ export default {
     // 第二位已經用掉 → 再來一次致命傷害就會倒地；第一位的魂燈不會替他擋
     const again = w.heroes[1]; // 魂燈消失 → 配裝變了 → 英雄重建成新的物件
     again.invulnUntil = 0;
+    again.oneShot = { eligible: false, expires: -1 };
     dealDamage(w, { source: null, target: again, base: 99999, type: "true" });
     t.ok(again.knockedOut, "第二位這次倒地");
     t.eq(runs[0].equipment.gems.q[0]?.id, LANTERN, "第一位的魂燈沒有被隊友用掉");

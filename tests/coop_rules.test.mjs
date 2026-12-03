@@ -129,6 +129,7 @@ export default {
     const boss = w.entities.find((e) => e.alive && e.boss);
     t.ok(!!boss, "首領出來了");
     const [a, b, c] = w.heroes;
+    for (const h of [b, c]) h.oneShot = { eligible: false, expires: -1 }; // 測的是倒地與救起：不讓單次致命傷害保護先救
     dealDamage(w, { source: null, target: b, base: 99999, type: "true" });
     dealDamage(w, { source: null, target: c, base: 99999, type: "true" });
     boss.invulnUntil = 0; boss.hp = 0; killEntity(w, boss, a);

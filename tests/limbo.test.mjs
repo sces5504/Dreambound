@@ -143,7 +143,7 @@ export default {
       const idle = { mx: 0, my: 0, ax: 20, ay: 10, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
       let max = 0;
       for (let i = 0; i < 60 * 25 && !max; i++) { stepWorld(w, i < 60 ? { ...idle, my: -1 } : idle); w.hero.hp = w.hero.maxHp; max = w.hero.statuses.delusional?.stacks ?? 0; }
-      t.eq(max, want, heroId);
+      t.ok(max >= want && max % want === 0, `${heroId}：每次命中 +${want}（同一 tick 可能好幾發一起中；沒有受擊無敵），實際 ${max}`);
       t.ok(w.entities.find((e) => e.boss).limboBoss);
     }
   },

@@ -271,6 +271,7 @@
 - `Se_HeroOneShotProtection`：生命 ≥80% 時被打到 ≤15% → 改成留 15%（窗口 0.5 秒，每房一次）。**本作沒做**。
 - 星座「膽小鬼人偶」`Se_Star_L_PostHitDamageImmune`：受傷後 1 秒免疫傷害，冷卻 14／12／10 秒。本作的 `post_hit_immune`（霧鏡之星，src/sim/stars.js starHitImmune）是「擋掉一下」，跟規格不同。
 - 本作現在每次受傷 0.3 秒無敵（src/sim/combat.js:171，本作自己加的；身上狀態的跳傷、地面持續傷害已排除，使用者 2026-12-03 決定）。使用者沒有對 0.3 秒本身做過決定。
+- **已拿掉**（使用者 2026-12-03：「移除每次受到攻擊後，玩家都會獲得 0.3 秒的無敵時間」）：重複命中的掃描與繞路還原見 PROGRESS「拿掉受擊無敵」。
 
 **規格包還沒加的**（英雄 9／9、星座 305／305、記憶與精華除了 removed.js 都在，處理器都不是空的）：
 1. 五位特殊首領（顎甲、遺忘獵者、厄瑞玻斯、曙核守望者、晝蝕雙相者）正常遊玩到不了，只有測試控制台 `fight`（入口流程：末日之口任務、獵人綁架、輝光碎片→神秘之地、約拿斯密室→無星之路）。
@@ -281,6 +282,6 @@
 
 **可疑特效**（靜態檢查）：
 - 側視特效還在用：heavy-cleave（斷罪巨劍、屠場重斬）、ice-spikes（寒潮俯衝，且固定 7.5 格 > 判定 4.6）、spear-sweep（mercy_hammer、開卷斬）、earth-spike（鑽地、bone_crusher、小頭目血棘）、frost-nova（冰殼、寒衝、寒氣擴散、寒冷衝擊波）、spin-slash（迴刃、飛刃圍舞、蝕心重擊）。
-- 特效大小對不上判定：湮滅戰吼（20 格錐形 vs 約 4 格）、冰川巨槌、巨顎吞噬、沉默割喉、燼泉禮。
+- 特效大小對不上判定：湮滅戰吼（20 格錐形 vs 約 4 格）、冰川巨槌、巨顎吞噬、沉默割喉、燼泉禮。 → **已修**（custom/cone-wave、arc-sweep、fit: "reach"；另外焰刃突、寒潮俯衝的火環／冰刺也改照判定）。
 - 8 個觸發型精華觸發時完全沒有特效：binding_ring、crimson_crucible、sprout_core、overflow_cup、rimeplate_link、aftergold_scale、feather_etch、rimegap_awl。
 - 特殊首領（三誓、厄瑞玻斯、曙核守望者、棘契伴獸）沒有 ENEMY_FX；綴頁、輕語、燼織的普攻用預設青色彈。芒童、熔心幼龍還是舊圖。

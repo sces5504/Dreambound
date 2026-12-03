@@ -436,6 +436,7 @@ export function createEventFx(rc) {
         case "orb.drop": addLight(ev.x, ev.y, 2, [1, 0.4, 0.4], 0.8, 0.3); if (ev.regen) run("orb.drop", ev, world); break; // 愛心＋治療光只給回復球
         case "orb.expire": run("orb.expire", ev, world); break;
         case "hero.bossHeal": run("hero.bossHeal", ev, world); break;
+        case "hero.oneShotSave": run("hero.oneShotSave", ev, world); addLight(ev.x, ev.y, 3, [1, 0.95, 0.75], 1, 0.4); break; // 單次致命傷害保護
         case "orb.pickup": run("orb.pickup", ev, world); break;
 
         // ---- 常見技能與精華 ----

@@ -14,7 +14,7 @@
   | `audio.playMusic(slot)` | `src/main.js` 每幀（`pickMusicSlot`） | 背景音樂（`assets/audio/music.json`），同一首不重頭、換曲淡入淡出 |
   | `audio.prepare()`／`unlock()` | 讀取畫面結束／第一次點擊或按鍵 | 瀏覽器規定點過才能發聲：讀取畫面停在「點一下或按任意鍵進入」 |
   
-  ## 模擬事件 → 聲音（193 個事件）
+  ## 模擬事件 → 聲音（194 個事件）
   
   | 事件 | 播什麼（sounds.json 的鍵） | 條件／節流 | 發出位置 |
   |---|---|---|---|
@@ -40,17 +40,17 @@
 | `essence.proc` | `proc` `proc_fire` `proc_impact` `proc_ice` `proc_holy` `proc_lightning` `proc_shadow` `proc_arcane` `proc_nature` | 精華被動觸發：照精華的特效配方挑一個小聲的觸發聲（火、冰、聖、打擊、奧術、雷、暗、自然；認不出來＝通用）；同一種 150ms 一次 | src/sim/batches/essences_common_rare_a.js:33<br>src/sim/batches/essences_common_rare_a.js:67<br>src/sim/batches/essences_common_rare_a.js:87<br>src/sim/batches/essences_common_rare_a.js:112<br>src/sim/batches/essences_common_rare_a.js:127<br>src/sim/batches/essences_common_rare_a.js:143<br>…共 77 處 |
 | `summon.spawn` | `summon` | 英雄召喚物出現（一群 600ms 只響一次） | src/sim/batches/heroes_more_summons.js:53 |
 | `hero.pay` | `pay_life` | 用生命支付（不是受傷警示） | src/sim/batches/heroes_more_common.js:120 |
-| `hit` | `hit_flesh` `hit_wood` `hit_shell` `hit_stone` `hit_crystal` `hit_spirit` `hit_metal` `hit_slime` `crit_accent` `hit_hero` `ice_hit` `fire_hit` `light_hit` `dark_hit` | 正式命中才響（揮空不響）。打到敵人＝依肉質的受擊聲，暴擊再疊一層重音（不疊兩個受擊）；持續傷害 200ms 一次且很小聲；元素技能另疊一層小聲的元素命中。打礦石：夢塵石＝晶、金礦石＝石。打到自己的英雄＝受傷警示；打到隊友＝很小的提示；召喚物被打＝小聲肉質聲 | src/sim/batches/essences_epic_legendary_kit.js:125<br>src/sim/batches/essences_epic_legendary_kit.js:166<br>src/sim/batches/memories_epic_legendary_a.js:338<br>src/sim/combat.js:156 |
+| `hit` | `hit_flesh` `hit_wood` `hit_shell` `hit_stone` `hit_crystal` `hit_spirit` `hit_metal` `hit_slime` `crit_accent` `hit_hero` `ice_hit` `fire_hit` `light_hit` `dark_hit` | 正式命中才響（揮空不響）。打到敵人＝依肉質的受擊聲，暴擊再疊一層重音（不疊兩個受擊）；持續傷害 200ms 一次且很小聲；元素技能另疊一層小聲的元素命中。打礦石：夢塵石＝晶、金礦石＝石。打到自己的英雄＝受傷警示；打到隊友＝很小的提示；召喚物被打＝小聲肉質聲 | src/sim/batches/essences_epic_legendary_kit.js:125<br>src/sim/batches/essences_epic_legendary_kit.js:166<br>src/sim/batches/memories_epic_legendary_a.js:338<br>src/sim/combat.js:158 |
 | `inkStrike.hit` | `hit_spirit` | 房間修飾器的墨擊命中 | src/sim/batches/zone_special_obliviax_moves.js:275<br>src/sim/room_mods.js:77 |
 | `smallSoul.hit` | `hit_spirit` | 小魂命中 | src/sim/room_mods.js:120 |
-| `death` | `death_flesh` `death_wood` `death_shell` `death_stone` `death_crystal` `death_spirit` `death_metal` `death_slime` `boss_death` `boss_death_holy` `boss_death_ice` `boss_death_fire` `boss_death_star` `boss_death_dark` `boss_death_earth` | 敵人正式死亡一次；依肉質；首領＝首領倒下；英雄的死亡看 hero.death | src/sim/batches/roommods_more.js:78<br>src/sim/combat.js:225 |
-| `hero.death` | `hero_down` `party_notice` | 英雄倒下：自己＝倒地提示；隊友＝短通知（和 hero.down 合併，1 秒內同一位只響一次） | src/sim/combat.js:233<br>src/sim/knockout.js:37 |
+| `death` | `death_flesh` `death_wood` `death_shell` `death_stone` `death_crystal` `death_spirit` `death_metal` `death_slime` `boss_death` `boss_death_holy` `boss_death_ice` `boss_death_fire` `boss_death_star` `boss_death_dark` `boss_death_earth` | 敵人正式死亡一次；依肉質；首領＝首領倒下；英雄的死亡看 hero.death | src/sim/batches/roommods_more.js:78<br>src/sim/combat.js:226 |
+| `hero.death` | `hero_down` `party_notice` | 英雄倒下：自己＝倒地提示；隊友＝短通知（和 hero.down 合併，1 秒內同一位只響一次） | src/sim/combat.js:234<br>src/sim/knockout.js:37 |
 | `hero.down` | `hero_down` `party_notice` | 多人倒地（同 hero.death） | src/sim/knockout.js:34 |
 | `hero.revive` | `hero_revive` | 被救起 | src/sim/knockout.js:52 |
 | `parry` | `parry` | 格擋反擊成功 | src/sim/skills/riposte.js:81 |
 | `block` | `block` | 擋下攻擊（80ms 一次） | src/sim/batches/memories_rare_b_rare.js:204<br>src/sim/batches/zone_despair_boss.js:175<br>src/sim/batches/zone_snowmountain_enemies.js:426<br>src/sim/skills/riposte.js:46 |
 | `mirage.protectedHit` | `block` | 幻膚庇護擋下 | src/sim/mirage_skin.js:312 |
-| `shield` | （刻意安靜） | 得到護盾：使用者 2026-12-03 要求拿掉（太頻繁；護盾破碎仍有聲音） | src/sim/batches/essences_common_rare_kit.js:78<br>src/sim/batches/essences_epic_legendary.js:884<br>src/sim/batches/zone_sky_boss.js:114<br>src/sim/batches/zone_sky_boss_hard.js:208<br>src/sim/batches/zone_special_obliviax_charge.js:57<br>src/sim/combat.js:287 |
+| `shield` | （刻意安靜） | 得到護盾：使用者 2026-12-03 要求拿掉（太頻繁；護盾破碎仍有聲音） | src/sim/batches/essences_common_rare_kit.js:78<br>src/sim/batches/essences_epic_legendary.js:885<br>src/sim/batches/zone_sky_boss.js:114<br>src/sim/batches/zone_sky_boss_hard.js:208<br>src/sim/batches/zone_special_obliviax_charge.js:57<br>src/sim/combat.js:288 |
 | `lava.shield` | `shield_up` | 首領架起熔岩護盾 | src/sim/batches/zone_lavaland_boss.js:272 |
 | `mirage.protect` | （刻意安靜） | 幻膚庇護（給怪物護盾）：同「得到護盾」拿掉 | src/sim/mirage_skin.js:294 |
 | `lava.shieldBreak` | `shield_break` | 熔岩護盾破碎 | src/sim/batches/zone_lavaland_boss.js:64 |
@@ -59,7 +59,8 @@
 | `enemy.interrupt` | `stagger` | 敵人招式被打斷 | src/sim/batches/zone_special_obliviax_charge.js:66<br>src/sim/enemies/common.js:111 |
 | `mirage.heroStun` | `stagger` | 被幻膚暈眩 | src/sim/mirage_skin.js:331 |
 | `mirage.silenced` | `stagger` | 被封語 | src/sim/batches/zone_special_polaris_monster.js:264<br>src/sim/batches/zone_special_primus_moves.js:610<br>src/sim/mirage_skin.js:326 |
-| `heal` | `heal` | 治療生效（同一位 250ms 一次；連續小治療合併） | src/sim/boss_heal.js:36<br>src/sim/combat.js:274 |
+| `heal` | `heal` | 治療生效（同一位 250ms 一次；連續小治療合併） | src/sim/boss_heal.js:36<br>src/sim/combat.js:275 |
+| `hero.oneShotSave` | `shield_up` | 單次致命傷害保護救了一命（留 15% 生命，每房一次） | src/sim/one_shot_protection.js:29 |
 | `hero.bossHeal` | `heal` | 打倒首領後回滿血 | src/sim/boss_heal.js:20<br>src/sim/boss_heal.js:21 |
 | `status` | `status_stun` `status_root` | 敵人被暈眩／定身的那一下（狀態刷新也會發，所以同一隻 700ms 最多一次）；其他狀態安靜（太頻繁） | src/sim/batches/essences_common_rare_b.js:122<br>src/sim/batches/essences_epic_legendary.js:566<br>src/sim/batches/heroes_more_nachia.js:60<br>src/sim/batches/heroes_more_nachia.js:104<br>src/sim/batches/heroes_more_nachia.js:359<br>src/sim/batches/memories_common_rare_a_common.js:275<br>…共 32 處 |
 | `hero.levelUp` | `levelup` | 自己升級（隊友不響） | src/sim/progression.js:117 |
@@ -73,7 +74,7 @@
 | `rmm.ambushShot` | `enemy_arrow` | 埋伏射擊 | src/sim/batches/roommods_more.js:275 |
 | `enemy.action` | `enemy_warn` | 敵人出招提示 | src/sim/batches/zone_despair_enemies.js:75<br>src/sim/enemies/common.js:194 |
 | `enemy.stalk` | `enemy_warn` | 敵人潛行接近 | src/sim/batches/zone_snowmountain_enemies.js:347 |
-| `enemy.dash` | `enemy_dash` | 敵人衝撞 | src/sim/batches/zone_darkcave.js:43<br>src/sim/batches/zone_despair_boss.js:304<br>src/sim/batches/zone_despair_kit.js:51<br>src/sim/batches/zone_lavaland_common.js:148<br>src/sim/batches/zone_snowmountain_boss.js:252<br>src/sim/batches/zone_snowmountain_enemies.js:85<br>…共 15 處 |
+| `enemy.dash` | `enemy_dash` | 敵人衝撞 | src/sim/batches/zone_darkcave.js:43<br>src/sim/batches/zone_despair_boss.js:304<br>src/sim/batches/zone_despair_kit.js:51<br>src/sim/batches/zone_lavaland_common.js:146<br>src/sim/batches/zone_snowmountain_boss.js:252<br>src/sim/batches/zone_snowmountain_enemies.js:85<br>…共 15 處 |
 | `enemy.rush` | `enemy_dash` | 敵人突進 | src/sim/enemies/ink_bosses_hard.js:131 |
 | `enemy.whirl` | `enemy_dash` | 敵人開始旋轉 | src/sim/batches/zone_snowmountain_boss.js:374 |
 | `enemy.whirlTick` | `spin` | 敵人旋轉每圈（200ms 一次） | src/sim/batches/zone_snowmountain_boss.js:382 |
@@ -94,7 +95,7 @@
 | `enemy.charge` | `boss_charge` | 敵人蓄力（400ms 一次） | src/sim/batches/zone_darkcave.js:260<br>src/sim/batches/zone_darkcave.js:432<br>src/sim/batches/zone_darkcave_boss.js:140<br>src/sim/batches/zone_darkcave_boss.js:228<br>src/sim/batches/zone_darkcave_boss.js:259<br>src/sim/batches/zone_darkcave_boss.js:338<br>…共 20 處 |
 | `mirage.charge` | `boss_charge` | 幻膚怪蓄力 | src/sim/mirage_skin.js:259 |
 | `lava.breath` | `fire_cast` | 熔岩吐息 | src/sim/batches/zone_lavaland_boss.js:237 |
-| `lava.ground` | `fire_cast` | 地面熔岩 | src/sim/batches/zone_lavaland_boss.js:494<br>src/sim/batches/zone_lavaland_common.js:128 |
+| `lava.ground` | `fire_cast` | 地面熔岩 | src/sim/batches/zone_lavaland_boss.js:494<br>src/sim/batches/zone_lavaland_common.js:126 |
 | `lava.chain` | `chain` | 熔岩鎖鏈 | src/sim/batches/zone_lavaland_enemies.js:67 |
 | `ink.zone` | `magic_hit` | 墨池／持續區域落下 | src/sim/batches/zone_sky_boss.js:337<br>src/sim/batches/zone_snowmountain_boss.js:428<br>src/sim/batches/zone_special_maw_moves.js:237<br>src/sim/batches/zone_special_polaris_holy.js:341<br>src/sim/batches/zone_special_polaris_monster.js:311<br>src/sim/enemies/ink_enemies.js:69 |
 | `boss.burst` | `magic_hit` | 首領爆發 | src/sim/enemies/riftcrown.js:211 |
@@ -108,7 +109,7 @@
 | `miniboss.bleed` | `proc` | 血棘流血 | src/sim/miniboss_effects.js:89 |
 | `boss.intro` | `boss_intro` `boss_intro_holy` `boss_intro_ice` `boss_intro_fire` `boss_intro_star` `boss_intro_dark` `boss_intro_earth` | 首領登場（一次）：依首領屬性（聖、冰、火、星、暗、大地） | src/sim/encounter.js:144<br>src/sim/enemies/ink_bosses.js:59 |
 | `boss.phase` | `boss_phase` `boss_phase_holy` `boss_phase_ice` `boss_phase_fire` `boss_phase_star` `boss_phase_dark` `boss_phase_earth` | 首領轉階段（一次）：依首領屬性 | src/sim/enemies/ink_bosses.js:77 |
-| `boss.partnerDown` | `boss_phase` `boss_phase_holy` `boss_phase_ice` `boss_phase_fire` `boss_phase_star` `boss_phase_dark` `boss_phase_earth` | 雙首領之一倒下（另一位狂暴） | src/sim/combat.js:245 |
+| `boss.partnerDown` | `boss_phase` `boss_phase_holy` `boss_phase_ice` `boss_phase_fire` `boss_phase_star` `boss_phase_dark` `boss_phase_earth` | 雙首領之一倒下（另一位狂暴） | src/sim/combat.js:246 |
 | `enemy.rage` | `boss_phase` `boss_phase_holy` `boss_phase_ice` `boss_phase_fire` `boss_phase_star` `boss_phase_dark` `boss_phase_earth` | 敵人狂暴（首領＝依屬性） | src/sim/batches/zone_special_maw.js:110<br>src/sim/batches/zone_special_maw_moves_b.js:188<br>src/sim/batches/zone_special_polaris.js:149<br>src/sim/batches/zone_special_polaris.js:204<br>src/sim/batches/zone_special_polaris_monster.js:181<br>src/sim/batches/zone_special_primus_phase.js:210<br>…共 8 處 |
 | `lampseer.stage` | `boss_phase_dark` | 洞燈司祭換階段 | src/sim/batches/zone_darkcave_boss.js:621 |
 | `boss.charge` | `boss_charge` | 首領蓄力（400ms 一次） | src/sim/batches/zone_despair_boss.js:123<br>src/sim/batches/zone_despair_boss.js:197<br>src/sim/batches/zone_despair_boss_hard.js:83<br>src/sim/batches/zone_despair_boss_hard.js:110<br>src/sim/batches/zone_despair_boss_hard.js:132<br>src/sim/batches/zone_despair_boss_hard.js:159<br>…共 41 處 |
@@ -192,9 +193,9 @@
 | `encounter.start` | （刻意安靜） | 遭遇開始（封門另有聲音） | src/sim/encounter.js:33<br>src/sim/room_sections.js:54<br>src/sim/room_sections.js:64 |
 | `wave.start` | （刻意安靜） | 下一波（出現另有聲音） | src/sim/encounter.js:65 |
 | `spawn.done` | （刻意安靜） | 出現完成 | src/sim/enemies/index.js:32 |
-| `room.enter` | （刻意安靜） | 進房 | src/sim/world.js:93 |
+| `room.enter` | （刻意安靜） | 進房 | src/sim/world.js:94 |
 | `hero.spawn` | （刻意安靜） | 英雄出現 | src/sim/hero.js:109 |
-| `hero.rebuild` | （刻意安靜） | 配裝重建 | src/sim/hero.js:158 |
+| `hero.rebuild` | （刻意安靜） | 配裝重建 | src/sim/hero.js:159 |
 | `hunter.buff` | （刻意安靜） | 獵人增益 | src/sim/hunted.js:42 |
 | `hunter.welcomeDone` | （刻意安靜） | 迎接波結束 | src/sim/hunted.js:94 |
 | `gold.lose` | （刻意安靜） | 失去金幣（付款不是獎勵） | src/sim/batches/stars_more.js:273 |

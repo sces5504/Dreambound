@@ -15,7 +15,7 @@ import { val, applyMods, countElementSkills, every, onHurt, cutDodge, hpRatio } 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const ACTIVE = ["q", "w", "e", "r"];
 
-/** 星座的自傷（代價）：不給受擊無敵、不算「最近受傷」（dealDamage 對英雄會給 0.3 秒無敵）。 */
+/** 星座的自傷（代價）：不算「最近受傷」、不動無敵狀態。 */
 function selfHurt(w, h, base, element = null) {
   const keep = { invulnUntil: h.invulnUntil, dodgeInvuln: h.dodgeInvuln, hurtTick: h.hurtTick };
   dealDamage(w, { source: null, target: h, base, type: "true", element, procs: false, tags: { self: true } });

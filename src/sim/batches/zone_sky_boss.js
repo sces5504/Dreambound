@@ -365,8 +365,8 @@ function holeTick(world, e) {
       moveEntity(world, h, Math.cos(a) * step, Math.sin(a) * step);
     }
   }
-  // 本作設計：最後 0.35 秒不再跳持續傷害，避免英雄受擊後 0.3 秒無敵把結尾的 55% 爆炸吃掉
-  if (world.enemyClock - hole.lastTick > ticks(m.tick) && world.enemyClock - hole.start < ticks(m.duration - 0.35)) {
+  // 持續傷害一直跳到結束（規格；原本最後 0.35 秒不跳是為了避開英雄的受擊無敵，2026-12-03 拿掉受擊無敵後還原）
+  if (world.enemyClock - hole.lastTick > ticks(m.tick) && world.enemyClock - hole.start < ticks(m.duration)) {
     hole.lastTick = world.enemyClock;
     for (const h of heroes) {
       if (circleHitsCircle(e.x, e.y, m.tickRadius, h.x, h.y, h.r)) {

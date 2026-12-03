@@ -248,7 +248,7 @@ export function createFxPlayer(rc) {
       } else if (it.face) { if (Math.cos(a.dir) < -0.01) opts.flip = true; } // face：不旋轉、只依左右面向鏡像（側視的盾牌：轉成俯視會橫躺）
       else if (it.flip) opts.flip = true;
       if (it.aim) opts.aim = a.dir;
-      for (const k of it.evOpts ?? []) if (ev[k] !== undefined) opts[k] = ev[k]; // evOpts：把事件欄位原樣交給特效選項（例：格擋範圍的 halfArc）
+      for (const k of it.evOpts ?? []) { const v = ev[k] ?? ev.shape?.[k]; if (v !== undefined) opts[k] = v; } // evOpts：把事件欄位（沒有就看判定形狀 shape）原樣交給特效選項（例：格擋範圍、扇形判定的 halfArc）
       const sizeKey = it.fit === true ? adj.size : typeof it.fit === "string" ? it.fit : null;
       if (sizeKey) opts[sizeKey] = Math.max(4, a.reach * PX * (it.k ?? adj.k ?? 1));
       if (it.fitWidth && ev.shape?.width) opts[it.fitWidth] = ev.shape.width * PX; // 矩形判定的寬也交給特效（custom/claw-rake）

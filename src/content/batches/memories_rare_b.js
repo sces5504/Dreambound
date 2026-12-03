@@ -204,11 +204,11 @@ const fx = {
   "skill.spectre_bullet": { cast: [], proj: [e("projectiles/bullet-tracer", { turn: true, opts: { length: 30 } })], hit: [e("critters/ghost", { speed: 2, life: 0.8 })], proc: [e("critters/ghost", { speed: 1.6, life: 0.9, dy: -4 })] }, // 魂彈：幽魂子彈
   // ===== 獨特 =====
   "skill.beam_of_balance": { cast: [], buff: [e("holy/halo", { at: "hero", follow: true, hold: 6, light: 0.3 })], zone: [e("arcane/rune-circle", { life: 0.3, layer: "back", light: 0.35 })], strike: [], end: [] }, // 衡光：升空光環＋移動的光圈
-  "skill.big_chomp": { cast: [], strike: [e("impacts/crit-hit", { at: "tip", speed: 1.1 }), e("impacts/blunt-hit", { at: "tip" })] }, // 巨噬：大口咬下
+  "skill.big_chomp": { cast: [], strike: [e("custom/arc-sweep", { at: "origin", aim: true, fit: "radius", evOpts: ["halfArc"], speed: 1.2, light: 0.35 }), e("impacts/crit-hit", { at: "tip", speed: 1.1 })] }, // 巨噬：照判定大小（半徑 4、180°）的咬合扇形＋前緣重擊
   "skill.burrow": { cast: [], buff: [e("nature/quake", { at: "hero", speed: 1.8, life: 0.8, light: 0.2 })], zone: [], strike: [e("nature/earth-spike", { speed: 1.8, light: 0.3 }), e("impacts/ground-slam", { fit: "reach", speed: 1.6, light: 0.3 })] }, // 遁土：鑽地＋破土
   "skill.her_world": { cast: [], buff: [e("shadow/black-hole", { at: "hero", follow: true, hold: "stance", layer: "back", light: 0.35 })], strike: [e("shadow/dark-explosion", { fit: "reach", speed: 1.3, light: 0.5 }), e("impacts/ground-slam", { fit: "reach", speed: 1.5, light: 0.3 })] }, // 淵核：黑洞＋爆炸
   "skill.hysteria": { cast: [], buff: [...orbitAura({ hold: "stance" }, { count: 3, speed: 1.9, color: "#ff5a4a" }), ...riseAura({ hold: "stance" }, { count: 6, color: "#ff5a4a" })], strike: [e("melee/claw-swipe", { at: "tip", turn: true, speed: 1.6 })], end: [] }, // 狂爪：連續爪擊
-  "skill.shout_of_oblivion": { cast: [e("shadow/eclipse", { at: "hero", follow: true, hold: 1, light: 0.3 })], strike: [e("shadow/shadow-tendrils", { at: "mid", turn: true, speed: 1.6, light: 0.3 })], dash: [] }, // 忘咆：蝕日讀條＋暗影觸手
+  "skill.shout_of_oblivion": { cast: [e("shadow/eclipse", { at: "hero", follow: true, hold: 1, light: 0.3 })], strike: [e("custom/cone-wave", { at: "origin", aim: true, fit: "radius", evOpts: ["halfArc"], light: 0.35 })], dash: [] }, // 忘咆：蝕日讀條＋照判定大小推出去的扇形衝擊波（原本固定大小的暗影觸手只蓋到 20 格扇形的一小塊）
   "skill.world_cracker": { cast: [e("lightning/charge-up", { at: "hero", follow: true, hold: 0.6 })], buff: [], strike: [e("custom/energy-beam", { at: "hero", dy: -8, follow: true, ahead: 1.25, turn: true, fit: "length", sustain: true, life: 0.15, light: 0.45, opts: { width: 12 } })], end: [] }, // 裂界光：持續光束（sustain：每 0.05 秒的判定延長同一道光束，長度＝判定長度、跟著英雄；原本 arcane-beam 長度固定且偏離，稽核 C0）
 };
 

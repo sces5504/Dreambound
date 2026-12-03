@@ -141,6 +141,7 @@ export function rebuildHero(world, setup, old = world.hero) {
     x: old.x, y: old.y, dir: old.dir, shields: old.shields, statuses: old.statuses, invulnUntil: old.invulnUntil, hurtTick: old.hurtTick, cameraInvulnFrom: old.cameraInvulnFrom ?? 0, cameraInvulnUntil: old.cameraInvulnUntil ?? 0,
     buffs: old.buffs, hasteUntil: old.hasteUntil, haste: old.haste, forcedCrits: old.forcedCrits, bleedEmpowerUntil: old.bleedEmpowerUntil,
     combo: old.combo, regenTicks: old.regenTicks, input: old.input, buffer: old.buffer, moving: old.moving, lastMoveDir: old.lastMoveDir, lastMoveTick: old.lastMoveTick,
+    oneShot: old.oneShot, // 單次致命傷害保護的狀態（這個房間用掉了沒；src/sim/one_shot_protection.js）
     mirageHits: old.mirageHits, // 幻膚・碎岳的擊退／碎盾冷卻（src/sim/mirage_skin.js）
   });
   if (old.lateEntry) hero.lateEntry = true; // 多人：還在走進戰鬥區段的路上（src/sim/room_sections.js）
