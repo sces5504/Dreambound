@@ -516,6 +516,40 @@ b.val { color: var(--gold-hi); font-weight: 600; }
 .ep-head .gold-count i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(#fff2b0, #e0a020); margin-right: 5px; vertical-align: 0; }
 .ep-shop { margin-left: 12px; font-size: 12px; color: #ffe0a0; opacity: .85; }
 .ep-head { flex-wrap: wrap; row-gap: 6px; }
+/* 編輯面板右邊的隊友欄（多人；src/ui/mates_panel.js） */
+.mates-panel { pointer-events: auto; position: absolute; right: 3vw; top: 50%; transform: translateY(-50%); width: clamp(250px, 30vw, 330px); max-height: 90vh; overflow-y: auto; overflow-x: hidden; padding: 14px 16px; animation: rise .25s both; }
+.mates-panel h3 { color: var(--gold-hi); font-size: 18px; margin-bottom: 10px; letter-spacing: .15em; }
+.mate-card { border: 1px solid #2c2d27; background: rgba(0, 0, 0, .25); padding: 10px 10px 8px; margin-bottom: 10px; }
+.mate-card:last-child { margin-bottom: 0; }
+.mate-card.down .mc-portrait { filter: grayscale(1) brightness(.6); }
+.mc-head { display: flex; gap: 10px; align-items: center; }
+.mc-portrait { width: 48px; height: 56px; image-rendering: pixelated; flex: none; background: radial-gradient(ellipse at 50% 80%, rgba(217, 179, 106, .18), transparent 70%); border-bottom: 1px solid #3a3a32; }
+.mc-who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mc-who b { color: var(--gold-hi); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-who small { color: var(--muted); font-size: 12px; }
+.mc-who small em { color: #ff8a7a; font-style: normal; }
+.mc-money { display: flex; gap: 14px; font-size: 13px; font-weight: 600; }
+.mc-money .gold { color: #ffd76a; } .mc-money .dust { color: #e6dcff; }
+.mc-money i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; }
+.mc-money .gold i { border-radius: 50%; background: radial-gradient(#fff2b0, #e0a020); }
+.mc-money .dust i { transform: rotate(45deg); background: linear-gradient(135deg, #f2eaff, #9a7ae0); }
+.mc-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 10px 0 8px; }
+.mc-slot { --rc: #3a3a32; position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 2px 6px; border: 1px solid color-mix(in srgb, var(--rc) 55%, #2c2d27); background: color-mix(in srgb, var(--rc) 8%, transparent); }
+.mc-slot.empty { border-style: dashed; }
+.mc-slot .kbd { position: absolute; top: -7px; left: -5px; font-size: 10px; padding: 0 4px; min-width: 0; }
+.mc-skill { position: relative; display: block; }
+.mc-skill small { position: absolute; right: -4px; bottom: -4px; font-size: 10px; line-height: 1; padding: 1px 3px; background: #14150f; border: 1px solid #3a3a32; color: var(--gold-hi); }
+.mc-gems { display: flex; gap: 3px; }
+.mc-gem { --rc: #3a3a32; width: 18px; height: 18px; border: 1px solid color-mix(in srgb, var(--rc) 70%, #2c2d27); display: block; }
+.mc-gem.empty { border-style: dashed; opacity: .6; }
+.mc-gem .icon { width: 16px; height: 16px; }
+.mc-give { display: flex; align-items: center; gap: 5px; margin-top: 5px; font-size: 12px; color: var(--muted); }
+.mc-give span { flex: 1; white-space: nowrap; }
+.mc-give.gold span { color: #e8c877; } .mc-give.dust span { color: #c9b8f0; }
+.mc-give .btn.tiny { min-width: 0; padding: 2px 7px; }
+.mc-give .btn[disabled] { opacity: .35; pointer-events: none; }
+.mc-give .btn.confirm { border-color: #ff8a7a; color: #ffd0c8; }
+
 .ep-head h2, .ep-head .dust, .ep-head .gold-count { white-space: nowrap; }
 .ep-head .ep-shop { flex-basis: 100%; margin-left: 0; order: 9; }
 

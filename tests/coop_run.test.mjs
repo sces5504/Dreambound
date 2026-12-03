@@ -473,4 +473,28 @@ export default {
     single.newRun({ seed: 3, heroId: "hero.verdedge" });
     t.ok(createSession({ content, storage }).continueRun().ok, "單人續玩不受影響");
   },
+
+  "給隊友金幣／夢塵：從自己扣、加到隊友；不能給自己、不能超過自己有的、不能是負數或小數；世界上留一個事件；單人沒有這個操作"(t) {
+    const session = createSession({ content, storage: createMemoryStorage(), coop: true });
+    session.newCoopRun({ seed: 5, players: TWO });
+    session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 })));
+    const [a, b] = playerRuns(session.run);
+    a.gold = 120; a.dust = 30; b.gold = 5; b.dust = 0;
+    const give = (seat, op) => session.forPlayer(seat, () => session.edit({ type: "give", ...op }));
+    t.ok(give(0, { to: 1, currency: "gold", amount: 50 }).ok, "給 50 金幣");
+    t.eq([a.gold, b.gold], [70, 55], "金幣從第一位移到第二位");
+    t.ok(give(0, { to: 1, currency: "dust", amount: 30 }).ok, "給全部夢塵");
+    t.eq([a.dust, b.dust], [0, 30]);
+    t.eq(session.world.lootByPlayer.map((l) => [l.gold, l.dust]), [[70, 0], [55, 30]], "畫面讀的那一份也更新了");
+    t.eq(session.world.events.filter((e) => e.kind === "coop.give").map((e) => [e.from, e.to, e.currency, e.amount]), [[0, 1, "gold", 50], [0, 1, "dust", 30]], "留下事件（聊天欄記一行）");
+    for (const [op, why] of [[{ to: 0, currency: "gold", amount: 10 }, "給自己"], [{ to: 7, currency: "gold", amount: 10 }, "沒有這個座位"], [{ to: 1, currency: "gold", amount: 71 }, "超過自己有的"],
+      [{ to: 1, currency: "gold", amount: -5 }, "負數"], [{ to: 1, currency: "gold", amount: 1.5 }, "小數"], [{ to: 1, currency: "platinum", amount: 1 }, "別種貨幣"], [{ to: 1, currency: "dust", amount: 1 }, "沒有夢塵了"]]) t.ok(!give(0, op).ok, `拒絕：${why}`);
+    t.eq([a.gold, b.gold, a.dust, b.dust], [70, 55, 0, 30], "被拒絕的都沒有動到");
+    t.ok(give(1, { to: 0, currency: "gold", amount: 55 }).ok, "第二位也能給回去");
+    t.eq([a.gold, b.gold], [125, 0]);
+    const single = createSession({ content, storage: createMemoryStorage() });
+    single.newRun({ seed: 3, heroId: "hero.verdedge" });
+    single.chooseNode(chooseNextNode(single.run, { targetRooms: 7 }));
+    t.ok(!single.edit({ type: "give", to: 1, currency: "gold", amount: 1 }).ok, "單人：拒絕");
+  },
 };

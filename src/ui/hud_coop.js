@@ -40,7 +40,7 @@ export function createCoopHud({ actions = null } = {}) {
   }
   function addChat(msg) {
     const who = msg.name || fmt(t("mp.hud.player"), { n: (msg.seat ?? 0) + 1 });
-    const node = msg.system ? el(`<div class="line sys">${esc(fmt(t(`mp.chat.${msg.system}`), { who }))}</div>`) : el(`<div class="line"><b>${esc(who)}</b>${esc(msg.text ?? "")}</div>`);
+    const node = msg.system ? el(`<div class="line sys">${esc(fmt(t(`mp.chat.${msg.system}`), { who, to: msg.to || fmt(t("mp.hud.player"), { n: (msg.toSeat ?? 0) + 1 }), amount: msg.amount ?? "", what: msg.currency ? t(msg.currency === "gold" ? "ui.gold" : "ui.dust") : "" }))}</div>`) : el(`<div class="line"><b>${esc(who)}</b>${esc(msg.text ?? "")}</div>`);
     chat.log.appendChild(node);
     lines.push({ node, at: performance.now() });
     while (lines.length > 30) lines.shift().node.remove();

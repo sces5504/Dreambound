@@ -283,6 +283,7 @@ export function createHost({ session, transport, refs, maxSeats = 4, names = [],
         if (session.forPlayer(i, () => session.requestEdit)) session.forPlayer(i, () => { session.requestEdit = false; session.edit({ type: "upgrade", target: null }); });
       }
       lastEvents = drainEvents(w);
+      for (const ev of lastEvents) if (ev.kind === "coop.give") chat({ seat: ev.from, system: "give", to: names[ev.to] ?? "", toSeat: ev.to, currency: ev.currency, amount: ev.amount }); // 給隊友金幣／夢塵：聊天欄記一行
       for (const ev of lastEvents) pending.push(plainValue(ev, refs));
       // 這個 tick 離開房間了（回地圖、結算）：馬上告訴大家。結算時房間還留著（world 沒換），所以要看 view——
       // 主程式在離開房間後就不再呼叫 tick 了，等下一個 tick 才通知的話客端永遠收不到（戰敗時客端卡在房間裡、顯示「房主沒有回應」）。

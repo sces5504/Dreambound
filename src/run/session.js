@@ -31,7 +31,7 @@ import { isLoopEnd } from "./loop.js";
 import { runZones } from "./run.js";
 import { syncLucidFromWorld, lucidGuidance } from "./lucid_run.js"; // 清醒夢：魚鱗／宿命沼寫回、指引祭壇
 import { editLocked } from "../sim/curses.js"; // 詛咒「淡憶」：封住的槽不能編輯
-import { isCoop, baseRun, playerRun, playerRuns, playerCount, newCoopRun, spreadRoomEntry, migrateCoopRun } from "./players.js"; // 多人：每位玩家的視角
+import { isCoop, baseRun, playerRun, playerRuns, playerCount, newCoopRun, spreadRoomEntry, migrateCoopRun, giveCurrency } from "./players.js"; // 多人：每位玩家的視角
 import { pushFocus, popFocus, isActiveHero, isPresentHero } from "../sim/heroes.js";
 import { heroMaxHp } from "./run.js";
 import { COOP_SAVE_KEY, COOP_RESULT_KEY } from "./save.js";
@@ -149,6 +149,12 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
      */
     edit(op) {
       const run = s.run, hero = s.world?.hero;
+      if (op?.type === "give") { // 多人：把金幣／夢塵給隊友（倒地、終局鎖編輯時也能給；檢查在 giveCurrency）
+        if (!run || run.phase !== "room" || !s.world) return { ok: false, reason: "not-in-room" };
+        const r = giveCurrency(run, op.to, op.currency, op.amount);
+        if (r.ok) emit(s.world, "coop.give", { from: r.from, to: r.to, currency: r.currency, amount: r.amount });
+        return commit("give", r, op);
+      }
       if (!run || run.phase !== "room" || !hero?.alive) return { ok: false, reason: "not-in-room" };
       if (s.world.flags.editLocked) return { ok: false, reason: "locked" }; // 終局：技能編輯鎖（三誓斷界者死亡後）
       if (editLocked(s.world, op, hero)) return { ok: false, reason: "locked" }; // 詛咒「淡憶」：被封住的槽不能編輯（src/sim/curses.js）

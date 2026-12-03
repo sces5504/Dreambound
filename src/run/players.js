@@ -59,6 +59,24 @@ export function flatRun(run, index = 0) {
   return { ...shared, ...players[index], playerIndex: index, playerCount: players.length };
 }
 
+/**
+ * 多人：把自己的金幣／夢塵給一位隊友（使用者指示 2026-12-03；規格沒有這個功能，細節是假設：只能給整數、不能超過自己有的、不觸發「獲得金幣」類的效果）。
+ * run＝給的人的玩家視角；to＝收的人的座位；currency＝"gold"｜"dust"。呼叫者：src/run/session.js edit（op.type "give"）。
+ */
+export function giveCurrency(run, to, currency, amount) {
+  const base = baseRun(run);
+  if (!isCoop(base) || run === base) return { ok: false, reason: "not-coop" };
+  const from = run.playerIndex;
+  if (!Number.isInteger(to) || to === from || !base.players[to]) return { ok: false, reason: "bad-target" };
+  if (currency !== "gold" && currency !== "dust") return { ok: false, reason: "bad-currency" };
+  if (!Number.isInteger(amount) || amount <= 0) return { ok: false, reason: "bad-amount" };
+  if ((run[currency] ?? 0) < amount) return { ok: false, reason: "not-enough" };
+  const mate = playerRun(base, to);
+  run[currency] -= amount;
+  mate[currency] = (mate[currency] ?? 0) + amount;
+  return { ok: true, from, to, currency, amount };
+}
+
 /** 把配裝與手上物品的實例 uid 全部加上 offset（多人建局時讓每位玩家的物品 uid 不重複）。 */
 function shiftUids(fields, offset) {
   const bump = (item) => { if (item && Number.isInteger(item.uid)) item.uid += offset; };

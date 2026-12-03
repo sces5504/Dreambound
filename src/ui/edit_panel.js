@@ -2,6 +2,7 @@
 //   拖曳技能到另一個技能槽＝交換（精華留在原槽）；拖曳精華到另一個插槽＝交換（可跨技能）；
 //   右鍵技能或精華、或把它拖到面板外面（地板上）＝卸下丟到地上；手上有東西時點一個技能槽＝放進去。
 //   每個物品有「拆解」（換夢塵，隨時）與「賣出」（換金幣，只在商人房）按鈕。
+//   多人：右邊多一欄隊友資訊（src/ui/mates_panel.js）。
 // 所有變更都呼叫 actions.edit(op) → session.edit（一次提交＋存檔）。呼叫者：src/ui/ui.js。
 
 import { t } from "../content/locale.js";
@@ -12,6 +13,7 @@ import { editShrineCost } from "../run/room_props.js";
 import { el, esc, hoverSounds } from "./dom.js";
 import { iconImg, itemCard, rarityOf } from "./item_view.js";
 import { describe } from "./describe.js";
+import { matesKey, matesHtml, wireMates } from "./mates_panel.js"; // 多人：右邊的隊友欄
 
 export function createEditPanel({ content, audio, actions }) {
   const host = document.createElement("div");
@@ -21,10 +23,10 @@ export function createEditPanel({ content, audio, actions }) {
   let dragging = null; // 正在拖的配裝（{ kind:"skill", slot } | { kind:"gem", slot, index }）：放到面板外＝丟到地上
 
   // 拖到面板外面（遊戲畫面上）放開＝卸下丟到地上（使用者 2026-11-30）
-  const panelEl = () => host.querySelector(".edit-panel");
-  document.addEventListener("dragover", (ev) => { if (open && dragging && !panelEl()?.contains(ev.target)) { ev.preventDefault(); ev.dataTransfer.dropEffect = "move"; } });
+  const onPanel = (ev) => !!ev.target.closest?.(".edit-panel, .mates-panel"); // 隊友欄也算面板（拖到上面不會丟到地上）
+  document.addEventListener("dragover", (ev) => { if (open && dragging && !onPanel(ev)) { ev.preventDefault(); ev.dataTransfer.dropEffect = "move"; } });
   document.addEventListener("drop", (ev) => {
-    if (!open || !dragging || panelEl()?.contains(ev.target)) return;
+    if (!open || !dragging || onPanel(ev)) return;
     ev.preventDefault();
     const d = dragging; dragging = null;
     edit({ type: "unequip", target: d.kind === "skill" ? { kind: "skill", slot: d.slot } : { kind: "essence", slot: d.slot, index: d.index } });
@@ -87,11 +89,15 @@ export function createEditPanel({ content, audio, actions }) {
       </div>`);
     host.innerHTML = "";
     host.appendChild(node);
+    const matesNode = el(matesHtml(content, session) || "<i hidden></i>");
+    host.appendChild(matesNode);
     tipEl = document.createElement("div");
     tipEl.className = "tooltip hidden";
     host.appendChild(tipEl);
     hoverSounds(node, audio);
-    wire(node, session);
+    hoverSounds(matesNode, audio);
+    const tips = wire(node, session);
+    if (matesNode.classList.contains("mates-panel")) wireMates(matesNode, { content, session, audio, edit, ...tips });
   }
 
   function edit(op) {
@@ -143,16 +149,17 @@ export function createEditPanel({ content, audio, actions }) {
     node.querySelectorAll(".gem.filled").forEach((n) => n.addEventListener("contextmenu", (ev) => { ev.preventDefault(); ev.stopPropagation(); edit({ type: "unequip", target: { kind: "essence", slot: n.dataset.slot, index: Number(n.dataset.i) } }); }));
     node.addEventListener("contextmenu", (ev) => ev.preventDefault());
     // 說明卡
-    const showTip = (entry, ev) => {
-      tipEl.innerHTML = itemCard(content, entry, esc(t("ui.edit.rightClick")));
+    const showTip = (entry, ev, extra = esc(t("ui.edit.rightClick"))) => {
+      tipEl.innerHTML = itemCard(content, entry, extra);
       tipEl.classList.remove("hidden");
       const r = ev.currentTarget.getBoundingClientRect();
-      tipEl.style.left = `${Math.min(window.innerWidth - 340, r.right + 10)}px`;
+      tipEl.style.left = `${r.right + 350 > window.innerWidth ? Math.max(10, r.left - 340) : r.right + 10}px`; // 右邊放不下（隊友欄）就放左邊
       tipEl.style.top = `${Math.max(10, Math.min(window.innerHeight - 260, r.top))}px`;
     };
     const hideTip = () => tipEl.classList.add("hidden");
     node.querySelectorAll(".sc-skill[draggable=true]").forEach((n) => { n.addEventListener("mouseenter", (ev) => showTip({ kind: "skill", ...run.equipment.slots[n.dataset.slot] }, ev)); n.addEventListener("mouseleave", hideTip); });
     node.querySelectorAll(".gem.filled").forEach((n) => { n.addEventListener("mouseenter", (ev) => showTip({ kind: "essence", ...run.equipment.gems[n.dataset.slot][Number(n.dataset.i)] }, ev)); n.addEventListener("mouseleave", hideTip); });
+    return { showTip, hideTip };
   }
 
   /** 每幀呼叫：不在房間就關掉；資料有變才重畫。 */
@@ -160,7 +167,7 @@ export function createEditPanel({ content, audio, actions }) {
     if (!inRoom && open) toggle(false);
     if (!open) return;
     const run = session.run;
-    const k = JSON.stringify([run.equipment, run.held, run.dust, session.nearWell?.()]);
+    const k = JSON.stringify([run.equipment, run.held, run.dust, run.gold, session.nearWell?.(), matesKey(session)]);
     if (k !== key) { key = k; render(session); }
   }
 
