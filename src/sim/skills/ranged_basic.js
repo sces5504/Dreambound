@@ -10,6 +10,15 @@ import { dealDamage } from "../combat.js";
 import { currentAttackSpeed } from "../hero.js";
 import { assistedAngle, rollBasicCrit } from "./melee_basic.js";
 
+/**
+ * 普攻彈能飛多遠＝射程（params.range，規格值 5.5–7.15）× BASIC_SHOT_REACH；自動瞄準也看到這麼遠。
+ * 假設（使用者指示 2026-12-03「遠程角色普攻距離感覺怪怪的，很短」，沒有給數字）：規格的射程是「點敵人會自動走進去的攻擊距離」，
+ * 沒點到敵人時子彈飛到射程就消失（實測飛 7–8 格）；本作是自己瞄準、畫面左右各看得到 15 格，敵人的子彈卻能飛 20 格，所以放大成 1.75 倍（約 9.6–12.5 格）。
+ * 星座加的射程（params.range）跟著放大。要再調只改這個數字。資料裡的 endDistance（規格 prefab 的 8）留著當紀錄，不再使用。
+ */
+export const BASIC_SHOT_REACH = 1.75;
+export const basicShotReach = (params) => params.range * BASIC_SHOT_REACH;
+
 export const rangedBasic = {
   canUse: (world, hero, skill) => world.tick >= skill.cooldownUntil,
 
@@ -20,7 +29,7 @@ export const rangedBasic = {
     const index = hero.combo.index;
     hero.combo.index = (index + 1) % 4;
     hero.combo.lastSwingTick = world.tick;
-    const dir = assistedAngle(world, hero, p.range);
+    const dir = assistedAngle(world, hero, basicShotReach(p));
     hero.dir = dir;
     hero.action = {
       kind: "shoot", slot, index, dir, t: 0, crit, fired: false, cancelableByDodge: true, allowMove: true,
@@ -37,7 +46,7 @@ export const rangedBasic = {
     a.t++;
     if (!a.fired && a.t >= a.windup) {
       a.fired = true;
-      fireBasicShot(world, hero, skill, { dir: hero.input ? assistedAngle(world, hero, skill.params.range) : a.dir, crit: a.crit, index: a.index });
+      fireBasicShot(world, hero, skill, { dir: hero.input ? assistedAngle(world, hero, basicShotReach(skill.params)) : a.dir, crit: a.crit, index: a.index });
     }
     if (a.fired && a.t >= a.windup + 4) hero.action = null;
   },
@@ -52,7 +61,7 @@ export function fireBasicShot(world, hero, skill, info) {
   const mx = hero.x + Math.cos(dir) * (p.muzzle ?? 0.6), my = hero.y + Math.sin(dir) * (p.muzzle ?? 0.6);
   spawnProjectile(world, {
     source: hero, team: hero.team, x: mx, y: my, dir,
-    speed: info.crit ? p.critSpeed ?? p.speed : p.speed, r: p.radius, maxDist: p.endDistance ?? p.range,
+    speed: info.crit ? p.critSpeed ?? p.speed : p.speed, r: p.radius, maxDist: basicShotReach(p),
     passWalls: false, damage: 0, style: p.style ?? "bullet", tags: { basic: true },
     onHitRaw: (w, t) => {
       const r = dealDamage(w, {
