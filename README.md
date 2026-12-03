@@ -2,7 +2,7 @@
 
 # 幻夢深境 Dreambound
 
-![幻夢深境 Dreambound，深色背景上的銅金星圖](docs/img/dreambound-banner.png)
+![幻夢深境 Dreambound，青峰在暮穗林迎戰裂冠](docs/img/dreambound-qingfeng-banner.jpg)
 
 [![線上遊玩](https://img.shields.io/badge/PLAY-Online-926342?style=flat)](https://sces5504.github.io/Dreambound/) [![GitHub 專案](https://img.shields.io/badge/GitHub-Repository-343039?style=flat&logo=github)](https://github.com/sces5504/Dreambound)
 
