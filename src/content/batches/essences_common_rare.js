@@ -98,11 +98,12 @@ const locale = {
 const behaviors = Object.fromEntries([...new Set(definitions.map((d) => d.behavior))].map((name) => [name, { kinds: ["essence"], validate: ok }]));
 
 // 精華觸發特效（procKind＝處理器發出的 essence.proc kind；color 也是精華投射物的顏色）
+import { onBuff, orbitAura, riseAura } from "../buff_fx.js"; // 持續型增益的身上特效零件
 const e = (fx, o = {}) => ({ fx, ...o });
 const FX = (id, color, procKind, proc) => ({ [`essence.${id}`]: { color, procKind, proc } });
 const essenceFx = {
   ...FX("charcoal_shard", "#ff8a3a", "ecr_charcoal", [e("impacts/hit-spark", { speed: 1.5, light: 0.3 })]), // 炭屑擊中的火星
-  ...FX("twinbough_clasp", "#9fe08a", "ecr_twinbough", [e("status/haste", { at: "hero", follow: true, speed: 1.5 })]), // 雙枝的加速
+  ...FX("twinbough_clasp", "#9fe08a", "ecr_twinbough", [...orbitAura(onBuff("ecrTwinbough"), { count: 2, speed: 1.6 })]), // 雙枝的加速：加成期間兩顆光點繞身（使用者指示 2026-12-03：持續型增益期間身上要有特效；原本的 status/haste 會把替身人形的殘影畫在英雄身上）
   ...FX("rebound_pearl", "#e0708a", "ecr_rebound", [e("impacts/parry", { at: "hero", turn: true, speed: 1.6 })]), // 受擊反彈飛刺
   ...FX("gloamtide_hook", "#9a6ad0", "ecr_gloamtide", [e("shadow/curse", { speed: 1.6, light: 0.3 })]), // 暗潮觸發
   ...FX("farpoint_pin", "#9ab0ff", "ecr_farpoint", [e("impacts/bullet-impact", { speed: 1.4 })]), // 遠距標釘命中
@@ -110,12 +111,12 @@ const essenceFx = {
   ...FX("bloodbond_amber", "#e04050", "ecr_bloodbond", [e("explosions/implosion", { at: "hero", speed: 2, life: 0.7, light: 0.3 })]), // 以血換命：血往身上收（原本 life-steal 固定從右邊飛來，稽核 C0）
   ...FX("glintfall_anchor", "#fff2b0", "ecr_glintfall", [e("arcane/star-fall", { speed: 1.6, light: 0.4 })]), // 落星
   ...FX("dusktwine_pearl", "#b088ff", "ecr_dusktwine", [e("impacts/hit-spark", { speed: 1.8, light: 0.3 })]), // 暮片命中
-  ...FX("aperture_mirror", "#a8d8ff", "ecr_aperture", [e("arcane/spell-charge", { at: "hero", speed: 1.6, light: 0.3 })]), // 法力湧現
+  ...FX("aperture_mirror", "#a8d8ff", "ecr_aperture", [e("arcane/spell-charge", { at: "hero", speed: 1.6, light: 0.3 }), ...riseAura(onBuff("ecrAperture"), { count: 9 })]), // 法力湧現；加成期間往上飄的藍色光點（使用者指示 2026-12-03：持續型增益期間身上要有特效）
   ...FX("lightreturn_channel", "#fff0b0", "ecr_lightreturn", [e("lightning/zap-hit", { at: "hero", speed: 2, light: 0.2 })]), // 光回流
   ...FX("frostledger_wedge", "#a8e0ff", "ecr_frostledger", [e("ice/freeze", { speed: 1.5, light: 0.3 })]), // 凍結暈眩
   ...FX("frostspread", "#b8e8ff", "ecr_frostspread", [e("ice/frost-nova", { speed: 1.2, light: 0.35 })]), // 寒氣擴散
   ...FX("rimeglass_cup", "#bff0ff", "ecr_rimeglass", [e("holy/heal", { at: "hero", speed: 1.4 })]), // 盾化為生命
-  ...FX("edgewell_bough", "#e0a070", "ecr_edgewell", [e("status/rage", { at: "hero", follow: true, speed: 1.5 })]), // 飲鋒：攻擊力上升
+  ...FX("edgewell_bough", "#e0a070", "ecr_edgewell", [...riseAura(onBuff("ecrEdgewell"), { count: 9, speed: 1.3 })]), // 飲鋒：攻擊力上升期間往上飄的銅色光點（使用者指示 2026-12-03：持續型增益期間身上要有特效；原本的 status/rage 會把替身人形畫在英雄身上）
   ...FX("meltmark_seal", "#ff7030", "ecr_meltmark", [e("nature/toxic-puddle", { life: 4, layer: "back", light: 0.35 })]), // 地上熔岩
   ...FX("lastmark_sliver", "#f0f0f0", "ecr_lastmark", [e("impacts/crit-hit", { speed: 1.3, light: 0.4 })]), // 處決
   ...FX("startle_plume", "#e0c090", "ecr_startle", [e("status/haste", { at: "hero", follow: true, speed: 1.8 })]), // 受驚加速

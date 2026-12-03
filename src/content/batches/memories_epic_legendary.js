@@ -3,6 +3,7 @@
 // 數值照規格包 spec/skills/St_E_*.md 與 assets/by_type/Ai_E_*／Se_E_*.json；ScalingValue 的 basicAddedMultiplierPerLevel ÷ 0.25 ＝ m。
 // 名稱：規格包沒有原創名，全部「本作命名」。處理器在 src/sim/batches/memories_epic_legendary_a.js／_b.js（行為名以 ep 開頭）。
 
+import { onState, orbitAura, riseAura, ringAura, glintAura, heldFx } from "../buff_fx.js"; // 持續型增益的身上特效零件
 const e = (fx, o = {}) => ({ fx, ...o });
 const need = (params, fields) => fields.filter((f) => typeof params[f] !== "number" || !Number.isFinite(params[f])).map((f) => `參數 ${f} 必須是數字`);
 const needDmg = (params, names) => names.filter((n) => !params.dmg?.[n]).map((n) => `params.dmg.${n} 必須存在`);
@@ -226,16 +227,19 @@ const fx = {
   "skill.flame_jet": { cast: [], zone: [e("fire/flamethrower", { at: "hero", turn: true, follow: true, fit: "reach", life: 0.45, light: 0.35 })], strike: [] }, // 焰流：噴火
   "skill.harvest_mark": { cast: [], mark: [e("status/cursed", { life: 1.2 })], strike: [e("shadow/necro-skulls", { life: 0.5, speed: 1.5, light: 0.3 }), e("explosions/implosion", { speed: 1.5, light: 0.35 })] }, // 刈印：印記＋引爆
   "skill.justice_guillotine": { dash: [], strike: [e("melee/heavy-cleave", { turn: true, speed: 1.2 }), e("impacts/ground-slam", { fit: "reach", speed: 1.4, light: 0.4 })] }, // 斷罪巨劍：巨劍砸地
-  "skill.lizardly_blessing": { buff: [e("lightning/ball-lightning", { at: "hero", follow: true, life: 1, light: 0.25 }), e("lightning/electrified", { at: "hero", follow: true, hold: 1.2, light: 0.2 })], strike: [e("lightning/lightning-strike", { skip: 0.7, speed: 1.6, light: 0.3 })] }, // 鱗雷祝：帶電祝福＋電擊（skip 0.7：略過前導，第一道雷 0.76 s 在傷害後約 0.04 秒落下；2026-11-30 時機修正）
+  // 鱗雷祝：整段期間兩顆電光繞身快轉（使用者指示 2026-12-03：持續型增益期間身上要有特效；原本的 lightning/electrified 只有 1.2 秒，而且會把替身人形畫在英雄身上）
+  "skill.lizardly_blessing": { buff: [e("lightning/ball-lightning", { at: "hero", follow: true, life: 1, light: 0.25 }), ...orbitAura(onState("until"), { count: 2, speed: 2.2 })], strike: [e("lightning/lightning-strike", { skip: 0.7, speed: 1.6, light: 0.3 })] }, // 鱗雷祝：帶電祝福＋電擊（skip 0.7：略過前導，第一道雷 0.76 s 在傷害後約 0.04 秒落下；2026-11-30 時機修正）
   "skill.mass_cleanse": { fall: [e("holy/smite", { speed: 1.4, light: 0.5 })], strike: [e("nature/healing-bloom", { speed: 1.4, light: 0.4 })], buff: [e("holy/feather-burst", { at: "hero", speed: 1.4 })] }, // 淨域：聖光落下（fall，按鍵時開始，impactDelay 後落地）→ 落地時傷害＋淨化之花
   "skill.mystic_dagger": { cast: [], proj: [e("projectiles/energy-disc", { turn: true, opts: { size: 5 } })], hit: [e("impacts/hit-flash")], proc: [e("arcane/mana-burst", { at: "hero", speed: 2, light: 0.3 })] }, // 祕匕：飛旋匕首＋冷卻回流
   "skill.permafrost": { cast: [e("arcane/spell-charge", { at: "hero", follow: true, life: 0.7, light: 0.3 })], strike: [e("ice/icicle-fall", { at: "hero", light: 0.4 }), e("ice/frost-nova", { at: "hero", opts: { reach: 220 }, light: 0.5 }), e("ice/freeze", { speed: 1.2 })] }, // 永霜境：暴風雪聚集＋冰爆
-  "skill.rewind_memory": { buff: [e("arcane/time-stop", { at: "hero", speed: 1.3, light: 0.3 })], strike: [e("arcane/mana-burst", { speed: 2.2, life: 0.8, light: 0.35 })] }, // 回溯：時間回捲＋強化追擊（目標身上的迴響爆發；原本 arcane-missiles 永遠往右飛，稽核 C0）
+  // 回溯刻度：「下一個記憶被強化」還沒用掉的期間，頭上小星＋腳下虛線環（使用者指示 2026-12-03：持續型增益期間身上要有特效）
+  "skill.rewind_memory": { buff: [e("arcane/time-stop", { at: "hero", speed: 1.3, light: 0.3 }), ...glintAura(onState("empowerUntil")), ...ringAura(onState("empowerUntil"))], strike: [e("arcane/mana-burst", { speed: 2.2, life: 0.8, light: 0.35 })] }, // 回溯：時間回捲＋強化追擊（目標身上的迴響爆發；原本 arcane-missiles 永遠往右飛，稽核 C0）
   "skill.searing_charge": { cast: [], dash: [], strike: [e("melee/sword-slash", { turn: true, speed: 1.4 }), e("fire/fire-ring", { life: 0.4, speed: 2 })], "strike.secondary": [e("status/burning", { life: 0.5, speed: 1.5 })] }, // 焰刃突：火焰劍突進斬
   "skill.shadow_volley": { cast: [], proj: [e("shadow/void-orb", { life: 0.45 })], hit: [e("shadow/shadow-tendrils", { speed: 2.2 })] }, // 影連矢：暗影連射
   "skill.slice_throat": { cast: [e("shadow/curse", { at: "hero", speed: 1.6 })], strike: [e("melee/scythe-reap", { at: "hero", turn: true, speed: 1.2 }), e("impacts/crit-hit", { at: "tip" })], "strike.secondary": [] }, // 暗弧刃：暗影弧刃
   "skill.stygian_rush": { charge: [e("shadow/eclipse", { at: "hero", follow: true, hold: "charge", light: 0.2 })], release: [], dash: [], strike: [e("explosions/implosion", { speed: 1.5, light: 0.3 }), e("shadow/dark-explosion", { speed: 1.6, light: 0.3 })] }, // 冥衝：蓄暗＋衝撞
-  "skill.umbral_edge": { buff: [e("shadow/hex-sigil", { at: "hero", follow: true, layer: "back", life: 0.8, speed: 1.4, light: 0.2 })] /* 暗影附刃（原本 life-steal 血球從右邊 6.5 格外飛來，稽核 C0） */, strike: [e("melee/dagger-flurry", { speed: 1.6 })] }, // 幽鋒：暗影附刃＋追擊
+  // 暗界鋒芒：整段期間腳邊暗焰＋往上飄的紫色光點（使用者指示 2026-12-03：持續型增益期間身上要有特效）
+  "skill.umbral_edge": { buff: [e("shadow/hex-sigil", { at: "hero", follow: true, layer: "back", life: 0.8, speed: 1.4, light: 0.2 }), ...heldFx("shadow/shadow-flames", onState("until"), { layer: "back", light: 0.15 }), ...riseAura(onState("until"), { count: 8 })] /* 暗影附刃（原本 life-steal 血球從右邊 6.5 格外飛來，稽核 C0） */, strike: [e("melee/dagger-flurry", { speed: 1.6 })] }, // 幽鋒：暗影附刃＋追擊
   "skill.vile_strike": { blink: [e("arcane/blink-out", { speed: 1.5 })], strike: [e("melee/spin-slash", { fit: "radius", speed: 1.4 }), e("shadow/dark-explosion", { speed: 1.8 })] }, // 隱斬：煙幕消失＋迴旋斬
   "skill.winter_dive": { cast: [], dash: [], blink: [], strike: [e("ice/ice-spikes", { opts: { reach: 120 }, light: 0.3 }), e("impacts/heavy-landing", { speed: 1.5 })] }, // 凜墜：躍空＋冰刺落地
 };

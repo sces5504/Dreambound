@@ -48,6 +48,7 @@ src/content/               ── 遊戲資料（穩定 ID）──
   skills.js                技能：女武神專屬＋常見技能（任何槽可裝）
   skills_flinttrail.js / skills_rimeforge.js / skills_rivetshade.js  三位規格角色的技能資料
   skill_fx_recipes.js      每個技能／精華的 pixelfx 特效配方（依名稱與說明挑選，可混合；規則見 docs/CONTENT_RULES.md）
+  buff_fx.js               持續型增益「身上特效」的配方零件（orbitAura、riseAura、ringAura、glintAura、heldFx；hold 看模擬狀態 onState／onBuff／ON_OVERRIDE；規則見 docs/CONTENT_RULES.md）
   fx_recipes.js            其他所有戰鬥特效的配方：事件 EVENT_FX、英雄普攻 HERO_FX、投射物 PROJECTILE_FX、敵方範圍 AREA_FX、區域 ZONE_FX、個別敵人 ENEMY_FX、幻膚 MIRAGE_FX（docs/FX_PIPELINE.md）
   content_tags.js          描述標籤（由資料推導：終極、元素、攻擊效果、硬控…）
   content_rules.js         內容規約檢查（載入時：icon、fx、說明佔位、params.dmg），見 docs/CONTENT_RULES.md
@@ -135,8 +136,8 @@ src/render/                ── 畫面（只讀模擬）──
   interact_marks.js        「可以互動」的畫面提示：礦石本體、腳下呼吸光圈、頭上小菱形、混沌漩渦（3 選 1 上方）
   pixelfx_guard.js         pixelfx 安全護欄：vendor Painter.line 遇到 NaN 座標不再無限迴圈（影連矢當機）
   event_fx.js              事件 → 查配方表（fx_recipes.js）播特效＋震動、閃光、標記（不自己畫）
-  fx_player.js             特效配方播放器（全遊戲共用）：位置／方向／大小／顏色、跟隨、敵人精靈當特效身體、投射物本體與命中
-  fx_custom/               自製 pixelfx 介面模組（custom/bolt-link 閃電鏈、energy-beam 光束、crescent-wave 斬波、blade-cyclone 俯視繞身旋斬、ground-zone 依半徑縮放的持續危險地面、guard-arc 格擋範圍扇形／整圈、arc-sweep 俯視扇形掃斬（依半徑與角度，雙衡劍）、spark-pop 依半徑縮放的小爆點（逐風幼影的連環爆點））
+  fx_player.js             特效配方播放器（全遊戲共用）：位置／方向／大小／顏色、跟隨、敵人精靈當特效身體、投射物本體與命中；英雄身上的持續型增益（hold "state"／"buff"／"override" 讀模擬狀態，heroBuffActive）
+  fx_custom/               自製 pixelfx 介面模組（custom/bolt-link 閃電鏈、energy-beam 光束、crescent-wave 斬波、blade-cyclone 俯視繞身旋斬、ground-zone 依半徑縮放的持續危險地面、guard-arc 格擋範圍扇形／整圈、arc-sweep 俯視扇形掃斬（依半徑與角度，雙衡劍）、spark-pop 依半徑縮放的小爆點（逐風幼影的連環爆點）、buff-aura 英雄身上的持續型增益（繞身光點、往上飄的光點、腳下虛線環、頭上小星；不畫身體））
   area_hit_fx.js           敵方範圍攻擊命中：敵人招式 → 風格 → 形狀查 AREA_FX／ENEMY_FX
   curse_fx.js              詛咒與清醒夢的畫面（心錨的錨鍊、curse.*／lucid.* 事件特效）
   limbo_fx.js              靈薄獄的畫面：首領／小頭目的暗紅光環、房間外圍結晶（首領房除外）、關螢火蟲
@@ -196,7 +197,7 @@ src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
 src/vendor/peerjs/         第三方 MIT WebRTC 函式庫 PeerJS 1.5.5（不要直接改；只有多人用 WebRTC 時載入）
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
                            單人逐 tick 基準（多人改造的安全網）：sp_scenarios.mjs（29 個情境）、sp_trace.mjs（錄製＋逐 tick 雜湊）、sp_baseline.test.mjs、baseline/（凍結的腳本與摘要）；
-                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；敵人的動作狀態（外觀翻新；含多人客端的姿勢）：enemy_anim.test.mjs；稽核修正的回歸測試：run_save_fixes.test.mjs（清房後存檔、迎接波、商人、拆解數字）、audit_sim_fixes.test.mjs（再按、暫時護甲、不可阻擋重疊、換配裝）、enemy_interrupt.test.mjs（敵人招式被打斷的善後、轉相）；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；敵人的範圍攻擊打到範圍裡的每一位英雄：coop_enemy_hits.test.mjs；隊友震動與預警後援：mate_feedback.test.mjs；同步：net_snapshot.test.mjs（含「每個記憶施放後狀態裡沒有實體物件」）、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）
+                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；敵人的動作狀態（外觀翻新；含多人客端的姿勢）：enemy_anim.test.mjs；稽核修正的回歸測試：run_save_fixes.test.mjs（清房後存檔、迎接波、商人、拆解數字）、audit_sim_fixes.test.mjs（再按、暫時護甲、不可阻擋重疊、換配裝）、enemy_interrupt.test.mjs（敵人招式被打斷的善後、轉相）；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；敵人的範圍攻擊打到範圍裡的每一位英雄：coop_enemy_hits.test.mjs；持續型增益的身上特效（配方看的模擬狀態真的存在、不疊加、用掉／倒下就收）：buff_fx.test.mjs；隊友震動與預警後援：mate_feedback.test.mjs；同步：net_snapshot.test.mjs（含「每個記憶施放後狀態裡沒有實體物件」）、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）
 docs/                      PROGRESS、PLAN（含「多人合作」階段 M0–M7 與延後清單）、VISUAL_STYLE（外觀翻新：風格樣板、做法紀錄、使用者的決定；外觀工作先看）、VISUAL_UNITS（外觀翻新逐項紀錄：60 個敵人／首領的舊圖尺寸、招式、動作樣式、狀態；最後一節＝V4 驗收紀錄）、MULTIPLAYER_STATUS（多人現況總覽，接手先看）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、GAME_AUDIT（全遊戲稽核；最後一節＝2026-12-03 第二輪：已修的、還沒修的 bug、規格不符、視覺問題）、ENEMY_MOVES_AUDIT（小頭目與小怪的招式對照規格：小頭目已做完、小怪的差異清單待修）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
                            ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要、LOOPS.md 週目與難度成長、LIMBO.md 靈薄獄、COOP.md 合作模式規格摘要）、AUDIO_REQUESTS（需要音效工作配合的事項）
 assets/audio/              自訂音檔：sounds.json（音效）、music.json＋music/（背景音樂）；README 有全部槽位

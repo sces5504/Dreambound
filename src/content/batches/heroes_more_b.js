@@ -13,6 +13,7 @@ const need = (params, fields) => fields.filter((f) => typeof params[f] !== "numb
 const needObject = (params, field) => (params[field] && typeof params[field] === "object" ? [] : [`參數 ${field} 必須是物件`]);
 const v = (fields, dmg = false) => ({ kinds: ["skill"], validate: (p) => [...need(p, fields), ...(dmg ? needObject(p, "dmg") : [])] });
 
+import { onState, orbitAura, riseAura, ringAura, glintAura, heldFx } from "../buff_fx.js"; // 持續型增益的身上特效零件
 const e = (fx, o = {}) => ({ fx, ...o });
 
 // 赤鐵第 4 擊的前方七頂點多邊形（規格 parameters_07 swipe_attack.range／hit_reactive_push.range 的 points；x＝右、y＝前）
@@ -374,12 +375,13 @@ const fx = {
   "skill.sun_rite": { cast: [], strike: [e("holy/sunburst", { speed: 1.3, light: 0.5, color: "#ff8a30" }), e("fire/fire-ring", { speed: 2, opts: { reach: 44 }, light: 0.3 })], "strike.small": [e("impacts/hit-flash")],
     buff: [e("status/rage", { at: "hero", follow: true, hold: "seconds", light: 0.3, color: "#ff8a3a" }), e("holy/halo", { at: "hero", follow: true, hold: "seconds", light: 0.35, color: "#ff9a40" }), e("status/burning", { at: "hero", follow: true, hold: "seconds", speed: 0.8, light: 0.3 })] },
   "skill.steadfast_anvil": { strike: [e("impacts/shield-block", { at: "hero", face: true, speed: 1.4 })] }, // 堅砧：推擊
-  "skill.mercy_hammer": { strike: [e("melee/spear-sweep", { at: "hero", turn: true, speed: 1.4 }), e("holy/feather-burst", { at: "tip", speed: 1.6 })], stack: [e("nature/healing-bloom", { at: "hero", speed: 2 })] }, // 慈光錘：光弧揮擊
+  "skill.mercy_hammer": { strike: [e("melee/spear-sweep", { at: "hero", turn: true, speed: 1.4 }), e("holy/feather-burst", { at: "tip", speed: 1.6 })], stack: [e("nature/healing-bloom", { at: "hero", speed: 2 }), ...riseAura(onState("until"), { count: 9 })] }, // 慈光錘：光弧揮擊；疊層還在的期間腳邊往上飄金色光點（使用者指示 2026-12-03：持續型增益期間身上要有特效）
   // 星屑
   "skill.star_flicker": { blink: [e("arcane/blink-in", { at: "end", speed: 1.6 }), e("arcane/blink-out", { at: "hero", speed: 1.6 })] }, // 閃星：瞬移
   "skill.ether_loop": { cast: [], proj: [e("lightning/ball-lightning", { light: 0.3 })], strike: [e("explosions/plasma-explosion", { speed: 1.4, light: 0.4 }), e("nature/root-snare", { speed: 1.4 })] }, // 迴乙光：乙太球＋爆炸定身
   "skill.nova_burst": { cast: [], zone: [e("explosions/plasma-explosion", { once: 0.5, light: 0.3 })], strike: [e("explosions/plasma-explosion", { speed: 1.5, light: 0.5 }), e("arcane/mana-burst", { speed: 1.8 })] }, // 新星爆：星體＋引爆
-  "skill.star_cataclysm": { buff: [e("arcane/rune-circle", { at: "hero", follow: true, hold: 1.2, layer: "back", light: 0.25 })], fall: [e("fire/meteor", { speed: 1.24, light: 0.4 })], strike: [e("arcane/mana-burst", { speed: 2, light: 0.35 })] }, // 墜星劫：護盾＋三顆隕石（每顆 fall 開始落下、著地＝一次 strike；隕石自己有撞擊爆炸）
+  // 崩星幕：增益期間頭上光環＋腳下虛線環（使用者指示 2026-12-03：持續型增益期間身上要有特效；護盾被打破後法力加成還在，光環照樣留到增益結束）
+  "skill.star_cataclysm": { buff: [e("arcane/rune-circle", { at: "hero", follow: true, hold: 1.2, layer: "back", light: 0.25 }), ...heldFx("holy/halo", onState("until"), { light: 0.3 }), ...ringAura(onState("until"), { radius: 14 })], fall: [e("fire/meteor", { speed: 1.24, light: 0.4 })], strike: [e("arcane/mana-burst", { speed: 2, light: 0.35 })] }, // 墜星劫：護盾＋三顆隕石（每顆 fall 開始落下、著地＝一次 strike；隕石自己有撞擊爆炸）
   "skill.still_breath": { buff: [e("water/ripples", { at: "hero", follow: true, hold: 1, light: 0.25 })] }, // 靜息：平靜的波紋
   "skill.exotic_core": { stack: [], strike: [e("shadow/black-hole", { speed: 2, life: 0.5, light: 0.4 })] }, // 異質核：異質能量爆炸
   // 既有角色的額外特性
@@ -388,10 +390,13 @@ const fx = {
   "skill.ice_cold_presence": { buff: [e("ice/freeze", { at: "hero", speed: 1.6 })] }, // 寒息：迴避換成寒衝
   "skill.ice_dash": { strike: [e("ice/frost-nova", { fit: "radius", speed: 1.4, light: 0.35 })] }, // 寒衝：周圍寒霜爆發
   "skill.blast_artist": { "strike.secondary": [e("explosions/small-explosion", { speed: 1.8, light: 0.4 })], strike: [e("explosions/small-explosion", { speed: 1.5, light: 0.5 })] }, // 爆炎步：落點爆炸（secondary）＋大爆炸
-  "skill.burning_fist": { buff: [], strike: [e("impacts/blunt-hit", { light: 0.35 }), e("status/burning", { speed: 1.6, life: 0.8 }), e("melee/uppercut", { at: "hero", turn: true, speed: 1.4 })] }, // 燃拳：火焰拳擊
-  "skill.death_quartet": { mark: [e("status/cursed", { speed: 1.6, life: 0.6 })], strike: [e("shadow/necro-skulls", { speed: 1.6, light: 0.3 })] }, // 四重殞：死印引爆
+  // 焰節拳：燃燒之拳還沒打出去的期間，腳邊小火苗＋頭上小星（使用者指示 2026-12-03：持續型增益期間身上要有特效；出拳或時間到就收）
+  "skill.burning_fist": { buff: [...heldFx("fire/spirit-flame", onState("until"), { layer: "back", light: 0.2 }), ...glintAura(onState("until"))], strike: [e("impacts/blunt-hit", { light: 0.35 }), e("status/burning", { speed: 1.6, life: 0.8 }), e("melee/uppercut", { at: "hero", turn: true, speed: 1.4 })] }, // 燃拳：火焰拳擊
+  // 四拍葬歌：引爆後的攻速期間兩顆紫色光點繞身（使用者指示 2026-12-03：持續型增益期間身上要有特效；再引爆會延長）
+  "skill.death_quartet": { mark: [e("status/cursed", { speed: 1.6, life: 0.6 })], strike: [e("shadow/necro-skulls", { speed: 1.6, light: 0.3 }), ...orbitAura(onState("until"), { count: 2, speed: 1.6 })] }, // 四重殞：死印引爆
   "skill.shared_pain": { proc: [e("custom/bolt-link", { turn: true, fit: "length", fitTo: "distance", speed: 1.2, light: 0.35 })] }, // 痛連：傷害傳導（兩點間的連線，長度＝這一跳的距離；原本 life-steal 長度固定，稽核 C0）
-  "skill.star_convergence": { buff: [e("lightning/charge-up", { at: "hero", speed: 1.6, life: 0.8 })], proc: [e("lightning/chain-lightning", { turn: true, speed: 1.5 })] }, // 匯星點：星光彈射
+  // 聚界心：攻擊力加成期間兩顆星光繞身（使用者指示 2026-12-03：持續型增益期間身上要有特效；期間再施放記憶會延長，光點跟著延長）
+  "skill.star_convergence": { buff: [e("lightning/charge-up", { at: "hero", speed: 1.6, life: 0.8 }), ...orbitAura(onState("until"), { count: 2, speed: 1.2 })], proc: [e("lightning/chain-lightning", { turn: true, speed: 1.5 })] }, // 匯星點：星光彈射
 };
 
 export default {

@@ -154,6 +154,7 @@ const behaviors = Object.fromEntries(Object.entries(NEED).map(([name, keys]) => 
 behaviors.mod_guiding_rift = { kinds: ["roommod"], validate: () => [] };
 
 /** 精華觸發特效（procKind 對到模擬發的 essence.proc kind）。 */
+import { onBuff, orbitAura, ringAura } from "../buff_fx.js"; // 持續型增益的身上特效零件
 const fx = (name, o = {}) => ({ fx: name, ...o });
 const essenceFx = {
   "essence.frost_quake_core": { color: "#b8e4ff", procKind: "elFrostQuake", proc: [fx("ice/frost-nova", { speed: 1.4, light: 0.35 })] }, // 寒冷衝擊波
@@ -176,7 +177,7 @@ const essenceFx = {
   "essence.overload_wick": { color: "#ff6060", procKind: "elOverloadCost", proc: [fx("status/rage", { at: "hero", speed: 1.6 })] }, // 以血強化
   "essence.pain_ripple_stone": { color: "#d080b0", procKind: "elPainRipple", proc: [fx("impacts/blunt-hit", { speed: 1.6, light: 0.25 })] }, // 痛楚擴散
   "essence.prey_hunter_fang": { color: "#e0c070", procKind: "elPreyOrb", proc: [fx("arcane/mana-burst", { speed: 2, light: 0.3 })] }, // 力量寶珠
-  "essence.bulwark_sigil": { color: "#e8e0b0", procKind: "elBulwark", proc: [fx("holy/divine-shield", { at: "hero", follow: true, life: 1, opts: { radius: 16 }, light: 0.25 })] }, // 護甲＋不可阻擋
+  "essence.bulwark_sigil": { color: "#e8e0b0", procKind: "elBulwark", proc: [fx("holy/divine-shield", { at: "hero", follow: true, life: 1, opts: { radius: 16 }, light: 0.25 }), ...ringAura(onBuff("bulwark"), { radius: 13 })] }, // 護甲＋不可阻擋；護甲期間腳下虛線環（使用者指示 2026-12-03：持續型增益期間身上要有特效）
   "essence.reflex_frost_scale": { color: "#a0e8ff", procKind: "elReflexFrost", proc: [fx("ice/frost-breath", { at: "hero", turn: true, life: 0.45 })] }, // 寒流
   "essence.thunder_call_bell": { color: "#fff8a0", procKind: "elThunderStrike", proc: [fx("lightning/lightning-strike", { speed: 1.6, light: 0.45 })] }, // 落雷
   "essence.nightfall_veil": { color: "#7060c0", procKind: "elNightfall", proc: [fx("explosions/implosion", { speed: 2.2, life: 0.6, light: 0.3 })] }, // 吸取暗層（往內收；原本 life-steal 固定從右邊飛來，稽核 C0）
@@ -188,7 +189,7 @@ const essenceFx = {
   "essence.guiding_needle": { color: "#f0e0a0", procKind: "elCompassCharge", proc: [fx("impacts/crit-hit", { speed: 1.4 })] }, // 首領／小頭目的力量注入引路針
   "essence.ember_tail_plume": { color: "#ff9050", procKind: "elEmberBounce", proc: [fx("fire/spirit-flame", { speed: 2, life: 0.5, light: 0.35 })] }, // 火焰彈跳
   "essence.gold_heart_sand": { color: "#ffd850", procKind: "elGoldCast", proc: [fx("holy/halo", { at: "hero", speed: 1.8, light: 0.3 })] }, // 花金強化
-  "essence.unbound_wing": { color: "#c8f8e8", procKind: "elUnbound", proc: [fx("arcane/spell-charge", { at: "hero", speed: 1.8, life: 0.6 })] }, // 屬性爆發
+  "essence.unbound_wing": { color: "#c8f8e8", procKind: "elUnbound", proc: [fx("arcane/spell-charge", { at: "hero", speed: 1.8, life: 0.6 }), ...orbitAura(onBuff("liberty"), { count: 3, speed: 1.1 })] }, // 屬性爆發；加成期間三顆光點繞身（使用者指示 2026-12-03：持續型增益期間身上要有特效；終極技能的加成較久，光點跟著久）
   "essence.dread_eye": { color: "#c04040", procKind: "elDreadCast", proc: [fx("status/confused", { at: "hero", speed: 1.6 })] }, // 疑懼自動施放
   "essence.pure_white_plume": { color: "#ffffff", procKind: "elPureShot", proc: [fx("arcane/arcane-orb", { speed: 2.2, life: 0.4, light: 0.3 })] }, // 光彈命中
   "essence.blaze_sun_eye": { color: "#ffc030", procKind: "elSolarRain", proc: [fx("fire/meteor", { speed: 2, light: 0.4 })] }, // 日光降下

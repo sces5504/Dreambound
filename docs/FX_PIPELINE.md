@@ -44,7 +44,8 @@
 - **`src/render/fx_custom/`**：`ground-zone`（依半徑縮放的持續危險地面：持續區域、奔燧身前、反芒環）、`bolt-link`（兩點間閃電：連鎖閃電、熔脊連鎖點燃、痛連）、`energy-beam`（可調長寬的光束：首領光束、刻輪光掃、逐光巨軀、定星射）、`crescent-wave`（飛行月牙斬波）、`spark-pop`（依半徑縮放的小爆點：逐風幼影的連環爆點；固定大小的命中特效放在半徑 0.35 格的爆點上會蓋住角色）、
   `blade-cyclone`（俯視的繞身旋斬，radius＝打擊半徑：交鋒旋轉型、凜冬獵王旋風的每次判定；pixelfx 的 spin-slash 是側視扁環）、
   `guard-arc`（格擋範圍：朝 `aim` 張開 2×`halfArc` 的扇形光盾，兩條邊線＝擋得到的分界、邊線外點線＝不看距離；`halfArc` ≥ π 畫整圈。不用 painter 旋轉，邊線落在真正的螢幕角度）、
-  `arc-sweep`（俯視的扇形掃斬：刀緣貼地從扇形一邊掃到另一邊、掃過的整片扇形閃遞色光＝真正的打擊範圍；`radius`（fit: "radius"）、`halfArc`、`aim`、`physical`（暖白／冷青）。雙衡劍：模擬在 strike 事件帶 `halfArc`，配方 `evOpts: ["halfArc", "physical"]`）。
+  `arc-sweep`（俯視的扇形掃斬：刀緣貼地從扇形一邊掃到另一邊、掃過的整片扇形閃遞色光＝真正的打擊範圍；`radius`（fit: "radius"）、`halfArc`、`aim`、`physical`（暖白／冷青）。雙衡劍：模擬在 strike 事件帶 `halfArc`，配方 `evOpts: ["halfArc", "physical"]`）、
+  `buff-aura`（英雄身上的持續型增益，只畫身體周圍、不畫身體：`kind` orbit 繞身光點（`half` back／front 兩項，光點真的繞過身體）／rise 往上飄的光點／ring 腳下虛線環／glint 頭上小星；配方用 `src/content/buff_fx.js` 的零件，規則見 CONTENT_RULES「持續型增益期間身上要有特效」）。
 - **事件入口不變**：模擬照樣發事件；畫面不改模擬。
 
 ## 手上偏移的補正（2026-11-30 稽核 C0，`fx_player.handShift`）

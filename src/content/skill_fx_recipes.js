@@ -17,14 +17,19 @@
 // life：秒數後淡出（循環特效沒寫 hold／life 時預設 0.6 秒）；once：持續區域只產生一次、持續幾秒（perSpot：同一個位置才算同一個）
 //   sustain：事件一直來就延長同一個實例（引導光束），停了 life 秒後淡出；fitTo：大小改看事件的某個欄位（例 "length"、"distance"）
 //   hold："action"＋action：英雄的動作種類還是它就持續（會被延長的型態）；face：不旋轉、只依左右面向鏡像（側視的盾）
+//   持續型增益（使用者指示 2026-12-03：持續型增益期間身上要有特效）：身上的特效用 buff_fx.js 的零件（orbitAura、riseAura、ringAura、glintAura、heldFx），
+//     hold 看模擬狀態：onState("欄位")＝skill.state[欄位]、onBuff("key 開頭")＝英雄身上的限時加成、ON_OVERRIDE＝普攻被替換——增益用掉、提早結束、刷新都跟著對。
+//     不要用 status/rage、burning、haste、lightning/electrified 當身上的增益：它們會把 pixelfx 的「替身人形」畫在英雄身上。規則見 docs/CONTENT_RULES.md。
 //   側視「手上」的特效（thrust、whip-crack、spell-charge、charge-up、sword-slash…）由播放器自動補正手的位置（fx_player.handShift）
 // 空陣列＝這個階段不播 pixelfx（只有輕微的通用光點）。{}＝這個技能的特效由舊事件處理（render/event_fx.js）。
 
 import { BATCH_FX, BATCH_ESSENCE_FX } from "./batches/index.js";
+import { onState, onBuff, ON_OVERRIDE, orbitAura, riseAura, ringAura, glintAura, heldFx } from "./buff_fx.js";
 
 const e = (fx, o = {}) => ({ fx, ...o });
 const ICE_FIST = ["#0c1430", "#162c5c", "#1f4f94", "#2f7fcc", "#58b4ec", "#9bdcff", "#d8f4ff", "#ffffff"]; // 冰拳架式
 const CROSS_RED = ["#1e0610", "#4a0e1e", "#8e1a2c", "#d83848", "#ff7a7a", "#ffd0d0", "#ffffff"]; // 交鋒・衝刺型
+const DUST = ["#1c1610", "#33281c", "#4f3f2c", "#6e5a40", "#927a58", "#b89f78", "#dcc8a2"]; // 同 fx_recipes.js 的 PAL.dust（那個檔匯入本檔，不能反過來匯入）
 const CROSS_BLUE = ["#081028", "#142c62", "#2654aa", "#4a8cf0", "#8cc0ff", "#d8ecff", "#ffffff"]; // 交鋒・旋轉型
 
 export const SKILL_FX = {
@@ -37,12 +42,14 @@ export const SKILL_FX = {
   //   朝施放方向張開、跟著英雄、格擋結束（含成功後提早結束）就收；半徑 2 格只是畫面（格擋不看距離，邊線外的點線表示整個正面都擋）
   "skill.riposte": { cast: [e("custom/guard-arc", { at: "hero", follow: true, aim: true, fit: true, size: 2, evOpts: ["halfArc"], hold: "action", action: "guard", layer: "back", light: 0.25 })] },
   "skill.guardedge": {}, "skill.vanguard": {},
-  "skill.backstep": { strike: [e("explosions/small-explosion", { speed: 2, life: 1.3, opts: { size: 0.7 }, light: 0.4 })] }, // 退步擲雷：炸彈爆炸
+  // 退步擲雷：炸彈爆炸；後撤後的移速加成期間腳邊有兩顆繞身光點（使用者指示 2026-12-03：持續型增益期間身上要有特效；dash 的第一項＝原本通用的落地塵土）
+  "skill.backstep": { strike: [e("explosions/small-explosion", { speed: 2, life: 1.3, opts: { size: 0.7 }, light: 0.4 })], dash: [e("impacts/heavy-landing", { speed: 2.2, light: 0.15, pal: DUST }), ...orbitAura(onBuff("backstep"), { count: 2, speed: 1.5, height: 8, radius: 12 })] },
   "skill.ink_bolt": { cast: [], proj: [e("projectiles/plasma-shot", { turn: true, opts: { size: 5 } })], hit: [e("impacts/hit-spark")] }, // 墨矢：墨色彈
   "skill.dusk_stake": { strike: [e("melee/thrust", { at: "start", turn: true, fit: "reach" }), e("shadow/grasping-hands", { at: "tip", speed: 2 })] }, // 黯樁：長樁刺出＋把敵人拉回
   "skill.frost_fan": { cast: [], strike: [e("ice/frost-breath", { at: "hero", ahead: 0.6, dy: -6, follow: true, turn: true, life: 0.55, opts: { power: 1.3, spread: 0.5 } })] }, // 凝霜扇：寒風扇形（從杖頭噴出：ahead＋dy，跟著英雄，稽核 C2）
   "skill.glacier_stomp": { cast: [], strike: [e("impacts/ground-slam", { fit: "reach", speed: 1.5, light: 0.3 }), e("ice/snowflake-burst", { speed: 1.8, light: 0.3 })] }, // 裂冰踏：踐踏
-  "skill.crimson_mark": { cast: [e("status/rage", { at: "hero", speed: 1.5 })], strike: [e("impacts/crit-hit"), e("status/bleeding", { at: "target", follow: "target", actor: "required", hold: "seconds", speed: 1.4 })] }, // 緋痕：強化一擊＋流血（用目標自己的精靈、跟著目標、持續整段流血；原本 0.6 秒，稽核 B16）
+  // 緋痕：強化還沒用掉的期間，頭上一顆紅色小星＋腳邊紅色光點（使用者指示 2026-12-03：持續型增益期間身上要有特效；原本的 status/rage 會把替身人形畫在英雄身上，換掉）
+  "skill.crimson_mark": { cast: [...glintAura(onState("activeUntil")), ...riseAura(onState("activeUntil"), { count: 8 })], strike: [e("impacts/crit-hit"), e("status/bleeding", { at: "target", follow: "target", actor: "required", hold: "seconds", speed: 1.4 })] }, // 緋痕：強化一擊＋流血（用目標自己的精靈、跟著目標、持續整段流血；原本 0.6 秒，稽核 B16）
   "skill.frost_fang": { dash: [], strike: [e("melee/claw-swipe", { at: "tip", turn: true }), e("ice/snowflake-burst", { at: "tip", speed: 2.5, skip: 0.4, light: 0.15 })] }, // 霜牙雙掃：爪擊
   "skill.twin_balance": { dash: [], strike: [e("custom/arc-sweep", { at: "hero", follow: true, aim: true, fit: "radius", evOpts: ["halfArc", "physical"], light: 0.4 })] }, // 雙衡劍：貼地掃過整個半徑 5 的 180° 半圓（規格判定），物理暖白／魔法冷青
   "skill.wall_breaker": { cast: [], strike: [e("impacts/blunt-hit", { at: "near", turn: true }), e("impacts/ground-slam", { at: "near", speed: 2, opts: { reach: 40 }, light: 0.3 })] }, // 震壁拳：掌擊
@@ -52,7 +59,8 @@ export const SKILL_FX = {
   "skill.cannon_core": { proc: [e("fire/fire-ring", { at: "origin", speed: 2.5, opts: { reach: 36 }, light: 0.4 })], proj: [e("fire/fireball", { turn: true, opts: { radius: 3 } })] }, // 炮芯：火彈
   "skill.echo_burst": { stack: [e("lightning/zap-hit", { at: "hero" })] }, // 回響連發：疊層電火花
   "skill.ember_muzzle": { cast: [], strike: [e("fire/fire-breath", { at: "hero", ahead: 0.8, dy: -6, follow: true, turn: true, life: 0.55 })], "strike.secondary": [] }, // 燼口砲：火焰噴發（從槍口噴出，稽核 C2）
-  "skill.fire_load": { buff: [e("fire/fire-ring", { at: "hero", speed: 2.5, opts: { reach: 28 }, light: 0.35 })], strike: [e("impacts/hit-spark", { aim: true, speed: 1.4, light: 0.35, opts: { height: 14 } }), e("explosions/small-explosion", { speed: 2.2, life: 0.8, light: 0.35, opts: { size: 0.4 } })] }, // 火芯裝填：強化彈命中時的小火花＋小火爆（2026-11-30 使用者指示）
+  // 火芯裝填：強化彈還沒打完的期間，兩顆火星繞著身體快轉（使用者指示 2026-12-03：持續型增益期間身上要有特效；第三發打完就收）
+  "skill.fire_load": { buff: [e("fire/fire-ring", { at: "hero", speed: 2.5, opts: { reach: 28 }, light: 0.35 }), ...orbitAura(onState("until"), { count: 2, speed: 1.8 })], strike: [e("impacts/hit-spark", { aim: true, speed: 1.4, light: 0.35, opts: { height: 14 } }), e("explosions/small-explosion", { speed: 2.2, life: 0.8, light: 0.35, opts: { size: 0.4 } })] }, // 火芯裝填：強化彈命中時的小火花＋小火爆（2026-11-30 使用者指示）
   "skill.gap_shot": { cast: [], proj: [e("projectiles/bullet-tracer", { turn: true, opts: { length: 40 } })] }, // 逐隙射：穿透彈
   // 定星射：槍口蓄力（往槍口收束的光，跟著瞄準方向）→ 從槍口射出的光束（長度＝這次的射程）＋槍口閃光。
   //   原本用 lightning/charge-up 與 arcane/arcane-beam：兩個都是側視人物「手上」的特效（手在原點右 15、上 21–24 像素），俯視角旋轉後位置偏掉（2026-11-30 使用者回報）。
@@ -69,7 +77,8 @@ export const SKILL_FX = {
   // 冰拳架式：重拳出擊（2026-12-01 使用者：特效猛一點）——拳勁從英雄衝向落點、落點冰色衝擊環（大小＝打擊半徑；霜爆的白色圓頂會把畫面打白，不用）、白色重擊星芒、碎冰；
   //   畫面回饋（skill_fx.js feedback 的 heavy）：較大的震動、波紋、冰色閃光，暴擊更重
   "skill.ice_fist": {
-    buff: [e("explosions/implosion", { at: "hero", speed: 1.3, light: 0.35 })],
+    // 架式期間：腳下冰色虛線環＋往上飄的冰屑（使用者指示 2026-12-03：持續型增益期間身上要有特效）
+    buff: [e("explosions/implosion", { at: "hero", speed: 1.3, light: 0.35 }), ...ringAura(onState("activeUntil"), { radius: 13 }), ...riseAura(onState("activeUntil"), { count: 7 })],
     strike: [
       e("melee/thrust", { at: "hero", turn: true, fit: "reach", k: 1.6, speed: 1.6, light: 0.2, pal: ICE_FIST }),
       e("impacts/ground-slam", { fit: "reach", k: 1.05, speed: 1.6, light: 0.15, pal: ICE_FIST }),
@@ -80,7 +89,8 @@ export const SKILL_FX = {
   },
   // ===== 鉚影（Rivetshade）=====
   "skill.edge_momentum": { proc: [e("status/haste", { at: "hero", follow: true, speed: 1.4 })] }, // 鋒勢：位移後的勢頭
-  "skill.wind_scar": { buff: [], strike: [e("melee/whip-crack", { at: "start", turn: true, fit: "length" })] }, // 風痕：前衝風斬
+  // 風痕：迴避後前衝斬還沒用掉的期間，腳邊暗焰＋頭上小星（使用者指示 2026-12-03：持續型增益期間身上要有特效；用掉或 4 秒到就收）
+  "skill.wind_scar": { buff: [...glintAura(ON_OVERRIDE), ...heldFx("shadow/shadow-flames", ON_OVERRIDE, { layer: "back", light: 0.15 })], strike: [e("melee/whip-crack", { at: "start", turn: true, fit: "length" })] }, // 風痕：前衝風斬
   // 交鋒：兩種型態兩種顏色（衝刺型紅、旋轉型藍，跟 HUD 圖示一樣；規格星座稱旋轉型為「藍」）。
   //   衝刺型：沿衝刺路線的突刺＋終點交叉雙斬，每個被穿過的敵人小火花。旋轉型：0.6 秒準備時往身上收束的藍光，放出時貼地繞身一圈多的旋斬（自製 custom/blade-cyclone，大小＝打擊半徑 4.3）＋地面震波。
   "skill.cross_edge": {

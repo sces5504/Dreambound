@@ -1,0 +1,167 @@
+// 持續型增益的身上特效（使用者指示 2026-12-03：持續型增益期間身上要有特效；docs/CONTENT_RULES.md）：
+// 配方「看的模擬狀態」真的存在（技能施放後條件會成立、之後會結束），播放器的保證成立（不疊兩份、增益沒了就收、英雄倒下就收、等不到就收）。
+// 模擬照常跑，畫面只用播放器 src/render/fx_player.js＋假的 pixelfx（只記實例的生死，流程同 fx_bridge.update）。
+import { createContent } from "../src/content/index.js";
+import { createWorld, stepWorld } from "../src/sim/world.js";
+import { newRun } from "../src/run/run.js";
+import { createFxPlayer, heroBuffActive } from "../src/render/fx_player.js";
+import { orbitAura, onState, ON_SECONDS } from "../src/content/buff_fx.js";
+
+const content = createContent();
+const WATCHED = ["state", "buff", "override"];
+const idle = (extra = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...extra });
+const ownerOf = (skillId) => content.all("hero").find((h) => Object.values(h.slots).some((list) => list.includes(skillId))) ?? content.get("hero.verdedge");
+
+/** 測試房：技能裝在它的槽（可替換的裝 Q），Q 槽可帶精華；三隻敵人排在英雄前面。 */
+function arena(skillId, gems = []) {
+  const def = content.get(skillId), hero = ownerOf(skillId);
+  const eq = newRun(content, { seed: 1, heroId: hero.id }).equipment;
+  if (def.slot === "identity") eq.identity = skillId; else if (def.slot === "movement") eq.movement = skillId; else if (def.slot === "basic") eq.basic = skillId; else eq.slots.q = { uid: 99, id: skillId, level: 1 };
+  if (def.behavior === "epRewind" || def.slot === "identity") eq.slots.w = { uid: 98, id: "skill.mystic_dagger", level: 1 }; // 回溯刻度、「施放記憶後」的被動要先放別的記憶
+  eq.gems.q = [0, 1, 2].map((i) => (gems[i] ? { uid: 800 + i, id: gems[i], quality: 50 } : null));
+  const w = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
+    encounter: { kind: "waves", scale: { hp: 4, damage: 1 }, initialDelay: 0.1, waves: [{ enemies: [{ id: "enemy.buttonback" }, { id: "enemy.buttonback" }, { id: "enemy.slatepincer" }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] },
+    heroSetup: { heroId: hero.id, equipment: eq, hp: null } });
+  w.eventLog = [];
+  for (let i = 0; i < 40; i++) stepWorld(w, idle({ my: -1 }));
+  for (let i = 0; i < 90; i++) stepWorld(w, idle());
+  const h = w.hero;
+  w.entities.filter((e) => e.type === "enemy" && e.alive).forEach((e, i) => { e.x = h.x + (i - 1) * 1.2; e.y = h.y - 2.5; e.spawning = false; });
+  return w;
+}
+
+/** 走一 tick（英雄與敵人都不會死），回傳這一 tick 新發的事件。 */
+function tick(w, cmd) {
+  const n0 = w.eventLog.length;
+  const target = w.entities.find((e) => e.type === "enemy" && e.alive);
+  stepWorld(w, idle({ ax: target?.x ?? w.hero.x, ay: target?.y ?? w.hero.y - 3, ...cmd }));
+  for (const e of w.entities) if (e.type === "enemy" && e.alive) e.hp = Math.max(e.hp, e.maxHp * 0.5);
+  w.hero.hp = Math.max(w.hero.hp, w.hero.maxHp * 0.6);
+  return w.eventLog.slice(n0);
+}
+
+/** 假的 pixelfx＋真的播放器。step(dt)＝fx_bridge.update 的流程；held()＝還沒被收掉的循環特效。 */
+function stage() {
+  const live = [], juice = { time: 0 }, looping = new Map();
+  const fx = {
+    meta: () => ({ loop: true, duration: 2, options: { palette: Array(6).fill("#ffffff") } }), paletteSize: () => 6,
+    spawn(name, x, y, opts, extra = {}) {
+      let t = 0, stopAt = Infinity;
+      const inst = { name, layer: extra.layer, follow: extra.follow, until: extra.until, stopped: false, fx: { options: opts, stop() { if (stopAt === Infinity) { stopAt = t; inst.stopped = true; } }, done: () => t - stopAt >= 0.3, update(dt) { t += dt; } } };
+      live.push(inst);
+      return inst;
+    },
+  };
+  const fxp = createFxPlayer({ fx, juice, looping });
+  const step = (dt = 1 / 60) => {
+    juice.time += dt;
+    for (let i = live.length - 1; i >= 0; i--) { const inst = live[i]; if (inst.until?.()) inst.fx.stop(); inst.fx.update(dt); if (inst.fx.done()) live.splice(i, 1); }
+  };
+  return { fxp, step, held: () => live.filter((x) => !x.stopped).length };
+}
+
+/** 內容裡所有「看模擬狀態」的持續項目：[{ def, phase, keyBase, list, items }]。 */
+function watchedRecipes() {
+  const out = [];
+  for (const def of content.all("skill")) for (const [phase, list] of Object.entries(def.fx?.pfx ?? {})) { const items = list.filter((it) => WATCHED.includes(it.hold)); if (items.length) out.push({ def, phase, list, items }); }
+  for (const def of content.all("essence")) { const list = def.fx?.proc ?? [], items = list.filter((it) => WATCHED.includes(it.hold)); if (items.length) out.push({ def, phase: "proc", list, items }); }
+  return out;
+}
+// 精華要裝在會觸發它的記憶上（連枝扣要有治療或護盾）
+const GEM_HOST = { "essence.twinbough_clasp": "skill.mass_protection" };
+// 這些記憶的增益靠普攻疊出來，會一直被刷新：不檢查「最後會結束」
+const KEEPS_REFRESHING = new Set(["skill.death_quartet", "skill.mercy_hammer"]);
+
+export default {
+  "配方寫法：看狀態的持續項目都跟著英雄、有寫要看的欄位"(t) {
+    const all = watchedRecipes();
+    t.ok(all.length >= 20, `看狀態的配方只有 ${all.length} 份`);
+    for (const { def, items } of all) for (const it of items) {
+      t.ok(it.at === "hero" && it.follow === true, `${def.id}：${it.fx} 要 at: "hero"、follow: true`);
+      t.ok(it.hold !== "state" || typeof it.state === "string", `${def.id}：hold "state" 要寫 state 欄位`);
+      t.ok(it.hold !== "buff" || [].concat(it.buff ?? []).length > 0, `${def.id}：hold "buff" 要寫 buff 的 key`);
+      t.ok(!it.once && !it.sustain, `${def.id}：持續型增益不能同時寫 once／sustain`);
+    }
+  },
+
+  "每個看狀態的配方：事件發出後條件真的成立，增益結束後條件消失、特效收掉，全程每個項目最多一份"(t) {
+    for (const { def, phase, list, items } of watchedRecipes()) {
+      const gem = def.kind === "essence" || def.id.startsWith("essence.");
+      const skillId = gem ? GEM_HOST[def.id] ?? "skill.mystic_dagger" : def.id;
+      const w = arena(skillId, gem ? [def.id] : []);
+      const s = stage();
+      const rew = content.get(skillId).behavior === "epRewind", ident = content.get(skillId).slot === "identity";
+      let fired = -1, seenAt = -1, maxHeld = 0, lateHeld = 0;
+      const N = 60 * 20;
+      for (let i = 0; i < N; i++) {
+        const attack = KEEPS_REFRESHING.has(def.id) ? i > 5 && i < 60 * 8 : i > 5 && i < 60 * 3;
+        const evs = tick(w, { q: i === 0 || (rew && i === 30), w: (rew && i === 0) || (ident && i === 20), attack, dodge: i === 60 });
+        for (const ev of evs) {
+          const mine = gem ? ev.kind === "essence.proc" && ev.subKind === def.fx.procKind : ev.kind === "skill.fx" && ev.skillId === def.id && ev.phase === phase;
+          if (!mine) continue;
+          if (fired < 0) fired = i;
+          s.fxp.play(items, gem ? { phase: "proc", x: ev.x, y: ev.y } : ev, w, null, `${def.id}:${phase}`);
+        }
+        s.step();
+        const on = items.some((it) => heroBuffActive(w, w.hero, it, gem ? undefined : def.id));
+        if (on && seenAt < 0) seenAt = i;
+        maxHeld = Math.max(maxHeld, s.held());
+        if (i >= N - 5) lateHeld = Math.max(lateHeld, s.held());
+      }
+      t.ok(fired >= 0, `${def.id}：測試情境沒有發出 ${phase} 事件`);
+      t.ok(seenAt >= 0 && seenAt - fired <= 90, `${def.id}：${phase} 事件後 1.5 秒內條件沒有成立（${items.map((it) => it.state ?? it.buff ?? it.hold).join("、")}）——模擬的欄位改名了？`);
+      t.ok(maxHeld <= items.length, `${def.id}：同時有 ${maxHeld} 份持續特效（配方只有 ${items.length} 項）`);
+      t.ok(!items.some((it) => heroBuffActive(w, w.hero, it, gem ? undefined : def.id)), `${def.id}：20 秒後條件還成立（增益不會結束？）`);
+      t.eq(lateHeld, 0, `${def.id}：增益結束後特效沒有收掉`);
+      t.ok(list.length > 0);
+    }
+  },
+
+  "用掉就收：火芯裝填第三發打完、霜噬印記兩次普攻用完，特效馬上收（不等原本的時間）"(t) {
+    for (const [id, limit] of [["skill.fire_load", 60 * 3], ["skill.frostbite", 60 * 3]]) {
+      const def = content.get(id), items = def.fx.pfx.buff.filter((it) => WATCHED.includes(it.hold));
+      const w = arena(id), s = stage();
+      let endedAt = -1, started = false;
+      for (let i = 0; i < 60 * 6; i++) {
+        for (const ev of tick(w, { q: i === 0, attack: i > 5 })) if (ev.kind === "skill.fx" && ev.skillId === id && ev.phase === "buff") s.fxp.play(items, ev, w, null, `${id}:buff`);
+        s.step();
+        if (s.held()) started = true; else if (started && endedAt < 0) endedAt = i;
+      }
+      t.ok(started, `${id}：特效沒有出現`);
+      t.ok(endedAt > 0 && endedAt < limit, `${id}：強化用完後特效沒有提早收（結束在 tick ${endedAt}）`);
+    }
+  },
+
+  "播放器：重複施放不疊兩份；英雄倒下就收；增益一直沒出現就在寬限後收掉"(t) {
+    const w = arena("skill.multishot"), hero = w.hero;
+    const sk = Object.values(hero.skills).find((x) => x?.id === "skill.multishot");
+    const ev = { skillId: "skill.multishot", phase: "buff", x: hero.x, y: hero.y, seconds: 6 };
+    // 看狀態的：條件成立期間事件再來，沿用原本那一份
+    let s = stage();
+    const watched = orbitAura(onState("until"));
+    sk.state.until = w.tick + 600;
+    s.fxp.play(watched, ev, w, null, "k"); s.step(); s.fxp.play(watched, ev, w, null, "k"); s.step();
+    t.eq(s.held(), 2, "繞身光點＝身後＋身前兩項，重複施放不會變四份");
+    hero.alive = false; s.step();
+    t.eq(s.held(), 0, "英雄倒下就收");
+    hero.alive = true; sk.state.until = 0;
+    // 看秒數的：事件再來 → 舊的收掉換新的
+    s = stage();
+    const timed = orbitAura(ON_SECONDS);
+    s.fxp.play(timed, ev, w, null, "k"); s.step(); s.fxp.play(timed, ev, w, null, "k"); s.step();
+    t.eq(s.held(), 2, "看秒數的重複施放：舊的收掉、換新的，不疊加");
+    for (let i = 0; i < 60 * 6 + 5; i++) s.step();
+    t.eq(s.held(), 0, "事件的秒數到了就收");
+    // 條件一直沒成立（多人客端預演的事件、房主沒放成功）
+    s = stage();
+    s.fxp.play(watched, ev, w, null, "k");
+    for (let i = 0; i < 60; i++) s.step();
+    t.eq(s.held(), 2, "寬限內先播著等");
+    for (let i = 0; i < 40; i++) s.step();
+    t.eq(s.held(), 0, "等超過 1.5 秒就收，不會永遠留著");
+    // self：事件指明受益者不是這位英雄就不播
+    s = stage();
+    s.fxp.play(orbitAura({ ...onState("until"), self: true }), { ...ev, targetId: hero.id + 9999 }, w, null, "k");
+    t.eq(s.held(), 0, "增益給了別人（召喚物）：英雄身上不播");
+  },
+};

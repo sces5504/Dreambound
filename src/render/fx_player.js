@@ -70,6 +70,39 @@ export function fxNamesOf(value, out = []) {
   return out;
 }
 
+// ---------- 英雄身上的持續型增益（使用者指示 2026-12-03：持續型增益期間身上要有特效） ----------
+// 配方項目寫 follow: true 加上 hold，特效就跟著英雄撐到增益結束。hold 有兩種看法：
+//   "seconds"／"stance"／秒數：照事件的秒數（只會照時間結束、事件秒數就是增益長度的增益）。
+//   "state"＋state: "欄位"：這個技能的 skill.state[欄位] 還是未來的 tick 就持續（例 until、activeUntil）。
+//   "buff"＋buff: "key 開頭"（可給陣列）：英雄身上還有這個 key 開頭的限時加成就持續（hero.buffs；精華的 hero.ecrTimed／elArmor／elStats。key 常帶槽位字尾，例 galeq）。
+//   "override"：英雄的普攻還被換成別的（hero.basicOverride，例：風痕的前衝斬）就持續。
+// 後三種直接讀模擬狀態：增益被用掉、提早結束、被刷新或延長，特效都跟著對（事件的秒數做不到）。
+// 加 self: true：事件有 targetId 而且不是這位英雄（增益給了召喚物）就不播。
+// 配方零件在 src/content/buff_fx.js（orbitAura、riseAura、ringAura、glintAura、heldFx）。
+
+/** 事件比狀態早到時等多久（秒）：影能狂飆的攻速在蓄勢後才開始；多人客端預演的事件比房主的狀態早。等不到就收掉。配方可用 grace 覆寫。 */
+const BUFF_GRACE = 1.5;
+
+const TIMED_HOLDS = ["seconds", "stance"], WATCHED_HOLDS = ["state", "buff", "override"];
+
+/** 這個配方項目是不是「跟著英雄、撐一段時間」的（每位英雄各登記一份，不疊加）。 */
+const isHeroHeld = (it) => (it.follow === true || it.follow === "hero") && !it.once && !it.sustain && [...TIMED_HOLDS, ...WATCHED_HOLDS].includes(it.hold);
+
+/** 用 id 找英雄（換配裝會重建英雄物件，所以每次重新找，不留物件）。 */
+const heroById = (world, id) => (world.heroes ?? []).find((h) => h.id === id) ?? (world.hero?.id === id ? world.hero : null);
+const heroGone = (h) => !h || h.alive === false || !!h.knockedOut;
+
+/** 增益還在不在（只讀模擬狀態；hold "state"／"buff"／"override" 用，測試與檢查工具也用）。同一個技能裝在兩個槽時，任何一個還在就算。 */
+export function heroBuffActive(world, hero, it, skillId) {
+  if (heroGone(hero)) return false;
+  if (it.hold === "override") return hero.basicOverride?.until > world.tick && Number.isFinite(hero.basicOverride.until); // Infinity＝角色天生的普攻（羽刃、鎖定），不是增益
+  if (it.hold === "state") return Object.values(hero.skills ?? {}).some((sk) => sk && sk.id === skillId && sk.state?.[it.state] > world.tick);
+  const heads = [].concat(it.buff ?? []), on = (key) => typeof key === "string" && heads.some((head) => key.startsWith(head));
+  return (hero.buffs ?? []).some((b) => on(b.key) && b.until > world.tick)
+    || Object.entries(hero.ecrTimed ?? {}).some(([key, v]) => on(key) && !v.ended)
+    || Object.keys(hero.elArmor ?? {}).some(on) || Object.keys(hero.elStats ?? {}).some(on);
+}
+
 export function createFxPlayer(rc) {
   const { fx, juice, looping } = rc;
   const actorCache = new WeakMap(); // 精靈畫布 → pixelfx 的 actor（死亡、閃現等特效用敵人自己的剪影）
@@ -192,6 +225,15 @@ export function createFxPlayer(rc) {
       //   只給「每次落在不同地方」的配方用：跟著英雄重複發的區域若含位置，每走一格就會多一份）
       const key = it.once && it.perSpot ? `${keyBase}:${i}@${Math.round(a.x)},${Math.round(a.y)}` : `${keyBase}:${i}`;
       if (it.once && looping.get(key) && !looping.get(key).fx.done()) return;
+      // 跟著英雄的持續型增益：每位英雄各一份（鍵含英雄 id：多人時隊友施放同一招不會互相蓋掉）。
+      //   看模擬狀態的還在播就不重播（增益被刷新、延長時它自己會跟著延長）；看秒數的重新施放時換成新的一份（不疊兩份）。
+      const watched = WATCHED_HOLDS.includes(it.hold);
+      const heldKey = isHeroHeld(it) && hero ? `${keyBase}:${i}@hero${hero.id}` : null;
+      if (heldKey && it.self && ev.targetId !== undefined && ev.targetId !== hero.id) return; // self：事件指明受益者不是這位英雄（蛇紋祝禱祝福的是召喚物）就不播
+      if (heldKey) {
+        const cur = looping.get(heldKey);
+        if (cur && !cur.fx.done() && !cur.ending) { if (watched) return; cur.fx.stop(); }
+      }
       const adj = FX_ADJUST[it.fx] ?? {};
       const palette = paletteFor(it, col);
       const opts = { light: Math.min(adj.maxLight ?? 0.45, it.light ?? 0.3), ...(palette ? { palette, ...sparksOf(it.fx, palette) } : {}), ...groundTone(it.fx), ...(it.opts ?? {}) };
@@ -228,19 +270,27 @@ export function createFxPlayer(rc) {
       const meta = fx.meta(it.fx), loop = !!meta?.loop;
       // 一次性但很長（> 3 秒）的特效沒指定 life 時，2.2 秒後淡出（戰鬥節奏；不讓煙柱、火海殘留遮畫面）
       if (!loop && (meta?.duration ?? 0) / (it.speed ?? 1) > 3 && it.life === undefined && !it.once && !it.hold) it = { ...it, life: 2.2 };
-      const hold = it.once === "seconds" ? (ev.seconds ?? 0.6) : it.once ?? (it.hold === "stance" || it.hold === "seconds" ? (ev.seconds ?? 0.6) : typeof it.hold === "number" ? it.hold : it.life ?? (loop && !["charge", "alive", "event", "action"].includes(it.hold) ? 0.6 : null));
+      const hold = it.once === "seconds" ? (ev.seconds ?? 0.6) : it.once ?? (it.hold === "stance" || it.hold === "seconds" ? (ev.seconds ?? 0.6) : typeof it.hold === "number" ? it.hold : it.life ?? (loop && !["charge", "alive", "event", "action", ...WATCHED_HOLDS].includes(it.hold) ? 0.6 : null));
       const follow = followFn(it, ev, world, dy, adj.angleOffset ?? 0);
       if (follow) extra.follow = handOn ? () => { const p = follow(); if (!p) return null; const sh = handShift(it.fx, p.angle ?? opts.angle ?? 0, !!opts.flip, !!it.turn); return { ...p, x: p.x + sh.x, y: p.y + sh.y }; } : follow;
       if (it.hold === "charge") extra.until = () => hero.action?.kind !== "charge";
       else if (it.hold === "action") extra.until = () => hero.action?.kind !== it.action; // 英雄動作（it.action）還在就持續：時間會被延長的型態（化焰球，稽核 B14）
       else if (it.hold === "event") extra.until = ev.until ?? null;
       else if (it.hold === "alive") { const e = entity(world, ev.entityId ?? ev.targetId); extra.until = () => !e || e.alive === false || (ev.status && !e.statuses?.[ev.status]); }
-      else if (hold) { const until = juice.time + hold; extra.until = () => juice.time > until; }
+      else if (watched && heldKey) {
+        // 增益還在就持續；先等它出現（最多 grace 秒），出現過又不在了＝結束（用掉、提早結束、時間到、英雄倒下）
+        const heroId = hero.id, giveUp = juice.time + (it.grace ?? BUFF_GRACE);
+        let seen = false;
+        extra.until = () => { const on = heroBuffActive(world, heroById(world, heroId), it, ev.skillId); seen ||= on; return !on && (seen || juice.time > giveUp || heroGone(heroById(world, heroId))); };
+      } else if (hold && heldKey) { const heroId = hero.id, until = juice.time + hold; extra.until = () => juice.time > until || heroGone(heroById(world, heroId)); } // 看秒數的：英雄倒下也收掉
+      else if (hold || watched) { const until = juice.time + (hold || 0.6); extra.until = () => juice.time > until; } // watched 卻沒跟著英雄（配方寫錯）：當成 0.6 秒，不會永遠留著
       let made = null;
       if (it.sustain) extra.until = () => juice.time > (made?.keepUntil ?? 0);
+      if (heldKey && extra.until) { const over = extra.until; extra.until = () => { if (!over()) return false; if (made) made.ending = true; return true; }; } // ending：正在淡出，不算「還在播」
       const inst = fx.spawn(it.fx, a.x * PX + shift.x, a.y * PX + dy + shift.y, opts, extra);
       if (inst) {
         out.push(inst);
+        if (heldKey) { made = inst; looping.set(heldKey, inst); }
         if (it.sustain) { made = inst; inst.keepUntil = juice.time + (it.life ?? 0.3); }
         if (it.once || it.sustain || it.hold === "alive") {
           looping.set(key, inst);

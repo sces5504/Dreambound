@@ -3,6 +3,7 @@
 // 數值照規格包 spec/skills/St_*.md 與 assets/by_type/*.json（ScalingValue：AddedMultiplierPerLevel 0.25 → m 1、0.1875 → m 0.75、0.125 → m 0.5）。
 // 名稱：規格包沒有原創名的都是「本作命名」；歸炬（skill.0142）是規格 portable/HERO_RETURN.md 的原創名。
 
+import { onState, onBuff, orbitAura } from "../buff_fx.js"; // 持續型增益的身上特效零件
 const e = (fx, o = {}) => ({ fx, ...o });
 const need = (p, fields) => fields.filter((f) => typeof p[f] !== "number" || !Number.isFinite(p[f])).map((f) => `參數 ${f} 必須是數字`);
 const needDmg = (p) => (p.dmg && typeof p.dmg === "object" ? [] : ["參數 dmg 必須是物件"]);
@@ -179,7 +180,9 @@ const fx = {
   // 斥盾：格擋範圍用 custom/guard-arc（正面 ±90°，照事件 halfArc；跟著英雄、收盾就收），原本的整圈力場看起來像全方位（使用者指示：盾類要正確顯示能擋的範圍）
   "skill.repulsive_shield": { buff: [e("custom/guard-arc", { at: "hero", follow: true, aim: true, fit: true, size: 2, evOpts: ["halfArc"], hold: "action", action: "guard", layer: "back", light: 0.25 })], proc: [e("impacts/parry", { at: "hero", turn: true, speed: 2 })], proj: [e("projectiles/energy-disc", { turn: true, opts: { size: 6 } })], end: [] }, // 斥盾：力場盾＋斥力圓盤
   "skill.scattershot": { cast: [], release: [e("impacts/bullet-impact", { at: "hero", turn: true, speed: 2, life: 0.5 })], proj: [e("projectiles/plasma-shot", { turn: true, opts: { size: 3 } })] }, // 散影彈：散射暗彈
-  "skill.shadow_overdrive": { cast: [e("shadow/shadow-flames", { at: "hero", follow: true, hold: 0.7, layer: "back", light: 0.3 })] }, // 影馳：暗焰蓄勢＋追蹤暗彈
+  // 影能狂飆：從蓄勢到攻速加成結束，兩顆暗紫光點繞身快轉（使用者指示 2026-12-03：持續型增益期間身上要有特效；看的是蓄勢後才出現的攻速加成，
+  //   蓄勢的 0.75 秒在播放器「等增益出現」的寬限內，所以光點從按下就有、不會在兩段加成之間斷掉）
+  "skill.shadow_overdrive": { cast: [e("shadow/shadow-flames", { at: "hero", follow: true, hold: 0.7, layer: "back", light: 0.3 }), ...orbitAura(onBuff("shadowOverdriveHaste"), { count: 2, speed: 2 })] }, // 影馳：暗焰蓄勢＋追蹤暗彈
   // 霆罰（2026-11-30 時機修正）：holy/smite 從預警（mark，傷害前 p.delay＝0.5 秒）就開始落下，speed 1.08 → 落地（HIT 0.54 s）剛好是傷害那一刻；strike 不再重播一次。
   "skill.smite": { cast: [], mark: [e("arcane/rune-circle", { hold: 0.5, layer: "back", light: 0.2 }), e("holy/smite", { speed: 1.08, light: 0.5 })], strike: [] }, // 霆罰：預警符環＋落雷
   "skill.somersault": { buff: [e("arcane/blink-out", { at: "hero", speed: 2 })], end: [e("impacts/heavy-landing", { at: "hero", speed: 2 })] }, // 騰翻：躍起與落地
@@ -194,7 +197,8 @@ const fx = {
   "skill.heros_return": { cast: [e("fire/spirit-flame", { at: "hero", follow: true, hold: 1, light: 0.35 })], charge: [e("fire/spirit-flame", { at: "hero", follow: true, hold: 4.5, light: 0.35 })], release: [e("holy/feather-burst", { at: "hero", speed: 1.5, light: 0.4 })] }, // 歸炬：腳下燈芯之火＋起身
   "skill.light_explosion": { cast: [], mark: [e("holy/halo", { life: 1.5, light: 0.3 })], strike: [e("holy/sunburst", { speed: 2.5, life: 0.8, light: 0.55 }), e("impacts/ground-slam", { fit: "reach", speed: 1.8, light: 0.3 })] }, // 輝爆：光環預警＋光爆
   "skill.mental_corruption": { cast: [], mark: [e("shadow/hex-sigil", { speed: 2.2, life: 1.2, light: 0.3 })], hit: [e("shadow/curse", { speed: 2, life: 1.2 })] }, // 蝕心：咒印
-  "skill.multishot": { buff: [e("status/haste", { at: "hero", follow: true, hold: 1.2, speed: 1.4 })], proj: [e("projectiles/arrow", { turn: true })] }, // 連羽：追蹤箭
+  // 萬矢齊發：整段期間四顆光點繞身（使用者指示 2026-12-03：持續型增益期間身上要有特效；原本的 status/haste 只有 1.2 秒，而且會把替身人形的殘影畫在英雄身上）
+  "skill.multishot": { buff: [...orbitAura(onState("until"), { count: 4, speed: 1.4 })], proj: [e("projectiles/arrow", { turn: true })] }, // 連羽：追蹤箭
   "skill.pyrana_fireball": { buff: [e("status/burning", { at: "hero", follow: true, hold: "action", action: "fireball", light: 0.3 }), e("fire/fireball", { at: "hero", follow: true, hold: "action", action: "fireball", light: 0.45 })], strike: [], end: [] }, // 化焰球：化身火球（hold "action"：火球型態被命中延長、或再按提早結束，外觀都跟著；原本只看按鍵時的 3 秒，稽核 B14）
   "skill.small_molten_core": { buff: [e("explosions/implosion", { speed: 1.6, light: 0.4 })], zone: [e("status/burning", { life: 1, light: 0.3 })], proc: [], proj: [e("fire/fireball", { turn: true })], "strike.small": [], strike: [e("explosions/small-explosion", { speed: 2, light: 0.3 })] }, // 熔心龍：幼龍吐火
   "skill.spectre_bullet": { cast: [], proj: [e("projectiles/bullet-tracer", { turn: true, opts: { length: 30 } })], hit: [e("critters/ghost", { speed: 2, life: 0.8 })], proc: [e("spawn/soul-rise", { speed: 1.6 })] }, // 魂彈：幽魂子彈

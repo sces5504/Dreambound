@@ -40,9 +40,15 @@
 - **依名稱與說明挑特效**：爪擊用 `melee/claw-swipe`、噴火用 `fire/fire-breath`、寒風扇形用 `ice/frost-breath`、掌擊用 `impacts/blunt-hit`、踐踏用 `impacts/ground-slam`……不是斬擊的技能不能用斬擊（測試會檢查名稱有沒有「斬／劍／刃／鋒／掃」）。
 - **混合**：一個階段可以放多個特效（例：躍刺＝落地衝擊＋刺擊；黯樁＝刺擊＋暗影之手把敵人拉回）。
 - **不濫用**：同一個 pixelfx 當「第一個特效」的技能最多 4 個（測試檢查）。
-- **不擋視野**：禁止光柱類與物件類（`BANNED_PFX`：holy-pillar、magic-circle-cast、respawn-beam、loot-beam、ice-shatter 冰磚、pickups/*）、側視人物動作 `moves/*`、天氣、轉場、介面。架式類用「進場一下＋腳下低調的地面效果」，不要整段循環亮光。
+- **不擋視野**：禁止光柱類與物件類（`BANNED_PFX`：holy-pillar、magic-circle-cast、respawn-beam、loot-beam、ice-shatter 冰磚、pickups/*）、側視人物動作 `moves/*`、天氣、轉場、介面。架式類用「進場一下＋腳下低調的地面效果」，不要整段循環亮光（大片、會蓋住角色的那種）。
+- **持續型增益期間身上要有特效**（使用者指示 2026-12-03：「好幾個持續型增益只有施放那一下有特效，期間身上沒東西」）：記憶或精華給英雄 2 秒以上的限時增益／架式／「下一擊已強化」，除了施放那一下，期間要有一個小的、跟著英雄的持續特效，增益沒了就收。做法：
+  - 用 `src/content/buff_fx.js` 的零件，攤開放進該階段的配方（通常是 `buff`；精華放 `proc`）：`orbitAura`（繞身光點：攻速、急速）、`riseAura`（腳邊往上飄的光點：傷害、法力）、`ringAura`（腳下虛線環：護甲、架式）、`glintAura`（頭上小星：等著被用掉的強化）、`heldFx("特效名", …)`（pixelfx 現成的循環特效）。畫法在 `src/render/fx_custom/buff-aura.js`。
+  - 第一個參數決定「什麼時候結束」，直接讀模擬狀態：`onState("until")`＝這個技能的 `skill.state.until` 還是未來的 tick；`onBuff("key 開頭")`＝英雄身上還有這個 key 開頭的限時加成（`addBuff` 的 key、精華的 `ecrTimed`／`elArmor`／`elStats`）；`ON_OVERRIDE`＝普攻還被替換（`hero.basicOverride`）；`ON_SECONDS`＝照事件秒數（只有「只會照時間結束、事件的 seconds 就是增益長度」才用）。增益可能給召喚物的招式包一層 `selfOnly(…)`。所以新增限時增益時，把結束時間記在 `skill.state` 或給 `addBuff` 一個 key，畫面就接得上，不用另外發事件。
+  - 小、不蓋住角色、`light` ≤ 0.4；不同主題用不同零件與顏色，同一位角色的招式盡量一致；**冰雪類特效只給寒冷技能**。
+  - **不要用 `status/rage`、`status/burning`、`status/haste`、`lightning/electrified` 這類「身上狀態」當英雄的增益**：它們會把 pixelfx 的替身人形（抖動的身體、殘影）畫在英雄身上（英雄沒有把自己的精靈交給特效）。敵人身上的用 `actor: "required"`（用敵人自己的精靈）沒有這個問題。
+  - 播放器的保證（`src/render/fx_player.js`）：跟著英雄的持續項目每位英雄只會有一份（重複施放不會疊兩份）、英雄倒下就收、換房間全部清掉（`renderer.setWorld`）。
 - **循環特效要有結束**：loop 類（噴火、光束、狀態）沒寫 hold／life 時預設 0.6 秒淡出。
-- 欄位說明在 `skill_fx_recipes.js` 檔頭（at、turn、fit、speed、skip、life、once、hold、follow、layer）。投射物外觀用 `proj`、命中用 `hit`。
+- 欄位說明在 `skill_fx_recipes.js` 檔頭（at、turn、fit、speed、skip、life、once、hold、follow、layer）。`hold` 看模擬狀態的寫法（"state"／"buff"／"override"）在 `fx_player.js` 的「英雄身上的持續型增益」一節。投射物外觀用 `proj`、命中用 `hit`。
 - 新增後在圖鑑按「預覽」實際看一次：方向、大小對得上判定範圍、英雄沒被蓋住。
 
 ### 統一特效管線（2026-11-30）
