@@ -195,7 +195,7 @@ const fx = {
   "skill.glacial_hammer": { cast: [], strike: [e("melee/hammer-smash", { at: "mid", face: true }), e("ice/snowflake-burst", { at: "tip", speed: 2, light: 0.3 })] }, // 凜槌：冰槌砸地
   "skill.great_frost_sword": { cast: [], strike: [e("melee/heavy-cleave", { at: "hero", turn: true, fit: "reach" }), e("ice/icicle-fall", { at: "tip", speed: 2 })] }, // 霜闊劍：巨劍橫掃
   "skill.ignite": { cast: [], "strike.small": [e("explosions/small-explosion", { speed: 2, light: 0.3 })], strike: [e("explosions/small-explosion", { fit: "radius", speed: 1.5, light: 0.45 })] }, // 點燼：點火／燃燒爆炸
-  "skill.immolation": { buff: [...heldFx("fire/spirit-flame", { hold: 3.5 }, { layer: "back", light: 0.3 }), ...riseAura({ hold: 3.5 }, { count: 8, color: "#ff8a3a" }), e("fire/fire-ring", { at: "hero", speed: 1.5, light: 0.3 })], strike: [], end: [] }, // 焚身：全身著火＋火環
+  "skill.immolation": { buff: [...riseAura({ hold: 3.5 }, { count: 8, color: "#ff8a3a" }), ...heldFx("fire/spirit-flame", { hold: 3.5 }, { layer: "back", light: 0.3 }), e("fire/fire-ring", { at: "hero", speed: 1.5, light: 0.3 })], strike: [], end: [] }, // 焚身：全身著火＋火環
   // 勵嘯：整段增益（seconds＝p.duration）在英雄身後亮一圈金色光芒、跟著英雄（2026-11-30 使用者指示：按鍵不再雷鳴爆發，只要身上的增益特效）。
   //   不用 status/rage：pixelfx 的 status/* 會畫出自己的假人（stock actor）的臉與身體像素，疊在英雄上。
   "skill.inspire": { buff: [e("holy/sunburst", { at: "hero", follow: true, dy: -12, hold: "seconds", layer: "back", light: 0.2, opts: { rays: 6 } })] },
