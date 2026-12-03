@@ -78,7 +78,7 @@ src/sim/                   ── 權威模擬（60Hz、種子 RNG、可重播�
   hero.js                  英雄建立（槽 basic/movement/identity/q/w/e/r）、輸入處理、rebuildHero
   coop_scaling.js          多人的人數難度係數 F 與各倍率（怪物生命／威力、波數、人口、刷怪間隔、經驗；單人 F＝0）
   knockout.js              多人的倒地與復活（倒地、全員倒地＝失敗、首領後 40% 救起、遺魂、建房時還原倒地）
-  heroes.js                多英雄的共用函式（多人的基礎）：world.heroes、焦點英雄 world.hero 的規則、敵人目標 targetHero、敵人範圍攻擊自己判定命中時要檢查的英雄 hitHeroes、命中／擊殺算誰的 creditedHero、pushFocus／popFocus／withHero／withEnemy
+  heroes.js                多英雄的共用函式（多人的基礎）：world.heroes、焦點英雄 world.hero 的規則、敵人目標 targetHero、敵人範圍攻擊自己判定命中時要檢查的英雄 hitHeroes、多人時事件要標是第幾位 seatTag、命中／擊殺算誰的 creditedHero、pushFocus／popFocus／withHero／withEnemy
   skills/                  技能處理器：index.js 登錄表、skill_common.js（成長、冷卻、specDamage）、skill_kit.js（strike／skillProjectile／emitFx＝統一特效事件；grantUnstoppable／holdUnstoppable／releaseUnstoppable＝英雄的不可阻擋，各來源各記各的）、
                            melee_basic、ranged_basic、dodge_dash、lunge、fleche、resolve、riposte、passives、common_skills、hero_flinttrail／hero_rimeforge／hero_rivetshade
   essences.js              精華處理器（掛到技能或角色）
@@ -100,7 +100,7 @@ src/sim/                   ── 權威模擬（60Hz、種子 RNG、可重播�
   statuses.js              狀態（暈眩、定身、緩速、流血、元素層數）
   areas.js / projectiles.js 延遲判定區（預警）／投射物
   encounter.js / room_build.js 房內刷怪流程／房間佈局（原版房間走 buildSpecLayout）
-  room_grid.js / room_path.js / room_sections.js 原版房間的可走格（碰撞、房門格）／BFS 流場尋路／區段戰鬥（進區段開戰、關門、出口按 F、傳送祭壇）
+  room_grid.js / room_path.js / room_sections.js 原版房間的可走格（碰撞、房門格）／BFS 流場尋路（reachableSpot＝瞬移落點要走得到）／區段戰鬥（進區段開戰、關門、出口按 F、傳送祭壇；rescueStranded＝被關在門外的敵人拉回來）
   rng.js / geometry.js     種子亂數／幾何
 src/run/                   ── 一局的流程與存檔 ──
   run.js                   一局狀態機（純資料）：配裝 equipment、祭壇佇列、地上物品、撿取／合併／替換／拆解／編輯操作、planZones（每局每個 tier 抽一區）
@@ -197,7 +197,7 @@ src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
 src/vendor/peerjs/         第三方 MIT WebRTC 函式庫 PeerJS 1.5.5（不要直接改；只有多人用 WebRTC 時載入）
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
                            單人逐 tick 基準（多人改造的安全網）：sp_scenarios.mjs（29 個情境）、sp_trace.mjs（錄製＋逐 tick 雜湊）、sp_baseline.test.mjs、baseline/（凍結的腳本與摘要）；
-                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；敵人的動作狀態（外觀翻新；含多人客端的姿勢）：enemy_anim.test.mjs；稽核修正的回歸測試：run_save_fixes.test.mjs（清房後存檔、迎接波、商人、拆解數字）、audit_sim_fixes.test.mjs（再按、暫時護甲、不可阻擋重疊、換配裝）、enemy_interrupt.test.mjs（敵人招式被打斷的善後、轉相）；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；敵人的範圍攻擊打到範圍裡的每一位英雄：coop_enemy_hits.test.mjs；持續型增益的身上特效（配方看的模擬狀態真的存在、不疊加、用掉／倒下就收）：buff_fx.test.mjs；隊友震動與預警後援：mate_feedback.test.mjs；同步：net_snapshot.test.mjs（含「每個記憶施放後狀態裡沒有實體物件」）、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）
+                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；敵人的動作狀態（外觀翻新；含多人客端的姿勢）：enemy_anim.test.mjs；稽核修正的回歸測試：run_save_fixes.test.mjs（清房後存檔、迎接波、商人、拆解數字）、audit_sim_fixes.test.mjs（再按、暫時護甲、不可阻擋重疊、換配裝）、enemy_interrupt.test.mjs（敵人招式被打斷的善後、轉相）；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；敵人的範圍攻擊打到範圍裡的每一位英雄：coop_enemy_hits.test.mjs；房間之間的星座／精華效果算在對的玩家身上：coop_player_effects.test.mjs；給隊友的記憶效果（護爐境）與魂燈各自消耗：coop_ally_effects.test.mjs；持續型增益的身上特效（配方看的模擬狀態真的存在、不疊加、用掉／倒下就收）：buff_fx.test.mjs；隊友震動與預警後援：mate_feedback.test.mjs；同步：net_snapshot.test.mjs（含「每個記憶施放後狀態裡沒有實體物件」）、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）
 docs/                      PROGRESS、PLAN（含「多人合作」階段 M0–M7 與延後清單）、VISUAL_STYLE（外觀翻新：風格樣板、做法紀錄、使用者的決定；外觀工作先看）、VISUAL_UNITS（外觀翻新逐項紀錄：60 個敵人／首領的舊圖尺寸、招式、動作樣式、狀態；最後一節＝V4 驗收紀錄）、MULTIPLAYER_STATUS（多人現況總覽，接手先看）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、GAME_AUDIT（全遊戲稽核；最後一節＝2026-12-03 第二輪：已修的、還沒修的 bug、規格不符、視覺問題）、ENEMY_MOVES_AUDIT（小頭目與小怪的招式對照規格：小頭目已做完、小怪的差異清單待修）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
                            ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要、LOOPS.md 週目與難度成長、LIMBO.md 靈薄獄、COOP.md 合作模式規格摘要）、AUDIO_REQUESTS（需要音效工作配合的事項）
 assets/audio/              自訂音檔：sounds.json（音效）、music.json＋music/（背景音樂）；README 有全部槽位
