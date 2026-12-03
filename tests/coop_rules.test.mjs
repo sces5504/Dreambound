@@ -11,7 +11,9 @@ import { onEnemyKilled, dropRegenOrb, updatePickups } from "../src/sim/progressi
 import { dealDamage, killEntity } from "../src/sim/combat.js";
 import { stepWorld, createWorld } from "../src/sim/world.js";
 import { newRun, heroSetupOf } from "../src/run/run.js";
-import { isActiveHero, targetHero } from "../src/sim/heroes.js";
+import { isActiveHero, targetHero, withHero } from "../src/sim/heroes.js";
+import { autopilot } from "../src/bot/autopilot.js";
+import { pointInPoly, cellCenter, cellIndex } from "../src/sim/room_grid.js";
 import { reviveHero } from "../src/sim/knockout.js";
 
 const PAIR = ["hero.verdedge", "hero.flinttrail"];
@@ -168,16 +170,28 @@ export default {
     t.ok(!solo.heroes[0].knockedOut, "單人沒有倒地這回事");
   },
 
-  "區段開戰：一般區段第一位走進去就開戰（外面的隊友被拉進來）；首領房要全員到齊"(t) {
-    const w = multiWorld({ heroIds: PAIR });
+  "區段開戰：一般區段第一位走進去就開戰（外面的隊友不傳送，自己穿過關著的門走進來，進來後出不去）；首領房要全員到齊"(t) {
+    const w = multiWorld({ heroIds: PAIR, seed: 17 }); // 種子 17：第一個戰鬥區段有房門（room.spec_0156）
     const [a, b] = w.heroes;
-    const sec = w.room.sections.find((s) => s.combat && s.state === "idle");
-    t.ok(!sec.everyone, "一般戰鬥區段＝第一位進入");
+    const sec = w.room.sections.find((s) => s.combat && s.state === "idle" && s.doorCells.length);
+    t.ok(sec && !sec.everyone, "一般戰鬥區段＝第一位進入");
     const far = { x: b.x, y: b.y };
     a.x = sec.goal?.x ?? sec.pivot[0]; a.y = sec.goal?.y ?? sec.pivot[1];
     stepWorld(w, [idle, idle]);
     t.eq(sec.state, "active", "第一位進去就開戰");
-    t.ok(Math.hypot(b.x - a.x, b.y - a.y) < 2 && (b.x !== far.x || b.y !== far.y), "還在外面的隊友被拉到旁邊");
+    t.eq([b.x, b.y, !!b.lateEntry, !!a.lateEntry], [far.x, far.y, true, false], "還在外面的隊友留在原地（不傳送），標成「晚到」");
+    const doors = sec.doorCells.filter((i) => w.room.grid.closed[i]);
+    t.ok(doors.length > 0, "門關上了");
+    // 晚到的人自己走：用機器人走（跟電腦隊友同一套），穿過關著的門進到區段裡
+    let walked = 0;
+    for (; walked < 60 * 20 && b.lateEntry; walked++) stepWorld(w, [idle, withHero(w, b, () => autopilot(w))]);
+    t.ok(!b.lateEntry && pointInPoly(b.x, b.y, sec.poly), `晚到的人走進來了（${walked} tick）`);
+    t.ok(doors.every((i) => w.room.grid.closed[i]), "門一直是關的（敵人出不去）");
+    // 進來之後門對他也是關的：站到門格上會被推回可走格
+    const d = cellCenter(w.room.grid, doors[0]);
+    b.x = d.x; b.y = d.y;
+    stepWorld(w, [idle, idle]);
+    t.ok(!w.room.grid.closed[cellIndex(w.room.grid, b.x, b.y)], "已經進來的人不能再站在門上");
     const boss = multiWorld({ heroIds: PAIR, dev: [{ type: "boss" }] });
     const bs = boss.room.sections.find((s) => s.combat);
     t.ok(bs.everyone, "暮穗林首領房＝全員到齊");

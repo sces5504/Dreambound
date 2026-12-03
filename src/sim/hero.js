@@ -143,6 +143,7 @@ export function rebuildHero(world, setup, old = world.hero) {
     combo: old.combo, regenTicks: old.regenTicks, input: old.input, buffer: old.buffer, moving: old.moving, lastMoveDir: old.lastMoveDir, lastMoveTick: old.lastMoveTick,
     mirageHits: old.mirageHits, // 幻膚・碎岳的擊退／碎盾冷卻（src/sim/mirage_skin.js）
   });
+  if (old.lateEntry) hero.lateEntry = true; // 多人：還在走進戰鬥區段的路上（src/sim/room_sections.js）
   for (const [slot, sk] of Object.entries(hero.skills)) {
     const prev = prevOf(slot, sk);
     if (!prev) continue;

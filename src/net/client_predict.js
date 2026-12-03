@@ -105,7 +105,7 @@ export function createPredictor() {
     /** 每幀：算出自己英雄在畫面上的位置、面向、動作姿勢（直接寫到 hero 上）。 */
     apply({ view, auth, hero, unacked, ack, now }) {
       const easeName = hero.skills?.movement?.params?.ease;
-      const ghost = { x: auth.x, y: auth.y, r: auth.r ?? 0.4 };
+      const ghost = { x: auth.x, y: auth.y, r: auth.r ?? 0.4, lateEntry: auth.lateEntry }; // lateEntry：晚到的人可以穿過關著的門（房主也是這樣算，src/sim/room_grid.js openFor）
       dashes = dashes.filter((d) => d.seq > ack); // 被確認的閃避：之後以房主的動作為準
       // 預演的技能什麼時候收掉：整段位移都被房主確認了；或期限到了（房主沒施放）；或房主已經處理到那筆輸入卻沒有對應的動作／冷卻（拒絕了）
       if (cast) {

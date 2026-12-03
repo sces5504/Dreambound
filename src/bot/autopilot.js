@@ -153,9 +153,25 @@ function findDanger(world, hero, skill = 1) {
   return null;
 }
 
+/**
+ * 多人：晚到的英雄（hero.lateEntry）可以穿過開戰區段關著的門 → 尋路時把那幾格門當成開的（算完馬上還原；流場快取另外放，不弄亂敵人的）。
+ */
+function throughDoors(world, fn) {
+  const room = world.room, grid = room.grid, cells = (room.activeSection?.doorCells ?? []).filter((i) => grid.closed[i]);
+  const flows = room.flows;
+  for (const i of cells) grid.closed[i] = 0;
+  room.flows = new Map();
+  try { return fn(); } finally { for (const i of cells) grid.closed[i] = 1; room.flows = flows; }
+}
+
 export function autopilot(world, options = {}) {
   const hero = world.hero;
   if (!hero.alive) return command();
+  if (hero.lateEntry && world.room.activeSection) { // 隊友先進了戰鬥區段、門關了：自己走進去
+    const goal = world.room.activeSection.goal;
+    const m = throughDoors(world, () => navigate(world, hero, goal.x, goal.y));
+    return command(m.mx, m.my, goal.x, goal.y);
+  }
   // 原版房間：只理會走得到的敵人（被房門隔開、在別座島上的先不管；用「從敵人走到英雄」查同一張以英雄為終點的流場）
   const enemies = world.entities.filter((e) => e.alive && e.type === "enemy" && !e.spawning && (!world.room.grid || pathSteps(world, e.x, e.y, hero.x, hero.y) >= 0));
   const sealedYet = world.flags.sealed || world.encounter.state !== "idle";

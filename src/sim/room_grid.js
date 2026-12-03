@@ -61,6 +61,12 @@ export const openCell = (grid, i) => i >= 0 && grid.walk[i] === 1 && grid.closed
 
 export const isWalkable = (grid, x, y) => openCell(grid, cellIndex(grid, x, y));
 
+/**
+ * 這個實體能不能站在這格：一般＝openCell；多人「晚到」的英雄（e.lateEntry，room_sections.js）可以穿過關著的房門走進戰鬥區段，
+ * 所以對他只看可走格、不看房門。碰撞（world.js）、客端對自己移動的預測、機器人都用這一個判斷。
+ */
+export const openFor = (grid, e, i) => (e.lateEntry ? i >= 0 && grid.walk[i] === 1 : openCell(grid, i));
+
 /** 格中心座標。 */
 export const cellCenter = (grid, i) => ({ x: ((i % grid.cols) + 0.5) * grid.cell, y: (((i / grid.cols) | 0) + 0.5) * grid.cell });
 

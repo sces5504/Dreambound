@@ -16,7 +16,7 @@ import { updateEncounter, startEncounterIfReady } from "./encounter.js";
 import { updatePickups } from "./progression.js";
 import { initRoomMods, tickRoomMods } from "./room_mods.js";
 import { initMirage, tickMirage } from "./mirage_skin.js";
-import { cellIndex, openCell, nearestOpen } from "./room_grid.js";
+import { cellIndex, openFor, nearestOpen } from "./room_grid.js";
 import { tickSectionRoom } from "./room_sections.js";
 import { tickCurses } from "./curses.js"; // 詛咒的計時效果
 import { initLucid, tickLucid } from "./lucid_dreams.js"; // 清醒夢
@@ -197,7 +197,7 @@ export function moveEntity(world, e, dx, dy) {
   const steps = Math.max(1, Math.ceil(len / (e.r * 0.8)), grid ? Math.ceil(len / (grid.cell * 0.9)) : 0); // 原版房間：每小步不超過一格
   let bumped = false;
   const rects = solidRects(world);
-  if (grid && !openCell(grid, cellIndex(grid, e.x, e.y))) { // 原版房間：本來就在牆裡（道具擺位、瞬移）→ 先推到最近的可走格
+  if (grid && !openFor(grid, e, cellIndex(grid, e.x, e.y))) { // 原版房間：本來就在牆裡（道具擺位、瞬移）→ 先推到最近的可走格
     const p = nearestOpen(grid, e.x, e.y);
     if (p) { e.x = p.x; e.y = p.y; bumped = true; }
   }
@@ -232,14 +232,14 @@ export function moveEntity(world, e, dx, dy) {
 /** 可走格上移動一小步（小於一格）：撞到不可走格就停在格邊上。回傳是否撞到。 */
 function gridStep(grid, e, sx, sy) {
   const nx = e.x + sx, ny = e.y + sy;
-  if (openCell(grid, cellIndex(grid, nx, ny))) { e.x = nx; e.y = ny; return false; }
-  if (!openCell(grid, cellIndex(grid, e.x, e.y))) { e.x = nx; e.y = ny; return true; } // 本來就在牆裡（等 keepOnWalkable 拉回），先別卡住
+  if (openFor(grid, e, cellIndex(grid, nx, ny))) { e.x = nx; e.y = ny; return false; }
+  if (!openFor(grid, e, cellIndex(grid, e.x, e.y))) { e.x = nx; e.y = ny; return true; } // 本來就在牆裡（等 keepOnWalkable 拉回），先別卡住
   const cell = grid.cell, eps = 1e-4;
   if (sx > 0) e.x = Math.floor(nx / cell) * cell - eps;
   else if (sx < 0) e.x = (Math.floor(nx / cell) + 1) * cell + eps;
   if (sy > 0) e.y = Math.floor(ny / cell) * cell - eps;
   else if (sy < 0) e.y = (Math.floor(ny / cell) + 1) * cell + eps;
-  if (!openCell(grid, cellIndex(grid, e.x, e.y))) { e.x = nx - sx; e.y = ny - sy; }
+  if (!openFor(grid, e, cellIndex(grid, e.x, e.y))) { e.x = nx - sx; e.y = ny - sy; }
   return true;
 }
 
@@ -252,7 +252,7 @@ function keepOnWalkable(world) {
   if (!grid) return;
   for (const e of world.entities) {
     if (!e.alive || !(e.body || e.type === "hero") || e.type === "projectile") continue;
-    if (openCell(grid, cellIndex(grid, e.x, e.y))) continue;
+    if (openFor(grid, e, cellIndex(grid, e.x, e.y))) continue; // 晚到的英雄正在穿過房門：不拉
     const p = nearestOpen(grid, e.x, e.y);
     if (p) { e.x = p.x; e.y = p.y; }
   }

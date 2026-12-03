@@ -37,10 +37,9 @@ export function startSectionIfEntered(world) {
   // 規格 CombatAreaActivateCondition：一般區段「第一位進入」就開戰；標了 everyone 的（首領房）要「全員到齊」
   const section = room.sections.find((s) => s.state === "idle" && (multi && s.everyone ? heroes.length > 0 && inside(s).length === heroes.length : inside(s).length > 0));
   if (!section) return false;
-  if (multi) { // 假設：關門時還在外面的隊友拉到先進來的人旁邊（不然會被關在門外打不到）
-    const anchor = inside(section)[0];
-    for (const h of heroes) if (!pointInPoly(h.x, h.y, section.poly)) { h.x = anchor.x; h.y = anchor.y; emit(world, "link.warp", { fromX: h.x, fromY: h.y, x: anchor.x, y: anchor.y }); }
-  }
+  // 多人：關門時還在外面的隊友不傳送（使用者 2026-12-03「讓大家自己走」；原本是拉到先進來的人旁邊）。
+  // 假設：晚到的人（lateEntry）可以穿過這個區段關著的門走進來，進來之後就跟大家一樣出不去（tickLateEntry）。倒地、失聯的人也標，救起來、連回來之後一樣走進來。
+  if (multi) for (const h of world.heroes) if (!pointInPoly(h.x, h.y, section.poly)) h.lateEntry = true;
   section.state = "active";
   room.activeSection = section;
   setDoors(world, section, true);
@@ -78,6 +77,7 @@ export function finishSection(world) {
     setDoors(world, section, false);
     room.activeSection = null;
   }
+  for (const h of world.heroes) if (h.lateEntry) delete h.lateEntry; // 門開了：不用再記誰晚到
   // 不是區段戰鬥結束的清房（房間修飾器自己的清房條件：遙憶、伏擊…）→ 整間清掉
   if (!section) { for (const s of room.sections) if (s.state === "idle") s.state = "cleared"; return false; }
   const left = room.sections.some((s) => s.state === "idle");
@@ -97,7 +97,7 @@ function setDoors(world, section, closed) {
   if (!closed) return;
   const inside = new Set(section.cells);
   for (const e of world.entities) {
-    if (!e.alive || e.type === "projectile") continue;
+    if (!e.alive || e.type === "projectile" || e.lateEntry) continue; // 晚到的英雄（還在區段外）：留在原地，自己走進來
     const i = cellIndex(grid, e.x, e.y);
     if (i < 0 || !grid.closed[i]) continue;
     const p = nearestOpen(grid, e.x, e.y, { filter: (j) => inside.has(j) }) ?? nearestOpen(grid, e.x, e.y); // 推進戰鬥區段這一側（英雄與敵人都是）
@@ -108,8 +108,21 @@ function setDoors(world, section, closed) {
 /** 每 tick：傳送祭壇。 */
 export function tickSectionRoom(world) {
   rescueStranded(world);
+  tickLateEntry(world);
   if (world.heroes.length > 1) { for (const h of activeHeroes(world)) warpAtLink(world, h); return; } // 多人：每位英雄各自踩傳送祭壇
   warpAtLink(world, primaryHero(world));
+}
+
+/** 多人：晚到的英雄走進戰鬥區段（站在多邊形裡、而且不是門的格子上）→ 拿掉標記，門對他也關上。單人不會有這個標記。 */
+function tickLateEntry(world) {
+  if (world.heroes.length <= 1) return;
+  const room = world.room, section = room.activeSection;
+  for (const h of world.heroes) {
+    if (!h.lateEntry) continue;
+    if (!section) { delete h.lateEntry; continue; }
+    const i = cellIndex(room.grid, h.x, h.y);
+    if (i >= 0 && !room.grid.closed[i] && pointInPoly(h.x, h.y, section.poly)) delete h.lateEntry;
+  }
 }
 
 /**
