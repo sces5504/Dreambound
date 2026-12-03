@@ -7,6 +7,8 @@ import { newRun } from "../src/run/run.js";
 import { createFxPlayer, heroBuffActive } from "../src/render/fx_player.js";
 import { orbitAura, onState, onBuff, ON_SECONDS } from "../src/content/buff_fx.js";
 import { withHero } from "../src/sim/heroes.js";
+import { drawsDummy } from "../src/content/content_rules.js";
+import * as RECIPES from "../src/content/fx_recipes.js";
 import { multiWorld } from "./multi_harness.mjs";
 
 const content = createContent();
@@ -165,6 +167,18 @@ export default {
     s = stage();
     s.fxp.play(orbitAura({ ...onState("until"), self: true }), { ...ev, targetId: hero.id + 9999 }, w, null, "k");
     t.eq(s.held(), 0, "增益給了別人（召喚物）：英雄身上不播");
+  },
+
+  "替身人形：會畫出身體的 pixelfx（status/rage、burning、haste、瞬移的消散…）每一筆配方都指定了用誰的精靈"(t) {
+    const bad = [];
+    const walk = (node, path) => {
+      if (!node || typeof node !== "object") return;
+      if (typeof node.fx === "string") { if (drawsDummy(node)) bad.push(`${path} ${node.fx}`); return; }
+      for (const [k, v] of Object.entries(node)) walk(v, `${path}.${k}`);
+    };
+    for (const name of ["HERO_FX", "EVENT_FX", "PROJECTILE_FX", "AREA_FX", "ZONE_FX", "ENEMY_FX", "MIRAGE_FX", "SKILL_FALLBACK_FX"]) walk(RECIPES[name], name);
+    for (const kind of ["skill", "essence"]) for (const def of content.all(kind)) walk(def.fx?.pfx, def.id); // 記憶／精華的配方（載入時 content_rules.js 也會檢查）
+    t.eq(bad, [], "沒有會畫出替身人形的配方");
   },
 
   "多人：兩位英雄放同一招各有一份、各看各的狀態；其中一位的增益結束或倒地只收他那一份"(t) {

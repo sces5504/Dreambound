@@ -373,11 +373,11 @@ const fx = {
   "skill.anvil_sanctum": { cast: [], zone: [e("holy/heal-aoe", { fit: "radius", once: 1, layer: "back", light: 0.2 })], strike: [e("scifi/emp-blast", { fit: "radius", speed: 1.4, light: 0.3 }), e("holy/sunburst", { speed: 1.4, light: 0.4 })], blink: [] }, // 聖砧域：祝福地面＋開場光爆
   // 燼泉禮：太陽光爆＋火環；增益 6 秒期間身上一直有火焰、迸出的火星與頭上的橘色日輪（使用者指示 2026-12-02「特效不夠，期間身上要有 buff 特效」；跟焚身的差別＝日輪）；追加火焰是小閃光
   "skill.sun_rite": { cast: [], strike: [e("holy/sunburst", { speed: 1.3, light: 0.5, color: "#ff8a30" }), e("fire/fire-ring", { speed: 2, opts: { reach: 44 }, light: 0.3 })], "strike.small": [e("impacts/hit-flash")],
-    buff: [e("status/rage", { at: "hero", follow: true, hold: "seconds", light: 0.3, color: "#ff8a3a" }), e("holy/halo", { at: "hero", follow: true, hold: "seconds", light: 0.35, color: "#ff9a40" }), e("status/burning", { at: "hero", follow: true, hold: "seconds", speed: 0.8, light: 0.3 })] },
+    buff: [...heldFx("fire/spirit-flame", { hold: "seconds" }, { layer: "back", light: 0.3 }), e("holy/halo", { at: "hero", follow: true, hold: "seconds", light: 0.35, color: "#ff9a40" }), ...riseAura({ hold: "seconds" }, { count: 9, color: "#ff8a3a" }), ...orbitAura({ hold: "seconds" }, { count: 3, speed: 1.2, color: "#ffb060" })] }, // 2026-12-03：原本的 status/rage、status/burning 會在英雄身上畫出替身人形 → 換成背後的火焰、往上的火星、繞身的火點
   "skill.steadfast_anvil": { strike: [e("impacts/shield-block", { at: "hero", face: true, speed: 1.4 })] }, // 堅砧：推擊
   "skill.mercy_hammer": { strike: [e("melee/spear-sweep", { at: "hero", turn: true, speed: 1.4 }), e("holy/feather-burst", { at: "tip", speed: 1.6 })], stack: [e("nature/healing-bloom", { at: "hero", speed: 2 }), ...riseAura(onState("until"), { count: 9 })] }, // 慈光錘：光弧揮擊；疊層還在的期間腳邊往上飄金色光點（使用者指示 2026-12-03：持續型增益期間身上要有特效）
   // 星屑
-  "skill.star_flicker": { blink: [e("arcane/blink-in", { at: "end", speed: 1.6 }), e("arcane/blink-out", { at: "hero", speed: 1.6 })] }, // 閃星：瞬移
+  "skill.star_flicker": { blink: [e("arcane/blink-in", { actor: "hero", at: "end", speed: 1.6 }), e("arcane/blink-out", { actor: "hero", at: "hero", speed: 1.6 })] }, // 閃星：瞬移
   "skill.ether_loop": { cast: [], proj: [e("lightning/ball-lightning", { light: 0.3 })], strike: [e("explosions/plasma-explosion", { speed: 1.4, light: 0.4 }), e("nature/root-snare", { speed: 1.4 })] }, // 迴乙光：乙太球＋爆炸定身
   "skill.nova_burst": { cast: [], zone: [e("explosions/plasma-explosion", { once: 0.5, light: 0.3 })], strike: [e("explosions/plasma-explosion", { speed: 1.5, light: 0.5 }), e("arcane/mana-burst", { speed: 1.8 })] }, // 新星爆：星體＋引爆
   // 崩星幕：增益期間頭上光環＋腳下虛線環（使用者指示 2026-12-03：持續型增益期間身上要有特效；護盾被打破後法力加成還在，光環照樣留到增益結束）
@@ -391,7 +391,7 @@ const fx = {
   "skill.ice_dash": { strike: [e("ice/frost-nova", { fit: "radius", speed: 1.4, light: 0.35 })] }, // 寒衝：周圍寒霜爆發
   "skill.blast_artist": { "strike.secondary": [e("explosions/small-explosion", { speed: 1.8, light: 0.4 })], strike: [e("explosions/small-explosion", { speed: 1.5, light: 0.5 })] }, // 爆炎步：落點爆炸（secondary）＋大爆炸
   // 焰節拳：燃燒之拳還沒打出去的期間，腳邊小火苗＋頭上小星（使用者指示 2026-12-03：持續型增益期間身上要有特效；出拳或時間到就收）
-  "skill.burning_fist": { buff: [...heldFx("fire/spirit-flame", onState("until"), { layer: "back", light: 0.2 }), ...glintAura(onState("until"))], strike: [e("impacts/blunt-hit", { light: 0.35 }), e("status/burning", { speed: 1.6, life: 0.8 }), e("melee/uppercut", { at: "hero", turn: true, speed: 1.4 })] }, // 燃拳：火焰拳擊
+  "skill.burning_fist": { buff: [...heldFx("fire/spirit-flame", onState("until"), { layer: "back", light: 0.2 }), ...glintAura(onState("until"))], strike: [e("impacts/blunt-hit", { light: 0.35 }), e("fire/spirit-flame", { speed: 1.6, life: 0.8 }), e("melee/uppercut", { at: "hero", turn: true, speed: 1.4 })] }, // 燃拳：火焰拳擊
   // 四拍葬歌：引爆後的攻速期間兩顆紫色光點繞身（使用者指示 2026-12-03：持續型增益期間身上要有特效；再引爆會延長）
   "skill.death_quartet": { mark: [e("status/cursed", { speed: 1.6, life: 0.6 })], strike: [e("shadow/necro-skulls", { speed: 1.6, light: 0.3 }), ...orbitAura(onState("until"), { count: 2, speed: 1.6 })] }, // 四重殞：死印引爆
   "skill.shared_pain": { proc: [e("custom/bolt-link", { turn: true, fit: "length", fitTo: "distance", speed: 1.2, light: 0.35 })] }, // 痛連：傷害傳導（兩點間的連線，長度＝這一跳的距離；原本 life-steal 長度固定，稽核 C0）

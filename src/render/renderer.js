@@ -196,6 +196,7 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
   }
   const draw = createWorldDrawer(rc);
   rc.headTopOf = draw.headTopOf; // 敵人頭頂的高度：血條、護盾條、頭上的記號共用
+  rc.heroSpriteOf = draw.heroSpriteOf; // fx_player：配方寫 actor: "hero" 的特效用英雄自己的精靈當身體（不然會畫出 pixelfx 的替身人形）
   rc.spriteOf = draw.spriteOf; // fx_player：死亡、閃現等特效用敵人自己的精靈當身體
   const { drawLighting } = createLighting(rc);
   const { drawOverlayUi } = createOverlay(rc);

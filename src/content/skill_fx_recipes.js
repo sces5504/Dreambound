@@ -24,7 +24,7 @@
 // 空陣列＝這個階段不播 pixelfx（只有輕微的通用光點）。{}＝這個技能的特效由舊事件處理（render/event_fx.js）。
 
 import { BATCH_FX, BATCH_ESSENCE_FX } from "./batches/index.js";
-import { onState, onBuff, slotKeys, ON_OVERRIDE, orbitAura, riseAura, ringAura, glintAura, heldFx } from "./buff_fx.js";
+import { onState, onBuff, slotKeys, ON_OVERRIDE, brief, orbitAura, riseAura, ringAura, glintAura, heldFx } from "./buff_fx.js";
 
 const e = (fx, o = {}) => ({ fx, ...o });
 const ICE_FIST = ["#0c1430", "#162c5c", "#1f4f94", "#2f7fcc", "#58b4ec", "#9bdcff", "#d8f4ff", "#ffffff"]; // 冰拳架式
@@ -53,7 +53,7 @@ export const SKILL_FX = {
   "skill.frost_fang": { dash: [], strike: [e("melee/claw-swipe", { at: "tip", turn: true }), e("ice/snowflake-burst", { at: "tip", speed: 2.5, skip: 0.4, light: 0.15 })] }, // 霜牙雙掃：爪擊
   "skill.twin_balance": { dash: [], strike: [e("custom/arc-sweep", { at: "hero", follow: true, aim: true, fit: "radius", evOpts: ["halfArc", "physical"], light: 0.4 })] }, // 雙衡劍：貼地掃過整個半徑 5 的 180° 半圓（規格判定），物理暖白／魔法冷青
   "skill.wall_breaker": { cast: [], strike: [e("impacts/blunt-hit", { at: "near", turn: true }), e("impacts/ground-slam", { at: "near", speed: 2, opts: { reach: 40 }, light: 0.3 })] }, // 震壁拳：掌擊
-  "skill.swift_slash": { dash: [e("melee/sword-slash", { at: "hero", follow: true, ahead: 0.6, turn: true, opts: { radius: 30 } }), e("status/haste", { at: "hero", follow: true, speed: 1.5 })] }, // 疾掠：前衝斬（斬光跟著英雄一起衝：撞牆提早停下也畫在實際位置，原本 at "end" 用預計距離，稽核 C4）
+  "skill.swift_slash": { dash: [e("melee/sword-slash", { at: "hero", follow: true, ahead: 0.6, turn: true, opts: { radius: 30 } }), e("spawn/poof", { at: "hero", speed: 2.4, life: 0.4, light: 0.1 })] }, // 疾掠：前衝斬（斬光跟著英雄一起衝：撞牆提早停下也畫在實際位置，原本 at "end" 用預計距離，稽核 C4）
   "skill.whirl_blade": { buff: [] }, // 迴刃：旋轉斬（每段 spin.tick 在 event_fx 用 melee/spin-slash）
   // ===== 硝跡（Flinttrail）=====
   "skill.cannon_core": { proc: [e("fire/fire-ring", { at: "origin", speed: 2.5, opts: { reach: 36 }, light: 0.4 })], proj: [e("fire/fireball", { turn: true, opts: { radius: 3 } })] }, // 炮芯：火彈
@@ -88,7 +88,7 @@ export const SKILL_FX = {
     "strike.rect": [e("melee/thrust", { at: "start", turn: true, fit: "reach" }), e("impacts/blunt-hit", { at: "tip" })],
   },
   // ===== 鉚影（Rivetshade）=====
-  "skill.edge_momentum": { proc: [e("status/haste", { at: "hero", follow: true, speed: 1.4 })] }, // 鋒勢：位移後的勢頭
+  "skill.edge_momentum": { proc: [...orbitAura(brief(0.6), { count: 2, speed: 1.8 })] }, // 鋒勢：位移後的勢頭
   // 風痕：迴避後前衝斬還沒用掉的期間，腳邊暗焰＋頭上小星（使用者指示 2026-12-03：持續型增益期間身上要有特效；用掉或 4 秒到就收）
   "skill.wind_scar": { buff: [...glintAura(ON_OVERRIDE), ...heldFx("shadow/shadow-flames", ON_OVERRIDE, { layer: "back", light: 0.15 })], strike: [e("melee/whip-crack", { at: "start", turn: true, fit: "length" })] }, // 風痕：前衝風斬
   // 交鋒：兩種型態兩種顏色（衝刺型紅、旋轉型藍，跟 HUD 圖示一樣；規格星座稱旋轉型為「藍」）。
@@ -103,8 +103,8 @@ export const SKILL_FX = {
     form: [],
   },
   "skill.ink_nail": { cast: [], proj: [e("ice/ice-lance", { turn: true, opts: { length: 22 } })], hit: [e("impacts/hit-spark")] }, // 墨釘：墨色長釘
-  "skill.tide_stance": { buff: [e("water/whirlpool", { at: "hero", follow: true, hold: "stance", layer: "back", light: 0.15 })] }, // 斷潮架式：腳下暗潮漩渦
-  "skill.mist_veil": { blink: [e("shadow/shadow-flames", { at: "hero", speed: 1.5, life: 1.2, light: 0.2 }), e("arcane/blink-in", { at: "end", speed: 1.5 })], strike: [e("shadow/dark-explosion", { speed: 2.2, light: 0.3 })] }, // 霧遁：煙幕瞬移＋現身爆發
+  "skill.tide_stance": { buff: [e("water/whirlpool", { at: "hero", follow: true, hold: "stance", layer: "back", light: 0.15 })], proj: [e("custom/sword-wave", { turn: true, fit: "radius", dy: -4, light: 0.4 })], hit: [e("water/splash", { speed: 1.8, light: 0.3 })] }, // 斷潮架式：腳下暗潮漩渦；每次普攻射出的是一道劍氣波（大小＝實際打擊半徑 2.89 格、左右交替；原本沒有配方，畫成一顆小光彈，使用者 2026-12-03）
+  "skill.mist_veil": { blink: [e("shadow/shadow-flames", { at: "hero", speed: 1.5, life: 1.2, light: 0.2 }), e("arcane/blink-in", { actor: "hero", at: "end", speed: 1.5 })], strike: [e("shadow/dark-explosion", { speed: 2.2, light: 0.3 })] }, // 霧遁：煙幕瞬移＋現身爆發
 };
 
 /** 精華的觸發特效（essence.proc 事件的 kind → 配方；color 為上色用）。 */

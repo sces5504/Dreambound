@@ -12,6 +12,7 @@
 //   顏色：native 原色 → pal → color → 呼叫者給的顏色（事件、元素、技能顏色）。
 
 import { SKILL_FX, ESSENCE_FX } from "./skill_fx_recipes.js";
+import { brief, riseAura, glintAura } from "./buff_fx.js"; // 英雄身上的提示：不能用會畫出替身人形的 status/rage、status/haste、status/burning
 
 const e = (fx, o = {}) => ({ fx, ...o });
 
@@ -49,7 +50,7 @@ export const HERO_FX = {
     "shot.crit": [e("impacts/crit-hit", { aim: true, dy: -6, speed: 1.8, light: 0.3, opts: { height: 6 } })],
     hit: [e("impacts/hit-spark", { aim: true, light: 0.4, opts: { height: 12 } })],
     "hit.color": "#7ff0e0",
-    dodge: [e("status/haste", { at: "hero", follow: true, speed: 2, life: 0.3, light: 0.2, native: true })],
+    dodge: [e("spawn/poof", { at: "hero", speed: 2.6, life: 0.4, light: 0.1, pal: PAL.dust })], // 迴避：起步的一小團塵（原本的 status/haste 會在英雄身上畫出替身人形的殘影）
     hurt: [e("impacts/blunt-hit", { speed: 1.6, light: 0.3, color: "#ff6a5a" }), e("impacts/hit-spark", { aim: true, speed: 1.2, color: "#ff7a60", opts: { height: 14 } })],
   },
   // 女武神：青綠刀光、命中火花（原本素材清單的配色）
@@ -99,7 +100,8 @@ export const EVENT_FX = {
   phantom: [e("melee/thrust", { turn: true, fit: "reach", light: 0.35, color: "#aae6ff" })], // 幻影突刺
   windTrail: [e("melee/whip-crack", { turn: true, fit: "length", light: 0.35, color: "#b4ffdc" })], // 風痕
   chain: [e("custom/bolt-link", { at: "from", turn: true, fit: "length", light: 0.45 }), e("lightning/zap-hit", { at: "to", speed: 1.4, light: 0.35 })], // 連鎖閃電
-  empower: [e("status/rage", { at: "hero", follow: true, life: 0.45, speed: 1.5, light: 0.25, native: true })],
+  heroBurn: [e("fire/spirit-flame", { at: "target", follow: "target", hold: "alive", light: 0.35 })], // 英雄身上的燃燒狀態（event_fx.js 的 status）：英雄沒有把精靈交給特效，status/burning 會畫出替身人形 → 換成一小團火
+  empower: [...glintAura(brief(0.45), { color: "#ff9a6a", light: 0.25 }), ...riseAura(brief(0.45), { count: 6, color: "#ff8a5a", light: 0.25 })], // 強化：頭上小星＋往上的火星（原本的 status/rage 會畫出替身人形）
   heal: [e("nature/healing-bloom", { speed: 2.2, life: 0.9, light: 0.3, dy: -2 })],
   shield: [e("pickups/collect-burst", { at: "hero", follow: true, speed: 2.2, light: 0.2, color: "#96e6ff", dy: -10 })], // 獲得護盾：小閃光（常觸發，不能蓋住英雄）
   pip: [e("impacts/hit-spark", { speed: 1.6, light: 0.3, color: "#78f0ff", opts: { height: 14 } })],
@@ -200,7 +202,7 @@ export const EVENT_FX = {
   "lava.shield": [e("holy/divine-shield", { at: "entity", follow: "entity", hold: "event", light: 0.1, color: "#ff9a4a", opts: { radius: 44 } })], // 柱子撐起的護盾
   "lava.shieldBreak": [e("explosions/plasma-explosion", { speed: 1.4, light: 0.35, color: "#ffb070" }), e("impacts/crit-hit", { speed: 1.2, light: 0.3, color: "#ffd090", opts: { height: 30 } })],
   "lava.ground": [e("nature/toxic-puddle", { layer: "back", hold: "seconds", fit: "width", k: 1, light: 0.3, pal: PAL.lava })], // 熔岩池
-  "lava.chain": [e("custom/bolt-link", { at: "from", turn: true, fit: "length", light: 0.4, pal: PAL.lava }), e("status/burning", { at: "to", life: 0.6, speed: 1.4, light: 0.3, native: true })],
+  "lava.chain": [e("custom/bolt-link", { at: "from", turn: true, fit: "length", light: 0.4, pal: PAL.lava }), e("fire/spirit-flame", { at: "to", life: 0.6, speed: 1.4, light: 0.3 })],
   // ---- 礦潮穴 ----
   "lampseer.stage": [e("arcane/rune-circle", { at: "entity", layer: "back", hold: 1.2, light: 0.35 }), e("arcane/mana-burst", { at: "entity", speed: 1.8, light: 0.35, dy: -20 })],
   // ---- 等級、資源、物品 ----
@@ -246,7 +248,7 @@ export const EVENT_FX = {
   "curse.seal": [e("shadow/hex-sigil", { dy: -14, speed: 2, life: 0.9, light: 0.25, actor: "required" })],
   "curse.sleepwalk": [e("status/sleep", { dy: -18, speed: 2, life: 1, light: 0.2, actor: "required" })],
   "lucid.lifeline": [e("holy/heal", { dy: -10, speed: 1.6, light: 0.3, actor: "required" })],
-  "lucid.levelUp": [e("status/rage", { dy: -14, speed: 2, life: 0.9, light: 0.3 })],
+  "lucid.levelUp": [e("arcane/mana-burst", { dy: -10, speed: 2, life: 0.9, light: 0.3, color: "#ff7a60" })],
   "lucid.marsh": [e("arcane/rune-circle", { speed: 1.8, life: 1.4, light: 0.35, color: "#ffa59e" })],
   "lucid.whispersAnger": [e("arcane/spell-charge", { dy: -12, speed: 1.6, life: 1.3, light: 0.25, color: "#c8d4e0" })],
   "rmm.ascend": [e("holy/sunburst", { dy: -8, speed: 1.8, life: 1.2, light: 0.35 })],
@@ -305,7 +307,7 @@ export const AREA_FX = {
   // 元素的附加特效（扇形／矩形）
   element: {
     cold: [e("ice/snowflake-burst", { at: "mid", speed: 2.5, light: 0.25 })],
-    fire: [e("status/burning", { at: "mid", life: 0.5, speed: 1.6, light: 0.25, native: true })],
+    fire: [e("fire/spirit-flame", { at: "mid", life: 0.5, speed: 1.6, light: 0.25 })],
     lightning: [e("lightning/zap-hit", { at: "mid", speed: 1.6, light: 0.3 })],
   },
   // 風格：靛痕庭的墨色招式、光屬性招式
@@ -328,7 +330,7 @@ export const ZONE_FX = {
   // 礦潮穴：碎成晶片、塵土中爬出
   "zone.darkcave": { death: [e("spawn/shatter-death", { actor: "required", speed: 1.5, light: 0.35, native: true })], spawn: [e("spawn/poof", { speed: 1.2, light: 0.25, pal: PAL.dust, hold: "alive" })] },
   // 熔脊：燒成灰、熔岩中升起
-  "zone.kilnridge": { death: [e("spawn/dissolve-burn", { actor: "required", speed: 1.6, light: 0.45, native: true }), e("status/burning", { life: 0.6, speed: 1.2, light: 0.3, native: true })], spawn: [e("fire/fire-ring", { skip: 0.25, speed: 2.4, light: 0.3, pal: PAL.lava, opts: { reach: 26 } })] },
+  "zone.kilnridge": { death: [e("spawn/dissolve-burn", { actor: "required", speed: 1.6, light: 0.45, native: true }), e("status/burning", { actor: "required", life: 0.6, speed: 1.2, light: 0.3, native: true })], spawn: [e("fire/fire-ring", { skip: 0.25, speed: 2.4, light: 0.3, pal: PAL.lava, opts: { reach: 26 } })] },
   // 霜燧峰：凍碎、雪花中凝聚
   "zone.frostflint": { death: [e("spawn/shatter-death", { actor: "required", speed: 1.5, light: 0.35, pal: PAL.ice }), e("ice/snowflake-burst", { speed: 2.4, light: 0.2, dy: -10, opts: { count: 6 } })], spawn: [e("ice/snowflake-burst", { speed: 1.6, light: 0.3, hold: "alive" })] },
   // 風桅群島：魂升天、羽光中落下

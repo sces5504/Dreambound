@@ -98,7 +98,7 @@ const locale = {
 const behaviors = Object.fromEntries([...new Set(definitions.map((d) => d.behavior))].map((name) => [name, { kinds: ["essence"], validate: ok }]));
 
 // 精華觸發特效（procKind＝處理器發出的 essence.proc kind；color 也是精華投射物的顏色）
-import { onBuff, orbitAura, riseAura } from "../buff_fx.js"; // 持續型增益的身上特效零件
+import { onBuff, brief, orbitAura, riseAura } from "../buff_fx.js"; // 持續型增益的身上特效零件
 const e = (fx, o = {}) => ({ fx, ...o });
 const FX = (id, color, procKind, proc) => ({ [`essence.${id}`]: { color, procKind, proc } });
 const essenceFx = {
@@ -120,7 +120,7 @@ const essenceFx = {
   ...FX("edgewell_bough", "#e0a070", "ecr_edgewell", [...riseAura(onBuff("ecrEdgewell"), { count: 9, speed: 1.3 })]), // 飲鋒：攻擊力上升期間往上飄的銅色光點（使用者指示 2026-12-03：持續型增益期間身上要有特效；原本的 status/rage 會把替身人形畫在英雄身上）
   ...FX("meltmark_seal", "#ff7030", "ecr_meltmark", [e("nature/toxic-puddle", { life: 4, layer: "back", light: 0.35 })]), // 地上熔岩
   ...FX("lastmark_sliver", "#f0f0f0", "ecr_lastmark", [e("impacts/crit-hit", { speed: 1.3, light: 0.4 })]), // 處決
-  ...FX("startle_plume", "#e0c090", "ecr_startle", [e("status/haste", { at: "hero", follow: true, speed: 1.8 })]), // 受驚加速
+  ...FX("startle_plume", "#e0c090", "ecr_startle", [...orbitAura(brief(0.6), { count: 2, speed: 2 })]), // 受驚加速（繞身的兩顆光點；原本的 status/haste 會畫出替身人形）
   ...FX("clearwater_disc", "#80c8ff", "ecr_clearwater", [e("water/splash", { at: "hero", speed: 1.4 })]), // 淨水洗去元素
   ...FX("wellturn_ring", "#c0f0a0", "ecr_wellturn", []), // 回澤：不播特效（2026-11-30 使用者指示：施放時的回血花時機不對，吸血在之後的命中；只留 HUD 圖示閃）
   ...FX("arcwake_shuttle", "#d0e8ff", "ecr_arcwake", [e("impacts/ricochet", { turn: true, speed: 1.3 })]), // 彈射

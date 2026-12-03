@@ -10,6 +10,15 @@ export const FX_STYLES = ["fire", "frost", "shadow", "light", "bullet", "steel"]
 export const BANNED_PFX = ["holy/holy-pillar", "arcane/magic-circle-cast", "spawn/respawn-beam", "pickups/loot-beam", "holy/blessing", "holy/resurrection", "moves/", "weather/", "transitions/", "ui/", "explosions/nuke", "ice/ice-shatter", "pickups/",
   // 2026-11-27 夜間檢查：高聳／漏斗擋視野、畫的是道具或把角色變成石頭冰塊、側視槍口
   "fire/torch", "lightning/plasma-ball", "scifi/energy-core", "explosions/barrel-explosion", "arcane/portal", "water/rain-splash", "scifi/tractor-beam", "projectiles/flare", "status/petrified", "spawn/shatter-death", "explosions/firework-burst", "nature/tornado", "fire/fire-tornado", "ice/blizzard-vortex", "shadow/soul-drain", "water/bubbles", "explosions/smoke-bomb", "projectiles/muzzle-shotgun", "fire/campfire", "fire/brazier", "fire/candle", "lightning/tesla-coil", "lightning/spark-arc", "water/fountain", "water/waterfall", "water/geyser", "water/drip", "projectiles/muzzle-pistol", "projectiles/muzzle-smg", "nature/spore-burst", "impacts/impact-frame"]; // impact-frame：整個畫面閃白（亮度檢查最高） // ice-shatter／pickups 畫的是物件（冰磚、寶石），不是特效
+/**
+ * 會畫出「身體」的 pixelfx（它們把角色藏起來、自己畫一個會抖動／燃燒／消散的身體）。配方一定要寫 actor（用誰的精靈當身體：
+ * "required"／"target"＝敵人自己的精靈、"hero"＝施放英雄的精靈），不然 pixelfx 會畫它自己的灰色替身人形（使用者 2026-12-03）。
+ * 英雄身上的持續增益不要用這些，用 src/content/buff_fx.js 的零件。
+ */
+export const BODY_PFX = ["status/rage", "status/burning", "status/haste", "status/frozen", "status/poisoned", "status/petrified", "status/slowed", "lightning/electrified",
+  "arcane/blink-in", "arcane/blink-out", "scifi/warp-in", "scifi/warp-out", "scifi/glitch", "spawn/disintegrate", "spawn/soul-rise", "spawn/dissolve-burn", "spawn/shatter-death"];
+/** 這個配方項目會不會畫出替身人形。 */
+export const drawsDummy = (it) => BODY_PFX.includes(it?.fx) && !it.actor;
 export const DAMAGE_TYPES = ["physical", "magic", "true"];
 export const ELEMENTS = ["fire", "cold", "light", "dark"];
 /** 觸發時機（規格 Gem_*.cs 用到的事件歸納，docs/DAMAGE_RULES.md §8）。 */
@@ -41,6 +50,7 @@ export function checkContentRules(def, strings) {
     for (const [phase, list] of Object.entries(def.fx?.pfx ?? {})) for (const it of list) {
       if (typeof it?.fx !== "string" || !it.fx.includes("/")) problems.push(`特效配方 ${phase}：fx 必須是 pixelfx 名稱（分類/名稱）`);
       else if (BANNED_PFX.some((b) => it.fx.startsWith(b))) problems.push(`特效配方 ${phase}：${it.fx} 遮擋視野或是側視人物動作，不能用`);
+      else if (drawsDummy(it)) problems.push(`特效配方 ${phase}：${it.fx} 會畫出身體，要寫 actor（"hero"／"target"／"required"）或換成 buff_fx.js 的零件，不然會出現灰色替身人形`);
     }
     for (const [name, spec] of Object.entries(p.dmg ?? {})) {
       if (!spec || typeof spec !== "object" || !(spec.ad || spec.ap || spec.bonusHp)) problems.push(`params.dmg.${name} 必須有 ad／ap／bonusHp 係數`);

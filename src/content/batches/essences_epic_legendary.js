@@ -154,7 +154,7 @@ const behaviors = Object.fromEntries(Object.entries(NEED).map(([name, keys]) => 
 behaviors.mod_guiding_rift = { kinds: ["roommod"], validate: () => [] };
 
 /** 精華觸發特效（procKind 對到模擬發的 essence.proc kind）。 */
-import { onBuff, orbitAura, ringAura } from "../buff_fx.js"; // 持續型增益的身上特效零件
+import { onBuff, brief, orbitAura, riseAura, ringAura, glintAura } from "../buff_fx.js"; // 持續型增益的身上特效零件
 const fx = (name, o = {}) => ({ fx: name, ...o });
 const essenceFx = {
   "essence.frost_quake_core": { color: "#b8e4ff", procKind: "elFrostQuake", proc: [fx("ice/frost-nova", { speed: 1.4, light: 0.35 })] }, // 寒冷衝擊波
@@ -173,8 +173,8 @@ const essenceFx = {
   "essence.iron_toll_chip": { color: "#c8d0d8", procKind: "elIronToll", proc: [fx("impacts/hit-flash", { at: "hero", speed: 1.6 })] }, // 擊殺減冷卻
   "essence.obsidian_lure": { color: "#8060c0", procKind: "elObsidianHit", proc: [fx("shadow/void-orb", { speed: 2, life: 0.5, light: 0.3 })] }, // 黑曜一擊
   "essence.final_mark": { color: "#d8e0ff", procKind: "elFinalCast", proc: [fx("arcane/rune-circle", { at: "hero", speed: 2, life: 0.6, layer: "back", light: 0.25 })] }, // 終焉施放
-  "essence.gap_feather": { color: "#d0f4ff", procKind: "elGapFeather", proc: [fx("status/haste", { at: "hero", speed: 1.6 })] }, // 迴避回復
-  "essence.overload_wick": { color: "#ff6060", procKind: "elOverloadCost", proc: [fx("status/rage", { at: "hero", speed: 1.6 })] }, // 以血強化
+  "essence.gap_feather": { color: "#d0f4ff", procKind: "elGapFeather", proc: [...riseAura(brief(0.5), { count: 5 })] }, // 迴避回復（往上的光點；原本的 status/haste 會畫出替身人形）
+  "essence.overload_wick": { color: "#ff6060", procKind: "elOverloadCost", proc: [...glintAura(brief(0.6)), ...riseAura(brief(0.6), { count: 6 })] }, // 以血強化（頭上小星＋往上的血色光點；原本的 status/rage 會畫出替身人形）
   "essence.pain_ripple_stone": { color: "#d080b0", procKind: "elPainRipple", proc: [fx("impacts/blunt-hit", { speed: 1.6, light: 0.25 })] }, // 痛楚擴散
   "essence.prey_hunter_fang": { color: "#e0c070", procKind: "elPreyOrb", proc: [fx("arcane/mana-burst", { speed: 2, light: 0.3 })] }, // 力量寶珠
   "essence.bulwark_sigil": { color: "#e8e0b0", procKind: "elBulwark", proc: [fx("holy/divine-shield", { at: "hero", follow: true, life: 1, opts: { radius: 16 }, light: 0.25 }), ...ringAura(onBuff("bulwark"), { radius: 13 })] }, // 護甲＋不可阻擋；護甲期間腳下虛線環（使用者指示 2026-12-03：持續型增益期間身上要有特效）
@@ -195,7 +195,7 @@ const essenceFx = {
   "essence.blaze_sun_eye": { color: "#ffc030", procKind: "elSolarRain", proc: [fx("fire/meteor", { speed: 2, light: 0.4 })] }, // 日光降下
   "essence.shield_heart": { color: "#e8f4ff", procKind: "elShieldHeart", proc: [fx("scifi/force-field", { at: "hero", follow: true, life: 0.8, light: 0.2 })] }, // 護盾充滿／受損
   "essence.sealed_arcanum": { color: "#ffe890", procKind: "elArcanumBlast", proc: [fx("holy/sunburst", { speed: 1.6, light: 0.45 })] }, // 金色爆炸
-  "essence.undying_flame": { color: "#ff7030", procKind: "elEternalCurse", proc: [fx("status/burning", { speed: 1.5, life: 0.8 })] }, // 不滅詛咒
+  "essence.undying_flame": { color: "#ff7030", procKind: "elEternalCurse", proc: [fx("fire/spirit-flame", { speed: 1.5, life: 0.8 })] }, // 不滅詛咒
   "essence.abyss_ice_core": { color: "#90d8ff", procKind: "elGlacialHeal", proc: [fx("ice/snowflake-burst", { at: "hero", speed: 1.8, light: 0.3 })] }, // 冰核回復
   "essence.last_starlight": { color: "#c0a8ff", procKind: "elStarHole", proc: [fx("shadow/black-hole", { life: 5, light: 0.3, layer: "back" })] }, // 黑洞
   "essence.soul_lantern": { color: "#80f0e0", procKind: "elSoulLantern", proc: [fx("holy/heal-aoe", { at: "hero", speed: 1.4, light: 0.35 })] }, // 魂燈救命

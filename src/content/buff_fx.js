@@ -19,6 +19,8 @@ export const ON_OVERRIDE = { hold: "override" };
 /** 包在 onBuff／onState 外面：事件指明受益者（targetId）不是這位英雄就不播（增益可能給了召喚物的招式）。 */
 export const selfOnly = (hold) => ({ ...hold, self: true });
 export const ON_SECONDS = { hold: "seconds" };
+/** 一閃而過（不是持續增益）：零件只播這幾秒。觸發的那一下要在英雄身上給個提示時用，取代會畫出替身人形的 status/rage、status/haste。 */
+export const brief = (seconds) => ({ life: seconds });
 
 const part = (hold, o, kind, extra = {}) => {
   const { color, light = 0.3, ...opts } = o;

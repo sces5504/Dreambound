@@ -4,7 +4,7 @@
 // 名稱：常見 9 個用規格包 portable（COMMON_LIGHT_AND_DARK／COMMON_TRAIL_BLEED／COMMON_ICE／COMMON_MELEE_GUARD／COMMON_RANGED_SUPPORT）的原創名；
 // 影行與稀有 13 個規格包沒有原創名，為本作命名。規格沒寫的數值標「假設」。
 
-import { onState, ringAura, glintAura } from "../buff_fx.js"; // 持續型增益的身上特效零件
+import { onState, ringAura, glintAura, riseAura, heldFx } from "../buff_fx.js"; // 持續型增益的身上特效零件
 const e = (fx, o = {}) => ({ fx, ...o });
 const any = (id, behavior, rarity, sourceRef, icon, fx, params, extra = {}) => ({
   id: `skill.${id}`, kind: "skill", slot: "any", rarity, behavior, nameKey: `skill.${id}.name`, descKey: `skill.${id}.desc`, sourceRef, icon, fx, params, ...extra,
@@ -189,13 +189,13 @@ const fx = {
   "skill.chomp": { dash: [], strike: [e("shadow/grasping-hands", { speed: 2.2, life: 0.6, light: 0.2 }), e("impacts/crit-hit", { speed: 1.5 }), e("nature/healing-bloom", { at: "hero", speed: 2.4, life: 0.6, light: 0.2 })] }, // 獠噬：咬住＋咬痕＋英雄回血（原本 life-steal 血球永遠從右邊 6.5 格外飛來，稽核 C0）
   "skill.blade_storm": { cast: [], zone: [], strike: [e("melee/spin-slash", { fit: "radius", speed: 1.8, light: 0.2 })] }, // 刃嵐：旋轉刀刃
   "skill.dark_grenade": { cast: [], release: [e("explosions/grenade", { speed: 1.5, light: 0.35 })], proj: [e("shadow/void-orb", { turn: true })], hit: [] }, // 黯雷：暗影手雷與碎片（暗色球）＋爆炸
-  "skill.flaming_whip": { cast: [], strike: [e("nature/vine-whip", { at: "hero", turn: true, fit: "reach" }), e("status/burning", { speed: 1.6 })], proc: [] }, // 焰鞭：火焰長鞭
+  "skill.flaming_whip": { cast: [], strike: [e("nature/vine-whip", { at: "hero", turn: true, fit: "reach" }), e("fire/spirit-flame", { speed: 1.6, life: 0.6 })], proc: [] }, // 焰鞭：火焰長鞭
   // 霜噬印記：兩次強化普攻還沒用完的期間，頭上冰色小星＋腳下冰環（使用者指示 2026-12-03：持續型增益期間身上要有特效；按下當下仍然沒有爆發特效）
   "skill.frostbite": { buff: [...glintAura(onState("until")), ...ringAura(onState("until"), { radius: 11 })], stack: [e("ice/snowflake-burst", { speed: 2.2, light: 0.3, opts: { count: 7 } }), e("impacts/hit-spark", { aim: true, speed: 1.4, light: 0.35, color: "#bfeaff", opts: { height: 14 } })], end: [] }, // 霜噬印記：按下時沒有特效（只是強化接下來的普攻；2026-11-30 使用者），強化普攻打中才爆霜花
   "skill.glacial_hammer": { cast: [], strike: [e("melee/hammer-smash", { at: "mid", face: true }), e("ice/snowflake-burst", { at: "tip", speed: 2, light: 0.3 })] }, // 凜槌：冰槌砸地
   "skill.great_frost_sword": { cast: [], strike: [e("melee/heavy-cleave", { at: "hero", turn: true, fit: "reach" }), e("ice/icicle-fall", { at: "tip", speed: 2 })] }, // 霜闊劍：巨劍橫掃
   "skill.ignite": { cast: [], "strike.small": [e("explosions/small-explosion", { speed: 2, light: 0.3 })], strike: [e("explosions/small-explosion", { fit: "radius", speed: 1.5, light: 0.45 })] }, // 點燼：點火／燃燒爆炸
-  "skill.immolation": { buff: [e("status/burning", { at: "hero", follow: true, hold: 3.5, light: 0.3 }), e("fire/fire-ring", { at: "hero", speed: 1.5, light: 0.3 })], strike: [], end: [] }, // 焚身：全身著火＋火環
+  "skill.immolation": { buff: [...heldFx("fire/spirit-flame", { hold: 3.5 }, { layer: "back", light: 0.3 }), ...riseAura({ hold: 3.5 }, { count: 8, color: "#ff8a3a" }), e("fire/fire-ring", { at: "hero", speed: 1.5, light: 0.3 })], strike: [], end: [] }, // 焚身：全身著火＋火環
   // 勵嘯：整段增益（seconds＝p.duration）在英雄身後亮一圈金色光芒、跟著英雄（2026-11-30 使用者指示：按鍵不再雷鳴爆發，只要身上的增益特效）。
   //   不用 status/rage：pixelfx 的 status/* 會畫出自己的假人（stock actor）的臉與身體像素，疊在英雄上。
   "skill.inspire": { buff: [e("holy/sunburst", { at: "hero", follow: true, dy: -12, hold: "seconds", layer: "back", light: 0.2, opts: { rays: 6 } })] },

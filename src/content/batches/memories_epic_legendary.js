@@ -218,7 +218,7 @@ const behaviors = {
 // 特效配方（依名稱與說明挑 pixelfx；第一個特效盡量不和其他技能重複）
 const fx = {
   "skill.anti_gravity": { cast: [], zone: [e("shadow/black-hole", { once: 1.7, layer: "back", light: 0.2 }), e("arcane/rune-circle", { once: 1.7, layer: "back", light: 0.2 })], strike: [e("explosions/dirt-explosion", { speed: 1.3, light: 0.3 }), e("impacts/heavy-landing", { speed: 1.3, light: 0.3 })] }, // 倒懸：重力反轉的漩渦＋摔落
-  "skill.blink_burst": { cast: [], blink: [e("arcane/blink-in", { at: "end", speed: 1.6 }), e("arcane/blink-out", { speed: 1.6 })], strike: [e("arcane/blink-out", { speed: 2, life: 0.5, light: 0.45 }), e("fire/fire-ring", { speed: 2.2, opts: { reach: 34 }, light: 0.3 })] }, // 燼閃：瞬移＋火環爆發
+  "skill.blink_burst": { cast: [], blink: [e("arcane/blink-in", { actor: "hero", at: "end", speed: 1.6 }), e("arcane/blink-out", { actor: "hero", speed: 1.6 })], strike: [e("arcane/blink-out", { actor: "hero", speed: 2, life: 0.5, light: 0.45 }), e("fire/fire-ring", { speed: 2.2, opts: { reach: 34 }, light: 0.3 })] }, // 燼閃：瞬移＋火環爆發
   "skill.chain_lightning": { cast: [], strike: [e("lightning/chain-lightning", { at: "mid", turn: true, speed: 1.6, light: 0.35 }), e("lightning/zap-hit", { at: "tip", speed: 1.5 })], "strike.secondary": [e("lightning/chain-lightning", { at: "mid", turn: true, speed: 2, light: 0.25 }), e("lightning/zap-hit", { at: "tip", speed: 1.8 })] }, // 躍光鏈：彈跳閃電
   "skill.clutches_of_malice": { cast: [], strike: [e("shadow/grasping-hands", { speed: 1.3, light: 0.25 }), e("shadow/shadow-tendrils", { speed: 1.3 })], "strike.secondary": [e("status/bleeding", { speed: 1.6 })] }, // 血蔓攫：血觸手抓取＋拉回
   "skill.crimson_lance": { cast: [], proj: [e("ice/ice-lance", { turn: true, opts: { length: 34 } })], hit: [e("impacts/bullet-impact", { speed: 1.4 }), e("shadow/dark-explosion", { speed: 1.8, light: 0.3 })], mark: [] }, // 赤冥槍：赤色巨槍
@@ -234,13 +234,13 @@ const fx = {
   "skill.permafrost": { cast: [e("arcane/spell-charge", { at: "hero", follow: true, life: 0.7, light: 0.3 })], strike: [e("ice/icicle-fall", { at: "hero", light: 0.4 }), e("ice/frost-nova", { at: "hero", opts: { reach: 220 }, light: 0.5 }), e("ice/freeze", { speed: 1.2 })] }, // 永霜境：暴風雪聚集＋冰爆
   // 回溯刻度：「下一個記憶被強化」還沒用掉的期間，頭上小星＋腳下虛線環（使用者指示 2026-12-03：持續型增益期間身上要有特效）
   "skill.rewind_memory": { buff: [e("arcane/time-stop", { at: "hero", speed: 1.3, light: 0.3 }), ...glintAura(onState("empowerUntil")), ...ringAura(onState("empowerUntil"))], strike: [e("arcane/mana-burst", { speed: 2.2, life: 0.8, light: 0.35 })] }, // 回溯：時間回捲＋強化追擊（目標身上的迴響爆發；原本 arcane-missiles 永遠往右飛，稽核 C0）
-  "skill.searing_charge": { cast: [], dash: [], strike: [e("melee/sword-slash", { turn: true, speed: 1.4 }), e("fire/fire-ring", { life: 0.4, speed: 2 })], "strike.secondary": [e("status/burning", { life: 0.5, speed: 1.5 })] }, // 焰刃突：火焰劍突進斬
+  "skill.searing_charge": { cast: [], dash: [], strike: [e("melee/sword-slash", { turn: true, speed: 1.4 }), e("fire/fire-ring", { life: 0.4, speed: 2 })], "strike.secondary": [e("fire/spirit-flame", { life: 0.5, speed: 1.5 })] }, // 焰刃突：火焰劍突進斬
   "skill.shadow_volley": { cast: [], proj: [e("shadow/void-orb", { life: 0.45 })], hit: [e("shadow/shadow-tendrils", { speed: 2.2 })] }, // 影連矢：暗影連射
   "skill.slice_throat": { cast: [e("shadow/curse", { at: "hero", speed: 1.6 })], strike: [e("melee/scythe-reap", { at: "hero", turn: true, speed: 1.2 }), e("impacts/crit-hit", { at: "tip" })], "strike.secondary": [] }, // 暗弧刃：暗影弧刃
   "skill.stygian_rush": { charge: [e("shadow/eclipse", { at: "hero", follow: true, hold: "charge", light: 0.2 })], release: [], dash: [], strike: [e("explosions/implosion", { speed: 1.5, light: 0.3 }), e("shadow/dark-explosion", { speed: 1.6, light: 0.3 })] }, // 冥衝：蓄暗＋衝撞
   // 暗界鋒芒：整段期間腳邊暗焰＋往上飄的紫色光點（使用者指示 2026-12-03：持續型增益期間身上要有特效）
   "skill.umbral_edge": { buff: [e("shadow/hex-sigil", { at: "hero", follow: true, layer: "back", life: 0.8, speed: 1.4, light: 0.2 }), ...heldFx("shadow/shadow-flames", onState("until"), { layer: "back", light: 0.15 }), ...riseAura(onState("until"), { count: 8 })] /* 暗影附刃（原本 life-steal 血球從右邊 6.5 格外飛來，稽核 C0） */, strike: [e("melee/dagger-flurry", { speed: 1.6 })] }, // 幽鋒：暗影附刃＋追擊
-  "skill.vile_strike": { blink: [e("arcane/blink-out", { speed: 1.5 })], strike: [e("melee/spin-slash", { fit: "radius", speed: 1.4 }), e("shadow/dark-explosion", { speed: 1.8 })] }, // 隱斬：煙幕消失＋迴旋斬
+  "skill.vile_strike": { blink: [e("arcane/blink-out", { actor: "hero", speed: 1.5 })], strike: [e("melee/spin-slash", { fit: "radius", speed: 1.4 }), e("shadow/dark-explosion", { speed: 1.8 })] }, // 隱斬：煙幕消失＋迴旋斬
   "skill.winter_dive": { cast: [], dash: [], blink: [], strike: [e("ice/ice-spikes", { opts: { reach: 120 }, light: 0.3 }), e("impacts/heavy-landing", { speed: 1.5 })] }, // 凜墜：躍空＋冰刺落地
 };
 

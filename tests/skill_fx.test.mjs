@@ -22,7 +22,8 @@ export default {
   "主要特效不濫用：同一個 pixelfx 當第一個特效的技能最多 4 個"(t) {
     const count = new Map();
     for (const def of content.all("skill")) {
-      const first = new Set(Object.values(def.fx?.pfx ?? {}).map((list) => list[0]?.fx).filter(Boolean));
+      // custom/buff-aura 不算：它是「身上小特效」的共用零件（繞身光點、火星、小星…，各自的樣子與顏色不同），不是招式的主特效
+      const first = new Set(Object.values(def.fx?.pfx ?? {}).map((list) => list[0]?.fx).filter((name) => name && name !== "custom/buff-aura"));
       for (const name of first) count.set(name, [...(count.get(name) ?? []), def.id]);
     }
     for (const [name, ids] of count) t.ok(ids.length <= 4, `${name} 被 ${ids.length} 個技能當主特效：${ids.join(", ")}`);

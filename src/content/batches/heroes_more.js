@@ -287,7 +287,7 @@ const fx = {
   "skill.leaf_hound_call": { cast: [], zone: [e("nature/leaf-storm", { once: 0.5, fit: "radius" })], strike: [e("melee/claw-swipe", { at: "tip", turn: true, speed: 1.4, light: 0.25 })], "strike.rect": [e("melee/uppercut", { at: "mid", turn: true, speed: 1.6 })] }, // 葉犬令：落地＋葉犬撲咬
   "skill.moon_pact_leap": { cast: [], zone: [e("water/ripples", { once: 0.5 })], "strike.big": [e("explosions/dirt-explosion", { speed: 1.6, light: 0.2 }), e("impacts/heavy-landing", { speed: 1.5 })], "strike.rect": [e("nature/thorns", { at: "mid", turn: true, speed: 1.8 }), e("melee/claw-swipe", { at: "mid", turn: true, speed: 1.6 })] }, // 月契躍：落地波紋＋月獸爪擊
   // 林息令：Haste 期間三顆葉色光點繞身（使用者指示 2026-12-03：持續型增益期間身上要有特效；召喚物位置也會發 buff 事件，英雄身上只會有一份）
-  "skill.grove_command": { proj: [e("nature/vine-whip", { turn: true })], mark: [], zone: [], buff: [e("status/haste", { speed: 1.6 }), ...orbitAura(onBuff("groveCommand"), { count: 3, speed: 1.3 })] }, // 林息令：指令光路
+  "skill.grove_command": { proj: [e("nature/vine-whip", { turn: true })], mark: [], zone: [], buff: [...orbitAura(onBuff("groveCommand"), { count: 3, speed: 1.3 })] }, // 林息令：指令光路
   // 蛇紋祝禱：受祝福的是英雄自己時，整段期間腳下蛇綠虛線環＋兩顆光點繞身（使用者指示 2026-12-03：持續型增益期間身上要有特效；祝福召喚物的那次事件不會畫在英雄身上）
   "skill.serpent_blessing": { buff: [e("critters/snake", { speed: 1.5, life: 0.9 }), ...ringAura(selfOnly(onBuff("serpentBlessing")), { radius: 13 }), ...orbitAura(selfOnly(onBuff("serpentBlessing")), { count: 2, speed: 0.9 })], proj: [e("projectiles/laser-bolt", { turn: true })] /* 原本 life-steal 當彈體：血球從前方 6.5 格外飛回（稽核 C0） */, hit: [e("nature/acid-splash", { speed: 1.6 })] }, // 蛇紋祝禱：蛇紋環與追擊彈
 };

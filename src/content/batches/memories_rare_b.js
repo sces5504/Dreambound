@@ -3,7 +3,7 @@
 // 數值照規格包 spec/skills/St_*.md 與 assets/by_type/*.json（ScalingValue：AddedMultiplierPerLevel 0.25 → m 1、0.1875 → m 0.75、0.125 → m 0.5）。
 // 名稱：規格包沒有原創名的都是「本作命名」；歸炬（skill.0142）是規格 portable/HERO_RETURN.md 的原創名。
 
-import { onState, onBuff, orbitAura } from "../buff_fx.js"; // 持續型增益的身上特效零件
+import { onState, onBuff, brief, orbitAura, riseAura } from "../buff_fx.js"; // 持續型增益的身上特效零件
 const e = (fx, o = {}) => ({ fx, ...o });
 const need = (p, fields) => fields.filter((f) => typeof p[f] !== "number" || !Number.isFinite(p[f])).map((f) => `參數 ${f} 必須是數字`);
 const needDmg = (p) => (p.dmg && typeof p.dmg === "object" ? [] : ["參數 dmg 必須是物件"]);
@@ -173,9 +173,9 @@ const behaviors = Object.fromEntries(Object.entries(BEHAVIOR_FIELDS).map(([name,
 
 const fx = {
   // ===== 稀有 =====
-  "skill.lightning_dance": { cast: [e("lightning/electrified", { at: "hero", speed: 1.6, life: 0.4, light: 0.4 })], strike: [e("lightning/zap-hit", { speed: 1.6, light: 0.45 })], end: [] }, // 躍霆：化為閃電、每次彈跳電擊
+  "skill.lightning_dance": { cast: [e("lightning/zap-hit", { at: "hero", speed: 1.6, light: 0.4 }), ...orbitAura(brief(0.4), { count: 3, speed: 2.6 })], strike: [e("lightning/zap-hit", { speed: 1.6, light: 0.45 })], end: [] }, // 躍霆：化為閃電、每次彈跳電擊
   "skill.orb_of_light": { cast: [], proj: [e("arcane/arcane-orb", { light: 0.4 })], proc: [e("fire/spirit-flame", { speed: 1.5, life: 0.7, light: 0.4 })], buff: [e("holy/heal", { at: "hero", speed: 1.4 })] }, // 曦珠：光球＋飛回的生命之火
-  "skill.phase_shift": { cast: [], blink: [e("scifi/warp-out", { at: "hero", speed: 2.2, life: 0.6 }), e("arcane/blink-in", { at: "end", speed: 1.6 })], "strike.secondary": [], strike: [e("scifi/emp-blast", { speed: 2.4, life: 0.9, light: 0.35 })] }, // 換影：易位＋衝擊波
+  "skill.phase_shift": { cast: [], blink: [e("scifi/warp-out", { actor: "hero", at: "hero", speed: 2.2, life: 0.6 }), e("arcane/blink-in", { actor: "hero", at: "end", speed: 1.6 })], "strike.secondary": [], strike: [e("scifi/emp-blast", { speed: 2.4, life: 0.9, light: 0.35 })] }, // 換影：易位＋衝擊波
   "skill.pillar_of_flame": { cast: [], mark: [], strike: [e("impacts/ground-slam", { fit: "reach", speed: 1.8, light: 0.3 }), e("fire/fire-ring", { speed: 1.4, life: 2.4, light: 0.45 })], zone: [] }, // 焚柱：火焰旋柱持續燃燒（不用高聳的 flame-pillar 以免擋視野）
   // 斥盾：格擋範圍用 custom/guard-arc（正面 ±90°，照事件 halfArc；跟著英雄、收盾就收），原本的整圈力場看起來像全方位（使用者指示：盾類要正確顯示能擋的範圍）
   "skill.repulsive_shield": { buff: [e("custom/guard-arc", { at: "hero", follow: true, aim: true, fit: true, size: 2, evOpts: ["halfArc"], hold: "action", action: "guard", layer: "back", light: 0.25 })], proc: [e("impacts/parry", { at: "hero", turn: true, speed: 2 })], proj: [e("projectiles/energy-disc", { turn: true, opts: { size: 6 } })], end: [] }, // 斥盾：力場盾＋斥力圓盤
@@ -185,8 +185,8 @@ const fx = {
   "skill.shadow_overdrive": { cast: [e("shadow/shadow-flames", { at: "hero", follow: true, hold: 0.7, layer: "back", light: 0.3 }), ...orbitAura(onBuff("shadowOverdriveHaste"), { count: 2, speed: 2 })] }, // 影馳：暗焰蓄勢＋追蹤暗彈
   // 霆罰（2026-11-30 時機修正）：holy/smite 從預警（mark，傷害前 p.delay＝0.5 秒）就開始落下，speed 1.08 → 落地（HIT 0.54 s）剛好是傷害那一刻；strike 不再重播一次。
   "skill.smite": { cast: [], mark: [e("arcane/rune-circle", { hold: 0.5, layer: "back", light: 0.2 }), e("holy/smite", { speed: 1.08, light: 0.5 })], strike: [] }, // 霆罰：預警符環＋落雷
-  "skill.somersault": { buff: [e("arcane/blink-out", { at: "hero", speed: 2 })], end: [e("impacts/heavy-landing", { at: "hero", speed: 2 })] }, // 騰翻：躍起與落地
-  "skill.static_discharge": { charge: [e("lightning/electrified", { at: "hero", follow: true, hold: "charge", light: 0.35 })], release: [], strike: [e("lightning/thunderclap", { at: "hero", fit: "reach", speed: 1.5, light: 0.45 })] }, // 積霆：蓄電＋雷鳴爆發
+  "skill.somersault": { buff: [e("arcane/blink-out", { actor: "hero", at: "hero", speed: 2 })], end: [e("impacts/heavy-landing", { at: "hero", speed: 2 })] }, // 騰翻：躍起與落地
+  "skill.static_discharge": { charge: [...orbitAura({ hold: "charge" }, { count: 3, speed: 2.4, light: 0.35 }), ...riseAura({ hold: "charge" }, { count: 6 })], release: [], strike: [e("lightning/thunderclap", { at: "hero", fit: "reach", speed: 1.5, light: 0.45 })] }, // 積霆：蓄電＋雷鳴爆發
   "skill.little_baam": { zone: [e("critters/wisp", { life: 1.2, light: 0.35 }), e("holy/heal", { speed: 1.8, light: 0.3 })], "strike.secondary": [e("projectiles/laser-bolt", { at: "tip", turn: true, fit: "length", life: 0.2, light: 0.3 }), e("lightning/zap-hit", { at: "tip", speed: 1.8 })] }, // 芒童：召喚光＋芒童射向敵人的光束
   // ===== 傳說 =====
   // 霜暴（2026-11-30 修正）：場地＝俯視的冰色旋渦（圓心＝目標點，寬約 4 格＝判定半徑）整段持續；每波 fall＝圓內 6 根冰錐開始掉（skip 0.58 從斷裂前開始，speed 1.35 → 0.27 秒後著地＝傷害）；
@@ -199,15 +199,15 @@ const fx = {
   "skill.mental_corruption": { cast: [], mark: [e("shadow/hex-sigil", { speed: 2.2, life: 1.2, light: 0.3 })], hit: [e("shadow/curse", { speed: 2, life: 1.2 })] }, // 蝕心：咒印
   // 萬矢齊發：整段期間四顆光點繞身（使用者指示 2026-12-03：持續型增益期間身上要有特效；原本的 status/haste 只有 1.2 秒，而且會把替身人形的殘影畫在英雄身上）
   "skill.multishot": { buff: [...orbitAura(onState("until"), { count: 4, speed: 1.4 })], proj: [e("projectiles/arrow", { turn: true })] }, // 連羽：追蹤箭
-  "skill.pyrana_fireball": { buff: [e("status/burning", { at: "hero", follow: true, hold: "action", action: "fireball", light: 0.3 }), e("fire/fireball", { at: "hero", follow: true, hold: "action", action: "fireball", light: 0.45 })], strike: [], end: [] }, // 化焰球：化身火球（hold "action"：火球型態被命中延長、或再按提早結束，外觀都跟著；原本只看按鍵時的 3 秒，稽核 B14）
-  "skill.small_molten_core": { buff: [e("explosions/implosion", { speed: 1.6, light: 0.4 })], zone: [e("status/burning", { life: 1, light: 0.3 })], proc: [], proj: [e("fire/fireball", { turn: true })], "strike.small": [], strike: [e("explosions/small-explosion", { speed: 2, light: 0.3 })] }, // 熔心龍：幼龍吐火
-  "skill.spectre_bullet": { cast: [], proj: [e("projectiles/bullet-tracer", { turn: true, opts: { length: 30 } })], hit: [e("critters/ghost", { speed: 2, life: 0.8 })], proc: [e("spawn/soul-rise", { speed: 1.6 })] }, // 魂彈：幽魂子彈
+  "skill.pyrana_fireball": { buff: [...riseAura({ hold: "action", action: "fireball" }, { count: 8, color: "#ff8a3a" }), e("fire/fireball", { at: "hero", follow: true, hold: "action", action: "fireball", light: 0.45 })], strike: [], end: [] }, // 化焰球：化身火球（hold "action"：火球型態被命中延長、或再按提早結束，外觀都跟著；原本只看按鍵時的 3 秒，稽核 B14）
+  "skill.small_molten_core": { buff: [e("explosions/implosion", { speed: 1.6, light: 0.4 })], zone: [e("fire/spirit-flame", { life: 1, light: 0.3 })], proc: [], proj: [e("fire/fireball", { turn: true })], "strike.small": [], strike: [e("explosions/small-explosion", { speed: 2, light: 0.3 })] }, // 熔心龍：幼龍吐火
+  "skill.spectre_bullet": { cast: [], proj: [e("projectiles/bullet-tracer", { turn: true, opts: { length: 30 } })], hit: [e("critters/ghost", { speed: 2, life: 0.8 })], proc: [e("critters/ghost", { speed: 1.6, life: 0.9, dy: -4 })] }, // 魂彈：幽魂子彈
   // ===== 獨特 =====
   "skill.beam_of_balance": { cast: [], buff: [e("holy/halo", { at: "hero", follow: true, hold: 6, light: 0.3 })], zone: [e("arcane/rune-circle", { life: 0.3, layer: "back", light: 0.35 })], strike: [], end: [] }, // 衡光：升空光環＋移動的光圈
   "skill.big_chomp": { cast: [], strike: [e("impacts/crit-hit", { at: "tip", speed: 1.1 }), e("impacts/blunt-hit", { at: "tip" })] }, // 巨噬：大口咬下
   "skill.burrow": { cast: [], buff: [e("nature/quake", { at: "hero", speed: 1.8, life: 0.8, light: 0.2 })], zone: [], strike: [e("nature/earth-spike", { speed: 1.8, light: 0.3 }), e("impacts/ground-slam", { fit: "reach", speed: 1.6, light: 0.3 })] }, // 遁土：鑽地＋破土
   "skill.her_world": { cast: [], buff: [e("shadow/black-hole", { at: "hero", follow: true, hold: "stance", layer: "back", light: 0.35 })], strike: [e("shadow/dark-explosion", { fit: "reach", speed: 1.3, light: 0.5 }), e("impacts/ground-slam", { fit: "reach", speed: 1.5, light: 0.3 })] }, // 淵核：黑洞＋爆炸
-  "skill.hysteria": { cast: [], buff: [e("status/rage", { at: "hero", follow: true, hold: "stance", speed: 1.4 })], strike: [e("melee/claw-swipe", { at: "tip", turn: true, speed: 1.6 })], end: [] }, // 狂爪：連續爪擊
+  "skill.hysteria": { cast: [], buff: [...orbitAura({ hold: "stance" }, { count: 3, speed: 1.9, color: "#ff5a4a" }), ...riseAura({ hold: "stance" }, { count: 6, color: "#ff5a4a" })], strike: [e("melee/claw-swipe", { at: "tip", turn: true, speed: 1.6 })], end: [] }, // 狂爪：連續爪擊
   "skill.shout_of_oblivion": { cast: [e("shadow/eclipse", { at: "hero", follow: true, hold: 1, light: 0.3 })], strike: [e("shadow/shadow-tendrils", { at: "mid", turn: true, speed: 1.6, light: 0.3 })], dash: [] }, // 忘咆：蝕日讀條＋暗影觸手
   "skill.world_cracker": { cast: [e("lightning/charge-up", { at: "hero", follow: true, hold: 0.6 })], buff: [], strike: [e("custom/energy-beam", { at: "hero", dy: -8, follow: true, ahead: 1.25, turn: true, fit: "length", sustain: true, life: 0.15, light: 0.45, opts: { width: 12 } })], end: [] }, // 裂界光：持續光束（sustain：每 0.05 秒的判定延長同一道光束，長度＝判定長度、跟著英雄；原本 arcane-beam 長度固定且偏離，稽核 C0）
 };

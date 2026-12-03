@@ -476,6 +476,8 @@ export function createWorldDrawer(rc) {
   }
   /** fx_player 用：實體 → 精靈（{ canvas, ax, ay }）。 */
   const spriteOf = (e) => (e?.contentId ? idleSprite(e.contentId, e.dir ?? 0, e.elite, e.drawFlags ?? null) : null);
+  /** 英雄現在這一格的精靈（特效要用英雄自己的身體時：瞬移的消散／現形；配方寫 actor: "hero"）。 */
+  const heroSpriteOf = (h, world) => (h ? heroSpriteFor(h, world).s : null);
   /** 敵人畫出來放大幾倍（小頭目 1.3 × 獵人增益的體型 renderScale）。 */
   const scaleUpOf = (e) => (e.miniBoss ? 1.3 : 1) * (e.renderScale ?? 1);
   /**
@@ -919,5 +921,5 @@ export function createWorldDrawer(rc) {
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
   }
 
-  return { spriteOf, headTopOf, drawCorpse, setEmberSink, blit, shadow, drawTufts, drawProp, drawHero, drawEnemy, drawProjectile, drawAltar, drawGroundItem, drawHeldItem, drawPickup, drawShopGoods, drawMerchant, drawGoldStone, drawRoomProp, drawTreeFire, drawDoors, drawCanopies, drawSpriteFlipped };
+  return { spriteOf, heroSpriteOf, headTopOf, drawCorpse, setEmberSink, blit, shadow, drawTufts, drawProp, drawHero, drawEnemy, drawProjectile, drawAltar, drawGroundItem, drawHeldItem, drawPickup, drawShopGoods, drawMerchant, drawGoldStone, drawRoomProp, drawTreeFire, drawDoors, drawCanopies, drawSpriteFlipped };
 }

@@ -167,7 +167,9 @@ export function createEventFx(rc) {
             const a = rc.asset(target.contentId, ev.status);
             if (!a?.effect) break;
             looping.get(key)?.fx.stop();
-            const [inst] = fxp.play([{ fx: a.effect, at: "target", follow: "target", hold: "alive", actor: "target", native: true, light: 0.35 }], { targetId: ev.targetId, entityId: ev.targetId, status: ev.status }, world, null, key);
+            const list = target.type === "hero" && ev.status === "burn" ? EVENT_FX.heroBurn // 英雄燃燒：不畫替身人形
+              : [{ fx: a.effect, at: "target", follow: "target", hold: "alive", actor: "target", native: true, light: 0.35 }];
+            const [inst] = fxp.play(list, { targetId: ev.targetId, entityId: ev.targetId, status: ev.status }, world, null, key);
             if (inst) looping.set(key, inst);
           }
           break;

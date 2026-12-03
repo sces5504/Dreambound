@@ -140,7 +140,7 @@ export function createFxPlayer(rc) {
     actorCache.set(s.canvas, a);
     return a;
   }
-  const actorOf = (e) => (e && e.type === "enemy" && rc.spriteOf ? actorOfSprite(rc.spriteOf(e)) : null);
+  const actorOf = (e, world) => (e && e.type === "enemy" && rc.spriteOf ? actorOfSprite(rc.spriteOf(e)) : e && e.type === "hero" && rc.heroSpriteOf ? actorOfSprite(rc.heroSpriteOf(e, world)) : null);
 
   /** 事件的基準位置：形狀中心 → 事件座標 → 實體（entityId／targetId）→ 英雄。 */
   function basePos(ev, world) {
@@ -251,7 +251,8 @@ export function createFxPlayer(rc) {
       for (const k of it.evOpts ?? []) if (ev[k] !== undefined) opts[k] = ev[k]; // evOpts：把事件欄位原樣交給特效選項（例：格擋範圍的 halfArc）
       const sizeKey = it.fit === true ? adj.size : typeof it.fit === "string" ? it.fit : null;
       if (sizeKey) opts[sizeKey] = Math.max(4, a.reach * PX * (it.k ?? adj.k ?? 1));
-      if (it.actor) { const act = actorOf(it.actor === "target" ? entity(world, ev.targetId) : entity(world, ev.entityId ?? ev.targetId)); if (act) opts.actor = act; else if (it.actor === "required") return; }
+      // actor：特效要畫「身體」時用誰的精靈——"target"＝事件的目標、"hero"＝施放的英雄、其他（"required"…）＝事件的實體。沒給的話 pixelfx 會畫自己的替身人形。
+      if (it.actor) { const act = actorOf(it.actor === "hero" ? hero : it.actor === "target" ? entity(world, ev.targetId) : entity(world, ev.entityId ?? ev.targetId), world); if (act) opts.actor = act; else if (it.actor === "required") return; }
       const handOn = adj.hand && (!adj.turnOnly || it.turn);
       const dy = it.dy ?? (handOn ? adj.lift : 0) ?? 0;
       const shift = handShift(it.fx, opts.angle ?? 0, !!opts.flip, !!it.turn);
@@ -330,6 +331,7 @@ export function createFxPlayer(rc) {
       const ang = () => (it.turn ? p.dir + (adj.angleOffset ?? 0) + (it.rot ?? 0) : 0);
       const opts = { light: it.light ?? 0.5, ...(palette ? { palette } : {}), ...(it.opts ?? {}), angle: ang() };
       if (it.fit === "radius" || it.fit === "size") opts[it.fit] = Math.max(2, (p.r ?? 0.3) * PX * (it.k ?? 1));
+      if (p.waveSide !== undefined) opts.side = p.waveSide; // 左右交替的斬波（斷潮架式；只有 custom/sword-wave 讀）
       const sh = () => handShift(it.fx, opts.angle ?? 0, false, !!it.turn); // 手上特效當本體：發射點對到投射物位置（C0）
       const inst = fx.spawn(it.fx, p.x * PX + sh().x, p.y * PX + dy + sh().y, opts, {
         speed: it.speed ?? 1, layer: it.layer ?? "front",
