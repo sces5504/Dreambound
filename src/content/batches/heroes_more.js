@@ -157,7 +157,7 @@ const definitions = [
   //   普攻 冷卻 1、通道 0.1（＋0.05）、射程 2.5、矩形 2×3.3（中心 1.5）、1.3 AP（g×1.4）、召喚者攻擊效果 0.5；每次出手 冷卻 −1 秒。
   //   跳躍 準備 0.2、時長 clamp(距離/15, 0.3, 0.6)、EaseOutQuad；落地 硬直 0.3、r8 找目標、5 幀後建立落地實例（延遲 0.05）r3.3、2 AP、擊退 1.25、暈眩 0.5、
   //   每命中治療月獸 (0.07+0.01L) 最大生命。技能等級改變時月獸重建（護甲依新等級）
-  skill("moon_pact_leap", "q", "nachiaMoonPact", "skill.0082", { shape: "paw", hue: "#c8d4e0" }, { color: "#c8e0ff", style: "frost" },
+  skill("moon_pact_leap", "q", "nachiaMoonPact", "skill.0082", { shape: "paw", hue: "#c8d4e0" }, { color: "#c8e0ff", style: "light" }, // 月光不是冰：style 原本是 frost，沒有配方的階段會放雪花（使用者指示 2026-12-03）
     {
       cooldown: 11, respawnCooldown: 15, range: 12, leapSpeed: 15, leapMin: 0.3, leapMax: 0.6, leapPrep: 0.2, landStagger: 0.3, aggroRadius: 8,
       landDelay: 0.05, landRadius: 3.3, landKnockback: 1.25, landStun: 0.5, landHealBase: 0.07, landHealPerLevel: 0.01,

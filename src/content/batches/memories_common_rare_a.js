@@ -38,7 +38,7 @@ const definitions = [
   any("sneeze", "sneezeBlast", "common", "skill.0016", { shape: "wind", hue: "#d8f0e8" }, { color: "#e0f4ec", style: "light" }, {
     cooldown: 2, channel: 0.15, length: 4, width: 2,
   }, { excludeFromPool: true }), // 規格 excludeFromPool：不會從祭壇掉落（需要 run.js 的掉落池支援這個欄位）
-  any("sparkling_water_gun", "sparklingWaterGun", "common", "skill.0017", { shape: "orb", hue: "#8ad8ff" }, { color: "#90dcff", style: "frost" }, {
+  any("sparkling_water_gun", "sparklingWaterGun", "common", "skill.0017", { shape: "orb", hue: "#8ad8ff" }, { color: "#90dcff", style: "steel" }, { // 水不是冰：style 不用 frost（沒有配方的階段會放雪花）
     cooldown: 4, charges: 3, channel: 0.05, length: 12, radius: 1, speed: 30, startFront: 1.25, stun: 1.5, healAp: 0.7, healM: 1,
   }),
   any("starfall", "starfallRain", "common", "skill.0018", { shape: "star", hue: "#fff2a8" }, { color: "#fff2a8", style: "light" }, {

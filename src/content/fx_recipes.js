@@ -207,9 +207,10 @@ export const EVENT_FX = {
   "hero.levelUp": [e("arcane/rune-circle", { layer: "back", hold: 1.2, pal: PAL.gold }), e("holy/feather-burst", { speed: 1.3, light: 0.35, pal: PAL.gold, dy: -12 }), e("lightning/thunderclap", { speed: 1.4, light: 0.3, pal: PAL.holy, opts: { reach: 40 } })],
   "exp.gain": [e("pickups/collect-burst", { speed: 2, light: 0.25, color: "#bee6ff", dy: -8 })],
   "gold.gain": [e("spawn/coin-drop", { speed: 2.2, life: 0.9, light: 0.25, native: true })],
-  "dust.gain": [e("ice/snowflake-burst", { speed: 2.6, light: 0.25, color: "#c8b8ff", opts: { count: 5 }, dy: -6 })],
+  // 獲得夢塵：紫色的小拾取閃光。原本用雪花（ice/snowflake-burst），星座「擊殺／命中得夢塵」會讓每個角色的普攻都飄雪花（使用者指示 2026-12-03：雪花只給冰雪系）
+  "dust.gain": [e("pickups/collect-burst", { speed: 2.2, light: 0.25, color: "#c8b8ff", dy: -6 })],
   "prop.break": [e("spawn/coin-drop", { speed: 1.6, light: 0.3, native: true }), e("impacts/blunt-hit", { speed: 1.6, light: 0.25 })],
-  "prop.break.dust": [e("ice/snowflake-burst", { speed: 1.8, light: 0.4, color: "#b8a8ff", opts: { count: 8 } }), e("arcane/mana-burst", { speed: 1.8, light: 0.35, color: "#c8b8ff", dy: -4 })], // 夢塵石碎裂：紫色晶屑
+  "prop.break.dust": [e("pickups/collect-burst", { speed: 1.6, light: 0.4, color: "#b8a8ff" }), e("arcane/mana-burst", { speed: 1.8, light: 0.35, color: "#c8b8ff", dy: -4 })], // 夢塵石碎裂：紫色晶屑
   "orb.pickup": [e("pickups/collect-burst", { speed: 1.4, light: 0.3, color: "#ff8c8c", dy: -6 })],
   // 回復球：掉落時一圈治療光；球上方一直跳動的愛心（跟著球飛向英雄，球被撿或消失就停）——以前只有小紅點，玩家看不出來（2026-11-30）
   "orb.drop": [e("holy/heal", { speed: 1.6, life: 0.8, light: 0.3, color: "#ff8c8c" }), e("pickups/heart-pickup", { at: "entity", follow: "entity", hold: "alive", light: 0.35, dy: 4 })],
@@ -229,7 +230,7 @@ export const EVENT_FX = {
   "rmm.starfall": [e("arcane/star-fall", { speed: 2.2, light: 0.35 }), e("impacts/ground-slam", { fit: "reach", speed: 2.2, light: 0.2, color: "#ff78aa" })],
   "rmm.dreamBurst": [e("pickups/collect-burst", { speed: 1.6, light: 0.3, color: "#6ed2ff", dy: -8 })],
   "rmm.dreamBurst.big": [e("arcane/mana-burst", { speed: 2, light: 0.35, color: "#6ed2ff", dy: -8 })],
-  "rmm.stoneBroken": [e("ice/snowflake-burst", { speed: 1.4, light: 0.4, pal: ["#1a0808", "#5a1a18", "#b8403a", "#ff8a7a", "#ffe0d8"] }), e("spawn/shatter-death", { actor: "required", speed: 1.4, light: 0.3, native: true })],
+  "rmm.stoneBroken": [e("impacts/blunt-hit", { speed: 1.4, light: 0.4, color: "#ff8a7a" }), e("spawn/shatter-death", { actor: "required", speed: 1.4, light: 0.3, native: true })],
   "rmm.spawnerBroken": [e("arcane/mana-burst", { dy: -10, speed: 1.4, light: 0.45 })],
   "rmm.ambushShot": [e("lightning/zap-hit", { speed: 1.6, light: 0.3, color: "#9aa0ff", dy: -14 })],
   "rmm.hunterArrive": [e("spawn/spawn-portal", { speed: 2.4, light: 0.3 })],
