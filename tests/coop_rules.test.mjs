@@ -187,6 +187,23 @@ export default {
     for (; walked < 60 * 20 && b.lateEntry; walked++) stepWorld(w, [idle, withHero(w, b, () => autopilot(w))]);
     t.ok(!b.lateEntry && pointInPoly(b.x, b.y, sec.poly), `晚到的人走進來了（${walked} tick）`);
     t.ok(doors.every((i) => w.room.grid.closed[i]), "門一直是關的（敵人出不去）");
+    // 這個房間的門在區段的遠端（通往下一段），上面那位其實不用穿門。再試一位在門的另一邊的（只有穿過關著的門才進得來）：
+    const g = w.room.grid, doorSet = new Set(doors);
+    const noDoor = (from) => { // 不經過門格走得到的格子（四方向）
+      const seen = new Uint8Array(g.walk.length), q = [from]; seen[from] = 1;
+      while (q.length) { const i = q.pop(), x = i % g.cols; for (const d of [-1, 1, -g.cols, g.cols]) { const j = i + d; if (j < 0 || j >= g.walk.length || seen[j] || !g.walk[j] || doorSet.has(j) || (d === -1 && x === 0) || (d === 1 && x === g.cols - 1)) continue; seen[j] = 1; q.push(j); } }
+      return seen;
+    };
+    const inside = noDoor(cellIndex(g, sec.goal.x, sec.goal.y));
+    const beyond = [...g.walk.keys()].filter((i) => g.walk[i] && !inside[i] && !doorSet.has(i) && (g.clear?.[i] ?? 2) >= 2).map((i) => cellCenter(g, i))
+      .sort((p, q) => Math.hypot(p.x - sec.goal.x, p.y - sec.goal.y) - Math.hypot(q.x - sec.goal.x, q.y - sec.goal.y))[0];
+    t.ok(beyond, "門的另一邊有地方站");
+    b.x = beyond.x; b.y = beyond.y; b.lateEntry = true;
+    let onDoor = 0;
+    for (walked = 0; walked < 60 * 20 && b.lateEntry; walked++) { stepWorld(w, [idle, withHero(w, b, () => autopilot(w))]); if (g.closed[cellIndex(g, b.x, b.y)]) onDoor++; }
+    t.ok(onDoor > 0, `從門的另一邊來：真的踩過關著的門格（${onDoor} tick）`);
+    t.ok(!b.lateEntry && inside[cellIndex(g, b.x, b.y)], `穿過門走進來了（${walked} tick）`);
+    t.ok(doors.every((i) => g.closed[i]), "門還是關的");
     // 進來之後門對他也是關的：站到門格上會被推回可走格
     const d = cellCenter(w.room.grid, doors[0]);
     b.x = d.x; b.y = d.y;
