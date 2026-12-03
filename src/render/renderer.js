@@ -25,7 +25,9 @@ import { createOverlay } from "./overlay.js";
 import { ZONE_DRAWS } from "./zone_packs/index.js";
 import { createRoomFx } from "./room_fx.js";
 
-const TARGET_W = 480; // 目標低解析度寬（實際依視窗整數倍縮放調整）
+// 鏡頭遠近：畫面橫向固定看到 TARGET_W 個低解析度像素（1 格＝16 像素 → 約 36 格寬）。數字越大＝鏡頭越遠、角色看起來越小。
+// 使用者 2026-12-03「視角稍微遠一點」：原本是 480 取整數倍（實際 455–600 不等，看螢幕），改成固定 580（遠約 15–20%）。只影響畫面，不影響模擬。
+const TARGET_W = 580;
 
 /** box：畫在頁面上的小框（圖鑑特效預覽），大小跟著畫布元素而不是整個視窗。 */
 export function createRenderer(canvas, { assets, content = null, box = false }) {
@@ -69,9 +71,19 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
     lastWin = sizeKey();
     const vw = box ? canvas.clientWidth || 640 : window.innerWidth, vh = box ? canvas.clientHeight || 360 : window.innerHeight;
     const cw = Math.max(320, Math.floor(vw * dpr)), ch = Math.max(180, Math.floor(vh * dpr));
-    scale = Math.max(1, Math.round(cw / (box ? 300 : TARGET_W))); // 小框拉近一點，看得清楚特效
-    W = Math.ceil(cw / scale);
-    H = Math.ceil(ch / scale);
+    if (box) { // 小框（圖鑑預覽）：拉近一點，看得清楚特效；整數倍
+      scale = Math.max(1, Math.round(cw / 300));
+      W = Math.ceil(cw / scale);
+      H = Math.ceil(ch / scale);
+    } else {
+      // 主畫面：橫向固定 TARGET_W 個像素。螢幕寬不是它的整數倍時，內部用「大一級」的整數倍畫，再交給瀏覽器平滑縮小——
+      // 每個像素一樣大（用最近點縮放會有的粗有的細、捲動時閃）。剛好整數倍時維持銳利的像素。
+      const per = cw / TARGET_W; // 一個像素佔幾個螢幕點（可以不是整數）
+      scale = Math.max(1, Math.ceil(per - 0.01));
+      W = TARGET_W;
+      H = Math.ceil(ch / per);
+      canvas.style.imageRendering = Math.abs(W * scale - cw) < 2 ? "pixelated" : "auto";
+    }
     canvas.width = W * scale;
     canvas.height = H * scale;
     if (!box) { canvas.style.width = `${window.innerWidth}px`; canvas.style.height = `${window.innerHeight}px`; }
