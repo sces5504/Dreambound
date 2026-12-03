@@ -38,6 +38,8 @@ index.html                 進入點（載入 src/main.js）
 package.json               npm start / npm test / npm run goldens
 demos/visual_styles/       新風格（樣板 A）的預覽頁與檢查工具（npm start 後開 /demos/visual_styles/）：demo.js 上半的舞台（八位角色＋棘足、裂冠）、roster.js 下半「全部敵人與首領」60 張自動輪播的小卡、sheet.mjs 檢查工具（放大圖、邊緣檢查）、real_poses.mjs（用圖鑑預覽世界真的跑每個單位、每一刻的姿勢都畫）；做法紀錄 docs/VISUAL_STYLE.md
 tools/serve.mjs            本機靜態伺服器（埠被占用會自動換）
+tools/audio/               音效／音樂製作（2026-12-03 起，ElevenLabs）：prompts.mjs 每個音檔的提示詞與用途、generate.mjs 呼叫 ElevenLabs 生成候選（原始檔在 assets/audio/_raw/，不進 git；金鑰在 ~/.config/elevenlabs/api_key）、process.mjs 切靜音／音量對齊／無縫循環 → assets/audio/takes/（不進 git）、elevenlabs.mjs API 包裝、promote.mjs 把選好的候選放進遊戲（sounds.json／music.json、README 音效表；--marks＝試聽頁匯出的選擇）、event_sites.mjs 掃描事件與介面音的發出位置 → src/audio/event_sites.js＋docs/AUDIO.md
+demos/audio_preview/       音效／音樂試聽頁（npm start 後開 /demos/audio_preview/）：聽每個候選、標記用哪個／重做、匯出給 Claude；「事件對照」分頁列出每個事件播什麼、在哪裡觸發
 tools/required_content_worklist.mjs  必做記憶／精粹對照工作表（規格 ID → 本作定義、處理器、規格文件）→ docs/required_content_worklist.json
 tools/freeze_sp_baseline.mjs 凍結單人逐 tick 基準（tests/baseline/；已凍結的不覆蓋；多人工作期間不要 --force）
 tools/balance.mjs          平衡模擬：node tools/balance.mjs 6 easy,normal（不同技巧的機器人勝率）
@@ -154,7 +156,8 @@ src/render/                ── 畫面（只讀模擬）──
   sprites/                 characters.js（女武神舊圖（?assets=alt 用））、heroes.js（舊的人形：伊芮、選角畫面鎖住角色的剪影）、props.js（場景物件、地上物品、祭壇晶核）、summons.js（英雄召喚物：芒童、熔心幼龍）、summons_styled.js（新風格的英雄召喚物：輕語的葉犬、月契躍的狼人 paintMoonWolf）
                            新風格（外觀翻新，docs/VISUAL_STYLE.md；逐隻進度 docs/VISUAL_UNITS.md）：style.js 風格設定、style_kit.js 共用繪圖工具（Sheet、motion、finishSprite）、creature_kit.js 敵人共用的肢體畫法（節肢腿、四足、人形的腿與手臂、袍子、尾巴、直刃、錐刺、浮空飄動）、forest.js 暮穗林的新繪製器（五隻小怪＋裂冠）、ink.js 靛痕庭的新繪製器（五隻＋兩位首領）
                            新風格的角色：hero_kit.js 共用畫法（frame、arm、legs、face…）、hero_<角色>.js 一位一個檔案（八位：正面／側面／背面＋武器）、hero_styled.js 登錄表（角色 id → 繪製器＋出手時的武器；paintHeroById 給選角與圖鑑；伊芮走 heroes.js 的舊圖）
-src/audio/sfx.js           WebAudio 程式音效＋可替換音檔槽（assets/audio/sounds.json）；prefetch.js＝讀取畫面預先下載音檔（cachedFetch）；音樂音量節點
+src/audio/sfx.js           聲音引擎（純顯示層）：讀 assets/audio/sounds.json、模擬事件 → 對照表 → 混音播放、介面音 ui（固定一個檔案）、區域環境音（只在房間）、按住分解的循環聲、音量；prefetch.js＝讀取畫面預先下載（音效＋標題音樂；大廳曲、環境音、其他曲子之後背景下載）；format.js＝.ogg／.m4a 自動選
+src/audio/event_sounds.js  模擬事件 → 播哪個聲音的唯一對照表（每個事件有聲音或標刻意安靜；多人分自己／隊友）；materials.js＝敵人 → 肉質（受擊／死亡聲）；mixer.js＝同時發聲上限 24、優先順序；boss_moves.js＝首領每一招的類型與屬性 → 起手／出手／命中／大招聲（每幀看 e.action）；fx_sounds.js＝記憶與精華的特效配方 → 聲音家族；event_sites.js＝自動產生的事件發出位置（tools/audio/event_sites.mjs）；人看的總表 docs/AUDIO.md
 src/audio/music.js         背景音樂槽（assets/audio/music.json → assets/audio/music/）：pickMusicSlot 選曲、循環、淡入淡出；槽位表在 assets/audio/README.md
 src/input/input.js         鍵鼠 → 命令；KEY_LABELS（按鍵顯示名稱，介面共用）
 src/ui/                    ── DOM 介面 ──
@@ -198,10 +201,10 @@ src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
 src/vendor/peerjs/         第三方 MIT WebRTC 函式庫 PeerJS 1.5.5（不要直接改；只有多人用 WebRTC 時載入）
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
                            單人逐 tick 基準（多人改造的安全網）：sp_scenarios.mjs（29 個情境）、sp_trace.mjs（錄製＋逐 tick 雜湊）、sp_baseline.test.mjs、baseline/（凍結的腳本與摘要）；
-                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；敵人的動作狀態（外觀翻新；含多人客端的姿勢）：enemy_anim.test.mjs；稽核修正的回歸測試：run_save_fixes.test.mjs（清房後存檔、迎接波、商人、拆解數字）、audit_sim_fixes.test.mjs（再按、暫時護甲、不可阻擋重疊、換配裝）、enemy_interrupt.test.mjs（敵人招式被打斷的善後、轉相）；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；敵人的範圍攻擊打到範圍裡的每一位英雄：coop_enemy_hits.test.mjs；房間之間的星座／精華效果算在對的玩家身上：coop_player_effects.test.mjs；給隊友的記憶效果（護爐境、伊芮的治療、葉旋步、蛇紋祝禱、淨域、勵嘯、淨泡、綻芽接、分光、嘲諷）與魂燈各自消耗：coop_ally_effects.test.mjs；持續型增益的身上特效（配方看的模擬狀態真的存在、不疊加、用掉／倒下就收）：buff_fx.test.mjs；隊友震動與預警後援：mate_feedback.test.mjs；同步：net_snapshot.test.mjs（含「每個記憶施放後狀態裡沒有實體物件」）、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）
+                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；敵人的動作狀態（外觀翻新；含多人客端的姿勢）：enemy_anim.test.mjs；稽核修正的回歸測試：run_save_fixes.test.mjs（清房後存檔、迎接波、商人、拆解數字）、audit_sim_fixes.test.mjs（再按、暫時護甲、不可阻擋重疊、換配裝）、enemy_interrupt.test.mjs（敵人招式被打斷的善後、轉相）；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；敵人的範圍攻擊打到範圍裡的每一位英雄：coop_enemy_hits.test.mjs；房間之間的星座／精華效果算在對的玩家身上：coop_player_effects.test.mjs；給隊友的記憶效果（護爐境、伊芮的治療、葉旋步、蛇紋祝禱、淨域、勵嘯、淨泡、綻芽接、分光、嘲諷）與魂燈各自消耗：coop_ally_effects.test.mjs；持續型增益的身上特效（配方看的模擬狀態真的存在、不疊加、用掉／倒下就收）：buff_fx.test.mjs；隊友震動與預警後援：mate_feedback.test.mjs；同步：net_snapshot.test.mjs（含「每個記憶施放後狀態裡沒有實體物件」）、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）；聲音：audio_slots.test.mjs（清單與檔案、選曲）、audio_events.test.mjs（每個事件都有對照、每隻敵人有肉質、自己／隊友分開、event_sites 沒過期、首領招式、技能特效聲）、audio_mixer.test.mjs（同時發聲上限）
 docs/                      PROGRESS、PLAN（含「多人合作」階段 M0–M7 與延後清單）、VISUAL_STYLE（外觀翻新：風格樣板、做法紀錄、使用者的決定；外觀工作先看）、VISUAL_UNITS（外觀翻新逐項紀錄：60 個敵人／首領的舊圖尺寸、招式、動作樣式、狀態；最後一節＝V4 驗收紀錄）、MULTIPLAYER_STATUS（多人現況總覽，接手先看）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、GAME_AUDIT（全遊戲稽核；最後一節＝2026-12-03 第二輪：已修的、還沒修的 bug、規格不符、視覺問題）、ENEMY_MOVES_AUDIT（小頭目與小怪的招式對照規格：小頭目已做完、小怪的差異清單待修）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
-                           ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要、LOOPS.md 週目與難度成長、LIMBO.md 靈薄獄、COOP.md 合作模式規格摘要）、AUDIO_REQUESTS（需要音效工作配合的事項）
-assets/audio/              自訂音檔：sounds.json（音效）、music.json＋music/（背景音樂）；README 有全部槽位
+                           ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要、LOOPS.md 週目與難度成長、LIMBO.md 靈薄獄、COOP.md 合作模式規格摘要）、AUDIO_REQUESTS（需要音效工作配合的事項）、AUDIO（自動產生：每個聲音在哪裡觸發）
+assets/audio/              音檔（ElevenLabs 生成）：sounds.json＋sfx/（音效）、music.json＋music/（背景音樂；.ogg＋.m4a）；README 有全部鍵、槽位、製作步驟與來源
 ```
 
 ## 硬性約束

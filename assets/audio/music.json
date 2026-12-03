@@ -1,26 +1,126 @@
 {
   "_說明": "背景音樂槽：把音檔放進 assets/audio/music/，再在這裡填「槽位: 檔名」。留空＝安靜。也可以填 { \"file\": \"x.ogg\", \"volume\": 0.8, \"loopStart\": 12.5 }。說明見 assets/audio/README.md。",
   "_crossfadeSeconds": 1.5,
-  "title": "",
-  "lobby": "",
+  "title": {
+    "file": "title_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 49
+  },
+  "lobby": {
+    "file": "lobby_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 55.02
+  },
   "zone_default": "",
-  "zone_duskhusk": "",
-  "zone_inkcourt": "",
-  "zone_darkcave": "",
-  "zone_kilnridge": "",
-  "zone_frostflint": "",
-  "zone_windmast": "",
-  "zone_hushbell": "",
-  "zone_pivotlight": "",
+  "zone_duskhusk": {
+    "file": "zone_duskhusk_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 69.49
+  },
+  "zone_inkcourt": {
+    "file": "zone_inkcourt_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 54.33
+  },
+  "zone_darkcave": {
+    "file": "zone_darkcave_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 56.99
+  },
+  "zone_kilnridge": {
+    "file": "zone_kilnridge_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 53.67
+  },
+  "zone_frostflint": {
+    "file": "zone_frostflint_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 55.55
+  },
+  "zone_windmast": {
+    "file": "zone_windmast_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 56.07
+  },
+  "zone_hushbell": {
+    "file": "zone_hushbell_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 51.34
+  },
+  "zone_pivotlight": {
+    "file": "zone_pivotlight_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 54.05
+  },
   "boss": "",
-  "boss_duskhusk": "",
-  "boss_inkcourt": "",
-  "boss_darkcave": "",
-  "boss_kilnridge": "",
-  "boss_frostflint": "",
-  "boss_windmast": "",
-  "boss_hushbell": "",
-  "boss_final": "",
-  "victory": "",
-  "defeat": ""
+  "boss_duskhusk": {
+    "file": "boss_duskhusk_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 57.98
+  },
+  "boss_inkcourt": {
+    "file": "boss_inkcourt_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 56.52
+  },
+  "boss_darkcave": {
+    "file": "boss_darkcave_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 54.11
+  },
+  "boss_kilnridge": {
+    "file": "boss_kilnridge_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 57.71
+  },
+  "boss_frostflint": {
+    "file": "boss_frostflint_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 52.95
+  },
+  "boss_windmast": {
+    "file": "boss_windmast_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 55.55
+  },
+  "boss_hushbell": {
+    "file": "boss_hushbell_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 56.13
+  },
+  "boss_final": {
+    "file": "boss_final_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 55.43
+  },
+  "victory": {
+    "file": "victory_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 25.25
+  },
+  "defeat": {
+    "file": "defeat_1.ogg",
+    "volume": 0.8,
+    "loopStart": 1,
+    "loopEnd": 23.95
+  }
 }

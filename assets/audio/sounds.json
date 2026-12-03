@@ -1,27 +1,638 @@
 {
   "_說明": "把音檔放進 assets/audio/，再在這裡填「音效鍵: 檔名」。留空的鍵會用程式合成音效。可填陣列（隨機挑一個）。",
-  "swing": "",
-  "swing_heavy": "",
-  "hit": "",
-  "crit": "",
-  "hit_hero": "",
-  "death": "",
-  "boss_death": "",
-  "dodge": "",
-  "perfect_dodge": "",
-  "parry": "",
-  "thrust": "",
-  "slam": "",
-  "spit": "",
-  "door_seal": "",
-  "room_clear": "",
-  "claim": "",
-  "ui_click": "",
-  "shot": "",
-  "levelup": "",
-  "shrine": "",
-  "pickup": "",
-  "dismantle_hold": "",
-  "dismantle_break": "",
-  "ambience_loop": ""
+  "swing": [
+    "sfx/swing_blade_1.ogg",
+    "sfx/swing_blade_2.ogg",
+    "sfx/swing_blade_3.ogg",
+    "sfx/swing_blade_4.ogg"
+  ],
+  "swing_rivet": [
+    "sfx/swing_rivet_1.ogg",
+    "sfx/swing_rivet_2.ogg",
+    "sfx/swing_rivet_3.ogg"
+  ],
+  "swing_claw": [
+    "sfx/swing_claw_1.ogg",
+    "sfx/swing_claw_2.ogg",
+    "sfx/swing_claw_3.ogg"
+  ],
+  "swing_heavy": [
+    "sfx/swing_heavy_1.ogg",
+    "sfx/swing_heavy_2.ogg",
+    "sfx/swing_heavy_3.ogg"
+  ],
+  "shot_rifle": [
+    "sfx/shot_rifle_1.ogg",
+    "sfx/shot_rifle_2.ogg",
+    "sfx/shot_rifle_3.ogg"
+  ],
+  "shot_ice": [
+    "sfx/shot_ice_1.ogg",
+    "sfx/shot_ice_2.ogg",
+    "sfx/shot_ice_3.ogg"
+  ],
+  "shot_page": [
+    "sfx/shot_page_1.ogg",
+    "sfx/shot_page_2.ogg",
+    "sfx/shot_page_3.ogg"
+  ],
+  "shot_moss": [
+    "sfx/shot_moss_1.ogg",
+    "sfx/shot_moss_2.ogg",
+    "sfx/shot_moss_3.ogg"
+  ],
+  "shot_star": [
+    "sfx/shot_star_1.ogg",
+    "sfx/shot_star_2.ogg",
+    "sfx/shot_star_3.ogg"
+  ],
+  "thrust": [
+    "sfx/thrust_1.ogg",
+    "sfx/thrust_2.ogg",
+    "sfx/thrust_3.ogg"
+  ],
+  "hit_flesh": [
+    "sfx/hit_flesh_1.ogg",
+    "sfx/hit_flesh_2.ogg",
+    "sfx/hit_flesh_3.ogg",
+    "sfx/hit_flesh_4.ogg"
+  ],
+  "hit_wood": [
+    "sfx/hit_wood_1.ogg",
+    "sfx/hit_wood_2.ogg",
+    "sfx/hit_wood_3.ogg",
+    "sfx/hit_wood_4.ogg"
+  ],
+  "hit_shell": [
+    "sfx/hit_shell_1.ogg",
+    "sfx/hit_shell_2.ogg",
+    "sfx/hit_shell_3.ogg",
+    "sfx/hit_shell_4.ogg"
+  ],
+  "hit_stone": [
+    "sfx/hit_stone_1.ogg",
+    "sfx/hit_stone_2.ogg",
+    "sfx/hit_stone_3.ogg",
+    "sfx/hit_stone_4.ogg"
+  ],
+  "hit_crystal": [
+    "sfx/hit_crystal_1.ogg",
+    "sfx/hit_crystal_2.ogg",
+    "sfx/hit_crystal_3.ogg",
+    "sfx/hit_crystal_4.ogg"
+  ],
+  "hit_spirit": [
+    "sfx/hit_spirit_1.ogg",
+    "sfx/hit_spirit_2.ogg",
+    "sfx/hit_spirit_3.ogg",
+    "sfx/hit_spirit_4.ogg"
+  ],
+  "hit_metal": [
+    "sfx/hit_metal_1.ogg",
+    "sfx/hit_metal_2.ogg",
+    "sfx/hit_metal_3.ogg",
+    "sfx/hit_metal_4.ogg"
+  ],
+  "hit_slime": [
+    "sfx/hit_slime_1.ogg",
+    "sfx/hit_slime_2.ogg",
+    "sfx/hit_slime_3.ogg",
+    "sfx/hit_slime_4.ogg"
+  ],
+  "crit_accent": [
+    "sfx/crit_accent_1.ogg",
+    "sfx/crit_accent_2.ogg",
+    "sfx/crit_accent_3.ogg"
+  ],
+  "death_flesh": [
+    "sfx/death_flesh_1.ogg",
+    "sfx/death_flesh_2.ogg",
+    "sfx/death_flesh_3.ogg"
+  ],
+  "death_wood": [
+    "sfx/death_wood_1.ogg",
+    "sfx/death_wood_2.ogg",
+    "sfx/death_wood_3.ogg"
+  ],
+  "death_shell": [
+    "sfx/death_shell_1.ogg",
+    "sfx/death_shell_2.ogg",
+    "sfx/death_shell_3.ogg"
+  ],
+  "death_stone": [
+    "sfx/death_stone_1.ogg",
+    "sfx/death_stone_2.ogg",
+    "sfx/death_stone_3.ogg"
+  ],
+  "death_crystal": [
+    "sfx/death_crystal_1.ogg",
+    "sfx/death_crystal_2.ogg",
+    "sfx/death_crystal_3.ogg"
+  ],
+  "death_spirit": [
+    "sfx/death_spirit_1.ogg",
+    "sfx/death_spirit_2.ogg",
+    "sfx/death_spirit_3.ogg"
+  ],
+  "death_metal": [
+    "sfx/death_metal_1.ogg",
+    "sfx/death_metal_2.ogg",
+    "sfx/death_metal_3.ogg"
+  ],
+  "death_slime": [
+    "sfx/death_slime_1.ogg",
+    "sfx/death_slime_2.ogg",
+    "sfx/death_slime_3.ogg"
+  ],
+  "enemy_warn": "sfx/enemy_warn_1.ogg",
+  "enemy_spit": [
+    "sfx/enemy_spit_1.ogg",
+    "sfx/enemy_spit_2.ogg",
+    "sfx/enemy_spit_3.ogg"
+  ],
+  "enemy_bolt": [
+    "sfx/enemy_bolt_1.ogg",
+    "sfx/enemy_bolt_2.ogg",
+    "sfx/enemy_bolt_3.ogg"
+  ],
+  "enemy_arrow": [
+    "sfx/enemy_arrow_1.ogg",
+    "sfx/enemy_arrow_2.ogg",
+    "sfx/enemy_arrow_3.ogg"
+  ],
+  "enemy_dash": [
+    "sfx/enemy_dash_1.ogg",
+    "sfx/enemy_dash_2.ogg",
+    "sfx/enemy_dash_3.ogg"
+  ],
+  "enemy_jump": [
+    "sfx/enemy_jump_1.ogg",
+    "sfx/enemy_jump_2.ogg",
+    "sfx/enemy_jump_3.ogg"
+  ],
+  "enemy_land": [
+    "sfx/enemy_land_1.ogg",
+    "sfx/enemy_land_2.ogg",
+    "sfx/enemy_land_3.ogg"
+  ],
+  "enemy_blink": [
+    "sfx/enemy_blink_1.ogg",
+    "sfx/enemy_blink_2.ogg",
+    "sfx/enemy_blink_3.ogg"
+  ],
+  "enemy_summon": "sfx/enemy_summon_1.ogg",
+  "boss_intro": "sfx/boss_intro_1.ogg",
+  "boss_phase": "sfx/boss_phase_1.ogg",
+  "boss_warn": "sfx/boss_warn_1.ogg",
+  "boss_charge": "sfx/boss_charge_1.ogg",
+  "boss_mark": "sfx/boss_mark_1.ogg",
+  "boss_land": [
+    "sfx/boss_land_1.ogg",
+    "sfx/boss_land_2.ogg",
+    "sfx/boss_land_3.ogg"
+  ],
+  "boss_death": "sfx/boss_death_1.ogg",
+  "hit_hero": [
+    "sfx/hero_hurt_1.ogg",
+    "sfx/hero_hurt_2.ogg",
+    "sfx/hero_hurt_3.ogg"
+  ],
+  "dodge": [
+    "sfx/dodge_1.ogg",
+    "sfx/dodge_2.ogg",
+    "sfx/dodge_3.ogg"
+  ],
+  "blink": [
+    "sfx/blink_1.ogg",
+    "sfx/blink_2.ogg",
+    "sfx/blink_3.ogg"
+  ],
+  "parry": "sfx/parry_1.ogg",
+  "block": [
+    "sfx/block_1.ogg",
+    "sfx/block_2.ogg",
+    "sfx/block_3.ogg"
+  ],
+  "shield_up": "sfx/shield_up_1.ogg",
+  "shield_break": "sfx/shield_break_1.ogg",
+  "stagger": "sfx/stagger_1.ogg",
+  "hero_down": "sfx/hero_down_1.ogg",
+  "hero_revive": "sfx/hero_revive_1.ogg",
+  "heal": "sfx/heal_1.ogg",
+  "pay_life": "sfx/pay_life_1.ogg",
+  "levelup": "sfx/levelup_1.ogg",
+  "ice_cast": [
+    "sfx/ice_cast_1.ogg",
+    "sfx/ice_cast_2.ogg",
+    "sfx/ice_cast_3.ogg"
+  ],
+  "ice_hit": [
+    "sfx/ice_hit_1.ogg",
+    "sfx/ice_hit_2.ogg",
+    "sfx/ice_hit_3.ogg"
+  ],
+  "fire_cast": [
+    "sfx/fire_cast_1.ogg",
+    "sfx/fire_cast_2.ogg",
+    "sfx/fire_cast_3.ogg"
+  ],
+  "fire_hit": [
+    "sfx/fire_hit_1.ogg",
+    "sfx/fire_hit_2.ogg",
+    "sfx/fire_hit_3.ogg"
+  ],
+  "light_cast": [
+    "sfx/light_cast_1.ogg",
+    "sfx/light_cast_2.ogg",
+    "sfx/light_cast_3.ogg"
+  ],
+  "light_hit": [
+    "sfx/light_hit_1.ogg",
+    "sfx/light_hit_2.ogg",
+    "sfx/light_hit_3.ogg"
+  ],
+  "dark_cast": [
+    "sfx/dark_cast_1.ogg",
+    "sfx/dark_cast_2.ogg",
+    "sfx/dark_cast_3.ogg"
+  ],
+  "dark_hit": [
+    "sfx/dark_hit_1.ogg",
+    "sfx/dark_hit_2.ogg",
+    "sfx/dark_hit_3.ogg"
+  ],
+  "magic_cast": [
+    "sfx/magic_cast_1.ogg",
+    "sfx/magic_cast_2.ogg",
+    "sfx/magic_cast_3.ogg"
+  ],
+  "magic_hit": [
+    "sfx/magic_hit_1.ogg",
+    "sfx/magic_hit_2.ogg",
+    "sfx/magic_hit_3.ogg"
+  ],
+  "explosion": [
+    "sfx/explosion_1.ogg",
+    "sfx/explosion_2.ogg",
+    "sfx/explosion_3.ogg"
+  ],
+  "chain": [
+    "sfx/chain_1.ogg",
+    "sfx/chain_2.ogg",
+    "sfx/chain_3.ogg"
+  ],
+  "spin": [
+    "sfx/spin_1.ogg",
+    "sfx/spin_2.ogg",
+    "sfx/spin_3.ogg"
+  ],
+  "buff": "sfx/buff_1.ogg",
+  "proc": "sfx/proc_1.ogg",
+  "summon": "sfx/summon_1.ogg",
+  "door_seal": "sfx/door_seal_1.ogg",
+  "exit_open": "sfx/exit_open_1.ogg",
+  "warp": "sfx/warp_1.ogg",
+  "room_clear": "sfx/room_clear_1.ogg",
+  "prop_break": [
+    "sfx/prop_break_1.ogg",
+    "sfx/prop_break_2.ogg",
+    "sfx/prop_break_3.ogg"
+  ],
+  "campfire": "sfx/campfire_1.ogg",
+  "shrine_appear": "sfx/shrine_appear_1.ogg",
+  "shrine_use": "sfx/shrine_use_1.ogg",
+  "item_drop": "sfx/item_drop_1.ogg",
+  "pickup": "sfx/pickup_1.ogg",
+  "dismantle_hold": {
+    "file": "sfx/dismantle_hold_1.ogg",
+    "loopStart": 1,
+    "loopEnd": 3.25
+  },
+  "dismantle_break": "sfx/dismantle_break_1.ogg",
+  "sell": "sfx/sell_1.ogg",
+  "shop_refresh": "sfx/shop_refresh_1.ogg",
+  "gold": [
+    "sfx/gold_1.ogg",
+    "sfx/gold_2.ogg",
+    "sfx/gold_3.ogg"
+  ],
+  "dust": [
+    "sfx/dust_1.ogg",
+    "sfx/dust_2.ogg",
+    "sfx/dust_3.ogg"
+  ],
+  "orb": [
+    "sfx/orb_1.ogg",
+    "sfx/orb_2.ogg",
+    "sfx/orb_3.ogg"
+  ],
+  "soul": "sfx/soul_1.ogg",
+  "ui_hover": "sfx/ui_hover_1.ogg",
+  "ui_click": "sfx/ui_click_1.ogg",
+  "ui_open": "sfx/ui_open_1.ogg",
+  "ui_close": "sfx/ui_close_1.ogg",
+  "ui_equip": "sfx/ui_equip_1.ogg",
+  "ui_deny": "sfx/ui_deny_1.ogg",
+  "ui_start": "sfx/ui_start_1.ogg",
+  "ui_claim": "sfx/ui_claim_1.ogg",
+  "party_notice": "sfx/party_notice_1.ogg",
+  "party_propose": "sfx/party_propose_1.ogg",
+  "party_cancel": "sfx/party_cancel_1.ogg",
+  "tutorial_done": "sfx/tutorial_done_1.ogg",
+  "amb_duskhusk": {
+    "file": "sfx/amb_duskhusk_1.ogg",
+    "loopStart": 1,
+    "loopEnd": 19.5
+  },
+  "amb_inkcourt": {
+    "file": "sfx/amb_inkcourt_1.ogg",
+    "loopStart": 1,
+    "loopEnd": 19.5
+  },
+  "amb_darkcave": {
+    "file": "sfx/amb_darkcave_1.ogg",
+    "loopStart": 1,
+    "loopEnd": 19.5
+  },
+  "amb_kilnridge": {
+    "file": "sfx/amb_kilnridge_1.ogg",
+    "loopStart": 1,
+    "loopEnd": 19.5
+  },
+  "amb_frostflint": {
+    "file": "sfx/amb_frostflint_1.ogg",
+    "loopStart": 1,
+    "loopEnd": 19.5
+  },
+  "amb_windmast": {
+    "file": "sfx/amb_windmast_1.ogg",
+    "loopStart": 1,
+    "loopEnd": 19.5
+  },
+  "amb_hushbell": {
+    "file": "sfx/amb_hushbell_1.ogg",
+    "loopStart": 1,
+    "loopEnd": 19.5
+  },
+  "amb_pivotlight": {
+    "file": "sfx/amb_pivotlight_1.ogg",
+    "loopStart": 1,
+    "loopEnd": 19.5
+  },
+  "boss_tell_melee": [
+    "sfx/boss_tell_melee_1.ogg",
+    "sfx/boss_tell_melee_2.ogg",
+    "sfx/boss_tell_melee_3.ogg"
+  ],
+  "boss_tell_slam": [
+    "sfx/boss_tell_slam_1.ogg",
+    "sfx/boss_tell_slam_2.ogg",
+    "sfx/boss_tell_slam_3.ogg"
+  ],
+  "boss_beam_charge": "sfx/boss_beam_charge_1.ogg",
+  "boss_summon": "sfx/boss_summon_1.ogg",
+  "boss_blink": [
+    "sfx/boss_blink_1.ogg",
+    "sfx/boss_blink_2.ogg",
+    "sfx/boss_blink_3.ogg"
+  ],
+  "boss_roar": "sfx/boss_roar_1.ogg",
+  "boss_void": "sfx/boss_void_1.ogg",
+  "boss_grab": "sfx/boss_grab_1.ogg",
+  "boss_guard": "sfx/boss_guard_1.ogg",
+  "boss_cast_holy": [
+    "sfx/boss_cast_holy_1.ogg",
+    "sfx/boss_cast_holy_2.ogg",
+    "sfx/boss_cast_holy_3.ogg"
+  ],
+  "boss_cast_ice": [
+    "sfx/boss_cast_ice_1.ogg",
+    "sfx/boss_cast_ice_2.ogg",
+    "sfx/boss_cast_ice_3.ogg"
+  ],
+  "boss_cast_fire": [
+    "sfx/boss_cast_fire_1.ogg",
+    "sfx/boss_cast_fire_2.ogg",
+    "sfx/boss_cast_fire_3.ogg"
+  ],
+  "boss_cast_star": [
+    "sfx/boss_cast_star_1.ogg",
+    "sfx/boss_cast_star_2.ogg",
+    "sfx/boss_cast_star_3.ogg"
+  ],
+  "boss_cast_dark": [
+    "sfx/boss_cast_dark_1.ogg",
+    "sfx/boss_cast_dark_2.ogg",
+    "sfx/boss_cast_dark_3.ogg"
+  ],
+  "boss_cast_earth": [
+    "sfx/boss_cast_earth_1.ogg",
+    "sfx/boss_cast_earth_2.ogg",
+    "sfx/boss_cast_earth_3.ogg"
+  ],
+  "boss_swing": [
+    "sfx/boss_swing_1.ogg",
+    "sfx/boss_swing_2.ogg",
+    "sfx/boss_swing_3.ogg",
+    "sfx/boss_swing_4.ogg"
+  ],
+  "boss_dash": [
+    "sfx/boss_dash_1.ogg",
+    "sfx/boss_dash_2.ogg",
+    "sfx/boss_dash_3.ogg"
+  ],
+  "boss_beam_fire": "sfx/boss_beam_fire_1.ogg",
+  "boss_volley": [
+    "sfx/boss_volley_1.ogg",
+    "sfx/boss_volley_2.ogg",
+    "sfx/boss_volley_3.ogg"
+  ],
+  "boss_slash_impact": [
+    "sfx/boss_slash_impact_1.ogg",
+    "sfx/boss_slash_impact_2.ogg",
+    "sfx/boss_slash_impact_3.ogg",
+    "sfx/boss_slash_impact_4.ogg"
+  ],
+  "boss_quake": [
+    "sfx/boss_quake_1.ogg",
+    "sfx/boss_quake_2.ogg",
+    "sfx/boss_quake_3.ogg"
+  ],
+  "boss_impact_holy": [
+    "sfx/boss_impact_holy_1.ogg",
+    "sfx/boss_impact_holy_2.ogg",
+    "sfx/boss_impact_holy_3.ogg",
+    "sfx/boss_impact_holy_4.ogg"
+  ],
+  "boss_impact_ice": [
+    "sfx/boss_impact_ice_1.ogg",
+    "sfx/boss_impact_ice_2.ogg",
+    "sfx/boss_impact_ice_3.ogg",
+    "sfx/boss_impact_ice_4.ogg"
+  ],
+  "boss_impact_fire": [
+    "sfx/boss_impact_fire_1.ogg",
+    "sfx/boss_impact_fire_2.ogg",
+    "sfx/boss_impact_fire_3.ogg",
+    "sfx/boss_impact_fire_4.ogg"
+  ],
+  "boss_impact_star": [
+    "sfx/boss_impact_star_1.ogg",
+    "sfx/boss_impact_star_2.ogg",
+    "sfx/boss_impact_star_3.ogg",
+    "sfx/boss_impact_star_4.ogg"
+  ],
+  "boss_impact_dark": [
+    "sfx/boss_impact_dark_1.ogg",
+    "sfx/boss_impact_dark_2.ogg",
+    "sfx/boss_impact_dark_3.ogg",
+    "sfx/boss_impact_dark_4.ogg"
+  ],
+  "boss_impact_earth": [
+    "sfx/boss_impact_earth_1.ogg",
+    "sfx/boss_impact_earth_2.ogg",
+    "sfx/boss_impact_earth_3.ogg",
+    "sfx/boss_impact_earth_4.ogg"
+  ],
+  "boss_ult_holy": "sfx/boss_ult_holy_1.ogg",
+  "boss_ult_ice": "sfx/boss_ult_ice_1.ogg",
+  "boss_ult_fire": "sfx/boss_ult_fire_1.ogg",
+  "boss_ult_star": "sfx/boss_ult_star_1.ogg",
+  "boss_ult_dark": "sfx/boss_ult_dark_1.ogg",
+  "boss_ult_earth": "sfx/boss_ult_earth_1.ogg",
+  "skill_blade": [
+    "sfx/skill_blade_1.ogg",
+    "sfx/skill_blade_2.ogg",
+    "sfx/skill_blade_3.ogg",
+    "sfx/skill_blade_4.ogg"
+  ],
+  "skill_slam": [
+    "sfx/skill_slam_1.ogg",
+    "sfx/skill_slam_2.ogg",
+    "sfx/skill_slam_3.ogg",
+    "sfx/skill_slam_4.ogg"
+  ],
+  "skill_blunt": [
+    "sfx/skill_blunt_1.ogg",
+    "sfx/skill_blunt_2.ogg",
+    "sfx/skill_blunt_3.ogg",
+    "sfx/skill_blunt_4.ogg"
+  ],
+  "skill_implosion": [
+    "sfx/skill_implosion_1.ogg",
+    "sfx/skill_implosion_2.ogg",
+    "sfx/skill_implosion_3.ogg"
+  ],
+  "skill_lightning": [
+    "sfx/skill_lightning_1.ogg",
+    "sfx/skill_lightning_2.ogg",
+    "sfx/skill_lightning_3.ogg",
+    "sfx/skill_lightning_4.ogg"
+  ],
+  "skill_arcane": [
+    "sfx/skill_arcane_1.ogg",
+    "sfx/skill_arcane_2.ogg",
+    "sfx/skill_arcane_3.ogg",
+    "sfx/skill_arcane_4.ogg"
+  ],
+  "skill_nature": [
+    "sfx/skill_nature_1.ogg",
+    "sfx/skill_nature_2.ogg",
+    "sfx/skill_nature_3.ogg",
+    "sfx/skill_nature_4.ogg"
+  ],
+  "skill_water": [
+    "sfx/skill_water_1.ogg",
+    "sfx/skill_water_2.ogg",
+    "sfx/skill_water_3.ogg",
+    "sfx/skill_water_4.ogg"
+  ],
+  "skill_beam": [
+    "sfx/skill_beam_1.ogg",
+    "sfx/skill_beam_2.ogg",
+    "sfx/skill_beam_3.ogg"
+  ],
+  "lightning_cast": [
+    "sfx/lightning_cast_1.ogg",
+    "sfx/lightning_cast_2.ogg",
+    "sfx/lightning_cast_3.ogg"
+  ],
+  "nature_cast": [
+    "sfx/nature_cast_1.ogg",
+    "sfx/nature_cast_2.ogg",
+    "sfx/nature_cast_3.ogg"
+  ],
+  "water_cast": [
+    "sfx/water_cast_1.ogg",
+    "sfx/water_cast_2.ogg",
+    "sfx/water_cast_3.ogg"
+  ],
+  "proc_fire": [
+    "sfx/proc_fire_1.ogg",
+    "sfx/proc_fire_2.ogg",
+    "sfx/proc_fire_3.ogg"
+  ],
+  "proc_ice": [
+    "sfx/proc_ice_1.ogg",
+    "sfx/proc_ice_2.ogg",
+    "sfx/proc_ice_3.ogg"
+  ],
+  "proc_holy": [
+    "sfx/proc_holy_1.ogg",
+    "sfx/proc_holy_2.ogg",
+    "sfx/proc_holy_3.ogg"
+  ],
+  "proc_impact": [
+    "sfx/proc_impact_1.ogg",
+    "sfx/proc_impact_2.ogg",
+    "sfx/proc_impact_3.ogg"
+  ],
+  "proc_arcane": [
+    "sfx/proc_arcane_1.ogg",
+    "sfx/proc_arcane_2.ogg",
+    "sfx/proc_arcane_3.ogg"
+  ],
+  "proc_lightning": [
+    "sfx/proc_lightning_1.ogg",
+    "sfx/proc_lightning_2.ogg",
+    "sfx/proc_lightning_3.ogg"
+  ],
+  "proc_shadow": [
+    "sfx/proc_shadow_1.ogg",
+    "sfx/proc_shadow_2.ogg",
+    "sfx/proc_shadow_3.ogg"
+  ],
+  "proc_nature": [
+    "sfx/proc_nature_1.ogg",
+    "sfx/proc_nature_2.ogg",
+    "sfx/proc_nature_3.ogg"
+  ],
+  "boss_intro_holy": "sfx/boss_intro_holy_1.ogg",
+  "boss_phase_holy": "sfx/boss_phase_holy_1.ogg",
+  "boss_death_holy": "sfx/boss_death_holy_1.ogg",
+  "boss_intro_ice": "sfx/boss_intro_ice_1.ogg",
+  "boss_phase_ice": "sfx/boss_phase_ice_1.ogg",
+  "boss_death_ice": "sfx/boss_death_ice_1.ogg",
+  "boss_intro_fire": "sfx/boss_intro_fire_1.ogg",
+  "boss_phase_fire": "sfx/boss_phase_fire_1.ogg",
+  "boss_death_fire": "sfx/boss_death_fire_1.ogg",
+  "boss_intro_star": "sfx/boss_intro_star_1.ogg",
+  "boss_phase_star": "sfx/boss_phase_star_1.ogg",
+  "boss_death_star": "sfx/boss_death_star_1.ogg",
+  "boss_intro_dark": "sfx/boss_intro_dark_1.ogg",
+  "boss_phase_dark": "sfx/boss_phase_dark_1.ogg",
+  "boss_death_dark": "sfx/boss_death_dark_1.ogg",
+  "boss_intro_earth": "sfx/boss_intro_earth_1.ogg",
+  "boss_phase_earth": "sfx/boss_phase_earth_1.ogg",
+  "boss_death_earth": "sfx/boss_death_earth_1.ogg",
+  "status_stun": [
+    "sfx/status_stun_1.ogg",
+    "sfx/status_stun_2.ogg",
+    "sfx/status_stun_3.ogg"
+  ],
+  "status_root": [
+    "sfx/status_root_1.ogg",
+    "sfx/status_root_2.ogg",
+    "sfx/status_root_3.ogg"
+  ]
 }

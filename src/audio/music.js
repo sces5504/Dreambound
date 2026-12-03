@@ -7,6 +7,8 @@ export const MUSIC_MANIFEST = "assets/audio/music.json";
 export const MUSIC_DIR = "assets/audio/music/";
 /** 最終首領所在的區域（樞光庭：三誓斷界者）。這一區的首領房放 boss_final。 */
 export const FINAL_ZONE = "zone.pivotlight";
+import { audioFile } from "./format.js";
+
 const DEFAULT_FADE = 1.5; // 秒
 
 /** 區域 id → 槽名用的短名（zone.duskhusk → duskhusk）。 */
@@ -83,7 +85,7 @@ export function createMusic(ctx, destination, { fetchImpl = (...a) => globalThis
 
   function load(file) {
     if (!buffers.has(file)) {
-      buffers.set(file, fetchImpl(MUSIC_DIR + file)
+      buffers.set(file, fetchImpl(MUSIC_DIR + audioFile(file))
         .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); })
         .then((data) => ctx.decodeAudioData(data))
         .catch((err) => { if (!warned.has(file)) { warned.add(file); log.warn?.(`音樂 ${MUSIC_DIR}${file} 讀取失敗，這首改為安靜`, err); } return null; }));
@@ -113,7 +115,9 @@ export function createMusic(ctx, destination, { fetchImpl = (...a) => globalThis
     src.connect(gain).connect(destination);
     src.start();
     fadeOut(current);
+    const outgoing = current?.file;
     current = { file, src, gain };
+    for (const f of [...buffers.keys()]) if (f !== file && f !== outgoing) buffers.delete(f); // 只留現在與淡出中的兩首解碼後的資料（一首約 20 MB；原始位元組還在下載快取裡）
   }
 
   async function apply(slot) {

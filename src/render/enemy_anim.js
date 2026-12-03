@@ -16,7 +16,7 @@ const HOLD_PREFIX = /^(wave|fall|lines|seed|step)/;
  * over＝這隻繪製器自己的「階段名稱 → windup／hold／loop／strike／rest」（沒有就看上面兩個共用集合）；只想改某一招的某個階段就寫「招式名稱.階段名稱」。
  * loop＝跟 hold 一樣維持出手姿勢，但循環格數 cycle 照走（0..15）。strike＝沒有蓄勢的瞬發招式：這個階段一開始就是出手姿勢，停一下再收回。
  */
-function phaseKind(name, over, moveName) {
+export function phaseKind(name, over, moveName) { // 也給 src/audio/boss_moves.js 用（首領出手的聲音對上出手姿勢）
   if (!name) return "none";
   const own = over?.[`${moveName}.${name}`] ?? over?.[name];
   if (own) return own;

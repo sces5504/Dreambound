@@ -1,6 +1,7 @@
 // 讀取畫面（使用者 2026-11-30：開遊戲時先把該載入、該下載的弄好，要有進度條、風格符合遊戲）：
 // 畫面本體寫在 index.html（#loading，程式還在下載時就看得到）；這裡負責進度條、狀態文字、輪播小提示與飄起的餘燼，
-// runLoading(tasks) 依權重合計各工作的進度，全部完成後淡出。純介面層（Math.random 沒關係）。呼叫者：main.js。
+// runLoading(tasks, { needGesture }) 依權重合計各工作的進度，全部完成後淡出。純介面層（Math.random 沒關係）。呼叫者：main.js。
+// needGesture()＝true 時（瀏覽器還不准發聲），載完先停在「點一下或按任意鍵進入」，玩家按下去那一刻聲音就解鎖、標題音樂跟著標題畫面出來（使用者 2026-12-03）。
 
 import { t } from "../content/locale.js";
 
@@ -10,7 +11,7 @@ const TIPS = ["loading.tip1", "loading.tip2", "loading.tip3", "loading.tip4", "l
  * @param {Array<{ label: string, weight: number, run: (progress: (fraction) => void) => Promise }>} tasks 依序執行（各自回報 0–1 進度）
  * @returns {Promise<void>} 全部完成（畫面開始淡出時 resolve）
  */
-export async function runLoading(tasks) {
+export async function runLoading(tasks, { needGesture = () => false } = {}) {
   const root = document.getElementById("loading");
   if (!root) { for (const task of tasks) await task.run(() => {}); return; }
   const fill = root.querySelector(".ld-fill"), spark = root.querySelector(".ld-spark");
@@ -39,6 +40,14 @@ export async function runLoading(tasks) {
   }
   status.textContent = t("loading.ready");
   clearInterval(tipTimer);
+  if (needGesture()) {
+    status.textContent = t("loading.enter");
+    root.classList.add("await-gesture");
+    await new Promise((r) => {
+      const go = () => { window.removeEventListener("pointerdown", go, true); window.removeEventListener("keydown", go, true); r(); };
+      window.addEventListener("pointerdown", go, true); window.addEventListener("keydown", go, true); // main.js 的同一個事件會解鎖聲音
+    });
+  }
   await new Promise((r) => setTimeout(r, 250));
   root.classList.add("done");
   setTimeout(() => { stopEmbers(); root.remove(); }, 1000);

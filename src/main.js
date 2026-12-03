@@ -28,7 +28,7 @@ import { t } from "./content/locale.js";
 import { loadSettings, saveSettings, SHAKE_LEVELS } from "./ui/settings.js";
 import { createTitleIdle } from "./ui/title_idle.js";
 import { runLoading } from "./ui/loading_screen.js";
-import { prefetchAudio } from "./audio/prefetch.js";
+import { prefetchAudio, warmLaterMusic } from "./audio/prefetch.js";
 import { startMultiplayer, createLobbyController } from "./net/mp_boot.js"; // 多人：大廳控制器；開發用入口 ?mp=host｜join
 
 const params = new URLSearchParams(location.search);
@@ -557,13 +557,14 @@ window.__db = {
 // 讀取畫面（src/ui/loading_screen.js）：先把特效模組、音檔、字型都載好，畫一點標題畫面暖好快取，再開始主迴圈
 runLoading([
   { label: t("loading.fx"), weight: 6, run: (p) => renderer.preloadAllFx((d, n) => p(n ? d / n : 1)) },
-  { label: t("loading.audio"), weight: 2, run: (p) => prefetchAudio((d, n) => p(n ? d / n : 1)) },
+  { label: t("loading.audio"), weight: 2, run: async (p) => { await prefetchAudio((d, n) => p(n ? d / n : 1)); audio.prepare(); } }, // prepare：先建好音訊並解碼（瀏覽器准的話直接就能發聲）
   { label: t("loading.fonts"), weight: 1, run: async () => { await document.fonts?.ready; } },
   { label: t("loading.warm"), weight: 1, run: async (p) => { // 先畫幾幀標題示範戰鬥：地面、精靈、特效的快取第一次建好，進畫面不卡
     renderer.setWorld(attract); renderedWorld = attract;
     for (let i = 0; i < 20; i++) { tick(); if (i % 4 === 3) { renderer.render(attract, DT * 4, "title"); p(i / 20); await new Promise((r) => setTimeout(r, 0)); } }
   } },
-]).then(() => {
+ ], { needGesture: () => !muted && !replayName && audio.state !== "running" }).then(() => {
+  if (!muted) warmLaterMusic(); // 其他曲子在背景慢慢下載
   if (replayName) startReplay(replayName);
   if (!mp && mpLobby.rejoin()) view = "game"; // 多人客端剛重新整理：自動連回原本的房間（60 秒內）
   else if (!mp && mpLobby.invitedCode) view = "lobby"; // 邀請連結（?room=房間碼）：直接到大廳，房間碼已經填好

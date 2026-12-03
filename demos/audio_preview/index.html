@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Dreambound 音效／音樂試聽</title>
+<!-- 試聽頁（npm start 後開 /demos/audio_preview/）：聽 ElevenLabs 生成的每個候選版本、標記要用哪個／要重做，匯出給 Claude 套用。
+     讀 assets/audio/takes/index.json（tools/audio/process.mjs 產生）、assets/audio/sounds.json、music.json；程式在 preview.js。 -->
+<style>
+  :root { --bg: #12110f; --panel: #1c1a17; --line: #2e2a24; --text: #e9e1d2; --dim: #9a907f; --warm: #f0b45a; --good: #7fc77a; --bad: #e0705f; --pick: #3b3220; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 "PingFang TC", "Noto Sans TC", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: #0d0c0bf2; border-bottom: 1px solid var(--line); padding: 12px 24px; display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 18px; margin: 0; color: var(--warm); letter-spacing: .04em; }
+  header .stat { color: var(--dim); font-size: 13px; }
+  header label { display: flex; gap: 8px; align-items: center; color: var(--dim); }
+  button { background: #2a261f; color: var(--text); border: 1px solid #3d372d; border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--warm); }
+  button.primary { background: var(--warm); color: #1a1408; border-color: var(--warm); font-weight: 600; }
+  main { padding: 16px 24px 80px; max-width: 1200px; margin: 0 auto; }
+  nav.tabs { display: flex; gap: 6px; margin: 4px 0 16px; flex-wrap: wrap; }
+  nav.tabs button.on { background: var(--pick); border-color: var(--warm); color: var(--warm); }
+  section h2 { font-size: 15px; color: var(--warm); margin: 26px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .item { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 10px 0; display: grid; grid-template-columns: 220px 1fr; gap: 6px 16px; }
+  .item.marked-redo { border-color: #6a3a32; }
+  .item.marked-pick { border-color: #4b6a38; }
+  .item .name { font-weight: 600; }
+  .item .id { color: var(--dim); font: 12px ui-monospace, Menlo, monospace; }
+  .item .use { color: var(--text); }
+  .item .ingame { font-size: 12px; color: var(--good); }
+  .item details { color: var(--dim); font-size: 12px; grid-column: 2; }
+  .takes { display: flex; gap: 8px; flex-wrap: wrap; grid-column: 2; }
+  .take { display: flex; align-items: center; gap: 4px; background: #24211c; border: 1px solid #353028; border-radius: 8px; padding: 4px 6px; }
+  .take.pick { background: var(--pick); border-color: var(--good); }
+  .take.redo { opacity: .55; border-color: var(--bad); }
+  .take .play { min-width: 64px; }
+  .take .meta { color: var(--dim); font-size: 11px; font-family: ui-monospace, Menlo, monospace; }
+  .take .mk { padding: 3px 7px; }
+  .take.pick .mk.ok { color: var(--good); border-color: var(--good); }
+  .take.redo .mk.no { color: var(--bad); border-color: var(--bad); }
+  .row2 { grid-column: 2; display: flex; gap: 8px; align-items: center; }
+  .row2 input { flex: 1; background: #15130f; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; }
+  .redoall.on { color: var(--bad); border-color: var(--bad); }
+  .player { grid-column: 2; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .player progress { width: 320px; height: 8px; accent-color: var(--warm); }
+  .player .time { color: var(--dim); font: 12px ui-monospace, Menlo, monospace; min-width: 120px; }
+  table.map { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.map th, table.map td { border-bottom: 1px solid var(--line); text-align: left; padding: 5px 6px; vertical-align: top; }
+  table.map th { color: var(--warm); position: sticky; top: 56px; background: var(--bg); }
+  table.map td code { color: #c9b98f; }
+  .quiet { color: var(--dim); }
+  .hint { color: var(--dim); font-size: 13px; margin: 6px 0 0; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--warm); color: #1a1408; padding: 8px 16px; border-radius: 8px; font-weight: 600; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dreambound 音效／音樂試聽</h1>
+  <span class="stat" id="stat"></span>
+  <label>音量 <input type="range" id="vol" min="0" max="1" step="0.01" value="0.7"></label>
+  <button id="stop">■ 全部停止</button>
+  <button class="primary" id="export">複製我的選擇（貼給 Claude）</button>
+  <button id="clear">清除標記</button>
+</header>
+<main>
+  <p class="hint">點數字播放候選版本。<b>✓</b>＝用這個、<b>✗</b>＝這個不行；整個都不好就按「全部重做」並寫一句想要怎樣（例：「太尖、要更低沉」）。標記存在這個瀏覽器裡，按「複製我的選擇」貼給 Claude 就會套用。</p>
+  <nav class="tabs" id="tabs"></nav>
+  <div id="list"></div>
+</main>
+<div id="toast"></div>
+<script type="module" src="./preview.js"></script>
+</body>
+</html>

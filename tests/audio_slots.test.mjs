@@ -1,7 +1,9 @@
 // 音效／音樂的可替換音檔槽（assets/audio/sounds.json、music.json；src/audio/sfx.js、music.js）：
 // 清單和程式一致、README 有列、選曲規則、沒填或讀不到音檔時安靜不出錯。
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { createContent } from "../src/content/index.js";
+import { ALL_EVENT_KEYS } from "../src/audio/event_sounds.js";
+import { UI_KEYS, BOSS_MOVE_KEYS } from "../src/audio/sfx.js";
 import { musicSlots, musicSlotChain, pickMusicSlot, resolveMusic, createMusic, FINAL_ZONE } from "../src/audio/music.js";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -31,16 +33,28 @@ export default {
     t.eq(realKeys(music).sort(), [...slots].sort(), "新增區域要補 music.json");
     for (const k of ["title", "lobby", "boss", "boss_final", "victory", "defeat", "zone_default"]) t.ok(slots.includes(k), k);
     for (const k of slots) t.ok(readme.includes("`" + k + "`"), `README 沒列 ${k}`);
-    t.ok(realKeys(music).every((k) => music[k] === ""), "預設全部空（沒有附音檔）");
+    for (const k of realKeys(music)) {
+      const f = typeof music[k] === "string" ? music[k] : music[k]?.file;
+      if (!f) continue;
+      t.ok(existsSync(new URL(`../assets/audio/music/${f}`, import.meta.url)), `music.json ${k} 的檔案不存在：${f}`);
+      t.ok(existsSync(new URL(`../assets/audio/music/${f.replace(/\.ogg$/, ".m4a")}`, import.meta.url)), `${k} 少了 Safari 用的 .m4a`);
+    }
   },
 
-  "sounds.json 的鍵＝sfx.js 裡 sample() 用到的鍵；README 每個鍵都有列"(t) {
-    const src = read("src/audio/sfx.js");
-    const used = new Set();
-    for (const m of src.matchAll(/sample\(([^)]*?)(?:,\s*\{|\))/g)) for (const q of m[1].matchAll(/"([a-z_]+)"/g)) used.add(q[1]);
-    t.ok(used.has("swing_heavy") && used.has("ambience_loop"), "解析得到三元運算子裡的鍵");
-    t.eq(realKeys(sounds).sort(), [...used].sort());
-    for (const k of used) t.ok(readme.includes("`" + k + "`"), `README 沒列 ${k}`);
+  "sounds.json 的鍵＝事件對照表＋介面音＋首領招式＋按住分解用到的鍵（加上每區環境音）；檔案都在、都有 .m4a；README 每個鍵都有列"(t) {
+    const used = new Set([...ALL_EVENT_KEYS, ...UI_KEYS, ...BOSS_MOVE_KEYS, "dismantle_hold"]);
+    const zoneAmb = realKeys(sounds).filter((k) => /^amb_/.test(k)); // 區域環境音（sfx.js 用 amb_<區域> 組出鍵名）
+    for (const k of zoneAmb) t.ok(zoneIds.some((z) => `amb_${z.replace(/^zone\./, "")}` === k), `${k} 不是任何區域`);
+    t.eq(realKeys(sounds).filter((k) => !zoneAmb.includes(k)).sort(), [...used].sort(), "對照表用到的鍵要在 sounds.json，沒用到的不要留");
+    for (const k of [...used, ...zoneAmb]) t.ok(readme.includes("`" + k + "`"), `README 沒列 ${k}`);
+    for (const k of realKeys(sounds)) for (const e of [sounds[k]].flat()) {
+      const f = typeof e === "string" ? e : e?.file;
+      t.ok(f, `sounds.json ${k} 沒有檔案`);
+      t.ok(existsSync(new URL(`../assets/audio/${f}`, import.meta.url)), `sounds.json ${k} 的檔案不存在：${f}`);
+      t.ok(existsSync(new URL(`../assets/audio/${f.replace(/\.ogg$/, ".m4a")}`, import.meta.url)), `${k} 少了 Safari 用的 .m4a`);
+      if (typeof e === "object") t.ok(e.loopEnd > e.loopStart, `${k} 的循環點`);
+    }
+    for (const k of UI_KEYS) t.ok(typeof sounds[k] === "string", `介面音 ${k} 固定一個檔案（使用者：按鈕每次不一樣很怪）`);
   },
 
   "選曲：標題、大廳／圖鑑、地圖與房間＝該區、首領房＝該區首領、最終區＝boss_final、結算勝敗"(t) {
@@ -65,7 +79,7 @@ export default {
     t.eq(musicSlotChain("boss_final"), ["boss_final", "boss"]);
     t.eq(resolveMusic({ boss: "b.ogg" }, "boss_final"), { slot: "boss", entry: { volume: 1, file: "b.ogg" } });
     t.eq(resolveMusic({ zone_default: { file: "z.ogg", volume: 0.5 } }, "zone_hushbell").entry.volume, 0.5);
-    t.eq(resolveMusic(music, "boss_final"), null, "預設清單全空");
+    t.eq(resolveMusic({}, "boss_final"), null, "清單全空＝null");
   },
 
   async "播放器：清單全空＝不讀任何音檔；讀不到的檔案只警告一次、安靜；有檔案就循環播放，同一首不重頭"(t) {
@@ -73,7 +87,7 @@ export default {
     const log = { warn: (...a) => warns.push(a) };
     // 1) 預設（全空）
     let ctx = fakeCtx();
-    let player = createMusic(ctx, {}, { fetchImpl: async (url) => { fetched.push(url); return response(true, music); }, log });
+    let player = createMusic(ctx, {}, { fetchImpl: async (url) => { fetched.push(url); return response(true, {}); }, log });
     player.play("title"); await player.settle();
     t.eq(fetched, ["assets/audio/music.json"]);
     t.eq(ctx.started.length, 0);
