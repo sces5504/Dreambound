@@ -124,7 +124,7 @@ const locale = {
   ...T("last_starlight", "殘星守望", "每 {p.cooldown} 秒，此技能的施放被強化：在面向方向最近的敵人處（{p.maxRange} 格內）產生黑洞，{p.duration} 秒內每 {p.interval} 秒對 {p.radius} 格內敵人造成 {g.apRatio} AP 光屬性魔法傷害，並把 {p.pull} 格內的敵人吸向中心。"),
   // 引路針的任務標記、詛咒、料理鍋的菜（src/run/gem_effects.js；名稱本作命名）
   "roommod.guiding_rift.name": "北極星的指引",
-  "roommod.guiding_rift.desc": "引路針・滿指向這裡：清掉這個房間，祭壇旁會留下一份獎賞（本作設計：獨特記憶）。",
+  "roommod.guiding_rift.desc": "引路針・滿指向這裡：清掉這個房間，祭壇旁會留下一份獎賞（獨特記憶）。",
   "rmm.curse.crippling_anxiety": "惶惶",
   "rmm.cooking.cookAd": "燉尾刺生魚片：攻擊力 +{n}", "rmm.cooking.cookAp": "墨河拿鐵：法力 +{n}", "rmm.cooking.cookArmor": "星塵湯：護甲 +{n}",
   "rmm.cooking.cookCrit": "辣炒蛛足：暴擊率 +{n}%", "rmm.cooking.cookHp": "葉犬沙拉：最大生命 +{n}", "rmm.cooking.cookGold": "炸金條：金幣 +{n}",

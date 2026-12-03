@@ -27,8 +27,8 @@ const definitions = [];
 // 圖鑑「房間」分頁用的文字（src/ui/screen_codex.js、room_minimap.js）
 const locale = {
   "ui.codex.legacyRooms": "手做房間（舊版，舊存檔用）",
-  "ui.codex.sections": "區段", "ui.codex.combatSections": "戰鬥區段", "ui.codex.specRoom": "規格房號",
-  "ui.codex.roomHint": "依規格包的原版房間佈局（導航網格）。走進戰鬥區段才開戰，房門關上；全部區段清完、出口開啟後按 F 離開。",
+  "ui.codex.sections": "區段", "ui.codex.combatSections": "戰鬥區段", "ui.codex.specRoom": "房號",
+  "ui.codex.roomHint": "走進戰鬥區段才開戰，房門關上；全部區段清完、出口開啟後按 F 離開。",
   "ui.codex.map.hero": "英雄出生", "ui.codex.map.exit": "出口", "ui.codex.map.section": "戰鬥區段", "ui.codex.map.door": "房門",
   "ui.codex.map.altar": "祭壇／商人", "ui.codex.map.link": "傳送祭壇",
   "ui.exitPrompt": "離開",

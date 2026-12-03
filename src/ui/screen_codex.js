@@ -102,12 +102,12 @@ export function codexScreen({ content, audio, actions }, state) {
       const dmg = Object.entries(def.params.dmg ?? {}).map(([k, s]) => `<span class="tag">${esc(k)}：${esc(coefText(s))}</span>`).join("");
       return `<div class="cx-head">${iconImg(def, "big")}<div><h2 style="color:var(--rc)" class="r-${rarityOf(def)}">${esc(t(def.nameKey))}</h2><div class="sub">${esc(t("item.skill"))}・${esc(owner ? t(owner.nameKey) : t("ui.codex.common"))}${def.params.cooldown ? `・${esc(t("ui.cooldown"))} ${def.params.cooldown}s` : ""}</div></div></div>
         <p class="cx-desc">${describe(content, def, { stats })}</p>${rulesHtml(def)}<div class="cx-tags">${dmg}</div>
-        <div class="cx-preview" data-preview-host="${def.id}"><span class="cx-preview-label">${esc(t("ui.codex.preview"))}</span></div><div class="cx-ref">${esc(def.sourceRef ?? "")}</div>`;
+        <div class="cx-preview" data-preview-host="${def.id}"><span class="cx-preview-label">${esc(t("ui.codex.preview"))}</span></div>`;
     }
     if (def.kind === "essence") {
       const q = [30, 100, 300];
       return `<div class="cx-head">${iconImg(def, "big")}<div><h2 class="r-${rarityOf(def)}" style="color:var(--rc)">${esc(t(def.nameKey))}</h2><div class="sub">${esc(t("item.essence"))}・${esc(t("rarity." + (def.rarity ?? "common")))}</div></div></div>
-        ${rulesHtml(def)}${q.map((quality) => `<div class="cx-q"><small>${esc(t("ui.quality"))} ${quality}</small><p class="cx-desc">${describe(content, def, { quality })}</p></div>`).join("")}<div class="cx-ref">${esc(def.sourceRef ?? "")}</div>`;
+        ${rulesHtml(def)}${q.map((quality) => `<div class="cx-q"><small>${esc(t("ui.quality"))} ${quality}</small><p class="cx-desc">${describe(content, def, { quality })}</p></div>`).join("")}`;
     }
     if (def.kind === "rules") {
       const p = (k) => `<p class="cx-desc">${esc(t(k))}</p>`;
@@ -117,7 +117,7 @@ export function codexScreen({ content, audio, actions }, state) {
     }
     if (def.kind === "star") {
       const levels = def.params.values.map((_, i) => `<div class="cx-q"><small>${esc(t("ui.stars.level"))} ${i + 1}</small><p class="cx-desc">${describe(content, def, { starLevel: i + 1 })}</p></div>`).join("");
-      return `<div class="cx-head">${iconImg(def, "big")}<div><h2>${esc(t(def.nameKey))}</h2><div class="sub">${esc(t("ui.stars"))}・${esc(t("star.cat." + def.category))}</div></div></div>${levels}<div class="cx-ref">${esc(def.sourceRef ?? "")}</div>`;
+      return `<div class="cx-head">${iconImg(def, "big")}<div><h2>${esc(t(def.nameKey))}</h2><div class="sub">${esc(t("ui.stars"))}・${esc(t("star.cat." + def.category))}</div></div></div>${levels}`;
     }
     if (def.kind === "enemy") {
       const sc = difficultyScale("normal");
@@ -152,14 +152,14 @@ export function codexScreen({ content, audio, actions }, state) {
         <p class="cx-desc">${esc(t(def.descKey))}</p>
         <div class="cx-stats"><div><small>${esc(t("ui.codex.mirageHp"))}</small><b>×${p.maxHealthRatio}</b></div><div><small>${esc(t("ui.codex.mirageShield"))}</small><b>×${p.shieldMaxHealthRatio}</b></div><div><small>${esc(t("ui.codex.mirageTier"))}</small><b>${tier}</b></div></div>
         <p class="cx-desc">${esc(note)}</p>
-        <div class="cx-tags"><span class="tag">${esc(t("ui.codex.unstoppable"))}</span></div><div class="cx-ref">${esc(def.sourceRef)}</div>`;
+        <div class="cx-tags"><span class="tag">${esc(t("ui.codex.unstoppable"))}</span></div>`;
     }
     if (def.kind === "roommod") {
       const r = def.record;
       const mode = [t("ui.codex.modeChance"), t("ui.codex.modeCount"), t("ui.codex.modeRatio")][r.spawnType];
       return `<div class="cx-head">${iconImg(def, "big")}<div><h2>${esc(t(def.nameKey))}</h2><div class="sub">${esc(t("ui.codex.roommods"))}</div></div></div>
         <p class="cx-desc">${describe(content, def)}</p>
-        <div class="cx-tags"><span class="tag">${esc(mode)} ${r.chance}</span>${r.isMain ? `<span class="tag">${esc(t("ui.codex.mainMod"))}</span>` : ""}${r.modifiesRewards ? `<span class="tag">${esc(t("ui.codex.rewardMod"))}</span>` : ""}</div><div class="cx-ref">${esc(def.sourceRef)}</div>`;
+        <div class="cx-tags"><span class="tag">${esc(mode)} ${r.chance}</span>${r.isMain ? `<span class="tag">${esc(t("ui.codex.mainMod"))}</span>` : ""}${r.modifiesRewards ? `<span class="tag">${esc(t("ui.codex.rewardMod"))}</span>` : ""}</div>`;
     }
     if (def.kind === "zone") {
       const pool = (def.params.encounters?.combat?.pool ?? []).map((x) => esc(t(content.get(x.enemy).nameKey))).join("、");
@@ -171,10 +171,10 @@ export function codexScreen({ content, audio, actions }, state) {
       const stat = (k, v) => `<div><small>${esc(t(k))}</small><b>${esc(String(v))}</b></div>`;
       const legend = MINIMAP_LEGEND.map(([c, k]) => `<span class="tag"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${c};margin-right:4px"></i>${esc(t(k))}</span>`).join("");
       return `<div class="cx-head"><span class="cx-glyph big">${esc(t("room.type." + p.type).slice(0, 1))}</span><div><h2>${esc(t(def.nameKey))}</h2><div class="sub">${esc(t("room.type." + p.type))}</div></div></div>
-        <div class="cx-stats">${stat("ui.codex.size", `${p.w}×${p.h}`)}${stat("ui.codex.combatSections", p.combatSections)}${stat("ui.codex.specRoom", def.sourceRef.slice(5))}</div>
+        <div class="cx-stats">${stat("ui.codex.size", `${p.w}×${p.h}`)}${stat("ui.codex.combatSections", p.combatSections)}</div>
         <p class="cx-desc">${esc(t("ui.codex.roomHint"))}</p>
         <canvas class="cx-roommap" data-roommap="${def.id}" style="max-width:100%;image-rendering:pixelated;border-radius:6px;display:block;margin:8px 0"></canvas>
-        <div class="cx-tags">${legend}</div><div class="cx-ref">${esc(def.sourceRef)}</div>`;
+        <div class="cx-tags">${legend}</div>`;
     }
     return `<div class="cx-head"><span class="cx-glyph big">${esc(t("room.type." + p.type).slice(0, 1))}</span><div><h2>${esc(t(def.nameKey))}</h2><div class="sub">${esc(t("room.type." + p.type))}</div></div></div>
       <div class="cx-stats"><div><small>${esc(t("ui.codex.size"))}</small><b>${p.w}×${p.h}</b></div></div>${roomMap(p)}`;

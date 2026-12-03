@@ -5,6 +5,7 @@
 // debug 叫出可拖曳的浮動選單：拿任何記憶／精華、加任意金幣夢塵、升降配裝的記憶等級與精華品質。
 // 實際改動狀態的是 session.dev(op)（src/run/dev_tools.js）；這裡只有介面。呼叫者：src/main.js。
 // 控制台只給開發測試用，玩家可見文字直接寫在這裡（不進 locale）。
+// 使用者 2026-12-03：平常只開放 reset（刪除存檔重來，要再輸入 yes 確認）；輸入隱藏指令 cton 之後才開放上面的全部指令（只到重新整理頁面為止）。
 
 import { SPAWN_KINDS } from "../run/dev_tools.js";
 import { t } from "../content/locale.js";
@@ -15,12 +16,14 @@ import { iconImg } from "./item_view.js";
 /** bot（可選）：{ get(), set(開關) }＝主程式的「電腦代打自己」開關（指令 bot 用）。 */
 export function createDevConsole({ content, getSession, refresh, bot = null }) {
   let open = false, menu = null;
+  let unlocked = false; // 隱藏指令 cton 打開完整功能（help、Tab 補完也只看得到開放的指令）
+  let confirmReset = false; // reset 之後等待確認：下一行輸入 yes 才刪
   const history = [];
   let hIndex = 0;
 
   const root = el(`<div class="devcon hidden">
     <div class="devcon-log"></div>
-    <div class="devcon-row"><span class="devcon-prompt">&gt;</span><input class="devcon-in" spellcheck="false" autocomplete="off" placeholder="輸入指令（help 看全部）"/></div>
+    <div class="devcon-row"><span class="devcon-prompt">&gt;</span><input class="devcon-in" spellcheck="false" autocomplete="off" placeholder="輸入指令（help 看可用的指令）"/></div>
   </div>`);
   document.body.appendChild(root);
   const log = root.querySelector(".devcon-log"), input = root.querySelector(".devcon-in");
@@ -55,8 +58,25 @@ export function createDevConsole({ content, getSession, refresh, bot = null }) {
   const hostDebug = () => { const d = mpDebug(); if (d.role !== "host") throw new Error("這個指令只有房主能用"); return d; };
   const controls = () => { const c = mpDebug().controls; if (!c) throw new Error("這條連線沒有測試開關"); return c; };
 
+  /** 刪除這台電腦上的遊戲存檔（續玩、多人續玩、玩家檔案＝星座與熟練度、結算紀錄、導覽紀錄），保留設定（音量、震動），然後重新載入。 */
+  const KEEP_KEYS = new Set(["dreambound.settings"]);
+  function wipeSaves() {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith("dreambound.") && !KEEP_KEYS.has(k)) keys.push(k); }
+    for (const k of keys) localStorage.removeItem(k);
+    print(`✓ 已刪除 ${keys.length} 筆存檔，重新開始…`, "ok");
+    setTimeout(() => location.reload(), 600);
+  }
+  /** 平常就能用的指令（其餘要先輸入 cton）。 */
+  const BASIC = new Set(["help", "reset"]);
+  const available = () => Object.keys(COMMANDS).filter((k) => unlocked || BASIC.has(k));
+
   const COMMANDS = {
-    help: { usage: "help", desc: "顯示所有指令", fn: () => { for (const [k, c] of Object.entries(COMMANDS)) print(`${c.usage.padEnd(28)} ${c.desc}`); } },
+    help: { usage: "help", desc: "顯示所有指令", fn: () => { for (const k of available()) print(`${COMMANDS[k].usage.padEnd(28)} ${COMMANDS[k].desc}`); } },
+    reset: {
+      usage: "reset", desc: "刪除存檔重來（續玩、星座、熟練度全部清掉；設定保留）",
+      fn: () => { confirmReset = true; print("⚠ 確定要刪除所有存檔、從頭開始嗎？刪除後無法復原。輸入 yes 確認，輸入其他任何東西取消。", "err"); },
+    },
     butcher: { usage: "butcher", desc: "殺死場上所有敵人", fn: () => report(run({ type: "butcher" }), (r) => `殺死 ${r.count} 個敵人`) },
     spawn: {
       usage: "spawn <種類>", desc: "在面前放一個互動要素測試（不帶參數＝列出全部：chaos 混沌漩渦、well 井、bossSoul 首領之魂、goldStone 金礦石…）",
@@ -173,8 +193,17 @@ export function createDevConsole({ content, getSession, refresh, bot = null }) {
     const parts = line.trim().split(/\s+/).filter(Boolean);
     if (!parts.length) return;
     print(`> ${line}`, "cmd");
-    const cmd = COMMANDS[parts[0].toLowerCase()];
-    if (!cmd) return print(`✗ 沒有「${parts[0]}」這個指令（help 看全部）`, "err");
+    if (confirmReset) { // reset 的確認：只有 yes 才刪
+      confirmReset = false;
+      if (["yes", "y"].includes(parts[0].toLowerCase())) return wipeSaves();
+      return print("已取消，存檔沒有動。", "dim");
+    }
+    if (parts[0].toLowerCase() === "cton") { // 隱藏指令：開放完整功能（不列在 help 裡）
+      unlocked = true;
+      return print("✓ 已開放完整功能（help 看全部指令）", "ok");
+    }
+    const cmd = available().includes(parts[0].toLowerCase()) ? COMMANDS[parts[0].toLowerCase()] : null;
+    if (!cmd) return print(`✗ 沒有「${parts[0]}」這個指令（help 看可用的指令）`, "err");
     try { cmd.fn(parts.slice(1)); } catch (err) { print(`✗ ${err.message}`, "err"); }
   }
 
@@ -185,7 +214,7 @@ export function createDevConsole({ content, getSession, refresh, bot = null }) {
     else if (ev.code === "ArrowDown") { hIndex = Math.min(history.length, hIndex + 1); input.value = history[hIndex] ?? ""; ev.preventDefault(); }
     else if (ev.code === "Tab") {
       ev.preventDefault();
-      const m = Object.keys(COMMANDS).filter((k) => k.startsWith(input.value.trim().toLowerCase()));
+      const m = available().filter((k) => k.startsWith(input.value.trim().toLowerCase()));
       if (m.length === 1) input.value = m[0] + " "; else if (m.length) print(m.join("  "));
     } else if (ev.code === "Backquote" || ev.code === "Escape") { ev.preventDefault(); toggle(false); }
   });
@@ -193,7 +222,7 @@ export function createDevConsole({ content, getSession, refresh, bot = null }) {
   function toggle(v = !open) {
     open = v;
     root.classList.toggle("hidden", !open);
-    if (open) { if (!log.childElementCount) print("控制台：help 看全部指令。~ 或 Esc 關閉。", "dim"); setTimeout(() => input.focus(), 0); }
+    if (open) { if (!log.childElementCount) print("控制台：help 看可用的指令。~ 或 Esc 關閉。", "dim"); setTimeout(() => input.focus(), 0); }
     else input.blur();
   }
 

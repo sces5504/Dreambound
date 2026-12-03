@@ -140,7 +140,7 @@ export function lobbyScreen(ctx, state) {
       <div class="lobby-body">
         <div class="lobby-main"></div>
         <div class="lobby-side panel"><div class="lobby-side-scroll" data-keep-scroll="lobbySide">
-          <div data-tour="dejavu"><h3>${esc(t("ui.dejavu"))} <em class="free-tag">${esc(t("ui.dejavu.free"))}</em></h3>
+          <div data-tour="dejavu"><h3>${esc(t("ui.dejavu"))}</h3>
           <div class="note">${esc(t("ui.dejavu.hint"))}</div>
           <div class="dejavu-current"></div>
           <div class="dejavu-buttons">
@@ -222,7 +222,8 @@ export function lobbyScreen(ctx, state) {
 }
 
 /** 既視感視窗：記憶、精華兩組（各依稀有度排序），點選＝選取，再點同一件＝取消（規格）。右邊是選中物品的說明卡。 */
-function openDejavuWindow({ content, audio }, state, onChange) {
+function openDejavuWindow({ content, audio, actions }, state, onChange) {
+  if (state.previewing) document.querySelector(".pick-preview-close")?.click(); // 選配裝那邊正在播的預覽先關掉（同一個小框畫面）
   const pool = dejavuPool(content);
   const tile = (def) => `<div class="dv-item r-${rarityOf(def)} ${state.dejavu === def.id ? "on" : ""}" data-id="${def.id}" title="${esc(t(def.nameKey))}">${iconImg(def)}<span>${esc(t(def.nameKey))}</span></div>`;
   const group = (key, list) => `<div class="dv-group"><div class="sb-head">${esc(t(key))}<span>${list.length}</span></div><div class="dv-grid">${list.map(tile).join("")}</div></div>`;
@@ -238,7 +239,13 @@ function openDejavuWindow({ content, audio }, state, onChange) {
     </div>`);
   document.body.appendChild(host);
   const detail = host.querySelector(".dv-detail");
-  const paintDetail = () => { detail.innerHTML = state.dejavu ? itemCard(content, dejavuEntry(content, state.dejavu)) : `<div class="note">${esc(t("ui.dejavu.detailEmpty"))}</div>`; };
+  // 說明卡；選的是記憶就在下面（原本空著的地方）播預覽（使用者 2026-12-03；跟圖鑑同一個小框，main.js previewSkill）
+  const paintDetail = () => {
+    const def = state.dejavu ? content.get(state.dejavu) : null;
+    const canPreview = def?.kind === "skill" && typeof actions?.previewSkill === "function";
+    detail.innerHTML = def ? itemCard(content, dejavuEntry(content, state.dejavu)) + (canPreview ? `<div class="cx-preview"><span class="cx-preview-label">${esc(t("ui.select.preview"))}</span></div>` : "") : `<div class="note">${esc(t("ui.dejavu.detailEmpty"))}</div>`;
+    if (canPreview) actions.previewSkill(def.id, detail.querySelector(".cx-preview")); else actions?.stopPreview?.();
+  };
   paintDetail();
   host.querySelectorAll(".dv-item").forEach((n) => n.onclick = () => {
     audio.ui("click");
@@ -247,7 +254,7 @@ function openDejavuWindow({ content, audio }, state, onChange) {
     paintDetail();
     onChange();
   });
-  const close = () => { audio.ui("close"); host.remove(); window.removeEventListener("keydown", onKey, true); onChange(); };
+  const close = () => { audio.ui("close"); actions?.stopPreview?.(); host.remove(); window.removeEventListener("keydown", onKey, true); onChange(); };
   const onKey = (ev) => { if (ev.code === "Escape") { ev.stopPropagation(); close(); } };
   window.addEventListener("keydown", onKey, true);
   host.querySelector('[data-a="done"]').onclick = close;

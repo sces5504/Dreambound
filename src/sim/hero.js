@@ -76,7 +76,7 @@ export function createHero(world, setup) {
   // 固定槽：普攻、迴避、被動
   hero.skills.basic = makeSkill(world, "basic", def.refs.basicAttack);
   hero.skills.movement = makeSkill(world, "movement", eq.movement ?? def.refs.movement);
-  if (eq.identity) hero.skills.identity = makeSkill(world, "identity", eq.identity);
+  if (eq.identity) hero.skills.identity = makeSkill(world, "identity", eq.identity, eq.identityLevel ?? 1); // 被動也有等級（規格：Identity 是一般記憶，升級之井可升；equipment.identityLevel，沒有＝1）
   // 可替換槽
   for (const slot of ACTIVE_SLOTS) {
     const s = eq.slots?.[slot];

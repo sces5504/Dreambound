@@ -128,23 +128,28 @@ export function polyStrike(points, ox, oy, dir) {
   return { shape: { kind: "arc", x: ox, y: oy, r: reach + 0.5, dir, halfArc }, filter: (t) => polyHits(points, ox, oy, dir, t.x, t.y, t.r) };
 }
 
+/**
+ * 迴避的方向與距離（所有角色共用，同 dodge_dash.js 女武神的規則；使用者 2026-12-03「所有角色閃避方向都是移動方向決定」）：
+ * 正在移動（或 0.4 秒內有移動）→ 移動方向、完整距離；站著不動 → 游標方向，距離＝到游標（夾在 min～distance）。
+ */
+export function dodgeAim(world, hero, p, min = p.minDistance ?? 0) {
+  const recentMove = world.tick - (hero.lastMoveTick ?? -999) <= ticks(0.4);
+  const moving = Math.hypot(hero.input.mx, hero.input.my) > 0.1;
+  const dir = moving ? Math.atan2(hero.input.my, hero.input.mx) : recentMove ? hero.lastMoveDir : aimAngle(hero);
+  const toCursor = dist(hero.x, hero.y, hero.input.ax, hero.input.ay);
+  const distance = moving || recentMove ? p.distance : Math.max(min, Math.min(p.distance, toCursor));
+  return { dir, distance, d: distance };
+}
+
 const EASE = { smoothstep: (t) => t * t * (3 - 2 * t), linear: (t) => t, sine: (t) => Math.sin((t * Math.PI) / 2), outQuad: (t) => 1 - (1 - t) * (1 - t) };
 
 /**
  * 迴避共用流程（同 dodge_dash.js）：扣充能、補充計時、無敵、dodge 事件、onDodge／onDisplace 鉤子。
- * dirInfo：{ dir, distance } 指定方向與距離；沒給就照迴避規則（移動方向，否則游標）。回傳建立的 hero.action。
+ * dirInfo：{ dir, distance } 指定方向與距離；沒給就照迴避規則 dodgeAim（移動方向，否則游標）。回傳建立的 hero.action。
  */
 export function startDodge(world, hero, skill, slot, dirInfo = null, { duration = null, ease = null } = {}) {
   const p = skill.params;
-  let dir, distance;
-  if (dirInfo) ({ dir, distance } = dirInfo);
-  else {
-    const recentMove = world.tick - (hero.lastMoveTick ?? -999) <= ticks(0.4);
-    const moving = Math.hypot(hero.input.mx, hero.input.my) > 0.1;
-    dir = moving ? Math.atan2(hero.input.my, hero.input.mx) : recentMove ? hero.lastMoveDir : aimAngle(hero);
-    const toCursor = dist(hero.x, hero.y, hero.input.ax, hero.input.ay);
-    distance = moving || recentMove ? p.distance : Math.max(p.minDistance, Math.min(p.distance, toCursor));
-  }
+  const { dir, distance } = dirInfo ?? dodgeAim(world, hero, p);
   skill.charges--;
   const recharge = hero.lowHealthDodge?.() ?? p.rechargeTime;
   if (!skill.rechargeAt) skill.rechargeAt = world.tick + ticks(recharge);

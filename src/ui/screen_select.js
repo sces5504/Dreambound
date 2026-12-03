@@ -8,13 +8,15 @@ import { KEY_LABELS as K } from "../input/input.js";
 import { paintHeroById } from "../render/sprites/hero_styled.js";
 import { HERO_LOOKS, paintHeroFigure } from "../render/sprites/heroes.js";
 import { el, esc, fmt, hoverSounds } from "./dom.js";
-import { iconImg } from "./item_view.js";
+import { iconImg, descBlock } from "./item_view.js";
 import { describe } from "./describe.js";
 import { loadProfile, openStarBoard, starsForRun } from "./star_board.js";
 import { mirageDefaultOn } from "../sim/mirage_skin.js";
 import { DIFFICULTIES } from "../run/difficulty.js";
 import { confirmNewRun } from "./confirm_dialog.js";
 
+/** 預覽按鈕的眼睛圖示（使用者 2026-12-03：「用一個眼睛符號就可以，不用寫預覽兩個字」）。 */
+const EYE = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>`;
 const DIFFICULTY_ORDER = ["easy", "normal", "hard", "nightmare"]; // 規格大廳難度組四種（使用者：預設全解鎖）
 /** 難度說明：數值直接讀 src/run/difficulty.js（敵人生命／傷害、困難首領區域數、夢魘的護甲與治療），不會跟實際行為對不上。 */
 const diffText = (d) => {
@@ -38,7 +40,8 @@ export function selectScreen({ content, audio, actions }, state) {
       <div class="picker-label">${esc(slotLabel[slot])}</div>
       <div class="picker-options">${hero.slots[slot].map((id) => {
         const d = content.get(id);
-        return `<div class="pick ${state.picks[slot] === id ? "selected" : ""}" data-id="${id}">${iconImg(d, "big")}<div><b>${esc(t(d.nameKey))}</b><small>${describe(content, d, { stats: { ...hero.params, baseMaxHp: hero.params.maxHp } })}</small></div></div>`;
+        const full = describe(content, d, { stats: { ...hero.params, baseMaxHp: hero.params.maxHp } });
+        return `<div class="pick ${state.picks[slot] === id ? "selected" : ""}" data-id="${id}">${iconImg(d, "big")}<div class="pick-text"><b>${esc(t(d.nameKey))}</b>${descBlock(d, full)}</div><button class="btn tiny pick-preview ${state.previewing === id ? "on" : ""}" data-preview="${id}" title="${esc(t("ui.select.previewTip"))}" aria-label="${esc(t("ui.select.previewTip"))}">${EYE}</button></div>`;
       }).join("")}</div>
     </div>`).join("");
   const playable = new Set(heroes.map((h) => h.sourceRef));
@@ -48,6 +51,7 @@ export function selectScreen({ content, audio, actions }, state) {
       <div class="select-inner panel" data-keep-scroll="selectInner">
         <div class="hero-col">
           <div class="portrait"><canvas width="48" height="56"></canvas><div class="halo"></div></div>
+          <div class="cx-preview pick-preview-box" hidden><span class="cx-preview-label"></span><button class="btn tiny pick-preview-close" title="${esc(t("ui.select.previewClose"))}">✕</button></div>
           <h2>${esc(t(hero.nameKey))}</h2>
           <div class="role">${esc(t(hero.id + ".title"))}</div>
           <div class="stats">
@@ -59,7 +63,7 @@ export function selectScreen({ content, audio, actions }, state) {
         </div>
         <div class="loadout-col">
           <h3>${esc(t("ui.chooseLoadout"))}</h3>
-          <div class="note">${esc(t("ui.select.note"))}</div>
+          <div class="note">${esc(t("ui.select.note"))} <span class="ctrl-hint">${esc(t("ui.select.ctrlHint"))}</span></div>
           ${pickers}
           <div class="picker">
             <div class="picker-label">${esc(t("ui.difficulty"))}${state.hostLocked ? ` <small class="host-only">${esc(t("mp.lobby.hostOnly"))}</small>` : ""}</div>
@@ -102,6 +106,20 @@ export function selectScreen({ content, audio, actions }, state) {
     audio.ui("click");
     pk.querySelectorAll(".pick").forEach((m) => m.classList.toggle("selected", m === n));
   }));
+  // 記憶預覽（使用者 2026-12-03）：按「預覽」→ 頭像的位置換成小框，英雄對著木樁反覆施放這個記憶（main.js previewSkill，跟圖鑑同一個）；再按一次或 ✕ 關掉
+  const previewBox = node.querySelector(".pick-preview-box"), portraitBox = node.querySelector(".portrait");
+  const showPreview = (id) => {
+    state.previewing = id;
+    node.querySelectorAll(".pick-preview").forEach((b) => b.classList.toggle("on", b.dataset.preview === id));
+    previewBox.hidden = !id; portraitBox.hidden = !!id;
+    if (!id) { actions.stopPreview?.(); return; }
+    previewBox.querySelector(".cx-preview-label").textContent = `${t("ui.select.preview")}・${t(content.get(id).nameKey)}`;
+    actions.previewSkill?.(id, previewBox);
+  };
+  node.querySelectorAll(".pick-preview").forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); audio.ui("click"); showPreview(state.previewing === b.dataset.preview ? null : b.dataset.preview); });
+  previewBox.querySelector(".pick-preview-close").onclick = () => { audio.ui("click"); showPreview(null); };
+  if (state.previewing && Object.values(hero.slots).some((l) => l.includes(state.previewing))) queueMicrotask(() => showPreview(state.previewing)); // 大廳重畫：接著播（等節點放進畫面）
+  else if (state.previewing) { state.previewing = null; actions.stopPreview?.(); } // 換了角色：上一位的預覽停掉（沒在播就不動，不會關掉既視感視窗的預覽）
   const diffBox = node.querySelector(".difficulty");
   const paintDifficulty = () => {
     if (state.limbo) { // 靈薄獄：取代難度選擇（規格 UI_Lobby_DifficultyGroup.OnLimboGame：只剩 diffLimbo 一個）

@@ -386,7 +386,8 @@ function soulUpgrade(run, rng, target) {
   const gems = ACTIVE_SLOTS.flatMap((slot) => run.equipment.gems[slot].map((g, i) => (g ? { slot, i, w: Math.max(1, g.quality) } : null))).filter(Boolean);
   const skills = ACTIVE_SLOTS.map((slot) => (run.equipment.slots[slot] ? { slot, w: Math.max(1, run.equipment.slots[slot].level ?? 1) } : null)).filter(Boolean);
   const pickW = (list) => { let r = nextFloat(rng) * list.reduce((a, b) => a + b.w, 0); for (const x of list) { r -= x.w; if (r < 0) return x; } return list[0]; };
-  const chosen = target?.kind === "skill" ? run.equipment.slots[target.slot] : target?.kind === "essence" ? run.equipment.gems[target.slot]?.[target.index] : null;
+  // 被動也可以選（規格 Shrine_BossSoul：Identity 也是升級目標）；沒選目標的隨機升級照舊只抽 Q／W／E／R 與精華
+  const chosen = target?.kind === "skill" ? (target.slot === "identity" ? identityEntry(run.equipment) : run.equipment.slots[target.slot]) : target?.kind === "essence" ? run.equipment.gems[target.slot]?.[target.index] : null;
   if (chosen && target.kind === "skill") { chosen.level = (chosen.level ?? 1) + 1; return { kind: "skill", id: chosen.id, amount: 1 }; }
   if (chosen) { chosen.quality += 80; return { kind: "essence", id: chosen.id, amount: 80 }; }
   if (gems.length) { const g = pickW(gems); run.equipment.gems[g.slot][g.i].quality += 80; return { kind: "essence", id: run.equipment.gems[g.slot][g.i].id, amount: 80 }; }
@@ -561,6 +562,7 @@ export function upgradeCost(content, entry, ctx = EDIT_CONTEXT) {
 }
 export function upgradeItem(content, run, target) {
   const eq = run.equipment;
+  if (target.kind === "skill" && target.slot === "identity") return upgradeIdentity(content, run);
   const entry = target.kind === "skill" ? eq.slots[target.slot] : eq.gems[target.slot]?.[target.index];
   if (!entry) return { ok: false };
   const cost = upgradeCost(content, { kind: target.kind, ...entry }, null); // 升級之井的價格（不看編輯面板的顯示用祭壇）
@@ -569,6 +571,27 @@ export function upgradeItem(content, run, target) {
   entry.wellDust = (entry.wellDust ?? 0) + cost; // 記下投入的夢塵：拆解時多退一半（wellRefund，2026-11-30 使用者）
   if (target.kind === "skill") entry.level = (entry.level ?? 1) + 1;
   else entry.quality += content.get("roommod.spawn_well").params.gemAddedQuality;
+  return { ok: true, cost };
+}
+
+/** 被動的等級（equipment.identityLevel；舊存檔沒有＝1）。 */
+export const identityLevel = (eq) => eq?.identityLevel ?? 1;
+/** 被動當成一件「記憶」的樣子給升級類祭壇用（讀寫 level＝equipment.identityLevel）；沒有被動＝null。target：{ kind:"skill", slot:"identity" }。 */
+export function identityEntry(eq) {
+  if (!eq?.identity) return null;
+  return { id: eq.identity, identity: true, get level() { return identityLevel(eq); }, set level(v) { eq.identityLevel = v; } };
+}
+/**
+ * 升級之井升級被動（規格：Identity 也是 SkillTrigger，isLevelUpEnabled 預設開；使用者 2026-12-03「角色初始的被動技應該也是能升級的」）。
+ * 價格同記憶（30＋10×等級 夢塵）。被動不能拆解，所以不記 wellDust。
+ */
+function upgradeIdentity(content, run) {
+  const eq = run.equipment;
+  if (!eq.identity) return { ok: false };
+  const cost = upgradeCost(content, { kind: "skill", id: eq.identity, level: identityLevel(eq) }, null);
+  if (run.dust < cost) return { ok: false, reason: "dust" };
+  run.dust -= cost;
+  eq.identityLevel = identityLevel(eq) + 1;
   return { ok: true, cost };
 }
 

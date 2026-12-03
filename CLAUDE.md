@@ -71,7 +71,7 @@ src/content/               ── 遊戲資料（穩定 ID）──
                            zone_*.js＝區域包（礦潮穴、熔脊、霜燧峰、風桅群島、寂鐘原、特殊首領／樞光庭：敵人、首領、房間、區域、素材綁定；規則 docs/ZONE_PACK_GUIDE.md）
   rooms.js / zones.js      手做矩形房間（舊存檔、圖鑑預覽用）、區域（規格世界參數、房間池 roomPools＝原版房間、刷怪池）
   room_layouts/            原版房間佈局（自動產生：可走格、出生點、區段、房門、出口、傳送；index.js 合併；7 區＋樞光庭 pivotlight.js：首領房含平移過來的終局區；extra.js＝首領前廳 room.<房號>a 與教學房 room.0147，--extra 產生）；batches/spec_rooms.js 由它建 room.spec_<房號> 與各區房間池
-  locale.js                所有玩家可見文字（zh-TW）；enemy_codex_text.js＝圖鑑的敵人說明與招式名（<敵人 id>.desc、<敵人 id>.move.<招式>）
+  locale.js                所有玩家可見文字（zh-TW；玩家看得到的字不要寫「規格／本作／假設」）；skill_briefs.js＝角色專屬記憶的精簡說明（<id>.brief，大廳平常顯示、按住 Ctrl 看完整數值）；enemy_codex_text.js＝圖鑑的敵人說明與招式名（<敵人 id>.desc、<敵人 id>.move.<招式>）
   behaviors.js             行為登錄表（每個 behavior 的參數驗證）
   registry.js / index.js   載入檢查（缺引用即報錯）／組裝預設內容
   assets.js / assets_alt.js 素材清單（contentId+event → 繪製器／特效）
@@ -169,7 +169,7 @@ src/ui/                    ── DOM 介面 ──
   mates_panel.js           多人：編輯配裝面板右邊的隊友欄（頭像、角色、等級、記憶與精華、金幣／夢塵；可摺疊；把自己的金幣／夢塵給隊友）；edit_panel.js 呼叫
   hud_coop.js              多人的 HUD（隊友框、房間碼、上方橫幅：過房提案、連線狀態、倒地…；沿用 HUD 的元件樣式）
   hud.js                   房間 HUD（生命、技能列＋精華插槽、提示、手上物品、首領血條；可再按的記憶發亮、精華／持續記憶觸發時圖示閃）
-  dev_console.js           測試控制台（~ 鍵；clear 通關房間、nocd 無冷卻、spawn 放互動要素、miniboss 放小頭目、cls 清空控制台；多人：mp 連線狀態、drop／back 模擬斷線、lag 加延遲、dropseat、down／revive、op 給其他玩家指令權限、bot 電腦代打）與 debug 浮動選單（拿記憶／精華、加金幣夢塵、升降等級品質）
+  dev_console.js           測試控制台（~ 鍵；平常只有 reset＝刪除存檔重來（要輸入 yes 確認），輸入隱藏指令 cton 才開放下列全部：clear 通關房間、nocd 無冷卻、spawn 放互動要素、miniboss 放小頭目、cls 清空控制台；多人：mp 連線狀態、drop／back 模擬斷線、lag 加延遲、dropseat、down／revive、op 給其他玩家指令權限、bot 電腦代打）與 debug 浮動選單（拿記憶／精華、加金幣夢塵、升降等級品質）
   loading_screen.js        開遊戲的讀取畫面（進度條、餘燼、小提示；main.js runLoading 先載特效模組、音檔、字型）
   title_idle.js            標題閒置 10 秒：介面化灰、顯示「按任意鍵開始」，按任何鍵浮回
   settings.js              玩家設定（localStorage：鏡頭震動 輕／正常／重、音效音量）；畫面在 screen_pause.js（Esc → 設定）
@@ -203,7 +203,7 @@ src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
 src/vendor/peerjs/         第三方 MIT WebRTC 函式庫 PeerJS 1.5.5（不要直接改；只有多人用 WebRTC 時載入）
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
                            單人逐 tick 基準（多人改造的安全網）：sp_scenarios.mjs（29 個情境）、sp_trace.mjs（錄製＋逐 tick 雜湊）、sp_baseline.test.mjs、baseline/（凍結的腳本與摘要）；
-                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；敵人的動作狀態（外觀翻新；含多人客端的姿勢）：enemy_anim.test.mjs；稽核修正的回歸測試：run_save_fixes.test.mjs（清房後存檔、迎接波、商人、拆解數字）、audit_sim_fixes.test.mjs（再按、暫時護甲、不可阻擋重疊、換配裝）、enemy_interrupt.test.mjs（敵人招式被打斷的善後、轉相）；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；首領登場鏡頭對到首領：boss_intro_camera.test.mjs；合作規則：coop_rules.test.mjs；敵人的範圍攻擊打到範圍裡的每一位英雄：coop_enemy_hits.test.mjs；房間之間的星座／精華效果算在對的玩家身上：coop_player_effects.test.mjs；給隊友的記憶效果（護爐境、伊芮的治療、葉旋步、蛇紋祝禱、淨域、勵嘯、淨泡、綻芽接、分光、嘲諷）與魂燈各自消耗：coop_ally_effects.test.mjs；持續型增益的身上特效（配方看的模擬狀態真的存在、不疊加、用掉／倒下就收）：buff_fx.test.mjs；單次致命傷害保護：one_shot_protection.test.mjs；蓄力記憶的放出範圍（預覽＝真正的判定、不改模擬）：charge_preview.test.mjs；隊友震動與預警後援：mate_feedback.test.mjs；同步：net_snapshot.test.mjs（含「每個記憶施放後狀態裡沒有實體物件」）、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）；聲音：audio_slots.test.mjs（清單與檔案、選曲）、audio_events.test.mjs（每個事件都有對照、每隻敵人有肉質、自己／隊友分開、event_sites 沒過期、首領招式、技能特效聲）、audio_mixer.test.mjs（同時發聲上限）
+                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；敵人的動作狀態（外觀翻新；含多人客端的姿勢）：enemy_anim.test.mjs；稽核修正的回歸測試：run_save_fixes.test.mjs（清房後存檔、迎接波、商人、拆解數字）、audit_sim_fixes.test.mjs（再按、暫時護甲、不可阻擋重疊、換配裝）、enemy_interrupt.test.mjs（敵人招式被打斷的善後、轉相）；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；首領登場鏡頭對到首領：boss_intro_camera.test.mjs；合作規則：coop_rules.test.mjs；敵人的範圍攻擊打到範圍裡的每一位英雄：coop_enemy_hits.test.mjs；房間之間的星座／精華效果算在對的玩家身上：coop_player_effects.test.mjs；給隊友的記憶效果（護爐境、伊芮的治療、葉旋步、蛇紋祝禱、淨域、勵嘯、淨泡、綻芽接、分光、嘲諷）與魂燈各自消耗：coop_ally_effects.test.mjs；持續型增益的身上特效（配方看的模擬狀態真的存在、不疊加、用掉／倒下就收）：buff_fx.test.mjs；單次致命傷害保護：one_shot_protection.test.mjs；被動升級：identity_level.test.mjs；所有角色迴避＝移動方向：dodge_direction.test.mjs；蓄力記憶的放出範圍（預覽＝真正的判定、不改模擬）：charge_preview.test.mjs；隊友震動與預警後援：mate_feedback.test.mjs；同步：net_snapshot.test.mjs（含「每個記憶施放後狀態裡沒有實體物件」）、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）；聲音：audio_slots.test.mjs（清單與檔案、選曲）、audio_events.test.mjs（每個事件都有對照、每隻敵人有肉質、自己／隊友分開、event_sites 沒過期、首領招式、技能特效聲）、audio_mixer.test.mjs（同時發聲上限）
 docs/                      PROGRESS、PLAN（含「多人合作」階段 M0–M7 與延後清單）、VISUAL_STYLE（外觀翻新：風格樣板、做法紀錄、使用者的決定；外觀工作先看）、VISUAL_UNITS（外觀翻新逐項紀錄：60 個敵人／首領的舊圖尺寸、招式、動作樣式、狀態；最後一節＝V4 驗收紀錄）、MULTIPLAYER_STATUS（多人現況總覽，接手先看）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、GAME_AUDIT（全遊戲稽核；最後一節＝2026-12-03 第二輪：已修的、還沒修的 bug、規格不符、視覺問題）、ENEMY_MOVES_AUDIT（小頭目與小怪的招式對照規格：小頭目已做完、小怪的差異清單待修）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
                            ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要、LOOPS.md 週目與難度成長、LIMBO.md 靈薄獄、COOP.md 合作模式規格摘要）、AUDIO_REQUESTS（需要音效工作配合的事項）、AUDIO（自動產生：每個聲音在哪裡觸發）
 assets/audio/              音檔（ElevenLabs 生成）：sounds.json＋sfx/（音效）、music.json＋music/（背景音樂；.ogg＋.m4a）；README 有全部鍵、槽位、製作步驟與來源
@@ -221,6 +221,6 @@ assets/audio/              音檔（ElevenLabs 生成）：sounds.json＋sfx/（
 
 - 啟動：`npm start` → 用 Chrome 開印出的網址（預設 http://localhost:5173）
 - 線上版：<https://sces5504.github.io/Dreambound/>（GitHub Pages，來源＝`main` 分支；repo <https://github.com/sces5504/Dreambound>）。推送 `main`＝重新部署，**推送前先問使用者**。平常在 `main` 上工作（2026-12-03 起；`mp/framework` 是多人合作開發時的舊分支，已合併進 main）
-- 測試控制台：遊戲中按 `~`（help 看指令；debug 叫出浮動選單）
+- 測試控制台：遊戲中按 `~`（先輸入 `cton` 開放完整功能；help 看指令；debug 叫出浮動選單）
 - 測試：`npm test`；重生回放基準：`npm run goldens`
 - Claude 預覽：`.claude/launch.json` 的 `dreambound`；**一律開 `?mute=1`（使用者要求：預覽分頁要靜音）**；截圖前 `__db.freeze(true)` 再 `__db.advance(n)`

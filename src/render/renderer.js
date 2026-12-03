@@ -27,8 +27,8 @@ import { ZONE_DRAWS } from "./zone_packs/index.js";
 import { createRoomFx } from "./room_fx.js";
 
 // 鏡頭遠近：畫面橫向固定看到 TARGET_W 個低解析度像素（1 格＝16 像素 → 約 36 格寬）。數字越大＝鏡頭越遠、角色看起來越小。
-// 使用者 2026-12-03「視角稍微遠一點」：原本是 480 取整數倍（實際 455–600 不等，看螢幕），改成固定 580（遠約 15–20%）。只影響畫面，不影響模擬。
-const TARGET_W = 580;
+// 使用者 2026-12-03「視角稍微遠一點」：原本是 480 取整數倍（實際 455–600 不等，看螢幕），改成固定 580（遠約 15–20%）；同日「再稍微拉遠一點點」→ 620。只影響畫面，不影響模擬。
+const TARGET_W = 620;
 
 /** box：畫在頁面上的小框（圖鑑特效預覽），大小跟著畫布元素而不是整個視窗。 */
 export function createRenderer(canvas, { assets, content = null, box = false }) {

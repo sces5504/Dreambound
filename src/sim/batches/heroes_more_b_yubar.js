@@ -10,7 +10,7 @@ import { dealDamage, addShield } from "../combat.js";
 import { applyStatus } from "../statuses.js";
 import { startCooldown, castComplete, cutCooldown, growth, cooldownMultiplier } from "../skills/skill_common.js";
 import { ready, cast, stepCast, strike, skillProjectile, emitFx, victimsIn, dashAction, stepDash, holdUnstoppable, releaseUnstoppable } from "../skills/skill_kit.js";
-import { ACTIVE, passive, lerp, aimAngle, aimPoint, addBuff, startDodge, stepDodge, dodgeBase, lockCooldown, releaseCooldownLock, curveAt } from "./heroes_more_b_util.js";
+import { ACTIVE, passive, lerp, aimAngle, aimPoint, addBuff, dodgeAim, startDodge, stepDodge, dodgeBase, lockCooldown, releaseCooldownLock, curveAt } from "./heroes_more_b_util.js";
 
 /** 迴避充能全滿（規格 SetChargeAll）。 */
 function refillDodge(hero) {
@@ -30,12 +30,12 @@ function endProj(world, p) {
   emit(world, "projectile.end", { projId: p.id, style: p.style, x: p.x, y: p.y, reason: "skill", team: p.team });
 }
 
-/** 閃星：朝游標瞬移（0.35 秒、無敵、不受碰撞）；迴避共用流程（充能、onDodge）。 */
+/** 閃星：瞬移（0.35 秒、無敵、不受碰撞）；方向照迴避規則（移動中＝移動方向，站著＝游標；使用者 2026-12-03，原本一律朝游標）；迴避共用流程（充能、onDodge）。 */
 export const starFlicker = {
   ...dodgeBase,
   use(world, hero, skill, slot) {
     const p = skill.params;
-    const pt = aimPoint(hero, p.distance, p.minDistance);
+    const pt = dodgeAim(world, hero, p);
     emitFx(world, skill, "blink", { x: hero.x, y: hero.y, dir: pt.dir, distance: pt.d });
     startDodge(world, hero, skill, slot, { dir: pt.dir, distance: pt.d }, { duration: ticks(p.time), ease: "outQuad" });
     if (skill.charges <= 0) skill.cooldownUntil = skill.rechargeAt;

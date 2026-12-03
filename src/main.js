@@ -156,7 +156,9 @@ function makeAttract() {
 let attract = makeAttract();
 
 // ---------- 圖鑑的技能特效預覽：英雄對著打不死的木樁反覆施放選中的記憶（純展示，不存檔）----------
+// 大廳（選起始配裝的「預覽」按鈕、既視感視窗）也用同一個小框（使用者 2026-12-03）。
 let preview = null;
+const inlinePreview = () => (view === "codex" || view === "lobby") && !!preview?.inline;
 // 圖鑑內嵌特效預覽：第二個畫面（小框）畫預覽世界，不切換整個介面（使用者指示）
 let previewRenderer = null, previewCanvas = null;
 function ensurePreviewRenderer() {
@@ -190,7 +192,15 @@ function makePreview(skillId) {
     heroSetup: { heroId: owner.id, equipment: eq, hp: null },
   });
   w.hero.maxHp = w.hero.hp = 1e6;
-  return { world: w, def, t: 0 };
+  const desc = (def.descKey ? t(def.descKey) : "") ?? "";
+  return { world: w, def, t: 0, basic: usesBasicAttack(def), dodge: def.slot === "movement" || (def.slot === "identity" && /迴避|位移|瞬移/.test(desc)) }; // 被動講到迴避（裂響匠…）：演示也會迴避
+}
+/** 預覽要不要一直普攻：普攻本身，或說明裡講到普攻／攻擊效果／攻速的記憶（強化普攻、重置普攻、普攻觸發、架式的每次命中…）；「不能普攻」不算。
+ *  使用者 2026-12-03「圖鑑演示的時候不要一直普攻，除非該記憶的效果是有強化普攻的」。被動不普攻時改成反覆施放角色的起始 Q（讓「招式命中」類的被動看得到）。 */
+function usesBasicAttack(def) {
+  if (def.slot === "basic") return true;
+  const desc = (def.descKey ? t(def.descKey) : "") ?? "";
+  return /普攻|普通攻擊|攻擊效果|攻速|攻擊速度|連續命中/.test(desc.replace(/(不能|無法|不會|不可)[^，。；]*?普攻/g, ""));
 }
 function stepPreview() {
   if (preview.enemy) return stepEnemyPreview(preview);
@@ -204,7 +214,7 @@ function stepPreview() {
   const slot = p.def.slot;
   const cycle = p.t % 150;
   if (cycle === 149) for (const sk of Object.values(h.skills)) { sk.cooldownUntil = 0; sk.charges = sk.maxCharges; sk.rechargeAt = 0; } // 預覽：每輪重置冷卻
-  const cmd = { mx: 0, my: p.t < 40 ? -1 : 0, ...aim, attack: p.t > 60 && (["basic", "identity"].includes(slot) || cycle > 20), q: !["basic", "movement", "identity"].includes(slot) && (cycle === 0 || cycle === 60), w: false, e: false, r: false, dodge: slot === "movement" && cycle % 75 === 0, interact: false, dismantle: false };
+  const cmd = { mx: 0, my: p.t < 40 ? -1 : 0, ...aim, attack: p.basic && p.t > 60, q: !["basic", "movement"].includes(slot) && (cycle === 0 || cycle === 60), w: false, e: false, r: false, dodge: p.dodge && cycle % 75 === 0, interact: false, dismantle: false };
   if (h.action?.kind === "charge" && h.action.t >= 60) cmd.q = true;
   stepWorld(w, cmd);
   h.hp = h.maxHp;
@@ -216,7 +226,7 @@ function stepPreview() {
 const actions = {
   toTitle() { paused = false; preview = null; if (mp) { mpLobby.forget(); location.href = location.pathname; return; } mpLobby.leave(); view = "title"; session = createSession({ content, storage, chooseBossUpgrade: true }); }, // 多人：離開＝重新載入回標題（連線一起結束）
   mp: mpLobby,
-  toLobby() { paused = false; view = "lobby"; },
+  toLobby() { paused = false; preview = null; view = "lobby"; },
   toSelect() { actions.toLobby(); }, // 舊名（標題「新的夢境」、結算「再來一局」）：選角已併進大廳
   toCodex() { paused = false; preview = null; view = "codex"; },
   /** host：圖鑑詳情裡的小框元素 → 內嵌預覽；沒給就全畫面預覽（除錯用）。 */
@@ -338,8 +348,8 @@ function tickOnce() {
   } else if (view === "preview" && preview) {
     stepPreview();
     input.command();
-  } else if (view === "codex" && preview?.inline) {
-    stepPreview(); // 圖鑑小框預覽；背景營火照常
+  } else if (inlinePreview()) {
+    stepPreview(); // 圖鑑／大廳的小框預覽；背景營火照常
     previewRenderer.tickCamera(preview.world);
     stepWorld(backdrop, { mx: 0, my: 0, ax: 15, ay: 11, attack: false });
     const events = drainEvents(backdrop);
@@ -457,7 +467,7 @@ function frameBody(now) {
   const world = currentRenderWorld();
   if (world !== renderedWorld) { asLocal(world, () => renderer.setWorld(world)); renderedWorld = world; }
   asLocal(world, () => renderer.render(world, dt, view));
-  if (view === "codex" && preview?.inline) previewRenderer.render(preview.world, dt, "preview");
+  if (inlinePreview()) previewRenderer.render(preview.world, dt, "preview");
   syncUi();
 }
 
@@ -528,7 +538,7 @@ window.__db = {
         const world = currentRenderWorld();
         if (world !== renderedWorld) { renderer.setWorld(world); renderedWorld = world; }
         renderer.render(world, DT * framesEvery, view);
-        if (view === "codex" && preview?.inline) previewRenderer.render(preview.world, DT * framesEvery, "preview"); // 圖鑑小框預覽
+        if (inlinePreview()) previewRenderer.render(preview.world, DT * framesEvery, "preview"); // 圖鑑／大廳小框預覽
       }
     }
     syncUi();

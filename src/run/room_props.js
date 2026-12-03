@@ -10,7 +10,7 @@ import { ESSENCE_QUALITY } from "../content/essences.js";
 import { CHAOS, CORRUPTED } from "../content/batches/roommods_more.js";
 import { pickCurse } from "./curse_pool.js"; // 詛咒池（強度、權重、可行性）
 import { applyMarshChoice } from "./lucid_run.js"; // 清醒夢「宿命沼」
-import { rollSkill, rollEssence, dropItem, ACTIVE_SLOTS } from "./run.js";
+import { rollSkill, rollEssence, dropItem, ACTIVE_SLOTS, identityEntry } from "./run.js";
 import { cookDish } from "./gem_effects.js";
 import { MERCHANT_BACKPACK } from "../content/hunted.js";
 import { rollSkillLevel, rollGemQuality } from "./loot_scaling.js";
@@ -224,6 +224,7 @@ function pickChoice(content, run, prop, ctx) {
   if (prop.source === "cooking") return cookDish(content, run, prop); // 廚藝香的料理鍋（src/run/gem_effects.js）
   if (prop.source === "identity") {
     run.equipment.identity = o.id;
+    delete run.equipment.identityLevel; // 換成新的被動：從 1 級開始（舊的被動連同等級一起換掉）
     return { ok: true, event: "rmm.identity", id: o.id };
   }
   return { ok: false };
@@ -402,7 +403,8 @@ export const EDIT_SHRINES = ["well", "maw", "ascension", "destiny"];
 /** 編輯面板顯示用的「目前站在哪座可編輯祭壇旁」（session.nearWell 每次檢查時更新；只影響顯示的價格）。 */
 export const EDIT_CONTEXT = { prop: null, run: null };
 
-const entryOf = (run, target) => (target.kind === "skill" ? run.equipment.slots[target.slot] : run.equipment.gems[target.slot]?.[target.index]);
+// 被動（slot "identity"）：末日之口可以升（規格 Shrine_MawOfDoom 只看 isLevelUpEnabled）；昇華祭壇的價格是 null（規格拒絕 Identity 稀有度），命運祭壇只收精華
+const entryOf = (run, target) => (target.kind === "skill" ? (target.slot === "identity" ? identityEntry(run.equipment) : run.equipment.slots[target.slot]) : run.equipment.gems[target.slot]?.[target.index]);
 
 /** 命運祭壇獻祭要扣的品質（規格 GetRerollCost）。 */
 export function destinyCost(content, prop) {
@@ -435,7 +437,7 @@ export function useEditShrine(content, run, index, target) {
     if (target.kind === "essence" && chance < 0.2) chance -= p.gemDestroyDiscount;
     run.gold -= cost; prop.uses++;
     const destroyed = withLoot(run, (rng) => nextFloat(rng) < chance);
-    if (destroyed && mawProtects(content, run)) { if (target.kind === "skill") entry.level = 1; else entry.quality = 10; } // 星座「淨口之星」：不吞，改成重設
+    if (destroyed && (mawProtects(content, run) || entry.identity)) { if (target.kind === "skill") entry.level = 1; else entry.quality = 10; } // 星座「淨口之星」：不吞，改成重設；被動被吞＝回到 1 級（被動不能沒有——假設）
     else if (destroyed) removeEntry(run, target);
     else if (target.kind === "skill") entry.level = (entry.level ?? 1) + 1;
     else entry.quality += p.gemAddedQuality;

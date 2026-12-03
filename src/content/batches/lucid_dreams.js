@@ -91,7 +91,7 @@ const locale = {
   // 類型
   "lucid.type.good": "善", "lucid.type.evil": "惡", "lucid.type.chaotic": "混沌",
   // 大廳與介面
-  "ui.lucid": "清醒夢", "ui.lucid.hint": "開局前勾選任意數量的清醒夢，改變這一局的規則（全部免費）。再點一次取消。",
+  "ui.lucid": "清醒夢", "ui.lucid.hint": "開局前勾選任意數量的清醒夢，改變這一局的規則。再點一次取消。",
   "ui.lucid.pick": "選擇清醒夢", "ui.lucid.clear": "全部取消", "ui.lucid.done": "完成", "ui.lucid.none": "沒有清醒夢", "ui.lucid.count": "已選 {n} 個",
   "ui.lucid.active": "清醒夢", "ui.lucid.marshState": "苦難之種累積：",
   // 苦難之種（宿命沼）

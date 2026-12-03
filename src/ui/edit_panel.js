@@ -7,7 +7,7 @@
 
 import { t } from "../content/locale.js";
 import { KEY_LABELS } from "../input/input.js";
-import { ACTIVE_SLOTS, upgradeCost, dustValue, wellRefund, sellValue, hasMerchant } from "../run/run.js";
+import { ACTIVE_SLOTS, upgradeCost, dustValue, wellRefund, sellValue, hasMerchant, identityLevel } from "../run/run.js";
 import { dismantlePreview } from "../run/star_effects.js";
 import { editShrineCost } from "../run/room_props.js";
 import { el, esc, hoverSounds } from "./dom.js";
@@ -75,9 +75,13 @@ export function createEditPanel({ content, audio, actions }) {
     };
     const held = run.held ? `<div class="edit-held"><div class="held-title">${esc(t("ui.held"))}</div>${itemCard(content, run.held, esc(t(run.held.kind === "skill" ? "ui.held.skillHint" : "ui.held.essenceHint")))}
       <div class="row">${ACTIVE_SLOTS.map((s) => `<button class="btn small" data-place="${s}">${esc(KEY_LABELS[s])}</button>`).join("")}<button class="btn small ghost" data-a="drop">${esc(t("ui.held.drop"))}</button>${acts(run.held, "held")}</div></div>` : "";
+    // 迴避、被動：不能換；被動有等級，站在升級之井／末日之口／首領之魂旁可以升級（昇華、命運祭壇不行）
     const fixed = ["movement", "identity"].map((k) => {
+      if (!eq[k]) return "";
       const d = content.get(eq[k]);
-      return `<div class="fixed-skill" data-id="${d.id}">${iconImg(d)}<div><small>${esc(t(k === "movement" ? "ui.movement" : "ui.passive"))}</small><b>${esc(t(d.nameKey))}</b></div></div>`;
+      const lv = k === "identity" ? identityLevel(eq) : null;
+      const up = lv && well && kind !== "ascension" && kind !== "destiny" ? upBtn(`data-up-skill="identity"`, { kind: "skill", id: d.id, level: lv }) : ""; // 升級之井、末日之口、首領之魂可以升被動（規格）
+      return `<div class="fixed-skill" data-id="${d.id}" data-lv="${lv ?? ""}">${iconImg(d)}<div><small>${esc(t(k === "movement" ? "ui.movement" : "ui.passive"))}</small><b>${esc(t(d.nameKey))}${lv ? ` <small class="lv">${esc(t("ui.level"))} ${lv}</small>` : ""}</b></div>${up}</div>`;
     }).join("");
     const node = el(`
       <div class="edit-panel panel">
@@ -159,6 +163,8 @@ export function createEditPanel({ content, audio, actions }) {
     const hideTip = () => tipEl.classList.add("hidden");
     node.querySelectorAll(".sc-skill[draggable=true]").forEach((n) => { n.addEventListener("mouseenter", (ev) => showTip({ kind: "skill", ...run.equipment.slots[n.dataset.slot] }, ev)); n.addEventListener("mouseleave", hideTip); });
     node.querySelectorAll(".gem.filled").forEach((n) => { n.addEventListener("mouseenter", (ev) => showTip({ kind: "essence", ...run.equipment.gems[n.dataset.slot][Number(n.dataset.i)] }, ev)); n.addEventListener("mouseleave", hideTip); });
+    // 迴避、被動：滑過去也顯示詳細說明（使用者 2026-12-03；不能卸下，所以不寫「右鍵卸下」）；被動照目前等級
+    node.querySelectorAll(".fixed-skill").forEach((n) => { n.addEventListener("mouseenter", (ev) => showTip({ kind: "skill", id: n.dataset.id, level: Number(n.dataset.lv) || undefined }, ev, "")); n.addEventListener("mouseleave", hideTip); });
     return { showTip, hideTip };
   }
 

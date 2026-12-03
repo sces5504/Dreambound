@@ -189,6 +189,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: .12em;
 .dejavu-chip small { color: var(--muted); font-size: 11px; }
 .dejavu-chip.empty b { color: var(--muted); }
 .dejavu-buttons { display: flex; gap: 8px; }
+.dejavu-current { margin-bottom: 8px; } /* 選中的物品卡跟下面的按鈕留一點距離（使用者回報：卡片的下框被按鈕擋到） */
 .dejavu-buttons .btn { flex: 1 1 auto; padding: 7px 10px; white-space: nowrap; } /* 右欄很窄：按鈕的字不換行（「選擇清醒夢」原本會斷成兩行），寬度依字數分 */
 .lobby-side .btn { white-space: nowrap; }
 .lobby-sep { height: 1px; background: linear-gradient(90deg, transparent, var(--gold-dim), transparent); margin: 4px 0; }
@@ -906,3 +907,18 @@ b.val { color: var(--gold-hi); font-weight: 600; }
 #loading.await-gesture .ld-status { color: var(--gold-hi, #f0c27a); font-family: var(--serif); font-size: 17px; letter-spacing: .32em; text-shadow: 0 0 12px rgba(240, 194, 122, .45); animation: ld-breathe 1.6s ease-in-out infinite; }
 #loading.await-gesture .ld-pct { display: none; }
 @keyframes ld-breathe { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+
+/* 精簡說明／完整數值（item_view.js descBlock）：平常顯示精簡的一句，按住 Ctrl（body.show-detail）換成完整數值 */
+body:not(.show-detail) .desc-full, body.show-detail .desc-brief { display: none; }
+.ctrl-hint { color: var(--gold-dim); font-size: 11px; margin-left: 6px; white-space: nowrap; }
+body.show-detail .ctrl-hint { color: var(--gold-hi); }
+/* 大廳：選起始配裝的「預覽」按鈕與頭像位置的預覽小框（screen_select.js） */
+.pick { position: relative; }
+.pick .pick-preview { position: absolute; right: 6px; top: 6px; padding: 3px 5px; line-height: 0; opacity: .7; }
+.pick .pick-preview:hover, .pick .pick-preview.on { opacity: 1; border-color: var(--gold); color: var(--gold-hi); }
+.pick .pick-text { padding-right: 26px; }
+.pick-preview-box { margin: 0 auto; aspect-ratio: 16 / 10; }
+.pick-preview-box[hidden], .portrait[hidden] { display: none; }
+.pick-preview-close { position: absolute; right: 6px; top: 6px; z-index: 2; padding: 1px 6px; }
+/* 既視感視窗：選中的記憶在說明卡下面播預覽 */
+.dv-detail .cx-preview { margin-top: 10px; }

@@ -379,7 +379,9 @@ const fx = {
   // 星屑
   "skill.star_flicker": { blink: [e("arcane/blink-in", { actor: "hero", at: "end", speed: 1.6 }), e("arcane/blink-out", { actor: "hero", at: "hero", speed: 1.6 })] }, // 閃星：瞬移
   "skill.ether_loop": { cast: [], proj: [e("lightning/ball-lightning", { light: 0.3 })], strike: [e("explosions/plasma-explosion", { speed: 1.4, light: 0.4 }), e("nature/root-snare", { speed: 1.4 })] }, // 迴乙光：乙太球＋爆炸定身
-  "skill.nova_burst": { cast: [], zone: [e("explosions/plasma-explosion", { once: 0.5, light: 0.3 })], strike: [e("explosions/plasma-explosion", { speed: 1.5, light: 0.5 }), e("arcane/mana-burst", { speed: 1.8 })] }, // 新星爆：星體＋引爆
+  // 碎穹耀：蓄力中只有越長越大的星光地面（每 1/3 秒一個 zone 事件，半徑＝星體目前大小），引爆（strike）才有爆炸
+  // 使用者 2026-12-03「一按下去就有爆炸特效，應該要是蓄力完炸才有特效」：原本 zone 用 plasma-explosion，按下去就開始一直炸
+  "skill.nova_burst": { cast: [], zone: [e("custom/ground-zone", { fit: true, hold: "seconds", layer: "back", light: 0.2, pal: ["#100a24", "#2a1f60", "#5a4ab0", "#a89aff", "#d8ccff", "#fff0b0", "#ffffff"], opts: { motes: 1.2 } })], strike: [e("explosions/plasma-explosion", { speed: 1.5, light: 0.5 }), e("arcane/mana-burst", { speed: 1.8 })] },
   // 崩星幕：增益期間頭上光環＋腳下虛線環（使用者指示 2026-12-03：持續型增益期間身上要有特效；護盾被打破後法力加成還在，光環照樣留到增益結束）
   "skill.star_cataclysm": { buff: [e("arcane/rune-circle", { at: "hero", follow: true, hold: 1.2, layer: "back", light: 0.25 }), ...heldFx("holy/halo", onState("until"), { light: 0.3 }), ...ringAura(onState("until"), { radius: 14 })], fall: [e("fire/meteor", { speed: 1.24, light: 0.4 })], strike: [e("arcane/mana-burst", { speed: 2, light: 0.35 })] }, // 墜星劫：護盾＋三顆隕石（每顆 fall 開始落下、著地＝一次 strike；隕石自己有撞擊爆炸）
   "skill.still_breath": { buff: [e("water/ripples", { at: "hero", follow: true, hold: 1, light: 0.25 })] }, // 靜息：平靜的波紋

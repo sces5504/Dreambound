@@ -4,6 +4,7 @@
 import { BATCH_LOCALE } from "./batches/index.js";
 import { ENEMY_CODEX_TEXT } from "./enemy_codex_text.js";
 import { MINIBOSS_EFFECT_TEXT } from "./miniboss_effects.js";
+import { SKILL_BRIEFS } from "./skill_briefs.js";
 
 export const LOCALE = {
   "zh-TW": {
@@ -283,14 +284,14 @@ export const LOCALE = {
     "ui.codex.roommods": "房間修飾器", "ui.codex.modeChance": "每個戰鬥節點機率", "ui.codex.modeCount": "戰鬥節點比例", "ui.codex.modeRatio": "每區固定數量", "ui.codex.mainMod": "主要修飾器（互斥）", "ui.codex.rewardMod": "改變獎勵", "ui.prompt.guidance": "指引祭壇：付 {n} 金幣回復生命", "ui.prompt.well": "升級之井：按 Ctrl 開編輯，點「升級」", "ui.upgrade": "升級", "ui.toast.noDust": "夢塵不夠",
     // ---- 圖鑑 ----
     "ui.codex": "圖鑑", "ui.codex.heroes": "角色", "ui.codex.skills": "記憶", "ui.codex.essences": "精華", "ui.codex.enemies": "敵人", "ui.codex.rooms": "地圖", "ui.codex.stars": "星座",
-    "ui.codex.common": "常見記憶", "ui.codex.moves": "招式", "ui.codex.count": "共 {n} 項", "ui.codex.auto": "圖鑑直接讀取遊戲內容資料，新增的角色、記憶、精華、敵人與房間會自動出現。",
+    "ui.codex.common": "常見記憶", "ui.codex.moves": "招式", "ui.codex.count": "共 {n} 項", "ui.codex.auto": "收錄夢境裡的角色、記憶、精華、敵人與房間。",
     "ui.codex.slots": "起始候選", "ui.codex.preview": "特效預覽", "ui.codex.movePlay": "點一下：在預覽裡看這一招", "ui.codex.moveLocked": "要特定相位或條件才會出這招，預覽裡無法單獨重現", "ui.codex.moveHint": "點招式看演示", "ui.codex.phaseN": "第 {n} 階段", "ui.codex.phaseOther": "轉換中／特定條件", "ui.codex.previewHint": "英雄對著木樁反覆施放這個記憶", "ui.codex.backToCodex": "返回圖鑑", "ui.codex.pool": "出現的敵人", "ui.codex.size": "大小", "ui.codex.roomType": "房型", "ui.codex.layers": "節點數",
     "ui.codex.unstoppable": "不可阻擋", "ui.codex.lesser": "次級", "ui.codex.boss": "首領", "ui.codex.population": "人口",
     // ---- 幻膚（src/content/mirage_skins.js；名稱為本作命名）----
     "ui.codex.mirage": "幻膚", "ui.codex.mirageTier": "池分級", "ui.codex.mirageShield": "幻膚護盾", "ui.codex.mirageHp": "生命上限",
     "ui.codex.mirageNote": "一般怪物（不含首領、小頭目、次級怪）生成時可能披上幻膚：生命上限 ×{hp}、多一層原本生命 ×{shield} 的護盾、不可阻擋；護盾被打破時幻膚消失、暈眩 {stun} 秒。",
     "ui.mirage": "幻膚", "ui.mirage.on": "開", "ui.mirage.off": "關",
-    "ui.mirage.hint": "怪物可能披上六種幻膚（護盾＋特殊攻擊）。困難預設開啟；第一區必有迷惘，第二區可能出現全部六種。",
+    "ui.mirage.hint": "怪物可能披上六種幻膚。困難預設開啟。",
     "mirage.armor.name": "幻膚・堅殼", "mirage.armor.desc": "只有幻膚護盾，沒有特殊攻擊。",
     "mirage.delusion.name": "幻膚・迷惘", "mirage.delusion.desc": "每 0.2–2 秒丟出拋物線飛彈（0.7 秒落地，0.7 AD），出招中也會丟。打中你時給「迷惘」：近戰角色 +30 層、遠程 +90 層（上限 90），受到的治療 −層數%，持續 4＋0.03×層數 秒。",
     "mirage.oblivion.name": "幻膚・忘語", "mirage.oblivion.desc": "每 2–4 秒朝你放出一顆越飛越慢、越來越大的球（穿牆，0.8 秒後才會撞到人），傷害＝你最大生命的 5%→25%（飛越遠越痛）。打中你時「封語」3 秒：不能施放 Q／W／E／R。",
@@ -323,14 +324,14 @@ export const LOCALE = {
     "rules.triggers": "觸發時機（精華說明卡會標示）：",
     "rules.elements": "元素層數：火焰（最多 1000 層、5 秒、灼燒）、寒冷（1 層、5 秒、減速 35%、攻速 −15%）、光／暗（最多 5 層、10 秒，同屬性傷害每層 +5%、≥3 層視為暴擊）。",
     // ---- 選角 ----
-    "ui.select.note": "技能槽 2、3 開局是空的：清房後的記憶祭壇會掉落新技能，精華祭壇掉落精華。",
+    "ui.select.note": "選擇角色專屬記憶。遊戲內可取得更多不同的記憶與精華。", "ui.select.ctrlHint": "按住 Ctrl 看詳細數值", "ui.select.preview": "預覽", "ui.select.previewTip": "預覽", "ui.select.previewClose": "關閉預覽",
     "ui.difficulty": "難度", "ui.difficulty.easy": "敵人生命 {hp}%、傷害 {power}%，動作較慢；回復球較多", "ui.difficulty.normal": "標準難度；首領只用普通招式",
     "ui.difficulty.hard": "敵人生命 {hp}%、傷害 {power}%，較快、冷卻較短；每輪 {zones} 區首領使用強化招式",
     "ui.difficulty.nightmare": "敵人生命 {hp}%、傷害 {power}%，更快、冷卻更短；小頭目與首領護甲 +{armor}；受到治療 −{heal}%；每輪 {zones} 區首領使用強化招式",
     "ui.confirmNewRun.title": "開始新的夢境？", "ui.confirmNewRun.text": "還有一局沒結束的夢境。開始新局會覆蓋它，舊的進度將會遺失。", "ui.confirmNewRun.yes": "覆蓋並開始", "ui.confirm.cancel": "取消",
     "ui.desc.zoneScaled": "（隨區域成長）",
     "ui.seed": "種子", "ui.back": "返回", "ui.locked": "尚未甦醒的夢", "ui.menu": "選單",
-    "ui.title.tagline": "原創俯視角動作 Roguelite・單人・安全節點自動存檔",
+    "ui.title.tagline": "俯視角動作 Roguelite・自動存檔",
     "stat.maxHp": "生命", "stat.attackDamage": "攻擊", "stat.abilityPower": "法力", "stat.armor": "護甲", "stat.moveSpeed": "移速", "stat.critChance": "暴擊",
     // ---- 結算、暫停 ----
     "ui.results.win": "裂冠倒下，暮穗林的夢醒了", "ui.results.lose": "夢在林間碎裂……",
@@ -339,7 +340,7 @@ export const LOCALE = {
     "ui.pause": "暫停", "ui.resume": "繼續", "ui.toTitle": "回到標題（進度已存）", "ui.volume": "音效音量", "ui.settings": "設定", "ui.settings.shake": "鏡頭震動", "ui.settings.shake.light": "輕", "ui.settings.shake.normal": "正常", "ui.settings.shake.heavy": "重",
     "ui.musicVolume": "音樂音量",
     // ---- 大廳（src/ui/screen_lobby.js）----
-    "ui.lobby": "大廳", "ui.lobby.sub": "夢的前庭：選角色、配裝、難度與星座，準備好就出發。",
+    "ui.lobby": "大廳", "ui.lobby.sub": "夢的前庭。準備好就出發。",
     "ui.lobby.party": "隊伍", "ui.lobby.you": "你", "ui.lobby.host": "房主", "ui.lobby.emptySeat": "空位",
     "mp.status.host": "多人・房主　房間 {room}　玩家 {seats}/{max}　模擬 {rate}/秒", "mp.status.connecting": "多人・連線中… 房間 {room}", "mp.status.waiting": "多人・等待房主選路…",
     "mp.status.client": "多人・第 {seat} 位玩家　房間 {room}",
@@ -377,13 +378,13 @@ export const LOCALE = {
     "ui.help.go": "準備好了，按這裡出發！",
     "ui.help.tutorial": "第一次玩？先來教學關練習一下吧。",
     "ui.help.first": "第一次來？按「？」看看怎麼玩", "ui.help.firstClose": "不用了",
-    "ui.dejavu": "既視感", "ui.dejavu.hint": "開局帶著一件記憶或精華（免費）。記憶 1 級、精華品質 100；同一件再點一次取消。",
+    "ui.dejavu": "既視感", "ui.dejavu.hint": "開局帶著一件自選的記憶或精華。",
     "ui.dejavu.none": "未選擇", "ui.dejavu.free": "免費", "ui.dejavu.pick": "選擇", "ui.dejavu.clear": "清除", "ui.dejavu.done": "完成",
     "ui.dejavu.skills": "記憶", "ui.dejavu.essences": "精華", "ui.dejavu.detailEmpty": "點選一件物品，開局就會帶著它。",
     // ---- 靈薄獄（src/ui/limbo_card.js、src/run/limbo.js；數值 src/content/limbo.js）----
     "difficulty.limbo": "靈薄獄",
     "ui.difficulty.limbo": "敵人生命 {hp}%、傷害 {power}%，更快、冷卻更短；小頭目與首領護甲 +{armor}；受到治療 −{heal}%；每輪 {zones} 區首領使用強化招式",
-    "limbo.title": "靈薄獄", "limbo.hint": "更深一層的夢。選了深度後取代難度，固定使用靈薄獄難度；不能帶既視感，只能開「惡」清醒夢，而且數量必須剛好等於深度。",
+    "limbo.title": "靈薄獄", "limbo.hint": "更深一層的夢。靈薄獄取代難度，禁用既視感，且必須要啟動對應深度數量的「惡」清醒夢。提供給追求最高挑戰的旅者。",
     "limbo.off": "不進入", "limbo.depth": "第 {n} 層", "limbo.depthShort": "{n}", "limbo.badge": "靈薄獄・第 {n} 層",
     "limbo.completed": "已通過", "limbo.available": "未通過",
     "limbo.record": "{hero}：最深通過第 {n} 層", "limbo.recordNone": "{hero}：還沒有通過靈薄獄", "limbo.recordAll": "{hero}：已通過全部 {n} 層",
@@ -405,6 +406,7 @@ export const LOCALE = {
 
 Object.assign(LOCALE["zh-TW"], BATCH_LOCALE); // 批次內容的文字（src/content/batches/）
 Object.assign(LOCALE["zh-TW"], MINIBOSS_EFFECT_TEXT); // 小頭目的五種特技（src/content/miniboss_effects.js）
+Object.assign(LOCALE["zh-TW"], SKILL_BRIEFS); // 角色記憶的精簡說明（大廳；按 Ctrl 看完整數值）
 Object.assign(LOCALE["zh-TW"], ENEMY_CODEX_TEXT); // 圖鑑：敵人說明與招式名（src/content/enemy_codex_text.js）
 
 export function t(key, locale = "zh-TW") {

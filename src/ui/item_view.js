@@ -60,3 +60,20 @@ export function rulesHtml(def) {
   }
   return chips.length ? `<div class="ic-rules">${chips.join("")}</div>` : "";
 }
+
+/**
+ * 說明區塊：有精簡說明（<id>.brief，src/content/skill_briefs.js）就平常顯示精簡的一句、按住 Ctrl 顯示完整數值；沒有就直接完整說明。
+ * fullHtml＝describe() 的結果（已跳脫）。使用者 2026-12-03「技能描述不要寫這麼詳細的數字，按 ctrl 才顯示詳細數字」。
+ */
+export function descBlock(def, fullHtml) {
+  const key = `${def.id}.brief`, brief = t(key);
+  if (brief === key) return `<small>${fullHtml}</small>`;
+  return `<small class="desc-brief">${esc(brief)}</small><small class="desc-full">${fullHtml}</small>`;
+}
+// 按住 Ctrl：所有精簡說明換成完整數值（body.show-detail；放開或切走視窗就換回來）
+if (typeof window !== "undefined") {
+  const set = (on) => document.body?.classList.toggle("show-detail", on);
+  window.addEventListener("keydown", (ev) => { if (ev.key === "Control") set(true); });
+  window.addEventListener("keyup", (ev) => { if (ev.key === "Control") set(false); });
+  window.addEventListener("blur", () => set(false));
+}

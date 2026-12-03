@@ -14,7 +14,7 @@ import { startCooldown, castComplete, growth } from "../skills/skill_common.js";
 import { ready, cast, stepCast, strike, emitFx, dashAction, stepDash, victimsIn, holdUnstoppable, releaseUnstoppable } from "../skills/skill_kit.js";
 import { isPresentHero } from "../heroes.js";
 import { setArmorBonus } from "./essences_epic_legendary_kit.js";
-import { passive, lerp, aimAngle, aimPoint, addBuff, attackSpeedOf as currentAttackSpeed, assistedAngle, rollBasicCrit, cutByMaxRatio, startDodge, stepDodge, dodgeBase, lockCooldown, polyStrike } from "./heroes_more_b_util.js";
+import { passive, lerp, aimAngle, aimPoint, addBuff, attackSpeedOf as currentAttackSpeed, assistedAngle, rollBasicCrit, cutByMaxRatio, dodgeAim, startDodge, stepDodge, dodgeBase, lockCooldown, polyStrike } from "./heroes_more_b_util.js";
 
 /** 赤鐵錘：普通＝前方 circleOffset 處半徑 circleRadius 的圓；暴擊＝前方 critReach 的大扇形。主目標 ×1、其他 ×0.5，1 AD 物理。 */
 export const maceBasic = {
@@ -78,13 +78,13 @@ export const chargeTouching = (world, hero, dir, p) => {
   return enemiesOf(world, hero.team).some((t) => dist(cx, cy, t.x, t.y) <= p.colRadius + t.r);
 };
 
-/** 破陣踏：護盾＋朝游標直線衝刺（不可碰撞、不是無敵；迴避共用流程的充能與 onDodge）；前方碰到敵人就撞擊一次並停下。 */
+/** 破陣踏：護盾＋直線衝刺（方向照迴避規則：移動中＝移動方向，站著＝游標；使用者 2026-12-03）（不可碰撞、不是無敵；迴避共用流程的充能與 onDodge）；前方碰到敵人就撞擊一次並停下。 */
 export const anvilCharge = {
   ...dodgeBase,
   use(world, hero, skill, slot) {
     const p = skill.params;
     addShield(world, hero, p.shieldRatio * hero.maxHp, p.shieldTime);
-    const pt = aimPoint(hero, p.distance); // 規格 Point 射程 3.7、夾點；近零向量時 aimAngle 退回目前朝向
+    const pt = dodgeAim(world, hero, p); // 站著不動時同規格 Point：射程 3.7、夾點
     const invuln = hero.invulnUntil, dodgeInvuln = hero.dodgeInvuln;
     startDodge(world, hero, skill, slot, { dir: pt.dir, distance: Math.max(p.minDistance, pt.d) }, { ease: "linear" });
     hero.invulnUntil = invuln; hero.dodgeInvuln = dodgeInvuln; // 規格：只有不可碰撞，沒有 Invulnerable
