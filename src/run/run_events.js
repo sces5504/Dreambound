@@ -5,10 +5,12 @@
 //                       consume（魂燈用完消失）、statGain（獵首牙：永久屬性 → run.permStats）、compassCurse（引路針：加上詛咒「惶惶」）
 //                       事件帶 uid 時依 uid 找精華（沒有就依 id）。quiet:true＝不必在戰鬥中重建英雄（例：贈禮花破碎，處理器自己記得已破碎）。
 //   cleanseCurses       淨域（規格 Ai_E_MassCleanse）：解除身上所有詛咒
+// 多人：房裡的事件可能來自任何一位玩家——帶 uid 的依 uid 找是誰的配裝，永久屬性看事件的 seat（src/sim/heroes.js seatTag）。
 // 回傳 true 表示 run 有變（session 要提交：存檔＋重建英雄）；out.quiet＝這次的變更全部是 quiet（session 只存檔、不重建）。
 // 清房時才寫回的收穫（食材、品質變化）走 world.stats → src/run/gem_effects.js applyClearGains。呼叫者：src/run/session.js。
 
 import { ACTIVE_SLOTS, dropItem, rollSkill } from "./run.js";
+import { playerRuns } from "./players.js";
 import { restoreRng, snapshotRng } from "../sim/rng.js";
 import { ANXIETY } from "../sim/essences.js";
 import { emit } from "../sim/world.js";
@@ -29,10 +31,13 @@ export function applyWorldFlags(content, run, world, out = {}) {
   const f = world.flags;
   let changed = false, loud = false;
   const mark = (quiet = false) => { changed = true; if (!quiet) loud = true; };
+  const parties = playerRuns(run); // 每位玩家的視角（單人：就是 [run]）
+  /** 這個 uid 的記憶／精華裝在誰身上（找不到＝傳進來的那位）。 */
+  const ownerOf = (uid) => parties.find((p) => ACTIVE_SLOTS.some((s) => p.equipment.slots[s]?.uid === uid || p.equipment.gems[s].some((g) => g?.uid === uid))) ?? run;
   // 歸炬等：施放後銷毀
   for (const c of f.consumedSkills?.splice(0) ?? []) {
-    const slot = ACTIVE_SLOTS.find((s) => run.equipment.slots[s]?.uid === c.uid);
-    if (slot) { run.equipment.slots[slot] = null; mark(); }
+    const who = ownerOf(c.uid), slot = ACTIVE_SLOTS.find((s) => who.equipment.slots[s]?.uid === c.uid);
+    if (slot) { who.equipment.slots[slot] = null; mark(); }
   }
   // 赤曜長鋒（規格 skill.0039 Se_E_CrimsonLance_BossDrop）：命中首領時記憶已銷毀（consumedSkills）；首領倒下且英雄仍可活動 →
   // 掉首領專屬獎勵（敵人 death.uniqueReward，否則區域 bossDrop），沒有就退回赤曜長鋒本身（保留原等級）；位置在首領朝英雄方向 3 格。
@@ -42,8 +47,8 @@ export function applyWorldFlags(content, run, world, out = {}) {
     const target = world.entities.find((e) => e.id === lance.bossId);
     if (!target || !target.alive) {
       f.crimsonLanceLodged = null;
-      const slot = ACTIVE_SLOTS.find((s) => run.equipment.slots[s]?.uid === lance.uid);
-      if (slot) run.equipment.slots[slot] = null; // 舊存檔／還沒處理到 consumedSkills 時保險
+      const who = ownerOf(lance.uid), slot = ACTIVE_SLOTS.find((s) => who.equipment.slots[s]?.uid === lance.uid);
+      if (slot) who.equipment.slots[slot] = null; // 舊存檔／還沒處理到 consumedSkills 時保險
       const hero = world.hero;
       if (target && !target.alive && hero?.alive) {
         const unique = [content.has(target.contentId) ? content.get(target.contentId).params?.death?.uniqueReward : null, content.has(run.zoneId) ? content.get(run.zoneId).params?.bossDrop?.id : null]
@@ -59,10 +64,11 @@ export function applyWorldFlags(content, run, world, out = {}) {
   }
   // 精華的 run 層事件
   for (const ev of f.essenceEvents?.splice(0) ?? []) {
-    const at = gemSlot(run, ev.id, ev.uid);
+    const who = ev.uid ? ownerOf(ev.uid) : parties[ev.seat ?? -1] ?? run; // 多人：這個事件是誰的
+    const at = gemSlot(who, ev.id, ev.uid);
     if (ev.kind === "statGain") {
-      run.permStats = run.permStats ?? {};
-      run.permStats[ev.stat] = (run.permStats[ev.stat] ?? 0) + ev.amount;
+      who.permStats = who.permStats ?? {};
+      who.permStats[ev.stat] = (who.permStats[ev.stat] ?? 0) + ev.amount;
       mark();
       continue;
     }
@@ -75,9 +81,9 @@ export function applyWorldFlags(content, run, world, out = {}) {
     if (ev.kind === "break") {
       // 規格 Gem_L_CamillasGift：毀掉，換成品質 10 的破損版（新的物品＝新的 uid）
       const into = content.all("essence").find((d) => d.sourceRef === ev.intoSourceRef);
-      if (into) { run.equipment.gems[at.slot][at.i] = { uid: run.uidSeq++, id: into.id, quality: ev.quality ?? at.gem.quality }; mark(!!ev.quiet); }
+      if (into) { who.equipment.gems[at.slot][at.i] = { uid: run.uidSeq++, id: into.id, quality: ev.quality ?? at.gem.quality }; mark(!!ev.quiet); }
     } else if (ev.kind === "consume") {
-      run.equipment.gems[at.slot][at.i] = null;
+      who.equipment.gems[at.slot][at.i] = null;
       mark();
     }
   }

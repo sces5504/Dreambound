@@ -5,6 +5,7 @@
 import { emit, schedule, ticks, enemiesOf, addEntity, moveEntity, nearestEnemyOf } from "../world.js";
 import { dist, dist2, angleTo, wrapAngle } from "../geometry.js";
 import { nextFloat, int } from "../rng.js";
+import { seatTag } from "../heroes.js";
 import { heal, addShield } from "../combat.js";
 import { applyStatus, applyElement, elementStacks } from "../statuses.js";
 import { spawnProjectile } from "../projectiles.js";
@@ -458,7 +459,7 @@ const essences = {
           else if (roll === 1) h.stats.abilityPower += p.ap;
           else { h.stats.maxHp += p.hp; h.maxHp = Math.round(h.stats.maxHp); h.hp += p.hp; }
           emit(w2, "essence.proc", { kind: "elPreyOrb", x: h.x, y: h.y });
-          essenceEvent(w2, { id: "essence.prey_hunter_fang", kind: "statGain", stat: ["attackDamage", "abilityPower", "maxHp"][roll], amount: [p.ad, p.ap, p.hp][roll] });
+          essenceEvent(w2, { id: "essence.prey_hunter_fang", kind: "statGain", stat: ["attackDamage", "abilityPower", "maxHp"][roll], amount: [p.ad, p.ap, p.hp][roll], ...seatTag(w2, h) });
           return false;
         });
       }

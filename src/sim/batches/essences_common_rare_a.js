@@ -7,6 +7,7 @@ import { nextFloat } from "../rng.js";
 import { heal } from "../combat.js";
 import { applyStatus, elementStacks } from "../statuses.js";
 import { addBuff } from "../essences.js";
+import { seatTag } from "../heroes.js";
 import { cutCooldown, cutCooldownMaxRatio } from "../skills/skill_common.js";
 import {
   gv, clamp01, monstersNear, roundEven, inCombat, elementOf, effLevel, enemiesNear, pick, loop, onTakeDamage, timedStat, endTimed,
@@ -271,7 +272,7 @@ export const HANDLERS_A = {
         emit(w2, "essence.proc", { kind: "ecr_frostledger", x: t.x, y: t.y });
         applyStatus(w2, t, "stun", { duration: p.stun, source: h });
         chainDamage(w2, h, t, h.maxHp * gv(p.hpRatio, q), { element: "cold", proc: 1, tag: "ecrFrostledger" });
-        h.maxHp += p.gainedMaxHp; h.stats.maxHp += p.gainedMaxHp; h.hp += p.gainedMaxHp; (w2.flags.essenceEvents ??= []).push({ id: "perm", kind: "statGain", stat: "maxHp", amount: p.gainedMaxHp }); /* 永久：run.permStats */
+        h.maxHp += p.gainedMaxHp; h.stats.maxHp += p.gainedMaxHp; h.hp += p.gainedMaxHp; (w2.flags.essenceEvents ??= []).push({ id: "perm", kind: "statGain", stat: "maxHp", amount: p.gainedMaxHp, ...seatTag(w2, h) }); /* 永久：run.permStats */
       });
     });
   },

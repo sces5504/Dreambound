@@ -21,6 +21,7 @@ import { placeStones } from "./room_stones.js";
 import { pickPropSpot } from "../sim/prop_spots.js";
 import { addChaosChoices, placeMoreProps, placeFixedProps, onModRoomCleared, regularRewardsDisabled, onArrive, progressCurses, runFxOf, EDIT_CONTEXT, editShrineCost, rarityOf } from "./room_props.js";
 import { gemsOnArrive, gemsOnZoneEnter, applyClearGains } from "./gem_effects.js";
+import { playerRuns } from "./players.js"; // 每位玩家的視角（單人：[run]）
 import { gemMaxHpMultiplier } from "../sim/essences.js";
 import { mirageDefaultOn, mirageRoomConfig } from "../sim/mirage_skin.js";
 import { rollSkillLevel, rollGemQuality } from "./loot_scaling.js";
@@ -156,7 +157,7 @@ export function enterNode(content, run, nodeIndex, { direct = false } = {}) {
   if (firstVisit) placeRoomProps(content, run, nodeIndex);
   lucidOnEnterNode(content, run, nodeIndex, firstVisit); // 清醒夢「宿命沼」：苦難之種、每房隨機詛咒；暫時詛咒到期（src/run/lucid_run.js）
   if (placeFixedProps(content, run, nodeIndex) && !run.shops[nodeIndex]) stockShop(content, run, nodeIndex); // 房間固定設施（樞光庭起點房）；有無人商店就開店
-  gemsOnArrive(content, run, run.map.nodes[nodeIndex], { firstVisit, hunted }); // 精華：遠途籌、引路針任務與詛咒、料理鍋（src/run/gem_effects.js）
+  for (const p of playerRuns(run)) gemsOnArrive(content, p, run.map.nodes[nodeIndex], { firstVisit, hunted }); // 精華：遠途籌、引路針任務與詛咒、料理鍋（src/run/gem_effects.js；多人：每位玩家的精華都算）
   // clearedCount：本區已清節點數（不含起點），決定刷怪池的解鎖條件。visit：同一節點第幾次進入（房間種子用）
   const visit = run.visited.filter((v) => v === nodeIndex).length;
   run.roomEntry = { nodeIndex, roomSeed: hashSeed(`${run.seed}:room:${nodeIndex}:${visit}`), hp: run.hp, level: run.level, exp: run.exp, clearedCount: Math.max(0, run.cleared.length - 1), hunted, huntLevel };
@@ -254,7 +255,7 @@ export function onRoomCleared(content, run, summary, altar) {
   run.cleared.push(node.index);
   run.liftedCurses = [...(run.liftedCurses ?? []), ...progressCurses(run, "kills", (summary.kills ?? 0) + (node.type === "boss" ? 9 : 0))]; // 詛咒：擊殺數（規格 CurseStatusEffect.OnKill：首領算 10 個）
   if (node.type === "boss") {
-    starsOnBossKill(content, run, 0); // 星座「知識之書」（Bismuth）
+    for (const p of playerRuns(run)) starsOnBossKill(content, p, 0); // 星座「知識之書」（Bismuth）、白金戰利；多人：每位玩家的星座都算
     const order = runZones(content, run);
     const next = order[order.indexOf(run.zoneId) + 1];
     const dream = next ? null : dreamZoneFor(content, run);
@@ -450,7 +451,7 @@ export function dropMiniBossReward(content, run, x, y) {
   const k = run.uidSeq;
   const group = addChaosChoices(content, run, run.currentNode, { x, y }, { high: false });
   if (doubleChaos(content, run, run.currentNode, k)) addChaosChoices(content, run, run.currentNode, { x, y: y + 2.6 }); // 星座「太初之星」：多一座
-  starsOnBossKill(content, run, k); // 星座「知識之書」：小頭目也算首領（規格 IsAnyBoss）
+  for (const p of playerRuns(run)) starsOnBossKill(content, p, k); // 星座「知識之書」：小頭目也算首領（規格 IsAnyBoss）；多人：每位玩家的星座都算
   // 星座「小頭目掉精華」：機率多掉一顆精華
   let item = null;
   const extra = starValue(content, run.stars, "miniBossGemChance");
@@ -869,7 +870,8 @@ export function advanceZone(content, run) {
   if (!next && isLoopEnd(content, run, order)) { startLoop(content, run); next = run.zonePlan[0]; delete run.dreamRift; }
   if (!next) return false;
   run.zoneIndex++;
-  run.smallSoul = 0; // 小魂只在靛痕庭有效
+  const parties = playerRuns(run); // 每位玩家各自一份的東西要每個人都做（多人：以前只做到第一位；單人＝[run]）
+  for (const p of parties) p.smallSoul = 0; // 小魂只在靛痕庭有效
   run.anityaPrayers = 0;
   run.zoneId = next;
   run.map = generateMap(hashSeed(`${run.seed}:world:${run.zoneIndex}`), content.get(next), { difficulty: run.difficulty, zoneIndex: run.zoneIndex, roomMods: roomModsFor(content, next, run.zoneIndex, run.loopBannedMods ?? []) });
@@ -877,12 +879,15 @@ export function advanceZone(content, run) {
   run.visited = [0];
   run.roomsClearedBefore = (run.roomsClearedBefore ?? 0) + run.cleared.length - 1; // 結算的「通過房間」跨區累計（cleared 每區重設）
   run.cleared = [0];
-  run.items = {}; run.shrines = {}; run.shops = {}; run.roomProps = {};
+  run.items = {}; run.shrines = {}; run.roomProps = {};
   run.zoneCleared = false;
   run.phase = "map";
-  run.roomEntry = null;
-  starsOnZoneEnter(content, run); // 星座：每進一區的金幣／夢塵等
-  gemsOnZoneEnter(content, run); // 精華：贈禮花售價上漲（src/run/gem_effects.js）
+  for (const p of parties) {
+    p.shops = {}; // 商人的貨架每人一份（新的一區節點編號重來）
+    p.roomEntry = null;
+    starsOnZoneEnter(content, p); // 星座：每進一區的金幣／夢塵等
+    gemsOnZoneEnter(content, p); // 精華：贈禮花售價上漲（src/run/gem_effects.js）
+  }
   lucidOnZoneAdvance(content, run); // 清醒夢：魚鱗歸零、宿命沼的本區懲罰與本區詛咒解除、新地圖的獵人（src/run/lucid_run.js）
   return true;
 }

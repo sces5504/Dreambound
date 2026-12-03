@@ -12,6 +12,7 @@ import { nextFloat } from "../rng.js";
 import { val, applyMods, modsMaxHp, countElementSkills, every, onHurt, cutDodge, hpRatio, hasShield } from "./stars_more_kit.js";
 import { starSkillMods } from "./stars_more_skill.js";
 import { dropRegenOrb } from "../progression.js";
+import { seatTag } from "../heroes.js";
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const ELEMENT_KEYS = ["el_fire", "el_cold", "el_light", "el_dark"];
@@ -193,7 +194,9 @@ export const STAR_MORE_HANDLERS = {
       const n = Math.min(gp, v - taken);
       if (n <= 0) return;
       t.merchantTaken += n;
-      w.flags.runGold = (w.flags.runGold ?? 0) + n;
+      const seat = seatTag(w, h).seat ?? 0; // 多人：金幣給打的那位（第一位照舊走 runGold；其他人記在 runGoldSeats，session 分給他）
+      if (seat > 0) (w.flags.runGoldSeats ??= {})[seat] = (w.flags.runGoldSeats[seat] ?? 0) + n;
+      else w.flags.runGold = (w.flags.runGold ?? 0) + n;
       emit(w, "gold.gain", { x: t.x, y: t.y - 0.5, amount: n });
     });
   },

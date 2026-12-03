@@ -9,6 +9,7 @@ import { applyStatus } from "../statuses.js";
 import { heal, addShield, killEntity } from "../combat.js";
 import { aimAngle } from "../hero.js";
 import { addBuff } from "../essences.js";
+import { seatTag } from "../heroes.js";
 import { spawnProjectile } from "../projectiles.js";
 import { startCooldown, castComplete, skillDamage, skillReady, specDamage, cooldownMultiplier } from "../skills/skill_common.js";
 import { ready, cast, stepCast, strike, skillProjectile, emitFx, victimsIn, holdUnstoppable, releaseUnstoppable } from "../skills/skill_kit.js";
@@ -211,7 +212,7 @@ function returnFinish(world, hero, skill, revived) {
     const gain = byLevel(skill, p.statBase, p.statPerLevel);
     hero.stats.attackDamage += gain; // 永久：同時交給 run 層（run.permStats，跨房保留，src/run/run_events.js）
     hero.stats.abilityPower += gain;
-    (world.flags.essenceEvents ??= []).push({ id: "perm", kind: "statGain", stat: "attackDamage", amount: gain }, { id: "perm", kind: "statGain", stat: "abilityPower", amount: gain });
+    (world.flags.essenceEvents ??= []).push({ id: "perm", kind: "statGain", stat: "attackDamage", amount: gain, ...seatTag(world, hero) }, { id: "perm", kind: "statGain", stat: "abilityPower", amount: gain, ...seatTag(world, hero) });
   }
   emitFx(world, skill, "release", { x: hero.x, y: hero.y });
   st.consumed = true;

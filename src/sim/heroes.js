@@ -53,6 +53,12 @@ export const activeHeroes = (world) => world.heroes.filter(isActiveHero);
  * 用法：for (const h of hitHeroes(world)) if (範圍碰到 h) dealDamage(...)。
  * 不要用在瞄準（走向誰、面向誰、預警放哪）和只打單一目標的招式（追蹤彈、抓住目標）：那些照舊讀 world.hero。
  */
+/**
+ * 留給 run 層的事件（world.flags：永久屬性、敲竹槓的金幣…）要標「算哪一位玩家的」：回傳要併進事件的欄位 { seat }。
+ * 單人不標（事件資料跟以前完全一樣）。只記座位編號，不能記英雄物件（狀態裡不能有實體物件，見 docs/MULTIPLAYER_STATUS.md 第 5 節）。
+ */
+export const seatTag = (world, hero = world.hero) => (world.heroes.length > 1 ? { seat: Math.max(0, world.heroes.indexOf(hero)) } : {});
+
 export const hitHeroes = (world) => (world.heroes.length <= 1 ? world.heroes : activeHeroes(world));
 
 /** 離 (x, y) 最近的可作戰英雄；一樣近時取座位在前的（不抽亂數）。沒有就回傳 null。 */

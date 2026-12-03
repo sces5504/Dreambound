@@ -5,9 +5,11 @@
 //   cookDish        料理鍋選一道菜（room_props.js 選項珠 source "cooking"）
 // 房內的事件（破碎、詛咒）在 run_events.js；跨房狀態（gem.state）在 session syncPersist。規格：behavior/csharp/Gem_R_Adventure.cs、
 // Gem_L_CamillasGift.cs、Gem_L_Culinary.cs＋Shrine_CookingPot.cs、Gem_U_GuidingCompass_*.cs＋Quest_GuidingCompass.cs。
+// 多人：run＝某一位玩家的視角；run.js 對每位玩家各呼叫一次 gemsOnArrive／gemsOnZoneEnter，applyClearGains 自己依 uid 找精華是誰的。
 // 每個函式在沒有相關精華時都不改任何東西、不擲任何亂數（沒有這些精華的重播與基準完全一致）。
 
 import { ACTIVE_SLOTS, dropItem } from "./run.js";
+import { playerRuns } from "./players.js";
 import { addChoiceGroup, rollSkillOf, rollEssenceOf } from "./room_props.js";
 import { createRng, hashSeed, int, shuffle, restoreRng, snapshotRng } from "../sim/rng.js";
 import { hunterStatus } from "./mapgen.js";
@@ -15,6 +17,7 @@ import { ANXIETY } from "../sim/essences.js";
 
 const COMPASS = "essence.guiding_needle", COMPASS_FULL = "essence.guiding_needle_full";
 const QUEST_MOD = "roommod.guiding_rift";
+const CULINARY = "essence.kitchen_spice"; // 廚藝香（食材算誰的）
 
 /** 配裝中的每顆精華：[{ slot, index, gem }]。 */
 const equippedGems = (run) => ACTIVE_SLOTS.flatMap((slot) => run.equipment.gems[slot].map((gem, index) => (gem ? { slot, index, gem } : null)).filter(Boolean));
@@ -51,7 +54,7 @@ export function gemsOnArrive(content, run, node, { firstVisit, hunted }) {
     }
   }
   // 引路針的詛咒：身上沒有引路針了 → 走進下一個房間時解除（規格 LiftAllIfCompassMissing）
-  if ((run.curses ?? []).some((c) => c.id === ANXIETY) && !carries(run, [COMPASS, COMPASS_FULL])) {
+  if ((run.curses ?? []).some((c) => c.id === ANXIETY) && !playerRuns(run).some((p) => carries(p, [COMPASS, COMPASS_FULL]))) { // 詛咒全隊共用：隊裡沒有人帶著引路針才解除
     const lifted = run.curses.filter((c) => c.id === ANXIETY);
     run.curses = run.curses.filter((c) => c.id !== ANXIETY);
     run.liftedCurses = [...(run.liftedCurses ?? []), ...lifted];
@@ -155,9 +158,15 @@ export function gemsOnZoneEnter(content, run) {
  *   gemQuality   { uid: 品質變化 }（血契珀犧牲、引路針充能、同行紀擊殺成長）；引路針滿 500 → 引路針・滿、同行紀滿 500 → 同行紀・完（新的 uid）
  * 也處理引路針任務的目的地（清掉那個房間 → 掉獎賞）。altar：祭壇位置。
  */
-export function applyClearGains(content, run, summary, altar) {
-  if (summary.ingredients) run.ingredients = (run.ingredients ?? 0) + summary.ingredients;
+export function applyClearGains(content, first, summary, altar) {
+  const parties = playerRuns(first); // 多人：每位玩家的視角（單人：[run]）
+  if (summary.ingredients) { // 食材給裝著廚藝香的人（多人有好幾位就平分，無條件進位；沒有人裝著＝第一位）
+    const cooks = parties.filter((p) => equippedGems(p).some(({ gem }) => gem.id === CULINARY));
+    const to = cooks.length ? cooks : [first];
+    for (const p of to) p.ingredients = (p.ingredients ?? 0) + Math.ceil(summary.ingredients / to.length);
+  }
   for (const [uid, delta] of Object.entries(summary.gemQuality ?? {})) {
+    const run = parties.find((p) => gemByUid(p, Number(uid)) || p.held?.uid === Number(uid)) ?? first; // 這顆精華是誰的
     const at = gemByUid(run, Number(uid)) ?? looseGem(run, Number(uid)); // 清房前卸下（手上／地上）也照扣
     if (!at || !delta) continue;
     at.gem.quality = Math.max(1, at.gem.quality + delta);
@@ -175,8 +184,9 @@ export function applyClearGains(content, run, summary, altar) {
       else replaceGem(run, at, charged);
     }
   }
-  const q = run.compassQuest;
-  if (q && q.zoneIndex === (run.zoneIndex ?? 0) && q.node === run.currentNode) {
+  for (const run of parties) { // 引路針任務每人一份
+    const q = run.compassQuest;
+    if (!q || q.zoneIndex !== (run.zoneIndex ?? 0) || q.node !== run.currentNode) continue;
     clearQuest(run);
     const rng = restoreRng(run.rng.loot);
     let item = rollSkillOf(content, run, rng, ["unique"]);

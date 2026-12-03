@@ -64,7 +64,8 @@ function revealNodes(content, run, zi) {
   if (n <= 0) return;
   const pool = hiddenNodes(run), rng = createRng(hashSeed(`${run.seed}:reveal:${zi}`)), picked = [];
   while (picked.length < n && pool.length) picked.push(pool.splice(int(rng, pool.length), 1)[0]);
-  run.revealed = { zone: zi, nodes: picked };
+  const kept = run.revealed?.zone === zi ? run.revealed.nodes : []; // 多人：同一區別的玩家的星座已經揭露的留著（hiddenNodes 已經不含它們）
+  run.revealed = { zone: zi, nodes: [...kept, ...picked] };
 }
 
 /** 白金戰利（Se_Star_Husk_I_BossKillPlatinumCoin）：擊敗首領（含小頭目，規格 IsAnyBoss）時有 v 機率得到 1 枚白金幣。k＝同房第幾次。 */

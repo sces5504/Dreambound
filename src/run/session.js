@@ -674,13 +674,10 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       if (leaving) p.roomEntry = null;
     });
   }
-  /** 多人：換區（進下一區、下一週目、樞光庭）＝倒地的人解除並回滿（規格 HERO_KNOCKOUT「跨區轉場」）、每個人的商人貨架清空。 */
+  /** 多人：換區（進下一區、下一週目、樞光庭）＝倒地的人解除並回滿（規格 HERO_KNOCKOUT「跨區轉場」）。每個人的貨架、每區的星座／精華效果在 run.js advanceZone 做。 */
   function coopZoneReset() {
     if (!coopRun()) return;
-    playerRuns(runRef).forEach((p, i) => {
-      if (p.knockedOut) { p.knockedOut = false; p.hp = heroMaxHp(content, p); }
-      if (i > 0) p.shops = {}; // 第一位的貨架在 run.js advanceZone 清掉了，其他人的也清（新的一區節點編號重來）
-    });
+    for (const p of playerRuns(runRef)) if (p.knockedOut) { p.knockedOut = false; p.hp = heroMaxHp(content, p); }
   }
   /**
    * 多人的記憶／精華祭壇（規格 COOP_RULES 第 4 節）：啟動一次，掉落的當下每位「有效、存活、未倒地」的英雄各抽一件，
@@ -792,11 +789,19 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     const run = s.run;
     // 房內直接給 run 的金幣（星座「敲竹槓」打商人）
     if (w.flags.runGold) { run.gold += w.flags.runGold; w.flags.runGold = 0; commit("runGold", { ok: true }); }
+    if (w.flags.runGoldSeats) { // 多人：第一位以外的人打商人拿到的金幣，給打的那位（src/sim/heroes.js seatTag）
+      for (const [i, n] of Object.entries(w.flags.runGoldSeats)) if (runRef.players?.[i]) playerRun(runRef, Number(i)).gold += n;
+      w.flags.runGoldSeats = null;
+      commit("runGold", { ok: true });
+    }
     // 房內留給 run 層的事件（歸炬銷毀、赤冥槍、精華成長／破碎／消耗、永久屬性）
     if (run.phase === "room" && (w.flags.consumedSkills?.length || w.flags.crimsonLanceLodged || w.flags.essenceEvents?.length || w.flags.cleanseCurses)) { // cleanseCurses：淨域解除詛咒
       const out = {};
       if (applyWorldFlags(content, run, w, out)) {
-        if (out.quiet) s.equipKey = equipKeyOf(run); // 只有 quiet 的變更（贈禮花破碎）：存檔但不在戰鬥中重建英雄（重建會打斷動作）
+        if (out.quiet) { // 只有 quiet 的變更（贈禮花破碎）：存檔但不在戰鬥中重建英雄（重建會打斷動作）
+          if (coopRun()) runRef.players.forEach((_, i) => forPlayer(i, () => { s.equipKey = equipKeyOf(s.run); })); // 多人：變的可能是任何一位的配裝
+          else s.equipKey = equipKeyOf(run);
+        }
         commit("worldFlags", { ok: true });
       }
     }

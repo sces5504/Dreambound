@@ -10,6 +10,7 @@ import { dist, dist2, angleTo } from "../geometry.js";
 import { pick } from "../rng.js";
 import { dealDamage, heal } from "../combat.js";
 import { elementStacks } from "../statuses.js";
+import { seatTag } from "../heroes.js";
 import { growth } from "../skills/skill_common.js";
 import { strike, emitFx, victimsIn, easeOutQuad } from "../skills/skill_kit.js";
 import { ACTIVE, passive, aimAngle, attackSpeedOf, startDodge, stepDodge, dodgeBase } from "./heroes_more_b_util.js";
@@ -122,7 +123,7 @@ export const iceDash = {
       each: (t) => ({ knockback: { dist: p.knockback, dir: angleTo(hero.x, hero.y, t.x, t.y), time: p.knockbackTime } }),
     });
     const gain = hits.length * (p.hpBase + p.hpPerLevel * skill.level);
-    if (gain > 0) { hero.stats.maxHp += gain; hero.maxHp += gain; hero.hp += gain; void owner; (world.flags.essenceEvents ??= []).push({ id: "perm", kind: "statGain", stat: "maxHp", amount: gain }); } // 永久最大生命：交給 run 層（run.permStats，跨房保留）
+    if (gain > 0) { hero.stats.maxHp += gain; hero.maxHp += gain; hero.hp += gain; void owner; (world.flags.essenceEvents ??= []).push({ id: "perm", kind: "statGain", stat: "maxHp", amount: gain, ...seatTag(world, hero) }); } // 永久最大生命：交給 run 層（run.permStats，跨房保留）
     if (skill.charges <= 0) hero.iceRevert?.(world, hero);
   },
 };
