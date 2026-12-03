@@ -106,8 +106,8 @@ const ENEMIES = [
     id: "enemy.duskweaver", kind: "enemy", behavior: "skyNyx", nameKey: "enemy.duskweaver.name", titleKey: "enemy.duskweaver.title", sourceRef: "enemy.0046", boss: true,
     params: {
       hp: 10400, ad: 46, ap: 46, speed: 3.5, radius: 1.2 /* 規格外半徑 1.22、內 0.85 */, mass: 99, cost: 1, unstoppable: true /* 永久不可阻擋 */, thinkInterval: 0.25, hover: true,
-      // 首領登場（本作運鏡）：推近 → 停在星紗 → 拉回英雄。資料裡拿不到實體 id，用首領出生點座標（encounter.js：房間寬/2、高×0.35＝斷桅環 (23, 12.6)）
-      intro: { seconds: 3.6, shots: [{ t: 0, focus: { x: 23, y: 12.6 }, zoom: 1.3, ease: 0.9 }, { t: 1.7, focus: { x: 23, y: 11.8 }, zoom: 1.6, ease: 0.35 }, { t: 3.0, focus: "hero", zoom: 1, ease: 0.45 }] },
+      // 首領登場（本作運鏡）：推近 → 停在星紗 → 拉回英雄。焦點寫相對首領出生點（encounter.js bossRelativeShot）
+      intro: { seconds: 3.6, shots: [{ t: 0, focus: { boss: true }, zoom: 1.3, ease: 0.9 }, { t: 1.7, focus: { boss: true, dy: -0.8 }, zoom: 1.6, ease: 0.35 }, { t: 3.0, focus: "hero", zoom: 1, ease: 0.45 }] },
       phases: { first: 2 / 3, second: 1 / 3, starfallChance: [0.5, 0.7, 1] },
       pools: {
         // 規格 abilityPools[0]／[1] 的順序與 chance；pool 1 另把普攻換成巡行星束

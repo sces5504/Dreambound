@@ -7,7 +7,8 @@ import { createCameraDirector } from "./camera_director.js";
 import { makeCanvas, PixelBuffer } from "./pixel.js";
 import { createPost } from "./post.js";
 import { buildGround, PX, BORDER } from "./ground.js";
-import { createVfx } from "./vfx.js";
+import { createVfx, drawChargePreview } from "./vfx.js";
+import { chargePreviewOf } from "../sim/skills/charge_preview.js"; // 蓄力記憶的放出範圍（只讀模擬）
 import { createFxBridge } from "./fx_bridge.js";
 import { createFxPlayer } from "./fx_player.js";
 import { fxNamesIn } from "./skill_fx.js";
@@ -250,6 +251,8 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
       const now = clockNow(world, tele.clock);
       return (now - tele.startTick) / Math.max(1, tele.hitTick - tele.startTick);
     });
+    const charging = world.hero?.alive ? chargePreviewOf(world, world.hero) : null; // 蓄力記憶：放開會打到哪裡（只畫自己的英雄）
+    if (charging) drawChargePreview(sctx, ectx, c, charging);
     fx.draw(sctx, ectx, camX, camY, W, H, "back");
 
     // 3. 草叢；可互動東西腳下的光圈（src/render/interact_marks.js）

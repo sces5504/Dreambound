@@ -108,7 +108,7 @@ const tests = {
     t.ok(w.eventLog.filter((e) => e.kind === "lava.ground" && e.skill === "infernusFlamePillar").length >= 12, "火柱（12＋round(0.5×3)＝14 根）");
   },
 
-  async "撞牆擊退：靠牆被重拳打中 → 撞牆傷害＋暈眩（不會被受擊無敵吞掉）；空地上只被推開"(t) {
+  async "撞牆擊退：靠牆被重拳打中 → 撞牆傷害＋暈眩；空地上只被推開"(t) {
     const { wallStun } = await import("../src/sim/batches/zone_lavaland_common.js");
     const go = (atWall) => {
       const w = arena("enemy.cinder_titan", { boss: true });
@@ -116,7 +116,7 @@ const tests = {
       const bb = boss(w), hh = w.hero;
       bb.spawning = false;
       hh.x = atWall ? 1.2 : w.room.w / 2; hh.y = w.room.h / 2; bb.x = hh.x + 3; bb.y = hh.y;
-      hh.invulnUntil = w.tick + 18; hh.dodgeInvuln = false; // 剛被重拳打中（受擊無敵中）
+      hh.invulnUntil = 0; hh.dodgeInvuln = false; // 沒有受擊無敵（2026-12-03 拿掉）
       hh.cameraInvulnUntil = 0; // 登場演出剛結束的鏡頭無敵（cutscene.js）不是這個測試要看的
       w.eventLog = [];
       wallStun(w, bb, hh, Math.PI, bb.moves.titanWallStun); // 朝 −x 推

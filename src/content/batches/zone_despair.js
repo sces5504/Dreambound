@@ -120,7 +120,7 @@ const ENEMIES = [
     params: {
       hp: 13200, ad: 45, ap: 45, speed: 0, radius: 3 /* 規格內外 3 */, mass: 99, cost: 2, unstoppable: true, thinkInterval: 0.25,
       // 首領登場：先看房間北側的無舌巨鐘，再推近地龍（本作設計的運鏡；出生 2.4 秒落在演出內）
-      intro: { seconds: 3.6, shots: [{ t: 0, focus: { x: 8, y: 6 }, zoom: 1.12, ease: 0.9 }, { t: 1.1, focus: { x: 26, y: 16 } /* 首領出生點 (w/2, 0.35h) */, zoom: 1.4, ease: 0.6 }, { t: 3.0, focus: "hero", zoom: 1, ease: 0.45 }] },
+      intro: { seconds: 3.6, shots: [{ t: 0, focus: { boss: true, dx: -8, dy: -5 }, zoom: 1.12, ease: 0.9 }, { t: 1.1, focus: { boss: true } /* 首領出生點（相對焦點，encounter.js bossRelativeShot） */, zoom: 1.4, ease: 0.6 }, { t: 3.0, focus: "hero", zoom: 1, ease: 0.45 }] },
       // 技能池（規格順序；chance 為每秒機率；hp＝生命比例嚴格在 (下限, 上限) 之間才可用）
       pools: [
         ["roll", "summonDisplacers", "stompBlock", "stompGlobal", "stompTarget"],

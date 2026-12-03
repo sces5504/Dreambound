@@ -2,6 +2,7 @@
 // 顯示層只「讀」world 的實體與事件，不改它。存檔不存 world（遭遇中重開＝從進房節點重建）。
 // 呼叫者：src/run/session.js（瀏覽器與測試共用）。
 
+import { refreshOneShot } from "./one_shot_protection.js"; // 單次致命傷害保護（規格 Se_HeroOneShotProtection）
 import { initTutorial, tickTutorial } from "./tutorial.js";
 import { cutsceneCommand } from "./cutscene.js";
 import { createRng } from "./rng.js";
@@ -301,6 +302,7 @@ export function stepWorld(world, command) {
     commands[i] = cutsceneCommand(world, commands[i] ?? null); // 過場演出中鎖住英雄（src/sim/cutscene.js）
     popFocus(world);
     if (hero.alive) hero.input = commands[i] ?? hero.input;
+    refreshOneShot(world, hero); // 單次致命傷害保護：生命 > 80% 時保護窗往後推（停頓期間也照算，規格看的是真實時間）
   }
 
   if (world.hitstop > 0) {

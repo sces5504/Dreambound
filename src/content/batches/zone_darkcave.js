@@ -104,10 +104,10 @@ const ENEMIES = [
       intro: {
         seconds: 3.6,
         shots: [
-          // 首領由 encounter.js 生成在 (房寬/2, 房高×0.35)＝塌陷礦井 (23, 12.6)；先看整個礦井，再推近首領
-          { t: 0, focus: { x: 23, y: 17 }, zoom: 0.9, ease: 1.2 },
-          { t: 1.3, focus: { x: 23, y: 12.6 }, zoom: 1.4, ease: 0.7 },
-          { t: 2.6, focus: { x: 23, y: 12.6 }, zoom: 1.55, ease: 0.4 },
+          // 焦點相對首領出生點（encounter.js bossRelativeShot）；先看整個礦井，再推近首領
+          { t: 0, focus: { boss: true, dy: 4.4 }, zoom: 0.9, ease: 1.2 },
+          { t: 1.3, focus: { boss: true }, zoom: 1.4, ease: 0.7 },
+          { t: 2.6, focus: { boss: true }, zoom: 1.55, ease: 0.4 },
           { t: 3.15, focus: "hero", zoom: 1, ease: 0.45 },
         ],
       },

@@ -111,6 +111,14 @@ export function drawNumber(ctx, text, cx, cy, scale, color) {
 
 function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
 
+/**
+ * 蓄力記憶的放出範圍（src/sim/skills/charge_preview.js 算形狀）：英雄色的預警，內層隨蓄力填滿、快滿時外框閃白。
+ * 只是索敵範圍的（暮雨）只畫淡淡的外框。renderer.js 每幀呼叫（只畫自己的英雄）。
+ */
+export function drawChargePreview(ctx, em, cam, preview) {
+  for (const shape of preview.shapes) drawTelegraph(ctx, em, cam, { shape, style: "hero" }, preview.range ? 0 : Math.max(0.04, Math.min(1, preview.k)));
+}
+
 /** 預警：外框＋隨時間填滿（填滿＝命中瞬間）。 */
 function drawTelegraph(ctx, em, cam, tele, p) {
   const s = tele.shape;

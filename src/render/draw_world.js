@@ -11,6 +11,7 @@ import { ZONE_PAINTERS, ZONE_THEMES, ZONE_PROJECTILES, ZONE_STYLED } from "./zon
 import { INK_PAINTERS, INK_STYLED } from "./sprites/ink.js";
 import { paintLittleBaam, paintMoltenWhelp } from "./sprites/summons.js";
 import { paintLeafHound, paintMoonWolf, SUMMON_MOVES } from "./sprites/summons_styled.js";
+import { paintMerchant, paintMerchantCat } from "./sprites/merchant_styled.js";
 import { paintTrunk, paintCanopy, paintRock, paintPillar, paintCampfireBase, paintShrine, paintBrazier, paintBrokenBough, paintAltar, paintGroundItem, paintShrineCore, RARITY_COLOR } from "./sprites/props.js";
 import { drawHunterMark } from "./hunter_fx.js";
 
@@ -765,14 +766,12 @@ export function createWorldDrawer(rc) {
       return;
     }
     if (p.kind === "cat") {
-      // 商人的貓（本作設計）：蜷著尾巴坐著，尾巴尖輕輕擺動；摸過後閉眼
-      const t = Math.sin(juice.time * 2.2 + p.x);
-      ctx.fillStyle = "#2a2430"; ctx.beginPath(); ctx.ellipse(x, y - 4, 5, 4, 0, 0, Math.PI * 2); ctx.fill(); // 身體
-      ctx.beginPath(); ctx.ellipse(x + 3, y - 9, 3.2, 3, 0, 0, Math.PI * 2); ctx.fill(); // 頭
-      ctx.fillRect(Math.round(x) + 1, Math.round(y) - 13, 1, 2); ctx.fillRect(Math.round(x) + 4, Math.round(y) - 13, 1, 2); // 耳
-      ctx.strokeStyle = "#2a2430"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 4, y - 2); ctx.quadraticCurveTo(x - 9, y - 4, x - 8 + t, y - 9); ctx.stroke(); // 尾巴
-      em.fillStyle = p.used ? "rgba(255,200,120,0.25)" : "rgba(255,220,120,0.95)";
-      em.fillRect(Math.round(x) + 2, Math.round(y) - 10, 1, p.used ? 1 : 1); em.fillRect(Math.round(x) + 4, Math.round(y) - 10, 1, 1); // 眼睛
+      // 商人的貓（本作設計；新風格 sprites/merchant_styled.js）：蜷著尾巴坐著，尾巴尖輕輕擺動；摸過後瞇眼
+      const cycle = Math.floor(juice.time * 8 + p.x * 3) % 16;
+      const sp = sprite(`merchantCat|${cycle}|${p.used ? 1 : 0}`, () => paintMerchantCat({ cycle, used: !!p.used }));
+      shadow(ctx, x, y + 1, 6, 2.2, 0.3);
+      blit(ctx, sp, x, y);
+      glowLights(em, sp, x, y, 0.55);
       return;
     }
     if (p.kind === "anitya" || p.kind === "smallSoul") {
@@ -813,16 +812,22 @@ export function createWorldDrawer(rc) {
     }
   }
 
-  /** 商人（站在 altar 位置）：披斗篷的身影＋提燈。 */
+  /** 新風格圖的發光點（燈火、貓眼）畫在發光層；alpha＝亮度（會輕輕閃）。 */
+  function glowLights(em, sp, x, y, alpha) {
+    for (const L of sp.meta.lights ?? []) {
+      em.fillStyle = `rgba(${L.c[0]},${L.c[1]},${L.c[2]},${alpha})`;
+      em.beginPath(); em.arc(x - sp.ax + L.x, y - sp.ay + L.y, L.r, 0, Math.PI * 2); em.fill();
+    }
+  }
+
+  /** 商人（站在 altar 位置）：新風格的兜帽旅行商人＋背包＋提燈（sprites/merchant_styled.js）。 */
   function drawMerchant(ctx, em, at, c) {
     const x = at.x * PX - c.x, y = at.y * PX - c.y;
-    shadow(ctx, x, y + 1, 7, 3);
-    ctx.fillStyle = "#2a2130"; ctx.beginPath(); ctx.moveTo(x - 7, y); ctx.lineTo(x + 7, y); ctx.lineTo(x + 4, y - 18); ctx.lineTo(x - 4, y - 18); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#5a4a6a"; ctx.fillRect(Math.round(x) - 4, Math.round(y) - 22, 8, 6);
-    ctx.fillStyle = "#e6c2a0"; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 19, 4, 3);
-    const flick = 0.8 + 0.2 * Math.sin(juice.time * 9);
-    em.fillStyle = `rgba(255,190,90,${0.9 * flick})`; em.beginPath(); em.arc(x + 8, y - 10, 2.5, 0, Math.PI * 2); em.fill();
-    ctx.fillStyle = "#6a5030"; ctx.fillRect(Math.round(x) + 7, Math.round(y) - 14, 1, 4);
+    const cycle = Math.floor(juice.time * 8) % 16;
+    const sp = sprite(`merchant|${cycle}`, () => paintMerchant({ cycle }));
+    shadow(ctx, x, y + 1, 9, 3.2);
+    blit(ctx, sp, x, y);
+    glowLights(em, sp, x, y, 0.75 * (0.8 + 0.2 * Math.sin(juice.time * 9))); // 燈火閃爍
   }
 
   /** 手上拿著的物品：浮在英雄頭上。 */

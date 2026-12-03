@@ -123,6 +123,23 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: .12em;
 .lobby-top { width: min(1480px, 97vw); display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; animation: rise .5s ease-out both; }
 .lobby-title h1 { font-size: 30px; letter-spacing: .5em; color: #f6e8c0; text-shadow: 0 0 24px rgba(255, 190, 100, .4), 0 3px 0 #000; }
 .lobby-title small { display: block; color: var(--muted); font-size: 12px; letter-spacing: .15em; margin-top: 4px; }
+/* 大廳說明「？」（lobby_help.js）：標題旁的圓鈕、第一次來的提示泡泡、說明視窗 */
+.lobby-title-row { display: flex; align-items: center; gap: 6px; }
+.lobby-help-wrap { position: relative; display: inline-flex; }
+.lobby-help-btn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--gold); background: rgba(0, 0, 0, .45); color: var(--gold-hi); font: 700 17px var(--serif); cursor: pointer; box-shadow: 0 0 12px rgba(217, 179, 106, .25); transition: background .15s, box-shadow .15s; }
+.lobby-help-btn:hover { background: rgba(217, 179, 106, .18); box-shadow: 0 0 18px rgba(217, 179, 106, .5); }
+.lobby-help-tip { position: absolute; left: calc(100% + 14px); top: 50%; transform: translateY(-50%); z-index: 5; display: flex; align-items: center; gap: 10px; white-space: nowrap; padding: 8px 10px 8px 14px; background: #1d1a14; border: 1px solid var(--gold); color: var(--gold-hi); font-size: 13px; box-shadow: 0 0 20px rgba(217, 179, 106, .3); animation: help-tip-pulse 1.8s ease-in-out infinite; }
+.lobby-help-tip::before { content: ""; position: absolute; left: -7px; top: 50%; width: 12px; height: 12px; background: #1d1a14; border-left: 1px solid var(--gold); border-bottom: 1px solid var(--gold); transform: translateY(-50%) rotate(45deg); }
+@keyframes help-tip-pulse { 0%, 100% { box-shadow: 0 0 14px rgba(217, 179, 106, .2); } 50% { box-shadow: 0 0 26px rgba(217, 179, 106, .55); } }
+/* 手把手導覽：tour-block 擋住大廳的點擊（點暗處＝下一步），tour-spot 用超大陰影把其他地方壓暗、只留目標亮著，tour-bubble 是一句話＋按鈕 */
+.lobby-tour { position: fixed; inset: 0; z-index: 40; }
+.tour-block { position: absolute; inset: 0; cursor: pointer; }
+.tour-spot { position: fixed; border: 2px solid var(--gold-hi); border-radius: 6px; box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .72), 0 0 24px rgba(243, 220, 160, .6); pointer-events: none; transition: left .25s, top .25s, width .25s, height .25s; animation: tour-glow 1.6s ease-in-out infinite; }
+@keyframes tour-glow { 0%, 100% { border-color: rgba(243, 220, 160, .7); } 50% { border-color: rgba(243, 220, 160, 1); } }
+.tour-bubble { position: fixed; max-width: 360px; padding: 14px 16px 12px; border: 1px solid var(--gold); transition: left .25s, top .25s; animation: rise .25s both; }
+.tour-bubble p { margin: 0 0 12px; color: var(--gold-hi); font-size: 16px; line-height: 1.5; }
+.tour-buttons { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.tour-count { margin-right: auto; color: var(--muted); font-size: 12px; }
 .lobby-party { display: flex; align-items: center; gap: 14px; padding: 10px 16px; }
 .party-label { font-family: var(--serif); color: var(--gold); letter-spacing: .25em; font-size: 13px; white-space: nowrap; }
 .party-label b { color: var(--gold-hi); letter-spacing: 0; margin-left: 4px; }

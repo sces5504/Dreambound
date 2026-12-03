@@ -15,9 +15,9 @@ const TRIOATH = {
     intro: {
       seconds: 3.6,
       shots: [
-        { t: 0, focus: { x: 23, y: 23 }, zoom: 0.85, ease: 1 }, // 先看整座大型開口環
-        { t: 1.2, focus: { x: 23, y: 16 }, zoom: 1.5, ease: 0.6 },
-        { t: 2.5, focus: { x: 23, y: 16 }, zoom: 1.7, ease: 0.5 },
+        { t: 0, focus: { boss: true, dy: 3 }, zoom: 0.85, ease: 1 }, // 先看整座大型開口環
+        { t: 1.2, focus: { boss: true, dy: -0.4 }, zoom: 1.5, ease: 0.6 },
+        { t: 2.5, focus: { boss: true, dy: -0.4 }, zoom: 1.7, ease: 0.5 },
         { t: 3.15, focus: "hero", zoom: 1, ease: 0.45 },
       ],
     },

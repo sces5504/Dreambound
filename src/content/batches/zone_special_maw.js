@@ -15,9 +15,9 @@ const MAW = {
     intro: {
       seconds: 5,
       shots: [
-        { t: 0, focus: { x: 22, y: 19 }, zoom: 0.9, ease: 1 },
-        { t: 1.6, focus: { x: 22, y: 15.4 }, zoom: 1.4, ease: 0.7 },
-        { t: 3.9, focus: { x: 22, y: 15.4 }, zoom: 1.9, ease: 0.25 }, // 吼
+        { t: 0, focus: { boss: true, dy: 3 }, zoom: 0.9, ease: 1 },
+        { t: 1.6, focus: { boss: true, dy: -0.4 }, zoom: 1.4, ease: 0.7 },
+        { t: 3.9, focus: { boss: true, dy: -0.4 }, zoom: 1.9, ease: 0.25 }, // 吼
         { t: 4.5, focus: "hero", zoom: 1, ease: 0.45 },
       ],
     },

@@ -12,7 +12,7 @@ const BY_NAME = {
   "holy/heal": "heal", "holy/heal-aoe": "heal", "nature/healing-bloom": "heal", "holy/divine-shield": "holy",
   "custom/energy-beam": "beam", "projectiles/laser-bolt": "beam", "scifi/emp-blast": "lightning",
   "custom/crescent-wave": "blade", "custom/sword-wave": "blade", "custom/arc-sweep": "blade", "custom/claw-rake": "blade", "custom/blade-cyclone": "blade",
-  "custom/bolt-link": "lightning", "custom/spark-pop": "blunt", "custom/ground-zone": "arcane", "custom/guard-arc": "holy",
+  "custom/bolt-link": "lightning", "custom/spark-pop": "blunt", "custom/ground-zone": "arcane", "custom/guard-arc": "holy", "custom/cone-wave": "shadow",
   "nature/toxic-puddle": "nature", "status/bleeding": "blunt",
 };
 const BY_CATEGORY = {

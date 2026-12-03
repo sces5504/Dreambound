@@ -183,6 +183,7 @@ export const EVENT_SOUNDS = [
   { event: "mirage.heroStun", keys: ["stagger"], when: "被幻膚暈眩", play: () => [P("stagger", 0.6, 70, ["stagger", 150])] },
   { event: "mirage.silenced", keys: ["stagger"], when: "被封語", play: () => [P("stagger", 0.45, 60, ["silence", 300])] },
   { event: "heal", keys: ["heal"], when: "治療生效（同一位 250ms 一次；連續小治療合併）", play: (ev, q) => [P("heal", q.isSelf(ev.targetId ?? ev.heroId) ? 0.5 : 0.25, 35, [`heal${ev.targetId ?? ""}`, 250])] },
+  { event: "hero.oneShotSave", keys: ["shield_up"], when: "單次致命傷害保護救了一命（留 15% 生命，每房一次）", play: (ev, q) => [P("shield_up", q.isSelf(ev.heroId) ? 0.85 : 0.35, 85, [`oneShot${ev.heroId}`, 500], null)] },
   { event: "hero.bossHeal", keys: ["heal"], when: "打倒首領後回滿血", play: () => [P("heal", 0.7, 50, ["bossHeal", 2000], null)] },
   { event: "status", keys: ["status_stun", "status_root"], when: "敵人被暈眩／定身的那一下（狀態刷新也會發，所以同一隻 700ms 最多一次）；其他狀態安靜（太頻繁）",
     play(ev, q) {

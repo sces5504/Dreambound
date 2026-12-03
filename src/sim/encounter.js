@@ -125,6 +125,15 @@ export function updateEncounter(world, dt) {
   }
 }
 
+/**
+ * 首領登場的鏡頭可以寫「相對首領」的焦點：focus: { boss: true, dx, dy }＝跟著首領、再偏 (dx, dy) 格（camera_director.js 解讀）。
+ * 首領現在在原版房間的場地中心出生，房間大小各不相同，所以登場鏡頭不要寫死房間座標（2026-12-03：幕星織者等八位的鏡頭對錯位置）。
+ */
+function bossRelativeShot(shot, boss) {
+  if (!shot?.focus?.boss) return shot;
+  return { ...shot, focus: { entityId: boss.id, dx: shot.focus.dx ?? 0, dy: shot.focus.dy ?? 0 } }; // 跟著首領（登場掛點可能把牠移到場地中心）
+}
+
 function spawnBoss(world) {
   const enc = world.encounter;
   const room = world.room;
@@ -139,7 +148,7 @@ function spawnBoss(world) {
   const intro = def.params.intro ?? {};
   startCutscene(world, {
     id: "boss.intro", seconds: intro.seconds ?? 3.2,
-    shots: intro.shots ?? [
+    shots: intro.shots?.map((s) => bossRelativeShot(s, boss)) ?? [
       { t: 0, focus: { entityId: boss.id }, zoom: 1.32, ease: 0.9 },
       { t: 1.9, focus: { entityId: boss.id }, zoom: 1.45, ease: 0.5 },
       { t: 2.75, focus: "hero", zoom: 1, ease: 0.45 },

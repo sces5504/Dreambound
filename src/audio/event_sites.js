@@ -99,13 +99,13 @@ export const EVENT_SITES = {
   "src/sim/batches/essences_epic_legendary.js:775",
   "src/sim/batches/essences_epic_legendary.js:819",
   "src/sim/batches/essences_epic_legendary.js:841",
-  "src/sim/batches/essences_epic_legendary.js:883",
-  "src/sim/batches/essences_epic_legendary.js:910",
-  "src/sim/batches/essences_epic_legendary.js:929",
-  "src/sim/batches/essences_epic_legendary.js:956",
-  "src/sim/batches/essences_epic_legendary.js:999",
-  "src/sim/batches/essences_epic_legendary.js:1015",
-  "src/sim/batches/essences_epic_legendary.js:1045",
+  "src/sim/batches/essences_epic_legendary.js:884",
+  "src/sim/batches/essences_epic_legendary.js:911",
+  "src/sim/batches/essences_epic_legendary.js:930",
+  "src/sim/batches/essences_epic_legendary.js:957",
+  "src/sim/batches/essences_epic_legendary.js:1000",
+  "src/sim/batches/essences_epic_legendary.js:1016",
+  "src/sim/batches/essences_epic_legendary.js:1046",
   "src/sim/essences.js:97",
   "src/sim/essences.js:120",
   "src/sim/essences.js:145",
@@ -159,11 +159,11 @@ export const EVENT_SITES = {
  ],
  "shield": [
   "src/sim/batches/essences_common_rare_kit.js:78",
-  "src/sim/batches/essences_epic_legendary.js:884",
+  "src/sim/batches/essences_epic_legendary.js:885",
   "src/sim/batches/zone_sky_boss.js:114",
   "src/sim/batches/zone_sky_boss_hard.js:208",
   "src/sim/batches/zone_special_obliviax_charge.js:57",
-  "src/sim/combat.js:287"
+  "src/sim/combat.js:288"
  ],
  "orb.drop": [
   "src/sim/batches/essences_epic_legendary.js:461",
@@ -173,7 +173,7 @@ export const EVENT_SITES = {
   "src/sim/batches/essences_epic_legendary_kit.js:125",
   "src/sim/batches/essences_epic_legendary_kit.js:166",
   "src/sim/batches/memories_epic_legendary_a.js:338",
-  "src/sim/combat.js:156"
+  "src/sim/combat.js:158"
  ],
  "dodge": [
   "src/sim/batches/heroes_more_b_extra.js:68",
@@ -270,7 +270,7 @@ export const EVENT_SITES = {
  ],
  "death": [
   "src/sim/batches/roommods_more.js:78",
-  "src/sim/combat.js:225"
+  "src/sim/combat.js:226"
  ],
  "rmm.warp": [
   "src/sim/batches/roommods_more.js:136"
@@ -316,7 +316,7 @@ export const EVENT_SITES = {
   "src/sim/batches/zone_darkcave.js:43",
   "src/sim/batches/zone_despair_boss.js:304",
   "src/sim/batches/zone_despair_kit.js:51",
-  "src/sim/batches/zone_lavaland_common.js:148",
+  "src/sim/batches/zone_lavaland_common.js:146",
   "src/sim/batches/zone_snowmountain_boss.js:252",
   "src/sim/batches/zone_snowmountain_enemies.js:85",
   "src/sim/enemies/basic_enemies.js:87",
@@ -454,7 +454,7 @@ export const EVENT_SITES = {
   "src/sim/batches/zone_despair_boss_hard.js:265",
   "src/sim/batches/zone_lavaland_boss.js:63",
   "src/sim/batches/zone_lavaland_boss.js:206",
-  "src/sim/batches/zone_lavaland_common.js:109",
+  "src/sim/batches/zone_lavaland_common.js:107",
   "src/sim/batches/zone_sky_boss.js:105",
   "src/sim/batches/zone_sky_boss.js:341",
   "src/sim/batches/zone_sky_boss_hard.js:41",
@@ -567,7 +567,7 @@ export const EVENT_SITES = {
  ],
  "lava.ground": [
   "src/sim/batches/zone_lavaland_boss.js:494",
-  "src/sim/batches/zone_lavaland_common.js:128"
+  "src/sim/batches/zone_lavaland_common.js:126"
  ],
  "lava.chain": [
   "src/sim/batches/zone_lavaland_enemies.js:67"
@@ -675,14 +675,14 @@ export const EVENT_SITES = {
  ],
  "heal": [
   "src/sim/boss_heal.js:36",
-  "src/sim/combat.js:274"
+  "src/sim/combat.js:275"
  ],
  "hero.death": [
-  "src/sim/combat.js:233",
+  "src/sim/combat.js:234",
   "src/sim/knockout.js:37"
  ],
  "boss.partnerDown": [
-  "src/sim/combat.js:245"
+  "src/sim/combat.js:246"
  ],
  "curse.zap": [
   "src/sim/curses.js:118"
@@ -741,14 +741,14 @@ export const EVENT_SITES = {
   "src/sim/tutorial.js:121"
  ],
  "boss.intro": [
-  "src/sim/encounter.js:135",
+  "src/sim/encounter.js:144",
   "src/sim/enemies/ink_bosses.js:59"
  ],
  "room.clear": [
-  "src/sim/encounter.js:187"
+  "src/sim/encounter.js:196"
  ],
  "door.open": [
-  "src/sim/encounter.js:188",
+  "src/sim/encounter.js:197",
   "src/sim/room_sections.js:88"
  ],
  "spawn": [
@@ -789,7 +789,7 @@ export const EVENT_SITES = {
   "src/sim/hero.js:109"
  ],
  "hero.rebuild": [
-  "src/sim/hero.js:158"
+  "src/sim/hero.js:159"
  ],
  "hunter.buff": [
   "src/sim/hunted.js:42"
@@ -889,6 +889,9 @@ export const EVENT_SITES = {
  "mirage.healReduced": [
   "src/sim/mirage_skin.js:401"
  ],
+ "hero.oneShotSave": [
+  "src/sim/one_shot_protection.js:29"
+ ],
  "exp.gain": [
   "src/sim/progression.js:90"
  ],
@@ -965,7 +968,7 @@ export const EVENT_SITES = {
   "src/sim/tutorial.js:80"
  ],
  "room.enter": [
-  "src/sim/world.js:93"
+  "src/sim/world.js:94"
  ],
  "rmm.curseLifted": [
   "src/run/run_events.js:93",
@@ -1085,7 +1088,16 @@ export const UI_SITES = {
   "src/ui/edit_panel.js:105",
   "src/ui/star_board.js:88"
  ],
+ "open": [
+  "src/ui/lobby_help.js:40",
+  "src/ui/screen_lobby.js:181",
+  "src/ui/screen_lobby.js:214",
+  "src/ui/screen_pause.js:30",
+  "src/ui/screen_select.js:133"
+ ],
  "click": [
+  "src/ui/lobby_help.js:42",
+  "src/ui/lobby_help.js:75",
   "src/ui/lucid_window.js:55",
   "src/ui/lucid_window.js:68",
   "src/ui/mates_panel.js:68",
@@ -1094,18 +1106,18 @@ export const UI_SITES = {
   "src/ui/screen_codex.js:224",
   "src/ui/screen_codex.js:225",
   "src/ui/screen_codex.js:232",
-  "src/ui/screen_lobby.js:78",
   "src/ui/screen_lobby.js:79",
   "src/ui/screen_lobby.js:80",
   "src/ui/screen_lobby.js:81",
-  "src/ui/screen_lobby.js:83",
+  "src/ui/screen_lobby.js:82",
   "src/ui/screen_lobby.js:84",
   "src/ui/screen_lobby.js:85",
   "src/ui/screen_lobby.js:86",
-  "src/ui/screen_lobby.js:181",
-  "src/ui/screen_lobby.js:193",
-  "src/ui/screen_lobby.js:214",
-  "src/ui/screen_lobby.js:242",
+  "src/ui/screen_lobby.js:87",
+  "src/ui/screen_lobby.js:182",
+  "src/ui/screen_lobby.js:194",
+  "src/ui/screen_lobby.js:215",
+  "src/ui/screen_lobby.js:244",
   "src/ui/screen_map.js:167",
   "src/ui/screen_pause.js:34",
   "src/ui/screen_pause.js:43",
@@ -1121,21 +1133,17 @@ export const UI_SITES = {
   "src/ui/screen_title.js:28"
  ],
  "close": [
+  "src/ui/lobby_help.js:72",
   "src/ui/lucid_window.js:64",
   "src/ui/screen_codex.js:243",
-  "src/ui/screen_lobby.js:248",
+  "src/ui/screen_lobby.js:250",
   "src/ui/screen_map.js:197",
   "src/ui/screen_pause.js:31",
   "src/ui/star_board.js:95"
  ],
- "open": [
-  "src/ui/screen_lobby.js:180",
-  "src/ui/screen_lobby.js:213",
-  "src/ui/screen_pause.js:30",
-  "src/ui/screen_select.js:133"
- ],
  "start": [
-  "src/ui/screen_lobby.js:217",
+  "src/ui/lobby_help.js:89",
+  "src/ui/screen_lobby.js:218",
   "src/ui/screen_select.js:139"
  ]
 };

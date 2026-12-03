@@ -15,6 +15,7 @@ import { checkMirageBreak, mirageOnHeroHit, mirageProtectedHit, delusionHealFact
 import { limboOnHeroHit } from "./limbo.js"; // 靈薄獄
 import { lucidDamageAmp, lucidOnKill } from "./lucid_dreams.js"; // 清醒夢（擁抱凡軀、宿命沼／至暗衝動的擊殺；src/sim/lucid_dreams.js）
 import { creditedHero, heroById, pushFocus, popFocus } from "./heroes.js";
+import { applyOneShot } from "./one_shot_protection.js"; // 單次致命傷害保護（規格 Se_HeroOneShotProtection）
 import { knockOut, reviveAfterBoss } from "./knockout.js"; // 多英雄：這一下算誰的、誰受傷
 
 /**
@@ -51,9 +52,9 @@ function resolveDamage(world, hit) {
 
   if (target.type === "hero" && world.cutscene) return null; // 過場演出中英雄不受傷（src/sim/cutscene.js）
   if (cameraProtected(world, target)) return null; // 首領推鏡把鏡頭拉離英雄：鏡頭回來＋0.2 秒前不受傷（cutscene.js cameraCue）
-  // 地面的持續傷害（毒霧、熔岩地、吐息…，tags.dot）打在英雄身上：每位英雄 0.3 秒最多吃一跳（所有地面傷害共用），而且不給受擊無敵。
-  // 使用者指示（2026-12-03）：「改成沒有受擊無敵，但傷害 0.3 秒才會跳一次（也就是傷害不變）」。原本每一跳都給 0.3 秒受擊無敵，
-  // 吃到的跳數一樣是 0.3 秒一次，但站在裡面會連別的攻擊一起擋掉。還沒輪到的那一跳直接不算（沒有任何副作用）。
+  // 地面的持續傷害（毒霧、熔岩地、吐息…，tags.dot）打在英雄身上：每位英雄 0.3 秒最多吃一跳（所有地面傷害共用）。
+  // 使用者指示（2026-12-03）：「改成沒有受擊無敵，但傷害 0.3 秒才會跳一次（也就是傷害不變）」。還沒輪到的那一跳直接不算（沒有任何副作用）。
+  // 之後（同日）整個受擊無敵都拿掉了；每個地面來源本來就有自己的跳傷間隔（照規格），這個共用的 0.3 秒是使用者的決定，保留。
   const groundTick = target.type === "hero" && !!hit.tags?.dot && !hit.tags?.statusTick;
   if (groundTick && (target.groundTickUntil ?? 0) > world.tick) return null;
   // 無敵（含迴避中）
@@ -146,6 +147,7 @@ function resolveDamage(world, hit) {
   for (const mod of target.incomingMods ?? []) dealt = Math.max(0, mod(world, target, hit, dealt));
   target.hp -= dealt;
   const discarded = Math.max(0, -target.hp); // 規格 discardedAmount：打死時超出剩餘生命的部分（息戰露、陰影棲所的治療不算這段）
+  applyOneShot(world, target, hit); // 單次致命傷害保護：生命 80% 以上 0.7 秒內被打到 ≤15% → 留 15%（每房一次）
   // 致命保護（星座）
   if (target.hp <= 0 && target.onFatal?.(world, target)) target.hp = 1;
   if (target.hp < 1 && target.type === "hero" && world.devGod) target.hp = 1; // 測試控制台 god：鎖一滴血
@@ -164,11 +166,10 @@ function resolveDamage(world, hit) {
   if (source?.team === "hero") world.stats.damageDealt += dealt;
   if (target.type === "hero") {
     world.stats.damageTaken += dealt;
-    // 受擊後短暫無敵，避免被連段秒殺。兩種持續傷害不給：
-    //   1. 身上狀態的跳傷害（燃燒、流血、毒…，tags.statusTick）：間隔由狀態自己管；給無敵的話身上著火反而擋掉六成的攻擊（2026-12-02 稽核）。
-    //   2. 地面的持續傷害（tags.dot）：改成上面的「0.3 秒一跳」（groundTickUntil），不給無敵。
+    // 沒有受擊無敵（規格沒有；使用者 2026-12-03：「移除每次受到攻擊後，玩家都會獲得 0.3 秒的無敵時間」）。
+    // 持續傷害的間隔由每個來源自己管（照規格的 tick 間隔）；地面的持續傷害另外有上面的「0.3 秒一跳」（groundTickUntil）。
     if (groundTick) target.groundTickUntil = world.tick + ticks(0.3);
-    else if (!hit.tags?.statusTick) { target.invulnUntil = world.tick + ticks(0.3); target.dodgeInvuln = false; }
+    else if (!hit.tags?.statusTick) target.dodgeInvuln = false; // 吃到一下＝之後的無敵不再算「迴避」（原本跟著受擊無敵一起清；不清的話衝刺技的無敵會觸發迴避效果）
     target.hurtTick = world.tick;
   }
 

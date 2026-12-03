@@ -217,6 +217,7 @@ export const EVENT_FX = {
   // 回復球：掉落時一圈治療光；球上方一直跳動的愛心（跟著球飛向英雄，球被撿或消失就停）——以前只有小紅點，玩家看不出來（2026-11-30）
   "orb.drop": [e("holy/heal", { speed: 1.6, life: 0.8, light: 0.3, color: "#ff8c8c" }), e("pickups/heart-pickup", { at: "entity", follow: "entity", hold: "alive", light: 0.35, dy: 4 })],
   "orb.expire": [e("spawn/poof", { speed: 1.6, light: 0.2, color: "#ffb0b0" })],
+  "hero.oneShotSave": [e("holy/divine-shield", { at: "hero", follow: true, life: 0.6, light: 0.5 })], // 單次致命傷害保護：英雄身上一閃而過的護盾（src/sim/one_shot_protection.js）
   "hero.bossHeal": [e("nature/healing-bloom", { at: "hero", follow: true, hold: "seconds", dy: 6, light: 0.45 })], // 打倒首領：英雄腳下一朵療癒之花綻放（src/sim/boss_heal.js，3 秒補滿）
   "item.drop": [e("spawn/poof", { speed: 1.4, light: 0.35, color: "#fff0c8" })],
   "item.pickup": [e("pickups/collect-burst", { speed: 1.3, light: 0.35, dy: -8 })],
