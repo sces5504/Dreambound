@@ -96,7 +96,7 @@ export function applyVenom(world, target, caster, v) {
   emit(world, "status", { targetId: target.id, status: "despairVenom", on: true });
   const tickOnce = (w) => {
     if (!target.alive || target.statuses.despairVenom !== st || w.tick >= st.until) return;
-    dealDamage(w, { source: null, target, base: st.tickDmg, type: "magic", tags: { skill: "despairVenom", dot: true }, procs: false });
+    dealDamage(w, { source: null, target, base: st.tickDmg, type: "magic", tags: { skill: "despairVenom", dot: true, statusTick: true }, procs: false });
     schedule(w, st.gap + 1 / 60, tickOnce); // 規格：scaledTime − _time 嚴格大於 0.5 才跳
   };
   tickOnce(world);
@@ -110,7 +110,7 @@ export function applyParalysis(world, target, caster, p) {
   for (let i = 1; i <= p.ticks; i++) {
     schedule(world, p.gap * i, (w) => {
       if (!target.alive || target.unstoppable) return;
-      dealDamage(w, { source: null, target, base: dmg, type: "magic", tags: { skill: "despairParalysis", dot: true }, procs: false });
+      dealDamage(w, { source: null, target, base: dmg, type: "magic", tags: { skill: "despairParalysis", dot: true, statusTick: true }, procs: false });
     });
   }
 }

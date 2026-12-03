@@ -203,17 +203,9 @@ function tickFlames(world, e) {
     if (world.tick - f.last >= step) {
       f.last += step; // 規格：lastTick += interval（不是設成現在），一次只跳一下
       const amount = F.maxHp * t.maxHp + F.currentHp * Math.max(0, t.hp) + F.shield * shieldOf(t);
-      dotDamage(world, { source: e, target: t, base: amount, type: "magic", tags: { skill: "polarisFlame", dot: true, polarisNoAdapt: true }, procs: false });
+      dealDamage(world, { source: e, target: t, base: amount, type: "magic", tags: { skill: "polarisFlame", dot: true, statusTick: true, polarisNoAdapt: true }, procs: false });
     }
   }
-}
-
-/** 持續傷害：不給英雄受擊無敵（combat.js 每次命中給 0.3 秒，淨焰每 1/3 秒一跳會讓直接攻擊幾乎都打不到）。 */
-function dotDamage(world, hitInfo) {
-  const t = hitInfo.target, inv = t.invulnUntil, dodge = t.dodgeInvuln;
-  const r = dealDamage(world, hitInfo);
-  if (r && t.type === "hero") { t.invulnUntil = inv; t.dodgeInvuln = dodge; }
-  return r;
 }
 
 /** 流血（Se_MiniBoss_BloodThorn_Bleeding）：建立時記 最大生命×比例÷次數，每 interval 秒一次純傷害，共 count 次（假設：計時結束前的最後一跳也算）。 */
@@ -227,7 +219,7 @@ function tickBleeds(world, e) {
     if (!b.target.alive || b.left <= 0) { delete e.ai.bleeds[id]; emit(world, "status", { targetId: b.target.id, status: "bleed", on: false }); continue; }
     if (world.tick < b.next) continue;
     b.next += b.gap; b.left--;
-    dotDamage(world, { source: e, target: b.target, base: b.perTick, type: "true", tags: { skill: "polarisBleed", dot: true, polarisNoAdapt: true }, procs: false });
+    dealDamage(world, { source: e, target: b.target, base: b.perTick, type: "true", tags: { skill: "polarisBleed", dot: true, statusTick: true, polarisNoAdapt: true }, procs: false });
     if (b.left <= 0) { delete e.ai.bleeds[id]; emit(world, "status", { targetId: b.target.id, status: "bleed", on: false }); }
   }
 }

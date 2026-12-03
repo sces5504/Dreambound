@@ -43,14 +43,6 @@ function predict(world, hero, seconds, strength) {
   const v = (hero.stats?.moveSpeed ?? 5) * (hero.currentMoveMultiplier?.(world) ?? 1) * seconds * strength;
   return { x: hero.x + Math.cos(hero.lastMoveDir ?? 0) * v, y: hero.y + Math.sin(hero.lastMoveDir ?? 0) * v };
 }
-/** 持續傷害：不給英雄受擊後的短暫無敵（不然冰區每 0.45 秒一跳會讓別的攻擊幾乎都打不到）。 */
-function dot(world, hit) {
-  const t = hit.target, inv = t.invulnUntil, dodge = t.dodgeInvuln;
-  const r = dealDamage(world, hit);
-  if (r && t.type === "hero") { t.invulnUntil = inv; t.dodgeInvuln = dodge; }
-  return r;
-}
-
 /**
  * 小頭目生成時：抽一個特技掛上去。forceId＝指定哪一個（測試、清醒夢）；指定了也照抽一次（規格：兩次抽樣做完才採用呼叫方指定的）。
  */
@@ -98,7 +90,7 @@ function applyBleed(world, source, hero, b) {
   for (let i = 1; i <= b.count; i++) {
     schedule(world, i * b.interval, (w) => {
       if (hero.mbBleedGen !== gen || !hero.alive || hero.knockedOut) return;
-      dot(w, { source: source.alive ? source : null, target: hero, base: perTick, type: "true", tags: { skill: "miniboss.blood_thorn", dot: true }, procs: false });
+      dealDamage(w, { source: source.alive ? source : null, target: hero, base: perTick, type: "true", tags: { skill: "miniboss.blood_thorn", dot: true, statusTick: true }, procs: false });
     });
   }
 }
@@ -190,7 +182,7 @@ function tickIceAura(world, e, st, def, t) {
     for (const h of heroes) {
       if (dist(zone.x, zone.y, h.x, h.y) > z.radius + h.r || t - (zone.last[h.id] ?? -1e9) < ticks(z.tick)) continue;
       zone.last[h.id] = t;
-      dot(world, { source: e, target: h, base: z.coef * e.ap, type: "magic", element: z.element, tags: { ...tagOf("ice_aura"), dot: true }, origin: { x: zone.x, y: zone.y } });
+      dealDamage(world, { source: e, target: h, base: z.coef * e.ap, type: "magic", element: z.element, tags: { ...tagOf("ice_aura"), dot: true, statusTick: true } /* statusTick：冰區自己管每 0.45 秒一跳，不給受擊無敵、也不走共用的 0.3 秒 */, origin: { x: zone.x, y: zone.y } });
       if (h.alive) chill(world, e, h, def);
     }
   }

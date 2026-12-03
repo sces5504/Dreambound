@@ -1,5 +1,5 @@
 // 戰鬥面的 bug（2026-12-02 全遊戲稽核抓到的）：別的技能動作中「再按」不能弄壞那個動作、升級不能洗掉暫時護甲、
-// 護甲 −100 不能除以零、燃燒的跳傷害不給受擊無敵、裂界光束不穿牆。每個測試都用真的房間與真的技能處理器跑。
+// 護甲 −100 不能除以零、燃燒的跳傷害不給受擊無敵、裂界光束不穿牆、地面持續傷害 0.3 秒一跳。每個測試都用真的房間與真的技能處理器跑。
 import { createContent } from "../src/content/index.js";
 import { createWorld, stepWorld } from "../src/sim/world.js";
 import { newRun } from "../src/run/run.js";
@@ -112,6 +112,30 @@ const tests = {
       if (before - h.hp >= 50) landed++;
     }
     t.eq(landed, 30, "30 個不同時間點的攻擊全部命中");
+  },
+  "地面持續傷害（使用者指示 2026-12-03）：不給受擊無敵、每位英雄 0.3 秒吃一跳，所以傷害量不變、別的攻擊照樣打得到"(t) {
+    const w = arena("hero.verdedge");
+    w.devGod = false;
+    const h = w.hero, e = foes(w)[0];
+    h.hp = h.maxHp = 100000;
+    let ground = 0, normal = 0;
+    for (let i = 0; i < 180; i++) { // 3 秒：地面每 0.1 秒判一次（比 0.3 秒密），每秒一次普通攻擊（緊接在地面那一跳之後）
+      if (i % 6 === 0 && dealDamage(w, { source: null, target: h, base: 10, type: "true", tags: { skill: "zone", dot: true } })) ground++;
+      if (i % 60 === 7 && dealDamage(w, { source: e, target: h, base: 10, type: "true", tags: { skill: "test" } })) normal++;
+      stepWorld(w, idle());
+    }
+    t.eq(normal, 3, "三次普通攻擊都打得到（原本會被地面那一跳給的受擊無敵擋掉）");
+    t.ok(ground >= 7 && ground <= 10, `地面 3 秒吃到 ${ground} 跳（0.3 秒一跳＝最多 10 跳；普通攻擊給的受擊無敵會再擋掉幾跳）`);
+    // 兩個不同的地面區域疊在一起：共用同一個 0.3 秒，不會變成兩倍
+    const w2 = arena("hero.verdedge");
+    w2.devGod = false;
+    const h2 = w2.hero; h2.hp = h2.maxHp = 100000;
+    let both = 0;
+    for (let i = 0; i < 180; i++) {
+      for (const skill of ["zoneA", "zoneB"]) if (i % 6 === 0 && dealDamage(w2, { source: null, target: h2, base: 10, type: "true", tags: { skill, dot: true } })) both++;
+      stepWorld(w2, idle());
+    }
+    t.eq(both, 10, "兩個區域重疊 3 秒：一共 10 跳（跟一個區域一樣）");
   },
   "房內換配裝（重建英雄）之後，記憶照常運作：緋印照樣上流血、星聚的攻擊加成照樣生效"(t) {
     const bleeds = (rebuild) => {

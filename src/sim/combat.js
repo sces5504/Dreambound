@@ -51,6 +51,11 @@ function resolveDamage(world, hit) {
 
   if (target.type === "hero" && world.cutscene) return null; // 過場演出中英雄不受傷（src/sim/cutscene.js）
   if (cameraProtected(world, target)) return null; // 首領推鏡把鏡頭拉離英雄：鏡頭回來＋0.2 秒前不受傷（cutscene.js cameraCue）
+  // 地面的持續傷害（毒霧、熔岩地、吐息…，tags.dot）打在英雄身上：每位英雄 0.3 秒最多吃一跳（所有地面傷害共用），而且不給受擊無敵。
+  // 使用者指示（2026-12-03）：「改成沒有受擊無敵，但傷害 0.3 秒才會跳一次（也就是傷害不變）」。原本每一跳都給 0.3 秒受擊無敵，
+  // 吃到的跳數一樣是 0.3 秒一次，但站在裡面會連別的攻擊一起擋掉。還沒輪到的那一跳直接不算（沒有任何副作用）。
+  const groundTick = target.type === "hero" && !!hit.tags?.dot && !hit.tags?.statusTick;
+  if (groundTick && (target.groundTickUntil ?? 0) > world.tick) return null;
   // 無敵（含迴避中）
   if (target.invulnUntil > world.tick) {
     if (target.type === "hero" && target.dodgeInvuln && target.team !== source?.team) {
@@ -159,11 +164,11 @@ function resolveDamage(world, hit) {
   if (source?.team === "hero") world.stats.damageDealt += dealt;
   if (target.type === "hero") {
     world.stats.damageTaken += dealt;
-    // 受擊後短暫無敵，避免被連段秒殺。身上狀態的跳傷害（燃燒、流血每一跳，tags.statusTick）不算：燃燒每 0.25 秒跳一次、無敵 0.3 秒，
-    // 身上著火反而變成擋掉六成的攻擊（2026-12-02 稽核）。
-    // 地面的持續傷害（毒霧、熔岩地，tags.dot）照舊會給無敵——那會讓地面傷害只吃到一部分的跳數、站在裡面還能擋別的攻擊，
-    // 但改掉等於所有地面傷害變痛，是平衡上的決定，留給使用者（docs/GAME_AUDIT.md 第二輪 R3）。
-    if (!hit.tags?.statusTick) { target.invulnUntil = world.tick + ticks(0.3); target.dodgeInvuln = false; }
+    // 受擊後短暫無敵，避免被連段秒殺。兩種持續傷害不給：
+    //   1. 身上狀態的跳傷害（燃燒、流血、毒…，tags.statusTick）：間隔由狀態自己管；給無敵的話身上著火反而擋掉六成的攻擊（2026-12-02 稽核）。
+    //   2. 地面的持續傷害（tags.dot）：改成上面的「0.3 秒一跳」（groundTickUntil），不給無敵。
+    if (groundTick) target.groundTickUntil = world.tick + ticks(0.3);
+    else if (!hit.tags?.statusTick) { target.invulnUntil = world.tick + ticks(0.3); target.dodgeInvuln = false; }
     target.hurtTick = world.tick;
   }
 
