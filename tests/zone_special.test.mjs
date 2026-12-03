@@ -166,7 +166,7 @@ const tests = {
     steps(w, 60 * 15);
     t.ok(from(w, b, "telegraph").length > 0, "Rage 會出招");
   },
-  "聚式光彈（使用者指示：躲得掉、連射三發）：站著不動三發都中（重複 ×0.15）；每發都重新對準英雄；一直橫移躲得掉；迴避無敵中穿過去"(t) {
+  "聚式光彈（使用者指示：躲得掉、連射三發、三發各自 100% 而且會彈跳）：站著不動三發都吃全額、彈回來的只吃 15%；每發都重新對準英雄；一直橫移躲得掉；迴避無敵中穿過去"(t) {
     const run = (setup, each) => {
       const w = ring({ damage: 1 });
       const b = ready(w);
@@ -178,36 +178,39 @@ const tests = {
       MOVES.adaptAtk(w, b);
       b.cooldowns.adaptAtk = Infinity; b.ai.nextThink = Infinity; // 只看這一次施放
       const hits = [];
-      const bx = b.x, by = b.y;
+      const bx = b.x, by = b.y, t0 = w.tick;
       for (let i = 0; i < 60 * 9; i++) {
         b.x = bx; b.y = by;
         stepWorld(w, each?.(w, i) ?? idle());
       }
       for (const ev of w.eventLog) if (ev.kind === "hit" && ev.targetId === w.hero.id && ev.tag === "trioathBolt") hits.push(ev);
-      return { w, b, hits };
+      return { w, b, hits, t0 };
     };
     const still = run(null, (w) => { w.hero.hp = w.hero.maxHp; return idle(); });
     const m = still.b.moves.adaptAtk;
     t.eq([m.bolts, m.boltGap], [3, 0.4], "連射 3 發、間隔 0.4 秒");
-    t.eq(still.hits.length, 3, `不動：三發都中（${still.hits.length}）`);
-    t.ok(still.hits[1].amount < still.hits[0].amount * 0.5 && still.hits[2].amount === still.hits[1].amount, `重複命中 ×0.15：${still.hits.map((x) => x.amount)}`);
-    const gaps = [still.hits[1].tick - still.hits[0].tick, still.hits[2].tick - still.hits[1].tick];
-    t.ok(gaps.every((g) => Math.abs(g - m.boltGap * 60) <= 2), `每發間隔 ${gaps}`);
+    const full = (r) => r.hits.filter((x) => x.amount >= r.hits[0].amount * 0.8); // 全額命中（每一發第一次打到人；傷害有一點浮動）
+    const weak = (r) => r.hits.filter((x) => x.amount < r.hits[0].amount * 0.5); // 彈回來再打到同一人：×0.15
+    t.eq(full(still).length, 3, `不動：三發都吃全額（${still.hits.map((x) => x.amount)}）`);
+    t.ok(weak(still).length >= 1 && still.hits.length === full(still).length + weak(still).length, `每一發都會彈回來，彈回來的只吃 15%（${weak(still).length} 次）`);
+    t.ok(still.hits.length <= m.bolts * m.hits, `總次數不超過 3 發 × 每發 ${m.hits} 次（${still.hits.length}）`);
+    const gaps = [full(still)[1].tick - full(still)[0].tick, full(still)[2].tick - full(still)[1].tick];
+    t.ok(gaps.every((g) => Math.abs(g - m.boltGap * 60) <= 2), `三發的間隔 ${gaps}`);
     const lanes = (r) => r.w.eventLog.filter((ev) => ev.kind === "telegraph" && ev.style === "aim" && ev.shape.kind === "rect");
-    t.eq(lanes(still).length, 3, "每發都有自己的瞄準線");
+    t.ok(lanes(still).length >= 3 + weak(still).length, "三發與每次彈跳都有自己的瞄準線");
     const shots = (r) => r.w.eventLog.filter((ev) => ev.kind === "projectile.end" && ev.style === "bossBolt");
     const lockAt = Math.round((0.9 - 0.3) * 60); // 瞄準線鎖定後才開始橫移
-    // 鎖定後橫移一小段就停：第一發躲掉；第二、三發是對著「停下來的位置」重新瞄準的，所以打得到
+    // 鎖定後橫移一小段就停：第一發躲掉（它飛到底、在終點附近找到英雄才彈回來）；第二、三發是對著「停下來的位置」重新瞄準的，所以直接打得到
     const stop = run(null, (w, i) => idle({ mx: i >= lockAt && i < lockAt + 18 ? 1 : 0 }));
-    t.eq(stop.hits.length, 2, `只躲第一發：後兩發重新對準、打中（${stop.hits.length}）`);
+    t.ok(shots(stop)[0].reason === "range" && full(stop).length === 3, `第一發打空（飛到底才在終點附近找到人、彈回來打中）；後兩發重新對準、直接打中（${stop.hits.map((x) => x.amount)}）`);
     t.ok(lanes(stop)[1].shape.dir !== lanes(stop)[0].shape.dir, "第二發的瞄準線方向跟第一發不一樣（重新對準）");
     // 一直橫移：三發都躲掉
     const side = run(null, (w, i) => idle({ mx: i >= lockAt && i < lockAt + 130 ? 1 : 0 }));
     t.eq(side.hits.length, 0, "鎖定後一直橫移就三發都躲掉");
-    t.ok(shots(side).length === 3 && shots(side).every((ev) => ev.reason === "range"), "三發都飛完（沒有連鎖、沒有彈回）");
+    t.ok(shots(side).length === 3 && shots(side).every((ev) => ev.reason === "range"), "三發都飛完（附近沒人，不彈跳）");
     const roll = run(null, (w, i) => { if (i >= 60 && i < 60 * 3) { w.hero.invulnUntil = w.tick + 2; w.hero.dodgeInvuln = true; } return idle(); });
-    t.eq(roll.hits.length, 0, "迴避無敵期間沒有被打");
-    t.ok(shots(roll).length === 3 && shots(roll).every((ev) => ev.reason === "range"), "三發都穿過去飛完");
+    t.ok(roll.hits.every((ev) => ev.tick >= roll.t0 + 60 * 3), "迴避無敵期間（第 1–3 秒）沒有被打");
+    t.ok(shots(roll).slice(0, 3).every((ev) => ev.reason === "range"), "三發都穿過去飛完（之後在終點附近找到人才彈回來）");
   },
   "映界擾視：迷惘 90 層 16 秒；封式脈衝：封式 5 秒"(t) {
     const w = ring();

@@ -214,12 +214,14 @@ export function tickGoldRain(world, e) {
 
 /**
  * 聚式光彈（普攻）。規格：通道 0.9 → 光彈（速 160、追蹤）抵達就造成 0.5×AP 光，再連鎖到下一個目標，最多 6 次；已打過的人只吃 15%。單人時躲不掉。
- * 偏離規格（使用者指示，傷害數值不變）：
+ * 偏離規格（使用者指示）：
  *   2026-11-30「目前躲不到，改成能躲掉的」→ 通道中畫瞄準線（跟著英雄轉，最後 lock 秒鎖定），射出直線慢速光彈（boltSpeed、半徑 boltRadius、不追蹤），
- *     **只有真的碰到才算命中**；迴避無敵中穿過去。
- *   2026-12-02「目前是射一發，改成連續射三發（中間短暫間隔，每發都往玩家方向射）」→ 連射 bolts 發：第一發照上面；
- *     之後每發先重新對準英雄當下位置、畫 boltGap 秒的瞄準線再射。原本的連鎖／彈回拿掉（三發取代它）。
- *     同一次施放裡已經被打過的人，之後每發照規格只吃 15%（三發全中＝0.5＋0.075×2 ×AP）。
+ *     **只有真的碰到才算命中**；迴避無敵中穿過去。命中後照規格選下一個目標；下一個還是同一人（單人）時，光彈先彈到命中點後方 rebound 格，
+ *     每次彈跳都先畫 relink 秒的瞄準線（鎖定當下位置）再射出。打空就在終點 r2.75 內找目標，沒有就結束。
+ *   2026-12-02「改成連續射三發（中間短暫間隔，每發都往玩家方向射）」→ 連射 bolts 發：第一發照上面；之後每發先重新對準英雄當下位置、畫 boltGap 秒的瞄準線再射。
+ *   2026-12-03「同一目標第二、三發都用一樣 100% 傷害。而且也要彈跳」→ 三發各算各的：每一發都有自己的命中名單與彈跳次數（最多 hits 次傷害嘗試），
+ *     所以每發第一次打到人都是 100%。假設：同一發「彈跳回來」再打到同一人，照規格只吃 repeat（15%）——使用者只說三發本身要 100%。
+ *     站著不動全吃＝3 ×（0.5 ＋ 5 × 0.075）＝ 2.625×AP（原本一發 0.875×AP）。
  */
 export function adaptAtk(world, e) {
   const m = e.moves.adaptAtk, h = hero(world);
@@ -228,8 +230,8 @@ export function adaptAtk(world, e) {
   const ch = channelOf(e, m.channel);
   const lock = Math.min(m.lock, ch);
   const muzzle = (self) => ({ x: self.x + Math.cos(self.dir) * 0.5, y: self.y + Math.sin(self.dir) * 0.5 });
-  const hitList = new Set(); // 這次施放打過誰（重複命中 ×repeat）
-  const fire = (w, self, a) => { cancel(w, a.data.area); const o = muzzle(self); fireBolt(w, self, o.x, o.y, self.dir, hitList); };
+  // 每一發各自一份命中名單（new Set）與彈跳計數（done 從 0 開始）
+  const fire = (w, self, a) => { cancel(w, a.data.area); const o = muzzle(self); fireBolt(w, self, o.x, o.y, self.dir, m.boltRange, null, 0, new Set()); };
   const phases = [{
     name: "windup", seconds: ch,
     onStart: (w, self, a) => {
@@ -265,19 +267,40 @@ export function adaptAtk(world, e) {
 /** 光彈的瞄準線（從 from 沿 dir 長 length、寬＝光彈直徑）。 */
 const boltLane = (from, dir, length, r) => ({ kind: "rect", x: from.x, y: from.y, dir, offset: length / 2, length, width: r * 2 });
 
-/** 射出一發直線光彈；碰到人才算命中（hitList：這次施放已經打過的人，再打到只吃 repeat）。 */
-function fireBolt(world, e, x, y, dir, hitList) {
+/** 射出一發直線光彈；碰到人才算命中（done：這一發已用掉的傷害嘗試次數；last：上一次命中的人；hitList：這一發打過的人，再打到只吃 repeat）。 */
+function fireBolt(world, e, x, y, dir, length, last, done, hitList) {
   const m = e.moves.adaptAtk;
+  let resolved = false;
   spawnProjectile(world, {
-    source: e, x, y, dir, speed: m.boltSpeed, maxDist: m.boltRange, r: m.boltRadius, passWalls: true, style: "bossBolt",
+    source: e, x, y, dir, speed: m.boltSpeed, maxDist: length, r: m.boltRadius, passWalls: true, style: "bossBolt",
     onHitRaw: (w, t) => {
       const repeat = hitList.has(t.id);
       const p = pack(e, m.coef * (repeat ? m.repeat : 1), m.stat, m.element);
       const r = dealDamage(w, { source: e, target: t, base: p.damage, type: p.type, element: p.element, tags: { skill: "trioathBolt" }, origin: { x: e.x, y: e.y }, hitstop: 0.02 });
       if (!r && t.invulnUntil > w.tick) return false; // 迴避／無敵中：穿過去
+      resolved = true;
       hitList.add(t.id);
+      relink(w, e, t.x, t.y, dir, t, m.entityRadius, done + 1, hitList);
       return true;
     },
+    onEnd: (w, p, reason) => { if (!resolved && reason !== "hit") relink(w, e, p.x, p.y, dir, null, m.groundRadius, done + 1, hitList); },
+  });
+}
+
+/** 彈跳：在 (px, py) 的 radius 內照規格分數選下一個目標，畫 relink 秒瞄準線後從彈點射出；同一人時先彈到後方 rebound 格。 */
+function relink(world, e, px, py, dir, last, radius, done, hitList) {
+  const m = e.moves.adaptAtk;
+  if (done >= m.hits || !e.alive) return; // 計數已滿：只消失
+  const cands = enemiesOf(world, e.team).filter((t) => dist(px, py, t.x, t.y) <= radius + t.r);
+  let next = null, best = -Infinity;
+  for (const c of cands) { const s = (c === last ? -1 : 1) + rollRange(world, -0.1, 0.1); if (s > best) { best = s; next = c; } }
+  if (!next) return; // 打空且附近沒人：結束（規格會繼續飛向隨機點；本作直接消失）
+  const from = next === last || dist(px, py, next.x, next.y) < m.rebound ? inRoom(world, px + Math.cos(dir) * m.rebound, py + Math.sin(dir) * m.rebound, 1) : { x: px, y: py };
+  afterEnemy(world, e, m.interval, (w) => {
+    if (!next.alive) return;
+    const a = angleTo(from.x, from.y, next.x, next.y), length = dist(from.x, from.y, next.x, next.y) + m.overshoot;
+    warnArea(w, e, boltLane(from, a, length, m.boltRadius), m.relink, "aim");
+    afterEnemy(w, e, m.relink, (w2) => fireBolt(w2, e, from.x, from.y, a, length, next, done, hitList));
   });
 }
 
