@@ -2,7 +2,7 @@
 
 # 幻夢深境 Dreambound
 
-![幻夢深境 Dreambound，深色背景上的銅金星圖](docs/img/dreambound-banner.png)
+![幻夢深境 Dreambound，女武神在風桅群島迎戰暮星織者](docs/img/dreambound-key-art-banner.jpg)
 
 [![線上遊玩](https://img.shields.io/badge/PLAY-Online-926342?style=flat)](https://sces5504.github.io/Dreambound/) [![GitHub 專案](https://img.shields.io/badge/GitHub-Repository-343039?style=flat&logo=github)](https://github.com/sces5504/Dreambound)
 
