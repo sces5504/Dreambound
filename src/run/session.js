@@ -151,7 +151,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       const run = s.run, hero = s.world?.hero;
       if (op?.type === "give") { // 多人：把金幣／夢塵給隊友（倒地、終局鎖編輯時也能給；檢查在 giveCurrency）
         if (!run || run.phase !== "room" || !s.world) return { ok: false, reason: "not-in-room" };
-        const r = giveCurrency(run, op.to, op.currency, op.amount);
+        const r = s.world.heroes[op.to]?.left ? { ok: false, reason: "left" } : giveCurrency(run, op.to, op.currency, op.amount); // 已經離開的人不收（錢會消失）
         if (r.ok) emit(s.world, "coop.give", { from: r.from, to: r.to, currency: r.currency, amount: r.amount });
         return commit("give", r, op);
       }

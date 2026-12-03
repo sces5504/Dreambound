@@ -490,6 +490,9 @@ export default {
     for (const [op, why] of [[{ to: 0, currency: "gold", amount: 10 }, "給自己"], [{ to: 7, currency: "gold", amount: 10 }, "沒有這個座位"], [{ to: 1, currency: "gold", amount: 71 }, "超過自己有的"],
       [{ to: 1, currency: "gold", amount: -5 }, "負數"], [{ to: 1, currency: "gold", amount: 1.5 }, "小數"], [{ to: 1, currency: "platinum", amount: 1 }, "別種貨幣"], [{ to: 1, currency: "dust", amount: 1 }, "沒有夢塵了"]]) t.ok(!give(0, op).ok, `拒絕：${why}`);
     t.eq([a.gold, b.gold, a.dust, b.dust], [70, 55, 0, 30], "被拒絕的都沒有動到");
+    session.world.heroes[1].left = true;
+    t.ok(!give(0, { to: 1, currency: "gold", amount: 10 }).ok, "拒絕：對方已經離開");
+    session.world.heroes[1].left = false;
     t.ok(give(1, { to: 0, currency: "gold", amount: 55 }).ok, "第二位也能給回去");
     t.eq([a.gold, b.gold], [125, 0]);
     const single = createSession({ content, storage: createMemoryStorage() });
