@@ -54,6 +54,21 @@ const tests = {
     runUntil(p, id, (x) => x.action?.name !== "phase", 60 * 10);
     t.ok(b.ai.deathOpen && b.raging, "轉相跑完：狂暴、可以被打死");
   },
+  "「無害低語」下的首領殘留：赤燼泰坦跳到空中被暈 → 無敵解除、落回地面可以打；暮顎散射被暈 → 冷卻馬上開始算"(t) {
+    const stunDuring = (id, test) => {
+      const p = preview(id);
+      const b = runUntil(p, id, (x) => !x.spawning && !x.action, 600);
+      b.unstoppable = false; // 清醒夢「無害低語」會拿掉首領的不可阻擋
+      const hit = runUntil(p, id, test, 60 * 60);
+      t.ok(hit, `${id} 有進到要測的階段`);
+      applyStatus(p.world, b, "stun", { duration: 1, source: p.world.hero });
+      return { p, b };
+    };
+    const titan = stunDuring("enemy.cinder_titan", (x) => x.action?.name === "titanJump" && x.action.phases[x.action.index]?.name === "air");
+    t.eq([titan.b.action, titan.b.invulnUntil > titan.p.world.tick, titan.b.hittable, !!titan.b.hidden, titan.b.jumpHeight], [null, false, true, false, 0], "泰坦：招式取消、不無敵、打得到、看得到、在地面");
+    const maw = stunDuring("enemy.maw_devourer", (x) => x.action?.name === "scatterShot");
+    t.ok(Number.isFinite(maw.b.cooldowns.scatterShot), "暮顎：散射的冷卻不是鎖住（無窮大）");
+  },
 };
 
 export default tests;

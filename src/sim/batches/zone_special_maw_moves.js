@@ -147,7 +147,7 @@ export function scatterShot(world, e) {
       },
     },
     { name: "recover", seconds: postOf(e, m.post), onEnd: (w, self) => releaseCooldown(w, self, "scatterShot", long ? m.cooldown : m.shortCooldown) },
-  ]);
+  ], { onInterrupt: (w, self) => releaseCooldown(w, self, "scatterShot", long ? m.cooldown : m.shortCooldown) }); // 被打斷：冷卻馬上開始算（不等保險計時）
 }
 
 // ================================================================ 聚束獵射（At_PrecisionShot）
@@ -286,7 +286,7 @@ export function annihilation(world, e) {
       onStart: (w, self) => { for (let j = 0; j < m.count; j++) { if (j === 0) fireArc(w, self, angles, j); else afterEnemy(w, self, m.interval * j, (w2) => fireArc(w2, self, angles, j)); } },
     },
     { name: "recover", seconds: Math.max(0.05, m.post - m.interval * m.count), onEnd: (w, self) => { resetForm(self); releaseCooldown(w, self, "annihilation"); } },
-  ]);
+  ], { onInterrupt: (w, self) => { resetForm(self); releaseCooldown(w, self, "annihilation"); } }); // 被打斷：變回原形、冷卻馬上開始算
 }
 function fireArc(world, e, angles, j) {
   const m = e.moves.annihilation, a = angles[j];

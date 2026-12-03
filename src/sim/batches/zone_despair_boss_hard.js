@@ -42,6 +42,7 @@ export const AZURAK_HARD = {
     startAction(world, e, "altAtk", [
       {
         name: "windup", seconds: windup,
+        onInterrupt: (w, self) => setCooldown(w, self, "altAtk", m.cooldown / self.attackSpeed), // 前搖被打斷：冷卻照常開始（不然鎖在 LOCK，這招再也不出）
         onStart: (w, self) => spawnArea(w, { source: self, shape: { kind: "circle", x: p.x, y: p.y, r: m.radius }, delay: windup, ...dmgOf(self, m.coef, m.stat), style: "boss", tags: { skill: "azurakSpiralCore", unblockable: true }, knockup: m.knockup, knockback: m.knockback, hitstop: 0.05 }),
         onEnd: (w, self) => {
           emit(w, "boss.land", { x: p.x, y: p.y });

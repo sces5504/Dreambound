@@ -188,7 +188,7 @@ const MOVES = {
           const z = randRange(w.rng, -1, 1), phi = nextFloat(w.rng) * Math.PI * 2, mag = Math.sqrt(1 - z * z) * m.landRandom;
           a.data.land = clampRoom(w, h.x + Math.cos(phi) * mag, h.y + Math.sin(phi) * mag, 2);
           later(w, m.beforeTelegraph, (w2) => {
-            if (!self.alive) return;
+            if (!self.alive || self.action !== a) return; // 招式已經被打斷：不落地、不瞬移
             const p = a.data.land;
             spawnArea(w2, { source: self, shape: { kind: "circle", x: p.x, y: p.y, r: m.landRadius }, delay: m.telegraph + m.descend + m.landDelay, ...hit(self, m.landCoef, m.landStat), knockup: m.landKnockup, style: "boss", tags: { skill: "infernusLand" }, hitstop: 0.1, onHit: (w3, t) => applyStatus(w3, t, "stun", { duration: m.landStun, source: self }) });
             self.x = p.x; self.y = p.y; // 瞬移（不被障礙擋住，落點已在房間內）
@@ -212,7 +212,7 @@ const MOVES = {
         },
       },
       { name: "recover", seconds: m.postDaze + m.landDelay },
-    ]);
+    ], { onInterrupt: (w, self) => { self.ai.inv.jump = false; syncInvuln(self); } }); // 跳躍途中被打斷（清醒夢「無害低語」拿掉不可阻擋後才會發生）：跳躍的無敵要解除，不然會留到下一次跳
   },
 
   /**
@@ -254,7 +254,8 @@ const MOVES = {
     const m = e.moves.titanShield;
     charges.use(world, e, "titanShield", m);
     startAction(world, e, "titanShield", [
-      { name: "charge", seconds: m.channel, onStart: (w, self) => { emit(w, "enemy.charge", { entityId: self.id, seconds: m.channel }); } },
+      { name: "charge", seconds: m.channel, onStart: (w, self) => { emit(w, "enemy.charge", { entityId: self.id, seconds: m.channel }); },
+        onInterrupt: (w, self) => charges.unlock(w, self, "titanShield", m) }, // 還沒召出柱子就被打斷：冷卻鎖要解開（柱子全倒才會解，沒有柱子就永遠鎖住）
       {
         name: "call", seconds: m.post,
         onStart: (w, self) => {
@@ -349,7 +350,7 @@ const MOVES = {
         },
       },
       { name: "recover", seconds: m.instPost / 2, onEnd: (w, self) => charges.unlock(w, self, "titanBomb", m) },
-    ]);
+    ], { onInterrupt: (w, self) => charges.unlock(w, self, "titanBomb", m) }); // 被打斷也要解開冷卻鎖
   },
 };
 

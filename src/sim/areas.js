@@ -67,6 +67,7 @@ export function spawnArea(world, o) {
 export function cancelArea(world, area) {
   if (!area.alive) return;
   area.alive = false;
+  area.cancelled = true; // 「被取消」跟「時間到自己結束」分得出來（例：幽渦術者的光道被打斷收掉 → 光束跟著停）
   emit(world, "telegraph.cancel", { areaId: area.id });
 }
 

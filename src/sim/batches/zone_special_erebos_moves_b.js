@@ -45,13 +45,15 @@ export const gazeShape = (m, x, y, dir) => rect(x - Math.cos(dir) * (m.length / 
 export function gazeLane(world, e, x, y, dir, { duration } = {}) {
   const m = e.moves.gaze, dur = duration ?? m.duration;
   const shape = gazeShape(m, x, y, dir), sx = shape.x, sy = shape.y;
-  warnArea(world, e, shape, m.castDelay, "holy");
+  const warn = warnArea(world, e, shape, m.castDelay, "holy");
   const thing = {
     kind: "gaze", x, y, dir, hitAt: at(world, m.castDelay), endAt: at(world, m.castDelay + dur), last: 0, started: false, lane: null,
     step(w) {
       const now = w.enemyClock;
+      // 首領的招式被打斷時（清醒夢「無害低語」），牠放出去的範圍會一起被取消（enemies/common.js interruptEnemy）。
+      // 預警或光道已經被收掉 → 這條光束跟著結束，不然會變成「畫面上沒東西卻一直跳傷害」。
       if (!this.started) {
-        if (now < this.hitAt) return;
+        if (now < this.hitAt) { if (warn.cancelled) this.done = true; return; }
         this.started = true;
         this.last = now;
         this.lane = warnArea(w, e, shape, dur, "holy", { lasting: true }); // 持續中的光束範圍（只標範圍，不像要爆炸）
@@ -63,7 +65,7 @@ export function gazeLane(world, e, x, y, dir, { duration } = {}) {
         }
         return;
       }
-      if (now >= this.endAt) { this.done = true; cancel(w, this.lane); return; }
+      if (now >= this.endAt || this.lane.cancelled) { this.done = true; cancel(w, this.lane); return; }
       if (now - this.last <= ticks(m.tickInterval)) return; // 規格：嚴格 > damageInterval
       this.last = now;
       for (const t of hostiles(w, e)) {

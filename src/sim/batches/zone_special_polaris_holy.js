@@ -9,7 +9,7 @@ import { heal, dealDamage } from "../combat.js";
 import { easeOutQuad, easeInOutQuad, useCharge, addMover, banner } from "./zone_special_kit.js";
 import {
   DEG, clamp, lerp, roll, rollRange, arenaOf, inRoom, pathable, afterEnemy, warn, hit, hitNow, circle, arc, rect, vec, yawDir, CAMERA_FACE,
-  hero, frac, shieldBroken, onSphereFlat, inSphereFlat, randomRound, shuffle, predictionStrength, predictPoint, sweep, runSeq, displaceTo,
+  hero, frac, shieldBroken, onSphereFlat, inSphereFlat, randomRound, shuffle, predictionStrength, predictPoint, sweep, runSeq, cancelSeqs, displaceTo,
   addArmor, applyFlame, lockSlot, targetsIn, shareReady, angleTo, dist, emit, applyStatus, ticks,
 } from "./zone_special_polaris_kit.js";
 import { randomArenaPoint } from "./zone_special_kit.js";
@@ -364,7 +364,7 @@ export function holyRainFire(world, e) {
   startAction(world, e, "holyRainFire", [
     { name: "charge", seconds: total, onStart: (w, self) => emit(w, "boss.charge", { entityId: self.id, seconds: m.move + m.afterMove }), onEnd: (w, self) => { self.invulnUntil = 0; } },
     { name: "recover", seconds: m.daze },
-  ], { onInterrupt: (w, self) => { self.invulnUntil = 0; } }); // 被打斷：無敵跟著解除（不然會無敵到下一次火雨）
+  ], { onInterrupt: (w, self) => { self.invulnUntil = 0; cancelSeqs(self, "rainFire"); } }); // 被打斷：無敵跟著解除（不然會無敵到下一次火雨），還沒落的幾波也不落了
   runSeq(world, e, (function* () {
     yield m.move + m.afterMove;
     for (let w = 0; w < m.waves; w++) {
