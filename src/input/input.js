@@ -26,12 +26,22 @@ export function createInput(canvas, screenToWorld) {
   })[code];
   // G（分解）要按住一下才送出（使用者 2026-12-01）：按住 DISMANTLE_HOLD 秒 → 送出一次 dismantle；中途放開就取消。
   // 只在輸入層計時，模擬收到的還是同一個 dismantle 指令（回放、機器人不變）。
-  let holdStart = 0, holdFired = false;
+  // 計時只算「同一個目標」（main.js 用 holdKeyOf 告訴這裡現在按住 G 會拆哪一件）：旁邊沒有東西時不計時、換了目標就從頭算——
+  // 不然對著 A 按到一半走到 B 旁邊，B 會沿用進度馬上被拆掉（2026-12-03 修）。
+  // tapDismantle：main.js 設成 true 時（多人的過房提案進行中、旁邊沒有東西可拆）按一下 G 就送出（＝取消提案），不用按住。
+  let holdStart = 0, holdFired = false, holdKey = null, holdKeyOf = () => "any", tapDismantle = false;
+  const syncHold = () => {
+    const key = holdKeyOf() ?? null;
+    if (key === holdKey) return;
+    holdKey = key;
+    if (holdStart) holdStart = performance.now(); // 換了目標：從頭計時
+  };
+  const holding = () => holdStart && !holdFired && holdKey !== null && keys.has("KeyG");
 
   window.addEventListener("keydown", (ev) => {
     if (ev.repeat) return;
     keys.add(ev.code);
-    if (ev.code === "KeyG") { holdStart = performance.now(); holdFired = false; }
+    if (ev.code === "KeyG") { holdStart = performance.now(); holdFired = false; if (tapDismantle && enabled) { holdFired = true; pressed.add("dismantle"); } }
     const a = actionOf(ev.code) ?? (ev.key === "Shift" ? "dodge" : undefined); // 有些輸入裝置只給 key 不給 code
     if (a) pressed.add(a);
     if (["Space", "ArrowUp", "ArrowDown"].includes(ev.code)) ev.preventDefault();
@@ -53,10 +63,14 @@ export function createInput(canvas, screenToWorld) {
     get enabled() { return enabled; },
     set mouseEnabled(v) { mouseEnabled = v; if (!v) mouseDown = false; },
     /** G 按住的進度 0–1（0＝沒在按或已送出）；HUD 的圈與按住音效用。 */
-    get dismantleHold() { return holdStart && !holdFired && keys.has("KeyG") ? Math.min(1, (performance.now() - holdStart) / 1000 / DISMANTLE_HOLD) : 0; },
+    get dismantleHold() { syncHold(); return holding() ? Math.min(1, (performance.now() - holdStart) / 1000 / DISMANTLE_HOLD) : 0; },
+    /** fn()＝現在按住 G 會拆的那一件的代號（物品 uid、"held"；沒有＝null）。沒設＝不分目標（舊行為）。 */
+    set holdKeyOf(fn) { holdKeyOf = fn; },
+    set tapDismantle(v) { tapDismantle = !!v; },
     /** 取出這個 tick 的命令。 */
     command() {
-      if (holdStart && !holdFired && keys.has("KeyG") && performance.now() - holdStart >= DISMANTLE_HOLD * 1000) { holdFired = true; pressed.add("dismantle"); }
+      syncHold();
+      if (holding() && performance.now() - holdStart >= DISMANTLE_HOLD * 1000) { holdFired = true; pressed.add("dismantle"); }
       let mx = 0, my = 0;
       if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
       if (keys.has("KeyD") || keys.has("ArrowRight")) mx += 1;

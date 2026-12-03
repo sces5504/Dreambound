@@ -386,6 +386,14 @@ function syncUi() {
   } else renderer.setFollow(null);
   ui.updateCoop(session, view === "game", pickingNode ? null : renderer.worldToScreen, { spectating }); // 多人 HUD（隊友框、橫幅、名牌；單人不顯示）。正在地圖上選下一個房間時不畫名牌（會蓋在地圖上）
 }
+/** 按住 G 現在會拆的東西：旁邊的地上物品，沒有就是手上的物品；都沒有＝null。key 給輸入層分辨「是不是同一件」（換了就重新計時）。 */
+function holdTargetNow() {
+  if (!input.enabled || !session.world) return null;
+  const near = session.nearby();
+  if (near?.kind === "item") return { key: `item${near.item.uid}`, at: near.item };
+  return session.run?.held ? { key: "held", at: session.world.hero } : null;
+}
+input.holdKeyOf = () => holdTargetNow()?.key ?? null;
 function syncUiNow() {
   titleIdle.update(view === "title" && !paused && !devConsole.open);
   if (view === "game" && session.view === "title") view = "title"; // 教學結束：回標題
@@ -395,8 +403,9 @@ function syncUiNow() {
   if (pickingNode && demo) { pickingNode = false; session.proposeNode(chooseNextNode(session.run)); } // 自動示範：機器人自己選
   input.enabled = view === "game" && session.view === "room" && !paused && !devConsole.open && !ui.chatOpen && !pickingNode;
   // 按住 G 分解：只有旁邊真的有東西可分解（地上物品或手上物品）才顯示進度、播按住的聲音、在物品上畫圈
-  const near = input.enabled ? session.nearby() : null;
-  const holdTarget = near?.kind === "item" ? near.item : input.enabled && session.run?.held ? session.world?.hero : null;
+  const holdNow = holdTargetNow(), holdTarget = holdNow?.at ?? null;
+  // 多人的過房提案進行中、旁邊沒有東西可拆：按一下 G 就取消提案（不用按住；使用者 2026-12-03「按 G 沒用」＝原本要按住 0.45 秒）
+  input.tapDismantle = !!mp && !holdNow && input.enabled && !!session.coopInfo?.().travel;
   const hold = holdTarget ? input.dismantleHold : 0;
   audio.dismantleHold(hold);
   renderer.setHoldMarker(hold > 0 ? { x: holdTarget.x, y: holdTarget.y, p: hold } : null);
