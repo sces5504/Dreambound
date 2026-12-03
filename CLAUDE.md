@@ -220,7 +220,7 @@ assets/audio/              音檔（ElevenLabs 生成）：sounds.json＋sfx/（
 ## 指令
 
 - 啟動：`npm start` → 用 Chrome 開印出的網址（預設 http://localhost:5173）
-- 線上版：<https://sces5504.github.io/Dreambound/>（GitHub Pages，來源＝`mp/framework` 分支；repo <https://github.com/sces5504/Dreambound>）。推送該分支＝重新部署，**推送前先問使用者**
+- 線上版：<https://sces5504.github.io/Dreambound/>（GitHub Pages，來源＝`main` 分支；repo <https://github.com/sces5504/Dreambound>）。推送 `main`＝重新部署，**推送前先問使用者**。平常在 `main` 上工作（2026-12-03 起；`mp/framework` 是多人合作開發時的舊分支，已合併進 main）
 - 測試控制台：遊戲中按 `~`（help 看指令；debug 叫出浮動選單）
 - 測試：`npm test`；重生回放基準：`npm run goldens`
 - Claude 預覽：`.claude/launch.json` 的 `dreambound`；**一律開 `?mute=1`（使用者要求：預覽分頁要靜音）**；截圖前 `__db.freeze(true)` 再 `__db.advance(n)`

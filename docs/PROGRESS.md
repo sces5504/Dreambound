@@ -1,3 +1,8 @@
+## 2026-12-03 遊戲搬到 main，GitHub Pages 改從 main 部署
+
+使用者 2026-12-03：「把遊戲弄到 main，page 也是」。`mp/framework`（1.0 與之前所有工作）合併進 `main`，GitHub Pages 的來源改成 `main`；之後平常在 `main` 上工作、推送 `main`＝重新部署（推送前先問）。
+`mp/framework` 也推到同一個提交，留著當舊分支（不再部署）。CLAUDE.md、MULTIPLAYER_STATUS.md 的分支說明已改。
+
 ## 2026-12-03 1.0 正式版：單次致命傷害保護、冰槌砸下、蓄力預警（推上線）
 
 使用者 2026-12-03：「Se_HeroOneShotProtection 實作」「冰川巨錘還要加上巨錘錘下的特效」「蓄力類的記憶可以加上一個蓄力的預警」「re-freeze，然後推到線上版（1.0 正式版）」。
