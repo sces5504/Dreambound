@@ -294,7 +294,7 @@ const locale = {
   "skill.vow_leap.name": "封爐律", // 本作命名
   "skill.vow_leap.desc": "躍向 {p.range} 格內游標附近的敵人（{p.nearDistance} 格內則原地）並揮下戰錘：落點半徑 {p.radius} 格 {dmg.stomp}，觸發攻擊效果。每次攻擊效果觸發，此技能冷卻減少 {p.cooldown} 秒的 {pct.cooldownCut}×強度。冷卻 {p.cooldown} 秒。",
   "skill.anvil_sanctum.name": "護爐境", // 本作命名
-  "skill.anvil_sanctum.desc": "祝福腳下的土地 {p.duration} 秒（半徑 {p.radius}）：自己獲得 {p.shieldAp} AP 護盾 ×{p.selfMult} 份（{p.shieldTime} 秒），{p.delay} 秒後範圍內敵人受到 {dmg.burst}。站在地上時護甲 +{p.armorBase}＋{p.armorPerLevel}/級、攻速 +{p.hasteBase}%＋{p.hastePerLevel}%/級（自己 ×{p.selfMult}），並不可阻擋。{p.moveAfter} 秒後可以隨時再按，把聖域移到自己身邊（次數不限）。地面消失後才開始充能。",
+  "skill.anvil_sanctum.desc": "祝福腳下的土地 {p.duration} 秒（半徑 {p.radius}）：自己獲得 {p.shieldAp} AP 護盾 ×{p.selfMult} 份（{p.shieldTime} 秒；場內的隊友各一份），{p.delay} 秒後範圍內敵人受到 {dmg.burst}。站在地上時護甲 +{p.armorBase}＋{p.armorPerLevel}/級、攻速 +{p.hasteBase}%＋{p.hastePerLevel}%/級（自己 ×{p.selfMult}），並不可阻擋（隊友只有護甲與攻速）。{p.moveAfter} 秒後可以隨時再按，把聖域移到自己身邊（次數不限）。地面消失後才開始充能。",
   "skill.sun_rite.name": "燼泉禮", // 本作命名
   "skill.sun_rite.desc": "引來太陽之力在周圍 {p.radius} 格爆炸：{dmg.blast}，並吸引敵人攻擊自己。{p.duration} 秒內攻速 +{p.hasteBase}%＋{p.hastePerLevel}%/級，期間每次攻擊效果追加 {dmg.bonus}（×強度）。最多同時 {p.maxBuffs} 份（各自計時）。增益結束後才開始冷卻 {p.cooldown} 秒。",
   "skill.steadfast_anvil.name": "砧心誓", // 本作命名

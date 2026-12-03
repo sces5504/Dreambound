@@ -12,6 +12,8 @@ import { applyStatus } from "../statuses.js";
 import { shapeHits } from "../areas.js";
 import { startCooldown, castComplete, growth } from "../skills/skill_common.js";
 import { ready, cast, stepCast, strike, emitFx, dashAction, stepDash, victimsIn, holdUnstoppable, releaseUnstoppable } from "../skills/skill_kit.js";
+import { isPresentHero } from "../heroes.js";
+import { setArmorBonus } from "./essences_epic_legendary_kit.js";
 import { passive, lerp, aimAngle, aimPoint, addBuff, attackSpeedOf as currentAttackSpeed, assistedAngle, rollBasicCrit, cutByMaxRatio, startDodge, stepDodge, dodgeBase, lockCooldown, polyStrike } from "./heroes_more_b_util.js";
 
 /** 赤鐵錘：普通＝前方 circleOffset 處半徑 circleRadius 的圓；暴擊＝前方 critReach 的大扇形。主目標 ×1、其他 ×0.5，1 AD 物理。 */
@@ -203,6 +205,9 @@ export const vowLeap = {
   },
 };
 
+/** 護爐境：場內的隊友（多人；不含施放者、倒地或不在場的人）。單人回傳空陣列。 */
+const sanctumMates = (world, hero, g, p) => world.heroes.filter((m) => m !== hero && isPresentHero(m) && dist(m.x, m.y, g.x, g.y) <= p.radius + m.r);
+
 /**
  * 護爐境（規格 skill.0116，終極）：自身施放，在腳下祝福地面 10 秒；先給自己護盾、再給場內的自己與友方各一份（自己在場內所以兩份），
  * 0.3 秒後場內敵人光傷；場內每 >0.125 秒刷新 0.4 秒增益（自己 ×2＋不可阻擋）；開場 1 秒後可再按，把場地平滑移到自己當下位置。
@@ -219,7 +224,8 @@ export const anvilSanctum = {
     st.recastUntil = st.ground.until;
     const amount = p.shieldAp * hero.stats.abilityPower * growth(skill, p.shieldM);
     addShield(world, hero, amount, p.shieldTime); // 規格：先給施放者
-    if (dist(hero.x, hero.y, st.ground.x, st.ground.y) <= p.radius + hero.r) addShield(world, hero, amount, p.shieldTime); // 再查場內 Self|Ally：施放者也在結果裡，來源會再給一次（單人遊戲沒有其他友方）
+    if (dist(hero.x, hero.y, st.ground.x, st.ground.y) <= p.radius + hero.r) addShield(world, hero, amount, p.shieldTime); // 再查場內 Self|Ally：施放者也在結果裡，來源會再給一次
+    for (const mate of sanctumMates(world, hero, st.ground, p)) addShield(world, mate, amount, p.shieldTime); // 多人：場內的隊友各一份（同量）
     emitFx(world, skill, "cast", { x: hero.x, y: hero.y, dir: hero.dir });
     schedule(world, p.delay, (w) => { if (hero.alive && st.ground) strike(w, hero, skill, { kind: "circle", x: st.ground.x, y: st.ground.y, r: p.radius }, p.dmg.burst); });
     castComplete(world, hero, skill);
@@ -248,6 +254,13 @@ export const anvilSanctum = {
       if ((world.tick - g.lastCheck) * DT > p.checkInterval) {
         g.lastCheck = world.tick;
         if (dist(hero.x, hero.y, g.x, g.y) <= p.radius + hero.r) skill.state.buffUntil = world.tick + ticks(p.linger);
+        // 多人：場內的隊友得到一般份量（施放者的一半）的護甲與攻速，沒有不可阻擋；每次查到就刷新 0.4 秒，離場後自己消退。
+        // 增益的鍵＝這塊場地（施放者）＋受益者：兩位赤鐵各開一塊時，站在兩塊裡的人兩份都有（規格：不同場地不合併）。
+        for (const mate of sanctumMates(world, hero, g, p)) {
+          const key = `sanctum:${hero.id}`;
+          setArmorBonus(world, mate, key, p.armorBase + p.armorPerLevel * skill.level, p.linger);
+          addBuff(world, mate, "attackSpeed", (p.hasteBase + p.hastePerLevel * skill.level) / 100, p.linger, { key });
+        }
       }
     } else if (g) skill.state.ground = null;
     const on = world.tick < (skill.state.buffUntil ?? -1); // 場地消失後，短增益照自己的剩餘時間消退
