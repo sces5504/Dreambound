@@ -78,8 +78,8 @@ src/sim/                   ── 權威模擬（60Hz、種子 RNG、可重播�
   hero.js                  英雄建立（槽 basic/movement/identity/q/w/e/r）、輸入處理、rebuildHero
   coop_scaling.js          多人的人數難度係數 F 與各倍率（怪物生命／威力、波數、人口、刷怪間隔、經驗；單人 F＝0）
   knockout.js              多人的倒地與復活（倒地、全員倒地＝失敗、首領後 40% 救起、遺魂、建房時還原倒地）
-  heroes.js                多英雄的共用函式（多人的基礎）：world.heroes、焦點英雄 world.hero 的規則、敵人目標 targetHero、敵人範圍攻擊自己判定命中時要檢查的英雄 hitHeroes、多人時事件要標是第幾位 seatTag、命中／擊殺算誰的 creditedHero、pushFocus／popFocus／withHero／withEnemy
-  skills/                  技能處理器：index.js 登錄表、skill_common.js（成長、冷卻、specDamage）、skill_kit.js（strike／skillProjectile／emitFx＝統一特效事件；grantUnstoppable／holdUnstoppable／releaseUnstoppable＝英雄的不可阻擋，各來源各記各的）、
+  heroes.js                多英雄的共用函式（多人的基礎）：world.heroes、焦點英雄 world.hero 的規則、敵人目標 targetHero、敵人範圍攻擊自己判定命中時要檢查的英雄 hitHeroes、多人時事件要標是第幾位 seatTag、命中／擊殺算誰的 creditedHero、pushFocus／popFocus／withHero／withEnemy；matesOf＝「給友方」的效果找隊友（在場、沒倒地、可限範圍；單人＝空）、playersOf／standingOf＝首領公式裡的玩家數／還站著的人數（單人＝1）、敵人被嘲諷時 targetHero 看 tauntHeroId
+  skills/                  技能處理器：index.js 登錄表、skill_common.js（成長、冷卻、specDamage）、skill_kit.js（strike／skillProjectile／emitFx＝統一特效事件；skillProjectile 的 onAllyHit＝多人時穿過隊友的效果；grantUnstoppable／holdUnstoppable／releaseUnstoppable＝英雄的不可阻擋，各來源各記各的）、
                            melee_basic、ranged_basic、dodge_dash、lunge、fleche、resolve、riposte、passives、common_skills、hero_flinttrail／hero_rimeforge／hero_rivetshade
   essences.js              精華處理器（掛到技能或角色）
   enemies/                 敵人 AI：common.js（createEnemy、startAction 階段表＋ unstoppable／onInterrupt、interruptEnemy 被打斷的善後）、basic_enemies.js（森林五種）、riftcrown.js（森林首領）、ink_enemies.js（靛痕庭五種＋共用：預測、拉人、持續區域、跑位）、ink_bosses.js（靛痕庭雙首領：相位、狂暴、大招、雙首領挑戰）、ink_bosses_hard.js（首領 pool 1，困難／夢魘）、index.js
@@ -100,7 +100,7 @@ src/sim/                   ── 權威模擬（60Hz、種子 RNG、可重播�
   statuses.js              狀態（暈眩、定身、緩速、流血、元素層數）
   areas.js / projectiles.js 延遲判定區（預警）／投射物
   encounter.js / room_build.js 房內刷怪流程／房間佈局（原版房間走 buildSpecLayout）
-  room_grid.js / room_path.js / room_sections.js 原版房間的可走格（碰撞、房門格）／BFS 流場尋路（reachableSpot＝瞬移落點要走得到）／區段戰鬥（進區段開戰、關門、出口按 F、傳送祭壇；rescueStranded＝被關在門外的敵人拉回來）
+  room_grid.js / room_path.js / room_sections.js 原版房間的可走格（碰撞、房門格）／BFS 流場尋路（reachableSpot＝瞬移落點要走得到）／區段戰鬥（進區段開戰、關門、出口按 F、傳送祭壇；rescueStranded＝被關在門外的敵人拉回來；多人：晚到的人 hero.lateEntry 可以穿過關著的門自己走進來，room_grid.js openFor）
   rng.js / geometry.js     種子亂數／幾何
 src/run/                   ── 一局的流程與存檔 ──
   run.js                   一局狀態機（純資料）：配裝 equipment、祭壇佇列、地上物品、撿取／合併／替換／拆解／編輯操作、planZones（每局每個 tier 抽一區）
@@ -109,7 +109,7 @@ src/run/                   ── 一局的流程與存檔 ──
   dev_tools.js             測試控制台的操作（butcher、miniboss 放一隻指定特技的小頭目、god、tp、give、gold/dust、upgrade、zone、boss；session.dev）
   session.js               流程驅動（瀏覽器與測試共用）：run＋world 串接、F/G 互動、commit（存檔＋rebuildHero）、edit(op)；多人（createSession({ coop: true })）：forPlayer(i, fn)、newCoopRun、step(命令陣列)、
                            祭壇每人一件、首領之魂每人一次（coopSoulUse）、過房提案（在出口按 F → requestMap → proposeNode(節點)）、每位玩家狀態的寫回（coopSyncPlayers）
-  players.js               多人：每位玩家各自一份的一局狀態（PLAYER_FIELDS）、玩家視角 playerRun(run, i)、newCoopRun；單人的 run 不變
+  players.js               多人：每位玩家各自一份的一局狀態（PLAYER_FIELDS）、玩家視角 playerRun(run, i)、newCoopRun、giveCurrency（把自己的金幣／夢塵給隊友）；單人的 run 不變
   hunted_room.js           被佔領房間的 run 層：人口倍率、獵人機率、迎接波產生、商人撤離與背包；boss_antechamber.js 首領前廳流程；tutorial.js 教學入口（session.startTutorial）；tutorial_lessons.js 教學的配裝課程（祭壇、編輯、拆解、升級之井，逐步檢查）
   run_events.js            房內留給 run 層的事件（world.flags：歸炬銷毀、赤冥槍、精華破碎／消耗／詛咒、永久屬性）
   gem_effects.js           精華的 run 層效果：進房（遠途籌、引路針任務與詛咒、料理鍋）、進新區（贈禮花漲價）、清房（食材、品質變化 world.stats.gemQuality）
@@ -137,7 +137,7 @@ src/render/                ── 畫面（只讀模擬）──
   pixelfx_guard.js         pixelfx 安全護欄：vendor Painter.line 遇到 NaN 座標不再無限迴圈（影連矢當機）
   event_fx.js              事件 → 查配方表（fx_recipes.js）播特效＋震動、閃光、標記（不自己畫）
   fx_player.js             特效配方播放器（全遊戲共用）：位置／方向／大小／顏色、跟隨、敵人精靈當特效身體、投射物本體與命中；英雄身上的持續型增益（hold "state"／"buff"／"override" 讀模擬狀態，heroBuffActive）
-  fx_custom/               自製 pixelfx 介面模組（custom/bolt-link 閃電鏈、energy-beam 光束、crescent-wave 斬波、blade-cyclone 俯視繞身旋斬、ground-zone 依半徑縮放的持續危險地面、guard-arc 格擋範圍扇形／整圈、arc-sweep 俯視扇形掃斬（依半徑與角度，雙衡劍）、spark-pop 依半徑縮放的小爆點（逐風幼影的連環爆點）、buff-aura 英雄身上的持續型增益（繞身光點、往上飄的光點、腳下虛線環、頭上小星；不畫身體））
+  fx_custom/               自製 pixelfx 介面模組（custom/bolt-link 閃電鏈、energy-beam 光束、crescent-wave 斬波、blade-cyclone 俯視繞身旋斬、ground-zone 依半徑縮放的持續危險地面、guard-arc 格擋範圍扇形／整圈、arc-sweep 俯視扇形掃斬（依半徑與角度，雙衡劍）、spark-pop 依半徑縮放的小爆點（逐風幼影的連環爆點）、sword-wave 依打擊半徑縮放的大片劍氣波（斷潮架式）、claw-rake 依矩形判定縮放的俯視爪擊（月契躍的狼人）、buff-aura 英雄身上的持續型增益（繞身光點、往上飄的光點、腳下虛線環、頭上小星；不畫身體））
   area_hit_fx.js           敵方範圍攻擊命中：敵人招式 → 風格 → 形狀查 AREA_FX／ENEMY_FX
   curse_fx.js              詛咒與清醒夢的畫面（心錨的錨鍊、curse.*／lucid.* 事件特效）
   limbo_fx.js              靈薄獄的畫面：首領／小頭目的暗紅光環、房間外圍結晶（首領房除外）、關螢火蟲
@@ -151,7 +151,7 @@ src/render/                ── 畫面（只讀模擬）──
   ground.js / ambient.js / vfx.js / fx_bridge.js 地面預繪／螢火蟲光柱／預警與傷害數字（不能畫特效；reconcile＝範圍已經不在的預警自動收掉）／pixelfx 橋接（名稱由 fx_recipes.allFxNames 自動預載）
   ground_grid.js / room_fx.js 原版房間的地面與邊界預繪／房門、出口、傳送祭壇的 pixelfx
   icons.js / pixel.js      程式像素圖示／像素繪圖工具
-  sprites/                 characters.js（女武神舊圖（?assets=alt 用））、heroes.js（舊的人形：伊芮、選角畫面鎖住角色的剪影）、props.js（場景物件、地上物品、祭壇晶核）、summons.js（英雄召喚物：芒童、熔心幼龍）、summons_styled.js（新風格的英雄召喚物：輕語的葉犬、月契狼）
+  sprites/                 characters.js（女武神舊圖（?assets=alt 用））、heroes.js（舊的人形：伊芮、選角畫面鎖住角色的剪影）、props.js（場景物件、地上物品、祭壇晶核）、summons.js（英雄召喚物：芒童、熔心幼龍）、summons_styled.js（新風格的英雄召喚物：輕語的葉犬、月契躍的狼人 paintMoonWolf）
                            新風格（外觀翻新，docs/VISUAL_STYLE.md；逐隻進度 docs/VISUAL_UNITS.md）：style.js 風格設定、style_kit.js 共用繪圖工具（Sheet、motion、finishSprite）、creature_kit.js 敵人共用的肢體畫法（節肢腿、四足、人形的腿與手臂、袍子、尾巴、直刃、錐刺、浮空飄動）、forest.js 暮穗林的新繪製器（五隻小怪＋裂冠）、ink.js 靛痕庭的新繪製器（五隻＋兩位首領）
                            新風格的角色：hero_kit.js 共用畫法（frame、arm、legs、face…）、hero_<角色>.js 一位一個檔案（八位：正面／側面／背面＋武器）、hero_styled.js 登錄表（角色 id → 繪製器＋出手時的武器；paintHeroById 給選角與圖鑑；伊芮走 heroes.js 的舊圖）
 src/audio/sfx.js           WebAudio 程式音效＋可替換音檔槽（assets/audio/sounds.json）；prefetch.js＝讀取畫面預先下載音檔（cachedFetch）；音樂音量節點
@@ -161,6 +161,7 @@ src/ui/                    ── DOM 介面 ──
   ui.js                    總管：決定顯示哪個畫面、每幀更新 HUD 與編輯面板
   screen_lobby.js          大廳（標題 → 大廳 → 開局）：包住 screen_select 的選角面板＋隊伍區（多人：建立／加入房間）＋既視感＋清醒夢（lucid_window.js）＋教學（停用）；多人時全隊的設定只有房主能選（followHost）
   screen_title / screen_select / screen_map（星圖風格；多人在出口選下一個房間也用它，picking 模式）/ screen_results / screen_pause .js  各畫面
+  mates_panel.js           多人：編輯配裝面板右邊的隊友欄（頭像、角色、等級、記憶與精華、金幣／夢塵；可摺疊；把自己的金幣／夢塵給隊友）；edit_panel.js 呼叫
   hud_coop.js              多人的 HUD（隊友框、房間碼、上方橫幅：過房提案、連線狀態、倒地…；沿用 HUD 的元件樣式）
   hud.js                   房間 HUD（生命、技能列＋精華插槽、提示、手上物品、首領血條；可再按的記憶發亮、精華／持續記憶觸發時圖示閃）
   dev_console.js           測試控制台（~ 鍵；clear 通關房間、nocd 無冷卻、spawn 放互動要素、miniboss 放小頭目、cls 清空控制台；多人：mp 連線狀態、drop／back 模擬斷線、lag 加延遲、dropseat、down／revive、op 給其他玩家指令權限、bot 電腦代打）與 debug 浮動選單（拿記憶／精華、加金幣夢塵、升降等級品質）
@@ -197,7 +198,7 @@ src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
 src/vendor/peerjs/         第三方 MIT WebRTC 函式庫 PeerJS 1.5.5（不要直接改；只有多人用 WebRTC 時載入）
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
                            單人逐 tick 基準（多人改造的安全網）：sp_scenarios.mjs（29 個情境）、sp_trace.mjs（錄製＋逐 tick 雜湊）、sp_baseline.test.mjs、baseline/（凍結的腳本與摘要）；
-                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；敵人的動作狀態（外觀翻新；含多人客端的姿勢）：enemy_anim.test.mjs；稽核修正的回歸測試：run_save_fixes.test.mjs（清房後存檔、迎接波、商人、拆解數字）、audit_sim_fixes.test.mjs（再按、暫時護甲、不可阻擋重疊、換配裝）、enemy_interrupt.test.mjs（敵人招式被打斷的善後、轉相）；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；敵人的範圍攻擊打到範圍裡的每一位英雄：coop_enemy_hits.test.mjs；房間之間的星座／精華效果算在對的玩家身上：coop_player_effects.test.mjs；給隊友的記憶效果（護爐境）與魂燈各自消耗：coop_ally_effects.test.mjs；持續型增益的身上特效（配方看的模擬狀態真的存在、不疊加、用掉／倒下就收）：buff_fx.test.mjs；隊友震動與預警後援：mate_feedback.test.mjs；同步：net_snapshot.test.mjs（含「每個記憶施放後狀態裡沒有實體物件」）、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）
+                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；敵人的動作狀態（外觀翻新；含多人客端的姿勢）：enemy_anim.test.mjs；稽核修正的回歸測試：run_save_fixes.test.mjs（清房後存檔、迎接波、商人、拆解數字）、audit_sim_fixes.test.mjs（再按、暫時護甲、不可阻擋重疊、換配裝）、enemy_interrupt.test.mjs（敵人招式被打斷的善後、轉相）；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；合作規則：coop_rules.test.mjs；敵人的範圍攻擊打到範圍裡的每一位英雄：coop_enemy_hits.test.mjs；房間之間的星座／精華效果算在對的玩家身上：coop_player_effects.test.mjs；給隊友的記憶效果（護爐境、伊芮的治療、葉旋步、蛇紋祝禱、淨域、勵嘯、淨泡、綻芽接、分光、嘲諷）與魂燈各自消耗：coop_ally_effects.test.mjs；持續型增益的身上特效（配方看的模擬狀態真的存在、不疊加、用掉／倒下就收）：buff_fx.test.mjs；隊友震動與預警後援：mate_feedback.test.mjs；同步：net_snapshot.test.mjs（含「每個記憶施放後狀態裡沒有實體物件」）、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）
 docs/                      PROGRESS、PLAN（含「多人合作」階段 M0–M7 與延後清單）、VISUAL_STYLE（外觀翻新：風格樣板、做法紀錄、使用者的決定；外觀工作先看）、VISUAL_UNITS（外觀翻新逐項紀錄：60 個敵人／首領的舊圖尺寸、招式、動作樣式、狀態；最後一節＝V4 驗收紀錄）、MULTIPLAYER_STATUS（多人現況總覽，接手先看）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、GAME_AUDIT（全遊戲稽核；最後一節＝2026-12-03 第二輪：已修的、還沒修的 bug、規格不符、視覺問題）、ENEMY_MOVES_AUDIT（小頭目與小怪的招式對照規格：小頭目已做完、小怪的差異清單待修）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
                            ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要、LOOPS.md 週目與難度成長、LIMBO.md 靈薄獄、COOP.md 合作模式規格摘要）、AUDIO_REQUESTS（需要音效工作配合的事項）
 assets/audio/              自訂音檔：sounds.json（音效）、music.json＋music/（背景音樂）；README 有全部槽位

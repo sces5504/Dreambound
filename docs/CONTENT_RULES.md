@@ -46,6 +46,7 @@
   - 第一個參數決定「什麼時候結束」，直接讀模擬狀態：`onState("until")`＝這個技能的 `skill.state.until` 還是未來的 tick；`onBuff("key 開頭")`＝英雄身上還有這個 key 開頭的限時加成（`addBuff` 的 key、精華的 `ecrTimed`／`elArmor`／`elStats`）；`ON_OVERRIDE`＝普攻還被替換（`hero.basicOverride`）；`ON_SECONDS`＝照事件秒數（只有「只會照時間結束、事件的 seconds 就是增益長度」才用）。增益可能給召喚物的招式包一層 `selfOnly(…)`。所以新增限時增益時，把結束時間記在 `skill.state` 或給 `addBuff` 一個 key，畫面就接得上，不用另外發事件。完全沒有事件的增益（連風環、逐汐滴、沉星帶原本就是）要在「加成從沒有變成有」的那一下發一次 `emitFx(…, "buff")` 或 `essence.proc`（刷新不用發），配方才有東西可以接；名字短的 key 用 `slotKeys("gale")` 列出四個槽。
   - 小、不蓋住角色、`light` ≤ 0.4；不同主題用不同零件與顏色，同一位角色的招式盡量一致；**冰雪類特效只給寒冷技能**。
   - **不要用 `status/rage`、`status/burning`、`status/haste`、`lightning/electrified` 這類「身上狀態」當英雄的增益**：它們會把 pixelfx 的替身人形（抖動的身體、殘影）畫在英雄身上（英雄沒有把自己的精靈交給特效）。敵人身上的用 `actor: "required"`（用敵人自己的精靈）沒有這個問題。
+    2026-12-03 起載入時會檢查（`content_rules.js` 的 `BODY_PFX`／`drawsDummy`）：技能與精華的配方用到這些特效而沒有 `actor` 就報錯。真的要用（例如傳送的消散）就寫 `actor: "hero"`，播放器會拿英雄自己的精靈當身體（`rc.heroSpriteOf`）。
   - 播放器的保證（`src/render/fx_player.js`）：跟著英雄的持續項目每位英雄只會有一份（重複施放不會疊兩份）、英雄倒下就收、換房間全部清掉（`renderer.setWorld`）。
 - **循環特效要有結束**：loop 類（噴火、光束、狀態）沒寫 hold／life 時預設 0.6 秒淡出。
 - 欄位說明在 `skill_fx_recipes.js` 檔頭（at、turn、fit、speed、skip、life、once、hold、follow、layer）。`hold` 看模擬狀態的寫法（"state"／"buff"／"override"）在 `fx_player.js` 的「英雄身上的持續型增益」一節。投射物外觀用 `proj`、命中用 `hit`。
