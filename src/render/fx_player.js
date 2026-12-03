@@ -71,8 +71,8 @@ export function fxNamesOf(value, out = []) {
 }
 
 // ---------- 英雄身上的持續型增益（使用者指示 2026-12-03：持續型增益期間身上要有特效） ----------
-// 配方項目寫 follow: true 加上 hold，特效就跟著英雄撐到增益結束。hold 有兩種看法：
-//   "seconds"／"stance"／秒數：照事件的秒數（只會照時間結束、事件秒數就是增益長度的增益）。
+// 配方項目寫 follow: true 加上下面的 hold，特效就跟著英雄撐到增益結束，而且每位英雄只會有一份（寫死秒數的 hold: 1.2 不算，照舊）：
+//   "seconds"／"stance"：照事件的秒數（只會照時間結束、事件秒數就是增益長度的增益）。
 //   "state"＋state: "欄位"：這個技能的 skill.state[欄位] 還是未來的 tick 就持續（例 until、activeUntil）。
 //   "buff"＋buff: "key 開頭"（可給陣列）：英雄身上還有這個 key 開頭的限時加成就持續（hero.buffs；精華的 hero.ecrTimed／elArmor／elStats。key 常帶槽位字尾，例 galeq）。
 //   "override"：英雄的普攻還被換成別的（hero.basicOverride，例：風痕的前衝斬）就持續。
@@ -226,6 +226,7 @@ export function createFxPlayer(rc) {
       const key = it.once && it.perSpot ? `${keyBase}:${i}@${Math.round(a.x)},${Math.round(a.y)}` : `${keyBase}:${i}`;
       if (it.once && looping.get(key) && !looping.get(key).fx.done()) return;
       // 跟著英雄的持續型增益：每位英雄各一份（鍵含英雄 id：多人時隊友施放同一招不會互相蓋掉）。
+      //   這裡的 hero＝world.hero＝發出這個事件的英雄：多人時 mp_session.drawEvents 處理每一段事件前把焦點換成那位英雄。
       //   看模擬狀態的還在播就不重播（增益被刷新、延長時它自己會跟著延長）；看秒數的重新施放時換成新的一份（不疊兩份）。
       const watched = WATCHED_HOLDS.includes(it.hold);
       const heldKey = isHeroHeld(it) && hero ? `${keyBase}:${i}@hero${hero.id}` : null;
