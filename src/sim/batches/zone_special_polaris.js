@@ -72,8 +72,7 @@ function onDamaged(world, e, hitInfo) {
  * 元素狀態（燃燒＝proc）、淨焰、流血（polarisNoAdapt）不加 flat。係數＝originalAmount ÷ 首領 AP ÷ 存活英雄數（單人 1）。轉場中傷害 ×0。
  */
 function installAdaptiveDamage(world, e) {
-  const h = world.hero;
-  if (!h) return;
+  if (!world.hero) return;
   const A = e.params.adaptiveDamage;
   const mod = (w, target, hitInfo, dealt) => {
     if (!e.alive || hitInfo.source !== e) return dealt;
@@ -84,7 +83,7 @@ function installAdaptiveDamage(world, e) {
     if (hitInfo.tags?.polarisNoAdapt) return dealt;
     return dealt + (target.maxHp * A.maxHp + Math.max(0, target.hp) * A.currentHp + shieldOf(target) * A.currentShield) * n;
   };
-  h.incomingMods = [...(h.incomingMods ?? []), mod];
+  for (const h of world.heroes) h.incomingMods = [...(h.incomingMods ?? []), mod]; // 每一位英雄都裝（首領打到誰都照同一套算，不是只有牠瞄準的那位）
 }
 
 /** 適應的有效戰鬥時間（規格：晝相、沒有免傷、不在演出、距上次受傷嚴格 < 8 秒才累加）。 */

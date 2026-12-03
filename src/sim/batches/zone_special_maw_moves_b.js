@@ -7,6 +7,7 @@ import { angleTo, dist } from "../geometry.js";
 import { spawnProjectile } from "../projectiles.js";
 import { shapeHits } from "../areas.js";
 import { dealDamage, heal, addShield } from "../combat.js";
+import { hitHeroes } from "../heroes.js";
 import { startCutscene, cameraCue } from "../cutscene.js";
 import { createEnemy, startAction, setCooldown, channelOf, postOf, enemyDamage, inRange, ready, walkToward, enemySpeed } from "../enemies/common.js";
 import { DEG, easeOutQuad, easeInOutQuad, lerp, roll, rollRange, insideCircle, arenaOf, inRoom, pathable, warnArea, afterEnemy, movePhase, displace, useCharge, banner, cancel } from "./zone_special_kit.js";
@@ -129,8 +130,7 @@ function spawnTrap(world, e, A, ang, r) {
       if (!t.triggered) {
         t.a += m.rotation * DEG * dt; // 理想軌道繞場中心
         t.elapsed += dt;
-        const h = hero(w);
-        const near = h?.alive && dist(t.x, t.y, h.x, h.y) <= m.senseRadius + h.r;
+        const near = hitHeroes(w).some((h) => h?.alive && dist(t.x, t.y, h.x, h.y) <= m.senseRadius + h.r); // 任何一位英雄靠近都會引爆
         if (t.elapsed > m.duration || (t.elapsed >= m.sense && near)) {
           t.triggered = true;
           cancel(w, t.marker); // 燼核的倒數收起，換成爆炸預警
@@ -265,12 +265,14 @@ export function chomp(world, e) {
   const m = e.moves.chomp;
   setCooldown(world, e, "chomp", m.cooldown);
   banner(world, "mawChomp");
-  const h = hero(world);
-  if (h?.alive && dist(e.x, e.y, h.x, h.y) <= m.pushRadius + h.r) {
+  let pushed = false; // 起手擊退範圍裡的每一位英雄（震波特效只播一次）
+  for (const h of hitHeroes(world)) {
+    if (!(h?.alive && dist(e.x, e.y, h.x, h.y) <= m.pushRadius + h.r)) continue;
     const a = angleTo(e.x, e.y, h.x, h.y);
     displace(world, h, h.x + Math.cos(a) * m.push, h.y + Math.sin(a) * m.push, m.pushTime);
-    emit(world, "boss.sealStrike", { x: e.x, y: e.y });
+    pushed = true;
   }
+  if (pushed) emit(world, "boss.sealStrike", { x: e.x, y: e.y });
   const mark = { x: e.x, y: e.y, elapsed: 0 };
   startAction(world, e, "chomp", [
     {

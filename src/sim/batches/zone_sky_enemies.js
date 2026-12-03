@@ -12,6 +12,7 @@ import { spawnArea } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { dealDamage, killEntity } from "../combat.js";
 import { applyStatus } from "../statuses.js";
+import { hitHeroes } from "../heroes.js";
 import { startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, postOf, channelOf, enemySpeed, createEnemy, thinkSeconds } from "../enemies/common.js";
 import { predictHero, predictionStrength } from "../enemies/ink_enemies.js";
 import { DEG, kitInit, runTimers, later, setCharges, canCast, useCharge, curve, clampRoom, validPoint, placeAt, movePhase, hitOf, insideCircle } from "./zone_sky_kit.js";
@@ -186,20 +187,22 @@ function hulkBeam(world, e) {
     },
     {
       name: "dash", seconds: dur, // 姿勢 dash＝放光束（繪製器 zone_sky_enemies 畫張口）
-      onStart: (w, self, a) => { a.data.hit = dirs.map(() => false); a.data.fx = 0; },
+      onStart: (w, self, a) => { a.data.hit = dirs.map(() => []); a.data.fx = 0; }, // hit[i]＝第 i 道光束打過的英雄 id（每道光束每位英雄一次）
       onTick: (w, self, a) => {
         const d = curve(m.curve, Math.min(1, a.t / dur));
-        const h = w.hero;
+        const heroes = hitHeroes(w); // 光束掃到的每一位英雄（不是只有牠瞄準的那位）
         const fx = a.data.fx-- <= 0;
         if (fx) a.data.fx = 2;
         dirs.forEach((dir, i) => {
           const sx = self.x + Math.cos(dir) * m.startOffset, sy = self.y + Math.sin(dir) * m.startOffset;
           const a0 = Math.max(d - m.hitLength, 0);
           if (fx) emit(w, "windTrail", { x: sx, y: sy, dir, length: d });
-          if (a.data.hit[i] || !h.alive) return;
-          if (rectHitsCircle(sx, sy, dir, (a0 + d) / 2, Math.max(0.1, d - a0), m.radius * 2, h.x, h.y, h.r)) {
-            a.data.hit[i] = true;
-            dealDamage(w, { source: self, target: h, base: enemyDamage(self, m.coef, m.stat) * scale, type: "magic", element: m.element, tags: { skill: "skyBeam" }, origin: { x: self.x, y: self.y }, hitstop: 0.03 });
+          for (const h of heroes) {
+            if (a.data.hit[i].includes(h.id) || !h.alive) continue;
+            if (rectHitsCircle(sx, sy, dir, (a0 + d) / 2, Math.max(0.1, d - a0), m.radius * 2, h.x, h.y, h.r)) {
+              a.data.hit[i].push(h.id);
+              dealDamage(w, { source: self, target: h, base: enemyDamage(self, m.coef, m.stat) * scale, type: "magic", element: m.element, tags: { skill: "skyBeam" }, origin: { x: self.x, y: self.y }, hitstop: 0.03 });
+            }
           }
         });
       },
@@ -230,8 +233,7 @@ function rootZone(world, e, p) {
   });
   for (let t = m.slowDelay; t < m.explode - 1e-6; t += m.slowInterval) {
     later(e, t, (w) => {
-      const h = w.hero;
-      if (h.alive && circleHitsCircle(p.x, p.y, m.radius, h.x, h.y, h.r)) applyStatus(w, h, "slow", { duration: m.slowTime, amount: m.slow, source: e });
+      for (const h of hitHeroes(w)) if (h.alive && circleHitsCircle(p.x, p.y, m.radius, h.x, h.y, h.r)) applyStatus(w, h, "slow", { duration: m.slowTime, amount: m.slow, source: e });
     }, { bound: false });
   }
 }

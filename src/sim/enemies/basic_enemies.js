@@ -12,6 +12,7 @@ import { nextFloat, range as randRange } from "../rng.js";
 import { spawnArea } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { dealDamage, killEntity } from "../combat.js";
+import { hitHeroes } from "../heroes.js";
 import {
   startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, postOf, channelOf, enemySpeed, createEnemy, thinkSeconds } from "./common.js";
 
@@ -86,10 +87,11 @@ function charge(world, e) {
       onStart: (w, self, a) => { a.data.hitIds = []; self.phasing = true; emit(w, "enemy.dash", { entityId: self.id, dir }); },
       onTick: (w, self, a, dt) => {
         moveEntity(w, self, Math.cos(dir) * speed * dt, Math.sin(dir) * speed * dt); // 沿牆夾限，不提早停
-        const h = w.hero;
-        if (!a.data.hitIds.includes(h.id) && circleHitsCircle(self.x, self.y, m.hitRadius, h.x, h.y, h.r)) {
-          a.data.hitIds.push(h.id);
-          dealDamage(w, { source: self, target: h, base: enemyDamage(self, m.coef), type: "magic", tags: { skill: "charge" }, knockback: { dist: m.knockback, dir, time: m.knockbackTime }, hitstop: 0.06 });
+        for (const h of hitHeroes(w)) { // 衝撞路線上的每一位英雄各撞一次
+          if (!a.data.hitIds.includes(h.id) && circleHitsCircle(self.x, self.y, m.hitRadius, h.x, h.y, h.r)) {
+            a.data.hitIds.push(h.id);
+            dealDamage(w, { source: self, target: h, base: enemyDamage(self, m.coef), type: "magic", tags: { skill: "charge" }, knockback: { dist: m.knockback, dir, time: m.knockbackTime }, hitstop: 0.06 });
+          }
         }
       },
       onEnd: (w, self) => { self.phasing = false; },

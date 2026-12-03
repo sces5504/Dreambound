@@ -9,6 +9,7 @@ import { nextFloat, range as randRange, int } from "../rng.js";
 import { spawnArea, cancelArea } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { dealDamage, killEntity } from "../combat.js";
+import { hitHeroes } from "../heroes.js";
 import { setCooldown, startAction, angleToHero, channelOf, enemyDamage } from "../enemies/common.js";
 import { predictHero, predictionStrength } from "../enemies/ink_enemies.js";
 import {
@@ -142,13 +143,13 @@ export const AZURAK_HARD = {
     setCooldown(world, e, "roarAtk", LOCK);
     const c = arenaCenter(world);
     const count = m.pillarCount * (specialSkill(world) >= 0.5 ? 2 : 1); // 規格：特殊技能倍率 ≥ 0.5（或 3 人以上）×2
-    const st = { zones: [], pillars: [], lastSafe: -Infinity };
+    const st = { zones: [], pillars: [], lastSafe: new Map() }; // lastSafe：英雄 id → 最後一次站在安全影裡的 tick（每位英雄各看各的）
     const windup = channelOf(e, m.channel);
     const markHero = (w, self) => {
       dropDeadZones(w);
-      const h = w.hero;
-      if (!h.alive) return;
-      for (const z of st.zones) if (z.src.alive && pointInPoly(h.x, h.y, safeZoneOf(self, z.src, m.safeZone).pts)) { st.lastSafe = w.tick; return; }
+      for (const h of hitHeroes(w)) {
+        if (h.alive && st.zones.some((z) => z.src.alive && pointInPoly(h.x, h.y, safeZoneOf(self, z.src, m.safeZone).pts))) st.lastSafe.set(h.id, w.tick);
+      }
     };
     // 怪物與孵化器在任何安全影裡就受保護（孵化器站在自己的影子裡，所以咆哮打不到它；只有石柱不受保護）
     const protectedNow = (w, self, t) => st.zones.some((z) => z.src.alive && pointInPoly(t.x, t.y, safeZoneOf(self, z.src, m.safeZone).pts));
@@ -209,7 +210,7 @@ export const AZURAK_HARD = {
               for (const t of w2.entities.slice()) {
                 if (!t.alive || t === self || !t.hittable || t.spawning || !(t.type === "hero" || t.type === "enemy") || dist(t.x, t.y, self.x, self.y) > m.radius) continue;
                 if (t.type === "hero") {
-                  if (w2.tick - st.lastSafe <= ticks(m.markerTime)) continue; // 有 SafeZone 標記（離開後 0.15 秒內仍算）
+                  if (w2.tick - (st.lastSafe.get(t.id) ?? -Infinity) <= ticks(m.markerTime)) continue; // 有 SafeZone 標記（離開後 0.15 秒內仍算）
                   dealDamage(w2, { source: self, target: t, base: enemyDamage(self, m.coef, m.stat), type: "magic", tags: { skill: "azurakRoar", unblockable: true }, knockback: { ...m.knockback, dir: angleTo(self.x, self.y, t.x, t.y) } });
                   continue;
                 }

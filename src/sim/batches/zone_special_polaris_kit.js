@@ -8,6 +8,7 @@ import { nextFloat } from "../rng.js";
 import { spawnArea, shapeHits } from "../areas.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
+import { heroById } from "../heroes.js";
 import { enemyDamage } from "../enemies/common.js";
 import { DEG, clamp, lerp, roll, rollRange, arenaOf, inRoom, pathable, warnArea, afterEnemy, shieldOf, stepMovers } from "./zone_special_kit.js";
 
@@ -225,29 +226,31 @@ function tickBleeds(world, e) {
 }
 
 /** 封鎖英雄的技能槽（全域咆哮、拆解彈）：鎖住期間把該槽的冷卻撐到 until（驅動器每 tick 維持，充能補滿也不會提早解開）。 */
-export function lockSlot(world, e, slot, seconds, reason = "lock") {
-  const h = hero(world), skill = h?.skills?.[slot];
+export function lockSlot(world, e, slot, seconds, reason = "lock", h = hero(world)) { // h＝被鎖的那位英雄（咆哮範圍裡的每一位、被拆解彈打到的那位；沒給＝首領瞄準的那位）
+  const skill = h?.skills?.[slot];
   if (!skill) return null;
-  const lock = { slot, until: world.tick + ticks(seconds), reason, orig: skill.cooldownUntil ?? 0 };
+  const lock = { slot, heroId: h.id, until: world.tick + ticks(seconds), reason, orig: skill.cooldownUntil ?? 0 };
   (e.ai.locks ??= []).push(lock);
   skill.cooldownUntil = Math.max(skill.cooldownUntil ?? 0, lock.until);
   return lock;
 }
+/** 這個鎖鎖的是哪位英雄（記 id：換配裝會重建英雄物件）。 */
+const lockedHero = (world, lock) => heroById(world, lock.heroId) ?? hero(world);
 export function unlockSlot(world, e, lock) {
-  const h = hero(world), skill = h?.skills?.[lock.slot];
+  const h = lockedHero(world, lock), skill = h?.skills?.[lock.slot];
   e.ai.locks = (e.ai.locks ?? []).filter((l) => l !== lock);
-  if (skill && !(e.ai.locks ?? []).some((l) => l.slot === lock.slot)) skill.cooldownUntil = Math.max(lock.orig, world.tick); // 還原上鎖前的冷卻
+  if (skill && !(e.ai.locks ?? []).some((l) => l.slot === lock.slot && l.heroId === lock.heroId)) skill.cooldownUntil = Math.max(lock.orig, world.tick); // 還原上鎖前的冷卻
   e.ai.disarms = (e.ai.disarms ?? []).filter((d) => d.lock !== lock);
 }
 function tickLocks(world, e) {
-  const h = hero(world);
   for (const l of (e.ai.locks ?? []).slice()) {
     if (world.tick >= l.until) { unlockSlot(world, e, l); continue; }
-    const skill = h?.skills?.[l.slot];
+    const skill = lockedHero(world, l)?.skills?.[l.slot];
     if (skill && skill.cooldownUntil < l.until) skill.cooldownUntil = l.until;
   }
   // 拆解彈卸下的技能：英雄走到落點撿回（本作近似：規格把技能實體丟到地上，撿起來＝重新裝備）
   for (const d of (e.ai.disarms ?? []).slice()) {
+    const h = d.lock ? lockedHero(world, d.lock) : hero(world); // 被拆的那位英雄自己走去撿
     if (!d.landed || !h?.alive) continue;
     if (dist(h.x, h.y, d.x, d.y) < e.params.moves.holyCounter.pickup + h.r) {
       e.ai.disarms = e.ai.disarms.filter((x) => x !== d);
@@ -257,7 +260,7 @@ function tickLocks(world, e) {
     }
   }
 }
-export const activeSlots = (world) => ACTIVE.filter((s) => hero(world)?.skills?.[s]);
+export const activeSlots = (world, h = hero(world)) => ACTIVE.filter((s) => h?.skills?.[s]);
 
 /** 英雄身上由本首領造成、首領死亡時要清掉的狀態（規格 OnDestroy：迷惘、封語、淨焰、流血、元素狀態，不分施放者）。 */
 export function clearHeroStatuses(world, e) {
@@ -265,7 +268,7 @@ export function clearHeroStatuses(world, e) {
   e.ai.bleeds = {};
   for (const l of (e.ai.locks ?? []).slice()) unlockSlot(world, e, l);
   e.ai.disarms = [];
-  for (const t of [hero(world)]) {
+  for (const t of world.heroes) { // 每一位英雄（咆哮、淨焰、流血都可能打到隊友）
     if (!t?.statuses) continue;
     for (const k of Object.keys(t.statuses)) if (k === "delusional" || k === "silenced" || k === "bleed" || k.startsWith("el_")) { delete t.statuses[k]; emit(world, "status", { targetId: t.id, status: k, on: false }); }
   }

@@ -9,6 +9,7 @@ import { circleHitsCircle, clamp } from "../geometry.js";
 import { spawnArea } from "../areas.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
+import { hitHeroes } from "../heroes.js";
 
 export const DEG = Math.PI / 180;
 export const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
@@ -128,11 +129,12 @@ export function fireGround(world, source, { x, y, r, seconds, interval, damage, 
   const n = Math.max(0, Math.ceil(seconds / interval - 1e-6) - 1); // 嚴格小於存在時間的跳數（3.6 秒／0.5 → 7 跳）
   for (let i = 1; i <= n; i++) {
     later(world, i * interval, (w) => {
-      const h = w.hero;
-      if (!h.alive || !circleHitsCircle(x, y, r, h.x, h.y, h.r)) return;
-      const src = source?.alive ? source : null;
-      const res = dealDamage(w, { source: src, target: h, base: damage, type: "magic", element: "fire", proc, tags: { skill, dot: true }, origin: { x, y }, quiet: true });
-      if (res && slow) slowHero(w, h, slow.amount, slow.duration, src);
+      for (const h of hitHeroes(w)) { // 站在火焰地面上的每一位英雄
+        if (!h.alive || !circleHitsCircle(x, y, r, h.x, h.y, h.r)) continue;
+        const src = source?.alive ? source : null;
+        const res = dealDamage(w, { source: src, target: h, base: damage, type: "magic", element: "fire", proc, tags: { skill, dot: true }, origin: { x, y }, quiet: true });
+        if (res && slow) slowHero(w, h, slow.amount, slow.duration, src);
+      }
     });
   }
 }

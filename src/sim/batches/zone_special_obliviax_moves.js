@@ -6,6 +6,7 @@ import { emit, ticks } from "../world.js";
 import { dist, angleTo } from "../geometry.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
+import { hitHeroes } from "../heroes.js";
 import { startAction, setCooldown, channelOf, postOf } from "../enemies/common.js";
 import { warnArea, afterEnemy, movePhase, easeOutQuad, banner, lerp, cancel } from "./zone_special_kit.js";
 import {
@@ -272,8 +273,8 @@ export function needleBurst(world, e) {
       name: "strike", seconds: m.delay,
       onEnd: (w, self) => {
         emit(w, "inkStrike.hit", { x: self.x, y: self.y, r: 6 });
-        const h = hero(w);
-        if (h?.alive && h.hittable && !h.phasing) {
+        for (const h of hitHeroes(w)) { // 全場：每一位英雄
+          if (!(h?.alive && h.hittable && !h.phasing)) continue;
           const raw = Math.min(self.ap * m.coef, Math.max(0, h.hp) * m.hpCap); // 規格：送進傷害管線之前的上限
           const r = dealDamage(w, { source: self, target: h, base: raw, type: "magic", tags: { skill: "obliviaxNeedle" }, origin: { x: self.x, y: self.y }, knockback: { dist: m.knockback, time: m.knockbackTime }, hitstop: 0.08 });
           if (r) applyStatus(w, h, "stun", { duration: m.stun, source: self });

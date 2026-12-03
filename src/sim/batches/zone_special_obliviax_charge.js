@@ -6,6 +6,7 @@
 import { emit, ticks, schedule } from "../world.js";
 import { dist } from "../geometry.js";
 import { dealDamage } from "../combat.js";
+import { hitHeroes } from "../heroes.js";
 import { startCutscene, cameraCue } from "../cutscene.js";
 import { createEnemy, startAction, setCooldown, channelOf } from "../enemies/common.js";
 import { spawnProjectile } from "../projectiles.js";
@@ -299,9 +300,10 @@ function ringHit(world, e, at, center, k) {
     const a = (i / n) * Math.PI * 2;
     emit(world, "area.hit", { areaId: 0, shape: circle(at.x + Math.cos(a) * mid, at.y + Math.sin(a) * mid, 1.5), style: "ink", team: e.team, tag: "obliviaxRing" });
   }
-  const h = hero(world);
-  if (!h?.alive) return;
-  const d = dist(at.x, at.y, h.x, h.y);
-  if (d + h.r < inner || d - h.r > outer) return;
-  dealDamage(world, { source: e, target: h, base: e.ap * m.ringCoef, type: "magic", tags: { skill: "obliviaxRing" }, origin: { x: center.x, y: center.y }, hitstop: 0.04 });
+  for (const h of hitHeroes(world)) { // 站在這道環上的每一位英雄
+    if (!h?.alive) continue;
+    const d = dist(at.x, at.y, h.x, h.y);
+    if (d + h.r < inner || d - h.r > outer) continue;
+    dealDamage(world, { source: e, target: h, base: e.ap * m.ringCoef, type: "magic", tags: { skill: "obliviaxRing" }, origin: { x: center.x, y: center.y }, hitstop: 0.04 });
+  }
 }

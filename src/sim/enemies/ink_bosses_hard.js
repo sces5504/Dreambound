@@ -11,6 +11,7 @@ import { spawnArea, shapeHits } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
+import { hitHeroes } from "../heroes.js";
 import { startAction, setCooldown, angleToHero, enemyDamage, enemySpeed } from "./common.js";
 import { predictHero, predictionStrength, clampRoom, pullTo, persistentZone } from "./ink_enemies.js";
 
@@ -134,16 +135,15 @@ export const A_HARD = {
             a.data.next = a.t + m.redirect; a.data.dir = angleToHero(w, self);
             self.dir = a.data.dir;
             emit(w, "enemy.dash", { entityId: self.id, x: self.x, y: self.y, dir: a.data.dir, boss: true }); // 畫面：每次重新瞄準的蹬地塵土與殘影
-            if (self.raging && dist(self.x, self.y, w.hero.x, w.hero.y) < 6.5) applyStatus(w, w.hero, "slow", { duration: 0.5, amount: 0.35 });
+            if (self.raging) for (const t of hitHeroes(w)) if (dist(self.x, self.y, t.x, t.y) < 6.5) applyStatus(w, t, "slow", { duration: 0.5, amount: 0.35 });
           }
           const sp = enemySpeed(w, self) * (1 + bonus) * dt;
           moveEntity(w, self, Math.cos(a.data.dir) * sp, Math.sin(a.data.dir) * sp);
           self.dir = a.data.dir; self.moving = true;
-          const t = w.hero;
-          if (a.t >= a.data.hit && shapeHits({ kind: "rect", x: self.x, y: self.y, dir: a.data.dir, offset: 1.5, length: m.box, width: m.box }, t.x, t.y, t.r)) {
-            a.data.hit = a.t + m.tick;
-            dealDamage(w, { source: self, target: t, base: enemyDamage(self, m.coef, m.stat), type: "magic", tags: { skill: "flintRush" }, knockback: { dist: m.knockback, dir: a.data.dir, time: 0.05 } });
-          }
+          // 身前方盒碰到的每一位英雄都受傷（a.data.hit＝下一次可以判定的時間，整個方盒共用）
+          const struck = a.t >= a.data.hit ? hitHeroes(w).filter((t) => shapeHits({ kind: "rect", x: self.x, y: self.y, dir: a.data.dir, offset: 1.5, length: m.box, width: m.box }, t.x, t.y, t.r)) : [];
+          if (struck.length) a.data.hit = a.t + m.tick;
+          for (const t of struck) dealDamage(w, { source: self, target: t, base: enemyDamage(self, m.coef, m.stat), type: "magic", tags: { skill: "flintRush" }, knockback: { dist: m.knockback, dir: a.data.dir, time: 0.05 } });
         },
       },
       { name: "recover", seconds: m.post },

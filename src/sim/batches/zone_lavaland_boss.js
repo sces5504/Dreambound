@@ -13,6 +13,7 @@ import { spawnArea, shapeHits, cancelArea } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
+import { hitHeroes } from "../heroes.js";
 import { startAction, angleToHero, walkToward, inRange, enemySpeed, createEnemy } from "../enemies/common.js";
 import { predictHero, clampRoom } from "../enemies/ink_enemies.js";
 import { startCutscene } from "../cutscene.js";
@@ -297,11 +298,13 @@ const MOVES = {
         phasing: true,
         onStart: (w, self, a) => {
           a.data.hit = false;
-          const h = w.hero, s = shape();
+          const s = shape();
           emit(w, "area.hit", { areaId: 0, shape: s, style: "boss", team: "enemy", tag: "infernusDash" });
-          if (h.alive && shapeHits(s, h.x, h.y, h.r)) {
-            const r = dealDamage(w, { source: self, target: h, base: dmgOf(self, m.coef, m.stat), type: "physical", element: "fire", tags: { skill: "infernusDash" }, hitstop: 0.08 });
-            if (r) { a.data.hit = true; wallStun(w, self, h, dir, self.moves.titanWallStun, { speedMul: 1.5, dmgMul: 1.5, addDist: m.addDist }); }
+          for (const h of hitHeroes(w)) { // 矩形裡的每一位英雄都中、各自撞牆擊退（a.data.hit＝有打中任何人）
+            if (h.alive && shapeHits(s, h.x, h.y, h.r)) {
+              const r = dealDamage(w, { source: self, target: h, base: dmgOf(self, m.coef, m.stat), type: "physical", element: "fire", tags: { skill: "infernusDash" }, hitstop: 0.08 });
+              if (r) { a.data.hit = true; wallStun(w, self, h, dir, self.moves.titanWallStun, { speedMul: 1.5, dmgMul: 1.5, addDist: m.addDist }); }
+            }
           }
         },
         onEnd: (w, self, a) => {
@@ -379,10 +382,11 @@ function eruptions(world, e, facing) {
       later(w, m.eruptDelay, (w2) => {
         if (!e.alive) return;
         emit(w2, "area.hit", { areaId: 0, shape, style: "heavy", team: "enemy", tag: "infernusEruption" });
-        const h = w2.hero;
-        if (!h.alive || !shapeHits(shape, h.x, h.y, h.r) || h.invulnUntil > w2.tick || w2.cutscene) return;
-        if (!throttle(w2, "erupt", h, m.eruptHitCooldown)) return;
-        dealDamage(w2, { source: e, target: h, base: dmgOf(e, m.eruptCoef, m.eruptStat), type: "magic", element: "fire", knockup: m.eruptKnockup, knockback: { dist: m.eruptKnockback, time: 0.65 }, origin: { x, y }, tags: { skill: "infernusEruption" }, hitstop: 0.04 });
+        for (const h of hitHeroes(w2)) { // 噴發圈裡的每一位英雄（限流記在各自身上）
+          if (!h.alive || !shapeHits(shape, h.x, h.y, h.r) || h.invulnUntil > w2.tick || w2.cutscene) continue;
+          if (!throttle(w2, "erupt", h, m.eruptHitCooldown)) continue;
+          dealDamage(w2, { source: e, target: h, base: dmgOf(e, m.eruptCoef, m.eruptStat), type: "magic", element: "fire", knockup: m.eruptKnockup, knockback: { dist: m.eruptKnockback, time: 0.65 }, origin: { x, y }, tags: { skill: "infernusEruption" }, hitstop: 0.04 });
+        }
       });
     }
     if (any && wave + 1 < m.waves) later(w, m.waveInterval, fire(wave + 1));
@@ -489,8 +493,7 @@ function flamePillar(world, e, p) {
       w.hazards.push({ x: p.x, y: p.y, r: m.pillarRadius, until: w.tick + ticks(total) });
       emit(w, "lava.ground", { x: p.x, y: p.y, r: m.pillarRadius, seconds: total, skill: "infernusFlamePillar" });
       const tick = (i) => (w2) => {
-        const h = w2.hero;
-        if (h.alive && circleHitsCircle(p.x, p.y, m.pillarRadius, h.x, h.y, h.r)) dealDamage(w2, { source: e.alive ? e : null, target: h, base: dmgOf(e, m.tickCoef, "ap"), type: "magic", element: "fire", proc: m.tickProc, tags: { skill: "infernusFlamePillar", dot: true }, origin: p, quiet: true });
+        for (const h of hitHeroes(w2)) if (h.alive && circleHitsCircle(p.x, p.y, m.pillarRadius, h.x, h.y, h.r)) dealDamage(w2, { source: e.alive ? e : null, target: h, base: dmgOf(e, m.tickCoef, "ap"), type: "magic", element: "fire", proc: m.tickProc, tags: { skill: "infernusFlamePillar", dot: true }, origin: p, quiet: true });
         if (i + 1 < m.tickCount) later(w2, m.tickInterval, tick(i + 1));
       };
       later(w, 1 / 60, tick(0)); // 規格：等一幀後開始逐跳

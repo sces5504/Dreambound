@@ -5,6 +5,7 @@
 
 import { emit, schedule } from "../world.js";
 import { applyStatus } from "../statuses.js";
+import { hitHeroes } from "../heroes.js";
 import { startCutscene } from "../cutscene.js";
 
 const ID = "trioath.door";
@@ -15,7 +16,7 @@ export function knockPrimusDoor(world) {
   const P = world.content.get("zone.pivotlight").params.primusDoor;
   const door = world.room.exitAt;
   const state = (world.primusDoor = { start: world.tick, done: false });
-  const heroes = () => [world.hero].filter((h) => h?.alive);
+  const heroes = () => hitHeroes(world).filter((h) => h?.alive); // 門前的每一位英雄（單人＝那一位）
   emit(world, "primusDoor.knock", { x: door.x, y: door.y });
   for (const h of heroes()) applyStatus(world, h, "stun", { duration: P.delay + P.dazeExtra, source: null }); // Daze（本作用暈眩表示動不了）
   schedule(world, P.delay, (w) => {

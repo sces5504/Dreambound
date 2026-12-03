@@ -10,6 +10,7 @@ import { angleTo, dist } from "../geometry.js";
 import { nextFloat } from "../rng.js";
 import { spawnArea, shapeHits } from "../areas.js";
 import { dealDamage } from "../combat.js";
+import { hitHeroes } from "../heroes.js";
 import { clampRoom } from "../enemies/ink_enemies.js";
 
 export const DEG = Math.PI / 180;
@@ -203,15 +204,16 @@ export function unionStrike(world, e, o) {
   for (const shape of o.shapes) spawnArea(world, { source: e, visualOnly: true, style: o.style ?? "ink", delay: o.delay, shape });
   later(e, o.delay, (w) => {
     for (const shape of o.shapes) emit(w, "area.hit", { areaId: 0, shape, style: o.style ?? "ink", team: "enemy", tag: o.tags?.skill ?? "" });
-    const h = w.hero;
-    if (!h.alive || !o.shapes.some((s) => shapeHits(s, h.x, h.y, h.r))) return;
-    const org = o.origin ? o.origin(w) : { x: e.x, y: e.y };
-    const res = dealDamage(w, {
-      source: e, target: h, base: o.damage, type: "magic", element: o.element ?? null, tags: o.tags ?? {}, origin: org,
-      knockback: o.knockback ? { dist: o.knockback, dir: angleTo(org.x, org.y, h.x, h.y), time: o.kbTime ?? 0.25 } : null,
-      knockup: o.knockup ?? 0, hitstop: o.hitstop ?? 0.04,
-    });
-    if (res) o.onHit?.(w, h, res);
+    for (const h of hitHeroes(w)) { // 碰到任一個形狀的每一位英雄各受一次傷害
+      if (!h.alive || !o.shapes.some((s) => shapeHits(s, h.x, h.y, h.r))) continue;
+      const org = o.origin ? o.origin(w) : { x: e.x, y: e.y };
+      const res = dealDamage(w, {
+        source: e, target: h, base: o.damage, type: "magic", element: o.element ?? null, tags: o.tags ?? {}, origin: org,
+        knockback: o.knockback ? { dist: o.knockback, dir: angleTo(org.x, org.y, h.x, h.y), time: o.kbTime ?? 0.25 } : null,
+        knockup: o.knockup ?? 0, hitstop: o.hitstop ?? 0.04,
+      });
+      if (res) o.onHit?.(w, h, res);
+    }
   }, { bound: o.bound ?? true });
   if (o.onDone) later(e, o.delay, (w) => o.onDone(w), { bound: o.bound ?? true }); // 判定完之後（同一 tick）
 }

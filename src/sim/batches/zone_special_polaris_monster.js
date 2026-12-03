@@ -258,8 +258,8 @@ function roar(world, e) {
     if (t.type === "hero") {
       const mv = t.skills?.movement;
       if (mv) { mv.cooldownUntil = world.tick; if (mv.maxCharges > 1) { mv.charges = mv.maxCharges; mv.rechargeAt = 0; } }
-      const slots = shuffle(world, activeSlots(world).slice()).slice(0, m.lockSlots);
-      for (const s of slots) lockSlot(world, e, s, m.lock, "scream");
+      const slots = shuffle(world, activeSlots(world, t).slice()).slice(0, m.lockSlots); // 鎖的是被吼到的這位英雄自己的槽
+      for (const s of slots) lockSlot(world, e, s, m.lock, "scream", t);
       emit(world, "mirage.silenced", { x: t.x, y: t.y, seconds: m.lock }); // 顯示層：封鎖提示（既有的封語特效）
     }
     applyStatus(world, t, "slow", { duration: m.slowTime, amount: m.slow, source: e }); // 規格 Slow 100 衰減 3 秒（本作以平均 50% 近似）

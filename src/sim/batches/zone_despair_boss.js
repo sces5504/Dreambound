@@ -13,6 +13,7 @@ import { spawnArea, cancelArea } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { dealDamage, addShield, killEntity } from "../combat.js";
 import { applyStatus } from "../statuses.js";
+import { hitHeroes } from "../heroes.js";
 import { startAction, ready, setCooldown, angleToHero, inRange, channelOf, enemyDamage } from "../enemies/common.js";
 import { predictHero } from "../enemies/ink_enemies.js";
 import {
@@ -363,11 +364,12 @@ function rollMove(world, e) {
         if (want > 0) moveEntity(w, self, Math.cos(s.dir) * want, Math.sin(s.dir) * want);
         const stuck = want > 0.05 && dist(bx, by, self.x, self.y) < want * 0.3;
         // 命中英雄（每個單位 1.5 秒一次，等號可命中）
-        const h = w.hero;
-        if (h.alive && circleHitsCircle(self.x, self.y, m.hitRadius, h.x, h.y, h.r) && canHit(w, h.id)) {
-          st.hitAt.set(h.id, w.tick);
-          const r = dealDamage(w, { source: self, target: h, base: enemyDamage(self, m.coef, m.stat), type: "magic", tags: { skill: "azurakRoll", unblockable: true }, knockback: m.knockback, hitstop: 0.06 });
-          if (r && h.unstoppable) { restart(w, self); return; }
+        for (const h of hitHeroes(w)) { // 滾過的每一位英雄（不是只有首領瞄準的那位）
+          if (h.alive && circleHitsCircle(self.x, self.y, m.hitRadius, h.x, h.y, h.r) && canHit(w, h.id)) {
+            st.hitAt.set(h.id, w.tick);
+            const r = dealDamage(w, { source: self, target: h, base: enemyDamage(self, m.coef, m.stat), type: "magic", tags: { skill: "azurakRoll", unblockable: true }, knockback: m.knockback, hitstop: 0.06 });
+            if (r && h.unstoppable) { restart(w, self); return; }
+          }
         }
         // 撞柱（所有碎輪石柱，含其他來源的柱）：扣最大生命比例，並減速重啟
         for (const p of w.entities) {

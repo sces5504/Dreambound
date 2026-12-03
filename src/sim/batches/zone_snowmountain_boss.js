@@ -15,6 +15,7 @@ import { angleTo, dist } from "../geometry.js";
 import { nextFloat, range as randRange } from "../rng.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
+import { hitHeroes } from "../heroes.js";
 import { startAction, ready, setCooldown, cdTicks, walkToward, inRange, enemyDamage, enemySpeed, channelOf, postOf } from "../enemies/common.js";
 import { clampRoom, pullTo, predictHero, predictionStrength } from "../enemies/ink_enemies.js";
 import { DEG, easeOutQuad, hitOf, ahead, randomRoomPoint, onSphereXZ, area, syncTelegraph, timeline } from "./zone_snowmountain_enemies.js";
@@ -217,17 +218,17 @@ function dropSword(world, e, x, y) {
 function tickPillars(world, e) {
   const list = e.ai.pillars;
   if (!list.length) return;
-  const now = world.enemyClock, h = world.hero;
+  const now = world.enemyClock, heroes = hitHeroes(world); // 冰圈裡的每一位英雄都受傷（限流記在各自身上）
   e.ai.pillars = list.filter((p) => p.until > now);
   const m = e.moves.summonArrow;
-  for (const p of e.ai.pillars) {
+  for (const p of e.ai.pillars) for (const h of heroes) {
     if (now < p.from || !h.alive) continue;
     if (dist(p.x, p.y, h.x, h.y) > m.zoneRadius + h.r) continue;
     if (h.skollArrowAt !== undefined && now - h.skollArrowAt < ticks(m.tickGap)) continue; // 首次加入即可命中，之後距上次 ≥ 0.5 秒
     h.skollArrowAt = now;
     dealDamage(world, { source: e, target: h, base: enemyDamage(e, m.tickCoef, m.stat), type: "magic", element: m.element, tags: { skill: "skollArrowZone", dot: true }, origin: { x: p.x, y: p.y } });
   }
-  if (!e.ai.pillars.length) delete h.skollArrowAt; // 最後一柱結束：清非怪物身上的限流記錄
+  if (!e.ai.pillars.length) for (const h of world.heroes) delete h.skollArrowAt; // 最後一柱結束：清非怪物身上的限流記錄
 }
 
 // ================================================================ 招式
@@ -379,7 +380,7 @@ export const MOVES = {
           if (a.t - a.data.last > m.tick) { // 嚴格大於 0.25 秒才判定
             a.data.last = a.t;
             emit(w, "enemy.whirlTick", { entityId: self.id, x: self.x, y: self.y, r: m.radius, element: m.element }); // 畫面：每次判定一道繞身斬（看得出範圍與節奏）
-            if (h.alive && dist(self.x, self.y, h.x, h.y) <= m.radius + h.r) dealDamage(w, { source: self, target: h, base: enemyDamage(self, m.coef, m.stat), type: "magic", element: m.element, tags: { skill: "skollWhirlwind" }, proc: 0.5, hitstop: 0.02 });
+            for (const t of hitHeroes(w)) if (t.alive && dist(self.x, self.y, t.x, t.y) <= m.radius + t.r) dealDamage(w, { source: self, target: t, base: enemyDamage(self, m.coef, m.stat), type: "magic", element: m.element, tags: { skill: "skollWhirlwind" }, proc: 0.5, hitstop: 0.02 });
           }
         },
       },

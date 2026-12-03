@@ -12,6 +12,7 @@ import { nextFloat, range as randRange } from "../rng.js";
 import { spawnArea, shapeHits, cancelAreasFrom } from "../areas.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
+import { hitHeroes } from "../heroes.js";
 import { startAction, setCooldown, ready, angleToHero, walkToward, inRange, enemyDamage, enemySpeed, createEnemy } from "./common.js";
 import { predictHero, predictionStrength, clampRoom, pullTo } from "./ink_enemies.js";
 import { A_HARD, B_HARD } from "./ink_bosses_hard.js";
@@ -73,14 +74,13 @@ function phaseShift(world, e, rage) {
   e.hidden = false; e.phasing = false; e.airborne = false;
   cancelAreasFrom(world, e.id);
   e.invulnUntil = world.tick + ticks(p.stall);
-  const h = world.hero;
   emit(world, "boss.phase", { entityId: e.id, x: e.x, y: e.y, rage });
   startAction(world, e, "phase", [
     {
       name: "push", seconds: p.stall,
       onStart: (w, self) => {
         // 相位：無敵、把附近的英雄向外推 5 格
-        if (dist(self.x, self.y, h.x, h.y) < 8) { const a = angleTo(self.x, self.y, h.x, h.y); pullTo(w, h, h.x + Math.cos(a) * p.push, h.y + Math.sin(a) * p.push, 1); }
+        for (const h of hitHeroes(w)) if (dist(self.x, self.y, h.x, h.y) < 8) { const a = angleTo(self.x, self.y, h.x, h.y); pullTo(w, h, h.x + Math.cos(a) * p.push, h.y + Math.sin(a) * p.push, 1); }
       },
       onEnd: (w, self) => {
         if (!rage) { setCooldown(w, self, "ultimate", 0); return; } // 解鎖大招
@@ -202,7 +202,7 @@ const A = {
               applyStatus(w2, t, "stun", { duration: m.stun, source: self });
             },
           });
-          if (self.raging) schedule(w, 0.45, (w2) => { const t = w2.hero; if (dist(t.x, t.y, p.x, p.y) < 8) pullTo(w2, t, p.x + randRange(w2.rng, -0.5, 0.5), p.y + randRange(w2.rng, -0.5, 0.5), 0.25); });
+          if (self.raging) schedule(w, 0.45, (w2) => { for (const t of hitHeroes(w2)) if (dist(t.x, t.y, p.x, p.y) < 8) pullTo(w2, t, p.x + randRange(w2.rng, -0.5, 0.5), p.y + randRange(w2.rng, -0.5, 0.5), 0.25); });
         },
       },
       { name: "recover", seconds: m.post },
@@ -237,9 +237,10 @@ const A = {
         onTick: (w, self, a) => {
           const dir = self.ai.sweepStart + sweep * easeInOutQuad(Math.min(1, a.t / sweepT));
           self.dir = dir;
-          const t = w.hero;
-          if (a.t >= a.data.nextHit && shapeHits({ kind: "rect", x: self.x, y: self.y, dir, offset: len / 2, length: len, width }, t.x, t.y, t.r)) {
-            dealDamage(w, { source: self, target: t, base: enemyDamage(self, a.data.hits ? m.tickCoef : m.firstCoef, m.stat), type: "magic", element: m.element, tags: { skill: "wheelSweep" }, knockback: { dist: 0.35, time: 0.08 }, hitstop: a.data.hits ? 0 : 0.05 });
+          // 光束掃到的每一位英雄都受傷（同一跳一起算：hits／nextHit 是這道光束的，不是每人一份）
+          const swept = a.t >= a.data.nextHit ? hitHeroes(w).filter((t) => shapeHits({ kind: "rect", x: self.x, y: self.y, dir, offset: len / 2, length: len, width }, t.x, t.y, t.r)) : [];
+          for (const t of swept) dealDamage(w, { source: self, target: t, base: enemyDamage(self, a.data.hits ? m.tickCoef : m.firstCoef, m.stat), type: "magic", element: m.element, tags: { skill: "wheelSweep" }, knockback: { dist: 0.35, time: 0.08 }, hitstop: a.data.hits ? 0 : 0.05 });
+          if (swept.length) {
             a.data.hits++;
             a.data.nextHit = a.t + m.tick;
           }
@@ -320,12 +321,14 @@ const A = {
           for (const p of circles) spawnArea(w, { source: self, visualOnly: true, style: "safe", delay: m.charge + 0.3, shape: { kind: "circle", x: p.x, y: p.y, r } });
           emit(w, "boss.sealWave", { entityId: self.id, seconds: m.charge + 0.3, circles: circles.map((p) => ({ ...p, r })) });
           schedule(w, m.charge + 0.3, (w2) => {
-            const t = w2.hero;
-            if (!self.alive || !t.alive) return;
+            const standing = hitHeroes(w2).filter((t) => t.alive); // 全場判定：每一位不在安全圈裡的英雄都中
+            if (!self.alive || !standing.length) return;
             emit(w2, "boss.sealStrike", { x: self.x, y: self.y });
-            if (circles.some((p) => dist(p.x, p.y, t.x, t.y) <= r)) return;
-            dealDamage(w2, { source: self, target: t, base: enemyDamage(self, m.coef, m.stat), type: "magic", tags: { skill: "sealCollapse" }, knockback: { dist: m.knockback, dir: angleTo(self.x, self.y, t.x, t.y), time: 0.5 }, hitstop: 0.1 });
-            applyStatus(w2, t, "stun", { duration: m.stun, source: self });
+            for (const t of standing) {
+              if (circles.some((p) => dist(p.x, p.y, t.x, t.y) <= r)) continue;
+              dealDamage(w2, { source: self, target: t, base: enemyDamage(self, m.coef, m.stat), type: "magic", tags: { skill: "sealCollapse" }, knockback: { dist: m.knockback, dir: angleTo(self.x, self.y, t.x, t.y), time: 0.5 }, hitstop: 0.1 });
+              applyStatus(w2, t, "stun", { duration: m.stun, source: self });
+            }
           });
         },
       });

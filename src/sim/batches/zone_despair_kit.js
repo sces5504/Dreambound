@@ -7,6 +7,7 @@ import { angleTo, dist, clamp, circleHitsCircle, wrapAngle } from "../geometry.j
 import { spawnArea, shapeHits } from "../areas.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
+import { hitHeroes } from "../heroes.js";
 import { enemyDamage, createEnemy } from "../enemies/common.js";
 import { nextFloat } from "../rng.js";
 
@@ -47,16 +48,15 @@ export function clearMoveFlags(e) {
 export function dashStrikePhase(name, seconds, dir, distance, { ease = easeOutQuad, hitShape, damage, type = "physical", knockback = null, grace = 0.075, skill = "despairDash", hitstop = 0.04, onHit = null } = {}) {
   return {
     name, seconds: seconds + grace,
-    onStart: (w, self, a) => { a.data.prev = 0; a.data.hit = false; emit(w, "enemy.dash", { entityId: self.id, dir }); },
+    onStart: (w, self, a) => { a.data.prev = 0; a.data.hitIds = []; emit(w, "enemy.dash", { entityId: self.id, dir }); }, // hitIds＝這次突進碰過的英雄（每位一次）
     onTick: (w, self, a) => {
       const k = ease(Math.min(1, a.t / seconds));
       const step = (k - a.data.prev) * distance;
       a.data.prev = k;
       if (step > 0) moveEntity(w, self, Math.cos(dir) * step, Math.sin(dir) * step);
-      if (a.data.hit) return;
-      const h = w.hero;
-      if (h.alive && shapeHits(hitShape(self), h.x, h.y, h.r)) {
-        a.data.hit = true; // 第一次碰到就算數（迴避無敵中被穿過也不再重判，同靛痕庭 dashPhase）
+      for (const h of hitHeroes(w)) { // 路線上的每一位英雄（不是只有牠瞄準的那位）
+        if (a.data.hitIds.includes(h.id) || !h.alive || !shapeHits(hitShape(self), h.x, h.y, h.r)) continue;
+        a.data.hitIds.push(h.id); // 第一次碰到就算數（迴避無敵中被穿過也不再重判，同靛痕庭 dashPhase）
         const r = dealDamage(w, { source: self, target: h, base: damage, type, tags: { skill }, knockback: knockback ? { ...knockback, dir } : null, hitstop });
         if (r) onHit?.(w, self, h, r);
       }
@@ -127,13 +127,14 @@ export function lingerPool(world, x, y, pool, damage) {
   world.hazards.push({ x, y, r: pool.radius, until: world.tick + ticks(seconds) }); // 機器人會避開
   for (let i = 0; i < pool.ticks; i++) {
     schedule(world, i * pool.tick, (w) => {
-      const h = w.hero;
-      if (!h.alive || !circleHitsCircle(x, y, pool.radius, h.x, h.y, h.r)) return;
-      const prev = last.get(h.id);
-      if (prev !== undefined && w.tick - prev < ticks(pool.hitInterval)) return;
-      last.set(h.id, w.tick);
-      const r = dealDamage(w, { source: null, target: h, base: damage, type: "magic", tags: { skill: "despairPool" }, origin: { x, y } });
-      if (r) applyStatus(w, h, "slow", { duration: pool.slowTime, amount: pool.slow });
+      for (const h of hitHeroes(w)) { // 站在殘留圈裡的每一位英雄
+        if (!h.alive || !circleHitsCircle(x, y, pool.radius, h.x, h.y, h.r)) continue;
+        const prev = last.get(h.id);
+        if (prev !== undefined && w.tick - prev < ticks(pool.hitInterval)) continue;
+        last.set(h.id, w.tick);
+        const r = dealDamage(w, { source: null, target: h, base: damage, type: "magic", tags: { skill: "despairPool" }, origin: { x, y } });
+        if (r) applyStatus(w, h, "slow", { duration: pool.slowTime, amount: pool.slow });
+      }
     });
   }
 }

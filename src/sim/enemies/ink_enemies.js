@@ -13,6 +13,7 @@ import { spawnArea, shapeHits } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
+import { hitHeroes } from "../heroes.js";
 import { startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, postOf, channelOf, enemySpeed } from "./common.js";
 
 const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
@@ -69,9 +70,10 @@ export function persistentZone(world, source, { x, y, r, seconds, tick, damage, 
   for (let i = 0; i < n; i++) {
     schedule(world, i * tick, (w) => {
       if (follow) { Object.assign(zone, follow(w, i * tick)); hz.x = zone.x; hz.y = zone.y; }
-      const h = w.hero;
-      if (h.alive && circleHitsCircle(zone.x, zone.y, r, h.x, h.y, h.r)) {
-        dealDamage(w, { source: null, target: h, base: damage, type: "magic", element, tags: { skill: tags.skill ?? "zone", dot: true }, origin: { x: zone.x, y: zone.y }, knockback });
+      for (const h of hitHeroes(w)) { // 站在區域裡的每一位英雄都受傷（不是只有敵人瞄準的那一位）
+        if (h.alive && circleHitsCircle(zone.x, zone.y, r, h.x, h.y, h.r)) {
+          dealDamage(w, { source: null, target: h, base: damage, type: "magic", element, tags: { skill: tags.skill ?? "zone", dot: true }, origin: { x: zone.x, y: zone.y }, knockback });
+        }
       }
     });
   }
@@ -134,11 +136,11 @@ export const inkSword = {
       { name: "windup", seconds: windup, onStart: (w, self) => spawnArea(w, { source: self, visualOnly: true, style: "ink", delay: windup, shape: { kind: "rect", x: self.x, y: self.y, dir, offset: m.distance / 2, length: m.distance, width: m.hitRadius * 2 } }) },
       dashPhase("dash", m.duration, dir, m.distance, {
         onTick: (w, self, a) => {
-          a.data.hit = a.data.hit ?? false;
-          if (a.t < m.hitStart || a.data.hit) return;
-          const t = w.hero;
-          if (circleHitsCircle(self.x, self.y, m.hitRadius + self.r, t.x, t.y, t.r)) {
-            a.data.hit = true;
+          a.data.hitIds = a.data.hitIds ?? []; // 撞過的英雄（每位一次；路線上的隊友也會被撞到）
+          if (a.t < m.hitStart) return;
+          for (const t of hitHeroes(w)) {
+            if (a.data.hitIds.includes(t.id) || !circleHitsCircle(self.x, self.y, m.hitRadius + self.r, t.x, t.y, t.r)) continue;
+            a.data.hitIds.push(t.id);
             dealDamage(w, { source: self, target: t, base: enemyDamage(self, m.coef, m.stat), type: "magic", tags: { skill: "inkCharge" }, hitstop: 0.04 });
           }
         },

@@ -12,6 +12,7 @@ import { nextFloat, range as randRange } from "../rng.js";
 import { spawnArea, cancelAreasFrom } from "../areas.js";
 import { dealDamage, killEntity, addShield } from "../combat.js";
 import { applyStatus } from "../statuses.js";
+import { hitHeroes } from "../heroes.js";
 import { startCutscene, cameraCue } from "../cutscene.js";
 import { startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, channelOf, enemySpeed, createEnemy } from "../enemies/common.js";
 import { predictHero, predictionStrength } from "../enemies/ink_enemies.js";
@@ -260,11 +261,11 @@ const MOVES = {
     startAction(world, e, "stellarDash", [
       { name: "windup", seconds: windup, onStart: (w, self) => spawnArea(w, { source: self, visualOnly: true, style: "ink", delay: windup + dur, shape: { kind: "rect", x: self.x, y: self.y, dir, offset: len / 2, length: len + 1, width: m.radius * 2 } }) },
       movePhase("dash", dur, () => dest, {
-        onStart: (w, self, a) => { a.data.lx = self.x; a.data.ly = self.y; a.data.hit = false; emit(w, "windTrail", { x: self.x, y: self.y, dir, length: len }); },
+        onStart: (w, self, a) => { a.data.lx = self.x; a.data.ly = self.y; a.data.hitIds = []; emit(w, "windTrail", { x: self.x, y: self.y, dir, length: len }); }, // hitIds＝撞過的英雄（每位一次）
         onTick: (w, self, a) => {
-          const h = w.hero;
-          if (!a.data.hit && h.alive && segmentHitsCircle(a.data.lx, a.data.ly, self.x, self.y, h.x, h.y, h.r + m.radius)) {
-            a.data.hit = true;
+          for (const h of hitHeroes(w)) { // 衝刺路線上的每一位英雄
+            if (a.data.hitIds.includes(h.id) || !h.alive || !segmentHitsCircle(a.data.lx, a.data.ly, self.x, self.y, h.x, h.y, h.r + m.radius)) continue;
+            a.data.hitIds.push(h.id);
             dealDamage(w, { source: self, target: h, base: enemyDamage(self, m.coef, m.stat), type: "magic", tags: { skill: "nyxDash" }, dir, hitstop: 0.04 });
             applyStatus(w, h, "slow", { duration: m.slowTime, amount: m.slow, source: self }); // 規格：零傷也照樣緩速（遞減緩速，本作固定）
           }
@@ -350,22 +351,27 @@ const MOVES = {
 
 /** 黑洞每 tick：把英雄往中心拉（距離曲線 × 生命曲線，不可阻擋者不受影響），每 0.1 秒 3.5 格內扣最大生命 7.5%×曲線。 */
 function holeTick(world, e) {
-  const m = e.moves.blackhole, hole = e.ai.hole, h = world.hero;
-  if (!h.alive) return;
+  const m = e.moves.blackhole, hole = e.ai.hole;
+  const heroes = hitHeroes(world).filter((h) => h.alive); // 黑洞吸、傷每一位英雄（不是只有首領瞄準的那位）
+  if (!heroes.length) return;
   const u = clamp((world.enemyClock - hole.start) / ticks(m.duration), 0, 1);
-  const d = dist(e.x, e.y, h.x, h.y);
-  if (!h.unstoppable && !h.knock && d > 0.05) {
-    const q = clamp((d - m.distanceBounds[0]) / (m.distanceBounds[1] - m.distanceBounds[0]), 0, 1);
-    const pull = curve(m.pullByDist, q) * curve(m.pullOverLife, u) / 60;
-    const step = Math.min(pull, d); // 本作：不越過中心（規格沒有截斷）
-    const a = angleTo(h.x, h.y, e.x, e.y);
-    moveEntity(world, h, Math.cos(a) * step, Math.sin(a) * step);
+  for (const h of heroes) {
+    const d = dist(e.x, e.y, h.x, h.y);
+    if (!h.unstoppable && !h.knock && d > 0.05) {
+      const q = clamp((d - m.distanceBounds[0]) / (m.distanceBounds[1] - m.distanceBounds[0]), 0, 1);
+      const pull = curve(m.pullByDist, q) * curve(m.pullOverLife, u) / 60;
+      const step = Math.min(pull, d); // 本作：不越過中心（規格沒有截斷）
+      const a = angleTo(h.x, h.y, e.x, e.y);
+      moveEntity(world, h, Math.cos(a) * step, Math.sin(a) * step);
+    }
   }
   // 本作設計：最後 0.35 秒不再跳持續傷害，避免英雄受擊後 0.3 秒無敵把結尾的 55% 爆炸吃掉
   if (world.enemyClock - hole.lastTick > ticks(m.tick) && world.enemyClock - hole.start < ticks(m.duration - 0.35)) {
     hole.lastTick = world.enemyClock;
-    if (circleHitsCircle(e.x, e.y, m.tickRadius, h.x, h.y, h.r)) {
-      dealDamage(world, { source: e, target: h, base: h.maxHp * m.tickRatio * curve(m.tickCurve, u), type: "magic", tags: { skill: "nyxHole", dot: true }, origin: { x: e.x, y: e.y } });
+    for (const h of heroes) {
+      if (circleHitsCircle(e.x, e.y, m.tickRadius, h.x, h.y, h.r)) {
+        dealDamage(world, { source: e, target: h, base: h.maxHp * m.tickRatio * curve(m.tickCurve, u), type: "magic", tags: { skill: "nyxHole", dot: true }, origin: { x: e.x, y: e.y } });
+      }
     }
   }
 }
@@ -374,17 +380,18 @@ function holeTick(world, e) {
 function makePillar(world, e, p) {
   const m = e.moves.pillar;
   spawnArea(world, { source: e, visualOnly: true, style: "ink", delay: m.delay, shape: { kind: "circle", x: p.x, y: p.y, r: m.radius } });
-  let touched = false; // 規格：每柱的 hitEnts——第一次碰到 1.3、之後 0.4（離開再進也不重置）
+  const touched = []; // 規格：每柱的 hitEnts（碰過的英雄 id）——每位英雄第一次碰到 1.3、之後 0.4（離開再進也不重置）
   for (let i = 0; i < m.ticks; i++) {
     later(e, m.delay + i * m.tick, (w) => {
       if (i === 0) emit(w, "rmm.starfall", { x: p.x, y: p.y, r: m.radius });
       if (i < m.ticks - 1) spawnArea(w, { source: e, visualOnly: true, style: "ink", delay: m.tick, shape: { kind: "circle", x: p.x, y: p.y, r: m.radius } });
       else emit(w, "rmm.stardust", { x: p.x, y: p.y });
-      const h = w.hero;
-      if (!h.alive || !circleHitsCircle(p.x, p.y, m.radius, h.x, h.y, h.r)) return;
-      const coef = touched ? m.tickCoef : m.firstCoef;
-      touched = true;
-      dealDamage(w, { source: e, target: h, base: enemyDamage(e, coef, m.stat), type: "magic", tags: { skill: "nyxPillar" }, origin: p, hitstop: coef > 1 ? 0.04 : 0 });
+      for (const h of hitHeroes(w)) { // 星柱裡的每一位英雄
+        if (!h.alive || !circleHitsCircle(p.x, p.y, m.radius, h.x, h.y, h.r)) continue;
+        const coef = touched.includes(h.id) ? m.tickCoef : m.firstCoef;
+        if (!touched.includes(h.id)) touched.push(h.id);
+        dealDamage(w, { source: e, target: h, base: enemyDamage(e, coef, m.stat), type: "magic", tags: { skill: "nyxPillar" }, origin: p, hitstop: coef > 1 ? 0.04 : 0 });
+      }
     }, { bound: false });
   }
 }

@@ -15,6 +15,7 @@ import { spawnArea } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus, elementStacks } from "../statuses.js";
+import { hitHeroes } from "../heroes.js";
 import { startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, postOf, channelOf, enemySpeed, thinkSeconds } from "../enemies/common.js";
 import { clampRoom } from "../enemies/ink_enemies.js";
 import { BOSS_AI } from "./zone_darkcave_boss.js";
@@ -97,10 +98,11 @@ function batDash(world, e) {
       onTick: (w, self, a) => {
         // 規格：每次只查當下圓形 r0.6，每個目標一次
         a.data.hit = a.data.hit ?? new Set();
-        const t = w.hero;
-        if (t.alive && !a.data.hit.has(t.id) && circleHitsCircle(self.x, self.y, m.hitRadius, t.x, t.y, t.r)) {
-          a.data.hit.add(t.id);
-          dealDamage(w, { source: self, target: t, base: enemyDamage(self, m.coef, m.stat), type: "magic", tags: { skill: "caveBatDash" }, hitstop: 0.03 });
+        for (const t of hitHeroes(w)) { // 路線上的每一位英雄（不是只有牠瞄準的那位）
+          if (t.alive && !a.data.hit.has(t.id) && circleHitsCircle(self.x, self.y, m.hitRadius, t.x, t.y, t.r)) {
+            a.data.hit.add(t.id);
+            dealDamage(w, { source: self, target: t, base: enemyDamage(self, m.coef, m.stat), type: "magic", tags: { skill: "caveBatDash" }, hitstop: 0.03 });
+          }
         }
       },
     }),

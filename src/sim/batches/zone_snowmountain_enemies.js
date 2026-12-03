@@ -15,6 +15,7 @@ import { spawnArea, shapeHits } from "../areas.js";
 import { spawnProjectile } from "../projectiles.js";
 import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
+import { hitHeroes } from "../heroes.js";
 import { startAction, ready, setCooldown, angleToHero, walkToward, inRange, enemyDamage, postOf, channelOf, enemySpeed, thinkSeconds } from "../enemies/common.js";
 import { clampRoom, pullTo, predictHero, predictionStrength } from "../enemies/ink_enemies.js";
 
@@ -368,10 +369,10 @@ function pounce(world, e, predicted = false) {
     { name: "windup", seconds: windup, onStart: (w, self) => area(w, { source: self, visualOnly: true, style: "heavy", delay: windup + m.duration, shape: { kind: "rect", x: self.x, y: self.y, dir, offset: reachLen / 2, length: reachLen, width: m.width + 0.4 } }) },
     dashPhase("dash", m.duration, () => dir, distance, {
       onTick: (w, self, a) => {
-        if (a.data.hit) return;
-        const h = w.hero; // 身前矩形沿路判定，每個目標一次
-        if (shapeHits({ kind: "rect", x: self.x, y: self.y, dir, offset: m.reach, length: m.length, width: m.width }, h.x, h.y, h.r)) {
-          a.data.hit = true;
+        a.data.hitIds = a.data.hitIds ?? [];
+        for (const h of hitHeroes(w)) { // 身前矩形沿路判定，每個目標一次（路線上的每一位英雄）
+          if (a.data.hitIds.includes(h.id) || !shapeHits({ kind: "rect", x: self.x, y: self.y, dir, offset: m.reach, length: m.length, width: m.width }, h.x, h.y, h.r)) continue;
+          a.data.hitIds.push(h.id);
           dealDamage(w, { source: self, target: h, base: enemyDamage(self, m.coef, m.stat), type: "magic", tags: { skill: "snowPounce" }, hitstop: 0.05 });
         }
       },

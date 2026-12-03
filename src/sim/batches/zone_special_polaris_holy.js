@@ -215,7 +215,7 @@ function disarm(world, e, h, slot) {
     dest = sweep(world, h, { x: h.x + (o.x / len) * m.dropDist, y: h.y + (o.y / len) * m.dropDist });
     if (dist(dest.x, dest.y, h.x, h.y) > m.dropMin) break;
   }
-  const lock = lockSlot(world, e, slot, m.lockMax, "disarm");
+  const lock = lockSlot(world, e, slot, m.lockMax, "disarm", h);
   const travel = dist(h.x, h.y, dest.x, dest.y) / m.tokenSpeed;
   const d = { slot, x: dest.x, y: dest.y, lock, landed: false, marker: null };
   (e.ai.disarms ??= []).push(d);

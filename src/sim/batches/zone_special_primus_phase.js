@@ -11,6 +11,7 @@ import { emit, schedule } from "../world.js";
 import { dist, angleTo } from "../geometry.js";
 import { heal } from "../combat.js";
 import { applyStatus } from "../statuses.js";
+import { hitHeroes } from "../heroes.js";
 import { startCutscene, cameraCue } from "../cutscene.js";
 import { ready } from "../enemies/common.js";
 import { lerp, clamp, shieldOf, clearTransient, displace, banner, arenaOf } from "./zone_special_kit.js";
@@ -113,11 +114,12 @@ export function startPhaseChange(world, e, next) {
   e.ai.transition = { next, stage: "explode", start: world.tick };
   // 爆震：半徑 7 內的英雄，以首領位置為來源擊退 1.25／0.25 秒、暈眩 1 秒（沒有傷害）
   emit(world, "boss.sealStrike", { x: e.x, y: e.y });
-  const h = world.hero;
-  if (h?.alive && dist(e.x, e.y, h.x, h.y) <= P.explodeRadius + h.r) {
-    const a = angleTo(e.x, e.y, h.x, h.y);
-    displace(world, h, h.x + Math.cos(a) * P.knockback, h.y + Math.sin(a) * P.knockback, P.knockbackTime);
-    applyStatus(world, h, "stun", { duration: P.stun, source: e });
+  for (const h of hitHeroes(world)) { // 半徑內的每一位英雄
+    if (h?.alive && dist(e.x, e.y, h.x, h.y) <= P.explodeRadius + h.r) {
+      const a = angleTo(e.x, e.y, h.x, h.y);
+      displace(world, h, h.x + Math.cos(a) * P.knockback, h.y + Math.sin(a) * P.knockback, P.knockbackTime);
+      applyStatus(world, h, "stun", { duration: P.stun, source: e });
+    }
   }
   if (e.form === "greatsword") throwGreatBlade(world, e); // 規格：仍持巨刃才拋
   setForm(e, "none");

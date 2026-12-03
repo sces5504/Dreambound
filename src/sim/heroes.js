@@ -46,6 +46,15 @@ export function setHeroPresence(world, hero, { away = hero.away, left = hero.lef
 
 export const activeHeroes = (world) => world.heroes.filter(isActiveHero);
 
+/**
+ * 敵人「範圍型」的攻擊自己判定命中時（持續的地面區域、光束、衝撞路線、爆炸、吸引、範圍內上狀態…不走 areas.js 的那些）要檢查的英雄：
+ * 每一位能作戰的英雄（座位順序）——站在同一個範圍裡的隊友也要被打到，不能只打焦點英雄（world.hero＝敵人瞄準的那一位）。
+ * 單人＝就是那一位（跟以前讀 world.hero 完全一樣，包含他已經倒下的時候；各處原本的 alive 檢查照舊留著）。
+ * 用法：for (const h of hitHeroes(world)) if (範圍碰到 h) dealDamage(...)。
+ * 不要用在瞄準（走向誰、面向誰、預警放哪）和只打單一目標的招式（追蹤彈、抓住目標）：那些照舊讀 world.hero。
+ */
+export const hitHeroes = (world) => (world.heroes.length <= 1 ? world.heroes : activeHeroes(world));
+
 /** 離 (x, y) 最近的可作戰英雄；一樣近時取座位在前的（不抽亂數）。沒有就回傳 null。 */
 export function nearestHero(world, x, y) {
   let best = null, bestD = Infinity;
