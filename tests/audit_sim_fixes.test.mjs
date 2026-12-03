@@ -1,5 +1,5 @@
 // 戰鬥面的 bug（2026-12-02 全遊戲稽核抓到的）：別的技能動作中「再按」不能弄壞那個動作、升級不能洗掉暫時護甲、
-// 護甲 −100 不能除以零、燃燒的跳傷害不給受擊無敵。每個測試都用真的房間與真的技能處理器跑。
+// 護甲 −100 不能除以零、燃燒的跳傷害不給受擊無敵、裂界光束不穿牆。每個測試都用真的房間與真的技能處理器跑。
 import { createContent } from "../src/content/index.js";
 import { createWorld, stepWorld } from "../src/sim/world.js";
 import { newRun } from "../src/run/run.js";
@@ -8,6 +8,8 @@ import { dealDamage } from "../src/sim/combat.js";
 import { applyElement } from "../src/sim/statuses.js";
 import { rebuildHero } from "../src/sim/hero.js";
 import { grantUnstoppable } from "../src/sim/skills/skill_kit.js";
+import { wallDistance } from "../src/sim/batches/memories_rare_b_kit.js";
+import { multiWorld } from "./multi_harness.mjs";
 
 const content = createContent();
 const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
@@ -37,6 +39,15 @@ function run(world, n, press = () => null) {
 }
 
 const tests = {
+  "裂界光束量牆的距離：原版房間的牆也算（原本只看矩形障礙，光束會穿牆）"(t) {
+    const world = multiWorld({ heroIds: ["hero.verdedge"] }); // 一般流程走到的第一間原版房間
+    t.ok(world.room.grid, "是原版房間（有可走格）");
+    const h = world.heroes[0];
+    for (let i = 0; i < 8; i++) {
+      const d = wallDistance(world, h.x, h.y, (i / 8) * Math.PI * 2, 100);
+      t.ok(d < 100, `方向 ${i}：${d.toFixed(1)} 格內有牆`);
+    }
+  },
   "鑄擲蓄力中按霜牙的第二段：蓄力不會被換掉，護甲與不可阻擋不會留在身上"(t) {
     const w = arena("hero.rimeforge", { q: "skill.forge_throw", w: "skill.frost_fang" });
     const armor = w.hero.armor;

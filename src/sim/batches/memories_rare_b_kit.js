@@ -3,6 +3,7 @@
 // 呼叫者：src/sim/batches/memories_rare_b_rare.js、_legendary.js、_unique.js；polyArea（規格多邊形範圍）也給 memories_common_rare_a_rare.js 用。
 
 import { ticks, schedule, enemiesOf, solidRects } from "../world.js";
+import { isSolidForShots } from "../room_grid.js";
 import { dist, dist2 } from "../geometry.js";
 import { int } from "../rng.js";
 import { cutCooldown, cutCooldownMaxRatio } from "../skills/skill_common.js";
@@ -119,12 +120,17 @@ export function polyArea(x, y, dir, points) {
   return { pts, shape: { kind: "arc", x, y, r, dir, halfArc: Math.PI }, filter: (e) => circleHitsPolygon(pts, e.x, e.y, e.r ?? 0) };
 }
 
-/** 從 (x,y) 沿 dir 到第一面牆／障礙的距離（規格 Raycast；最多 max 格，每 0.2 格取樣）。 */
+/**
+ * 從 (x,y) 沿 dir 到第一面牆／障礙的距離（規格 Raycast；最多 max 格，每 0.2 格取樣）。
+ * 牆的定義跟投射物一樣（projectiles.js 的 hitsWall）：原版房間的牆與關上的房門（可走格 grid）＋矩形、圓形障礙。
+ * 原本漏了可走格，裂界光束在原版房間會穿牆（2026-12-03 修）。
+ */
 export function wallDistance(world, x, y, dir, max) {
   const c = Math.cos(dir), s = Math.sin(dir);
-  const rects = solidRects(world), circles = world.room?.circleObstacles ?? [];
+  const rects = solidRects(world), circles = world.room?.circleObstacles ?? [], grid = world.room?.grid ?? null;
   for (let d = 0.2; d <= max; d += 0.2) {
     const px = x + c * d, py = y + s * d;
+    if (grid && isSolidForShots(grid, px, py)) return d;
     if (rects.some((r) => px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h)) return d;
     if (circles.some((o) => dist2(px, py, o.x, o.y) <= o.r * o.r)) return d;
   }
