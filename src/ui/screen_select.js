@@ -150,7 +150,7 @@ export function selectScreen({ content, audio, actions }, state) {
   node.querySelector('[data-a="stars"]').onclick = () => {
     audio.ui("open");
     const profile = loadProfile();
-    openStarBoard({ content, audio, heroId: hero.id }, profile, () => { node.querySelector(".star-count").textContent = starsForRun(content, loadProfile(), hero.id).length; });
+    openStarBoard({ content, audio, heroId: hero.id, equipped: Object.values(state.picks) }, profile, () => { node.querySelector(".star-count").textContent = starsForRun(content, loadProfile(), hero.id).length; });
   };
   node.querySelector('[data-a="back"]').onclick = () => { audio.ui("click"); actions.toTitle(); };
   node.querySelector('[data-a="go"]').onclick = () => {

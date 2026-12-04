@@ -37,14 +37,15 @@ export function starsForRun(content, idsOrProfile, heroId = null) {
 
 const CAT_COLOR = { D: "#ffa07a", L: "#8fe0a0", I: "#b8a8ff", F: "#f0d080" };
 
-/** 彈性星指定的技能名稱（找 sourceRef 相同的技能）。 */
-function skillNameOf(content, star) {
+/** 彈性星指定的技能（找 sourceRef 相同的技能）；沒有指定＝null。 */
+function skillOf(content, star) {
   if (!star.skillRef && !star.skillId) return null;
-  const sk = content.all("skill").find((s) => s.id === star.skillId || s.sourceRef === star.skillRef);
-  return sk ? t(sk.nameKey) : star.skillRef;
+  return content.all("skill").find((s) => s.id === star.skillId || s.sourceRef === star.skillRef) ?? { id: null, ref: star.skillRef };
 }
+const skillNameOf = (sk) => (sk?.nameKey ? t(sk.nameKey) : sk?.ref ?? null);
 
-export function openStarBoard({ content, audio, heroId = null }, profile, onClose) {
+/** equipped＝目前起始配裝選的記憶 id（選角畫面的 picks）；有給的話，指定技能沒選的彈性星會變暗（使用者 2026-12-04）。 */
+export function openStarBoard({ content, audio, heroId = null, equipped = null }, profile, onClose) {
   const host = el(`<div class="star-board-host"></div>`);
   document.body.appendChild(host);
   let chosen = starIdsFor(profile, heroId).filter((id) => content.has(id) && !content.get(id).builtIn && starFitsHero(content, content.get(id), heroId)); // 舊檔案選過的內建星拿掉
@@ -65,14 +66,15 @@ export function openStarBoard({ content, audio, heroId = null }, profile, onClos
       const used = fit.used[cat] ?? 0;
       const cards = stars.map((s) => {
         const on = !!placedSlot[s.id];
-        const skillName = skillNameOf(content, s);
+        const sk = skillOf(content, s), skillName = skillNameOf(sk);
+        const missing = !!sk && !!equipped && !equipped.includes(sk.id); // 指定的技能沒在起始配裝裡 → 暗掉（還是可以選）
         const tags = [
           s.heroRef ? `<em class="sb-tag">${esc(t("ui.stars.heroOnly"))}</em>` : "",
           skillName ? `<em class="sb-tag">${esc(t("ui.stars.skillOnly"))}：${esc(skillName)}</em>` : "",
           on && placedSlot[s.id] !== s.category ? `<em class="sb-tag">→ ${esc(t("star.cat." + placedSlot[s.id]))}</em>` : "",
         ].join(" ");
-        const na = s.unavailable ? ` style="opacity:.35;cursor:not-allowed" title="${esc(t("ui.stars.unavailable"))}"` : "";
-        return `<div class="sb-star ${on ? "on" : ""}" data-id="${s.id}"${na}>${iconImg(s)}<div><b>${esc(t(s.nameKey))} ${tags}</b><small>${describe(content, s)}</small>${s.unavailable ? `<small>${esc(t("ui.stars.unavailable"))}</small>` : ""}</div></div>`;
+        const na = s.unavailable ? ` style="opacity:.35;cursor:not-allowed" title="${esc(t("ui.stars.unavailable"))}"` : missing ? ` title="${esc(t("ui.stars.skillMissing"))}"` : "";
+        return `<div class="sb-star ${on ? "on" : ""} ${missing ? "skill-off" : ""}" data-id="${s.id}"${na}>${iconImg(s)}<div><b>${esc(t(s.nameKey))} ${tags}</b><small>${describe(content, s)}</small>${s.unavailable ? `<small>${esc(t("ui.stars.unavailable"))}</small>` : ""}</div></div>`;
       }).join("");
       return `<div class="sb-col cat-${cat}"><div class="sb-head" style="color:${CAT_COLOR[cat]}">${esc(t("star.cat." + cat))}<span>${used} / ${cap}</span></div>${cards}</div>`;
     }).join("");

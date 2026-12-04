@@ -44,7 +44,7 @@ export function recipeFamily(def, phase) {
 // 家族 → 音效鍵。命中（strike／hit）、施放（cast／release／charge）、精華觸發（proc）各一張。
 export const STRIKE_KEY = {
   blade: "skill_blade", slam: "skill_slam", blunt: "skill_blunt", explosion: "explosion", implosion: "skill_implosion",
-  fire: "fire_hit", ice: "ice_hit", lightning: "skill_lightning", holy: "light_hit", heal: "heal", shadow: "dark_hit",
+  fire: "fire_hit", ice: "ice_hit", lightning: "skill_lightning", holy: "light_hit", heal: "light_hit", shadow: "dark_hit", // heal：治療類記憶的命中改用聖光聲（使用者 2026-12-04：移除回血的音效）
   arcane: "skill_arcane", nature: "skill_nature", water: "skill_water", beam: "skill_beam",
 };
 export const CAST_KEY = {

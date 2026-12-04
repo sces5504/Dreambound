@@ -269,7 +269,7 @@ const e = (fx, o = {}) => ({ fx, ...o });
 const fx = {
   // 伊芮
   "skill.rending_claw": { strike: [e("melee/claw-swipe", { turn: true, speed: 1.6 })] }, // 裂甲：爪擊追加
-  "skill.ring_feathers": { stack: [e("holy/halo", { at: "hero", follow: true, speed: 2.2, life: 0.6, light: 0.15 })] /* 原本 arcane-missiles 永遠往右飛 8.5 格（稽核 C0） */, proc: [e("holy/heal", { speed: 1.6 })], proj: [e("projectiles/magic-missile", { turn: true, opts: { size: 3 } })], hit: [] }, // 環羽：追蹤羽
+  "skill.ring_feathers": { stack: [e("holy/halo", { at: "hero", follow: true, speed: 2.2, life: 0.6, light: 0.15 })] /* 原本 arcane-missiles 永遠往右飛 8.5 格（稽核 C0） */, proc: [e("holy/heal", { speed: 1.6 })], proj: [e("projectiles/arrow", { turn: true, light: 0.35 })], hit: [] }, // 環羽：追蹤羽（羽箭；原本 magic-missile 是自己會飛的整段動畫、跟判定對不上，2026-12-04 換掉）
   "skill.warm_rift": { cast: [], stack: [], strike: [e("holy/sunburst", { at: "mid", fit: "radius", k: 0.6, speed: 1.8, light: 0.3 })] }, // 暖裂：暖光扇
   "skill.copper_glint": { cast: [], proj: [e("projectiles/laser-bolt", { turn: true })], hit: [e("impacts/ricochet", { speed: 1.5 })] }, // 銅芒：三連飛芒
   "skill.pressing_pulse": { dash: [e("holy/feather-burst", { at: "hero", speed: 1.6 })], buff: [], strike: [e("holy/feather-burst", { speed: 1.8, life: 0.8 }), e("impacts/hit-spark")] }, // 迫脈：羽步＋強化一擊

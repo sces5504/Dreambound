@@ -382,7 +382,7 @@ export const LOCALE = {
     "ui.dejavu.none": "未選擇", "ui.dejavu.free": "免費", "ui.dejavu.pick": "選擇", "ui.dejavu.clear": "清除", "ui.dejavu.done": "完成",
     "ui.dejavu.skills": "記憶", "ui.dejavu.essences": "精華", "ui.dejavu.detailEmpty": "點選一件物品，開局就會帶著它。",
     // ---- 靈薄獄（src/ui/limbo_card.js、src/run/limbo.js；數值 src/content/limbo.js）----
-    "difficulty.limbo": "靈薄獄",
+    "difficulty.limbo": "靈薄獄", "ui.hud.difficulty": "難度・{d}", "ui.hud.limbo": "靈薄獄・深度 {n}",
     "ui.difficulty.limbo": "敵人生命 {hp}%、傷害 {power}%，更快、冷卻更短；小頭目與首領護甲 +{armor}；受到治療 −{heal}%；每輪 {zones} 區首領使用強化招式",
     "limbo.title": "靈薄獄", "limbo.hint": "更深一層的夢。靈薄獄取代難度，禁用既視感，且必須要啟動對應深度數量的「惡」清醒夢。提供給追求最高挑戰的旅者。",
     "limbo.off": "不進入", "limbo.depth": "第 {n} 層", "limbo.depthShort": "{n}", "limbo.badge": "靈薄獄・第 {n} 層",

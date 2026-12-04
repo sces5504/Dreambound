@@ -182,9 +182,9 @@ export const EVENT_SOUNDS = [
   { event: "enemy.interrupt", keys: ["stagger"], when: "敵人招式被打斷", play: () => [P("stagger", 0.6, 55, ["stagger", 150])] },
   { event: "mirage.heroStun", keys: ["stagger"], when: "被幻膚暈眩", play: () => [P("stagger", 0.6, 70, ["stagger", 150])] },
   { event: "mirage.silenced", keys: ["stagger"], when: "被封語", play: () => [P("stagger", 0.45, 60, ["silence", 300])] },
-  { event: "heal", keys: ["heal"], when: "治療生效（同一位 250ms 一次；連續小治療合併）", play: (ev, q) => [P("heal", q.isSelf(ev.targetId ?? ev.heroId) ? 0.5 : 0.25, 35, [`heal${ev.targetId ?? ""}`, 250])] },
+  { event: "heal", silent: "回血不出聲（使用者 2026-12-04：移除回血的音效）" },
   { event: "hero.oneShotSave", keys: ["shield_up"], when: "單次致命傷害保護救了一命（留 15% 生命，每房一次）", play: (ev, q) => [P("shield_up", q.isSelf(ev.heroId) ? 0.85 : 0.35, 85, [`oneShot${ev.heroId}`, 500], null)] },
-  { event: "hero.bossHeal", keys: ["heal"], when: "打倒首領後回滿血", play: () => [P("heal", 0.7, 50, ["bossHeal", 2000], null)] },
+  { event: "hero.bossHeal", silent: "打倒首領後回滿血也不出聲（使用者 2026-12-04：移除回血的音效）" },
   { event: "status", keys: ["status_stun", "status_root"], when: "敵人被暈眩／定身的那一下（狀態刷新也會發，所以同一隻 700ms 最多一次）；其他狀態安靜（太頻繁）",
     play(ev, q) {
       if (!ev.on || (ev.status !== "stun" && ev.status !== "root")) return [];
@@ -215,18 +215,18 @@ export const EVENT_SOUNDS = [
         const big = ev.shape?.kind === "circle" && ev.shape.r >= 3;
         return [P("boss_land", big ? 0.85 : 0.5, 65, ["land", 150])];
       }
-      return [P("magic_hit", 0.35, 35, ["enemyArea", 90])];
+      return [P("magic_hit", 0.5, 45, ["enemyArea", 90])];
     } },
   { event: "projectile.spawn", keys: ["enemy_spit", "enemy_bolt", "enemy_arrow", "fire_cast", "ice_cast", "light_cast"], when: "敵人射出投射物（英雄的由技能事件發聲）；同一種 90ms 一次；旋箭等高頻的 300ms 一次、小聲",
     play(ev) {
       if (ev.team === "hero") return [];
       const st = ev.style;
       if (st === "spit") return [P("enemy_spit", 0.5, 40, ["spit", 90])];
-      if (st === "mbArrow") return [P("enemy_arrow", 0.25, 25, ["mbArrow", 300])];
+      if (st === "mbArrow") return [P("enemy_arrow", 0.5, 45, ["mbArrow", 170])]; // 旋箭：原本 0.25＋距離衰減幾乎聽不到（使用者 2026-12-04：旋箭沒有音效）
       if (st === "blade" || st === "aim") return [P("enemy_arrow", 0.4, 40, [`proj${st}`, 90])];
       if (st === "fire" || st === "rain") return [P("fire_cast", 0.4, 40, [`proj${st}`, 120])];
-      if (st === "frost" || st === "iceShard") return [P("ice_cast", 0.35, 40, [`proj${st}`, 120])];
-      if (st === "holy" || st === "light" || st === "star") return [P("light_cast", 0.35, 40, [`proj${st}`, 120])];
+      if (st === "frost" || st === "iceShard") return [P("ice_cast", 0.5, 45, [`proj${st}`, 120])];
+      if (st === "holy" || st === "light" || st === "star") return [P("light_cast", 0.5, 45, [`proj${st}`, 120])];
       return [P("enemy_bolt", 0.4, 40, [`proj${st}`, 90])];
     } },
   { event: "ink.volley", keys: ["enemy_arrow"], when: "墨簷哨齊射", play: () => [P("enemy_arrow", 0.5, 45, ["volley", 150])] },
@@ -237,7 +237,7 @@ export const EVENT_SOUNDS = [
   { event: "enemy.dash", keys: ["enemy_dash"], when: "敵人衝撞", play: () => [P("enemy_dash", 0.55, 50, ["dash", 120])] },
   { event: "enemy.rush", keys: ["enemy_dash"], when: "敵人突進", play: () => [P("enemy_dash", 0.55, 50, ["dash", 120])] },
   { event: "enemy.whirl", keys: ["enemy_dash"], when: "敵人開始旋轉", play: () => [P("enemy_dash", 0.5, 50, ["whirl", 300])] },
-  { event: "enemy.whirlTick", keys: ["spin"], when: "敵人旋轉每圈（200ms 一次）", play: () => [P("spin", 0.35, 35, ["ewhirl", 200])] },
+  { event: "enemy.whirlTick", keys: ["spin"], when: "敵人旋轉每圈（200ms 一次）", play: () => [P("spin", 0.5, 45, ["ewhirl", 200])] },
   { event: "beast.bite", keys: ["enemy_dash"], when: "野獸撲咬", play: () => [P("enemy_dash", 0.5, 50, ["bite", 150])] },
   { event: "beast.grab", keys: ["enemy_dash"], when: "野獸抓人", play: () => [P("enemy_dash", 0.55, 55, ["grab", 200])] },
   { event: "enemy.jump", keys: ["enemy_jump"], when: "敵人跳起", play: () => [P("enemy_jump", 0.45, 45, ["ejump", 150])] },
@@ -268,8 +268,8 @@ export const EVENT_SOUNDS = [
       const k = { blood_thorn: "enemy_bolt", ice_aura: "ice_cast", unstable_explosive: "explosion", spinning_arrow: "enemy_arrow" }[ev.effect] ?? "enemy_bolt";
       return [P(k, 0.7, 65, ["mbrelease", 200])];
     } },
-  { event: "miniboss.orb", keys: ["enemy_bolt"], when: "小頭目法球（每 0.35 秒一顆）：400ms 一次、小聲", play: () => [P("enemy_bolt", 0.25, 25, ["mborb", 400])] },
-  { event: "miniboss.thornFly", keys: ["enemy_bolt"], when: "血棘飛出（200ms 一次）", play: () => [P("enemy_bolt", 0.35, 35, ["thorn", 200])] },
+  { event: "miniboss.orb", keys: ["enemy_bolt"], when: "小頭目法球（每 0.35 秒一顆）：250ms 一次", play: () => [P("enemy_bolt", 0.5, 45, ["mborb", 250])] },
+  { event: "miniboss.thornFly", keys: ["enemy_bolt"], when: "血棘飛出（200ms 一次）", play: () => [P("enemy_bolt", 0.5, 45, ["thorn", 200])] },
   { event: "miniboss.zone", keys: ["ice_hit"], when: "冰環區域", play: () => [P("ice_hit", 0.5, 50, ["mbzone", 300])] },
   { event: "miniboss.bleed", keys: ["proc"], when: "血棘流血", play: () => [P("proc", 0.3, 25, ["bleed", 300])] },
 

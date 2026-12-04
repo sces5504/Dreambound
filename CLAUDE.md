@@ -89,6 +89,7 @@ src/sim/                   ── 權威模擬（60Hz、種子 RNG、可重播�
   batches/                 規格內容補齊批次的處理器（zone_*.js＝區域包的敵人 AI，合併進 enemies/index.js 的 ENEMY_AI；三誓斷界者＝zone_special_primus.js＋_phase（轉階／適應）／_ending（死亡／光柱／結局）／_blades／_moves／_door（樞光庭門廊的敲門；場地片塊破碎依使用者指示刪除），交接 docs/zones/special_primus.md；對應 content/batches；大批次拆成 <批次>_*.js 輔助檔，index.js 合併進 SKILL_HANDLERS／ESSENCE_HANDLERS／STAR_HANDLERS／ROOM_MOD_HANDLERS）
   combat.js                傷害結算（護甲、暴擊、精華修正、元素、護盾、格擋、擊退、死亡）
   progression.js           英雄等級／經驗、升級成長、回復球（規格 Hero.cs、GameManager）
+  gem_stacks.js            精粹的層數給畫面看（showGemStacks → hero.gemStacks[uid]；HUD 在插槽下方畫數字）
   one_shot_protection.js   單次致命傷害保護（規格 Se_HeroOneShotProtection：生命 > 80% 時 0.7 秒內被打到 ≤ 15% → 留 15%、每房一次；碎身／易碎／盾心關掉；combat.js 扣血後、world.js 每 tick）
   boss_heal.js             打倒首領後 3 秒回滿血（療癒之花事件 hero.bossHeal；使用者指示，規格沒有）
   stars.js                 星座效果處理器（applyStars、starValue）

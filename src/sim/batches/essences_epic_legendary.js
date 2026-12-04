@@ -14,6 +14,7 @@ import { grantUnstoppable } from "../skills/skill_kit.js";
 import { SKILL_HANDLERS } from "../skills/index.js";
 import { gv, clamp01, every, elemOf, inCombat, isBossLike, setArmorBonus, setStatBonus, castEmpower, gemDamage, enemiesNear, selfDamage, essenceEvent, activeSkills, setCdMult, selfDot, immune, evalCurve } from "./essences_epic_legendary_kit.js";
 import { skillHealFilter } from "./essences_common_rare_kit.js";
+import { showGemStacks } from "../gem_stacks.js"; // 精華層數給 HUD 看（使用者 2026-12-04）
 
 const bonusHp = (h) => Math.max(0, h.maxHp - h.baseMaxHp);
 const isEnemy = (h, t) => t && t.team !== h.team;
@@ -36,11 +37,13 @@ function storyCost(world, hero, p) {
 const essences = {
   // ===== 史詩 =====
   /** 霜震核（Gem_E_Aftershock）：施放完成 0.85 秒後在身邊放寒冷衝擊波；每命中一個敵人護甲 +N（最多 5 個，首領直接滿），持續到下次施放。 */
-  elAftershock(world, hero, skill, p, q) {
+  elAftershock(world, hero, skill, p, q, gem) {
     if (!skill) return;
     const apR = gv(p.apRatio, q), hpR = gv(p.hpRatio, q), perHit = gv(p.armorPerHit, q);
+    showGemStacks(hero, gem, 0);
     skill.onCast.push((w, h) => {
       setArmorBonus(w, h, `aftershock${skill.slot}`, 0); // 規格：施放時先移除上一層護甲
+      showGemStacks(h, gem, 0);
       schedule(w, p.delay, (w2) => {
         if (!h.alive) return;
         emit(w2, "essence.proc", { kind: "elFrostQuake", x: h.x, y: h.y });
@@ -52,6 +55,7 @@ const essences = {
           hits += t.boss ? p.maxHits : 1;
         }
         setArmorBonus(w2, h, `aftershock${skill.slot}`, Math.min(p.maxHits, hits) * perHit);
+        showGemStacks(h, gem, Math.min(p.maxHits, hits)); // 護甲層數（到下次施放）
       });
     });
   },
@@ -137,12 +141,14 @@ const essences = {
     st.acc = Math.min(st.acc ?? 0, max);
     let applied = st.acc;
     hero.stats.critMultiplier *= 1 + applied;
+    showGemStacks(hero, gem, st.acc / p.perCrit);
     hero.hooks.onCrit.push((w, h, t, hit) => {
       if (!hit.tags?.basic) return;
       if (st.acc >= max) { st.acc = max; emit(w, "essence.proc", { kind: "elDominionCrit", x: t.x, y: t.y }); }
       else st.acc += p.perCrit;
       h.stats.critMultiplier *= (1 + st.acc) / (1 + applied);
       applied = st.acc;
+      showGemStacks(h, gem, st.acc / p.perCrit);
     });
   },
 
@@ -356,14 +362,15 @@ const essences = {
   },
 
   /** 終焉刻（Gem_E_Omega）：技能可施放時每秒 +1 層（滿 20），施放時這次施放的傷害 +層數×(最大值/20) 並暴擊。 */
-  elOmega(world, hero, skill, p, q) {
+  elOmega(world, hero, skill, p, q, gem) {
     if (!skill) return;
     const max = gv(p.max, q), rate = max / p.stacks;
     const S = () => (skill.state.elOmega ??= { amp: 0 }); // 跨重建保留（rebuildHero 沿用 state）
-    every(world, hero, p.interval, (w) => { const st = S(); if (skillReady(w, skill) && st.amp < max) st.amp = Math.min(max, st.amp + rate); });
+    showGemStacks(hero, gem, S().amp / rate);
+    every(world, hero, p.interval, (w) => { const st = S(); if (skillReady(w, skill) && st.amp < max) { st.amp = Math.min(max, st.amp + rate); showGemStacks(hero, gem, st.amp / rate); } });
     const emp = castEmpower(skill, "elOmegaCast", {
       ready: () => S().amp > 0,
-      consume: (w) => { const st = S(); const amp = st.amp; st.amp = 0; emit(w, "essence.proc", { kind: "elFinalCast", x: hero.x, y: hero.y }); return { amp }; },
+      consume: (w) => { const st = S(); const amp = st.amp; st.amp = 0; showGemStacks(hero, gem, 0); emit(w, "essence.proc", { kind: "elFinalCast", x: hero.x, y: hero.y }); return { amp }; },
     });
     skill.onCast.push((w) => emp.tryConsume(w));
     skill.hitMods.push((w) => { const d = emp.tryConsume(w); return d ? { amp: d.amp, critFlag: true } : null; });
@@ -517,11 +524,12 @@ const essences = {
   },
 
   /** 召雷鈴（Gem_E_Thunder）：其他技能施放或迴避 +1 層（最多 round(N)）；施放此技能 → 0.65 秒後每層對 16 格內隨機敵人落雷（間隔 0.175）。 */
-  elThunder(world, hero, skill, p, q) {
+  elThunder(world, hero, skill, p, q, gem) {
     if (!skill) return;
     const max = Math.round(gv(p.max, q)), apR = gv(p.apRatio, q);
     const S = () => (skill.state.elThunder ??= { charge: 0 });
-    const gain = () => { const st = S(); if (st.charge < max) st.charge++; };
+    showGemStacks(hero, gem, S().charge);
+    const gain = () => { const st = S(); if (st.charge < max) st.charge++; showGemStacks(hero, gem, st.charge); };
     hero.hooks.onCast.push((w, h, s) => { if (s !== skill) gain(); });
     hero.hooks.onDodge.push(gain);
     skill.onCast.push((w, h) => {
@@ -529,6 +537,7 @@ const essences = {
       const count = st.charge;
       if (!count) return;
       st.charge = 0;
+      showGemStacks(h, gem, 0);
       for (let i = 0; i < count; i++) {
         schedule(w, p.delay + i * p.interval, (w2) => {
           if (!h.alive) return;
@@ -659,6 +668,7 @@ const essences = {
   elDivineFaith(world, hero, skill, p, q, gem = { state: {} }) {
     const st = gem.state, max = Math.round(gv(p.max, q));
     st.stacks = Math.min(max, st.stacks ?? 0);
+    showGemStacks(hero, gem, st.stacks);
     hero.stats.maxHp += st.stacks * p.hp; // 持有者效果：空槽也保留生命（規格 StatBonus 掛在英雄上）
     if (!skill) return;
     const hitAt = new Map();
@@ -669,6 +679,7 @@ const essences = {
     hero.hooks.onKill.push((w, h, t) => {
       if (t.type !== "enemy" || st.stacks >= max || w.tick - (hitAt.get(t.id) ?? -1e9) > ticks(p.grace)) return;
       st.stacks++;
+      showGemStacks(h, gem, st.stacks);
       h.stats.maxHp += p.hp; h.maxHp = Math.round(h.stats.maxHp); h.hp = Math.min(h.maxHp, h.hp + p.hp);
       emit(w, "essence.proc", { kind: "elFaithStack", x: t.x, y: t.y });
     });
@@ -677,7 +688,7 @@ const essences = {
   /** 餘燼長尾（Gem_L_Embertail）：持有者火焰持續傷害 +100%（statBonus _fireEffectAmpFlat 1）。
    *  攻擊效果 → 在受害者 5 格內選彈火目標（只選敵人；候選 >2 且抽到原受害者時最多重抽 3 次），從受害者發投射物（起速 1、目標速 60、加速 60）：0.5 AP×強度 火焰魔法、proc 0.5×強度。
    *  每次距上次檢查嚴格超過 0.6 秒：數 15 格內燃燒中的敵人 n，B＝max(n, B−1)；此技能冷卻倍率 100/(100+4B)（獨立倍率）、對敵傷害與此技能治療 ×(1+0.04B)，B≥4 暴擊。 */
-  elEmbertail(world, hero, skill, p, q) {
+  elEmbertail(world, hero, skill, p, q, gem) {
     hero.fireAmp = (hero.fireAmp ?? 0) + p.fireAmp;
     const apR = gv(p.apRatio, q);
     hero.hooks.onAttackEffect.push((w, h, t, info) => {
@@ -701,6 +712,7 @@ const essences = {
       st.last = w.tick;
       const n = enemiesNear(w, hero, hero.x, hero.y, p.checkRange).filter((e) => elementStacks(e, "fire") > 0).length;
       st.burning = Math.max(n, st.burning - 1);
+      showGemStacks(hero, gem, st.burning);
       setCdMult(skill, "embertail", 100 / (100 + hastePer * st.burning));
     });
     skill.hitMods.push((w, h, t) => (st.burning > 0 && t.team !== h.team ? { amp: ampPer * st.burning, critFlag: st.burning >= p.critAt } : null));

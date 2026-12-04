@@ -502,7 +502,7 @@ export function createEventFx(rc) {
         case "door.seal": shake(0.2); markers.push({ kind: "banner", text: t("fx.sealed"), t: 0, life: 1.0, color: "#ff9a7a" }); break;
         // 投射物：本體由 draw_world.drawProjectile 每幀交給 fx_player.ensureProjectile（跟著飛），這裡記來源與播命中
         case "projectile.spawn": fxp.projectileSpawn(ev, world); break;
-        case "projectile.end": fxp.projectileEnd(ev, world); break;
+        case "projectile.end": skillFx.projectileHit(ev, fxp.projectileEnd(ev, world)); break;
         case "hero.death":
           run("hero.death", ev, world);
           flash(0.6, [0.5, 0.05, 0.05]); shake(0.8); juice.desat = 0.01; wave(ev.x, ev.y, 1.5);

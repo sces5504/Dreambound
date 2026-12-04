@@ -13,6 +13,7 @@ import { applyStatus } from "./statuses.js";
 import { spawnArea } from "./areas.js";
 import { spawnProjectile } from "./projectiles.js";
 import { cutCooldown } from "./skills/skill_common.js";
+import { showGemStacks } from "./gem_stacks.js"; // 精華層數給 HUD 看
 
 export const gemValue = (p, quality) => (typeof p === "number" ? p : p.base * (1 + 0.00999999 * p.m * Math.max(quality, 1)));
 const roundEven = (x) => { const f = Math.floor(x), d = x - f; return d > 0.5 ? f + 1 : d < 0.5 ? f : f % 2 === 0 ? f : f + 1; };
@@ -239,13 +240,14 @@ const BASE_ESSENCE_HANDLERS = {
     hero.hooks.onAttackEffect.push((w, h, t, info) => cutCooldown(w, skill, v * info.strength));
   },
 
-  critCrucible(world, hero, skill, p, q) {
+  critCrucible(world, hero, skill, p, q, gem) {
     hero.stats.critChance += p.critChance;
     if (!skill) return;
     const a = gemValue(p.perStack, q), max = gemValue(p.max, q);
     const st = { stacks: 0, spentAmp: 0, until: 0 };
-    hero.hooks.onCrit.push((w, h, t, hit) => { if (hit.tags?.basic) st.stacks = Math.min(Math.round(max / a), st.stacks + 1); });
-    skill.onCast.push((w) => { if (st.stacks > 0) { st.spentAmp = Math.min(st.stacks * a, max); st.until = w.tick + ticks(1); st.stacks = 0; } });
+    showGemStacks(hero, gem, 0);
+    hero.hooks.onCrit.push((w, h, t, hit) => { if (hit.tags?.basic) { st.stacks = Math.min(Math.round(max / a), st.stacks + 1); showGemStacks(h, gem, st.stacks); } });
+    skill.onCast.push((w) => { if (st.stacks > 0) { st.spentAmp = Math.min(st.stacks * a, max); st.until = w.tick + ticks(1); st.stacks = 0; showGemStacks(hero, gem, 0); } });
     skill.hitMods.push((w) => (w.tick <= st.until && st.spentAmp > 0 ? { amp: st.spentAmp, critFlag: true } : null));
     hero.crucibleState = st;
   },

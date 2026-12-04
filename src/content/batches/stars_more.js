@@ -53,6 +53,7 @@ const LOCALE = {
   "ui.stars.unavailable": "這個系統還沒開放（圖鑑收錄，暫時不能裝）",
   "ui.stars.heroOnly": "專屬",
   "ui.stars.skillOnly": "需裝備",
+  "ui.stars.skillMissing": "起始配裝沒有選這招，這顆星暫時不會生效",
   "star.crit_decay.name": "凝神之星", "star.crit_decay.desc": "暴擊率 +{spct.values}。受到敵人傷害時，這個加成減少 {pct.decay}（燃燒不算；同一個房間內累計，換房間重算）。",
   "star.soul_bloom.name": "魂綻之星", "star.soul_bloom.desc": "攻擊力 −{p.penalty}%，但每個英雄等級法力 +{s.values}。",
   "star.beast_form.name": "獸心之星", "star.beast_form.desc": "法力 −{p.penalty}%，但每個英雄等級攻擊力 +{s.values}。",

@@ -5,6 +5,7 @@ import { nextFloat } from "../rng.js";
 import { heal } from "../combat.js";
 import { applyStatus } from "../statuses.js";
 import { addBuff } from "../essences.js";
+import { showGemStacks } from "../gem_stacks.js"; // 精華層數給 HUD 看（使用者 2026-12-04）
 import {
   gv, clamp01, monstersNear, roundEven, randomRound, inCombat, elementOf, effLevel, enemiesNear, pick, loop, onTakeDamage, timedStat,
   stackShield, chainDamage, essenceProjectile, ringBurst,
@@ -80,13 +81,14 @@ export const HANDLERS_B = {
   },
 
   /** 沉星帶 essence.0077：此技能每次命中攻速 +perHit%（上限 maxNormal%，暗屬性命中上限 maxDark%），3 秒；你的攻擊效果會刷新時間。 */
-  ecrSunkstar(world, hero, skill, p, q) {
+  ecrSunkstar(world, hero, skill, p, q, gem) {
     if (!skill) return;
     const key = `ecrSunkstar${skill.slot}`;
     const st = { amount: 0, until: -1 };
     const apply = (w, h) => {
       if (w.tick > st.until) emit(w, "essence.proc", { kind: "ecr_sunkstar", x: h.x, y: h.y }); // 加成從沒有變成有的那一下才發（刷新不發），只給畫面用（使用者指示 2026-12-03：持續型增益期間身上要有特效）
       st.until = w.tick + ticks(p.duration); addBuff(w, h, "attackSpeed", st.amount / 100, p.duration, { key });
+      showGemStacks(h, gem, st.amount / gv(p.perHit, q), st.until); // 攻速層數（每層＝一次命中的加成）
     };
     skill.onSkillHit.push((w, h, t, hit, res) => {
       if (w.tick > st.until) st.amount = 0;

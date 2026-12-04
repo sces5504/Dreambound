@@ -218,7 +218,6 @@
   "stagger": "sfx/stagger_1.ogg",
   "hero_down": "sfx/hero_down_1.ogg",
   "hero_revive": "sfx/hero_revive_1.ogg",
-  "heal": "sfx/heal_1.ogg",
   "pay_life": "sfx/pay_life_1.ogg",
   "levelup": "sfx/levelup_1.ogg",
   "ice_cast": [

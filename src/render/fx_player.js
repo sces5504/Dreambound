@@ -25,6 +25,8 @@ export function fxRamp(col, n = 6) {
  */
 export const FX_ADJUST = {
   "melee/sword-slash": { size: "radius", k: 0.85, angleOffset: 0.75, hand: [6, -26], lift: -6 },
+  // float＝「漂浮型」特效的本體畫在原點（地面）上方幾像素；拿來當投射物本體時往下補回來，本體才會對準真正的投射物（使用者 2026-12-04：淨泡的水球位置不對）。只影響投射物本體（ensureProjectile）。
+  "water/water-orb": { float: 52 }, "arcane/arcane-orb": { float: 52 }, "shadow/void-orb": { float: 62 }, "lightning/ball-lightning": { float: 42 },
   // 交叉斬、爪擊、連刺：只補「垂直於方向」的那段高度（交叉點／爪痕／大斬在原點前方 24–39 像素：配方把這段當成往前的打擊距離，保留）。
   //   turnOnly＝只在旋轉時補（不旋轉的用法本來就是側視的手高，例：燼角伏獸抓住）。
   //   槌擊（hammer-smash）不補：它砸在地面線上、碎石往下掉，旋轉後重力方向也跟著轉，偏移補不回來 → 配方改用 face（只左右鏡像）。
@@ -328,7 +330,7 @@ export function createFxPlayer(rc) {
       if (b.insts[i]) return;
       const adj = FX_ADJUST[it.fx] ?? {};
       const palette = paletteFor(it, b.info.col);
-      const dy = it.dy ?? -6;
+      const dy = (it.dy ?? -6) + (it.turn ? 0 : adj.float ?? 0); // 漂浮型本體（float）：往下補，球心對準投射物
       const ang = () => (it.turn ? p.dir + (adj.angleOffset ?? 0) + (it.rot ?? 0) : 0);
       const opts = { light: it.light ?? 0.5, ...(palette ? { palette } : {}), ...(it.opts ?? {}), angle: ang() };
       if (it.fit === "radius" || it.fit === "size") opts[it.fit] = Math.max(2, (p.r ?? 0.3) * PX * (it.k ?? 1));
@@ -357,6 +359,7 @@ export function createFxPlayer(rc) {
     if (!info) return;
     const list = ev.reason === "range" ? info.fizzle : info.hit;
     if (list?.length) play(list, { x: ev.x, y: ev.y, dir: ev.dir }, world, info.col, `${info.skillId ?? ev.style}:hit`);
+    return info; // 給 event_fx 判斷要不要震（skill_fx.js projectileHit）
   }
 
   return {

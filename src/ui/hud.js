@@ -20,6 +20,7 @@ import { SKILL_HANDLERS } from "../sim/skills/index.js";
 import { nearExit } from "../sim/room_sections.js";
 import { badgesHtml, marshChoiceText } from "./run_badges.js"; // 清醒夢與詛咒的徽章、苦難之種的選項文字
 import { slotLocked } from "../sim/curses.js"; // 詛咒封住的槽
+import { gemStacksOf } from "../sim/gem_stacks.js"; // 精華層數（使用者 2026-12-04：疊層的要看得到層數）
 import { fishScalesOf } from "../sim/lucid_dreams.js"; // 清醒夢「魚鱗」扣掉的最大生命（血條的灰色段）
 
 export function createHud({ content }) {
@@ -71,12 +72,12 @@ export function createHud({ content }) {
     const slotCol = (s) => `
       <div class="slot-col" data-s="${s}">
         <div class="sk" data-s="${s}"><span class="art"></span><div class="cd"></div><span class="cdtext"></span><div class="pips"></div><span class="recast-tag">${esc(t("ui.recast"))}</span><div class="recast-bar"></div><span class="key">${esc(KEY_LABELS[s])}</span></div>
-        <div class="sockets">${[0, 1, 2].map((i) => `<i class="socket" data-i="${i}"></i>`).join("")}</div>
+        <div class="sockets">${[0, 1, 2].map((i) => `<span class="sock-wrap"><i class="socket" data-i="${i}"></i><b class="gstk"></b></span>`).join("")}</div>
       </div>`;
     root.innerHTML = "";
     root.appendChild(el(`
       <div class="hud-layer">
-        <div class="hud-top-left"><div class="room"></div><div class="wave"></div><div class="hud-badges"></div></div>
+        <div class="hud-top-left"><div class="room"></div><div class="diff"></div><div class="wave"></div><div class="hud-badges"></div></div>
         <div class="boss-bar hidden"><div class="name"></div><div class="title"></div><div class="bar"><div class="lag"></div><div class="fill"></div></div></div>
         <div class="hud-prompt hidden"></div>
         <div class="hud-held hidden"></div>
@@ -93,7 +94,7 @@ export function createHud({ content }) {
       </div>`));
     const q = (s) => root.querySelector(s);
     els = {
-      room: q(".room"), wave: q(".wave"), boss: q(".boss-bar"), bossName: q(".boss-bar .name"), bossTitle: q(".boss-bar .title"),
+      room: q(".room"), diff: q(".hud-top-left .diff"), wave: q(".wave"), boss: q(".boss-bar"), bossName: q(".boss-bar .name"), bossTitle: q(".boss-bar .title"),
       bossFill: q(".boss-bar .fill"), bossLag: q(".boss-bar .lag"), prompt: q(".hud-prompt"), held: q(".hud-held"),
       heroName: q(".hero-name"), hpnum: q(".hpnum"), hpFill: q(".hp-bar .fill"), hpLag: q(".hp-bar .lag"), hpShield: q(".hp-bar .shield"), hpLost: q(".hp-bar .lost"),
       sk: Object.fromEntries([...root.querySelectorAll(".sk")].map((n) => [n.dataset.s, n])),
@@ -171,6 +172,28 @@ export function createHud({ content }) {
         const total = Math.max(1, s.state.recastUntil - recastSeen[slot]);
         node.style.setProperty("--rp", Math.min(1, (s.state.recastUntil - w.tick) / total).toFixed(3));
       }
+    }
+  }
+
+  /** 層數（使用者 2026-12-04）：精華的層數畫在插槽右下（src/sim/gem_stacks.js）；記憶自己身上的層數（state.stacks／layers：星塵、填彈、羽環…）畫在圖示右上。 */
+  function paintStacks(w, hero, run) {
+    for (const slot of ACTIVE_SLOTS) {
+      run.equipment.gems[slot].forEach((g, i) => {
+        const b = els.sockets[slot][i]?.nextElementSibling;
+        if (!b) return;
+        const n = g ? gemStacksOf(hero, g.uid, w.tick) : 0;
+        const txt = n > 0 ? String(n) : "";
+        if (b.textContent !== txt) b.textContent = txt;
+      });
+    }
+    for (const [slot, node] of Object.entries(els.sk)) {
+      const st = hero.skills[slot]?.state;
+      const raw = st ? (typeof st.stacks === "number" ? st.stacks : typeof st.layers === "number" ? st.layers : 0) : 0;
+      const n = Math.max(0, Math.round(raw));
+      let b = node.querySelector(".skstk");
+      if (!b) { if (!n) continue; b = document.createElement("b"); b.className = "skstk"; node.appendChild(b); }
+      const txt = n > 0 ? String(n) : "";
+      if (b.textContent !== txt) b.textContent = txt;
     }
   }
 
@@ -306,6 +329,9 @@ export function createHud({ content }) {
     root.classList.toggle("cinematic", !!w.cutscene); // 過場演出時 HUD 淡出（src/sim/cutscene.js）
     lastRun = run;
     els.room.textContent = t(content.get(w.roomId).nameKey) + ((run.loopIndex ?? 0) > 0 ? `・${fmt(t("ui.loop"), { n: run.loopIndex + 1 })}` : ""); // 第 2 週目起顯示週目（src/run/loop.js）
+    // 難度（使用者 2026-12-04：左上角地圖、戰鬥之外再顯示難度）；靈薄獄取代難度 → 顯示深度
+    els.diff.textContent = run.limbo?.depth ? fmt(t("ui.hud.limbo"), { n: run.limbo.depth }) : fmt(t("ui.hud.difficulty"), { d: t(`difficulty.${run.difficulty ?? "normal"}`) });
+    els.diff.dataset.d = run.limbo?.depth ? "limbo" : run.difficulty ?? "normal";
     const enc = w.encounter;
     els.wave.textContent = enc.kind === "waves" && enc.waveIndex >= 0 && !w.flags.cleared ? fmt(t("ui.wave"), { a: enc.waveIndex + 1, b: enc.waves.length })
       : w.flags.cleared ? (w.flags.altarReady && w.loot.shrine ? t(`ui.shrineHere.${w.loot.shrine.type}`) : w.flags.exitOpen ? t("ui.exitOpen") : "") : "";
@@ -313,20 +339,25 @@ export function createHud({ content }) {
     const bk = JSON.stringify([run.limbo ?? null, run.lucidDreams ?? null, run.curses ?? null]); // 靈薄獄深度也在徽章列
     if (bk !== badgeKey) { badgeKey = bk; els.badges.innerHTML = badgesHtml(run); }
     // 清醒夢「魚鱗」扣掉的最大生命：留在血條右邊變成灰色（整條＝原本的最大生命），玩家才看得出被扣了多少
-    const lost = fishScalesOf(w, h), full = h.maxHp + lost;
-    const pct = Math.max(0, h.hp / full) * 100;
+    // 護盾像 LoL：接在目前生命後面的一段白藍色；生命＋護盾超過最大生命時整條縮放，讓護盾一定看得到（使用者 2026-12-04）
+    const lost = fishScalesOf(w, h), shield = Math.max(0, h.shields.reduce((s, x) => s + x.amount, 0));
+    const hp = Math.max(0, h.hp), full = Math.max(h.maxHp + lost, hp + shield + lost);
+    const pct = (hp / full) * 100;
     els.hpFill.style.width = pct + "%";
     els.hpLag.style.width = pct + "%";
     els.hpLost.style.width = (lost / full) * 100 + "%";
-    const shield = h.shields.reduce((s, x) => s + x.amount, 0);
-    els.hpShield.style.width = Math.min(100, (shield / full) * 100) + "%";
-    els.hpnum.textContent = h.hideHealth ? "? / ?" : `${Math.ceil(Math.max(0, h.hp))} / ${h.maxHp}`; // 詛咒「無知之福」：看不見自己的生命
+    els.hpShield.style.left = pct + "%";
+    els.hpShield.style.width = (shield / full) * 100 + "%";
+    const shieldText = shield >= 1 ? ` <span class="shieldnum">+${Math.ceil(shield)}</span>` : "";
+    const hpText = h.hideHealth ? "? / ?" : `${Math.ceil(hp)}${shieldText} / ${h.maxHp}`; // 詛咒「無知之福」：看不見自己的生命
+    if (els.hpnum.dataset.v !== hpText) { els.hpnum.dataset.v = hpText; els.hpnum.innerHTML = hpText; }
     els.hpBar.classList.toggle("hidden-hp", !!h.hideHealth);
     els.lv.textContent = `${t("ui.level")} ${h.level}`;
     const need = expToNext(h.level);
     els.expFill.style.width = need ? `${Math.min(100, (h.exp / need) * 100)}%` : "100%";
     paintEquipment(run, h);
     paintCooldowns(w, h);
+    paintStacks(w, h, run);
     paintStatus(w, h);
     els.dust.textContent = run.dust;
     els.gold.textContent = run.gold ?? 0;
