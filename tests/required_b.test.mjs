@@ -367,6 +367,23 @@ export default {
     t.eq(all.length, 5, "最多 5 隻");
     t.ok(!all.includes(hound), "第六隻出生時最舊的那隻消失");
   },
+  "召喚物卡住救援：離主人超過 6 格又 1.5 秒沒移動 → 傳送到主人身邊（使用者 2026-12-04）"(t) {
+    const w = arena("hero.mosswhisper", { q: "skill.leaf_hound_call" });
+    for (const e of foes(w)) killEntity(w, e, null);
+    run(w, 40);
+    const hound = callHound(w), h = w.hero;
+    hound.x = h.x + 8; hound.y = h.y; hound.speed = 0; // 卡住：走不動
+    const before = w.eventLog.length;
+    for (let i = 0; i < ticks(1.2); i++) stepWorld(w, idle());
+    t.ok(Math.hypot(hound.x - h.x, hound.y - h.y) > 6, "1.2 秒還不傳送");
+    for (let i = 0; i < ticks(0.5); i++) stepWorld(w, idle());
+    t.ok(Math.hypot(hound.x - h.x, hound.y - h.y) < 2.5, `傳送到主人身邊（距離 ${Math.hypot(hound.x - h.x, hound.y - h.y).toFixed(2)}）`);
+    t.ok(w.eventLog.slice(before).some((e) => e.kind === "summon.spawn" && e.teleport && e.entityId === hound.id), "冒出來的煙");
+    // 聽指令站在遠處的點：不算卡住
+    hound.x = h.x + 8; hound.y = h.y; hound.commandUntil = w.tick + ticks(5); hound.commandPoint = { x: hound.x, y: hound.y };
+    for (let i = 0; i < ticks(2.5); i++) stepWorld(w, idle());
+    t.ok(Math.hypot(hound.x - h.x, hound.y - h.y) > 6, "聽指令站在遠處：不傳送");
+  },
   "skill.0024 生息環：非 Others 攻擊效果 → 召喚物回復 (0.02+0.01L) 最大生命、有時限的延長 0.2+0.1L 秒；分享比例 0.35+0.15L"(t) {
     const w = arena("hero.mosswhisper", { q: "skill.leaf_hound_call", identity: "skill.life_circle" });
     const h = w.hero;

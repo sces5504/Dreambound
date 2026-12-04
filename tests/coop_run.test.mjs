@@ -5,7 +5,7 @@
 import { createContent } from "../src/content/index.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage, SAVE_KEY, COOP_SAVE_KEY } from "../src/run/save.js";
-import { newRun, refreshShop } from "../src/run/run.js";
+import { newRun, refreshShop, dropHeld, pickUp } from "../src/run/run.js";
 import { newCoopRun, playerRun, playerRuns, baseRun, isCoop, PLAYER_FIELDS, keepPlayers, migrateCoopRun } from "../src/run/players.js";
 import { autopilot } from "../src/bot/autopilot.js";
 import { curseAnchors, curseBag, slotLocked, editLocked } from "../src/sim/curses.js";
@@ -221,18 +221,22 @@ export default {
     w.heroes[1].x = goods.x; w.heroes[1].y = goods.y + 0.5;
     w.heroes[0].x = goods.x + 8; w.heroes[0].y = goods.y;
     session.step([idle, idle]);
-    t.eq(session.forPlayer(1, () => session.nearby())?.kind, "buy", "站在自己的貨前面：可以買");
+    t.eq(session.forPlayer(1, () => session.nearby())?.kind, "goods", "站在自己的貨前面：看得到貨（地上的貨是外觀）");
     session.step([idle, { ...idle, interact: true }]);
+    t.ok(session.forPlayer(1, () => session.requestEdit), "按 F＝打開商店選單（編輯面板）");
+    t.eq(p1.gold, price + 5, "按 F 不會直接買");
+    t.ok(session.forPlayer(1, () => session.edit({ type: "buy", uid: goods.uid })).ok, "選單裡買");
     t.eq(p1.gold, 5, "只扣買的人的金幣");
     t.ok(s1.find((g) => g.uid === goods.uid).sold && s0.every((g) => !g.sold), "只少買的人的貨，另一位的貨沒動");
-    const bought = (run.items[node] ?? []).find((it) => it.uid === goods.uid);
-    t.eq(bought?.claim, "guest", "買到的東西掉在地上、保留給買的人");
+    const gotIt = p1.held?.uid === goods.uid || Object.values(p1.equipment.slots).some((x) => x?.uid === goods.uid) || Object.values(p1.equipment.gems).flat().some((g) => g?.uid === goods.uid) || Object.values(p1.equipment.gems).flat().some((g) => g?.id === goods.id);
+    t.ok(gotIt, "買到的東西直接到買的人身上（手空著）");
+    t.ok(!w.lootByPlayer[1].shop.some((g) => g.uid === goods.uid), "賣掉的貨從貨架上消失");
     // 第一位站到同一個攤位：看到的是自己的貨，而且沒錢
     const mine = w.lootByPlayer[0].shop[0];
     w.heroes[0].x = mine.x; w.heroes[0].y = mine.y + 0.5;
     w.heroes[1].x = mine.x + 8;
     session.step([idle, idle]);
-    session.step([{ ...idle, interact: true }, idle]);
+    t.ok(!session.forPlayer(0, () => session.edit({ type: "buy", uid: mine.uid })).ok, "錢不夠：買不了");
     t.ok(!s0.some((g) => g.sold) && p0.gold === 0, "錢不夠：買不了，貨與金幣都沒變");
     // 白金幣刷新：只換自己的貨
     p0.platinum = 1;
@@ -501,6 +505,31 @@ export default {
     t.ok(!single.edit({ type: "give", to: 1, currency: "gold", amount: 1 }).ok, "單人：拒絕");
   },
 
+  "精華也能分享：一位丟到地上，隊友撿得起來、可以裝上（使用者 2026-12-04 問：記憶可以分享，精華可以嗎）"(t) {
+    const session = createSession({ content, storage: createMemoryStorage(), coop: true });
+    session.newCoopRun({ seed: 5, players: TWO });
+    session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 })));
+    const base = baseRun(session.run), [a, b] = playerRuns(session.run);
+    a.held = { kind: "essence", uid: base.uidSeq++, id: "essence.gift_blossom", quality: 100 };
+    const uid = a.held.uid, [ha, hb] = session.world.heroes;
+    t.ok(dropHeld(a, ha).ok, "第一位丟下");
+    const item = base.items[base.currentNode].find((it) => it.uid === uid);
+    t.ok(item && !item.claim, "丟下的精華在地上、沒有保留給誰");
+    t.ok(pickUp(content, b, uid, hb).ok, "第二位撿得起來");
+    t.ok(b.held?.uid === uid || Object.values(b.equipment.gems).flat().some((g) => g?.uid === uid), "到了第二位手上");
+    t.ok(!a.held && !Object.values(a.equipment.gems).flat().some((g) => g?.uid === uid), "第一位身上沒有了");
+    // 保留給第一位的精華（祭壇、商店來的都帶 claim）：撿起、裝上、再丟出去 → 隊友撿得到
+    const gem = { kind: "essence", uid: base.uidSeq++, id: "essence.kitchen_spice", quality: 80, claim: a.playerId, x: ha.x, y: ha.y };
+    (base.items[base.currentNode] ??= []).push(gem);
+    t.ok(pickUp(content, a, gem.uid, ha).ok && a.held?.uid === gem.uid, "第一位撿起保留給他的精華");
+    t.ok(!("claim" in a.held), "到手之後保留就失效");
+    t.ok(dropHeld(a, ha).ok, "丟出去");
+    const back = base.items[base.currentNode].find((it) => it.uid === gem.uid);
+    t.ok(back && !back.claim, "地上的不再保留給誰");
+    t.ok(!session.forPlayer(1, () => session.reservedForOther?.(session.world, back)), "隊友不會被擋");
+    b.held = null;
+    t.ok(pickUp(content, b, gem.uid, hb).ok, "隊友撿得起來");
+  },
   "結局放下手上的物品：每位玩家手上的都放下（放在自己腳邊），不是只有第一位"(t) {
     const session = createSession({ content, storage: createMemoryStorage(), coop: true });
     session.newCoopRun({ seed: 5, players: TWO });

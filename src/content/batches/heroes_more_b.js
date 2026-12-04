@@ -289,52 +289,52 @@ const locale = {
 
   "skill.anvil_mace.name": "赤鐵錘", // 本作命名
   "skill.anvil_mace.desc": "揮錘砸向前方 {p.circleOffset} 格處（半徑 {p.circleRadius}）：主目標 1 AD 物理（{dmg.basic}），其他目標一半。暴擊時改為 {p.critReach} 格的大扇形。",
-  "skill.anvil_charge.name": "破陣踏", // 本作命名
+  "skill.anvil_charge.name": "護盾衝鋒", // 本作命名
   "skill.anvil_charge.desc": "獲得 {pct.shieldRatio} 最大生命的護盾 {p.shieldTime} 秒並朝游標衝刺最多 {p.distance} 格（途中不受碰撞，但不是無敵）。撞到敵人時立刻停下，對前方敵人造成 {pct.hpRatio} 最大生命的物理傷害並擊退、擊飛。結束時重置普攻。{p.charges} 充能、每 {p.rechargeTime} 秒補 1。",
-  "skill.scorch_slam.name": "灼輪壓", // 本作命名
+  "skill.scorch_slam.name": "烈陽重錘", // 本作命名
   "skill.scorch_slam.desc": "按下開始把烈陽之力灌進錘中（{p.chargeTime} 秒蓄滿，最長 {p.timeout} 秒），再按一次砸向地面：前方長方形 {dmg.min} → {dmg.max}（依蓄力），暈眩 {p.stunMin}–{p.stunMax} 秒；蓄滿時暴擊。蓄力中不可阻擋、護甲 +{p.armorBase}＋{p.armorPerLevel}/級。冷卻 {p.cooldown} 秒。",
-  "skill.vow_leap.name": "封爐律", // 本作命名
+  "skill.vow_leap.name": "跳躍錘擊", // 本作命名
   "skill.vow_leap.desc": "躍向 {p.range} 格內游標附近的敵人（{p.nearDistance} 格內則原地）並揮下戰錘：落點半徑 {p.radius} 格 {dmg.stomp}，觸發攻擊效果。每次攻擊效果觸發，此技能冷卻減少 {p.cooldown} 秒的 {pct.cooldownCut}×強度。冷卻 {p.cooldown} 秒。",
-  "skill.anvil_sanctum.name": "護爐境", // 本作命名
+  "skill.anvil_sanctum.name": "聖土庇護", // 本作命名
   "skill.anvil_sanctum.desc": "祝福腳下的土地 {p.duration} 秒（半徑 {p.radius}）：自己獲得 {p.shieldAp} AP 護盾 ×{p.selfMult} 份（{p.shieldTime} 秒；場內的隊友各一份），{p.delay} 秒後範圍內敵人受到 {dmg.burst}。站在地上時護甲 +{p.armorBase}＋{p.armorPerLevel}/級、攻速 +{p.hasteBase}%＋{p.hastePerLevel}%/級（自己 ×{p.selfMult}），並不可阻擋（隊友只有護甲與攻速）。{p.moveAfter} 秒後可以隨時再按，把聖域移到自己身邊（次數不限）。地面消失後才開始充能。",
-  "skill.sun_rite.name": "燼泉禮", // 本作命名
+  "skill.sun_rite.name": "烈日爆發", // 本作命名
   "skill.sun_rite.desc": "引來太陽之力在周圍 {p.radius} 格爆炸：{dmg.blast}，並吸引敵人攻擊自己。{p.duration} 秒內攻速 +{p.hasteBase}%＋{p.hastePerLevel}%/級，期間每次攻擊效果追加 {dmg.bonus}（×強度）。最多同時 {p.maxBuffs} 份（各自計時）。增益結束後才開始冷卻 {p.cooldown} 秒。",
-  "skill.steadfast_anvil.name": "砧心誓", // 本作命名
+  "skill.steadfast_anvil.name": "鐵砧之心", // 本作命名
   "skill.steadfast_anvil.desc": "最大生命 +{p.hpBase}＋{p.hpPerLevel}/級。每第 4 次普攻必定暴擊，並把前方敵人推開、暈眩 {p.stun} 秒；推到敵人時回復 {pct.healBase}＋{pct.healPerLevel}/級 最大生命（至少 {p.minHeal}）。",
-  "skill.mercy_hammer.name": "餘燼庇護", // 本作命名
+  "skill.mercy_hammer.name": "光弧重錘", // 本作命名
   "skill.mercy_hammer.desc": "攻擊力 +{p.adBase}＋{p.adPerLevel}/級。每第 4 次普攻必定暴擊並揮出光弧：{dmg.swipe}。攻擊效果命中時疊層（最多 {p.maxStacks} 層，每層攻速 +{p.hasteBase}%＋{p.hastePerLevel}%/級，{p.decay} 秒後消失）；滿層時每次命中回復 {pct.healBase}＋{pct.healPerLevel}/級 已損生命。",
 
   "skill.stardust_shot.name": "星屑彈", // 本作命名
   "skill.stardust_shot.desc": "射出一顆星屑：1 AD 物理（{dmg.basic}）。射程 {p.range} 格。",
-  "skill.star_flicker.name": "折光躍", // 本作命名
+  "skill.star_flicker.name": "星光閃現", // 本作命名
   "skill.star_flicker.desc": "{p.time} 秒內閃到游標處（最多 {p.distance} 格），期間無敵、不受碰撞。冷卻 {p.rechargeTime} 秒。",
-  "skill.ether_loop.name": "星絲牽引", // 本作命名
+  "skill.ether_loop.name": "迴旋光梭", // 本作命名
   "skill.ether_loop.desc": "射出前進 {p.length} 格後飛回身邊的光梭，去程與回程各命中一次：{dmg.path}。{p.window} 秒內再按（沒按則光梭回到身上時）在光梭處爆炸：{dmg.explode}，定身 {p.root} 秒；只炸到一個敵人時傷害 +{pct.singleAmp} 並暴擊。冷卻 {p.cooldown} 秒。",
-  "skill.nova_burst.name": "碎穹耀", // 本作命名
+  "skill.nova_burst.name": "新星爆發", // 本作命名
   "skill.nova_burst.desc": "在游標處（{p.range} 格內）生成逐漸變大的星體，緩速範圍內敵人 {pct.slow}，最多吟唱 {p.maxChannel} 秒（不能普攻與施放記憶）。再按引爆：{dmg.burst}，蓄力 {p.chargeFull} 秒內傷害提升到 ×{p.maxMult}、蓄滿時暴擊。施放與再按引爆時迴避充能全滿。引爆後才開始冷卻 {p.cooldown} 秒。",
-  "skill.star_cataclysm.name": "崩星幕", // 本作命名
+  "skill.star_cataclysm.name": "隕星天降", // 本作命名
   "skill.star_cataclysm.desc": "{p.duration} 秒內獲得 {p.shieldAp} AP 護盾、法力 +{p.apBase}%＋{p.apPerLevel}%/級。期間可再按 {p.reuses} 次，在游標處降下落擊：{p.delay} 秒後起 {p.meteors} 顆星每 {p.meteorGap} 秒依序落地，半徑 {p.radius} 格共 {dmg.meteor}（每顆 1/{p.meteors}），每顆暈眩 {p.stun} 秒。增益結束後才開始充能。",
-  "skill.still_breath.name": "寂星定", // 本作命名
+  "skill.still_breath.name": "靜心冥想", // 本作命名
   "skill.still_breath.desc": "吟唱 {p.duration} 秒回復平靜：期間無敵、移速 +{pct.speedBonus}，其他技能（含迴避）冷卻分 {p.ticks} 次共減少 {p.cutBase}＋{p.cutPerLevel}/級 秒。結束後才開始冷卻 {p.cooldown} 秒。",
-  "skill.exotic_core.name": "異質星塵", // 本作命名
+  "skill.exotic_core.name": "星塵爆彈", // 本作命名
   "skill.exotic_core.desc": "施放記憶時獲得 1 層（迴避 {p.dodgeStacks} 層、終極 {p.ultStacks} 層），最多 {p.maxStacks} 層、不會消失。下一次普攻消耗全部層數，另射星塵彈在目標處爆炸：每層 {dmg.blast}；層數越多範圍越大，技能等級每升一級爆炸 +{pct.scaleAmpPerLevel}（最多 +{pct.scaleAmpMax}）。之後普攻冷卻 {p.attackCooldown} 秒。",
-  "skill.star_convergence.name": "聚界心", // 本作命名
-  "skill.star_convergence.desc": "施放記憶或折光躍後 {p.duration} 秒內攻擊力 +{p.adPerLevel}/級並重置普攻；期間普攻命中後彈射到最多 {p.chains} 個附近敵人（{pct.chainStrength} 效果）。",
-  "skill.parry_master.name": "截擊律", // 本作命名
-  "skill.parry_master.desc": "迴避換成「截刃步」：短暫無敵，期間擋下攻擊就回復 1 充能，攻擊力與法力 +{p.bonus}（{p.duration} 秒，最多疊 {p.maxStacks} 次）。",
-  "skill.parry_guard.name": "截刃步", // 本作命名
+  "skill.star_convergence.name": "星光彈射", // 本作命名
+  "skill.star_convergence.desc": "施放記憶或星光閃現後 {p.duration} 秒內攻擊力 +{p.adPerLevel}/級並重置普攻；期間普攻命中後彈射到最多 {p.chains} 個附近敵人（{pct.chainStrength} 效果）。",
+  "skill.parry_master.name": "格擋大師", // 本作命名
+  "skill.parry_master.desc": "迴避換成「招架」：短暫無敵，期間擋下攻擊就回復 1 充能，攻擊力與法力 +{p.bonus}（{p.duration} 秒，最多疊 {p.maxStacks} 次）。",
+  "skill.parry_guard.name": "招架", // 本作命名
   "skill.parry_guard.desc": "原地架招 {p.duration} 秒（無敵）；期間擋下攻擊就回復 1 充能（可超過上限）並強化自己。{p.charges} 充能、每 {p.rechargeTime} 秒補 1（不受冷卻減免）。",
   "skill.ice_cold_presence.name": "凝域脈", // 本作命名
-  "skill.ice_cold_presence.desc": "每 {p.cooldown} 秒，迴避換成「霜沿行」：衝刺後在周圍造成寒冷傷害；每命中一個敵人，最大生命 +{p.hpBase}＋{p.hpPerLevel}/級。",
-  "skill.ice_dash.name": "霜沿行", // 本作命名
+  "skill.ice_cold_presence.desc": "每 {p.cooldown} 秒，迴避換成「寒冰衝刺」：衝刺後在周圍造成寒冷傷害；每命中一個敵人，最大生命 +{p.hpBase}＋{p.hpPerLevel}/級。",
+  "skill.ice_dash.name": "寒冰衝刺", // 本作命名
   "skill.ice_dash.desc": "衝刺 {p.minDistance}–{p.distance} 格（凝域脈給予無敵），結束時對周圍 {p.radius} 格造成 {dmg.burst} 並擊退；每命中一個敵人最大生命永久 +{p.hpBase}＋{p.hpPerLevel}/級。",
-  "skill.blast_artist.name": "裂響匠", // 本作命名
+  "skill.blast_artist.name": "爆破專家", // 本作命名
   "skill.blast_artist.desc": "迴避結束時在落點引發火焰爆炸（半徑 {p.radius}）：{dmg.small}。炸死目標或目標火焰層數 ≥{p.requiredStacks} 時，在目標處大爆炸（半徑 {p.largeRadius}）：{dmg.large}（可連鎖，每個敵人每 {p.perTarget} 秒一次）。",
-  "skill.burning_fist.name": "焰節拳", // 本作命名
+  "skill.burning_fist.name": "燃燒之拳", // 本作命名
   "skill.burning_fist.desc": "施放記憶後 {p.duration} 秒內，下一次普攻換成燃燒之拳：衝向目標並造成前方火焰拳擊（普攻傷害＋{p.bonusAd} AD）。出拳前有目標已在燃燒時，從出拳起點再推出餘震：{dmg.again}，並回復 {p.healAd} AD 的生命。",
-  "skill.death_quartet.name": "四拍葬歌", // 本作命名
+  "skill.death_quartet.name": "死亡印記", // 本作命名
   "skill.death_quartet.desc": "普攻命中時在目標身上疊死印。每第 4 次普攻結束後引爆所有死印，每層 {dmg.mark}，並獲得攻速 +{p.hastePerStack}%（{p.duration} 秒，可無限疊加）。",
-  "skill.shared_pain.name": "共傷契", // 本作命名
+  "skill.shared_pain.name": "傷害傳遞", // 本作命名
   "skill.shared_pain.desc": "每次施放記憶第一次造成傷害時，把 {pct.ratioBase}＋{pct.ratioPerLevel}/級 的傷害依序傳給 {p.radius} 格內的其他敵人，最多傳 {p.countBase} 次（每級 +{p.countPerLevel}、上限 {p.maxCount}），沿用原傷害類型與元素。",
 };
 

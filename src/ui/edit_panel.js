@@ -23,7 +23,7 @@ export function createEditPanel({ content, audio, actions }) {
   let dragging = null; // 正在拖的配裝（{ kind:"skill", slot } | { kind:"gem", slot, index }）：放到面板外＝丟到地上
 
   // 拖到面板外面（遊戲畫面上）放開＝卸下丟到地上（使用者 2026-11-30）
-  const onPanel = (ev) => !!ev.target.closest?.(".edit-panel, .mates-panel"); // 隊友欄也算面板（拖到上面不會丟到地上）
+  const onPanel = (ev) => !!ev.target.closest?.(".edit-panel, .mates-panel, .shop-panel"); // 隊友欄也算面板（拖到上面不會丟到地上）
   document.addEventListener("dragover", (ev) => { if (open && dragging && !onPanel(ev)) { ev.preventDefault(); ev.dataTransfer.dropEffect = "move"; } });
   document.addEventListener("drop", (ev) => {
     if (!open || !dragging || onPanel(ev)) return;
@@ -41,6 +41,7 @@ export function createEditPanel({ content, audio, actions }) {
   }
 
   function render(session) {
+    shopSession = session;
     const run = session.run;
     const well = session.nearWell?.(); // 站在升級之井（或末日之口、昇華、命運祭壇）旁才顯示按鈕
     const shrine = session.editShrine?.() ?? null;
@@ -95,12 +96,15 @@ export function createEditPanel({ content, audio, actions }) {
     host.appendChild(node);
     const matesNode = el(matesHtml(content, session) || "<i hidden></i>");
     host.appendChild(matesNode);
+    const shopNode = shop ? el(shopHtml(run, matesNode.classList.contains("mates-panel"))) : null; // 商人在旁：右邊的商店（使用者 2026-12-04：購買改成 Ctrl 選單）
+    if (shopNode) host.appendChild(shopNode);
     tipEl = document.createElement("div");
     tipEl.className = "tooltip hidden";
     host.appendChild(tipEl);
     hoverSounds(node, audio);
     hoverSounds(matesNode, audio);
     const tips = wire(node, session);
+    if (shopNode) { hoverSounds(shopNode, audio); wireShop(shopNode, run, tips); }
     if (matesNode.classList.contains("mates-panel")) wireMates(matesNode, { content, session, audio, edit, ...tips });
   }
 
@@ -173,8 +177,42 @@ export function createEditPanel({ content, audio, actions }) {
     if (!inRoom && open) toggle(false);
     if (!open) return;
     const run = session.run;
-    const k = JSON.stringify([run.equipment, run.held, run.dust, run.gold, session.nearWell?.(), matesKey(session)]);
+    shopSession = session;
+    const k = JSON.stringify([run.equipment, run.held, run.dust, run.gold, session.nearWell?.(), matesKey(session), hasMerchant(content, run) ? shopGoods(run).map((g) => g.uid) : 0]);
     if (k !== key) { key = k; render(session); }
+  }
+
+  /** 這位玩家在這個房間還沒賣掉的貨（多人：每人各自的貨架）。先看房間裡即時的貨架（world.loot.shop：已賣掉的不在裡面；多人客端只有這份是即時的），沒有才看 run。 */
+  let shopSession = null;
+  function shopGoods(run) {
+    const live = shopSession?.world?.loot?.shop;
+    return live ? live.filter((g) => !g.sold) : (run.shops?.[run.currentNode] ?? []).filter((g) => !g.sold);
+  }
+
+  /** 商店：每件貨一列（圖示、名稱、等級／品質、價格、「買」）；滑過看說明卡。withMates＝多人時隊友欄在最右邊，商店往左排。 */
+  function shopHtml(run, withMates) {
+    const goods = shopGoods(run), gold = run.gold ?? 0;
+    const rows = goods.map((g) => {
+      const def = content.get(g.id);
+      const sub = g.kind === "skill" ? `${t("ui.level")} ${g.level ?? 1}` : `${t("ui.quality")} ${g.quality}`;
+      return `<div class="shop-row r-${rarityOf(def)}" data-uid="${g.uid}">${iconImg(def)}<div class="shop-text"><b>${esc(t(def.nameKey))}</b><small>${esc(t(g.kind === "skill" ? "ui.codex.skills" : "ui.codex.essences"))}・${esc(sub)}</small></div>
+        <button class="btn small ${gold >= g.price ? "primary" : "ghost"}" data-buy="${g.uid}" ${gold >= g.price ? "" : "disabled"}><i class="coin"></i>${g.price}</button></div>`;
+    }).join("");
+    return `<div class="shop-panel panel ${withMates ? "beside-mates" : ""}">
+      <div class="ep-head"><h2>${esc(t("ui.shop.title"))}</h2><span class="gold-count"><i></i>${gold} ${esc(t("ui.gold"))}</span></div>
+      ${run.held ? `<div class="ep-hint">${esc(t("ui.shop.handsFull"))}</div>` : ""}
+      <div class="shop-list">${rows || `<div class="ep-hint">${esc(t("ui.shop.empty"))}</div>`}</div>
+    </div>`;
+  }
+
+  function wireShop(node, run, { showTip, hideTip }) {
+    node.querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); hideTip(); edit({ type: "buy", uid: Number(b.dataset.buy) }); }));
+    node.querySelectorAll(".shop-row").forEach((n) => {
+      const g = shopGoods(run).find((x) => x.uid === Number(n.dataset.uid));
+      if (!g) return;
+      n.addEventListener("mouseenter", (ev) => showTip(g, ev, ""));
+      n.addEventListener("mouseleave", hideTip);
+    });
   }
 
   return { toggle, update, get isOpen() { return open; } };

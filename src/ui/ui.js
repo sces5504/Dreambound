@@ -12,10 +12,12 @@ import { codexScreen, previewBar } from "./screen_codex.js";
 import { createHud } from "./hud.js";
 import { createEditPanel } from "./edit_panel.js";
 import { setStatSource } from "./item_view.js";
+import { installBadgeTips } from "./run_badges.js"; // 詛咒／清醒夢／靈薄獄徽章的滑過說明
 
 export function createUi({ content, audio, actions }) {
   const root = document.getElementById("ui");
   const ctx = { content, audio, actions };
+  installBadgeTips();
   const hud = createHud(ctx);
   const editPanel = createEditPanel(ctx);
   const coopHud = createCoopHud({ actions });

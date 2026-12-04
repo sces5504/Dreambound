@@ -118,51 +118,51 @@ const definitions = [
 ];
 
 const locale = {
-  "skill.beam_of_light.name": "曙線", // 規格 portable 原創名
+  "skill.beam_of_light.name": "聖光射線", // 規格 portable 原創名
   "skill.beam_of_light.desc": "對 {p.range} 格內的敵人引導光束 {p.ticks} 次（每 {p.tickInterval} 秒），每次造成 {dmg.tick}，並回復自己 {pct.healAp} 法力的生命。目標倒下時轉向附近的敵人；引導中不能攻擊或施放其他記憶（{p.uncancellable} 秒後再按可停止），結束後才開始冷卻 {p.cooldown} 秒。",
-  "skill.corrosive_trail.name": "蝕霧行", // 規格 portable 原創名
+  "skill.corrosive_trail.name": "毒霧足跡", // 規格 portable 原創名
   "skill.corrosive_trail.desc": "{p.duration} 秒內在走過的路上留下毒氣（持續 {p.gasLinger} 秒），碰到的敵人中毒 {p.poisonDuration} 秒、每 {p.poisonTick} 秒受到 {dmg.poison}；期間移速 +{p.speedBase}%（每級 +{p.speedPerLevel}%）。結束後冷卻 {p.cooldown} 秒。",
-  "skill.ice_block.name": "冰殼", // 規格 portable 原創名
+  "skill.ice_block.name": "冰殼爆裂", // 規格 portable 原創名
   "skill.ice_block.desc": "獲得 {pct.shieldAp} 法力的冰殼護盾 {p.duration} 秒。護盾破裂或到期時，對 {p.radius} 格內的敵人造成 {dmg.burst} 並擊退，每命中一個敵人回復 {pct.healAp} 法力的生命。冷卻 {p.cooldown} 秒（護盾消失後開始）。",
-  "skill.mass_protection.name": "連環壁", // 規格 portable 原創名
+  "skill.mass_protection.name": "魔力護盾", // 規格 portable 原創名
   "skill.mass_protection.desc": "獲得 {pct.shieldAp} 法力的護盾，在 {p.shieldDuration} 秒內逐漸消散。冷卻 {p.cooldown} 秒。",
-  "skill.pew.name": "熾弦", // 規格 portable 原創名
+  "skill.pew.name": "蓄力火彈", // 規格 portable 原創名
   "skill.pew.desc": "按下蓄力、再按射出火彈（{p.chargeMax} 秒自動射出），穿透命中的所有敵人，依蓄力造成 {dmg.min}～{dmg.max}；蓄滿 {p.chargeFull} 秒時最寬、最痛，蓄力過半標為暴擊。未蓄滿就射出返還最多 {pct.refundMax} 冷卻。冷卻 {p.cooldown} 秒。",
-  "skill.purgatory.name": "回焰井", // 規格 portable 原創名
+  "skill.purgatory.name": "煉獄烈焰", // 規格 portable 原創名
   "skill.purgatory.desc": "{p.delay} 秒後對 {p.range} 格內指定地點（半徑 {p.radius} 格）的所有敵人造成 {dmg.blast} 並擊飛；每命中一個敵人回復 {pct.healAp} 法力的生命，首領 ×{p.bossHealMultiplier}。冷卻 {p.cooldown} 秒。",
-  "skill.sneeze.name": "霆息", // 規格 portable 原創名
+  "skill.sneeze.name": "大噴嚏", // 規格 portable 原創名
   "skill.sneeze.desc": "一個巨大又清爽的噴嚏的記憶：朝前方用力打一個噴嚏。這個記憶完全沒有用。冷卻 {p.cooldown} 秒。",
-  "skill.sparkling_water_gun.name": "淨泡", // 規格 portable 原創名
+  "skill.sparkling_water_gun.name": "氣泡水槍", // 規格 portable 原創名
   "skill.sparkling_water_gun.desc": "射出 {p.length} 格的穿透汽泡水柱：敵人受 1 點純粹傷害並暈眩 {p.stun} 秒；自己回復 {pct.healAp} 法力的生命並清除火焰層數，被水柱碰到的隊友也一樣。{p.charges} 格充能，冷卻 {p.cooldown} 秒，只在戰鬥中減少。",
-  "skill.starfall.name": "墜星雨", // 規格 portable 原創名
+  "skill.starfall.name": "流星雨", // 規格 portable 原創名
   "skill.starfall.desc": "周圍 {p.radius} 格內有敵人時才能施放：對 {p.searchRadius} 格內的隨機敵人（生命越高越容易被選中）降下約 4 顆星星（{p.countBase}＋每級 {p.countPerLevel} 顆），每顆造成 {dmg.star}。冷卻 {p.cooldown} 秒。",
-  "skill.shadow_walk.name": "潛影穿行", // 本作命名
+  "skill.shadow_walk.name": "潛影突進", // 本作命名
   "skill.shadow_walk.desc": "快速前衝 {p.distance} 格並短暫消失（無敵），之後朝附近敵人射出 {p.shards} 片暗影碎片，每片造成 {dmg.shard}（攻擊效果 50%）。依暴擊率機率強化：多射 {p.empoweredShards} 片、射得更快並標為暴擊。冷卻 {p.cooldown} 秒。",
-  "skill.annoying_banner.name": "擾旗", // 本作命名
+  "skill.annoying_banner.name": "吵鬧戰旗", // 本作命名
   "skill.annoying_banner.desc": "在 {p.range} 格內指定地點插下吵鬧的旗幟 {p.duration} 秒，每 {p.tickInterval} 秒發出噪音：對 {p.pulseRadius} 格內的敵人造成 {dmg.pulse}，並把它們拉向旗幟。冷卻 {p.cooldown} 秒。",
-  "skill.black_arbalest.name": "黯弩", // 本作命名
+  "skill.black_arbalest.name": "後撤重弩", // 本作命名
   "skill.black_arbalest.desc": "射出貫穿 {p.length} 格的弩箭並向後退開：造成 {dmg.bolt}、擊退並觸發攻擊效果；每貫穿一個敵人，下一個受到的傷害 +{pct.ampPerHit}（第 3 個起標為暴擊）。依暴擊率機率強化：傷害 +{pct.empoweredAmp} 並施加 {p.empoweredDarkStacks} 層暗。冷卻 {p.cooldown} 秒。",
-  "skill.bone_crusher.name": "碎骨撼擊", // 本作命名
+  "skill.bone_crusher.name": "碎骨衝撞", // 本作命名
   "skill.bone_crusher.desc": "不可阻擋地往前衝（可用滑鼠微調方向），撞到的敵人受到 {dmg.charge} 並被拖著走，一直衝到撞牆才停下並釋放震波，對 {p.blastRadius} 格內造成 {dmg.blast} 並暈眩 {p.stun} 秒。衝刺時獲得最大生命 {pct.shieldBase}（每級 +{pct.shieldPerLevel}）的護盾，衝刺結束 {p.shieldLinger} 秒後消失。冷卻 {p.cooldown} 秒。",
-  "skill.chomp.name": "裂顎撕咬", // 本作命名
+  "skill.chomp.name": "飛撲撕咬", // 本作命名
   "skill.chomp.desc": "衝向 {p.range} 格內的目標敵人咬一口，造成 {dmg.bite}，並回復 {pct.healAp} 法力的生命。冷卻 {p.cooldown} 秒。",
-  "skill.blade_storm.name": "飛刃圍舞", // 本作命名
+  "skill.blade_storm.name": "刀刃風暴", // 本作命名
   "skill.blade_storm.desc": "在 {p.range} 格內指定地點召喚刀刃風暴 {p.ticks} 段（每 {p.interval} 秒），快速斬擊 {p.radius} 格內的敵人，每段造成 {dmg.magic} 或 {dmg.physical}（取高者），並追著最近的敵人移動。冷卻 {p.cooldown} 秒。",
   "skill.dark_grenade.name": "黯雷", // 本作命名
   "skill.dark_grenade.desc": "往 {p.range} 格內指定地點丟出暗影手雷，爆開時向四周射出 {p.shards} 片碎片，每片對第一個碰到的敵人造成 {dmg.shard}（攻擊效果 50%）；同一敵人被多片打中時，之後的只有 {pct.repeatMultiplier}。依暴擊率機率強化：多 {p.empoweredShards} 片並暈眩 {p.stun} 秒。冷卻 {p.cooldown} 秒。",
   "skill.flaming_whip.name": "火舌長鞭", // 本作命名
   "skill.flaming_whip.desc": "向前甩出火焰長鞭，對 {p.radius} 格扇形內的敵人造成 {dmg.whip}、擊退，並緩速 {pct.slow} {p.slowTime} 秒。施放其他記憶（迴避除外）時，焰鞭冷卻立刻重置。冷卻 {p.cooldown} 秒。",
-  "skill.frostbite.name": "霜噬印記", // 本作命名
+  "skill.frostbite.name": "凍傷雙擊", // 本作命名
   "skill.frostbite.desc": "重置普攻，接下來 2 次攻擊攻速 +{p.haste}% 並強化（最多 {p.duration} 秒）：第 1 次追加 {dmg.first} 並獲得 {pct.shieldAp} 法力的護盾 {p.shieldTime} 秒；第 2 次追加 {dmg.second}（標為暴擊）。用完後才開始冷卻 {p.cooldown} 秒。",
   "skill.glacial_hammer.name": "冰川巨槌", // 本作命名
   "skill.glacial_hammer.desc": "在前方 {p.radius} 格砸下冰槌，造成 {dmg.hammer}、擊飛並把敵人拉到身邊；槌頭正中（{p.centerAt} 格處）的敵人傷害 +{pct.centerAmp}（標為暴擊）。冷卻 {p.cooldown} 秒。",
   "skill.great_frost_sword.name": "霜闊劍", // 本作命名
   "skill.great_frost_sword.desc": "召喚巨大的霜劍橫掃前方 {p.radius} 格，造成 {dmg.sword} 並擊退；只斬中一個敵人時傷害 +{pct.singleTargetAmp}（標為暴擊）。冷卻 {p.cooldown} 秒。",
-  "skill.ignite.name": "引燃烈性", // 本作命名
+  "skill.ignite.name": "引燃爆破", // 本作命名
   "skill.ignite.desc": "對 {p.range} 格內的目標造成 {dmg.hit}；目標已在燃燒時改為 {p.burstRadius} 格範圍爆炸，傷害 +{pct.burstAmp}（標為暴擊）。{p.charges} 格充能，冷卻 {p.cooldown} 秒時一次補滿。",
-  "skill.immolation.name": "焚身", // 本作命名
+  "skill.immolation.name": "引火燒身", // 本作命名
   "skill.immolation.desc": "點燃自己 {p.duration} 秒：分 {p.selfTicks} 次失去目前生命的 {pct.sacrifice}（不會致死），移速 +{p.speedBase}%（每級 +{p.speedPerLevel}%），每 {p.burnInterval} 秒對 {p.radius} 格內的敵人造成 {dmg.burn}。結束後才開始冷卻 {p.cooldown} 秒。",
-  "skill.inspire.name": "勵嘯", // 本作命名
+  "skill.inspire.name": "鼓舞戰吼", // 本作命名
   "skill.inspire.desc": "怒吼鼓舞自己與 {p.radius} 格內的隊友 {p.duration} 秒並重置普攻：攻速 +{p.hasteBase}%（每級 +{p.hastePerLevel}%），每次攻擊追加 {dmg.bonus}；自己受到 {p.selfMultiplier} 倍效果。結束後才開始冷卻 {p.cooldown} 秒。",
 };
 

@@ -703,7 +703,7 @@ export function buyItem(content, run, uid, at) {
   run.gold -= goods.price;
   goods.sold = true;
   const { price, sold, ...item } = goods; // eslint-disable-line no-unused-vars
-  return { ok: true, item: dropItem(run, item, at.x, at.y + 1.2) };
+  return { ok: true, price, item: dropItem(run, item, at.x, at.y + 1.2) };
 }
 
 /** 這裡有商人可以賣東西：商人房，或房間固定設施有無人商店（樞光庭起點房；規格 PropEnt_Merchant_Unmanned 繼承 Jonas）。 */
@@ -765,7 +765,7 @@ export function pickUp(content, run, uid, heroPos) {
   return { ok: true, held: true };
 }
 
-const strip = ({ x, y, fromHero, ...rest }) => rest; // eslint-disable-line no-unused-vars
+const strip = ({ x, y, fromHero, claim, ...rest }) => rest; // eslint-disable-line no-unused-vars -- claim：多人的保留到手就失效（再丟出去＝隊友撿得到，記憶與精華都一樣）
 
 /** 把手上的東西放進槽：技能 → 替換該技能槽（舊的掉地上）；精華 → 該技能槽第一個空插槽。 */
 export function placeHeld(content, run, slot, heroPos) {

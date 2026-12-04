@@ -13,7 +13,7 @@ const BY_NAME = {
   "custom/energy-beam": "beam", "projectiles/laser-bolt": "beam", "scifi/emp-blast": "lightning",
   "custom/crescent-wave": "blade", "custom/sword-wave": "blade", "custom/arc-sweep": "blade", "custom/claw-rake": "blade", "custom/blade-cyclone": "blade",
   "custom/crescent-slash": "blade", "custom/cleave-crack": "slam", "custom/jaw-chomp": "blunt", "custom/ice-spike-ring": "ice",
-  "custom/bolt-link": "lightning", "custom/spark-pop": "blunt", "custom/ground-zone": "arcane", "custom/guard-arc": "holy", "custom/cone-wave": "shadow",
+  "custom/bolt-link": "lightning", "custom/spark-pop": "blunt", "custom/frost-cone": "ice", "custom/ground-zone": "arcane", "custom/guard-arc": "holy", "custom/cone-wave": "shadow",
   "nature/toxic-puddle": "nature", "status/bleeding": "blunt",
 };
 const BY_CATEGORY = {

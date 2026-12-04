@@ -33,6 +33,9 @@ const CROSS_RED = ["#1e0610", "#4a0e1e", "#8e1a2c", "#d83848", "#ff7a7a", "#ffd0
 const DUST = ["#1c1610", "#33281c", "#4f3f2c", "#6e5a40", "#927a58", "#b89f78", "#dcc8a2"]; // 同 fx_recipes.js 的 PAL.dust（那個檔匯入本檔，不能反過來匯入）
 const CROSS_BLUE = ["#081028", "#142c62", "#2654aa", "#4a8cf0", "#8cc0ff", "#d8ecff", "#ffffff"]; // 交鋒・旋轉型
 
+/** 不震動畫面的技能（命中、放出都不震、不放衝擊波；特效照播）。曙線：持續光束每 0.05 秒判定一次，一直震（使用者 2026-12-04「曙線的震動要關掉」）。 */
+export const NO_SHAKE_SKILLS = new Set(["skill.beam_of_light"]);
+
 export const SKILL_FX = {
   ...BATCH_FX, // 批次內容（src/content/batches/）
   // ===== 女武神 =====
@@ -74,7 +77,7 @@ export const SKILL_FX = {
   "skill.storm_fin": { proj: [e("projectiles/plasma-shot", { turn: true, opts: { size: 4 } })] }, // 蓄雷鰭：雷彈
   "skill.frost_dome": { cast: [], zone: [e("holy/divine-shield", { fit: "radius", once: 3, layer: "back", light: 0.25 })], "strike.small": [], strike: [e("ice/snowflake-burst", { speed: 1.6, light: 0.3 }), e("impacts/ground-slam", { fit: "reach", speed: 1.6, light: 0.25 })] }, // 霜穹：圓頂＋結束爆發
   "skill.forge_throw": { charge: [e("ice/ice-crystal", { at: "hero", follow: true, hold: "charge", opts: { height: 24 } })], release: [e("arcane/mana-burst", { at: "hero", speed: 2 })], proj: [e("ice/ice-crystal", { opts: { height: 10 } })], hit: [e("ice/snowflake-burst", { speed: 2.2, light: 0.3 })], strike: [e("ice/snowflake-burst", { fit: "radius", speed: 2, light: 0.3 }), e("impacts/ground-slam", { fit: "reach", speed: 1.6, light: 0.25 })] }, // 鑄霜投：冰塊（落點爆發）
-  "skill.frost_guard": { cast: [e("holy/divine-shield", { at: "hero", follow: true, hold: 1.2, opts: { radius: 18 }, light: 0.3 })], strike: [e("ice/frost-breath", { at: "hero", ahead: 0.6, dy: -6, follow: true, turn: true, life: 0.55, opts: { power: 1.2 } })] }, // 霜擋：護盾＋寒冷錐形（從手上噴出，稽核 C2）
+  "skill.frost_guard": { cast: [e("holy/divine-shield", { at: "hero", follow: true, hold: 1.2, opts: { radius: 18 }, light: 0.3 })], strike: [e("custom/frost-cone", { aim: true, fit: "radius", evOpts: ["halfArc"], light: 0.3 })] }, // 霜盾橫掃：護盾＋寒冷錐形（custom/frost-cone 照判定的半徑與角度噴滿整個扇形，蓄力越久越大；原本 frost-breath 只有 ±13°，使用者 2026-12-04）
   // 冰拳架式：重拳出擊（2026-12-01 使用者：特效猛一點）——拳勁從英雄衝向落點、落點冰色衝擊環（大小＝打擊半徑；霜爆的白色圓頂會把畫面打白，不用）、白色重擊星芒、碎冰；
   //   畫面回饋（skill_fx.js feedback 的 heavy）：較大的震動、波紋、冰色閃光，暴擊更重
   "skill.ice_fist": {

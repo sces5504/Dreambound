@@ -2,7 +2,7 @@
 // 假網路可以設延遲、抖動、掉包，時間由測試推進 → 結果可重現。客端的機器人只看「觀看世界」出招，等於真的玩家只看畫面。
 // 驗證：狀態一致、輸入不掉（按一下的鍵也不掉）、掉包會自己要完整一份並收斂、換房間、自己的移動預測誤差有限。
 
-import { baseRun } from "../src/run/players.js";
+import { baseRun, playerRun } from "../src/run/players.js";
 import { chooseNextNode } from "../src/bot/route.js";
 import { captureState } from "../src/net/snapshot.js";
 import { releasePresses, mergeCommands } from "../src/net/protocol.js";
@@ -349,6 +349,26 @@ export default {
     const view = m.frame.world;
     t.eq(view.loot.equipment.slots.q.id, before.r, "客端看到的配裝也更新了");
     t.ok("ui" in view.loot && "near" in view.loot.ui, "房主把互動提示放進這位玩家的資料");
+  },
+
+  "商店選單（客端）：客端看到自己的貨架（即時）、送出 buy → 扣他的金幣、東西到他身上，貨架上少一件（使用者 2026-12-04：購買改成 Ctrl 選單）"(t) {
+    const m = match({ net: { latency: 40 } });
+    m.run(10, { hostCmd: idle, clientCmd: idle });
+    const run = baseRun(m.session.run), node = run.map.nodes.findIndex((n) => n.type === "merchant");
+    t.ok(node > 0, "地圖上有商人房");
+    t.ok(m.session.forPlayer(0, () => m.session.dev({ type: "tp", node })).ok, "傳送到商人房");
+    m.run(60, { hostCmd: idle, clientCmd: idle });
+    const guest = playerRun(run, 1);
+    const view = m.frame.world, goods = view.loot.shop?.[0];
+    t.ok(goods && guest.shops[node].some((g) => g.uid === goods.uid), "客端的 world.loot.shop＝他自己的貨架");
+    guest.gold = goods.price + 3;
+    m.client.act("edit", { type: "buy", uid: goods.uid });
+    m.run(60, { hostCmd: idle, clientCmd: idle });
+    t.eq(m.client.pendingActs, 0, "收到房主的回覆");
+    t.eq(guest.gold, 3, "扣的是客端的金幣");
+    t.ok(!m.frame.world.loot.shop.some((g) => g.uid === goods.uid), "客端看到的貨架少了那件");
+    const has = (r) => r.held?.uid === goods.uid || Object.values(r.equipment.slots).some((x) => x?.uid === goods.uid) || Object.values(r.equipment.gems).flat().some((g) => g?.uid === goods.uid || g?.id === goods.id);
+    t.ok(has(guest), "東西到了客端身上");
   },
 
   "首領之魂（客端）：客端按 F → 只有他被請去開編輯面板（editReq 變大）；他送出升級 → 升的是他自己的配裝；房主也用過才爆發"(t) {

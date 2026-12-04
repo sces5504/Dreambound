@@ -381,7 +381,7 @@ export default {
     t.ok(ids.length >= 48, `${ids.length} 顆`); // 49 顆，重膛已刪除
     for (const id of ids) {
       const d = describe(content, content.get(id), {});
-      t.ok(!/手炮|燃彈|速射|突刺|格擋冷卻|不屈意志|規格|本作|假設|尚未|[{}]|NaN/.test(d), `${id}：${d}`);
+      t.ok(!/手炮|燃彈|速射|格擋冷卻|不屈意志|規格|本作|假設|尚未|[{}]|NaN/.test(d), `${id}：${d}`); // 「突刺」拿掉：記憶改名後（2026-12-04）追擊突刺、躍進突刺就是遊戲裡的名字
     }
   },
 };

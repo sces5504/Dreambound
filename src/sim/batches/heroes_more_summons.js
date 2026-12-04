@@ -18,10 +18,14 @@ import { currentAttackSpeed, currentMoveSpeed } from "../hero.js";
 import { buffSum } from "./heroes_more_common.js";
 import { actorAttackEffect } from "./heroes_more_nachia.js";
 import { heroById } from "../heroes.js";
+import { reachableSpot } from "../room_path.js";
 
 const TAG = "heroes_more";
 const LEASH = 9; // 離英雄超過這個距離就先回來（本作設計）
 const AGGRO = 9; // 自己找敵人的範圍（本作設計）
+// 卡住救援（使用者 2026-12-04：「輕語的召喚物有時候會被地形太窄卡住，離玩家太遠而且都沒有動，自動傳送到玩家旁邊」）：
+// 離主人超過 STUCK_FAR 格、而且 STUCK_TIME 秒內移動不到 STUCK_MOVE 格（攻擊中不算）→ 傳送到主人身後走得到的地方。
+const STUCK_FAR = 6, STUCK_TIME = 1.5, STUCK_MOVE = 0.4;
 
 /** 這個系統的召喚物（kind：leafHound／fenrir／littleBaam／moltenDragon）。 */
 export const summonsOf = (world, kind = null) => world.entities.filter((e) => e.alive && e.type === "summon" && e.summonTag === TAG && (!kind || e.kind === kind));
@@ -113,8 +117,27 @@ function walk(world, s, tx, ty, speed, stopAt) {
   s.moving = true;
 }
 
+/** 卡住救援：記下「上次有在動」的位置與時間，離主人太遠又太久沒動就傳送回主人身後。回傳 true＝這 tick 傳送了。 */
+function rescueStuck(world, s, owner) {
+  const st = s.stuck ?? (s.stuck = { x: s.x, y: s.y, since: world.tick });
+  const busy = s.action || s.statuses.stun || s.commandUntil > world.tick // 攻擊中、暈眩、聽集火／移動指令（站在指定點等）都不算卡住
+    || enemiesOf(world, s.team).some((e) => e.type !== "prop" && e.hittable && dist(s.x, s.y, e.x, e.y) - e.r - s.r <= (s.attack?.range ?? 1) + 0.6); // 貼著敵人等攻擊冷卻
+  if (busy || dist(s.x, s.y, st.x, st.y) > STUCK_MOVE || !owner?.alive || dist(s.x, s.y, owner.x, owner.y) <= STUCK_FAR) {
+    st.x = s.x; st.y = s.y; st.since = world.tick;
+    return false;
+  }
+  if (world.tick - st.since < ticks(STUCK_TIME)) return false;
+  const back = owner.dir ?? 0;
+  const spot = reachableSpot(world, owner.x, owner.y, owner.x - Math.cos(back) * 1.6, owner.y - Math.sin(back) * 1.6);
+  s.x = spot.x; s.y = spot.y; s.dir = back;
+  st.x = s.x; st.y = s.y; st.since = world.tick;
+  emit(world, "summon.spawn", { entityId: s.id, contentId: s.contentId, x: s.x, y: s.y, kind: s.kind, teleport: true }); // 畫面：原地冒出來的煙（同召喚）
+  return true;
+}
+
 function stepSummon(world, s, share) {
   s.moving = false;
+  if (!s.stationary && !s.think && rescueStuck(world, s, heroById(world, s.ownerId) ?? world.hero)) return;
   if (s.statuses.stun) { if (s.action?.kind === "attack") s.action = null; return; }
   if (s.action) { stepAction(world, s, share); return; }
   if (world.tick < s.staggerUntil) return;

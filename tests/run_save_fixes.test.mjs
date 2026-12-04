@@ -40,6 +40,7 @@ const tests = {
     s.dev({ type: "gold", amount: 500 });
     standAt(s, "guidance");
     press(s);
+    for (let i = 0; i < 70; i++) s.step(idle); // 回復圈 1 秒後才炸開
     const healed = s.world.hero.hp;
     t.ok(healed > 100, `祭壇有補血（${healed}）`);
     t.eq(reload(storage).world.hero.hp, Math.round(healed), "重開後是補過的生命");

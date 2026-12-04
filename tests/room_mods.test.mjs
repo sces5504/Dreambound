@@ -74,6 +74,8 @@ export default {
     s.world.hero.x = guide.x; s.world.hero.y = guide.y + 0.5;
     s.step(idle({ interact: true }));
     t.eq(run.gold, 70);
+    t.eq(Math.round(s.world.hero.hp), 50, "回復圈 1 秒後才炸開");
+    for (let i = 0; i < 70; i++) s.step(idle());
     t.eq(Math.round(s.world.hero.hp), 50 + 125);
     run.dust = 100;
     const before = run.equipment.slots.q.level;

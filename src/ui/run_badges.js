@@ -47,16 +47,46 @@ export function badgesHtml(run, { curseText = true } = {}) {
     const info = lucidInfo(id);
     if (!info) return "";
     const tip = `${t("ui.lucid.active")}・${info.type}「${info.name}」\n${info.desc}`;
-    return `<span class="rb-chip lucid t-${info.def.type}" title="${esc(tip)}">${iconImg(info.def, "rb-icon")}</span>`;
+    return `<span class="rb-chip lucid t-${info.def.type}" data-tip="${esc(tip)}">${iconImg(info.def, "rb-icon")}</span>`;
   }).join("");
   const curses = (run?.curses ?? []).map((c) => {
     const info = curseInfo(c);
     const tip = `${t("ui.curses")}「${info.label}」\n${info.desc}\n${info.until}`;
-    return `<span class="rb-chip curse" title="${esc(tip)}">${iconImg({ icon: CURSE_ICON }, "rb-icon")}${curseText ? `<b>${esc(info.label)}</b><small>${esc(info.until)}</small>` : ""}</span>`;
+    return `<span class="rb-chip curse" data-tip="${esc(tip)}">${iconImg({ icon: CURSE_ICON }, "rb-icon")}${curseText ? `<b>${esc(info.label)}</b><small>${esc(info.until)}</small>` : ""}</span>`;
   }).join("");
   const depth = run?.limbo?.depth ?? 0;
-  const limbo = depth ? `<span class="rb-chip limbo" title="${esc(`${fmt(t("limbo.badge"), { n: depth })}\n${limboPenaltyLines(depth).join("\n")}`)}"><i class="limbo-gem">${depth}</i><b>${esc(t("limbo.title"))}</b></span>` : "";
+  const limbo = depth ? `<span class="rb-chip limbo" data-tip="${esc(`${fmt(t("limbo.badge"), { n: depth })}\n${limboPenaltyLines(depth).join("\n")}`)}"><i class="limbo-gem">${depth}</i><b>${esc(t("limbo.title"))}</b></span>` : "";
   return limbo || lucid || curses ? `<div class="run-badges">${limbo}${lucid}${curses}</div>` : "";
+}
+
+/**
+ * 徽章的滑過說明：滑鼠移到任何有 data-tip 的徽章上，立刻在旁邊顯示說明框（第一行是標題）。
+ * 原本用瀏覽器的 title，要停一秒才出現、遊戲中常常看不到（使用者 2026-12-04：「滑鼠移到詛咒上面要能顯示效果」）。
+ * 全頁只裝一次（document 的事件委派），HUD、地圖、暫停選單、大廳的徽章都適用。
+ */
+let tipEl = null;
+export function installBadgeTips() {
+  if (tipEl || typeof document === "undefined") return;
+  tipEl = document.createElement("div");
+  tipEl.className = "rb-tip hidden";
+  document.body.appendChild(tipEl);
+  let cur = null;
+  const place = (x, y) => {
+    const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+    tipEl.style.left = `${Math.min(x + 14, innerWidth - w - 8)}px`;
+    tipEl.style.top = `${y + 18 + h > innerHeight - 8 ? y - h - 10 : y + 18}px`;
+  };
+  document.addEventListener("mouseover", (ev) => {
+    const chip = ev.target.closest?.("[data-tip]");
+    if (chip === cur) return;
+    cur = chip;
+    if (!chip) { tipEl.classList.add("hidden"); return; }
+    const [head, ...rest] = chip.dataset.tip.split("\n");
+    tipEl.innerHTML = `<b>${esc(head)}</b>${rest.map((l) => `<p>${esc(l)}</p>`).join("")}`;
+    tipEl.classList.remove("hidden");
+    place(ev.clientX, ev.clientY);
+  });
+  document.addEventListener("mousemove", (ev) => { if (cur) { if (!cur.isConnected) { cur = null; tipEl.classList.add("hidden"); return; } place(ev.clientX, ev.clientY); } });
 }
 
 /** 宿命沼的苦難之種：選項珠的文字「懲罰 → 獎勵」（src/run/lucid_run.js marshChoices 的選項）。 */

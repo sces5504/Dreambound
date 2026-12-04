@@ -16,7 +16,7 @@ let zoneSeq = 0;
 // 女武神被動（守鋒的破綻追擊、先鋒權的進度與終結）造成的震動倍率。使用者指示（2026-11-30）：「女武神被動造成的震動，小一點（不要影響別的招式）」。
 // 震動位移＝shake²（renderer.js shakeOffset），倍率 0.58 ≈ 位移的三分之一；暴擊／重擊附帶的畫面推近（zoomKick）與色差（aberration）是線性的，×1/3。
 // 只看這幾個命中標籤，其他技能不變。
-const PASSIVE_SHAKE = { guardedge: 0.58, vanguardStack: 0.58, vanguard: 0.58 };
+const PASSIVE_SHAKE = { guardedge: 0.58, vanguardStack: 0.58, vanguard: 0.58, beamOfLight: 0 }; // beamOfLight＝曙線：暴擊也不震、不推近（使用者 2026-12-04「曙線的震動要關掉」；技能事件那邊見 NO_SHAKE_SKILLS）
 const PASSIVE_KICK = 1 / 3;
 
 // 洞燈司祭的六色燈火（lampseer.stage 依階段換色）
@@ -52,7 +52,7 @@ export function createEventFx(rc) {
           if (ev.targetTeam === "enemy") {
             const heroHit = ev.sourceId === world.hero.id;
             const at = { x: ev.x, y: ev.y, dir: ev.dir, targetId: ev.targetId };
-            const sk = PASSIVE_SHAKE[ev.tag] ?? 1, kk = PASSIVE_SHAKE[ev.tag] ? PASSIVE_KICK : 1;
+            const sk = PASSIVE_SHAKE[ev.tag] ?? 1, kk = !(ev.tag in PASSIVE_SHAKE) ? 1 : sk === 0 ? 0 : PASSIVE_KICK; // 0＝完全不震（曙線）：推近與色差也沒有
             if (ev.crit) {
               run("hit.enemy.crit", at, world);
               shake(0.28 * sk); juice.aberration = Math.max(juice.aberration, 0.8 * kk); juice.zoomKick = Math.max(juice.zoomKick, 0.035 * kk);
@@ -378,6 +378,7 @@ export function createEventFx(rc) {
           break;
         case "gold.gain": run("gold.gain", ev, world); break;
         case "dust.gain": run("dust.gain", ev, world); break;
+        case "item.buy": markers.push({ kind: "text", text: `-${ev.price}`, x: ev.x, y: ev.y - 1.5, t: 0, life: 1.0, color: "#ffd070" }); break;
         case "item.sell": markers.push({ kind: "text", text: `+${ev.gained}`, x: ev.x, y: ev.y - 1.5, t: 0, life: 1.0, color: "#ffe08a" }); break;
         case "prop.break": {
           run(ev.kind === "dreamStone" ? "prop.break.dust" : "prop.break", ev, world);
@@ -433,6 +434,7 @@ export function createEventFx(rc) {
           break;
         case "rmm.goldLoss": case "rmm.dustLoss": markers.push({ kind: "text", text: `-${ev.amount}`, x: ev.x, y: ev.y - 2, t: 0, life: 1, color: ev.kind === "rmm.goldLoss" ? "#e0a040" : "#70b0e0" }); break;
         case "guidance.use": run("guidance.use", ev, world); addLight(ev.x, ev.y, 6, [0.6, 1, 0.7], 1.1, 0.6); break;
+        case "guidance.burst": run("guidance.burst", ev, world); addLight(ev.x, ev.y, ev.r ?? 15, [0.6, 1, 0.7], 0.8, 0.8); break; // 指引祭壇 1 秒後的回復圈（半徑 15 格）
         case "orb.drop": addLight(ev.x, ev.y, 2, [1, 0.4, 0.4], 0.8, 0.3); if (ev.regen) run("orb.drop", ev, world); break; // 愛心＋治療光只給回復球
         case "orb.expire": run("orb.expire", ev, world); break;
         case "hero.bossHeal": run("hero.bossHeal", ev, world); break;

@@ -6,7 +6,7 @@ export const RIVETSHADE_SKILLS = [
   {
     id: "skill.rivet_blade", kind: "skill", slot: "basic", behavior: "meleeBasic", nameKey: "skill.rivet_blade.name", descKey: "skill.rivet_blade.desc", sourceRef: "attack.0004",
     icon: { shape: "blade", hue: "#b4a2b8" }, fx: { color: "#e0d0ff", style: "steel" },
-    params: { cooldown: 1.2, range: 3, channel: 0.25, critChannel: 0.05, arcDeg: 60, mainRatio: 1, otherRatio: 0.5 },
+    params: { cooldown: 1.2, range: 3.8, channel: 0.1, critChannel: 0.05, arcDeg: 80, mainRatio: 1, otherRatio: 0.5 }, // 使用者 2026-12-04：「跳傷害有延遲，普攻範圍要調大」→ 出手 0.25 → 0.1 秒（同女武神）、射程 3 → 3.8、60° → 80°（規格 attack.0004 是 0.25／3／60）
   },
   {
     id: "skill.shade_step", kind: "skill", slot: "movement", behavior: "dodgeDash", nameKey: "skill.shade_step.name", descKey: "skill.shade_step.desc", sourceRef: "skill.0069",

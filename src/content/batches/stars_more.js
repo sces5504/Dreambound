@@ -64,7 +64,7 @@ const LOCALE = {
   "star.chill_guard.name": "寒息之盾", "star.chill_guard.desc": "受到身上帶寒冷的敵人傷害 −{spct.values}。",
   "star.element_resist.name": "澄心之星", "star.element_resist.desc": "身上的寒冷、光、暗狀態持續時間 −{spct.values}；燃燒改為燃燒傷害 −{spct.values}。",
   "star.guidance_discount.name": "虔誠之星", "star.guidance_discount.desc": "指引祭壇的價格 −{spct.values}。",
-  "star.guidance_growth.name": "引光增生", "star.guidance_growth.desc": "每使用一次指引祭壇，最大生命永久 +{s.values}（受祝福的指引祭壇 +{s.blessed}；從下一個房間起生效）。",
+  "star.guidance_growth.name": "引光增生", "star.guidance_growth.desc": "每用一次指引祭壇，最大生命永久 +{s.values}（祝福指引祭壇 +{s.blessed}；下一個房間起生效）。",
   "star.periodic_armor.name": "千里之甲", "star.periodic_armor.desc": "每走過 {p.zones} 個區域，護甲 +{s.values}。",
   "star.ignore_delusion.name": "清明之星", "star.ignore_delusion.desc": "每 {s.values} 秒無視一次迷惘（幻膚・迷惘給的狀態；擋下後 0.55 秒內的也一起擋）。",
   "star.potion_on_trade.name": "買賣藥香", "star.potion_on_trade.desc": "跟商人用金幣買或賣東西時，商人旁掉一個回復球；每位商人最多 {s.values} 次。",

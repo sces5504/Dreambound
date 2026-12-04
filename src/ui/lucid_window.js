@@ -15,7 +15,7 @@ export function lucidSummaryHtml(state) {
   if (!ids.length) return `<div class="lucid-current empty">${esc(t("ui.lucid.none"))}</div>`;
   return `<div class="lucid-current"><span class="lucid-count">${esc(fmt(t("ui.lucid.count"), { n: ids.length }))}</span>${ids.map((id) => {
     const info = lucidInfo(id);
-    return info ? `<span class="rb-chip lucid t-${info.def.type}" title="${esc(`${info.type}「${info.name}」\n${info.desc}`)}">${iconImg(info.def, "rb-icon")}</span>` : "";
+    return info ? `<span class="rb-chip lucid t-${info.def.type}" data-tip="${esc(`${info.type}「${info.name}」\n${info.desc}`)}">${iconImg(info.def, "rb-icon")}</span>` : "";
   }).join("")}</div>`;
 }
 

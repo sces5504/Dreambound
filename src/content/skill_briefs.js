@@ -29,7 +29,7 @@ export const SKILL_BRIEFS = {
   "skill.shared_pain.brief": "記憶第一次造成傷害時，把一部分傷害傳給附近的其他敵人。",
   // 鉚影
   "skill.cross_edge.brief": "隨普攻切換型態：衝刺斬過敵人，或原地無敵旋斬。",
-  "skill.ink_nail.brief": "射出穿透墨釘，再按可以瞬移到被標記的敵人身後。",
+  "skill.ink_nail.brief": "射出穿透追影飛釘，再按可以瞬移到被標記的敵人身後。",
   "skill.tide_stance.brief": "進入架式：攻擊力、射程與攻速提升，每次普攻都射出暗潮波。",
   "skill.mist_veil.brief": "瞬移並隱身；現身時在身邊爆發並擊退敵人。",
   "skill.edge_momentum.brief": "多餘的攻速轉成攻擊力；任何位移後短時間內必定暴擊。",
@@ -37,7 +37,7 @@ export const SKILL_BRIEFS = {
   "skill.death_quartet.brief": "普攻疊上死印，每第四次普攻引爆全部死印並提升攻速。",
   // 綴頁
   "skill.falling_pages.brief": "對附近的敵人輪流投下爆炸的光頁，並使他們緩速。",
-  "skill.ember_ring.brief": "展開跟著你的燼環，環上的敵人持續受到傷害。",
+  "skill.ember_ring.brief": "展開跟著你的灼熱火環，環上的敵人持續受到傷害。",
   "skill.open_slash.brief": "書頁朝最近的敵人展開斬擊並擊退；命中後你會加速。",
   "skill.dusk_rain.brief": "蓄力後放出墨點，落在附近的敵人身上，蓄越久越多。",
   "skill.prism_eyes.brief": "普攻改成自動：敵人進入射程，書本就會自己射出稜彈。",

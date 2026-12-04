@@ -113,9 +113,9 @@ const behaviors = Object.fromEntries(KEYS.map((k) => [`mod_${k}`, { kinds: ["roo
 
 const locale = {
   "roommod.stray_memory.name": "迷憶石", // 本作命名
-  "roommod.stray_memory.desc": "清房後出現一塊迷憶石（F 觸碰）：地圖上 {p.distance.0}–{p.distance.1} 步外的一個房間會變成「墜星」。",
+  "roommod.stray_memory.desc": "清房後出現迷憶石（按 F）：地圖上 {p.distance.0}–{p.distance.1} 步外的一個房間會變成墜星房。",
   "roommod.fallen_star.name": "墜星", // 本作命名
-  "roommod.fallen_star.desc": "敵人生命 +{p.hp}%、強度 +{p.power}%、數量 ×{p.population}；清房後的墜星祭壇可以換一個本角色的其他被動。",
+  "roommod.fallen_star.desc": "敵人生命 +{p.hp}%、強度 +{p.power}%、數量 ×{p.population}。清房後出現墜星祭壇，可以把被動換成這個角色的另一個被動。",
   "roommod.challenging_fight.name": "強敵試煉", // 本作命名
   "roommod.challenging_fight.desc": "最後一波改為 {p.miniBossCount} 隻小頭目，敵人數量 ×{p.population}（貪婪之壺的代價）。",
   "roommod.ambush.name": "伏擊", // 本作命名
@@ -123,7 +123,7 @@ const locale = {
   "roommod.distant_memories.name": "遙憶", // 本作命名
   "roommod.distant_memories.desc": "沒有戰鬥：房裡遊蕩著打不倒的幻影（移速 −50%）。打碎出口旁的夢魘之石，幻影消散，出現腐化的混沌祭壇；沒有一般祭壇。",
   "roommod.pure_dream.name": "純夢", // 本作命名
-  "roommod.pure_dream.desc": "沒有一般祭壇：敵人生命 +{p.monster.hp}%、強度 +{p.monster.power}%，倒下掉夢塵；房裡還有夢塵石與不會動的夢之雕像（打碎掉更多夢塵）。",
+  "roommod.pure_dream.desc": "沒有一般祭壇。敵人生命 +{p.monster.hp}%、強度 +{p.monster.power}%，倒下會掉夢塵；房裡還有夢塵石和不會動的夢之雕像，打碎掉更多夢塵。",
   "roommod.inversion_sigil.name": "逆印", // 本作命名
   "roommod.inversion_sigil.desc": "房內所有傷害的元素反轉（火↔寒、光↔暗）；沒有元素的傷害隨機帶上一種元素。",
   "roommod.unstable_veil.name": "亂時帷", // 本作命名
@@ -133,32 +133,32 @@ const locale = {
   "roommod.stardust_everywhere.name": "星塵遍地", // 本作命名
   "roommod.stardust_everywhere.desc": "房裡散落 {p.crystals} 顆星塵（走過去撿，每顆換 2 夢塵）；清房前星屑不斷落下，命中造成 {pct.damageRatio} 最大生命傷害（敵人加倍）。",
   "roommod.blessed_guidance.name": "祝福指引", // 本作命名
-  "roommod.blessed_guidance.desc": "房內有一座祝福指引祭壇：免費回滿生命（一次）。",
+  "roommod.blessed_guidance.desc": "祝福指引祭壇：免費，1 秒後把附近所有人的生命回滿。只能用一次。",
   "roommod.pot_of_greed.name": "貪婪之壺", // 本作命名
   "roommod.pot_of_greed.desc": "房內有一個貪婪之壺（F）：立刻倒出幾袋金幣，但下一個普通戰鬥房會變成「強敵試煉」。",
   "roommod.spawn_disintegration.name": "崩解祭壇", // 本作命名
-  "roommod.spawn_disintegration.desc": "房內有一座崩解祭壇（F，最多 {p.maxUses} 次）：付出 {p.hpCostBase}% 起、每次多 {p.hpCostPerUse}% 的生命換金幣，越用給越多。",
+  "roommod.spawn_disintegration.desc": "崩解祭壇（按 F，最多 {p.maxUses} 次）：扣 {p.hpCostBase}% 生命換金幣，每用一次多扣 {p.hpCostPerUse}%，金幣也給得更多。",
   "roommod.hidden_stash.name": "秘藏", // 本作命名
-  "roommod.hidden_stash.desc": "清房後出現一個秘藏（F）：隨機掉出三件高稀有度的記憶／精華、或金幣夢塵加一顆精華。",
+  "roommod.hidden_stash.desc": "清房後出現秘藏（按 F）：三件高稀有度的記憶或精華，或是金幣、夢塵加一顆精華。",
   "roommod.spawn_destiny.name": "命運祭壇", // 本作命名
-  "roommod.spawn_destiny.desc": "清房後出現命運祭壇：F 領取它展示的精華；站在旁邊開編輯面板（Ctrl）點精華的「升級」＝獻祭品質換一顆不同的精華（稀有度至少相同）。",
+  "roommod.spawn_destiny.desc": "清房後出現命運祭壇：按 F 拿走上面的精華；或站在旁邊按 Ctrl，點精華的「升級」，用品質換一顆不同的精華（稀有度不會變低）。",
   "roommod.maw_of_doom.name": "末日之口", // 本作命名
-  "roommod.maw_of_doom.desc": "沒有一般祭壇；清房後出現末日之口：站在旁邊開編輯面板（Ctrl）點「升級」用金幣升級記憶或精華，次數越多越貴、越可能被吞掉。",
+  "roommod.maw_of_doom.desc": "沒有一般祭壇。清房後出現末日之口：站在旁邊按 Ctrl，點「升級」用金幣升級記憶或精華。升越多次越貴，被吞掉的機率也越高。",
   "roommod.spawn_ascension.name": "昇華祭壇", // 本作命名
-  "roommod.spawn_ascension.desc": "清房後出現昇華祭壇：站在旁邊開編輯面板（Ctrl）點「升級」付金幣，把記憶或精華換成高一級稀有度的隨機同類（最多 {p.maxUses} 次）。",
+  "roommod.spawn_ascension.desc": "清房後出現昇華祭壇：站在旁邊按 Ctrl，點「升級」並付金幣，把記憶或精華換成高一級稀有度的同類（最多 {p.maxUses} 次）。",
   "roommod.spawn_hatred.name": "憎恨祭壇", // 本作命名
-  "roommod.spawn_hatred.desc": "沒有一般祭壇；清房後的憎恨祭壇讓你選詛咒強度（無／輕／重／極）：越重的詛咒換越好的獎勵，詛咒在擊殺或走過幾個房間後解除。",
+  "roommod.spawn_hatred.desc": "沒有一般祭壇。清房後出現憎恨祭壇：選一個詛咒強度（無／輕／重／極），越重獎勵越好。詛咒會在擊殺夠多敵人或走過幾個房間後解除。",
 
   // 道具互動提示
   "ui.prompt.rmm.pot": "貪婪之壺：倒出金幣（之後的戰鬥會更難）",
-  "ui.prompt.rmm.disintegration": "崩解祭壇：付 {n}% 生命換金幣（剩 {m} 次）",
-  "ui.prompt.rmm.stash": "秘藏：打開",
-  "ui.prompt.rmm.destiny": "命運祭壇：領取「{name}」；Ctrl 編輯面板點精華「升級」＝獻祭重抽（扣 {n} 品質）",
-  "ui.prompt.rmm.destinyEmpty": "命運祭壇：已領取；Ctrl 編輯面板點精華「升級」＝獻祭重抽（扣 {n} 品質）",
-  "ui.prompt.rmm.maw": "末日之口：Ctrl 開編輯，點「升級」（{n} 金幣、吞掉機率 {p}%）",
-  "ui.prompt.rmm.ascension": "昇華祭壇：Ctrl 開編輯，點「升級」換成更高稀有度（剩 {m} 次）",
-  "ui.prompt.rmm.strayMemory": "迷憶石：觸碰（一個遠方的房間會變成墜星）",
-  "ui.prompt.rmm.hatredReward": "憎恨的獎賞：領取",
+  "ui.prompt.rmm.disintegration": "崩解祭壇：扣 {n}% 生命換金幣（剩 {m} 次）",
+  "ui.prompt.rmm.stash": "打開秘藏",
+  "ui.prompt.rmm.destiny": "命運祭壇：拿走「{name}」，或按 Ctrl 點精華「升級」重抽（−{n} 品質）",
+  "ui.prompt.rmm.destinyEmpty": "命運祭壇：按 Ctrl 點精華「升級」重抽（−{n} 品質）",
+  "ui.prompt.rmm.maw": "末日之口：按 Ctrl 點「升級」（{n} 金幣，{p}% 機率被吞掉）",
+  "ui.prompt.rmm.ascension": "昇華祭壇：按 Ctrl，點「升級」提升稀有度（剩 {m} 次）",
+  "ui.prompt.rmm.strayMemory": "觸碰迷憶石（遠方一個房間會變成墜星房）",
+  "ui.prompt.rmm.hatredReward": "領取憎恨祭壇的獎勵",
   "ui.prompt.rmm.locked": "清房後才能使用",
   "ui.prompt.rmm.choice": "選擇：{text}",
   // 選項文字
@@ -166,7 +166,7 @@ const locale = {
   "rmm.chaos.haste": "技能急速 +{n}", "rmm.chaos.armor": "護甲 +{n}", "rmm.chaos.upgradeGem": "品質最低的精華 +{n} 品質", "rmm.chaos.upgradeSkill": "等級最低的記憶 +{n} 級",
   "rmm.corrupted.dodgeHaste": "迴避急速 +{n}", "rmm.corrupted.dodgeCharge": "迴避充能 +{n}", "rmm.corrupted.critChance": "暴擊率 +{pct}",
   "rmm.corrupted.fireAmp": "燃燒傷害 +{pct}", "rmm.corrupted.maxLevel": "立刻升 {n} 級", "rmm.corrupted.moveHaste": "移速 +{n}%、技能急速 +{n}",
-  "rmm.hatred.0": "不受詛咒（普通獎賞）", "rmm.hatred.1": "輕度詛咒（較好的獎賞）", "rmm.hatred.2": "重度詛咒（高稀有度獎賞）", "rmm.hatred.3": "極度詛咒（史詩以上獎賞）",
+  "rmm.hatred.0": "不要詛咒（普通獎勵）", "rmm.hatred.1": "輕度詛咒（較好的獎勵）", "rmm.hatred.2": "重度詛咒（高稀有度獎勵）", "rmm.hatred.3": "極度詛咒（史詩以上獎勵）",
   "rmm.identity": "換成被動「{name}」",
   // 詛咒的名稱與說明：src/content/batches/curses.js
   "ui.toast.rmm.hp": "生命不夠", "ui.toast.rmm.empty": "已經領過了", "ui.toast.rmm.invalid": "這座祭壇不能對它使用", "ui.toast.rmm.noPool": "沒有更高稀有度的同類", "ui.toast.rmm.used": "已經用完了",

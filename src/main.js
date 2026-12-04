@@ -26,6 +26,7 @@ import { applyMirageSkin } from "./sim/mirage_skin.js";
 import { chooseNextNode } from "./bot/route.js";
 import { t } from "./content/locale.js";
 import { loadSettings, saveSettings, SHAKE_LEVELS } from "./ui/settings.js";
+import { applyCursor } from "./ui/cursors.js"; // 遊戲畫面的游標樣式（設定 → 游標）
 import { createTitleIdle } from "./ui/title_idle.js";
 import { runLoading } from "./ui/loading_screen.js";
 import { markRunStarted } from "./ui/feature_lock.js"; // 大廳功能第一次玩鎖住：開過一局就解鎖
@@ -41,6 +42,7 @@ const input = createInput(canvas, (x, y) => renderer.screenToWorld(x, y));
 const audio = createAudio();
 const settings = loadSettings(); // 玩家設定（Esc → 設定）：鏡頭震動、音效音量
 renderer.setShakeScale(SHAKE_LEVELS[settings.shake]);
+applyCursor(settings.cursor);
 const muted = params.get("mute") === "1"; // ?mute=1：靜音（Claude 的預覽分頁用，不打擾使用者）；音效與音樂都關，改設定也不會打開
 audio.setVolume(muted ? 0 : settings.volume);
 audio.setMusicVolume(muted ? 0 : settings.music);
@@ -287,6 +289,7 @@ const actions = {
   setSetting(key, value) {
     settings[key] = value;
     if (key === "shake") renderer.setShakeScale(SHAKE_LEVELS[value] ?? 1);
+    if (key === "cursor") applyCursor(value);
     if (key === "volume" && !muted) audio.setVolume(value);
     if (key === "music" && !muted) audio.setMusicVolume(value);
     saveSettings(settings);

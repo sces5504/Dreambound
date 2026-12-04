@@ -8,6 +8,7 @@
 // 呼叫者：render/event_fx.js（skill.fx、essence.proc）、renderer.js（fxNamesIn 預先載入）。
 
 import { SKILL_FALLBACK_FX } from "../content/fx_recipes.js";
+import { NO_SHAKE_SKILLS } from "../content/skill_fx_recipes.js";
 import { hexToRgb } from "./fx_player.js";
 import { startSummonSpin } from "./enemy_anim.js"; // 召喚物原地轉一圈的姿勢（迴斬契）
 import { familyOf, recipeFamily } from "../audio/fx_sounds.js"; // 特效配方 → 種類（斬、砸地、爆炸、雷…）；聲音也用同一套分類，打擊感跟聲音一致
@@ -46,7 +47,10 @@ function fallbackFor(ev, style) {
 }
 
 export function createSkillFx(rc) {
-  const { juice, markers, shake, flash, addLight, wave, afterimages, fxp } = rc;
+  const { juice, markers, flash, addLight, afterimages, fxp } = rc;
+  let calm = false; // 這個事件的技能不震畫面（NO_SHAKE_SKILLS）
+  const shake = (k) => { if (!calm) rc.shake(k); };
+  const wave = (...a) => { if (!calm) rc.wave(...a); };
   let lastImpact = -1; // 打擊震動的節流（同一瞬間很多下只震一次；震動是累加的，src/render/renderer.js shake）
 
   /** 依特效種類補震動＋衝擊波；回傳有沒有震。big＝範圍大或是重擊；ult＝終極技。 */
@@ -65,6 +69,10 @@ export function createSkillFx(rc) {
 
   /** 畫面回饋（震動、光、標記、殘影），不畫特效。 */
   function feedback(ev, world, light) {
+    calm = NO_SHAKE_SKILLS.has(ev.skillId);
+    try { feedbackInner(ev, world, light); } finally { calm = false; }
+  }
+  function feedbackInner(ev, world, light) {
     const s = ev.shape;
     if (ev.phase === "strike" && s) {
       if (ev.quiet) return;

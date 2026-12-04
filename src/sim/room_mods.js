@@ -1,11 +1,11 @@
 // 房間修飾器的「房內效果」（規格 behavior/csharp/RoomMod_*.cs；數值在 src/content/room_mods.js）。
 // 敵人數量／換怪／生命強度加成在生成遭遇時處理（src/run/encounters.js）；獎勵變化在 src/run/run.js。
-// 這裡處理：英雄加成（加速時空）、燃燒的樹（林火）、全體回血光環（殘留的指引）、金礦石與擊殺掉金（遍地黃金）。
+// 這裡處理：英雄加成（加速時空）、燃燒的樹（林火）、全體回血光環（殘留的指引）、金礦石與擊殺掉金（遍地黃金）、指引祭壇的回復大圈（guidanceBurst）。
 // 呼叫者：world.js（createWorld → initRoomMods、stepWorld → tickRoomMods）、hero.js（applyRoomModsToHero）、progression.js（擊殺）。
 
 // 多人（docs/PLAN.md M4）：這個檔案目前只照顧第一位英雄（primaryHero）；要改成「每位英雄」。
 import { addEntity, emit, ticks, schedule } from "./world.js";
-import { primaryHero } from "./heroes.js";
+import { primaryHero, isActiveHero } from "./heroes.js";
 import { int } from "./rng.js";
 import { dist } from "./geometry.js";
 import { heal, dealDamage } from "./combat.js";
@@ -14,6 +14,32 @@ import { BATCH_ROOMMOD_HANDLERS } from "./batches/index.js";
 import { handlerTable } from "./handler_table.js";
 import { HUNTED_HANDLERS } from "./hunted.js";
 import { nextFloat, range as randRange } from "./rng.js";
+
+/** 指引祭壇的回復範圍（規格 Shrine_Guidance：range 半徑 15、explodeDelay 1 秒、healDelayByDistance 0.02 秒／格）。 */
+export const GUIDANCE_BURST = { radius: 15, delay: 1, delayPerTile: 0.02 };
+
+/**
+ * 指引祭壇啟動後：1 秒後在祭壇炸開一個半徑 15 格的回復大圈，圈裡每位還站著的英雄依距離晚一點（每格 0.02 秒）回復。
+ * healFor(hero)＝那位英雄回復多少（祭壇比例 × 最大生命；清醒夢的魚鱗／閃夢瓶由呼叫者算好）。
+ * 原本只有按的人當場回血（使用者 2026-12-04：「要像規格一樣有一個大圈圈恢復所有附近的人」）。
+ * 呼叫者：src/run/session.js（按 F 用指引祭壇）。
+ */
+export function guidanceBurst(world, x, y, healFor) {
+  const B = GUIDANCE_BURST;
+  schedule(world, B.delay, (w) => {
+    emit(w, "guidance.burst", { x, y, r: B.radius });
+    for (const h of w.heroes ?? [w.hero]) {
+      if (!isActiveHero(h)) continue;
+      const d = dist(x, y, h.x, h.y);
+      if (d > B.radius + (h.r ?? 0)) continue;
+      schedule(w, Math.max(1 / 60, d * B.delayPerTile), (w2) => {
+        if (!isActiveHero(h)) return;
+        const amount = healFor(h);
+        if (amount > 0) { heal(w2, h, amount, "guidance"); w2.flags.guidanceHealed = true; } // run 層：補過的血要寫回存檔（session.js afterStep）
+      });
+    }
+  });
+}
 
 const BASE_ROOM_MOD_HANDLERS = {
   mod_accelerated_time: {

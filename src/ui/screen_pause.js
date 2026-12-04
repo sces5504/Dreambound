@@ -3,11 +3,13 @@
 import { t } from "../content/locale.js";
 import { el, esc, hoverSounds } from "./dom.js";
 import { SHAKE_LEVELS } from "./settings.js";
+import { CURSOR_STYLES, cursorPreview } from "./cursors.js";
 import { badgesHtml } from "./run_badges.js"; // 這一局的清醒夢與詛咒（滑過看說明）
 
 export function pauseScreen({ audio, actions }) {
   const settings = actions.settings();
   const shakeBtns = Object.keys(SHAKE_LEVELS).map((k) => `<button class="btn small ${settings.shake === k ? "primary" : "ghost"}" data-shake="${k}">${esc(t("ui.settings.shake." + k))}</button>`).join("");
+  const cursorBtns = Object.keys(CURSOR_STYLES).map((k) => { const src = cursorPreview(k); return `<button class="btn small cursor-opt ${settings.cursor === k ? "primary" : "ghost"}" data-cursor="${k}" title="${esc(t("ui.settings.cursor." + k))}">${src ? `<img src="${src}" alt=""/>` : `<span class="cursor-sys">+</span>`}</button>`; }).join("");
   const node = el(`
     <div class="pause-screen">
       <div class="pause-inner panel main" data-page="main">
@@ -20,6 +22,7 @@ export function pauseScreen({ audio, actions }) {
       <div class="pause-inner panel settings hidden" data-page="settings">
         <h2>${esc(t("ui.settings"))}</h2>
         <div class="set-row"><span>${esc(t("ui.settings.shake"))}</span><div class="set-choices">${shakeBtns}</div></div>
+        <div class="set-row"><span>${esc(t("ui.settings.cursor"))}</span><div class="set-choices">${cursorBtns}</div></div>
         <div class="set-row"><span>${esc(t("ui.volume"))}</span><input type="range" min="0" max="1" step="0.05" value="${settings.volume}" data-a="vol"/><b class="set-val" data-a="volText">${Math.round(settings.volume * 100)}</b></div>
         <div class="set-row"><span>${esc(t("ui.musicVolume"))}</span><input type="range" min="0" max="1" step="0.05" value="${settings.music}" data-a="music"/><b class="set-val" data-a="musicText">${Math.round(settings.music * 100)}</b></div>
         <button class="btn" data-a="back">${esc(t("ui.back"))}</button>
@@ -34,6 +37,11 @@ export function pauseScreen({ audio, actions }) {
     audio.ui("click");
     actions.setSetting("shake", b.dataset.shake);
     node.querySelectorAll("[data-shake]").forEach((x) => { x.classList.toggle("primary", x === b); x.classList.toggle("ghost", x !== b); });
+  });
+  node.querySelectorAll("[data-cursor]").forEach((b) => b.onclick = () => {
+    audio.ui("click");
+    actions.setSetting("cursor", b.dataset.cursor);
+    node.querySelectorAll("[data-cursor]").forEach((x) => { x.classList.toggle("primary", x === b); x.classList.toggle("ghost", x !== b); });
   });
   node.querySelector('[data-a="vol"]').oninput = (e) => {
     const v = Number(e.target.value);

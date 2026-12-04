@@ -55,10 +55,10 @@ export const HERO_FX = {
   },
   // 女武神：青綠刀光、命中火花（原本素材清單的配色）
   "hero.verdedge": { "hit.color": "#43c7c0", swing: [e("melee/sword-slash", { turn: true, fit: true, k: 0.92, light: 0.4, color: "#7ff0e0" })] },
-  // 鉚影：快斬（偏紫鋼）。刀光蓋滿整個打擊範圍（射程 3 格、60°；2026-11-30 使用者：普攻斬擊範圍大一點），重擊再加一道交叉雙斬
+  // 鉚影：快斬（偏紫鋼）。刀光照打擊範圍縮放（fit；射程 3.8 格、80°，2026-12-04 加大），重擊再加一道交叉雙斬
   "hero.rivetshade": {
     "hit.color": "#c8b8ff",
-    swing: [e("melee/sword-slash", { turn: true, fit: true, k: 1.12, speed: 1.3, light: 0.4, color: "#c8c0ff" })],
+    swing: [e("melee/sword-slash", { turn: true, fit: true, k: 1.12, speed: 1.6, light: 0.4, color: "#c8c0ff" })],
     "swing.heavy": [e("melee/sword-slash", { turn: true, fit: true, k: 1.2, speed: 1.2, light: 0.45, color: "#d8d0ff" }), e("melee/double-slash", { turn: true, at: "mid", light: 0.45, color: "#d8d0ff" })],
   },
   // 硝跡：火藥槍，命中是彈著點火花
@@ -226,6 +226,7 @@ export const EVENT_FX = {
   "campfire.rest": [e("holy/heal-aoe", { speed: 1.4, light: 0.3, color: "#ffb070", opts: { reach: 50 } })],
   "shrine.appear": [e("arcane/rune-circle", { layer: "back", hold: 1.6, light: 0.35 })],
   "shrine.use": [e("arcane/mana-burst", { speed: 1.6, light: 0.35, dy: -6 }), e("holy/feather-burst", { speed: 1.6, light: 0.3, dy: -8 })],
+  "guidance.burst": [e("holy/heal-aoe", { fit: "reach", fitTo: "r", stretchY: 3.6, speed: 1.4, light: 0.45, color: "#96ffaa" })], // stretchY：heal-aoe 是很扁的側視環（上下 0.2），拉成俯視的圓（0.72，同其他地面圈） // 指引祭壇 1 秒後炸開的回復圈（半徑 15 格，跟判定一樣大）
   "guidance.use": [e("holy/heal-aoe", { speed: 1.5, light: 0.3, color: "#96ffaa", opts: { reach: 60 } }), e("holy/feather-burst", { speed: 1.6, light: 0.3, color: "#aaffbe", dy: -8 })],
   // ---- 房間修飾器（批次 roommods_more）----
   "rmm.warp": [e("explosions/implosion", { speed: 2, light: 0.25, pal: PAL.violet }), e("lightning/zap-hit", { at: "end", speed: 1.6, light: 0.25, pal: PAL.violet })], // 扭曲力場：原地收縮、終點閃現

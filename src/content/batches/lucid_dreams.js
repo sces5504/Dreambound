@@ -83,7 +83,7 @@ const locale = {
   "lucid.harmless_whispers.name": "無害低語",
   "lucid.harmless_whispers.desc": "首領與小頭目不再不可阻擋，可以被暈眩與定身；但生命 +{healthBonus}%、攻擊力與能力強度 +{powerBonus}%、韌性 {tenacity}。被控場太多次時，牠會用 {pct.shieldRatio} 生命換一層護盾。",
   "lucid.sparkling_dream_flask.name": "閃夢瓶",
-  "lucid.sparkling_dream_flask.desc": "回復球與指引祭壇不再回復生命，改成給夢塵（回復球 {pct.potionAmount}、指引祭壇 {pct.shrineAmount} 的特殊夢塵量）。",
+  "lucid.sparkling_dream_flask.desc": "回復球和指引祭壇不再回血，改給夢塵（回復球 {pct.potionAmount}、指引祭壇 {pct.shrineAmount} 的特殊夢塵量）。",
   "lucid.darkest_urge.name": "至暗衝動",
   "lucid.darkest_urge.desc": "怪物的攻擊也會傷到其他怪物。怪物擊殺怪物時升級：吸收對方 {pct.bonusMaxHealthMult} 生命、攻擊力與能力強度 +{ad}%、攻速與移速 +{attackSpeed}%、急速 +{haste}，並回滿生命。",
   "lucid.wild.name": "狂野",

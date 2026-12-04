@@ -236,10 +236,10 @@ export function createHud({ content }) {
       html = `${itemCard(content, item, esc(extra))}
         <div class="prompt-keys"><span><span class="kbd">${KEY_LABELS.interact}</span>${esc(t(run.held ? "ui.prompt.swapHeld" : "ui.prompt.pickup"))}</span>
         <span><span class="kbd hold-key">${KEY_LABELS.dismantle}</span>${esc(fmt(t("ui.prompt.dismantle"), { n: dismantlePreview(content, run, item, dustValue(content, item)) + wellRefund(item) }))}</span></div>`;
-    } else if (near?.kind === "buy") {
+    } else if (near?.kind === "goods") { // 商人的貨（外觀）：看得到說明卡與價格，按 F 或 Ctrl 打開商店選單
       const g = near.goods;
-      key = `buy${g.uid}${(run.gold ?? 0) >= g.price}`;
-      html = `${itemCard(content, g)}<div class="prompt-keys"><span><span class="kbd">${KEY_LABELS.interact}</span>${esc(fmt(t("ui.prompt.buy"), { n: g.price }))}</span>${(run.gold ?? 0) < g.price ? `<span class="warn">${esc(t("ui.toast.noGold"))}</span>` : ""}</div>`;
+      key = `goods${g.uid}`;
+      html = `${itemCard(content, g)}<div class="prompt-keys"><span><span class="kbd">${KEY_LABELS.interact}</span><span class="kbd">${KEY_LABELS.edit}</span>${esc(fmt(t("ui.prompt.shopOpen"), { n: g.price }))}</span></div>`;
     } else if (near?.kind === "merchant") {
       key = `merchant${run.platinum ?? 0}`;
       html = `<div class="prompt-line"><span class="kbd">${KEY_LABELS.edit}</span>${esc(fmt(t("ui.prompt.merchant"), { k: KEY_LABELS.edit }))}</div>`;

@@ -2,25 +2,25 @@
 // 呼叫者：demos/audio_preview（事件對照分頁）、tests/audio_events.test.mjs（檢查有沒有過期）。
 export const EVENT_SITES = {
  "telegraph": [
-  "src/sim/areas.js:57",
+  "src/sim/areas.js:58",
   "src/sim/batches/heroes_more_b_yubar.js:295",
   "src/sim/batches/roommods_more.js:168",
   "src/sim/batches/zone_snowmountain_enemies.js:61",
   "src/sim/batches/zone_special_light_moves.js:116",
   "src/sim/curses.js:225",
-  "src/sim/room_mods.js:74"
+  "src/sim/room_mods.js:96"
  ],
  "telegraph.cancel": [
-  "src/sim/areas.js:71",
-  "src/sim/areas.js:88",
+  "src/sim/areas.js:72",
+  "src/sim/areas.js:89",
   "src/sim/batches/heroes_more_b_yubar.js:310",
   "src/sim/batches/roommods_more.js:170",
   "src/sim/batches/zone_special_polaris_kit.js:258",
   "src/sim/curses.js:227",
-  "src/sim/room_mods.js:76"
+  "src/sim/room_mods.js:98"
  ],
  "area.hit": [
-  "src/sim/areas.js:91",
+  "src/sim/areas.js:92",
   "src/sim/batches/zone_darkcave_boss.js:89",
   "src/sim/batches/zone_despair_boss.js:274",
   "src/sim/batches/zone_lavaland_boss.js:303",
@@ -119,7 +119,7 @@ export const EVENT_SITES = {
   "src/sim/batches/essences_common_rare_b.js:283",
   "src/sim/batches/memories_epic_legendary_a.js:485",
   "src/sim/batches/stars_more.js:228",
-  "src/sim/batches/stars_more.js:280",
+  "src/sim/batches/stars_more.js:281",
   "src/sim/batches/stars_more_skill.js:233",
   "src/sim/progression.js:65"
  ],
@@ -128,15 +128,15 @@ export const EVENT_SITES = {
   "src/sim/batches/essences_epic_legendary.js:579",
   "src/sim/batches/heroes_more_nachia.js:60",
   "src/sim/batches/heroes_more_nachia.js:104",
-  "src/sim/batches/heroes_more_nachia.js:385",
-  "src/sim/batches/heroes_more_nachia.js:404",
+  "src/sim/batches/heroes_more_nachia.js:386",
+  "src/sim/batches/heroes_more_nachia.js:405",
   "src/sim/batches/memories_common_rare_a_common.js:275",
   "src/sim/batches/memories_common_rare_a_common.js:281",
   "src/sim/batches/memories_epic_legendary_b.js:45",
   "src/sim/batches/memories_epic_legendary_b.js:46",
-  "src/sim/batches/stars_more.js:426",
-  "src/sim/batches/stars_more.js:555",
-  "src/sim/batches/stars_more.js:559",
+  "src/sim/batches/stars_more.js:428",
+  "src/sim/batches/stars_more.js:557",
+  "src/sim/batches/stars_more.js:561",
   "src/sim/batches/stars_more_bismuth.js:96",
   "src/sim/batches/stars_more_skill.js:288",
   "src/sim/batches/zone_despair_kit.js:96",
@@ -156,8 +156,8 @@ export const EVENT_SITES = {
   "src/sim/mirage_skin.js:375",
   "src/sim/skills/common_skills.js:219",
   "src/sim/skills/common_skills.js:224",
-  "src/sim/stars.js:87",
-  "src/sim/stars.js:108",
+  "src/sim/stars.js:88",
+  "src/sim/stars.js:109",
   "src/sim/statuses.js:41",
   "src/sim/statuses.js:58",
   "src/sim/statuses.js:116"
@@ -209,7 +209,8 @@ export const EVENT_SITES = {
   "src/sim/batches/heroes_more_common.js:130"
  ],
  "summon.spawn": [
-  "src/sim/batches/heroes_more_summons.js:54"
+  "src/sim/batches/heroes_more_summons.js:58",
+  "src/sim/batches/heroes_more_summons.js:132"
  ],
  "cast": [
   "src/sim/batches/memories_common_rare_a_common.js:32",
@@ -311,7 +312,7 @@ export const EVENT_SITES = {
   "src/sim/batches/roommods_more.js:336"
  ],
  "gold.lose": [
-  "src/sim/batches/stars_more.js:362"
+  "src/sim/batches/stars_more.js:363"
  ],
  "skill.fx": [
   "src/sim/batches/stars_more_skill.js:187",
@@ -651,7 +652,7 @@ export const EVENT_SITES = {
  ],
  "inkStrike.hit": [
   "src/sim/batches/zone_special_obliviax_moves.js:275",
-  "src/sim/room_mods.js:77"
+  "src/sim/room_mods.js:99"
  ],
  "mirage.silenced": [
   "src/sim/batches/zone_special_polaris_monster.js:264",
@@ -912,11 +913,14 @@ export const EVENT_SITES = {
  "projectile.spawn": [
   "src/sim/projectiles.js:31"
  ],
+ "guidance.burst": [
+  "src/sim/room_mods.js:30"
+ ],
  "smallSoul.hit": [
-  "src/sim/room_mods.js:120"
+  "src/sim/room_mods.js:142"
  ],
  "prop.break": [
-  "src/sim/room_mods.js:147"
+  "src/sim/room_mods.js:169"
  ],
  "section.clear": [
   "src/sim/room_sections.js:87"
@@ -936,10 +940,10 @@ export const EVENT_SITES = {
   "src/sim/skills/lunge.js:88"
  ],
  "spin.tick": [
-  "src/sim/skills/common_skills.js:383"
+  "src/sim/skills/common_skills.js:384"
  ],
  "spin.end": [
-  "src/sim/skills/common_skills.js:396"
+  "src/sim/skills/common_skills.js:397"
  ],
  "pip": [
   "src/sim/skills/passives.js:37",
@@ -977,102 +981,105 @@ export const EVENT_SITES = {
  ],
  "rmm.curseLifted": [
   "src/run/run_events.js:104",
-  "src/run/session.js:236",
-  "src/run/session.js:1007"
+  "src/run/session.js:238",
+  "src/run/session.js:1028"
  ],
  "coop.give": [
-  "src/run/session.js:157"
+  "src/run/session.js:158"
  ],
  "loadout.denied": [
-  "src/run/session.js:175",
-  "src/run/session.js:203",
-  "src/run/session.js:586",
-  "src/run/session.js:594",
-  "src/run/session.js:972"
+  "src/run/session.js:177",
+  "src/run/session.js:205",
+  "src/run/session.js:593",
+  "src/run/session.js:733",
+  "src/run/session.js:993"
  ],
  "loadout.change": [
-  "src/run/session.js:370"
+  "src/run/session.js:372"
  ],
  "shrine.use": [
-  "src/run/session.js:467",
-  "src/run/session.js:482",
-  "src/run/session.js:579"
+  "src/run/session.js:469",
+  "src/run/session.js:484",
+  "src/run/session.js:581"
  ],
  "item.drop": [
-  "src/run/session.js:468",
-  "src/run/session.js:497",
-  "src/run/session.js:585",
-  "src/run/session.js:722",
-  "src/run/session.js:843",
-  "src/run/session.js:855",
-  "src/run/session.js:980",
+  "src/run/session.js:470",
+  "src/run/session.js:499",
+  "src/run/session.js:721",
+  "src/run/session.js:739",
+  "src/run/session.js:864",
+  "src/run/session.js:876",
+  "src/run/session.js:1001",
   "src/run/tutorial_lessons.js:157"
  ],
  "bossSoul.burst": [
-  "src/run/session.js:469",
-  "src/run/session.js:494",
-  "src/run/session.js:844"
+  "src/run/session.js:471",
+  "src/run/session.js:496",
+  "src/run/session.js:865"
  ],
  "bossSoul.take": [
-  "src/run/session.js:483"
+  "src/run/session.js:485"
  ],
  "exit.confirm": [
-  "src/run/session.js:550"
+  "src/run/session.js:552"
  ],
  "dreamRift.confirm": [
-  "src/run/session.js:555"
+  "src/run/session.js:557"
  ],
  "item.pickup": [
-  "src/run/session.js:564"
+  "src/run/session.js:566"
  ],
  "well.hint": [
-  "src/run/session.js:569",
-  "src/run/session.js:616",
-  "src/run/session.js:617"
+  "src/run/session.js:571",
+  "src/run/session.js:615",
+  "src/run/session.js:616"
  ],
  "guidance.use": [
-  "src/run/session.js:593"
+  "src/run/session.js:591"
  ],
  "anitya.pray": [
-  "src/run/session.js:600"
+  "src/run/session.js:599"
  ],
  "cat.pet": [
-  "src/run/session.js:606"
+  "src/run/session.js:605"
  ],
  "smallSoul.gain": [
-  "src/run/session.js:613"
+  "src/run/session.js:612"
  ],
  "shop.refresh": [
-  "src/run/session.js:621"
+  "src/run/session.js:620"
  ],
  "item.sell": [
-  "src/run/session.js:627"
+  "src/run/session.js:626"
  ],
  "item.dismantle": [
-  "src/run/session.js:643"
+  "src/run/session.js:642"
  ],
  "travel.ready": [
-  "src/run/session.js:661"
+  "src/run/session.js:660"
+ ],
+ "item.buy": [
+  "src/run/session.js:741"
  ],
  "travel.propose": [
-  "src/run/session.js:756"
+  "src/run/session.js:777"
  ],
  "travel.cancel": [
-  "src/run/session.js:776"
+  "src/run/session.js:797"
  ],
  "travel.go": [
-  "src/run/session.js:789"
+  "src/run/session.js:810"
  ],
  "chaos.appear": [
-  "src/run/session.js:854"
+  "src/run/session.js:875"
  ],
  "shrine.appear": [
-  "src/run/session.js:867",
+  "src/run/session.js:888",
   "src/run/tutorial_lessons.js:147",
   "src/run/tutorial_lessons.js:167"
  ],
  "dreamRift.appear": [
-  "src/run/session.js:868"
+  "src/run/session.js:889"
  ],
  "tutorial.lessonDone": [
   "src/run/tutorial_lessons.js:98"
@@ -1082,28 +1089,28 @@ export const EVENT_SITES = {
 export const UI_SITES = {
  "hover": [
   "src/ui/dom.js:11",
-  "src/ui/edit_panel.js:121",
+  "src/ui/edit_panel.js:124",
   "src/ui/mates_panel.js:79"
  ],
  "equip": [
-  "src/ui/edit_panel.js:109",
+  "src/ui/edit_panel.js:112",
   "src/ui/star_board.js:102"
  ],
  "deny": [
-  "src/ui/edit_panel.js:109",
+  "src/ui/edit_panel.js:112",
   "src/ui/screen_select.js:155",
   "src/ui/star_board.js:99"
  ],
  "open": [
-  "src/ui/lobby_help.js:40",
-  "src/ui/screen_lobby.js:181",
-  "src/ui/screen_lobby.js:214",
-  "src/ui/screen_pause.js:30",
+  "src/ui/lobby_help.js:43",
+  "src/ui/screen_lobby.js:186",
+  "src/ui/screen_lobby.js:219",
+  "src/ui/screen_pause.js:33",
   "src/ui/screen_select.js:162"
  ],
  "click": [
-  "src/ui/lobby_help.js:42",
-  "src/ui/lobby_help.js:75",
+  "src/ui/lobby_help.js:45",
+  "src/ui/lobby_help.js:78",
   "src/ui/lucid_window.js:55",
   "src/ui/lucid_window.js:68",
   "src/ui/mates_panel.js:68",
@@ -1112,21 +1119,22 @@ export const UI_SITES = {
   "src/ui/screen_codex.js:224",
   "src/ui/screen_codex.js:225",
   "src/ui/screen_codex.js:232",
-  "src/ui/screen_lobby.js:79",
   "src/ui/screen_lobby.js:80",
   "src/ui/screen_lobby.js:81",
   "src/ui/screen_lobby.js:82",
-  "src/ui/screen_lobby.js:84",
+  "src/ui/screen_lobby.js:83",
   "src/ui/screen_lobby.js:85",
   "src/ui/screen_lobby.js:86",
   "src/ui/screen_lobby.js:87",
-  "src/ui/screen_lobby.js:182",
-  "src/ui/screen_lobby.js:194",
-  "src/ui/screen_lobby.js:215",
-  "src/ui/screen_lobby.js:251",
+  "src/ui/screen_lobby.js:88",
+  "src/ui/screen_lobby.js:187",
+  "src/ui/screen_lobby.js:199",
+  "src/ui/screen_lobby.js:220",
+  "src/ui/screen_lobby.js:256",
   "src/ui/screen_map.js:167",
-  "src/ui/screen_pause.js:34",
-  "src/ui/screen_pause.js:43",
+  "src/ui/screen_pause.js:37",
+  "src/ui/screen_pause.js:42",
+  "src/ui/screen_pause.js:51",
   "src/ui/screen_results.js:40",
   "src/ui/screen_results.js:41",
   "src/ui/screen_select.js:97",
@@ -1141,17 +1149,17 @@ export const UI_SITES = {
   "src/ui/screen_title.js:28"
  ],
  "close": [
-  "src/ui/lobby_help.js:72",
+  "src/ui/lobby_help.js:75",
   "src/ui/lucid_window.js:64",
   "src/ui/screen_codex.js:243",
-  "src/ui/screen_lobby.js:257",
+  "src/ui/screen_lobby.js:262",
   "src/ui/screen_map.js:197",
-  "src/ui/screen_pause.js:31",
+  "src/ui/screen_pause.js:34",
   "src/ui/star_board.js:106"
  ],
  "start": [
-  "src/ui/lobby_help.js:89",
-  "src/ui/screen_lobby.js:218",
+  "src/ui/lobby_help.js:92",
+  "src/ui/screen_lobby.js:223",
   "src/ui/screen_select.js:167"
  ]
 };

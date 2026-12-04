@@ -14,7 +14,7 @@ import { rebuildHero } from "../sim/hero.js";
 import { dist } from "../sim/geometry.js";
 import {
   newRun, enterNode, roomSetup, onRoomCleared, onHeroDied, summarizeWorld, heroSetupOf, leaveRoom,
-  advanceZone, concludeEnding, enterDreamZone, leaveFinalZone, hasStartRoom, enterStartRoom, useShrine, bossSoulUse, bossSoulBurst, stockShopFor, buyItem, sellHeld, useGuidance, prayAnitya, absorbSmallSoul, petCat, upgradeItem, dismantleEquipped, sellEquipped, pickUp, placeHeld, dropHeld, dismantle, swapSkills, swapGems, unequip, dropMiniBossReward, refreshShop, ACTIVE_SLOTS,
+  advanceZone, concludeEnding, enterDreamZone, leaveFinalZone, hasStartRoom, enterStartRoom, useShrine, bossSoulUse, bossSoulBurst, stockShopFor, buyItem, hasMerchant, sellHeld, useGuidance, prayAnitya, absorbSmallSoul, petCat, upgradeItem, dismantleEquipped, sellEquipped, pickUp, placeHeld, dropHeld, dismantle, swapSkills, swapGems, unequip, dropMiniBossReward, refreshShop, ACTIVE_SLOTS,
 } from "./run.js";
 import { createSaveStore } from "./save.js";
 import { applyWorldFlags } from "./run_events.js";
@@ -33,6 +33,7 @@ import { syncLucidFromWorld, lucidGuidance } from "./lucid_run.js"; // 清醒夢
 import { editLocked } from "../sim/curses.js"; // 詛咒「淡憶」：封住的槽不能編輯
 import { isCoop, baseRun, playerRun, playerRuns, playerCount, newCoopRun, spreadRoomEntry, migrateCoopRun, giveCurrency } from "./players.js"; // 多人：每位玩家的視角
 import { pushFocus, popFocus, isActiveHero, isPresentHero } from "../sim/heroes.js";
+import { guidanceBurst } from "../sim/room_mods.js"; // 指引祭壇的回復大圈
 import { heroMaxHp } from "./run.js";
 import { COOP_SAVE_KEY, COOP_RESULT_KEY } from "./save.js";
 import { isAdjacent } from "./mapgen.js";
@@ -160,6 +161,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       if (!run || run.phase !== "room" || !hero?.alive) return { ok: false, reason: "not-in-room" };
       if (s.world.flags.editLocked) return { ok: false, reason: "locked" }; // 終局：技能編輯鎖（三誓斷界者死亡後）
       if (editLocked(s.world, op, hero)) return { ok: false, reason: "locked" }; // 詛咒「淡憶」：被封住的槽不能編輯（src/sim/curses.js）
+      if (op.type === "buy") return buyFromMenu(op.uid); // 商店選單（編輯面板的「商人」區）
       const r = op.type === "swapSkills" ? swapSkills(run, op.a, op.b)
         : op.type === "swapGems" ? swapGems(run, op.from, op.to)
         : op.type === "unequip" ? unequip(run, op.target, hero)
@@ -524,7 +526,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       if (d <= bestD) { best = item; bestD = d; }
     }
     if (best) return { kind: "item", item: best };
-    for (const g of w.loot.shop ?? []) { const d = dist(h.x, h.y, g.x, g.y); if (d <= PICKUP_RANGE) return exitD < d ? { kind: "exit" } : { kind: "buy", goods: g }; }
+    for (const g of w.loot.shop ?? []) { const d = dist(h.x, h.y, g.x, g.y); if (d <= PICKUP_RANGE) return exitD < d ? { kind: "exit" } : { kind: "goods", goods: g }; } // 地上的貨＝外觀；按 F／Ctrl 打開商店選單
     // 道具、商人、祭壇：取最近的一個（避免重疊時某個永遠按不到）
     const cands = [];
     for (const p of w.loot.props ?? []) {
@@ -579,18 +581,15 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       emit(w, "shrine.use", { x: w.loot.shrine.x, y: w.loot.shrine.y, type: w.loot.shrine.type });
       return;
     }
-    if (target?.kind === "buy") {
-      const r = buyItem(content, run, target.goods.uid, target.goods);
-      if (r.ok && coopRun()) r.item.claim = run.playerId; // 多人：買到的東西掉在地上、保留給買的人（規格 COOP_RULES 第 3 節）
-      if (r.ok) emit(w, "item.drop", { x: r.item.x, y: r.item.y, kind: r.item.kind, id: r.item.id, bought: true, ...(r.item.claim ? { claim: r.item.claim } : {}) });
-      else emit(w, "loadout.denied", { reason: r.reason });
-      if (r.ok) tradePotion(w);
-      commit("buy", r, { uid: target.goods.uid });
-      return;
-    }
+    if (target?.kind === "goods") { s.requestEdit = true; return; } // 商人的貨：打開編輯面板的商店區（使用者 2026-12-04：「商人購買互動改成 Ctrl 之後選單」）
     if (target?.kind === "guidance") {
       const r = useGuidance(content, run, target.prop.index, w.hero.maxHp);
-      if (r.ok) { const heal = lucidGuidance(content, run, w, target.prop, r.heal); w.hero.hp = Math.min(w.hero.maxHp, w.hero.hp + heal); emit(w, "guidance.use", { x: target.prop.x, y: target.prop.y, heal: Math.round(heal) }); } // 清醒夢：魚鱗恢復、閃夢瓶改給夢塵（src/run/lucid_run.js）
+      if (r.ok) {
+        // 1 秒後炸開半徑 15 格的回復圈，圈裡每位英雄都回復（src/sim/room_mods.js guidanceBurst）。按的人：清醒夢的魚鱗恢復、閃夢瓶改給夢塵（src/run/lucid_run.js）；隊友照祭壇比例
+        const user = w.hero, ratio = target.prop.healRatio ?? 0, userHeal = lucidGuidance(content, run, w, target.prop, r.heal);
+        guidanceBurst(w, target.prop.x, target.prop.y, (h) => (h === user ? userHeal : w.lucidFx?.flask ? 0 : h.maxHp * ratio));
+        emit(w, "guidance.use", { x: target.prop.x, y: target.prop.y, heal: Math.round(userHeal) });
+      }
       else emit(w, "loadout.denied", { reason: r.reason });
       commit("guidance", r);
       return;
@@ -723,6 +722,28 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     });
     commit("shrine", { ok: true }, { node, count: got.length });
   }
+  /**
+   * 商店選單買東西（編輯面板的「商人」區，edit op { type:"buy", uid }）：付錢後直接拿到（自動裝進空槽或拿在手上，同撿起）；
+   * 手上已經拿著東西就掉在腳邊（多人：保留給買的人，規格 COOP_RULES 第 3 節）。地上的貨架只是外觀，賣掉就不見。
+   */
+  function buyFromMenu(uid) {
+    const run = s.run, w = s.world, hero = w.hero;
+    if (!hasMerchant(content, run)) return { ok: false, reason: "no-merchant" };
+    const r = buyItem(content, run, uid, hero);
+    if (!r.ok) { emit(w, "loadout.denied", { reason: r.reason }); return commit("buy", r, { uid }); }
+    const item = r.item;
+    const took = run.held ? { ok: false } : pickUp(content, run, item.uid, hero);
+    if (took.ok) Object.assign(r, { taken: true, placed: took.placed, merged: !!took.merged, held: !!took.held });
+    else {
+      if (coopRun()) item.claim = run.playerId;
+      emit(w, "item.drop", { x: item.x, y: item.y, kind: item.kind, id: item.id, bought: true, ...(item.claim ? { claim: item.claim } : {}) });
+    }
+    emit(w, "item.buy", { x: hero.x, y: hero.y, price: r.price ?? 0, kind: item.kind, id: item.id });
+    tradePotion(w);
+    syncLoot();
+    return commit("buy", r, { uid });
+  }
+
   /** 這件地上物品現在被別人保留著嗎（多人；保留的人倒地或不在了就放開）。要在 forPlayer 裡呼叫。 */
   function reservedForOther(w, item) {
     if (!coopRun() || !item.claim || item.claim === s.run.playerId) return false;
@@ -871,6 +892,11 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       syncLoot();
     }
     // 戰鬥中被擋下的提交：清房後補存（被獵人佔領的回訪房不走上面的清房分支，也要存）
+    if (w.flags.guidanceHealed) { // 指引祭壇的回復圈 1 秒後才補血：補完再提交一次，重開遊戲才不會退回補血前（persistHpAfterClear）
+      w.flags.guidanceHealed = false;
+      if (coopRun()) runRef.players.forEach((_, i) => forPlayer(i, () => commit("guidanceHeal", { ok: true })));
+      else commit("guidanceHeal", { ok: true });
+    }
     if (s.unsavedCommits && w.flags.cleared && run.phase === "room") { s.unsavedCommits = false; store.save(run); }
     // 迎接波打完、房間也清了：記下來（不記的話每次重開遊戲都再刷一次迎接波、再拿一次它的金幣，出口也重新鎖上）
     if (w.welcome?.state === "done" && run.roomEntry?.hunted && run.phase === "room" && run.cleared.includes(run.currentNode)) { run.roomEntry.hunted = false; store.save(run); }
