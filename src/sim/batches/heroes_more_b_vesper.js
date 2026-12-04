@@ -261,6 +261,8 @@ export const anvilSanctum = {
     });
     castComplete(world, hero, skill);
   },
+  // 再按要等多久（只給 HUD 看，src/ui/hud.js；回傳 { at：可以再按的 tick, total：這段等待的總 tick }）
+  recastWait: (world, hero, skill) => ({ at: skill.state.ground?.movableAt ?? 0, total: ticks(skill.params.moveAfter) }),
   recast(world, hero, skill) {
     const g = skill.state.ground;
     if (!g || world.tick < g.movableAt) return; // 可以按很多次（使用者指示）；場地壽命仍從最初建立算

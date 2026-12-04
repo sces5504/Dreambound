@@ -30,6 +30,13 @@ export function createInput(canvas, screenToWorld) {
   // 不然對著 A 按到一半走到 B 旁邊，B 會沿用進度馬上被拆掉（2026-12-03 修）。
   // tapDismantle：main.js 設成 true 時（多人的過房提案進行中、旁邊沒有東西可拆）按一下 G 就送出（＝取消提案），不用按住。
   let holdStart = 0, holdFired = false, holdKey = null, holdKeyOf = () => "any", tapDismantle = false;
+  // 蓄力＝按住（使用者 2026-12-05：「按住才蓄力，放掉就相當於目前的再按一次」）：模擬照舊只收「再按一次」。
+  //   每 tick 看：這個槽正在蓄力（main.js 的 chargingOf）而按鍵已經放開 → 送一次按下＝放出。用「現況」判斷而不是放開那一瞬間，
+  //   快速點一下（蓄力在下一 tick 才開始）、多人客端（蓄力晚一點才回來）都對；送出後還在蓄力就隔 RELEASE_RESEND 毫秒再送（被擋下的再按）。
+  const RELEASE_RESEND = 250;
+  let chargingOf = () => false, rightDown = false;
+  const releaseSent = {};
+  const slotHeld = (slot) => (slot === "q" ? rightDown : keys.has({ w: "KeyQ", e: "KeyE", r: "KeyR" }[slot]));
   const syncHold = () => {
     const key = holdKeyOf() ?? null;
     if (key === holdKey) return;
@@ -47,19 +54,19 @@ export function createInput(canvas, screenToWorld) {
     if (["Space", "ArrowUp", "ArrowDown"].includes(ev.code)) ev.preventDefault();
   });
   window.addEventListener("keyup", (ev) => { keys.delete(ev.code); if (ev.code === "KeyG") holdStart = 0; });
-  window.addEventListener("blur", () => { keys.clear(); mouseDown = false; });
+  window.addEventListener("blur", () => { keys.clear(); mouseDown = false; rightDown = false; });
   canvas.addEventListener("mousemove", (ev) => { mouseX = ev.clientX; mouseY = ev.clientY; });
   window.addEventListener("mousemove", (ev) => { mouseX = ev.clientX; mouseY = ev.clientY; });
   canvas.addEventListener("mousedown", (ev) => {
     if (!mouseEnabled) return;
     if (ev.button === 0) { mouseDown = true; pressed.add("attack"); } // 快速點擊也至少揮一刀
-    if (ev.button === 2) pressed.add("q");
+    if (ev.button === 2) { rightDown = true; pressed.add("q"); }
   });
-  window.addEventListener("mouseup", (ev) => { if (ev.button === 0) mouseDown = false; });
+  window.addEventListener("mouseup", (ev) => { if (ev.button === 0) mouseDown = false; if (ev.button === 2) rightDown = false; });
   canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
 
   return {
-    set enabled(v) { enabled = v; if (!v) { keys.clear(); mouseDown = false; pressed.clear(); } },
+    set enabled(v) { enabled = v; if (!v) { keys.clear(); mouseDown = false; rightDown = false; pressed.clear(); } },
     get enabled() { return enabled; },
     set mouseEnabled(v) { mouseEnabled = v; if (!v) mouseDown = false; },
     /** G 按住的進度 0–1（0＝沒在按或已送出）；HUD 的圈與按住音效用。 */
@@ -67,10 +74,17 @@ export function createInput(canvas, screenToWorld) {
     /** fn()＝現在按住 G 會拆的那一件的代號（物品 uid、"held"；沒有＝null）。沒設＝不分目標（舊行為）。 */
     set holdKeyOf(fn) { holdKeyOf = fn; },
     set tapDismantle(v) { tapDismantle = !!v; },
+    /** fn(slot)＝自己的英雄這個槽正在蓄力（放開按鍵＝放出）。 */
+    set chargingOf(fn) { chargingOf = fn; },
     /** 取出這個 tick 的命令。 */
     command() {
       syncHold();
       if (holding() && performance.now() - holdStart >= DISMANTLE_HOLD * 1000) { holdFired = true; pressed.add("dismantle"); }
+      const now = performance.now();
+      for (const slot of ["q", "w", "e", "r"]) {
+        if (!chargingOf(slot) || slotHeld(slot)) { releaseSent[slot] = 0; continue; }
+        if (now - (releaseSent[slot] || 0) >= RELEASE_RESEND) { pressed.add(slot); releaseSent[slot] = now; }
+      }
       let mx = 0, my = 0;
       if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
       if (keys.has("KeyD") || keys.has("ArrowRight")) mx += 1;

@@ -116,7 +116,7 @@ const locale = {
   "skill.somersault.name": "騰空翻",
   "skill.somersault.desc": "躍起 {p.jump} 秒，期間無敵並可穿過敵人，移動速度 +{p.speed}%（{p.speedTime} 秒內衰減）。暴擊率 +{pct.critBase}＋{pct.critPerLevel}/級，持續 {p.critTime} 秒。每次攻擊（攻擊效果）縮減此記憶冷卻 {p.cdCutOnAttack} 秒。冷卻 {p.cooldown} 秒。",
   "skill.static_discharge.name": "靜電逸散",
-  "skill.static_discharge.desc": "蓄積閃電（再按放出，最長 {p.maxCharge} 秒），蓄力期間護甲 +{p.armorBase}＋{p.armorPerLevel}/級。放出時引爆，依蓄力時間造成 {dmg.min}～{dmg.max}；蓄力 {p.chargeTime} 秒時傷害與範圍最大（{p.radius} 格），擊退並使敵人移動速度 −{p.slow}% {p.slowTime} 秒。護甲在引爆 {p.armorLinger} 秒後消失。冷卻 {p.cooldown} 秒。",
+  "skill.static_discharge.desc": "按住蓄積閃電（放開放出，最長 {p.maxCharge} 秒），蓄力期間護甲 +{p.armorBase}＋{p.armorPerLevel}/級。放出時引爆，依蓄力時間造成 {dmg.min}～{dmg.max}；蓄力 {p.chargeTime} 秒時傷害與範圍最大（{p.radius} 格），擊退並使敵人移動速度 −{p.slow}% {p.slowTime} 秒。護甲在引爆 {p.armorLinger} 秒後消失。冷卻 {p.cooldown} 秒。",
   "skill.little_baam.name": "召喚芒童",
   "rarity.unique": "獨特", // 獨特稀有度的顯示名（與 essences_common_rare 批次相同）
   "skill.little_baam.desc": "在 {p.range} 格內的目標地點召喚不會移動的芒童（{p.baamHp} 生命、{p.baamArmor} 護甲），持續 {p.duration} 秒，每 {p.attackCooldown} 秒攻擊 {p.attackRange} 格內最近的敵人，造成 {dmg.zap}。最多同時 {p.maxCount} 隻。{p.charges} 充能，冷卻一次補滿全部充能。冷卻 {p.cooldown} 秒。",

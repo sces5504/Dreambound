@@ -364,6 +364,8 @@ export const whirlBlade = {
     emitFx(world, skill, "buff", { x: hero.x, y: hero.y, seconds: p.duration });
     castComplete(world, hero, skill);
   },
+  // 再按要等多久（只給 HUD 看，src/ui/hud.js；回傳 { at：可以再按的 tick, total：這段等待的總 tick }）
+  recastWait: (world, hero, skill) => ({ at: skill.state.recastOpen ?? 0, total: ticks(skill.params.recastAfter) }),
   recast(world, hero, skill) {
     if (world.tick < skill.state.recastOpen) return;
     if (hero.action?.kind === "spin" && hero.action.slot === skill.slot) hero.action = null;

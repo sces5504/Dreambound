@@ -127,7 +127,7 @@ const locale = {
   "skill.mass_protection.name": "魔力護盾", // 規格 portable 原創名
   "skill.mass_protection.desc": "獲得 {pct.shieldAp} 法力的護盾，在 {p.shieldDuration} 秒內逐漸消散。冷卻 {p.cooldown} 秒。",
   "skill.pew.name": "蓄力火彈", // 規格 portable 原創名
-  "skill.pew.desc": "按下蓄力、再按射出火彈（{p.chargeMax} 秒自動射出），穿透命中的所有敵人，依蓄力造成 {dmg.min}～{dmg.max}；蓄滿 {p.chargeFull} 秒時最寬、最痛，蓄力過半標為暴擊。未蓄滿就射出返還最多 {pct.refundMax} 冷卻。冷卻 {p.cooldown} 秒。",
+  "skill.pew.desc": "按住蓄力、放開射出火彈（{p.chargeMax} 秒自動射出），穿透命中的所有敵人，依蓄力造成 {dmg.min}～{dmg.max}；蓄滿 {p.chargeFull} 秒時最寬、最痛，蓄力過半標為暴擊。未蓄滿就射出返還最多 {pct.refundMax} 冷卻。冷卻 {p.cooldown} 秒。",
   "skill.purgatory.name": "煉獄烈焰", // 規格 portable 原創名
   "skill.purgatory.desc": "{p.delay} 秒後對 {p.range} 格內指定地點（半徑 {p.radius} 格）的所有敵人造成 {dmg.blast} 並擊飛；每命中一個敵人回復 {pct.healAp} 法力的生命，首領 ×{p.bossHealMultiplier}。冷卻 {p.cooldown} 秒。",
   "skill.sneeze.name": "大噴嚏", // 規格 portable 原創名

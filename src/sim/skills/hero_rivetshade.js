@@ -181,7 +181,7 @@ export const crossEdge = {
 /**
  * 星座「藍之型」（Se_Star_Husk_F_LA_BlueFormOnly）：旋轉型的無敵起手 +50%，可移動地蓄力（最多 chargeTime 秒，「疾交錯」再 ×(1−chargeCut)）；
  * 蓄力期間跟一般旋轉型一樣速度 +100%（隨時間衰減）。規格蓄力時另有 30% 自身緩速——使用者規則「招式不影響移動」優先，不做。
- * 再按（＝放開，本作沒有放開事件）提早結束無敵並立刻旋斬；蓄越久範圍越大（最多 +20%）。
+ * 再按（＝放開按鍵；輸入層 src/input/input.js 在放開時送出）提早結束無敵並立刻旋斬；蓄越久範圍越大（最多 +20%）。
  */
 function startBlueCharge(world, hero, skill, slot) {
   const p = skill.params, st = p.star;

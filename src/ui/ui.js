@@ -9,6 +9,7 @@ import { mapScreen } from "./screen_map.js";
 import { resultsScreen } from "./screen_results.js";
 import { pauseScreen } from "./screen_pause.js";
 import { codexScreen, previewBar } from "./screen_codex.js";
+import { profileScreen } from "./screen_profile.js";
 import { createHud } from "./hud.js";
 import { createEditPanel } from "./edit_panel.js";
 import { setStatSource } from "./item_view.js";
@@ -24,6 +25,7 @@ export function createUi({ content, audio, actions }) {
   const rollSeed = () => Math.floor(Math.random() * 99999); // 顯示層亂數（不影響模擬）
   const selectState = { seed: rollSeed() };
   const codexState = {};
+  const profileState = {}; // 個人檔案選到的角色
   let screenKey = "";
   const scroll = {}; // 捲動區（data-keep-scroll 名稱）→ 上次的位置；離開圖鑑去看技能預覽再回來也保留
 
@@ -41,6 +43,12 @@ export function createUi({ content, audio, actions }) {
   return {
     title: (hasSave) => show(`title${hasSave}`, () => titleScreen(ctx, hasSave)),
     codex: () => show(`codex${codexState.tab}${codexState.sel}`, () => codexScreen({ ...ctx, actions: { ...actions, refresh: () => {} } }, codexState)),
+    /** 個人檔案（screen_profile.js）：點角色換大張形象圖。 */
+    profile: () => {
+      if (!screenKey.startsWith("profile")) profileState.heroId = undefined; // 從標題進來：先顯示最常玩的角色
+      show(`profile${profileState.heroId ?? ""}`, () => profileScreen(ctx, profileState));
+      screenKey = `profile${profileState.heroId ?? ""}`; // 建好才知道預設的角色：鍵對上，不再重建一次（點別的角色＝鍵變了＝重建）
+    },
     /** 大廳（screen_lobby.js：選角面板＋既視感＋多人／教學空位）。 */
     lobby: () => {
       if (!screenKey.startsWith("lobby")) selectState.seed = rollSeed(); // 每次進大廳都重新骰種子（同一次開網頁連玩好幾局不會一直是同一張地圖、同樣的掉落）
@@ -48,7 +56,7 @@ export function createUi({ content, audio, actions }) {
       show(`lobby${selectState.heroId ?? ""}${actions.mp?.key() ?? ""}`, () => { const node = lobbyScreen(ctx, selectState); node.classList.toggle("no-rise", again); return node; }); // 多人：房間狀態變了也重畫（座位、準備、連線狀態）
     },
     /** opts.picking：多人在出口選全隊的下一個房間（房間還在跑，地圖蓋在上面；src/ui/screen_map.js）。 */
-    map: (run, opts) => show(`map${run.zoneId}${run.currentNode}${run.phase}${run.devFreeTravel ? 1 : 0}${opts?.picking ? "pick" : ""}`, () => mapScreen(ctx, run, opts)),
+    map: (run, opts) => show(`map${run.zoneId}${run.currentNode}${run.phase}${run.devFreeTravel ? 1 : 0}${run.devScout ? 1 : 0}${opts?.picking ? "pick" : ""}`, () => mapScreen(ctx, run, opts)),
     results: (run) => show("results", () => resultsScreen(ctx, run)),
     pause: (canRestart) => show(`pause${canRestart}`, () => pauseScreen(ctx, canRestart)),
     clearScreen: () => show("none", null),

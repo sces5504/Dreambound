@@ -292,7 +292,7 @@ const locale = {
   "skill.anvil_charge.name": "護盾衝鋒", // 本作命名
   "skill.anvil_charge.desc": "獲得 {pct.shieldRatio} 最大生命的護盾 {p.shieldTime} 秒並朝游標衝刺最多 {p.distance} 格（途中不受碰撞，但不是無敵）。撞到敵人時立刻停下，對前方敵人造成 {pct.hpRatio} 最大生命的物理傷害並擊退、擊飛。結束時重置普攻。{p.charges} 充能、每 {p.rechargeTime} 秒補 1。",
   "skill.scorch_slam.name": "烈陽重錘", // 本作命名
-  "skill.scorch_slam.desc": "按下開始把烈陽之力灌進錘中（{p.chargeTime} 秒蓄滿，最長 {p.timeout} 秒），再按一次砸向地面：前方長方形 {dmg.min} → {dmg.max}（依蓄力），暈眩 {p.stunMin}–{p.stunMax} 秒；蓄滿時暴擊。蓄力中不可阻擋、護甲 +{p.armorBase}＋{p.armorPerLevel}/級。冷卻 {p.cooldown} 秒。",
+  "skill.scorch_slam.desc": "按住把烈陽之力灌進錘中（{p.chargeTime} 秒蓄滿，最長 {p.timeout} 秒），放開砸向地面：前方長方形 {dmg.min} → {dmg.max}（依蓄力），暈眩 {p.stunMin}–{p.stunMax} 秒；蓄滿時暴擊。蓄力中不可阻擋、護甲 +{p.armorBase}＋{p.armorPerLevel}/級。冷卻 {p.cooldown} 秒。",
   "skill.vow_leap.name": "跳躍錘擊", // 本作命名
   "skill.vow_leap.desc": "躍向 {p.range} 格內游標附近的敵人（{p.nearDistance} 格內則原地）並揮下戰錘：落點半徑 {p.radius} 格 {dmg.stomp}，觸發攻擊效果。每次攻擊效果觸發，此技能冷卻減少 {p.cooldown} 秒的 {pct.cooldownCut}×強度。冷卻 {p.cooldown} 秒。",
   "skill.anvil_sanctum.name": "聖土庇護", // 本作命名
@@ -311,7 +311,7 @@ const locale = {
   "skill.ether_loop.name": "迴旋光梭", // 本作命名
   "skill.ether_loop.desc": "射出前進 {p.length} 格後飛回身邊的光梭，去程與回程各命中一次：{dmg.path}。{p.window} 秒內再按（沒按則光梭回到身上時）在光梭處爆炸：{dmg.explode}，定身 {p.root} 秒；只炸到一個敵人時傷害 +{pct.singleAmp} 並暴擊。冷卻 {p.cooldown} 秒。",
   "skill.nova_burst.name": "新星爆發", // 本作命名
-  "skill.nova_burst.desc": "在游標處（{p.range} 格內）生成逐漸變大的星體，緩速範圍內敵人 {pct.slow}，最多吟唱 {p.maxChannel} 秒（不能普攻與施放記憶）。再按引爆：{dmg.burst}，蓄力 {p.chargeFull} 秒內傷害提升到 ×{p.maxMult}、蓄滿時暴擊。施放與再按引爆時迴避充能全滿。引爆後才開始冷卻 {p.cooldown} 秒。",
+  "skill.nova_burst.desc": "在游標處（{p.range} 格內）生成逐漸變大的星體，緩速範圍內敵人 {pct.slow}，最多吟唱 {p.maxChannel} 秒（不能普攻與施放記憶），要一直按住。放開引爆：{dmg.burst}，蓄力 {p.chargeFull} 秒內傷害提升到 ×{p.maxMult}、蓄滿時暴擊。施放與放開引爆時迴避充能全滿。引爆後才開始冷卻 {p.cooldown} 秒。",
   "skill.star_cataclysm.name": "隕星天降", // 本作命名
   "skill.star_cataclysm.desc": "{p.duration} 秒內獲得 {p.shieldAp} AP 護盾、法力 +{p.apBase}%＋{p.apPerLevel}%/級。期間可再按 {p.reuses} 次，在游標處降下落擊：{p.delay} 秒後起 {p.meteors} 顆星每 {p.meteorGap} 秒依序落地，半徑 {p.radius} 格共 {dmg.meteor}（每顆 1/{p.meteors}），每顆暈眩 {p.stun} 秒。增益結束後才開始充能。",
   "skill.still_breath.name": "靜心冥想", // 本作命名
@@ -375,7 +375,7 @@ const fx = {
   // 燼泉禮：太陽光爆＋火環；增益 6 秒期間身上一直有火焰、迸出的火星與頭上的橘色日輪（使用者指示 2026-12-02「特效不夠，期間身上要有 buff 特效」；跟焚身的差別＝日輪）；追加火焰是小閃光
   "skill.sun_rite": { cast: [], strike: [e("holy/sunburst", { speed: 1.3, light: 0.5, color: "#ff8a30" }), e("fire/fire-ring", { speed: 2, fit: "reach", light: 0.3 })], "strike.small": [e("impacts/hit-flash")],
     buff: [...riseAura({ hold: "seconds" }, { count: 9, color: "#ff8a3a" }), ...orbitAura({ hold: "seconds" }, { count: 3, speed: 1.2, color: "#ffb060" }), e("holy/halo", { at: "hero", follow: true, hold: "seconds", light: 0.35, color: "#ff9a40" }), ...heldFx("fire/spirit-flame", { hold: "seconds" }, { layer: "back", light: 0.3 })] }, // 2026-12-03：原本的 status/rage、status/burning 會在英雄身上畫出替身人形 → 換成背後的火焰、往上的火星、繞身的火點
-  "skill.steadfast_anvil": { strike: [e("impacts/shield-block", { at: "hero", face: true, speed: 1.4 })] }, // 堅砧：推擊
+  "skill.steadfast_anvil": { strike: [] }, // 堅砧：推擊不播特效（使用者 2026-12-05：「1/4 盾特效移除」；留空陣列＝不退回預設特效）
   "skill.mercy_hammer": { strike: [e("melee/spear-sweep", { at: "hero", turn: true, speed: 1.4 }), e("holy/feather-burst", { at: "tip", speed: 1.6 })], stack: [e("nature/healing-bloom", { at: "hero", speed: 2 }), ...riseAura(onState("until"), { count: 9 })] }, // 慈光錘：光弧揮擊；疊層還在的期間腳邊往上飄金色光點（使用者指示 2026-12-03：持續型增益期間身上要有特效）
   // 星屑
   "skill.star_flicker": { blink: [e("arcane/blink-in", { actor: "hero", at: "end", speed: 1.6 }), e("arcane/blink-out", { actor: "hero", at: "hero", speed: 1.6 })] }, // 閃星：瞬移

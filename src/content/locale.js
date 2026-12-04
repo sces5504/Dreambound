@@ -24,15 +24,15 @@ export const LOCALE = {
     "skill.ember_muzzle.name": "烈焰霰彈", "skill.ember_muzzle.desc": "向前轟出火焰：近距錐形 {dmg.near}（必定暴擊、擊退 {p.knockback} 格），遠距錐形 {dmg.far}；自己後座退 {p.recoil} 格。冷卻 {p.cooldown} 秒。",
     "skill.fire_load.name": "燃燒彈匣", "skill.fire_load.desc": "重置普攻，攻速 +{p.hasteBase}% {p.hasteTime} 秒（每射刷新）。接下來 {p.shots} 發各追加 {dmg.load}，每發給 {p.speedBonus}% 移速 {p.speedTime} 秒；第 {p.shots} 發後加成結束。冷卻 {p.cooldown} 秒。",
     "skill.gap_shot.name": "穿透連射", "skill.gap_shot.desc": "連射 3 發穿透彈（各穿透 {p.pierce} 個敵人）：每發 {dmg.shot}。{p.charges} 充能，冷卻 {p.cooldown} 秒。",
-    "skill.fix_star.name": "蓄力狙擊", "skill.fix_star.desc": "按下蓄力（{p.chargeTime} 秒蓄滿，可移動），再按發射：{dmg.shot} → 蓄滿 {p.dmg.shot.apFull} AP 純傷害；射程 {p.rangeMin}→{p.rangeMax} 格，蓄力超過 {p.critAfter} 秒暴擊，暈眩 {p.stunMin}→{p.stunMax} 秒。冷卻 {p.cooldown} 秒。",
+    "skill.fix_star.name": "蓄力狙擊", "skill.fix_star.desc": "按住蓄力（{p.chargeTime} 秒蓄滿，可移動），放開發射：{dmg.shot} → 蓄滿 {p.dmg.shot.apFull} AP 純傷害；射程 {p.rangeMin}→{p.rangeMax} 格，蓄力超過 {p.critAfter} 秒暴擊，暈眩 {p.stunMin}→{p.stunMax} 秒。冷卻 {p.cooldown} 秒。",
     // ---- 寒鑄 ----
     "skill.rime_staff.name": "冰晶杖", "skill.rime_staff.desc": "射出冰晶：1 AD 物理（{dmg.basic}）。暴擊時出手更快、彈速更高。",
     "skill.ice_trail.name": "冰面滑行", "skill.ice_trail.desc": "滑行 {p.distance} 格，路徑 {p.pathRadius} 格內每個敵人受到 {dmg.path}。{p.charges} 充能、每 {p.rechargeTime} 秒補 1。",
     "skill.frost_vein.name": "積霜爆發", "skill.frost_vein.desc": "造成寒冷傷害時疊 1 層（最多 {p.maxStacks}、{p.decay} 秒）。有層數時下一次攻擊必暴擊；下一次招式命中消耗全部層數：{p.burstRadius} 格寒冷爆發，每層 {dmg.burst}（≥2 層暴擊），並得到每層 {p.shieldAp} AP 護盾 {p.shieldTime} 秒。",
     "skill.storm_fin.name": "蓄能光彈", "skill.storm_fin.desc": "受傷或造成寒冷傷害時疊 1 層（最多 {p.maxStacks}）。法力 +({p.apBase}+{p.apPerLevel}/級)×(1+5%×層數)。滿層時每 {p.interval} 秒對 {p.shotRange} 格內最多 {p.shots} 個敵人射出光彈：{dmg.shot}。",
     "skill.frost_dome.name": "冰霜穹頂", "skill.frost_dome.desc": "在 {p.range} 格內放下寒霜圓頂 3 秒（半徑 {p.radius} 逐漸擴大 ×{p.growTo}）：每 {p.hitEvery} 秒對敵人 {dmg.tick}，站在裡面的自己得到護盾；結束時爆發 {dmg.burst} 並暈眩 {p.stun} 秒。冷卻 {p.cooldown} 秒。",
-    "skill.forge_throw.name": "巨冰投擲", "skill.forge_throw.desc": "按下蓄力（最多 {p.chargeMax} 秒，可移動、不可阻擋、護甲提升），再按把冰塊投向游標（最遠 {p.range} 格）：落點爆發 {dmg.throw} ×(1+蓄力秒數)，範圍隨蓄力變大，擊退並暈眩 {p.stun} 秒；蓄力超過 {p.critAfter} 秒暴擊。冷卻 {p.cooldown} 秒。",
-    "skill.frost_guard.name": "霜盾橫掃", "skill.frost_guard.desc": "自己護甲 +({p.armorBase}＋{p.armorPerLevel}/級)×{p.selfShieldMult}、得到護盾 {p.buffTime} 秒；按下蓄力（不可阻擋），再按揮出寒冷錐形：{p.radiusMin}→{p.radius} 格、{p.arcMin}°→{p.arcDeg}°，{dmg.cone} → 蓄滿 {p.dmg.cone.adFull} AD＋{p.dmg.cone.bonusHpFull} 額外生命；蓄力過半暴擊，擊退並暈眩 {p.stun} 秒。冷卻 {p.cooldown} 秒。",
+    "skill.forge_throw.name": "巨冰投擲", "skill.forge_throw.desc": "按住蓄力（最多 {p.chargeMax} 秒，可移動、不可阻擋、護甲提升），放開把冰塊投向游標（最遠 {p.range} 格）：落點爆發 {dmg.throw} ×(1+蓄力秒數)，範圍隨蓄力變大，擊退並暈眩 {p.stun} 秒；蓄力超過 {p.critAfter} 秒暴擊。冷卻 {p.cooldown} 秒。",
+    "skill.frost_guard.name": "霜盾橫掃", "skill.frost_guard.desc": "自己護甲 +({p.armorBase}＋{p.armorPerLevel}/級)×{p.selfShieldMult}、得到護盾 {p.buffTime} 秒；按住蓄力（不可阻擋），放開揮出寒冷錐形：{p.radiusMin}→{p.radius} 格、{p.arcMin}°→{p.arcDeg}°，{dmg.cone} → 蓄滿 {p.dmg.cone.adFull} AD＋{p.dmg.cone.bonusHpFull} 額外生命；蓄力過半暴擊，擊退並暈眩 {p.stun} 秒。冷卻 {p.cooldown} 秒。",
     "skill.ice_fist.name": "冰拳架式", "skill.ice_fist.desc": "{p.duration} 秒架式（期間不能放其他主要技能，結束後才開始冷卻）：攻速 +{p.hasteBase}%、護甲 +{p.armorBase}。普攻變成範圍冰拳：普攻傷害（主目標 ×{p.mainRatio}、其他 ×{p.otherRatio}）再追加 {dmg.fist}。架式中再按：衝拳 {p.dashDistance} 格 {dmg.dash} 並擊飛，每命中得到護盾（冷卻 {p.dashCooldown} 秒）。冷卻 {p.cooldown} 秒。",
     // ---- 鉚影 ----
     "skill.rivet_blade.name": "楔形斬", "skill.rivet_blade.desc": "前方 {p.arcDeg}° 楔形斬：主目標 1 AD 物理（{dmg.basic}），其他目標一半。",
@@ -196,7 +196,7 @@ export const LOCALE = {
     "loading.tip5": "打碎房裡發光的金礦石與夢塵石，可以多拿金幣與夢塵。", "loading.tip6": "按 Ctrl 或 Tab 打開配裝面板：拖曳交換、拖到面板外丟到地上，戰鬥中也能改。", "ui.title.pressAnyKey": "按任意鍵開始", "ui.backToTitle": "回主畫面",
     "ui.restartRoom": "重打此房",
     // ---- 技能槽、精華、物品 ----
-    "ui.slot": "技能槽", "ui.passive": "被動", "ui.recast": "再按", "ui.codex.otherEnemies": "其他（召喚物、特殊）", "ui.codex.general": "通用記憶", "ui.map.mod.reward": "獎勵", "ui.map.mod.altar": "祭壇", "ui.map.mod.danger": "危險", "ui.map.mod.boon": "增益", "ui.cutscene.skip": "空白鍵／F　略過", "ui.movement": "迴避", "ui.heroSkill": "角色專屬",
+    "ui.slot": "技能槽", "ui.passive": "被動", "ui.recast": "再按", "ui.release": "放開", "ui.codex.otherEnemies": "其他（召喚物、特殊）", "ui.codex.general": "通用記憶", "ui.map.mod.reward": "獎勵", "ui.map.mod.altar": "祭壇", "ui.map.mod.danger": "危險", "ui.map.mod.boon": "增益", "ui.cutscene.skip": "空白鍵／F　略過", "ui.movement": "迴避", "ui.heroSkill": "角色專屬",
     "ui.empty": "空槽", "ui.socketEmpty": "空插槽", "ui.quality": "品質", "ui.level": "等級", "ui.cooldown": "冷卻", "ui.cooldownBase": "1 級 {v}s",
     "ui.ultCharge": "戰鬥充能", // 終極技的說明卡（item_view.js）
     "ui.ultChargeDesc": "終極技能：不隨時間冷卻，靠戰鬥充能——普攻命中、造成傷害、擊殺（小頭目與首領最多）、受到傷害都會充能，需求 {v}。", // describe.js 附在終極技說明後
@@ -330,6 +330,13 @@ export const LOCALE = {
     "ui.difficulty.nightmare": "敵人生命 {hp}%、傷害 {power}%，更快、冷卻更短；小頭目與首領護甲 +{armor}；受到治療 −{heal}%；每輪 {zones} 區首領使用強化招式",
     "ui.confirmNewRun.title": "開始新的夢境？", "ui.confirmNewRun.text": "還有一局沒結束的夢境。開始新局會覆蓋它，舊的進度將會遺失。", "ui.confirmNewRun.yes": "覆蓋並開始", "ui.confirm.cancel": "取消",
     "ui.desc.zoneScaled": "（隨區域成長）",
+    "ui.profile": "個人檔案", "ui.profile.sub": "共開啟 {n} 場夢境", "ui.profile.empty": "還沒有紀錄，打完第一場夢境就會出現在這裡",
+    "ui.profile.favorite": "最常遊玩", "ui.profile.hero": "角色紀錄", "ui.profile.favShort": "最愛", "ui.profile.masteryLv": "熟練度 {n} 級",
+    "ui.profile.runs": "局數", "ui.profile.wins": "勝場", "ui.profile.kills": "擊殺", "ui.profile.bestLevel": "最高等級", "ui.profile.bestZone": "最多通過區域", "ui.profile.limbo": "靈薄獄最深",
+    "ui.profile.started": "開啟的夢境", "ui.profile.rate": "勝率 {p}%", "ui.profile.gold": "累計金幣", "ui.profile.dust": "累計夢塵", "ui.profile.masteryTotal": "熟練度總等級",
+    "ui.profile.recentTime": "最近遊玩時間", "ui.profile.recentN": "最近 {n} 局", "ui.profile.heroes": "角色", "ui.profile.mateLine": "熟練 {lv}・{runs} 局 {wins} 勝",
+    "ui.profile.history": "最近的夢境", "ui.profile.noHistory": "打完一場夢境（勝利或倒下）就會記在這裡。", "ui.profile.victory": "勝利", "ui.profile.defeat": "倒下",
+    "ui.profile.limboN": "靈薄獄 {n}", "ui.profile.zoneN": "通過 {n} 區", "ui.profile.levelN": "{n} 級", "ui.profile.killN": "擊殺 {n}",
     "ui.seed": "種子", "ui.back": "返回", "ui.locked": "尚未甦醒的夢", "ui.menu": "選單",
     "ui.title.tagline": "俯視角動作 Roguelite・自動存檔",
     "stat.maxHp": "生命", "stat.attackDamage": "攻擊", "stat.abilityPower": "法力", "stat.armor": "護甲", "stat.moveSpeed": "移速", "stat.critChance": "暴擊",

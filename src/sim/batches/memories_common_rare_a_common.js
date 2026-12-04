@@ -33,6 +33,8 @@ export const beamOfLight = {
     emitFx(world, skill, "release", { x: hero.x, y: hero.y, dir: hero.dir, length: dist(hero.x, hero.y, target.x, target.y), seconds: p.tickInterval * (total - 1) });
     castComplete(world, hero, skill);
   },
+  // 再按要等多久（只給 HUD 看，src/ui/hud.js；回傳 { at：可以再按的 tick, total：這段等待的總 tick }）
+  recastWait: (world, hero, skill) => ({ at: skill.state.cancelAfter ?? 0, total: ticks(skill.params.uncancellable) }),
   recast(world, hero, skill) {
     if (world.tick < skill.state.cancelAfter) return;
     if (hero.action?.kind === "beam" && hero.action.slot === skill.slot) endBeam(world, hero, skill);

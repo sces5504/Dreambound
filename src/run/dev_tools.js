@@ -7,6 +7,7 @@
 //   nocd(on)         記憶沒有冷卻（world.devNoCd，hero.js 每 tick 清冷卻、補滿充能）
 //   god(on)          無敵：生命最少鎖 1（world.devGod，combat.js 檢查）
 //   tp(node)         直接前往地圖上任一節點（不必相鄰）；freeTravel(on) 讓地圖可以點任何節點
+//   scout(on)        揭露地圖上所有節點的類型與修飾器（run.devScout，src/run/map_fog.js nodeRevealed 讀；之後的區域也一樣，再下一次關掉）
 //   give(kind,id,n)  拿一個記憶（n＝等級）或精華（n＝品質）放到腳邊
 //   gold(n)／dust(n) 加金幣／夢塵（可為負）
 //   upgrade(slot, index?, delta)  記憶等級 ±delta（index 省略）；精華品質 ±delta（index 0–2）
@@ -99,6 +100,10 @@ export function devOp(s, op, { commit, syncLoot, buildWorld }) {
       run.devFreeTravel = op.on ?? !run.devFreeTravel; // 地圖畫面讀這個旗標，讓任何節點都能點
       if (!run.devFreeTravel) delete run.devFreeTravel;
       return { ok: true, on: !!run.devFreeTravel };
+    case "scout":
+      run.devScout = op.on ?? !run.devScout;
+      if (!run.devScout) delete run.devScout;
+      return { ok: true, on: !!run.devScout };
     case "tp": {
       const n = run.map.nodes[op.node];
       if (!n) return { ok: false, reason: `沒有節點 ${op.node}（0–${run.map.nodes.length - 1}）` };

@@ -99,6 +99,7 @@ export function createDevConsole({ content, getSession, refresh, bot = null }) {
         report(run({ type: "tp", node: Number(a[0]) }), (r) => `前往節點 ${r.node}（${t("node." + r.type)}）`);
       },
     },
+    scout: { usage: "scout [on|off]", desc: "揭露地圖上所有地點（類型與修飾器；之後的區域也揭露，再打一次關）", fn: (a) => report(run({ type: "scout", on: a[0] === undefined ? undefined : a[0] !== "off" }), (r) => `地圖全揭露 ${r.on ? "開" : "關"}`) },
     debug: { usage: "debug", desc: "叫出浮動選單：拿記憶／精華、加金幣夢塵、升降等級品質", fn: () => toggleMenu(true) },
     gold: { usage: "gold <數量>", desc: "加金幣（負數＝扣）", fn: (a) => report(run({ type: "gold", amount: Number(a[0] ?? 1000) }), () => `金幣 ${getSession().run.gold}`) },
     dust: { usage: "dust <數量>", desc: "加夢塵（負數＝扣）", fn: (a) => report(run({ type: "dust", amount: Number(a[0] ?? 1000) }), () => `夢塵 ${getSession().run.dust}`) },

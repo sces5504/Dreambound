@@ -1,7 +1,7 @@
 // 房間中的 HUD：生命、技能列（迴避＋Q/W/E/R 四個可替換槽，每槽下 3 個精華插槽＋被動）、夢塵、
 // 首領血條、波次、互動提示（地上物品說明卡、祭壇、營火）、手上物品提示。
 // 只讀 session；圖示與說明卡來自 item_view.js；按鍵名稱來自 input.js 的 KEY_LABELS。
-// 技能圖示的提示：可以「再按」的記憶（recast 期間）發亮並顯示「再按」與剩餘時間；精華觸發時該插槽圖示閃一下；
+// 技能圖示的提示：可以「再按」的記憶（recast 期間）發亮並顯示「再按」與剩餘時間（要等一下才能再按的：暗著倒數；蓄力中寫「放開」）；精華觸發時該插槽圖示閃一下；
 // 持續性／被動記憶的效果觸發（不是玩家剛按下的那次）時技能圖示閃一下。
 // 呼叫者：src/ui/ui.js（每幀 update）、src/main.js（handleEvents：本 tick 的模擬事件）。
 
@@ -168,9 +168,21 @@ export function createHud({ content }) {
       if (recast && recastSeen[slot] === undefined) recastSeen[slot] = w.tick;
       if (!recast) delete recastSeen[slot];
       node.classList.toggle("recast", recast);
+      // 再按要等一下（冰拳的拳衝冷卻、迴刃開轉後、曙線不可中斷的時間…：處理器的 recastWait）：暗下來、倒數秒數；能按了才發亮
+      //   蓄力中標籤寫「放開」（使用者 2026-12-05：按住蓄力、放開放出）
+      const wait = recast ? SKILL_HANDLERS[s.def.behavior].recastWait?.(w, hero, s) : null;
+      const waitLeft = wait && wait.at > w.tick ? wait.at - w.tick : 0;
+      node.classList.toggle("recast-wait", waitLeft > 0);
       if (recast) {
         const total = Math.max(1, s.state.recastUntil - recastSeen[slot]);
         node.style.setProperty("--rp", Math.min(1, (s.state.recastUntil - w.tick) / total).toFixed(3));
+        if (waitLeft > 0) {
+          node.style.setProperty("--p", Math.min(1, waitLeft / Math.max(1, wait.total)).toFixed(3));
+          if (txt) txt.textContent = waitLeft / 60 >= 1 ? String(Math.ceil(waitLeft / 60)) : (waitLeft / 60).toFixed(1);
+        }
+        const charging = hero.action?.kind === "charge" && !hero.action.beam && hero.action.slot === slot;
+        const tag = node.querySelector(".recast-tag"), label = t(charging ? "ui.release" : "ui.recast");
+        if (tag && tag.textContent !== label) tag.textContent = label;
       }
     }
   }

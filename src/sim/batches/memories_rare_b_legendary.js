@@ -405,6 +405,8 @@ export const pyranaFireball = {
       },
     });
   },
+  // 再按要等多久（只給 HUD 看，src/ui/hud.js；回傳 { at：可以再按的 tick, total：這段等待的總 tick }）
+  recastWait: (world, hero, skill) => ({ at: skill.state.recastOpen ?? 0, total: ticks(skill.params.recastDelay) }),
   recast(world, hero, skill) {
     if (world.tick >= skill.state.recastOpen && hero.action?.kind === "fireball") endFireball(world, hero, skill);
   },

@@ -125,7 +125,7 @@ const definitions = [
       speedBase: 13, speedPerLevel: 2, speedTime: 1, dmg: { slash: { ad: 2.4, type: "physical", attackEffect: 0, proc: 1 } },
     }),
   // 暮雨 skill.0086（St_QR_DistortedMind）：冷卻 8；蓄力 1 秒滿、1.5 秒自動結束、自身緩速 15；發數上限 min(roundEven(3+0.6667L),12)；
-  //   0.25 秒後索敵 13；單位球散射；每點間隔 0.1；落點 r1、0.1 秒後 1.7 AD 暗屬性、proc 1。放開按鍵＝再按一次（本作沒有放開事件，同定星射）
+  //   0.25 秒後索敵 13；單位球散射；每點間隔 0.1；落點 r1、0.1 秒後 1.7 AD 暗屬性、proc 1。放開按鍵＝模擬收到再按一次（輸入層 src/input/input.js 在放開時送出）
   skill("dusk_rain", "q", "bismuthDuskRain", "skill.0086", { shape: "orb", hue: "#8a70d0" }, INK,
     {
       cooldown: 8, chargeFull: 1, chargeMax: 1.5, selfSlow: 15, countBase: 3, countPerLevel: 0.6667, countCap: 12, startDelay: 0.25, targetRange: 13,
@@ -218,7 +218,7 @@ const locale = {
   "skill.open_slash.name": "開卷斬",
   "skill.open_slash.desc": "書頁朝 {p.targetRange} 格內最近的敵人（沒有就朝游標）展開斬面：{p.delay} 秒後前方 {p.length}×{p.width} 格 {dmg.slash}，擊退。第一個命中使你移速 +{p.speedBase}%＋{p.speedPerLevel}%/級 {p.speedTime} 秒。{p.charges} 充能、冷卻 {p.cooldown} 秒。",
   "skill.dusk_rain.name": "蓄力墨雨",
-  "skill.dusk_rain.desc": "按下開始蓄力（可移動、自身緩速 {p.selfSlow}%；{p.chargeFull} 秒蓄滿、{p.chargeMax} 秒自動放出），再按一次放出。蓄越久墨點越多（1 到 {p.countBase}＋{p.countPerLevel}×等級 發）：{p.startDelay} 秒後輪流落在 {p.targetRange} 格內的敵人身上，每點 {p.radius} 格 {dmg.drop}。冷卻 {p.cooldown} 秒。",
+  "skill.dusk_rain.desc": "按住蓄力（可移動、自身緩速 {p.selfSlow}%；{p.chargeFull} 秒蓄滿、{p.chargeMax} 秒自動放出），放開放出。蓄越久墨點越多（1 到 {p.countBase}＋{p.countPerLevel}×等級 發）：{p.startDelay} 秒後輪流落在 {p.targetRange} 格內的敵人身上，每點 {p.radius} 格 {dmg.drop}。冷卻 {p.cooldown} 秒。",
   // ---- 輕語 ----
   "skill.moss_staff.name": "苔光杖", // 本作命名
   "skill.moss_staff.desc": "杖頭送出一團苔光：1 AD 物理（{dmg.basic}）。射程 {p.range} 格。",

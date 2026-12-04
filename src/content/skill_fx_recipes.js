@@ -75,7 +75,9 @@ export const SKILL_FX = {
   // ===== 霜鑄（Rimeforge）=====
   "skill.frost_vein": { strike: [e("explosions/plasma-explosion", { speed: 1.4, light: 0.3 })] }, // 霜脈：層數化成寒能爆裂
   "skill.storm_fin": { proj: [e("projectiles/plasma-shot", { turn: true, opts: { size: 4 } })] }, // 蓄雷鰭：雷彈
-  "skill.frost_dome": { cast: [], zone: [e("holy/divine-shield", { fit: "radius", once: 3, layer: "back", light: 0.25 })], "strike.small": [], strike: [e("ice/snowflake-burst", { speed: 1.6, light: 0.3 }), e("impacts/ground-slam", { fit: "reach", speed: 1.6, light: 0.25 })] }, // 霜穹：圓頂＋結束爆發
+  // 霜穹：圓頂＋結束爆發。圓頂＝divine-shield 照判定半徑；sustain＝每 0.5 秒的區域事件延長同一個實例、更新半徑（跟著 ×1.5 長大；原本 once 固定在第一拍的大小）；
+  //   dy 22＝把泡泡中心（模組內 CY −22）放回地面圓心，外框正好是判定圓。結束爆發：照最後半徑的冰刺環＋地面衝擊（使用者 2026-12-05：半徑 4、特效跟著拉伸）
+  "skill.frost_dome": { cast: [], zone: [e("holy/divine-shield", { fit: "radius", sustain: true, life: 0.75, dy: 22, layer: "back", light: 0.25 })], "strike.small": [], strike: [e("custom/ice-spike-ring", { fit: "radius", speed: 1.3, light: 0.3 }), e("impacts/ground-slam", { fit: "reach", speed: 1.6, light: 0.25 })] },
   "skill.forge_throw": { charge: [e("ice/ice-crystal", { at: "hero", follow: true, hold: "charge", opts: { height: 24 } })], release: [e("arcane/mana-burst", { at: "hero", speed: 2 })], proj: [e("ice/ice-crystal", { opts: { height: 10 } })], hit: [e("ice/snowflake-burst", { speed: 2.2, light: 0.3 })], strike: [e("ice/snowflake-burst", { fit: "radius", speed: 2, light: 0.3 }), e("impacts/ground-slam", { fit: "reach", speed: 1.6, light: 0.25 })] }, // 鑄霜投：冰塊（落點爆發）
   "skill.frost_guard": { cast: [e("holy/divine-shield", { at: "hero", follow: true, hold: 1.2, opts: { radius: 18 }, light: 0.3 })], strike: [e("custom/frost-cone", { aim: true, fit: "radius", evOpts: ["halfArc"], light: 0.3 })] }, // 霜盾橫掃：護盾＋寒冷錐形（custom/frost-cone 照判定的半徑與角度噴滿整個扇形，蓄力越久越大；原本 frost-breath 只有 ±13°，使用者 2026-12-04）
   // 冰拳架式：重拳出擊（2026-12-01 使用者：特效猛一點）——拳勁從英雄衝向落點、落點冰色衝擊環（大小＝打擊半徑；霜爆的白色圓頂會把畫面打白，不用）、白色重擊星芒、碎冰；

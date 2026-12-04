@@ -185,7 +185,7 @@ export const bossTests = {
   },
 
   "記憶的聲音照特效配方：大部分有命中特效的記憶認得出聲音家族；精華觸發認得出種類"(t) {
-    const skills = content.all("skill").filter((d) => d.fx?.pfx && Object.keys(d.fx.pfx).some((k) => k.startsWith("strike")));
+    const skills = content.all("skill").filter((d) => d.fx?.pfx && Object.keys(d.fx.pfx).some((k) => k.startsWith("strike") && d.fx.pfx[k]?.length)); // 空陣列＝刻意不播命中特效（鐵砧之心），不算
     const known = skills.filter((d) => STRIKE_KEY[recipeFamily(d, "strike")]);
     t.ok(known.length / skills.length > 0.9, `命中特效認得出的比例 ${known.length}/${skills.length}`);
     const lunge = content.get("skill.lunge");

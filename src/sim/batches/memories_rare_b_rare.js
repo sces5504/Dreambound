@@ -184,6 +184,8 @@ export const repulsiveShield = {
     skill.state.rate = Math.min(p.rateCount, (skill.state.rate ?? 0) + p.rateCount / (p.rateTime * 60));
     if (a.t >= a.duration) endShield(world, hero, skill);
   },
+  // 再按要等多久（只給 HUD 看，src/ui/hud.js；回傳 { at：可以再按的 tick, total：這段等待的總 tick }）
+  recastWait: (world, hero, skill) => { const a = hero.action; return a?.kind === "guard" && a.slot === skill.slot ? { at: world.tick + Math.max(0, a.open - a.t), total: a.open } : null; },
   recast(world, hero, skill) {
     const a = hero.action;
     if (a?.kind === "guard" && a.slot === skill.slot && a.t >= a.open) endShield(world, hero, skill);

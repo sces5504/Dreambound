@@ -27,7 +27,7 @@ export const RIMEFORGE_SKILLS = [
   {
     id: "skill.frost_dome", kind: "skill", slot: "q", behavior: "frostDome", nameKey: "skill.frost_dome.name", descKey: "skill.frost_dome.desc", sourceRef: "skill.0149",
     icon: { shape: "orb", hue: "#a8e8ff" }, fx: FROST,
-    params: { cooldown: 10, range: 8.5, channel: 0, radius: 2.5, growTo: 1.5, ticks: 30, tickInterval: 0.1, hitEvery: 0.5, shieldAp: 0.25, shieldTime: 3, stun: 1.5, burstDelay: 0.05, dmg: { tick: { ap: 0.4, element: "cold", attackEffect: 0, proc: 1 }, burst: { ap: 2, attackEffect: 0, proc: 1 } } }, // 規格 CETUS_Q
+    params: { cooldown: 10, range: 8.5, channel: 0, radius: 4 /* 使用者 2026-12-05：半徑提升到 4（規格 2.5） */, growTo: 1.5, ticks: 30, tickInterval: 0.1, hitEvery: 0.5, shieldAp: 0.25, shieldTime: 3, stun: 1.5, burstDelay: 0.05, dmg: { tick: { ap: 0.4, element: "cold", attackEffect: 0, proc: 1 }, burst: { ap: 2, attackEffect: 0, proc: 1 } } }, // 規格 CETUS_Q
   },
   {
     id: "skill.forge_throw", kind: "skill", slot: "q", behavior: "forgeThrow", nameKey: "skill.forge_throw.name", descKey: "skill.forge_throw.desc", sourceRef: "skill.0147",
@@ -46,7 +46,7 @@ export const RIMEFORGE_SKILLS = [
     params: {
       cooldown: 13, duration: 7, hasteBase: 20, hastePerLevel: 5.714, armorBase: 15, armorPerLevel: 3,
       fistRange: 2.5, fistRadius: 2.2, fistCooldown: 0.8, fistChannel: 0.125, mainRatio: 1, otherRatio: 0.5,
-      dashCooldown: 3.5, dashDistance: 5, dashTime: 0.25, dashGrace: 0.075, dashLength: 3, dashWidth: 2.5, knockup: 1, pushExtra: 1.5, bossAmp: 2, shieldAd: 0.6, shieldBonusHp: 0.022, shieldTime: 3,
+      dashCooldown: 1 /* 使用者 2026-12-05：再按冷卻 1 秒（規格 3.5） */, dashDistance: 5, dashTime: 0.25, dashGrace: 0.075, dashLength: 3, dashWidth: 2.5, knockup: 1, pushExtra: 1.5, bossAmp: 2, shieldAd: 0.6, shieldBonusHp: 0.022, shieldTime: 3,
       dmg: { fist: { ad: 1.7, bonusHp: 0.08, attackEffect: 0, proc: 1, chain: true }, dash: { ad: 1, bonusHp: 0.03, element: "cold", attackEffect: 0, proc: 1 } }, // 規格 CETUS_R：fist＝攻擊強化的追加段（普攻本身另算 1／0.5 AD）
     },
   },

@@ -57,7 +57,7 @@ export const SKILL_BRIEFS = {
   "skill.mercy_hammer.brief": "提升攻擊力；每第四次普攻揮出光弧，連續命中提升攻速並回血。",
   // 星屑
   "skill.ether_loop.brief": "射出會飛回來的光梭，再按在光梭處爆炸並定身敵人。",
-  "skill.nova_burst.brief": "在游標處生成越長越大的星體，再按引爆，蓄滿必定暴擊。",
+  "skill.nova_burst.brief": "按住在游標處生成越長越大的星體，放開引爆，蓄滿必定暴擊。",
   "skill.star_cataclysm.brief": "得到護盾與法力加成，期間可以再按，在游標處降下流星。",
   "skill.still_breath.brief": "吟唱片刻：期間無敵，其他技能的冷卻大幅縮短。",
   "skill.exotic_core.brief": "施放記憶累積星塵，下一次普攻一次射出，層數越多爆炸越大。",

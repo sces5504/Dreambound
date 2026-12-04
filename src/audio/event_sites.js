@@ -3,21 +3,21 @@
 export const EVENT_SITES = {
  "telegraph": [
   "src/sim/areas.js:58",
-  "src/sim/batches/heroes_more_b_yubar.js:295",
+  "src/sim/batches/heroes_more_b_yubar.js:297",
   "src/sim/batches/roommods_more.js:168",
   "src/sim/batches/zone_snowmountain_enemies.js:61",
   "src/sim/batches/zone_special_light_moves.js:116",
   "src/sim/curses.js:225",
-  "src/sim/room_mods.js:96"
+  "src/sim/room_mods.js:100"
  ],
  "telegraph.cancel": [
   "src/sim/areas.js:72",
   "src/sim/areas.js:89",
-  "src/sim/batches/heroes_more_b_yubar.js:310",
+  "src/sim/batches/heroes_more_b_yubar.js:312",
   "src/sim/batches/roommods_more.js:170",
   "src/sim/batches/zone_special_polaris_kit.js:258",
   "src/sim/curses.js:227",
-  "src/sim/room_mods.js:98"
+  "src/sim/room_mods.js:102"
  ],
  "area.hit": [
   "src/sim/areas.js:92",
@@ -130,8 +130,8 @@ export const EVENT_SITES = {
   "src/sim/batches/heroes_more_nachia.js:104",
   "src/sim/batches/heroes_more_nachia.js:386",
   "src/sim/batches/heroes_more_nachia.js:405",
-  "src/sim/batches/memories_common_rare_a_common.js:275",
-  "src/sim/batches/memories_common_rare_a_common.js:281",
+  "src/sim/batches/memories_common_rare_a_common.js:277",
+  "src/sim/batches/memories_common_rare_a_common.js:283",
   "src/sim/batches/memories_epic_legendary_b.js:45",
   "src/sim/batches/memories_epic_legendary_b.js:46",
   "src/sim/batches/stars_more.js:428",
@@ -210,14 +210,14 @@ export const EVENT_SITES = {
  ],
  "summon.spawn": [
   "src/sim/batches/heroes_more_summons.js:58",
-  "src/sim/batches/heroes_more_summons.js:132"
+  "src/sim/batches/heroes_more_summons.js:134"
  ],
  "cast": [
   "src/sim/batches/memories_common_rare_a_common.js:32",
-  "src/sim/batches/memories_common_rare_a_common.js:80",
-  "src/sim/batches/memories_common_rare_a_common.js:130",
-  "src/sim/batches/memories_common_rare_a_common.js:301",
-  "src/sim/batches/memories_common_rare_a_common.js:333",
+  "src/sim/batches/memories_common_rare_a_common.js:82",
+  "src/sim/batches/memories_common_rare_a_common.js:132",
+  "src/sim/batches/memories_common_rare_a_common.js:303",
+  "src/sim/batches/memories_common_rare_a_common.js:335",
   "src/sim/batches/memories_common_rare_a_rare.js:99",
   "src/sim/batches/memories_common_rare_a_rare.js:165",
   "src/sim/batches/memories_common_rare_a_rare.js:331",
@@ -238,12 +238,12 @@ export const EVENT_SITES = {
   "src/sim/batches/memories_rare_b_legendary.js:231",
   "src/sim/batches/memories_rare_b_legendary.js:336",
   "src/sim/batches/memories_rare_b_legendary.js:381",
-  "src/sim/batches/memories_rare_b_legendary.js:448",
+  "src/sim/batches/memories_rare_b_legendary.js:450",
   "src/sim/batches/memories_rare_b_rare.js:34",
   "src/sim/batches/memories_rare_b_rare.js:177",
-  "src/sim/batches/memories_rare_b_rare.js:320",
-  "src/sim/batches/memories_rare_b_rare.js:342",
-  "src/sim/batches/memories_rare_b_rare.js:397",
+  "src/sim/batches/memories_rare_b_rare.js:322",
+  "src/sim/batches/memories_rare_b_rare.js:344",
+  "src/sim/batches/memories_rare_b_rare.js:399",
   "src/sim/skills/common_skills.js:26",
   "src/sim/skills/common_skills.js:94",
   "src/sim/skills/common_skills.js:197",
@@ -261,7 +261,7 @@ export const EVENT_SITES = {
   "src/sim/batches/memories_rare_b_legendary.js:139"
  ],
  "dust.gain": [
-  "src/sim/batches/memories_rare_b_legendary.js:561",
+  "src/sim/batches/memories_rare_b_legendary.js:563",
   "src/sim/batches/roommods_more.js:64",
   "src/sim/batches/stars_more.js:236",
   "src/sim/batches/zone_special_primus_ending.js:46",
@@ -269,7 +269,7 @@ export const EVENT_SITES = {
   "src/sim/progression.js:69"
  ],
  "block": [
-  "src/sim/batches/memories_rare_b_rare.js:204",
+  "src/sim/batches/memories_rare_b_rare.js:206",
   "src/sim/batches/zone_despair_boss.js:176",
   "src/sim/batches/zone_snowmountain_enemies.js:426",
   "src/sim/skills/riposte.js:46"
@@ -652,7 +652,7 @@ export const EVENT_SITES = {
  ],
  "inkStrike.hit": [
   "src/sim/batches/zone_special_obliviax_moves.js:275",
-  "src/sim/room_mods.js:99"
+  "src/sim/room_mods.js:103"
  ],
  "mirage.silenced": [
   "src/sim/batches/zone_special_polaris_monster.js:264",
@@ -740,7 +740,7 @@ export const EVENT_SITES = {
  ],
  "miniboss.spawn": [
   "src/sim/encounter.js:90",
-  "src/run/dev_tools.js:58"
+  "src/run/dev_tools.js:59"
  ],
  "exit.open": [
   "src/sim/encounter.js:122",
@@ -917,10 +917,10 @@ export const EVENT_SITES = {
   "src/sim/room_mods.js:30"
  ],
  "smallSoul.hit": [
-  "src/sim/room_mods.js:142"
+  "src/sim/room_mods.js:146"
  ],
  "prop.break": [
-  "src/sim/room_mods.js:169"
+  "src/sim/room_mods.js:173"
  ],
  "section.clear": [
   "src/sim/room_sections.js:87"
@@ -940,10 +940,10 @@ export const EVENT_SITES = {
   "src/sim/skills/lunge.js:88"
  ],
  "spin.tick": [
-  "src/sim/skills/common_skills.js:384"
+  "src/sim/skills/common_skills.js:386"
  ],
  "spin.end": [
-  "src/sim/skills/common_skills.js:397"
+  "src/sim/skills/common_skills.js:399"
  ],
  "pip": [
   "src/sim/skills/passives.js:37",
@@ -982,7 +982,7 @@ export const EVENT_SITES = {
  "rmm.curseLifted": [
   "src/run/run_events.js:104",
   "src/run/session.js:238",
-  "src/run/session.js:1028"
+  "src/run/session.js:1033"
  ],
  "coop.give": [
   "src/run/session.js:158"
@@ -992,7 +992,7 @@ export const EVENT_SITES = {
   "src/run/session.js:205",
   "src/run/session.js:593",
   "src/run/session.js:733",
-  "src/run/session.js:993"
+  "src/run/session.js:998"
  ],
  "loadout.change": [
   "src/run/session.js:372"
@@ -1009,7 +1009,7 @@ export const EVENT_SITES = {
   "src/run/session.js:739",
   "src/run/session.js:864",
   "src/run/session.js:876",
-  "src/run/session.js:1001",
+  "src/run/session.js:1006",
   "src/run/tutorial_lessons.js:157"
  ],
  "bossSoul.burst": [
@@ -1089,15 +1089,15 @@ export const EVENT_SITES = {
 export const UI_SITES = {
  "hover": [
   "src/ui/dom.js:11",
-  "src/ui/edit_panel.js:124",
+  "src/ui/edit_panel.js:125",
   "src/ui/mates_panel.js:79"
  ],
  "equip": [
-  "src/ui/edit_panel.js:112",
+  "src/ui/edit_panel.js:113",
   "src/ui/star_board.js:102"
  ],
  "deny": [
-  "src/ui/edit_panel.js:112",
+  "src/ui/edit_panel.js:113",
   "src/ui/screen_select.js:155",
   "src/ui/star_board.js:99"
  ],
@@ -1135,6 +1135,8 @@ export const UI_SITES = {
   "src/ui/screen_pause.js:37",
   "src/ui/screen_pause.js:42",
   "src/ui/screen_pause.js:51",
+  "src/ui/screen_profile.js:115",
+  "src/ui/screen_profile.js:116",
   "src/ui/screen_results.js:40",
   "src/ui/screen_results.js:41",
   "src/ui/screen_select.js:97",
@@ -1144,9 +1146,10 @@ export const UI_SITES = {
   "src/ui/screen_select.js:137",
   "src/ui/screen_select.js:147",
   "src/ui/screen_select.js:165",
-  "src/ui/screen_title.js:26",
   "src/ui/screen_title.js:27",
-  "src/ui/screen_title.js:28"
+  "src/ui/screen_title.js:28",
+  "src/ui/screen_title.js:29",
+  "src/ui/screen_title.js:30"
  ],
  "close": [
   "src/ui/lobby_help.js:75",

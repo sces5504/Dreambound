@@ -60,7 +60,7 @@ let spectate = 0; // 多人：自己倒地後鏡頭跟第幾位還站著的隊�
 let spectating = null; // 目前觀看的資訊 { name, count }（給多人 HUD 的橫幅；沒有在觀看＝null）
 let pickingNode = false; // 多人：自己在出口按了 F，正在地圖上選全隊的下一個房間（房間不暫停；syncUiNow 開關）
 let demo = params.get("demo") === "1";
-let view = "title"; // 介面層狀態：title / lobby（大廳）/ codex / game（交給 session.view）
+let view = "title"; // 介面層狀態：title / lobby（大廳）/ codex / profile（個人檔案）/ game（交給 session.view）
 let backdrop = makeBackdrop();
 let renderedWorld = null;
 
@@ -232,6 +232,7 @@ const actions = {
   toLobby() { paused = false; preview = null; view = "lobby"; },
   toSelect() { actions.toLobby(); }, // 舊名（標題「新的夢境」、結算「再來一局」）：選角已併進大廳
   toCodex() { paused = false; preview = null; view = "codex"; },
+  toProfile() { paused = false; preview = null; view = "profile"; },
   /** host：圖鑑詳情裡的小框元素 → 內嵌預覽；沒給就全畫面預覽（除錯用）。 */
   previewSkill(id, host = null) {
     if (preview?.inline && preview.def.id === id && host) { if (previewCanvas?.parentNode !== host) host.appendChild(previewCanvas); return; } // 圖鑑重畫：沿用正在播的預覽（含點選的招式）
@@ -408,6 +409,7 @@ function holdTargetNow() {
   return session.run?.held ? { key: "held", at: session.world.hero } : null;
 }
 input.holdKeyOf = () => holdTargetNow()?.key ?? null;
+input.chargingOf = (slot) => { const a = session.world?.hero?.action; return a?.kind === "charge" && !a.beam && a.slot === slot; }; // 蓄力中放開按鍵＝放出（src/input/input.js）；引導光束（beam）不算，照舊再按停止
 function syncUiNow() {
   titleIdle.update(view === "title" && !paused && !devConsole.open);
   if (view === "game" && session.view === "title") view = "title"; // 教學結束：回標題
@@ -429,6 +431,7 @@ function syncUiNow() {
   if (view === "title") ui.title(session.hasContinue());
   else if (view === "lobby") ui.lobby();
   else if (view === "codex") ui.codex();
+  else if (view === "profile") ui.profile();
   else if (view === "preview") ui.preview(preview.def);
   else if (pickingNode) ui.map(session.run, { picking: true });
   else if (session.view === "map") ui.map(session.run);

@@ -179,7 +179,7 @@ const locale = {
   "skill.slice_throat.name": "割喉暗刃",
   "skill.slice_throat.desc": "{p.channel} 秒後向前揮出 {p.arcDeg}° 暗影刃（{p.innerRadius} 格）：{dmg.inner}；被刃的前緣（{p.outerFrom}～{p.radius} 格）打到的敵人改受 {dmg.outer} 並暴擊、觸發攻擊效果，每個前緣命中回復 {pct.healMissingPerHit} 已失去生命、冷卻縮減 {pct.cooldownCutPerHit}。冷卻 {p.cooldown} 秒。",
   "skill.stygian_rush.name": "黑暗衝鋒",
-  "skill.stygian_rush.desc": "按下蓄積黑暗（可移動，最多 {p.timeout} 秒），再按一次向前衝刺 {p.lengthMin}–{p.lengthMax} 格，撞上第一個敵人時打擊它與周圍的敵人：{dmg.min}～{dmg.max}（依蓄力時間，{p.chargeTime} 秒最大），暈眩 {p.stun} 秒並觸發攻擊效果；每命中一個敵人得到 {p.shieldAd} AD 護盾 {p.shieldTime} 秒（首領 ×3）。冷卻 {p.cooldown} 秒。",
+  "skill.stygian_rush.desc": "按住蓄積黑暗（可移動，最多 {p.timeout} 秒），放開向前衝刺 {p.lengthMin}–{p.lengthMax} 格，撞上第一個敵人時打擊它與周圍的敵人：{dmg.min}～{dmg.max}（依蓄力時間，{p.chargeTime} 秒最大），暈眩 {p.stun} 秒並觸發攻擊效果；每命中一個敵人得到 {p.shieldAd} AD 護盾 {p.shieldTime} 秒（首領 ×3）。冷卻 {p.cooldown} 秒。",
   "skill.umbral_edge.name": "黑暗之刃",
   "skill.umbral_edge.desc": "重置普攻；{p.duration} 秒內武器帶有黑暗之力：暴擊率 +{pct.critBase}（每級 +{pct.critPerLevel}），每次觸發攻擊效果時追加 {dmg.edge}（依攻擊效果強度；近戰角色 +{pct.meleeAmp}）。效果結束才開始冷卻 {p.cooldown} 秒。",
   "skill.vile_strike.name": "瞬身暗殺",

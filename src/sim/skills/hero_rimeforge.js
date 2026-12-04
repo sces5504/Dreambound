@@ -377,6 +377,8 @@ export const iceFistStance = {
       emitFx(world, skill, "end", { x: hero.x, y: hero.y });
     }
   },
+  // 再按要等多久（只給 HUD 看，src/ui/hud.js；回傳 { at：可以再按的 tick, total：這段等待的總 tick }）
+  recastWait: (world, hero, skill) => ({ at: skill.state.dashReady ?? 0, total: ticks(skill.params.dashCooldown) }),
   recast(world, hero, skill, slot) {
     const p = skill.params, st = skill.state;
     if (world.tick < st.dashReady) return;

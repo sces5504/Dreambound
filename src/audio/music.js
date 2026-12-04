@@ -42,7 +42,7 @@ export function musicSlotChain(slot) {
  */
 export function pickMusicSlot({ view, session }) {
   if (view === "title") return "title";
-  if (view === "lobby" || view === "codex" || view === "preview") return "lobby";
+  if (view === "lobby" || view === "codex" || view === "preview" || view === "profile") return "lobby";
   if (view !== "game" || !session?.run) return null;
   const run = session.run;
   if (session.view === "results") return run.result?.outcome === "victory" ? "victory" : "defeat";
