@@ -79,7 +79,7 @@ const LOCALE = {
   "star.maw_polish.name": "淨口之星", "star.maw_polish.desc": "末日之口的價格 −{spct.values}；它要吞掉物品時，改成把記憶重設為 1 級、精華重設為品質 10。",
   "star.monster_charm.name": "魅商之星", "star.monster_charm.desc": "商人有 {spct.values} 機率多進 2 件貨（記憶、精粹各 1 件：貨架 6 → 8 件）。",
   "star.haggler.name": "議價之星", "star.haggler.desc": "商人的金幣售價 −{spct.values}。",
-  "star.refresh_token.name": "白金之星", "star.refresh_token.desc": "開局與每進一區得到 {s.values} 枚白金幣（最多持有 {p.max} 枚）。在商人旁按互動鍵（手上沒東西時）用 1 枚刷新還沒賣出的貨。",
+  "star.refresh_token.name": "白金之星", "star.refresh_token.desc": "開局與每進一區得到 {s.values} 枚白金幣（最多持有 {p.max} 枚）。在商店選單按「刷新貨架」，用 1 枚把還沒賣出的貨換新。",
   // 星座用到的介面文字（白金幣、地圖迷霧；地圖迷霧本身是 src/run/map_fog.js 的通用機制）
   "ui.prompt.refreshShop": "用白金幣刷新貨架（剩 {n} 枚）",
   "node.unknown": "未探索",

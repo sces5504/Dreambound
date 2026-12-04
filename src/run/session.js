@@ -162,6 +162,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       if (s.world.flags.editLocked) return { ok: false, reason: "locked" }; // 終局：技能編輯鎖（三誓斷界者死亡後）
       if (editLocked(s.world, op, hero)) return { ok: false, reason: "locked" }; // 詛咒「淡憶」：被封住的槽不能編輯（src/sim/curses.js）
       if (op.type === "buy") return buyFromMenu(op.uid); // 商店選單（編輯面板的「商人」區）
+      if (op.type === "refreshShop") return refreshFromMenu(); // 商店選單的「刷新」按鈕（白金幣）
       const r = op.type === "swapSkills" ? swapSkills(run, op.a, op.b)
         : op.type === "swapGems" ? swapGems(run, op.from, op.to)
         : op.type === "unequip" ? unequip(run, op.target, hero)
@@ -526,7 +527,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       if (d <= bestD) { best = item; bestD = d; }
     }
     if (best) return { kind: "item", item: best };
-    for (const g of w.loot.shop ?? []) { const d = dist(h.x, h.y, g.x, g.y); if (d <= PICKUP_RANGE) return exitD < d ? { kind: "exit" } : { kind: "goods", goods: g }; } // 地上的貨＝外觀；按 F／Ctrl 打開商店選單
+    // 地上的貨不畫、不是互動目標（使用者 2026-12-05：「移除商人前面地板那些商品，用營火替換」；攤位的位置照舊存在 loot.shop，選單用）
     // 道具、商人、祭壇：取最近的一個（避免重疊時某個永遠按不到）
     const cands = [];
     for (const p of w.loot.props ?? []) {
@@ -581,7 +582,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       emit(w, "shrine.use", { x: w.loot.shrine.x, y: w.loot.shrine.y, type: w.loot.shrine.type });
       return;
     }
-    if (target?.kind === "goods") { s.requestEdit = true; return; } // 商人的貨：打開編輯面板的商店區（使用者 2026-12-04：「商人購買互動改成 Ctrl 之後選單」）
+    if (target?.kind === "merchant") { s.requestEdit = true; return; } // 商人：打開編輯面板的商店區（使用者 2026-12-04：購買改成 Ctrl 選單；白金幣刷新在選單裡的按鈕）
     if (target?.kind === "guidance") {
       const r = useGuidance(content, run, target.prop.index, w.hero.maxHp);
       if (r.ok) {
@@ -615,12 +616,6 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     if (target?.kind === "well") { emit(w, "well.hint", { x: target.prop.x, y: target.prop.y }); return; } // 升級在編輯面板（Ctrl）
     if (["maw", "ascension"].includes(target?.kind)) { emit(w, "well.hint", { x: target.prop.x, y: target.prop.y }); return; } // 末日之口、昇華祭壇：在編輯面板（Ctrl）
     if (target && MORE_PROPS.includes(target.kind)) { interactMore(w, target.prop); return; }
-    if (target?.kind === "merchant" && (run.platinum ?? 0) > 0) { // 白金幣：刷新貨架（星座「白金之星」「白金戰利」）
-      const r = refreshShop(content, run);
-      if (r.ok) emit(w, "shop.refresh", { x: w.loot.merchant.x, y: w.loot.merchant.y, left: run.platinum });
-      commit("refreshShop", r);
-      return;
-    }
     if (target?.kind === "sell") {
       const r = sellHeld(content, run);
       if (r.ok) emit(w, "item.sell", { x: w.hero.x, y: w.hero.y, gained: r.gained });
@@ -742,6 +737,17 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     tradePotion(w);
     syncLoot();
     return commit("buy", r, { uid });
+  }
+
+  /** 用 1 枚白金幣刷新貨架（商店選單的「刷新」按鈕；使用者 2026-12-05。原本在商人旁按 F）。貨架換了要 syncLoot（選單與多人客端讀 world.loot.shop）。 */
+  function refreshFromMenu() {
+    const run = s.run, w = s.world;
+    if (!hasMerchant(content, run)) return { ok: false, reason: "no-merchant" };
+    const r = refreshShop(content, run);
+    if (r.ok) emit(w, "shop.refresh", { x: w.loot.merchant?.x ?? w.hero.x, y: w.loot.merchant?.y ?? w.hero.y, left: run.platinum });
+    else emit(w, "loadout.denied", { reason: r.reason });
+    syncLoot();
+    return commit("refreshShop", r);
   }
 
   /** 這件地上物品現在被別人保留著嗎（多人；保留的人倒地或不在了就放開）。要在 forPlayer 裡呼叫。 */

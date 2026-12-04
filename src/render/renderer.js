@@ -137,6 +137,9 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
     const room = world.room;
     for (const c of room.circleObstacles) props.push({ kind: c.type, x: c.x, y: c.y, r: c.r, variant: c.variant ?? Math.round(c.x * 7 + c.y * 3) });
     for (const r of room.rectObstacles) props.push({ kind: r.type, x: r.x, y: r.y, w: r.w, h: r.h, variant: Math.round(r.x * 5 + r.y * 11) });
+    // 商人房：攤位中間放一堆營火（只是外觀，沒有碰撞；取代原本地上的貨，使用者 2026-12-05）
+    const fire = shopFire(world);
+    if (fire) props.push({ kind: "campfire", x: fire.x, y: fire.y, r: 0.6, variant: 0, decor: true });
     // 持續特效：營火、火盆
     for (const p of props) {
       if (p.kind === "campfire") looping.set(`fire${p.x}`, fx.spawn(asset(world.roomId, "fire")?.effect ?? "fire/campfire", p.x * PX, p.y * PX + 2, { light: 0.35 }, { layer: "front" }));
@@ -275,7 +278,7 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
     }
     if (world.loot.shrine) drawables.push({ y: world.loot.shrine.y, draw: () => drawAltar(sctx, ectx, world, c) });
     for (const item of world.loot.items) drawables.push({ y: item.y, draw: () => drawGroundItem(sctx, ectx, item, c, world) });
-    for (const goods of world.loot.shop ?? []) drawables.push({ y: goods.y, draw: () => draw.drawShopGoods(sctx, ectx, goods, c, world) });
+    // 地上的貨不畫了（使用者 2026-12-05：干擾；改在攤位中間放一堆營火，見 setWorld 的 shopFire）
     for (const p of world.loot.props ?? []) drawables.push({ y: p.y, draw: () => draw.drawRoomProp(sctx, ectx, p, c) });
     for (const v of chaosVortices(world)) drawables.push({ y: v.y, draw: () => drawChaosVortex(sctx, ectx, v, c, juice.time) }); // 混沌漩渦（3 選 1 的上方）
     for (const t of world.burningTrees ?? []) drawables.push({ y: t.y + 0.1, draw: () => draw.drawTreeFire(sctx, ectx, t, c) });
@@ -402,4 +405,13 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
     setFollow(entity) { follow = entity ?? null; },
     get corpseCount() { return corpses.length; }, // 除錯用
   };
+}
+
+/** 商人房的裝飾營火位置＝房間攤位（前 4 個）的中心；沒有商人或沒有攤位＝null。 */
+function shopFire(world) {
+  if (!world.loot?.merchant) return null;
+  const params = world.room?.def?.params?.shopStands ? world.room.def.params : world.content?.get?.(world.roomId)?.params;
+  const st = (params?.shopStands ?? []).slice(0, 4);
+  if (!st.length) return null;
+  return { x: st.reduce((a, p) => a + p.x, 0) / st.length, y: st.reduce((a, p) => a + p.y, 0) / st.length };
 }

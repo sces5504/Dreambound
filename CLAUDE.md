@@ -136,7 +136,7 @@ src/run/                   ── 一局的流程與存檔 ──
   worldgen/                規格包 portable 參考的原樣移植：world_random、world_graph（拓撲）、room_assignment、hunter、world_modifiers＋mono_list_sort（不要改演算法）
   encounters.js / difficulty.js / commands.js 波次生成／難度（簡單／普通／困難／夢魘＋區域索引縮放 zoneScaling：週目前 before、週目後 after 段，照規格）／命令編碼
 src/render/                ── 畫面（只讀模擬）──
-  renderer.js              每幀流程、鏡頭、共用畫面狀態 rc
+  renderer.js              每幀流程、鏡頭、共用畫面狀態 rc；商人房攤位中間的裝飾營火（shopFire；地上的貨不畫）
   enemy_anim.js            敵人的動作狀態（只給畫面用）：模擬的招式階段 → 新風格繪製器的姿勢（state／t／cycle／move）；階段分類 windup／hold／loop／strike／rest（可只改某一招的某個階段）；summonAnim＝英雄召喚物（葉犬、月契狼）的姿勢；draw_world.js 的 enemyPose 呼叫
   camera_director.js       運鏡導演：cutscene.*／camera.cue 事件 → 鏡頭目標與縮放、電影黑邊、首領名稱字卡
   zone_packs/              區域包的畫面（敵人繪製器 painters、新風格登記 styled（招式樣式、階段分類、外觀旗標）、地面／樹冠／場景物件主題 themes；選用 projectiles＝投射物 style 畫法、draws＝每幀 top／overlay），index.js 合併進 draw_world／ground／lighting／renderer；各區敵人的新風格繪製器在 zone_<區>_sprites.js，特殊首領一位一個 zone_special_<首領>_sprites.js（zone_special_<首領>.js 只留主題、場景物件、流程畫面）
@@ -180,7 +180,7 @@ src/ui/                    ── DOM 介面 ──
   title_idle.js            標題閒置 10 秒：介面化灰、顯示「按任意鍵開始」，按任何鍵浮回
   settings.js              玩家設定（localStorage：鏡頭震動 輕／正常／重、音效音量、游標樣式）；畫面在 screen_pause.js（Esc → 設定）；cursors.js＝遊戲畫面的游標樣式（程式畫的 SVG）
   limbo_card.js            大廳的靈薄獄小卡（深度按鈕、最深通過、懲罰清單、開局條件）；選了深度 → screen_select 難度欄換掉
-  edit_panel.js            編輯配裝（Ctrl/Tab；拖曳交換、右鍵卸下；商人在旁時右邊多一欄「商人的貨」＝商店選單，買東西走 edit op buy）
+  edit_panel.js            編輯配裝（Ctrl/Tab；拖曳交換、右鍵卸下；商人在旁時右邊多一欄「商人的貨」＝商店選單，買東西走 edit op buy、白金幣刷新走 edit op refreshShop）
   confirm_dialog.js        確認對話框；confirmNewRun＝開新局會覆蓋續玩存檔時先問（預設取消）
   screen_codex.js          圖鑑（直接讀 content registry；記憶依角色／稀有度分組、敵人依區域分組；選到記憶或敵人時詳情小框內嵌預覽）；star_board.js 星座盤＋玩家檔案（localStorage）；feature_lock.js 星座／既視感／清醒夢／靈薄獄「開過一場才解鎖」（玩家檔案 runsStarted）
   item_view.js             技能／精華圖示與說明卡；describe.js 說明數值填入；loadout_strip.js 配裝小條；dom.js 小工具

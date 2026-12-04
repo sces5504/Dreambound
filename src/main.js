@@ -409,7 +409,9 @@ function holdTargetNow() {
   return session.run?.held ? { key: "held", at: session.world.hero } : null;
 }
 input.holdKeyOf = () => holdTargetNow()?.key ?? null;
-input.chargingOf = (slot) => { const a = session.world?.hero?.action; return a?.kind === "charge" && !a.beam && a.slot === slot; }; // 蓄力中放開按鍵＝放出（src/input/input.js）；引導光束（beam）不算，照舊再按停止
+// 蓄力中放開按鍵＝放出（src/input/input.js）；引導光束（beam）不算，照舊再按停止。
+// asLocal：多人時 world.hero 預設是第一個座位（房主），要換成自己的英雄，不然隊友蓄力時自己的槽會被按
+input.chargingOf = (slot) => { const w = session.world; if (!w) return false; const a = asLocal(w, () => w.hero?.action); return a?.kind === "charge" && !a.beam && a.slot === slot; };
 function syncUiNow() {
   titleIdle.update(view === "title" && !paused && !devConsole.open);
   if (view === "game" && session.view === "title") view = "title"; // 教學結束：回標題

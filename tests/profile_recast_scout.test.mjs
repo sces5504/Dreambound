@@ -4,11 +4,40 @@ import { profileSummary, heroPortrait } from "../src/ui/screen_profile.js";
 import { SKILL_HANDLERS } from "../src/sim/skills/index.js";
 import { createContent } from "../src/content/index.js";
 import { nodeRevealed, hiddenNodes } from "../src/run/map_fog.js";
+import { match, idle, TICK } from "./net_harness.mjs";
 
 const content = createContent();
 const heroes = content.all("hero").filter((h) => !h.unavailable);
 
+// 多人客端的「按住蓄力、放開放出」：照輸入層的規則（src/input/input.js：蓄力中而按鍵放開 → 送一次再按，還在蓄力就隔 1 秒再送）
+// 在 300 毫秒單程延遲下模擬，房主那邊只揮出一次、不會因為客端看到的蓄力狀態晚到而多按出第二次施放。
+const holdRelease = {
+  "多人客端：按住 40 tick 再放開 → 房主揮出一次霜盾橫掃（延遲 300 毫秒也不會多按）"(t) {
+    const m = match({ net: { latency: 300 }, players: [{ id: "host", heroId: "hero.verdedge" }, { id: "guest", heroId: "hero.rimeforge" }] });
+    m.run(90, { hostCmd: idle, clientCmd: idle });
+    const guest = () => m.session.world.heroes[m.client.seat];
+    t.eq(guest().skills.r.def.id, "skill.frost_guard");
+    let tick = 0, sent = 0, lastSent = -1e9, charges = 0, wasCharging = false;
+    const HOLD = 40, RESEND = 1000;
+    m.run(60 * 6, {
+      hostCmd: idle,
+      clientCmd: (view) => {
+        tick++;
+        const held = tick <= HOLD, a = view.hero?.action, charging = a?.kind === "charge" && a.slot === "r";
+        let r = tick === 1;
+        if (!r && charging && !held && tick * TICK - lastSent >= RESEND) { r = true; lastSent = tick * TICK; sent++; }
+        return { ...idle, r };
+      },
+      until: () => { const g = guest(), c = g.action?.kind === "charge" && g.action.slot === "r"; if (c && !wasCharging) charges++; wasCharging = c; return false; },
+    });
+    t.eq(charges, 1, "房主那邊只開始蓄力一次");
+    t.ok(sent >= 1 && sent <= 2, `放出的按鍵送了 ${sent} 次`);
+    t.ok(guest().skills.r.cooldownUntil > m.session.world.tick, "已經揮出（冷卻中）");
+  },
+};
+
 export default {
+  ...holdRelease,
   "個人檔案：總覽加總、最常玩＝局數最多（同局數看勝場）、沒有紀錄時沒有最愛"(t) {
     const H = (runs, wins, kills, level) => ({ runs, wins, kills, gold: 10, dust: 2, bestLevel: 9, bestZone: 3, mastery: { level, current: 100, total: level * 9000 } });
     const profile = { runsStarted: 30, heroes: { "hero.rimeforge": H(5, 1, 300, 2), "hero.verdedge": H(5, 3, 200, 1), "hero.rivetshade": H(2, 0, 50, 0) }, history: [{ heroId: "hero.verdedge", outcome: "victory", seconds: 600 }, { heroId: "hero.rimeforge", outcome: "defeat", seconds: 300 }] };

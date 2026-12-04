@@ -32,8 +32,9 @@ export function createInput(canvas, screenToWorld) {
   let holdStart = 0, holdFired = false, holdKey = null, holdKeyOf = () => "any", tapDismantle = false;
   // 蓄力＝按住（使用者 2026-12-05：「按住才蓄力，放掉就相當於目前的再按一次」）：模擬照舊只收「再按一次」。
   //   每 tick 看：這個槽正在蓄力（main.js 的 chargingOf）而按鍵已經放開 → 送一次按下＝放出。用「現況」判斷而不是放開那一瞬間，
-  //   快速點一下（蓄力在下一 tick 才開始）、多人客端（蓄力晚一點才回來）都對；送出後還在蓄力就隔 RELEASE_RESEND 毫秒再送（被擋下的再按）。
-  const RELEASE_RESEND = 250;
+  //   快速點一下（蓄力在下一 tick 才開始）、多人客端（蓄力晚一點才回來）都對；送出後還在蓄力就隔 RELEASE_RESEND 毫秒再送（按鍵被吃掉時的保險）。
+  //   1 秒：多人客端看到的蓄力狀態晚一個來回，間隔太短會在房主已經放出之後又多按一次。
+  const RELEASE_RESEND = 1000;
   let chargingOf = () => false, rightDown = false;
   const releaseSent = {};
   const slotHeld = (slot) => (slot === "q" ? rightDown : keys.has({ w: "KeyQ", e: "KeyE", r: "KeyR" }[slot]));

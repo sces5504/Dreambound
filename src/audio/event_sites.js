@@ -981,105 +981,106 @@ export const EVENT_SITES = {
  ],
  "rmm.curseLifted": [
   "src/run/run_events.js:104",
-  "src/run/session.js:238",
-  "src/run/session.js:1033"
+  "src/run/session.js:239",
+  "src/run/session.js:1039"
  ],
  "coop.give": [
   "src/run/session.js:158"
  ],
  "loadout.denied": [
-  "src/run/session.js:177",
-  "src/run/session.js:205",
-  "src/run/session.js:593",
-  "src/run/session.js:733",
-  "src/run/session.js:998"
+  "src/run/session.js:178",
+  "src/run/session.js:206",
+  "src/run/session.js:594",
+  "src/run/session.js:728",
+  "src/run/session.js:748",
+  "src/run/session.js:1004"
  ],
  "loadout.change": [
-  "src/run/session.js:372"
+  "src/run/session.js:373"
  ],
  "shrine.use": [
-  "src/run/session.js:469",
-  "src/run/session.js:484",
-  "src/run/session.js:581"
+  "src/run/session.js:470",
+  "src/run/session.js:485",
+  "src/run/session.js:582"
  ],
  "item.drop": [
-  "src/run/session.js:470",
-  "src/run/session.js:499",
-  "src/run/session.js:721",
-  "src/run/session.js:739",
-  "src/run/session.js:864",
-  "src/run/session.js:876",
-  "src/run/session.js:1006",
+  "src/run/session.js:471",
+  "src/run/session.js:500",
+  "src/run/session.js:716",
+  "src/run/session.js:734",
+  "src/run/session.js:870",
+  "src/run/session.js:882",
+  "src/run/session.js:1012",
   "src/run/tutorial_lessons.js:157"
  ],
  "bossSoul.burst": [
-  "src/run/session.js:471",
-  "src/run/session.js:496",
-  "src/run/session.js:865"
+  "src/run/session.js:472",
+  "src/run/session.js:497",
+  "src/run/session.js:871"
  ],
  "bossSoul.take": [
-  "src/run/session.js:485"
+  "src/run/session.js:486"
  ],
  "exit.confirm": [
-  "src/run/session.js:552"
+  "src/run/session.js:553"
  ],
  "dreamRift.confirm": [
-  "src/run/session.js:557"
+  "src/run/session.js:558"
  ],
  "item.pickup": [
-  "src/run/session.js:566"
+  "src/run/session.js:567"
  ],
  "well.hint": [
-  "src/run/session.js:571",
-  "src/run/session.js:615",
-  "src/run/session.js:616"
+  "src/run/session.js:572",
+  "src/run/session.js:616",
+  "src/run/session.js:617"
  ],
  "guidance.use": [
-  "src/run/session.js:591"
+  "src/run/session.js:592"
  ],
  "anitya.pray": [
-  "src/run/session.js:599"
+  "src/run/session.js:600"
  ],
  "cat.pet": [
-  "src/run/session.js:605"
+  "src/run/session.js:606"
  ],
  "smallSoul.gain": [
-  "src/run/session.js:612"
- ],
- "shop.refresh": [
-  "src/run/session.js:620"
+  "src/run/session.js:613"
  ],
  "item.sell": [
-  "src/run/session.js:626"
+  "src/run/session.js:621"
  ],
  "item.dismantle": [
-  "src/run/session.js:642"
+  "src/run/session.js:637"
  ],
  "travel.ready": [
-  "src/run/session.js:660"
+  "src/run/session.js:655"
  ],
  "item.buy": [
-  "src/run/session.js:741"
+  "src/run/session.js:736"
+ ],
+ "shop.refresh": [
+  "src/run/session.js:747"
  ],
  "travel.propose": [
-  "src/run/session.js:777"
+  "src/run/session.js:783"
  ],
  "travel.cancel": [
-  "src/run/session.js:797"
+  "src/run/session.js:803"
  ],
  "travel.go": [
-  "src/run/session.js:810"
+  "src/run/session.js:816"
  ],
  "chaos.appear": [
-  "src/run/session.js:875"
+  "src/run/session.js:881"
  ],
  "shrine.appear": [
-  "src/run/session.js:888",
+  "src/run/session.js:894",
   "src/run/tutorial_lessons.js:147",
   "src/run/tutorial_lessons.js:167"
  ],
  "dreamRift.appear": [
-  "src/run/session.js:889"
+  "src/run/session.js:895"
  ],
  "tutorial.lessonDone": [
   "src/run/tutorial_lessons.js:98"

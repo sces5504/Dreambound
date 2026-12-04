@@ -203,7 +203,7 @@ export const LOCALE = {
     "ui.held": "手上", "ui.held.skillHint": "按技能鍵換掉該槽的技能（舊技能會掉在地上）",
     "ui.held.essenceHint": "按技能鍵鑲進該槽第一個空插槽",
     "ui.act.dismantle": "拆解", "ui.act.sell": "賣出", "ui.act.confirm": "確定？", "ui.edit.shopHint": "商人在旁：可以買東西、賣配裝",
-    "ui.prompt.merchant": "商人：按 {k} 打開商店（買東西、賣配裝）", "ui.shop.title": "商人的貨", "ui.shop.buy": "買", "ui.shop.empty": "都賣完了", "ui.shop.handsFull": "手上拿著東西：買到的會放在腳邊", "ui.held.place": "放進該槽", "ui.held.drop": "放下", "ui.held.dismantle": "拆解",
+    "ui.prompt.merchant": "商人：按 {f} 或 {k} 打開商店（買東西、賣配裝、刷新貨架）", "ui.shop.title": "商人的貨", "ui.shop.buy": "買", "ui.shop.empty": "都賣完了", "ui.shop.refresh": "刷新貨架", "ui.shop.platinum": "白金幣 {n} 枚", "ui.shop.refreshTip": "刷新貨架\n花 1 枚白金幣，把還沒賣出的貨全部換成新的。白金幣來自星座「白金之星」「白金戰利」與清醒夢「宿命沼」的獎勵。", "ui.shop.handsFull": "手上拿著東西：買到的會放在腳邊", "ui.held.place": "放進該槽", "ui.held.drop": "放下", "ui.held.dismantle": "拆解",
     "ui.prompt.pickup": "撿起", "ui.prompt.swapHeld": "放下手上的並撿起", "ui.prompt.dismantle": "按住拆解（+{n} 夢塵）",
     "ui.prompt.merge": "已有同種精華：撿起會合併，品質 {a} → {b}",
     "ui.prompt.shrine.skill": "喚醒記憶祭壇", "ui.prompt.shrine.essence": "喚醒精華祭壇", "ui.prompt.shrine.bossSoul": "觸碰首領之魂（選一件配裝升級）", "fx.bossSoul.skill": "{name} 升到 +1 級", "fx.bossSoul.essence": "{name} 品質 +80",

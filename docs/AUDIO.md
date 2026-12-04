@@ -132,47 +132,47 @@
 | `section.clear` | （刻意安靜） | 區段清完：清房另有 room.clear | src/sim/room_sections.js:87 |
 | `link.warp` | `warp` | 區段之間傳送 | src/sim/room_sections.js:169 |
 | `rmm.warp` | `warp` | 房間修飾器傳送 | src/sim/batches/roommods_more.js:136 |
-| `travel.go` | `warp` | 真的過房 | src/run/session.js:810 |
-| `travel.propose` | `party_propose` | 多人：有人提議過房 | src/run/session.js:777 |
-| `travel.ready` | `ui_click` | 多人：準備好 | src/run/session.js:660 |
-| `travel.cancel` | `party_cancel` | 多人：過房取消 | src/run/session.js:797 |
+| `travel.go` | `warp` | 真的過房 | src/run/session.js:816 |
+| `travel.propose` | `party_propose` | 多人：有人提議過房 | src/run/session.js:783 |
+| `travel.ready` | `ui_click` | 多人：準備好 | src/run/session.js:655 |
+| `travel.cancel` | `party_cancel` | 多人：過房取消 | src/run/session.js:803 |
 | `trioath.ending` | `warp` | 三誓斷界者的結局演出 | src/sim/batches/zone_special_primus_ending.js:75<br>src/sim/batches/zone_special_primus_ending.js:80<br>src/sim/batches/zone_special_primus_ending.js:109<br>src/sim/batches/zone_special_primus_ending.js:115<br>src/sim/batches/zone_special_primus_ending.js:150<br>src/sim/batches/zone_special_primus_ending.js:184 |
 | `prop.break` | `prop_break` | 打碎礦石／道具 | src/sim/room_mods.js:173 |
 | `rmm.stoneBroken` | `prop_break` | 打碎石頭 | src/sim/batches/roommods_more.js:240 |
 | `rmm.spawnerBroken` | `prop_break` | 打碎孵化器 | src/sim/batches/roommods_more.js:284 |
 | `campfire.rest` | `campfire` | 營火休息 | （目前沒有 emit） |
-| `cat.pet` | `campfire` | 摸貓 | src/run/session.js:605 |
+| `cat.pet` | `campfire` | 摸貓 | src/run/session.js:606 |
 | `primusDoor.knock` | `shrine_use` | 敲樞光庭的門 | src/sim/batches/zone_special_primus_door.js:20 |
-| `shrine.appear` | `shrine_appear` | 祭壇出現 | src/run/session.js:888<br>src/run/tutorial_lessons.js:147<br>src/run/tutorial_lessons.js:167 |
-| `chaos.appear` | `shrine_appear` | 混沌祭壇出現 | src/run/session.js:875 |
-| `dreamRift.appear` | `shrine_appear` | 夢裂出現 | src/run/session.js:889 |
-| `shrine.use` | `shrine_use` | 啟動祭壇（還沒領到獎勵） | src/run/session.js:469<br>src/run/session.js:484<br>src/run/session.js:581 |
-| `anitya.pray` | `shrine_use` | 祈禱 | src/run/session.js:599 |
+| `shrine.appear` | `shrine_appear` | 祭壇出現 | src/run/session.js:894<br>src/run/tutorial_lessons.js:147<br>src/run/tutorial_lessons.js:167 |
+| `chaos.appear` | `shrine_appear` | 混沌祭壇出現 | src/run/session.js:881 |
+| `dreamRift.appear` | `shrine_appear` | 夢裂出現 | src/run/session.js:895 |
+| `shrine.use` | `shrine_use` | 啟動祭壇（還沒領到獎勵） | src/run/session.js:470<br>src/run/session.js:485<br>src/run/session.js:582 |
+| `anitya.pray` | `shrine_use` | 祈禱 | src/run/session.js:600 |
 | `guidance.burst` | `shrine_use` | 指引祭壇 1 秒後的回復圈 | src/sim/room_mods.js:30 |
-| `guidance.use` | `shrine_use` | 指引祭壇 | src/run/session.js:591 |
+| `guidance.use` | `shrine_use` | 指引祭壇 | src/run/session.js:592 |
 | `soul.appear` | `soul` | 多人：倒下的隊友留下靈魂 | src/sim/knockout.js:81 |
 | `soul.use` | `soul` | 使用魂燈 | src/sim/knockout.js:92 |
-| `bossSoul.burst` | `ui_claim` | 首領之魂爆開 | src/run/session.js:471<br>src/run/session.js:496<br>src/run/session.js:865 |
-| `bossSoul.take` | `pickup` | 拿首領之魂 | src/run/session.js:485 |
-| `item.drop` | `item_drop` | 物品掉到地上（100ms 一次） | src/run/session.js:470<br>src/run/session.js:499<br>src/run/session.js:721<br>src/run/session.js:739<br>src/run/session.js:864<br>src/run/session.js:876<br>…共 8 處 |
-| `item.pickup` | `pickup` | 撿起物品（自己的才響） | src/run/session.js:566 |
-| `item.dismantle` | `dismantle_break` | 分解成功（一次） | src/run/session.js:642 |
-| `item.buy` | `sell` | 商店選單買到東西（自己的才響） | src/run/session.js:741 |
-| `item.sell` | `sell` | 賣出成功 | src/run/session.js:626 |
-| `shop.refresh` | `shop_refresh` | 刷新商店 | src/run/session.js:620 |
+| `bossSoul.burst` | `ui_claim` | 首領之魂爆開 | src/run/session.js:472<br>src/run/session.js:497<br>src/run/session.js:871 |
+| `bossSoul.take` | `pickup` | 拿首領之魂 | src/run/session.js:486 |
+| `item.drop` | `item_drop` | 物品掉到地上（100ms 一次） | src/run/session.js:471<br>src/run/session.js:500<br>src/run/session.js:716<br>src/run/session.js:734<br>src/run/session.js:870<br>src/run/session.js:882<br>…共 8 處 |
+| `item.pickup` | `pickup` | 撿起物品（自己的才響） | src/run/session.js:567 |
+| `item.dismantle` | `dismantle_break` | 分解成功（一次） | src/run/session.js:637 |
+| `item.buy` | `sell` | 商店選單買到東西（自己的才響） | src/run/session.js:736 |
+| `item.sell` | `sell` | 賣出成功 | src/run/session.js:621 |
+| `shop.refresh` | `shop_refresh` | 刷新商店 | src/run/session.js:747 |
 | `gold.gain` | `gold` | 得到金幣（自己的；90ms 內合併成一聲） | src/sim/batches/essences_common_rare_a.js:142<br>src/sim/batches/essences_common_rare_b.js:283<br>src/sim/batches/memories_epic_legendary_a.js:485<br>src/sim/batches/stars_more.js:228<br>src/sim/batches/stars_more.js:281<br>src/sim/batches/stars_more_skill.js:233<br>…共 7 處 |
 | `dust.gain` | `dust` | 得到夢塵（自己的；90ms 內合併） | src/sim/batches/memories_rare_b_legendary.js:563<br>src/sim/batches/roommods_more.js:64<br>src/sim/batches/stars_more.js:236<br>src/sim/batches/zone_special_primus_ending.js:46<br>src/sim/lucid_dreams.js:238<br>src/sim/progression.js:69 |
 | `rmm.stardust` | `dust` | 星塵 | src/sim/batches/roommods_more.js:158<br>src/sim/batches/zone_sky_boss.js:226<br>src/sim/batches/zone_sky_boss.js:388<br>src/sim/batches/zone_sky_boss_hard.js:34<br>src/sim/batches/zone_sky_boss_hard.js:175 |
 | `coop.give` | `gold` `dust` | 多人：把金幣／夢塵給隊友（給的人和收的人聽得到） | src/run/session.js:158 |
 | `orb.pickup` | `orb` | 撿到回復球 | src/sim/progression.js:144 |
-| `smallSoul.gain` | `buff` | 得到小魂 | src/run/session.js:612 |
+| `smallSoul.gain` | `buff` | 得到小魂 | src/run/session.js:613 |
 | `exp.gain` | （刻意安靜） | 經驗：太頻繁，靠升級聲 | src/sim/progression.js:90 |
-| `loadout.change` | `ui_equip` | 配裝變更成功 | src/run/session.js:372 |
-| `loadout.denied` | `ui_deny` | 配裝變更被拒 | src/run/session.js:177<br>src/run/session.js:205<br>src/run/session.js:593<br>src/run/session.js:733<br>src/run/session.js:998 |
-| `exit.confirm` | `ui_click` | 確認出口 | src/run/session.js:552 |
-| `dreamRift.confirm` | `ui_click` | 確認夢裂 | src/run/session.js:557 |
+| `loadout.change` | `ui_equip` | 配裝變更成功 | src/run/session.js:373 |
+| `loadout.denied` | `ui_deny` | 配裝變更被拒 | src/run/session.js:178<br>src/run/session.js:206<br>src/run/session.js:594<br>src/run/session.js:728<br>src/run/session.js:748<br>src/run/session.js:1004 |
+| `exit.confirm` | `ui_click` | 確認出口 | src/run/session.js:553 |
+| `dreamRift.confirm` | `ui_click` | 確認夢裂 | src/run/session.js:558 |
 | `cutscene.vote` | `ui_click` | 多人：投票略過過場 | src/sim/cutscene.js:81 |
-| `rmm.curseLifted` | `buff` | 詛咒解除 | src/run/run_events.js:104<br>src/run/session.js:238<br>src/run/session.js:1033 |
+| `rmm.curseLifted` | `buff` | 詛咒解除 | src/run/run_events.js:104<br>src/run/session.js:239<br>src/run/session.js:1039 |
 | `tutorial.lessonDone` | `tutorial_done` | 教學：完成一課 | src/run/tutorial_lessons.js:98 |
 | `tutorial.statue` | `tutorial_done` | 教學：雕像 | src/sim/tutorial.js:80 |
 | `curse.anchorDrop` | `proc` | 詛咒／清醒夢的小觸發（200ms 一次） | src/sim/curses.js:185 |
@@ -210,7 +210,7 @@
 | `mirage.healReduced` | （刻意安靜） | 治療減少 | src/sim/mirage_skin.js:402 |
 | `mirage.missile` | （刻意安靜） | 幻膚飛彈（命中另有聲音） | src/sim/mirage_skin.js:221 |
 | `tutorial.step` | （刻意安靜） | 教學步驟切換 | src/sim/tutorial.js:74<br>src/run/tutorial_lessons.js:115 |
-| `well.hint` | （刻意安靜） | 升級之井提示 | src/run/session.js:571<br>src/run/session.js:615<br>src/run/session.js:616 |
+| `well.hint` | （刻意安靜） | 升級之井提示 | src/run/session.js:572<br>src/run/session.js:616<br>src/run/session.js:617 |
 | `windTrail` | （刻意安靜） | 風痕（純畫面） | src/sim/batches/zone_sky_boss.js:264<br>src/sim/batches/zone_sky_enemies.js:199 |
 | `projectile.end` | （刻意安靜） | 投射物結束（沒有循環聲） | src/sim/batches/heroes_more_b_yubar.js:32<br>src/sim/batches/zone_darkcave_boss.js:538<br>src/sim/batches/zone_special_maw_kit.js:120<br>src/sim/miniboss_effects.js:63<br>src/sim/projectiles.js:44 |
 | `perfectDodge` | （刻意安靜） | 已移除的見切（不會再發出） | （目前沒有 emit） |

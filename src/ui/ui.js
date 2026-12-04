@@ -45,8 +45,9 @@ export function createUi({ content, audio, actions }) {
     codex: () => show(`codex${codexState.tab}${codexState.sel}`, () => codexScreen({ ...ctx, actions: { ...actions, refresh: () => {} } }, codexState)),
     /** 個人檔案（screen_profile.js）：點角色換大張形象圖。 */
     profile: () => {
-      if (!screenKey.startsWith("profile")) profileState.heroId = undefined; // 從標題進來：先顯示最常玩的角色
-      show(`profile${profileState.heroId ?? ""}`, () => profileScreen(ctx, profileState));
+      const again = screenKey.startsWith("profile"); // 已經在個人檔案裡、只是換了角色：不重播進場動畫
+      if (!again) profileState.heroId = undefined; // 從標題進來：先顯示最常玩的角色
+      show(`profile${profileState.heroId ?? ""}`, () => { const node = profileScreen(ctx, profileState); node.classList.toggle("no-rise", again); return node; });
       screenKey = `profile${profileState.heroId ?? ""}`; // 建好才知道預設的角色：鍵對上，不再重建一次（點別的角色＝鍵變了＝重建）
     },
     /** 大廳（screen_lobby.js：選角面板＋既視感＋多人／教學空位）。 */

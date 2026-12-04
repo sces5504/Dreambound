@@ -352,7 +352,7 @@ export default {
     run1.platinum = 0;
     t.eq(refreshShop(content, run1).ok, false, "沒有白金幣不能刷新");
 
-    // session：在商人旁按互動鍵（手上沒東西）用 1 枚刷新，房裡的貨架跟著換
+    // session：商店選單的「刷新貨架」（edit op refreshShop；2026-12-05 起商人旁按 F 改成打開選單）用 1 枚刷新，房裡的貨架跟著換
     const ss = createSession({ content, storage: createMemoryStorage() });
     ss.newRun({ seed: 16, heroId: "hero.verdedge", stars: full(["star.refresh_token"]) });
     const e = ss.run.map.nodes[0].edges[0];
@@ -361,6 +361,8 @@ export default {
     const old = ss.world.loot.shop.map((g) => g.uid), m = ss.world.loot.merchant;
     ss.world.hero.x = m.x; ss.world.hero.y = m.y + 1;
     ss.step(idle({ interact: true }));
+    t.ok(ss.requestEdit && ss.run.platinum === 3, "按 F＝打開商店選單，不直接花白金幣");
+    t.ok(ss.edit({ type: "refreshShop" }).ok, "選單的刷新");
     for (let i = 0; i < 5; i++) ss.step(idle());
     t.eq(ss.run.platinum, 2, "用掉 1 枚");
     t.ok(ss.world.loot.shop.every((g) => !old.includes(g.uid)), "房裡的貨架換新");

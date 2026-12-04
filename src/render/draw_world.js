@@ -592,18 +592,6 @@ export function createWorldDrawer(rc) {
     em.fillStyle = "#ffe0e0"; em.fillRect(Math.round(x) - 2, Math.round(y - 9 + bob), 1, 1);
   }
 
-  /** 商人貨架上的商品：石台＋漂浮的物品＋價格。 */
-  function drawShopGoods(ctx, em, goods, c, world) {
-    const x = goods.x * PX - c.x, y = goods.y * PX - c.y;
-    ctx.fillStyle = "#3c444b"; ctx.fillRect(Math.round(x) - 6, Math.round(y) - 2, 12, 5);
-    ctx.fillStyle = "#5d666c"; ctx.fillRect(Math.round(x) - 6, Math.round(y) - 3, 12, 1);
-    drawGroundItem(ctx, em, { ...goods, y: goods.y - 0.3 }, c, world);
-    const afford = (world.loot.gold ?? 0) >= goods.price;
-    em.fillStyle = afford ? "rgba(255,220,120,0.95)" : "rgba(200,120,100,0.85)";
-    const label = String(goods.price);
-    em.font = "6px monospace"; em.textAlign = "center";
-    em.fillText(label, Math.round(x), Math.round(y) + 10);
-  }
 
   /** 金礦石（遍地黃金）：受擊時搖晃，剩餘次數越少裂得越多。 */
   function drawGoldStone(ctx, em, e, c) {
@@ -926,5 +914,5 @@ export function createWorldDrawer(rc) {
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
   }
 
-  return { spriteOf, heroSpriteOf, headTopOf, drawCorpse, setEmberSink, blit, shadow, drawTufts, drawProp, drawHero, drawEnemy, drawProjectile, drawAltar, drawGroundItem, drawHeldItem, drawPickup, drawShopGoods, drawMerchant, drawGoldStone, drawRoomProp, drawTreeFire, drawDoors, drawCanopies, drawSpriteFlipped };
+  return { spriteOf, heroSpriteOf, headTopOf, drawCorpse, setEmberSink, blit, shadow, drawTufts, drawProp, drawHero, drawEnemy, drawProjectile, drawAltar, drawGroundItem, drawHeldItem, drawPickup, drawMerchant, drawGoldStone, drawRoomProp, drawTreeFire, drawDoors, drawCanopies, drawSpriteFlipped };
 }

@@ -221,9 +221,13 @@ export default {
     w.heroes[1].x = goods.x; w.heroes[1].y = goods.y + 0.5;
     w.heroes[0].x = goods.x + 8; w.heroes[0].y = goods.y;
     session.step([idle, idle]);
-    t.eq(session.forPlayer(1, () => session.nearby())?.kind, "goods", "站在自己的貨前面：看得到貨（地上的貨是外觀）");
+    t.ok(session.forPlayer(1, () => session.nearby())?.kind !== "goods", "地上的貨不是互動目標（2026-12-05 拿掉，改成營火）");
+    const mer = w.loot.merchant;
+    w.heroes[1].x = mer.x; w.heroes[1].y = mer.y + 1;
+    session.step([idle, idle]);
+    t.eq(session.forPlayer(1, () => session.nearby())?.kind, "merchant", "站在商人旁");
     session.step([idle, { ...idle, interact: true }]);
-    t.ok(session.forPlayer(1, () => session.requestEdit), "按 F＝打開商店選單（編輯面板）");
+    t.ok(session.forPlayer(1, () => session.requestEdit), "對商人按 F＝打開商店選單（編輯面板）");
     t.eq(p1.gold, price + 5, "按 F 不會直接買");
     t.ok(session.forPlayer(1, () => session.edit({ type: "buy", uid: goods.uid })).ok, "選單裡買");
     t.eq(p1.gold, 5, "只扣買的人的金幣");
@@ -244,6 +248,14 @@ export default {
     t.ok(session.forPlayer(0, () => refreshShop(content, session.run)).ok, "第一位刷新成功");
     t.ok(p0.shops[node].every((g, i) => g.uid !== before0[i]) && p0.platinum === 0, "第一位的貨換新、只花他的白金幣");
     t.eq(p1.shops[node].map((g) => g.uid), before1, "第二位的貨沒被刷新");
+    // 商店選單的「刷新」按鈕（edit op refreshShop，使用者 2026-12-05）：花買的人的白金幣，選單讀的即時貨架（world.loot.shop）也跟著換
+    t.ok(!session.forPlayer(1, () => session.edit({ type: "refreshShop" })).ok, "沒有白金幣：按鈕刷新失敗");
+    p1.platinum = 2;
+    const live1 = w.lootByPlayer[1].shop.filter((g) => !g.sold).map((g) => g.uid);
+    t.ok(session.forPlayer(1, () => session.edit({ type: "refreshShop" })).ok, "選單刷新成功");
+    t.eq(p1.platinum, 1, "花 1 枚");
+    const now1 = w.lootByPlayer[1].shop.filter((g) => !g.sold).map((g) => g.uid);
+    t.ok(now1.length === live1.length && now1.every((u) => !live1.includes(u)), "選單看到的貨全部換新");
     // 存檔讀回來：每人的貨架都在（回訪／重連不重抽）
     const saved = JSON.parse(JSON.stringify(run));
     t.eq(saved.players.map((p) => p.shops[node].length), [s0.length, s1.length], "每個人的貨架都存進存檔");

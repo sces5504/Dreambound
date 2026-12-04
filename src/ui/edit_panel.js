@@ -10,7 +10,7 @@ import { KEY_LABELS } from "../input/input.js";
 import { ACTIVE_SLOTS, upgradeCost, dustValue, wellRefund, sellValue, hasMerchant, identityLevel } from "../run/run.js";
 import { dismantlePreview } from "../run/star_effects.js";
 import { editShrineCost } from "../run/room_props.js";
-import { el, esc, hoverSounds } from "./dom.js";
+import { el, esc, fmt, hoverSounds } from "./dom.js";
 import { iconImg, itemCard, rarityOf } from "./item_view.js";
 import { describe } from "./describe.js";
 import { matesKey, matesHtml, wireMates } from "./mates_panel.js"; // 多人：右邊的隊友欄
@@ -178,7 +178,7 @@ export function createEditPanel({ content, audio, actions }) {
     if (!open) return;
     const run = session.run;
     shopSession = session;
-    const k = JSON.stringify([run.equipment, run.held, run.dust, run.gold, session.nearWell?.(), matesKey(session), hasMerchant(content, run) ? shopGoods(run).map((g) => g.uid) : 0]);
+    const k = JSON.stringify([run.equipment, run.held, run.dust, run.gold, session.nearWell?.(), matesKey(session), hasMerchant(content, run) ? [shopGoods(run).map((g) => g.uid), run.platinum ?? 0] : 0]);
     if (k !== key) { key = k; render(session); }
   }
 
@@ -191,7 +191,7 @@ export function createEditPanel({ content, audio, actions }) {
 
   /** 商店：每件貨一列（圖示、名稱、等級／品質、價格、「買」）；滑過看說明卡。withMates＝多人時隊友欄在最右邊，商店往左排。 */
   function shopHtml(run, withMates) {
-    const goods = shopGoods(run), gold = run.gold ?? 0;
+    const goods = shopGoods(run), gold = run.gold ?? 0, plat = run.platinum ?? 0;
     const rows = goods.map((g) => {
       const def = content.get(g.id);
       const sub = g.kind === "skill" ? `${t("ui.level")} ${g.level ?? 1}` : `${t("ui.quality")} ${g.quality}`;
@@ -200,12 +200,14 @@ export function createEditPanel({ content, audio, actions }) {
     }).join("");
     return `<div class="shop-panel panel ${withMates ? "beside-mates" : ""}">
       <div class="ep-head"><h2>${esc(t("ui.shop.title"))}</h2><span class="gold-count"><i></i>${gold} ${esc(t("ui.gold"))}</span></div>
+      <div class="shop-refresh"><button class="btn small ${plat > 0 ? "primary" : "ghost"}" data-refresh ${plat > 0 && goods.length ? "" : "disabled"} data-tip="${esc(t("ui.shop.refreshTip"))}"><i class="plat"></i>${esc(t("ui.shop.refresh"))}</button><span>${esc(fmt(t("ui.shop.platinum"), { n: plat }))}</span></div>
       ${run.held ? `<div class="ep-hint">${esc(t("ui.shop.handsFull"))}</div>` : ""}
       <div class="shop-list">${rows || `<div class="ep-hint">${esc(t("ui.shop.empty"))}</div>`}</div>
     </div>`;
   }
 
   function wireShop(node, run, { showTip, hideTip }) {
+    node.querySelector("[data-refresh]")?.addEventListener("click", (ev) => { ev.stopPropagation(); hideTip(); edit({ type: "refreshShop" }); });
     node.querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); hideTip(); edit({ type: "buy", uid: Number(b.dataset.buy) }); }));
     node.querySelectorAll(".shop-row").forEach((n) => {
       const g = shopGoods(run).find((x) => x.uid === Number(n.dataset.uid));
