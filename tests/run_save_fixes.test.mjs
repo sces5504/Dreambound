@@ -82,7 +82,7 @@ const tests = {
   },
   "拆解按鈕上的夢塵＝真的拿到的（含星座的拆解加成）"(t) {
     const { s } = clearedRoom();
-    const star = content.all("star").find((d) => d.params.effects?.dismantleBonus);
+    const star = content.all("star").find((d) => d.params.effect === "dismantleBonus" || d.params.effects?.dismantleBonus); // 夢塵癮改成 dustIncome 後，改用通用星「拆解加成」
     t.ok(star, "有拆解加成的星座");
     s.run.stars = [{ id: star.id, level: 1 }];
     const item = { kind: "skill", ...s.run.equipment.slots.q }; // 編輯面板給按鈕的物品長這樣

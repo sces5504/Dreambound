@@ -105,7 +105,7 @@ export const EVENT_FX = {
   heal: [e("nature/healing-bloom", { speed: 2.2, life: 0.9, light: 0.3, dy: -2 })],
   shield: [e("pickups/collect-burst", { at: "hero", follow: true, speed: 2.2, light: 0.2, color: "#96e6ff", dy: -10 })], // 獲得護盾：小閃光（常觸發，不能蓋住英雄）
   pip: [e("impacts/hit-spark", { speed: 1.6, light: 0.3, color: "#78f0ff", opts: { height: 14 } })],
-  "spin.tick": [e("melee/spin-slash", { at: "hero", follow: true, fit: true, speed: 1.4, light: 0.45, pal: ["#2a3a40", "#5a7a80", "#a8c8d0", "#d8e8f0", "#ffffff"] })], // 迴刃
+  "spin.tick": [e("melee/spin-slash", { at: "hero", follow: true, fit: true, k: 1.1, stretchY: 2.78, dx: -18, dy: 36, speed: 1.4, light: 0.45, pal: ["#2a3a40", "#5a7a80", "#a8c8d0", "#d8e8f0", "#ffffff"], opts: { angle: 0.3 } })], // 迴刃：飛刃圓舞（spin-slash）照判定拉大——水平＝判定半徑 ×1.1；它本身是壓扁 0.27 的側視橢圓，上下拉 2.78 倍＝判定的 0.75 橢圓；dx／dy 把圓心對準角色身體（量過：轉 0.3 後圓心偏右 18、偏上；使用者 2026-12-04「特效不是以玩家為中心」）、angle 抵掉拉伸放大的傾斜（使用者 2026-12-04）
   "spin.end": [e("impacts/ground-slam", { at: "hero", speed: 2.2, light: 0.25, color: "#a8c8d0", opts: { reach: 30 } })],
   "wall.slam": [e("impacts/ground-slam", { speed: 2.2, light: 0.3, pal: PAL.dust, opts: { reach: 26 } }), e("impacts/blunt-hit", { speed: 1.5, light: 0.3 })], // 震壁：撞牆
   "summon.spawn": [e("spawn/poof", { speed: 1.4, light: 0.3, color: "#a8e6a0" })],

@@ -15,6 +15,7 @@ import { pickPropSpot } from "../sim/prop_spots.js";
 import { advanceHunter } from "./worldgen/hunter.js";
 import { addChoiceGroup, specialGold, specialDust, rollSkillOf, rollEssenceOf, progressCurses } from "./room_props.js";
 import { dropItem } from "./run.js";
+import { dustIncome } from "./star_effects.js"; // 夢塵癮：撿到的夢塵另加
 import { pickCurse, randomStrength } from "./curse_pool.js";
 import { fishScalesOf, setFishScales } from "../sim/lucid_dreams.js";
 
@@ -219,7 +220,7 @@ export function applyMarshChoice(content, run, prop) {
   else if (o.reward === "memory") out.items = [dropItem(run, rollSkillOf(content, run, rng, [r.rarity]), prop.x, prop.y + 1.4)];
   else if (o.reward === "essence") out.items = [dropItem(run, rollEssenceOf(content, run, rng, [r.rarity]), prop.x, prop.y + 1.4)];
   else if (o.reward === "gold") { run.gold += r.n; out.gold = r.n; }
-  else if (o.reward === "dust") { run.dust += r.n; out.dust = r.n; }
+  else if (o.reward === "dust") { out.dust = dustIncome(content, run, r.n, "marsh"); run.dust += out.dust; }
   else if (o.reward === "platinum") run.platinum = (run.platinum ?? 0) + r.n;
   return out;
 }
@@ -262,7 +263,7 @@ export function lucidGuidance(content, run, world, prop, heal) {
     const rng = createRng(hashSeed(`${run.seed}:flask:${run.zoneIndex}:${run.currentNode}:${prop.index ?? 0}`));
     const [lo, hi] = fx.flask.deviation, v = specialDust(content, run) * range(rng, lo, hi) * fx.flask.shrineAmount;
     const n = Math.floor(v) + (nextFloat(rng) < v - Math.floor(v) ? 1 : 0); // 規格 DewMath.RandomRoundToInt
-    run.dust += n;
+    run.dust += dustIncome(content, run, n, "flask");
     return 0;
   }
   return heal;

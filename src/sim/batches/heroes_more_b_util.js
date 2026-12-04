@@ -3,6 +3,7 @@
 // 對應的原版：hero.js aimAngle／currentAttackSpeed、essences.js addBuff、melee_basic.js assistedAngle／rollBasicCrit、dodge_dash.js 的迴避流程。
 // 原版改了這裡也要跟著改。呼叫者：heroes_more_b_vesper.js、heroes_more_b_yubar.js、heroes_more_b_extra.js。
 
+import { grantUncollidable } from "../uncollidable.js";
 import { emit, ticks, enemiesOf, moveEntity } from "../world.js";
 import { angleTo, wrapAngle, dist, dist2, clamp } from "../geometry.js";
 import { nextFloat } from "../rng.js";
@@ -144,10 +145,10 @@ export function dodgeAim(world, hero, p, min = p.minDistance ?? 0) {
 const EASE = { smoothstep: (t) => t * t * (3 - 2 * t), linear: (t) => t, sine: (t) => Math.sin((t * Math.PI) / 2), outQuad: (t) => 1 - (1 - t) * (1 - t) };
 
 /**
- * 迴避共用流程（同 dodge_dash.js）：扣充能、補充計時、無敵、dodge 事件、onDodge／onDisplace 鉤子。
+ * 迴避共用流程（同 dodge_dash.js）：扣充能、補充計時、不可碰撞（invuln＝規格另外給無敵的位移）、dodge 事件、onDodge／onDisplace 鉤子。
  * dirInfo：{ dir, distance } 指定方向與距離；沒給就照迴避規則 dodgeAim（移動方向，否則游標）。回傳建立的 hero.action。
  */
-export function startDodge(world, hero, skill, slot, dirInfo = null, { duration = null, ease = null } = {}) {
+export function startDodge(world, hero, skill, slot, dirInfo = null, { duration = null, ease = null, invuln = false } = {}) {
   const p = skill.params;
   const { dir, distance } = dirInfo ?? dodgeAim(world, hero, p);
   skill.charges--;
@@ -156,8 +157,8 @@ export function startDodge(world, hero, skill, slot, dirInfo = null, { duration 
   skill.cooldownTotal = ticks(recharge);
   const time = duration ?? Math.max(2, Math.round(ticks(distance / p.speed)));
   hero.action = { kind: "dash", slot, dir, t: 0, duration: time, distance, ease: EASE[ease ?? p.ease] ?? EASE.smoothstep, allowMove: false, hitIds: [] };
-  hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + time);
-  hero.dodgeInvuln = true;
+  grantUncollidable(world, hero, time, { dodge: true }); // 規格迴避：不可碰撞（不是無敵；src/sim/uncollidable.js）
+  if (invuln) hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + time); // 少數位移規格另外給 Invulnerable（閃星 Se_M_Flicker、霜沿行）
   hero.dodgeStartTick = world.tick;
   hero.phasing = true;
   hero.dir = dir;

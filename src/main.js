@@ -28,6 +28,7 @@ import { t } from "./content/locale.js";
 import { loadSettings, saveSettings, SHAKE_LEVELS } from "./ui/settings.js";
 import { createTitleIdle } from "./ui/title_idle.js";
 import { runLoading } from "./ui/loading_screen.js";
+import { markRunStarted } from "./ui/feature_lock.js"; // 大廳功能第一次玩鎖住：開過一局就解鎖
 import { prefetchAudio, warmLaterMusic } from "./audio/prefetch.js";
 import { startMultiplayer, createLobbyController } from "./net/mp_boot.js"; // 多人：大廳控制器；開發用入口 ?mp=host｜join
 
@@ -259,7 +260,7 @@ const actions = {
     previewRenderer.setWorld(preview.world);
     return true;
   },
-  newRun(opts) { session.newRun(opts); view = "game"; },
+  newRun(opts) { session.newRun(opts); markRunStarted(); view = "game"; }, // markRunStarted：大廳功能第一次玩鎖住（src/ui/feature_lock.js）
   hasContinue: () => session.hasContinue(), // 開新局前確認會不會覆蓋續玩存檔（src/ui/confirm_dialog.js confirmNewRun）
   currentRun: () => session.run, // 暫停選單顯示清醒夢與詛咒（src/ui/screen_pause.js）
   continueRun() {
@@ -380,7 +381,7 @@ const titleIdle = createTitleIdle(document.getElementById("ui")); // 標題閒�
 function syncUi() {
   if (!mp) { // 大廳裡房主按了出發（或客端收到開始）：換成多人的 session
     const game = mpLobby.takeGame();
-    if (game) { mp = game; session = mp.session; view = "game"; paused = false; if (mp.startClock) hostClock = mp.startClock((n) => { if (!frozen) for (let i = 0; i < n; i++) tick(); }); }
+    if (game) { mp = game; session = mp.session; view = "game"; paused = false; markRunStarted(); if (mp.startClock) hostClock = mp.startClock((n) => { if (!frozen) for (let i = 0; i < n; i++) tick(); }); }
   }
   asLocal(session.world, syncUiNow);
   // 多人：自己倒地 → 鏡頭自動跟還站著的隊友（多位可以切換）；被救起就跟回自己

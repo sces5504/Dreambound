@@ -1,14 +1,17 @@
 // 星座批次「stars_more」的共用工具：把資料寫的「效果清單」套到英雄身上（永久、條件期間、事件觸發後一段時間）。
 // 資料格式（src/content/batches/stars_more*.js 的 params）：
-//   mods: [{ stat, add|pct|perLevel|per5|from, scale? }, { haste }, { dodgeCharges }, { dodgeCooldown }, { dodgeCooldownRatio },
-//          { dodgeDistance }, { taken }, { dealt }, { healAmp }, { shieldAmp }, { critAmp }, { basicElement }, { attackRange }]
+//   mods: [{ stat, add|pct|perLevel|per5|from（＋ratio，live＝持續跟著來源屬性）, scale? }, { haste }, { dodgeCharges }, { dodgeCooldown }, { dodgeCooldownRatio },
+//          { dodgeDistance }, { dodgeInPlace }, { taken }, { dealt }, { healAmp }, { healDealtAmp }, { shieldAmp }, { shieldDealtAmp }, { critAmp }, { basicElement },
+//          { attackRange }, { coldSlowImmune }, { mobilityCooldown }]
 //   數值可以是數字，或是 params 的鍵名（陣列＝依星等取值；"-鍵名" 表示取負值）。
 //   stat：attackDamage／abilityPower／armor／maxHp／critChance／moveSpeed／attackSpeed；add＝加固定值（×scale）、pct＝加百分比（數值是 %）。
 // 呼叫者：src/sim/batches/stars_more.js。
 
 import { ticks, schedule } from "../world.js";
-import { starParam } from "../stars.js";
+import { addShield } from "../combat.js";
+import { starParam, per5Steps, perLevelSteps } from "../stars.js";
 import { withHero } from "../heroes.js";
+import { MOBILITY_REFS } from "../../content/content_tags.js";
 
 /** 取數值：數字直接用；字串是 params 的鍵（"-鍵" 取負值）。 */
 export function val(def, level, x) {
@@ -22,12 +25,22 @@ export function val(def, level, x) {
 const ACTIVE = ["q", "w", "e", "r"];
 const bonusHp = (hero) => Math.max(0, hero.stats.maxHp - (hero.baseMaxHp ?? hero.stats.maxHp));
 
-/** 英雄身上裝的技能裡，傷害帶某個元素的有幾個（規格：「每擁有一個寒冷記憶」）。 */
-export function countElementSkills(hero, element) {
-  return ACTIVE.filter((s) => {
-    const sk = hero.skills[s];
-    return sk && Object.values(sk.params.dmg ?? {}).some((d) => d?.element === element);
-  }).length;
+/**
+ * 英雄身上裝的技能裡，傷害帶某個元素的有幾個（規格：「每擁有一個寒冷記憶」）。
+ * opts：陣列＝要算哪些槽（Cetus 寒識連被動也算）；{ identity: true }＝被動也算、並認技能資料的 descTags（規格 DescriptionTags；例：寂星定沒有傷害但標光）。
+ * 不給 opts 時照舊只看 Q/W/E/R 的傷害元素。
+ */
+export function countElementSkills(hero, element, opts = null) {
+  const o = Array.isArray(opts) ? { slots: opts } : (opts ?? {});
+  const slots = o.slots ?? (o.identity ? [...ACTIVE, "identity"] : ACTIVE);
+  return slots.filter((s) => hasElementTag(hero.skills[s], element, o)).length;
+}
+
+/** 這個技能算不算某元素的技能（countElementSkills 的判定；opts.identity 時也認 descTags）。 */
+export function hasElementTag(sk, element, opts = null) {
+  if (!sk) return false;
+  if (opts?.identity && (sk.def?.descTags ?? []).includes(element)) return true;
+  return Object.values(sk.params.dmg ?? {}).some((d) => d?.element === element);
 }
 
 /** 讓 maxHp 的改變反映到英雄目前的最大生命（建英雄時 createHero 最後會再取整一次）。 */
@@ -57,9 +70,9 @@ export function applyMods(world, hero, def, level, mods = [], { permanent = true
   for (const mod of mods) {
     if (mod.stat) {
       if (mod.perLevel !== undefined || mod.per5 !== undefined) {
-        // 升級成長型（只支援永久）：每級／每 5 級 +v
+        // 升級成長型（只支援永久）：每級 (等級−1)×v／每 5 級（5、10、15、20 級各一段）+v
         const v = val(def, level, mod.perLevel ?? mod.per5) * (mod.scale ?? 1) * mult;
-        const at = (lvl) => (mod.perLevel !== undefined ? v * lvl : v * Math.floor(lvl / 5));
+        const at = (lvl) => (mod.perLevel !== undefined ? perLevelSteps(lvl) * v : per5Steps(lvl) * v);
         let applied = at(hero.level);
         hero.stats[mod.stat] += applied;
         hero.hooks.onLevelUp.push((w, h) => {
@@ -76,6 +89,13 @@ export function applyMods(world, hero, def, level, mods = [], { permanent = true
       const old = hero.maxHp;
       hero.stats[mod.stat] = (hero.stats[mod.stat] ?? 0) + d;
       if (live) { if (mod.stat === "maxHp") syncHp(hero, old); if (mod.stat === "armor") hero.armor += d; } // 護甲加差額（不重設：會洗掉暫時護甲）
+      if (permanent && mod.live && mod.from !== undefined) { // live：跟著來源屬性的「最終值」走（升級、精華、暫時加成），每 0.1 秒補差額（規格 final-stats processor；只給法力這類不影響生命的屬性用）
+        let applied = d;
+        every(world, hero, 0.1, (w, h) => {
+          const want = statDelta(h, mod, v) * mult;
+          if (Math.abs(want - applied) > 1e-9) { h.stats[mod.stat] += want - applied; applied = want; }
+        });
+      }
       undo.push(() => {
         const o = hero.maxHp;
         hero.stats[mod.stat] -= d;
@@ -104,6 +124,23 @@ export function applyMods(world, hero, def, level, mods = [], { permanent = true
       }
       continue;
     }
+    if (mod.shieldDealtAmp !== undefined) { // 給「別人」的護盾倍率（規格 dealtShieldProcessor；heroes_more_common.js heroShield 讀；給自己的走 shieldAmp）
+      const v = val(def, level, mod.shieldDealtAmp) * mult;
+      hero.shieldDealtAmp = (hero.shieldDealtAmp ?? 1) * (1 + v);
+      undo.push(() => { hero.shieldDealtAmp /= 1 + v; });
+      continue;
+    }
+    if (mod.coldSlowImmune) { // 規格 StopAllBasicEffects：身上的寒冷不再減移速與攻速（statuses.js slowFactor、hero.js currentAttackSpeed 讀）
+      hero.coldSlowImmune = true;
+      undo.push(() => { hero.coldSlowImmune = false; });
+      continue;
+    }
+    if (mod.healDealtAmp !== undefined) { // 給別人的治療與護盾倍率（heroes_more_common.js heroHeal／heroShield 讀；可跟別的來源相乘）
+      const v = val(def, level, mod.healDealtAmp) * mult;
+      hero.healDealtAmp = (hero.healDealtAmp ?? 1) * (1 + v);
+      undo.push(() => { hero.healDealtAmp /= 1 + v; });
+      continue;
+    }
     if (mod.critAmp !== undefined) {
       const v = val(def, level, mod.critAmp) * mult;
       hero.stats.critMultiplier *= 1 + v;
@@ -120,17 +157,31 @@ export function applyMods(world, hero, def, level, mods = [], { permanent = true
     }
     if (mod.dodgeCooldown !== undefined && mv) { const v = val(def, level, mod.dodgeCooldown); const before = mv.params.rechargeTime; mv.params.rechargeTime = Math.max(0.3, before + v); const d = mv.params.rechargeTime - before; undo.push(() => { mv.params.rechargeTime -= d; }); continue; }
     if (mod.dodgeCooldownRatio !== undefined && mv) { const v = val(def, level, mod.dodgeCooldownRatio); mv.params.rechargeTime *= 1 - v; undo.push(() => { mv.params.rechargeTime /= 1 - v; }); continue; }
+    if (mod.dodgeInPlace && mv) { // 原地迴避（規格 Bismuth DodgeNoDash：目標點＝自己＋方向×0.001、最短距離 0）：還是有迴避動作與不可碰撞，只是不位移
+      const saved = { distance: mv.params.distance, minDistance: mv.params.minDistance };
+      mv.params.distance = 0.001;
+      mv.params.minDistance = 0;
+      undo.push(() => Object.assign(mv.params, saved));
+      continue;
+    }
     if (mod.dodgeDistance !== undefined && mv) { const v = val(def, level, mod.dodgeDistance); mv.params.distance *= 1 + v; undo.push(() => { mv.params.distance /= 1 + v; }); continue; }
     if (mod.mobilityCooldown !== undefined) {
-      // 衝刺／瞬移類記憶（與 content_tags.js 的 mobility 判定相同的參數名）冷卻 −v
+      // 位移類記憶（規格 Mobility 標籤，content_tags.js MOBILITY_REFS）冷卻 −v
       const v = val(def, level, mod.mobilityCooldown);
       for (const s of ACTIVE) {
-        const sp = hero.skills[s]?.params;
-        if (sp && typeof sp.cooldown === "number" && Object.keys(sp).some((k) => /^(dash|dashDistance|distance|maxDistance|blink|recoil)$/.test(k))) { sp.cooldown *= 1 - v; undo.push(() => { sp.cooldown /= 1 - v; }); }
+        const sk = hero.skills[s], sp = sk?.params;
+        if (sp && typeof sp.cooldown === "number" && MOBILITY_REFS.has(sk.def.sourceRef)) { sp.cooldown *= 1 - v; undo.push(() => { sp.cooldown /= 1 - v; }); }
       }
       continue;
     }
-    if (mod.basicElement && hero.skills.basic) { hero.skills.basic.convertElement = mod.basicElement; undo.push(() => { hero.skills.basic.convertElement = null; }); continue; }
+    if (mod.basicElement) {
+      // 普攻（主、副目標）的元素改成指定元素（規格優先序 −2000：最先套用）。普攻命中沒有 tags.slot，所以用全域修正（排最前面，後面的修正看到新元素）
+      const el = mod.basicElement;
+      const fn = (w, h, t, hit) => (hit.tags?.basic ? { element: el } : null);
+      hero.globalHitMods.unshift(fn);
+      undo.push(() => { const i = hero.globalHitMods.indexOf(fn); if (i >= 0) hero.globalHitMods.splice(i, 1); });
+      continue;
+    }
     if (mod.attackRange !== undefined && hero.skills.basic) {
       const p = hero.skills.basic.params, v = val(def, level, mod.attackRange);
       if (typeof p.range === "number") { p.range += v; undo.push(() => { p.range -= v; }); }
@@ -145,8 +196,8 @@ export function modsMaxHp(def, level, mods = [], hp, heroLevel, mult = 1, zoneIn
   for (const mod of mods) {
     if (mod.stat !== "maxHp") continue;
     const k = mult * zoneMult(mod, zoneIndex);
-    if (mod.perLevel !== undefined) hp += val(def, level, mod.perLevel) * (mod.scale ?? 1) * heroLevel * k;
-    else if (mod.per5 !== undefined) hp += val(def, level, mod.per5) * (mod.scale ?? 1) * Math.floor(heroLevel / 5) * k;
+    if (mod.perLevel !== undefined) hp += val(def, level, mod.perLevel) * (mod.scale ?? 1) * perLevelSteps(heroLevel) * k;
+    else if (mod.per5 !== undefined) hp += val(def, level, mod.per5) * (mod.scale ?? 1) * per5Steps(heroLevel) * k;
     else if (mod.add !== undefined) hp += val(def, level, mod.add) * (mod.scale ?? 1) * k;
     else if (mod.pct !== undefined) hp += (hp * val(def, level, mod.pct) / 100) * k;
   }
@@ -201,13 +252,39 @@ export function onHurt(hero, fn) {
   });
 }
 
+/** 受到任何傷害的掛點（不論來源：含持續傷害、自傷、非怪物；規格 EntityEvent_OnTakeDamage）。fn(world, hero, hit, amount)。 */
+export function onHurtAny(hero, fn) {
+  hero.incomingMods = hero.incomingMods ?? [];
+  hero.incomingMods.push((w, h, hit, amount) => {
+    if (amount > 0) fn(w, h, hit, amount);
+    return amount;
+  });
+}
+
 /** 迴避的冷卻（剩餘充能時間）縮短：seconds 秒，或 ratio 比例。 */
 export function cutDodge(world, hero, { seconds = 0, ratio = 0 } = {}) {
   const mv = hero.skills.movement;
   if (!mv?.rechargeAt) return;
+  // 規格 ApplyCooldownReductionByRatio：比例＝「最大冷卻」× 比例（不是剩餘 × 比例）；本作不跨充能，最多減到這一格充好
   const left = Math.max(0, mv.rechargeAt - world.tick);
-  mv.rechargeAt -= Math.min(left, ticks(seconds) + Math.round(left * ratio));
+  mv.rechargeAt -= Math.min(left, (seconds > 0 ? ticks(seconds) : 0) + Math.round((mv.cooldownTotal ?? left) * ratio)); // ticks(0) 是 1：只給比例時不能多減 1 tick
 }
 
 export const hpRatio = (hero) => hero.hp / Math.max(1, hero.maxHp);
 export const hasShield = (world, hero) => (hero.shields ?? []).some((s) => s.amount > 0.5 && (s.until ?? Infinity) > world.tick);
+
+/**
+ * 同 key 的一塊護盾：照 addShield 算量（護盾修正、shieldAmp、上限、得到護盾的掛點），再併進那一塊並刷新期限。回傳那一塊（被上限吃掉＝null）。
+ * 英雄重建時 shields 會沿用，所以每次都用 key 找，不要留參照。
+ */
+export function keyedShield(world, hero, key, amount, seconds) {
+  const n = hero.shields.length;
+  addShield(world, hero, amount, seconds);
+  if (hero.shields.length === n) return null;
+  const fresh = hero.shields.pop();
+  let sh = hero.shields.find((x) => x.key === key);
+  if (!sh) { sh = { amount: 0, until: 0, key }; hero.shields.push(sh); }
+  sh.amount += fresh.amount;
+  sh.until = fresh.until;
+  return sh;
+}

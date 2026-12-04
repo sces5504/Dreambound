@@ -82,3 +82,9 @@ export function circleRectPush(cx, cy, r, rect) {
   if (m === top) return { x: 0, y: -(top + r) };
   return { x: 0, y: bottom + r };
 }
+
+/** 橢圓（圓心 cx,cy、水平半徑 rx、垂直半徑 ry）碰到目標圓（tx,ty,tr）：兩軸各加上目標半徑後看是否在橢圓內（近似；迴刃、迴斬契的上下較扁範圍）。 */
+export function ellipseHitsCircle(cx, cy, rx, ry, tx, ty, tr) {
+  const dx = (tx - cx) / (rx + tr), dy = (ty - cy) / (ry + tr);
+  return dx * dx + dy * dy <= 1;
+}

@@ -1,6 +1,7 @@
 // 投射物：直線飛行（可加速）、可追蹤、撞牆消散、命中後消失（或穿透）。
 // 建立時發 projectile.spawn，結束時發 projectile.end；顯示層用實體位置畫彈心與拖尾。
 
+import { passesThrough } from "./uncollidable.js";
 import { addEntity, emit, victimsOf, solidRects } from "./world.js";
 import { focusOn, pushFocus, popFocus, matesOf } from "./heroes.js";
 import { circleRectPush, dist2, angleTo, turnToward } from "./geometry.js";
@@ -29,6 +30,13 @@ export function spawnProjectile(world, o) {
   });
   emit(world, "projectile.spawn", { projId: p.id, style: p.style, x: p.x, y: p.y, dir: p.dir, team: p.team });
   return p;
+}
+
+/** 這一步走過的線段到目標中心的最短距離²（p.sweep：又快又細的投射物一步會跨過目標，例如星座「收割一槍」縮小的定星射）。 */
+function sweptDist2(p, step, t) {
+  const dx = Math.cos(p.dir) * step, dy = Math.sin(p.dir) * step, ax = p.x - dx, ay = p.y - dy;
+  const k = Math.max(0, Math.min(1, ((t.x - ax) * dx + (t.y - ay) * dy) / (step * step || 1)));
+  return dist2(ax + dx * k, ay + dy * k, t.x, t.y);
 }
 
 function endProjectile(world, p, reason) {
@@ -64,7 +72,7 @@ export function updateProjectiles(world, heroDt, enemyDt) {
     if (!p.passWalls && hitsWall(world, p)) { endProjectile(world, p, "wall"); continue; }
     for (const target of victimsOf(world, p.team, p.sourceId)) { // 清醒夢「至暗衝動」：怪物的投射物也打其他怪物（world.js victimsOf）
       if (p.hitIds.includes(target.id)) continue;
-      if (dist2(p.x, p.y, target.x, target.y) > (p.r + target.r) ** 2) continue;
+      if ((p.sweep ? sweptDist2(p, step, target) : dist2(p.x, p.y, target.x, target.y)) > (p.r + target.r) ** 2) continue;
       p.hitIds.push(target.id);
       // 自訂命中（技能自己算傷害，例如穿透上限）：回傳 false 表示不算命中
       if (p.onHitRaw) { if (p.onHitRaw(world, target) === false) continue; if (!p.pierce) { endProjectile(world, p, "hit"); break; } continue; }
@@ -75,7 +83,7 @@ export function updateProjectiles(world, heroDt, enemyDt) {
         procs: !p.tags.proc,
       });
       if (result && p.onHit) p.onHit(world, target, result);
-      if (!result && target.invulnUntil > world.tick) continue; // 穿過迴避／無敵中的目標
+      if (!result && passesThrough(world, target)) continue; // 穿過迴避（不可碰撞）／無敵中的目標
       // 被格擋時投射物消失
       if (!p.pierce) { endProjectile(world, p, "hit"); break; }
     }

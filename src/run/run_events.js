@@ -5,6 +5,7 @@
 //                       consume（魂燈用完消失）、statGain（獵首牙：永久屬性 → run.permStats）、compassCurse（引路針：加上詛咒「惶惶」）
 //                       事件帶 uid 時依 uid 找精華（沒有就依 id）。quiet:true＝不必在戰鬥中重建英雄（例：贈禮花破碎，處理器自己記得已破碎）。
 //   cleanseCurses       淨域（規格 Ai_E_MassCleanse）：解除身上所有詛咒
+//   destroySkills       星座「破碎重生」摧毀的記憶 [{ slot, uid, id, seat }]（slot 可以是 identity＝被動）→ 從那位玩家的配裝移除
 // 多人：房裡的事件可能來自任何一位玩家——帶 uid 的依 uid 找是誰的配裝，永久屬性看事件的 seat（src/sim/heroes.js seatTag）。
 // 回傳 true 表示 run 有變（session 要提交：存檔＋重建英雄）；out.quiet＝這次的變更全部是 quiet（session 只存檔、不重建）。
 // 清房時才寫回的收穫（食材、品質變化）走 world.stats → src/run/gem_effects.js applyClearGains。呼叫者：src/run/session.js。
@@ -86,6 +87,16 @@ export function applyWorldFlags(content, run, world, out = {}) {
       who.equipment.gems[at.slot][at.i] = null;
       mark();
     }
+  }
+  // 破碎重生：摧毀一個記憶（Q/W/E/R 依 uid 找，找不到就照槽；被動直接清掉）
+  for (const d of f.destroySkills?.splice(0) ?? []) {
+    const who = (d.uid ? parties.find((p) => ACTIVE_SLOTS.some((s) => p.equipment.slots[s]?.uid === d.uid)) : null) ?? parties[d.seat ?? 0] ?? run;
+    if (d.slot === "identity") {
+      if (who.equipment.identity) { who.equipment.identity = null; delete who.equipment.identityLevel; mark(); }
+      continue;
+    }
+    const slot = ACTIVE_SLOTS.find((s) => d.uid && who.equipment.slots[s]?.uid === d.uid) ?? (who.equipment.slots[d.slot]?.id === d.id ? d.slot : null);
+    if (slot) { who.equipment.slots[slot] = null; mark(); }
   }
   // 淨域（規格 Ai_E_MassCleanse）：身上的詛咒全部解除
   if (f.cleanseCurses) {

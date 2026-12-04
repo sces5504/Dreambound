@@ -17,10 +17,21 @@ import { startCooldown, castComplete, growth, skillReady, specDamage } from "./s
 import { ready, cast, stepCast, strike, skillProjectile, emitFx, dashAction, stepDash, setOwner, holdUnstoppable, releaseUnstoppable } from "./skill_kit.js";
 import { rollBasicCrit } from "./melee_basic.js";
 import { strengthOf } from "./passives.js";
+import { addBuff } from "../essences.js";
 
 const isCold = (hit) => hit.element === "cold";
 const bonusHp = (hero) => Math.max(0, hero.maxHp - hero.baseMaxHp);
 const lerp = (a, b, t) => a + (b - a) * t;
+/** 房間在戰鬥中（同 curses.js inCombat：有活著、出場完的怪物）。星座「長冬」的霜穹看它決定要不要一直存在。 */
+const domeInCombat = (world) => world.entities.some((e) => e.alive && e.type === "enemy" && !e.spawning && e.behavior !== "modInert");
+
+/**
+ * 星座的自傷（「寒噬」）：一般的寒冷魔法傷害打自己（護甲有效）。無敵中不打（也就不會被當成「迴避」了一下）。
+ */
+function selfColdHit(world, hero, base) {
+  if (!hero.alive || base <= 0 || hero.invulnUntil > world.tick) return;
+  dealDamage(world, { source: null, target: hero, base, type: "magic", element: "cold", procs: false, tags: { self: true } });
+}
 
 /** 給（或累加到同一來源的）護盾並刷新時間：規格霜穹「同一區域實例建立的盾加值並刷新計時」。holder.shield 記住那份盾。 */
 function addOwnShield(world, target, holder, amount, seconds) {
@@ -119,38 +130,71 @@ export const frostDome = {
     const cx = hero.x + Math.cos(aim) * d, cy = hero.y + Math.sin(aim) * d;
     startCooldown(world, skill, p.cooldown);
     cast(world, hero, skill, slot, p.channel, "frostDome", (w) => {
-      const last = new Map();
-      let shieldAt = -999;
-      const holder = { shield: null };
+      const zone = { last: new Map(), shieldAt: -999, holder: { shield: null } };
       const c = { x: cx, y: cy, target: null }; // 圓頂中心（星座「追霜」會移動它）
-      for (let i = 0; i < p.ticks; i++) {
-        schedule(w, i * p.tickInterval, (w2) => {
-          if (!hero.alive) return; // 規格：施放者死亡檢查
-          if (p.star?.chaseSpeed) chaseDome(w2, hero, c, p.star.chaseSpeed * p.tickInterval, p.star.chaseRadius ?? 15);
-          const r = p.radius * (1 + (p.growTo - 1) * (i / (p.ticks - 1)));
-          if (i % 5 === 0 || p.star?.chaseSpeed) emitFx(w2, skill, "zone", { shape: { kind: "circle", x: c.x, y: c.y, r }, seconds: p.star?.chaseSpeed ? p.tickInterval + 0.02 : 0.5 });
-          for (const t of enemiesOf(w2, hero.team)) {
-            if (dist(t.x, t.y, c.x, c.y) > r + t.r || (last.get(t.id) ?? -999) > w2.tick - ticks(p.hitEvery) + 1) continue;
-            last.set(t.id, w2.tick);
-            strike(w2, hero, skill, { kind: "circle", x: t.x, y: t.y, r: 0.1 + t.r }, { ...p.dmg.tick, tags: { dot: true } }, { filter: (x) => x === t, fx: { quiet: true } });
-          }
-          if (dist(hero.x, hero.y, c.x, c.y) <= r + hero.r && shieldAt <= w2.tick - ticks(p.hitEvery) + 1) {
-            shieldAt = w2.tick;
-            addOwnShield(w2, hero, holder, p.shieldAp * hero.stats.abilityPower * growth(skill, 0.5), p.shieldTime);
-          }
-        });
+      if (p.star?.infinite) infiniteDome(w, hero, skill, c, zone);
+      else {
+        for (let i = 0; i < p.ticks; i++) {
+          schedule(w, i * p.tickInterval, (w2) => {
+            if (!hero.alive) return; // 規格：施放者死亡檢查
+            domePulse(w2, hero, skill, c, zone, i, p.radius * (1 + (p.growTo - 1) * (i / (p.ticks - 1))));
+          });
+        }
+        schedule(w, (p.ticks - 1) * p.tickInterval + p.burstDelay, (w2) => { if (hero.alive) domeBurst(w2, hero, skill, c); });
       }
-      schedule(w, (p.ticks - 1) * p.tickInterval + p.burstDelay, (w2) => {
-        if (!hero.alive) return;
-        strike(w2, hero, skill, { kind: "circle", x: c.x, y: c.y, r: p.radius * p.growTo }, p.dmg.burst, {
-          onHit: (t) => applyStatus(w2, t, "stun", { duration: p.stun, source: hero }),
-        });
-      });
       castComplete(w, hero, skill);
     });
   },
   step: stepCast,
 };
+
+/** 霜穹的一拍（第 i 拍、半徑 r）：區域內的敵人（同一目標每 hitEvery 秒一次）受傷；施放者在區域內得到護盾（星座「寒噬」：改成自傷）。 */
+function domePulse(w2, hero, skill, c, zone, i, r) {
+  const p = skill.params;
+  if (p.star?.chaseSpeed) chaseDome(w2, hero, c, p.star.chaseSpeed * p.tickInterval, p.star.chaseRadius ?? 15);
+  if (i % 5 === 0 || p.star?.chaseSpeed) emitFx(w2, skill, "zone", { shape: { kind: "circle", x: c.x, y: c.y, r }, seconds: p.star?.chaseSpeed ? p.tickInterval + 0.02 : 0.5 });
+  for (const t of enemiesOf(w2, hero.team)) {
+    if (dist(t.x, t.y, c.x, c.y) > r + t.r || (zone.last.get(t.id) ?? -999) > w2.tick - ticks(p.hitEvery) + 1) continue;
+    zone.last.set(t.id, w2.tick);
+    strike(w2, hero, skill, { kind: "circle", x: t.x, y: t.y, r: 0.1 + t.r }, { ...p.dmg.tick, tags: { dot: true } }, { filter: (x) => x === t, fx: { quiet: true } });
+  }
+  if (dist(hero.x, hero.y, c.x, c.y) <= r + hero.r && zone.shieldAt <= w2.tick - ticks(p.hitEvery) + 1) {
+    zone.shieldAt = w2.tick;
+    // 星座「寒噬」（規格 ref_00872 ApplySelfDamage）：區域打到施放者時不給盾，改為「放大後的每跳傷害 × self」的寒冷傷害
+    if (p.star?.selfDamage) selfColdHit(w2, hero, specDamage(hero, skill, p.dmg.tick) * (1 + (p.star.selfAmp ?? 0)) * p.star.selfDamage);
+    else addOwnShield(w2, hero, zone.holder, p.shieldAp * hero.stats.abilityPower * growth(skill, 0.5), p.shieldTime);
+  }
+}
+
+/** 霜穹結束的爆發（在當下中心、最後尺寸）：傷害並暈眩；星座「寒噬」：施放者在範圍內也受到 self 比例的寒冷傷害（不暈）。 */
+function domeBurst(w2, hero, skill, c) {
+  const p = skill.params;
+  const r = p.radius * p.growTo;
+  strike(w2, hero, skill, { kind: "circle", x: c.x, y: c.y, r }, p.dmg.burst, {
+    onHit: (t) => applyStatus(w2, t, "stun", { duration: p.stun, source: hero }),
+  });
+  if (p.star?.selfDamage && dist(hero.x, hero.y, c.x, c.y) <= r + hero.r) selfColdHit(w2, hero, specDamage(hero, skill, p.dmg.burst) * (1 + (p.star.selfAmp ?? 0)) * p.star.selfDamage);
+}
+
+/**
+ * 星座「長冬」（Se_Star_Cetus_F_EM_InfiniteDuration，規格 ref_00872 ActiveLogicUpdate／CheckInCombat）：再次施放時舊的霜穹直接消失（不爆炸）；
+ * 戰鬥中一直存在，尺寸照原本的成長曲線長到 1.5 倍後停住（假設：曲線超過終點維持最後的值）。戰鬥結束時：已經跳滿原本的拍數就馬上收尾爆炸，
+ * 否則跳完原本的拍數再爆炸。每拍重新找英雄（同一個 id：房內換配裝重建後照樣跟著新英雄）。
+ */
+function infiniteDome(world, hero, skill, c, zone) {
+  const p = skill.params, st = skill.state, id = hero.id;
+  const gen = (st.domeGen = (st.domeGen ?? 0) + 1);
+  let i = 0;
+  const pulse = (w2) => {
+    const h = w2.heroes.find((x) => x.id === id);
+    if (st.domeGen !== gen || !h?.alive) return; // 被新的霜穹取代／施放者死亡
+    domePulse(w2, h, skill, c, zone, i, p.radius * (1 + (p.growTo - 1) * Math.min(1, i / (p.ticks - 1))));
+    i++;
+    if (domeInCombat(w2) || i < p.ticks) { schedule(w2, p.tickInterval, pulse); return; }
+    schedule(w2, p.burstDelay, (w3) => { const hh = w3.heroes.find((x) => x.id === id); if (st.domeGen === gen && hh?.alive) domeBurst(w3, hh, skill, c); });
+  };
+  pulse(world);
+}
 
 /**
  * 星座「追霜」（Se_Star_Cetus_F_EM_ChaseTarget → Ai_Q_EmbracingTheChill_AreaDoT.ChaseTarget）：圓頂中心以 chasingSpeed 追向
@@ -263,6 +307,7 @@ export const frostGuard = {
     const full = ticks(p.chargeTime / Math.max(1, currentAttackSpeed(world, hero)));
     hero.action = { kind: "charge", slot, t: 0, allowMove: true, max: ticks(p.timeout), full, botRelease: full };
     skill.state.recastUntil = world.tick + hero.action.max + 1;
+    if (p.star?.chargeSpeed) addBuff(world, hero, "moveSpeed", p.star.chargeSpeed / 100, p.timeout, { key: "frostGuardStar" }); // 星座「衝陣」：蓄力期間移速（放出時移除）
     emitFx(world, skill, "cast", { x: hero.x, y: hero.y, dir: hero.dir });
   },
   step(world, hero, skill) {
@@ -278,6 +323,7 @@ export const frostGuard = {
     hero.action = null;
     skill.state.recastUntil = 0;
     releaseUnstoppable(world, hero, skill.def.id);
+    if (p.star?.chargeSpeed) hero.buffs = hero.buffs.filter((b) => b.key !== "frostGuardStar");
     const dir = (hero.dir = aimAngle(hero));
     schedule(world, p.delay, (w) => {
       if (!hero.alive) return;
@@ -298,6 +344,10 @@ export const frostGuard = {
  */
 export const iceFistStance = {
   canUse: (world, hero, skill) => skillReady(world, skill) && !(skill.state.activeUntil > world.tick),
+  init(world, hero, skill) {
+    // 星座「拳意終章」：架式期間任何擊殺（含助攻；本作只算擊殺）剩餘時間 +perKill 秒
+    if (skill.params.star?.ultStance) hero.hooks.onKill.push((w, h) => extendFistStance(w, h, skill, skill.params.star.perKill ?? 0));
+  },
   use(world, hero, skill) {
     const p = skill.params;
     const st = skill.state;
@@ -312,12 +362,14 @@ export const iceFistStance = {
     hero.basicOverride = { until: st.activeUntil, handler: iceFistBasic(skill) };
     hero.stanceSkillLock = { until: st.activeUntil, except: skill.slot }; // 鎖住主要技能施放（拳衝有 ignoreAbilityLock）
     hero.skills.basic.cooldownUntil = 0;
+    if (p.star?.ultStance) holdUnstoppable(hero, "iceFistStar"); // 星座「拳意終章」：整個架式期間不可阻擋
     emitFx(world, skill, "buff", { x: hero.x, y: hero.y, seconds: p.duration });
     castComplete(world, hero, skill);
   },
   tick(world, hero, skill) {
     const st = skill.state;
     if (st.activeUntil && world.tick >= st.activeUntil) {
+      if (skill.params.star?.ultStance) releaseUnstoppable(world, hero, "iceFistStar");
       if (st.ownerRef === hero) { hero.attackHaste = Math.max(0, (hero.attackHaste ?? 0) - st.haste); hero.armor -= st.armor; }
       st.activeUntil = 0; st.haste = 0; st.armor = 0; setOwner(st, null);
       if (hero.stanceSkillLock?.except === skill.slot) hero.stanceSkillLock = null;
@@ -347,7 +399,7 @@ export const iceFistStance = {
             each: () => ({ knockup: p.knockup, ...(boss ? { critFlag: true, amp: p.bossAmp } : {}) }),
             onHit: (x, r) => {
               if (r) addShield(w, hero, (p.shieldAd * hero.stats.attackDamage + p.shieldBonusHp * bonusHp(hero)) * growth(skill, 0.5) * (boss ? 1 + p.bossAmp : 1), p.shieldTime);
-              if (!x.unstoppable && x.alive) {
+              if (!x.unstoppable && x.alive && !p.star?.noPush) { // 星座「連拳」：不再推開（規格 disableKnockback）
                 const push = Math.max(0, (ex - x.x) * Math.cos(dir) + (ey - x.y) * Math.sin(dir)) + p.pushExtra;
                 x.knock = { dir, remaining: push, speed: push / p.dashTime };
               }
@@ -360,6 +412,21 @@ export const iceFistStance = {
   },
   step: stepDash,
 };
+
+/**
+ * 星座「拳意終章」（規格 star.0133 ExtendDuration）：架式剩餘時間 +sec 秒，但剩餘時間最多回到完整持續時間（總長可以超過）。
+ * 普攻替換、技能鎖與再施放的期限一起延長。
+ */
+function extendFistStance(world, hero, skill, sec) {
+  const st = skill.state;
+  if (!(st.activeUntil > world.tick) || !(sec > 0)) return;
+  const next = Math.min(st.activeUntil + ticks(sec), world.tick + ticks(skill.params.duration));
+  if (next <= st.activeUntil) return;
+  if (hero.basicOverride?.until === st.activeUntil) hero.basicOverride.until = next;
+  if (hero.stanceSkillLock?.until === st.activeUntil) hero.stanceSkillLock.until = next;
+  if (st.recastUntil === st.activeUntil) st.recastUntil = next;
+  st.activeUntil = next;
+}
 
 /** 冰拳架式的普攻：前方半徑 2.2 範圍拳。普攻部分（主 1、其他 0.5 AD）＋攻擊強化追加 1.7 AD＋0.08 額外生命 ×強度（連鎖）。 */
 function iceFistBasic(skill) {
@@ -388,8 +455,9 @@ function iceFistBasic(skill) {
           .sort((x, y) => dist(hero.x, hero.y, x.x, x.y) - dist(hero.x, hero.y, y.x, y.y));
         victims.forEach((t, i) => {
           const ratio = i === 0 ? p.mainRatio : p.otherRatio;
-          dealDamage(world, { source: hero, target: t, base: hero.stats.attackDamage * ratio, type: "physical", forceCrit: a.crit, dir: a.dir, proc: 1, hitstop: 0.05,
+          const hitRes = dealDamage(world, { source: hero, target: t, base: hero.stats.attackDamage * ratio, type: "physical", forceCrit: a.crit, dir: a.dir, proc: 1, hitstop: 0.05,
             tags: { basic: true, heavy: a.crit, comboIndex: a.index, primary: i === 0, effect: ratio } });
+          if (hitRes && p.star?.ultStance) extendFistStance(world, hero, skill, p.star.perHit ?? 0); // 星座「拳意終章」：每命中一次 +perHit 秒
           dealDamage(world, { source: hero, target: t, base: specDamage(hero, skill, p.dmg.fist) * ratio, type: "physical", dir: a.dir, proc: p.dmg.fist.proc * ratio,
             origin: { x: hero.x, y: hero.y }, tags: { skill: "iceFistStance", slot: skill.slot, proc: true, effect: 0 }, procs: false });
         });

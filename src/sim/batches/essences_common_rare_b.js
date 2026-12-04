@@ -4,7 +4,7 @@ import { emit, schedule, ticks } from "../world.js";
 import { nextFloat } from "../rng.js";
 import { heal } from "../combat.js";
 import { applyStatus } from "../statuses.js";
-import { addBuff } from "../essences.js";
+import { addBuff, gemTimer } from "../essences.js";
 import { showGemStacks } from "../gem_stacks.js"; // 精華層數給 HUD 看（使用者 2026-12-04）
 import {
   gv, clamp01, monstersNear, roundEven, randomRound, inCombat, elementOf, effLevel, enemiesNear, pick, loop, onTakeDamage, timedStat,
@@ -31,6 +31,7 @@ export const HANDLERS_B = {
   ecrMeltmark(world, hero, skill, p, q) {
     if (!skill) return;
     const st = { readyAt: 0, armedUntil: -1, used: true, pools: [] };
+    gemTimer(hero, () => st);
     skill.onCast.push((w) => {
       if (w.tick < st.readyAt) return;
       st.readyAt = w.tick + ticks(p.cooldown);
@@ -118,6 +119,7 @@ export const HANDLERS_B = {
   ecrClearwater(world, hero, skill, p, q) {
     if (!skill) return;
     const st = { readyAt: 0 };
+    gemTimer(hero, () => st);
     skill.onCast.push((w, h) => {
       if (w.tick < st.readyAt) return;
       const removed = Object.keys(h.statuses).filter((k) => k.startsWith("el_"));
@@ -133,6 +135,7 @@ export const HANDLERS_B = {
   ecrWellturn(world, hero, skill, p, q) {
     if (!skill) return;
     const st = { readyAt: 0, until: -1 };
+    gemTimer(hero, () => st);
     skill.onCast.push((w, h) => {
       if (w.tick < st.readyAt) return;
       st.readyAt = w.tick + ticks(p.cooldown);
@@ -241,6 +244,7 @@ export const HANDLERS_B = {
     if (!skill) return;
     const radius = p.radius * Math.max(0, Math.min(5, p.scaleBase + p.scalePerLevel * effLevel(q)));
     const st = { readyAt: 0 };
+    gemTimer(hero, () => st);
     skill.onCast.push((w, h) => {
       if (w.tick < st.readyAt) return;
       st.readyAt = w.tick + ticks(p.cooldown);

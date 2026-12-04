@@ -4,18 +4,19 @@
 
 import { addEntity, emit, ticks, victimsOf } from "./world.js";
 import { focusOn, pushFocus, popFocus } from "./heroes.js";
-import { arcHitsCircle, circleHitsCircle, rectHitsCircle } from "./geometry.js";
+import { arcHitsCircle, circleHitsCircle, ellipseHitsCircle, rectHitsCircle } from "./geometry.js";
 import { dealDamage } from "./combat.js";
 
 /** 預警用哪個時鐘：敵方用 enemyClock（打擊停頓時不走），我方用 world.tick。 */
 export const clockNow = (world, clock) => (clock === "enemy" ? world.enemyClock : world.tick);
 
-/** 形狀是否碰到目標圓。shape: {kind:'circle',x,y,r} | {kind:'rect',x,y,dir,offset,length,width} | {kind:'arc',x,y,r,dir,halfArc} */
+/** 形狀是否碰到目標圓。shape: {kind:'circle',x,y,r} | {kind:'rect',x,y,dir,offset,length,width} | {kind:'arc',x,y,r,dir,halfArc} | {kind:'ellipse',x,y,r,rx,ry} */
 export function shapeHits(shape, tx, ty, tr) {
   switch (shape.kind) {
     case "circle": return circleHitsCircle(shape.x, shape.y, shape.r, tx, ty, tr);
     case "rect": return rectHitsCircle(shape.x, shape.y, shape.dir, shape.offset ?? 0, shape.length, shape.width, tx, ty, tr);
     case "arc": return arcHitsCircle(shape.x, shape.y, shape.r, shape.dir, shape.halfArc, tx, ty, tr);
+    case "ellipse": return ellipseHitsCircle(shape.x, shape.y, shape.rx ?? shape.r, shape.ry ?? shape.r, tx, ty, tr); // r＝rx（畫面與其他讀 r 的地方照用）
     default: return false;
   }
 }

@@ -5,6 +5,7 @@
 //     顯示層依技能資料的 fx（顏色、風格）畫出同一套等級的特效，所以新技能自動有特效。
 // 呼叫者：src/sim/skills/*.js。
 
+import { grantUncollidable } from "../uncollidable.js";
 import { emit, ticks, enemiesOf, moveEntity, schedule } from "../world.js";
 import { dist2 } from "../geometry.js";
 import { shapeHits } from "../areas.js";
@@ -38,13 +39,14 @@ export const stepCast = (world, hero) => {
   if (a.fired && hero.action === a && a.t >= a.duration + (a.post ?? 0)) hero.action = null;
 };
 
-/** 位移：在 seconds 秒內沿 dir 移動 distance，每 tick 呼叫 onTick，結束呼叫 onEnd。 */
-export function dashAction(world, hero, skill, slot, dir, distance, seconds, { onTick, onEnd, invuln = false, ease = easeOutQuad } = {}) {
+/** 位移：在 seconds 秒內沿 dir 移動 distance，每 tick 呼叫 onTick，結束呼叫 onEnd。invuln＝途中無敵；uncollidable＝途中不可碰撞（src/sim/uncollidable.js）。 */
+export function dashAction(world, hero, skill, slot, dir, distance, seconds, { onTick, onEnd, invuln = false, uncollidable = false, ease = easeOutQuad } = {}) {
   const duration = Math.max(1, ticks(seconds));
   hero.action = { kind: "dash", slot, dir, t: 0, duration, distance, prev: 0, ease, onTick, onEnd, allowMove: false };
   hero.dir = dir;
   hero.phasing = true;
   if (invuln) { hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + duration); hero.dodgeInvuln = false; }
+  if (uncollidable) grantUncollidable(world, hero, duration); // 不可碰撞（規格 UncollidableEffect，不是無敵）
   emitFx(world, skill, "dash", { x: hero.x, y: hero.y, dir, distance, seconds });
 }
 export const stepDash = (world, hero) => {

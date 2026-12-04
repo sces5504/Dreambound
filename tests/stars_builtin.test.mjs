@@ -5,11 +5,11 @@ import { createContent } from "../src/content/index.js";
 import { createWorld } from "../src/sim/world.js";
 import { newRun } from "../src/run/run.js";
 import { fitStars } from "../src/content/stars.js";
-import { starsForRun } from "../src/ui/star_board.js";
+import { starsForRun, starsUnlocked } from "../src/ui/star_board.js";
 
 const content = createContent();
 // 本作把規格的固定倍率直接乘進 values 的星：越走越快（Se_Star_Bismuth_L_ContinuousSpeed nonDuplicateBonusAmp 0.3，本作永遠成立）
-const BAKED = { "star.bis_keep_moving": 1.3 };
+const BAKED = {}; // 越走越快的「沒有重複記憶 ×1.3」改成處理器判斷（2026-12-04），values 跟規格一樣
 const SPEC = "/Users/roy/Documents/ChatGPT/sodrecomp/deliverables/game_spec_pack/catalogs/stars.json";
 
 function heroIn(stars) {
@@ -19,6 +19,16 @@ function heroIn(stars) {
 }
 
 export default {
+  "星座第一次玩鎖住：沒開過任何一局＝不帶星；開過一局（runsStarted）或舊檔有結算紀錄就開放"(t) {
+    const picks = { "hero.verdedge": ["star.attack_damage"] };
+    t.eq(starsUnlocked({}), false);
+    t.eq(starsForRun(content, { starsByHero: picks }, "hero.verdedge"), [], "新玩家：星座盤選了也不帶");
+    t.eq(starsForRun(content, { starsByHero: picks, heroes: { "hero.verdedge": { runs: 0 } } }, "hero.verdedge"), [], "角色紀錄是 0 局");
+    t.eq(starsForRun(content, { starsByHero: picks, runsStarted: 1 }, "hero.verdedge").map((s) => s.id), ["star.attack_damage"], "開過一局（沒打完）就開放");
+    t.eq(starsForRun(content, { starsByHero: picks, history: [{ outcome: "defeat" }] }, "hero.verdedge").map((s) => s.id), ["star.attack_damage"], "輸掉一局也算");
+    t.eq(starsForRun(content, { starsByHero: picks, heroes: { "hero.flinttrail": { runs: 1 } } }, "hero.verdedge").map((s) => s.id), ["star.attack_damage"], "任何角色打完都算");
+    t.eq(starsForRun(content, ["star.attack_damage"]).length, 1, "傳 id 陣列（舊用法、測試）不受影響");
+  },
   "夢屑之星內建：沒帶任何星座也有（18% 機率 2 夢塵＝規格最高等級）"(t) {
     const def = content.get("star.dust_on_kill");
     t.ok(def.builtIn, "資料標 builtIn");
@@ -31,7 +41,7 @@ export default {
     const fit = fitStars(content, "hero.verdedge", ["star.dust_on_kill", "star.attack_damage"]);
     t.eq(fit.placed.map((p) => p.id), ["star.attack_damage"]);
     t.eq(fit.used.I, 0, "不佔想像格");
-    t.eq(starsForRun(content, { starsByHero: { "hero.verdedge": ["star.dust_on_kill"] } }, "hero.verdedge"), []);
+    t.eq(starsForRun(content, { history: [{}], starsByHero: { "hero.verdedge": ["star.dust_on_kill"] } }, "hero.verdedge"), []);
     t.eq(starsForRun(content, ["star.dust_on_kill"]), [], "沒給角色也略過");
   },
 

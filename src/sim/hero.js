@@ -58,7 +58,7 @@ export function createHero(world, setup) {
       critChance: base.critChance, critMultiplier: base.critMultiplier, moveSpeed: base.moveSpeed, attackSpeed: base.attackSpeed,
     },
     statuses: {}, shields: [], buffs: [], permanentMoveBonus: 0,
-    invulnUntil: 0, dodgeInvuln: false, hurtTick: -999, cameraInvulnFrom: 0, cameraInvulnUntil: 0, // 首領推鏡拉走鏡頭時的無敵區間（src/sim/cutscene.js）
+    invulnUntil: 0, uncollidableUntil: 0, dodgeInvuln: false, hurtTick: -999, cameraInvulnFrom: 0, cameraInvulnUntil: 0, // 首領推鏡拉走鏡頭時的無敵區間（src/sim/cutscene.js）
     input: { mx: 0, my: 0, ax: spawn.x, ay: spawn.y - 3, attack: false },
     buffer: Object.fromEntries(PRESS_KEYS.map((k) => [k, -999])),
     action: null, // 目前動作：{ kind, slot, ... }，null = 自由
@@ -93,7 +93,7 @@ export function createHero(world, setup) {
   // 星座（局外成長）先套，再套精華
   // 永久屬性（獵首牙等精華的 run 層累積，src/run/run_events.js）
   for (const [stat, v] of Object.entries(setup.permStats ?? {})) if (stat in hero.stats) hero.stats[stat] += v;
-  applyStars(world, hero, setup.stars);
+  applyStars(world, hero, setup.stars, setup.starState); // starState：星座跨房狀態（run.starState，依星 id）
   applyRoomModsToHero(world, hero, setup); // 房間修飾器（加速時空…、小魂）
   applyEssences(world, hero, eq, setup.gemState); // gemState：精華跨房狀態（run.gemState，依 uid）
   hero.stats.maxHp *= gemMaxHpMultiplier(world.content, eq, setup.runFx?.curses); // 引路針的詛咒、金屬晶（run.js heroMaxHp 用同一個函式）
@@ -116,6 +116,7 @@ export function createHero(world, setup) {
 export function rebuildHero(world, setup, old = world.hero) {
   pushFocus(world, old); // 建立新英雄的過程中 world.hero＝舊的那位（星座等會讀舊值，例：保留冷卻）
   const gemState = old.gemState ? { ...(setup.gemState ?? {}), ...old.gemState } : setup.gemState; // 精華狀態跟著 uid 走（房內的最新值優先）
+  const starState = old.starState ? { ...(setup.starState ?? {}), ...old.starState } : setup.starState; // 星座狀態（房內的最新值優先）
   // 冷卻、充能與技能狀態跟著「技能」走（可替換槽用 uid 對應；固定槽用槽＋ID），交換 Q↔R 不會重置冷卻
   const oldByUid = new Map(Object.values(old.skills).filter((sk) => sk.uid).map((sk) => [sk.uid, sk]));
   const prevOf = (slot, sk) => (sk.uid ? oldByUid.get(sk.uid) : old.skills[slot]?.id === sk.id ? old.skills[slot] : null) ?? null;
@@ -131,7 +132,7 @@ export function rebuildHero(world, setup, old = world.hero) {
       sk.state = prev.state;
     }
   };
-  const hero = createHero(world, { ...setup, gemState, hp: old.hp, level: old.level, exp: old.exp, inheritSkillState });
+  const hero = createHero(world, { ...setup, gemState, starState, hp: old.hp, level: old.level, exp: old.exp, inheritSkillState });
   for (const [sk, before] of carried) Object.assign(sk.state, before);
   // 同一個實體 id：敵人的目標、追蹤投射物、計時器都繼續指向英雄
   world.entities = world.entities.filter((e) => e !== hero && e !== old);
@@ -192,7 +193,7 @@ export function currentMoveSpeed(world, hero) {
 /** 目前攻速倍率（規格：Haste/100 加到攻速；寒冷 −25%）。 */
 export function currentAttackSpeed(world, hero) {
   let s = hero.stats.attackSpeed + buffTotal(world, hero, "attackSpeed") + (hero.attackHaste ?? 0);
-  if (hero.statuses.el_cold) s *= 1 - 0.25 * 0.6;
+  if (hero.statuses.el_cold && !hero.coldSlowImmune) s *= 1 - 0.25 * 0.6; // coldSlowImmune：星座「寒中自在」
   if (hero.statuses.cripple) s *= 1 - hero.statuses.cripple.amount; // 攻速降低（詛咒「痛滯」，src/sim/curses.js）
   // 攻速上限（鉚影「鋒勢」：超過的部分另外轉成攻擊力）
   if (hero.attackSpeedCap) { hero.attackSpeedExcess = Math.max(0, s - hero.attackSpeedCap); s = Math.min(s, hero.attackSpeedCap); }

@@ -39,5 +39,8 @@ export const ringAura = (hold, o = {}) => [part(hold, { light: 0.25, ...o }, "ri
 /** 頭上一顆一閃一閃的小十字星（「下一擊已強化」這類等著被用掉的增益）。 */
 export const glintAura = (hold, o = {}) => [part(hold, { light: 0.4, ...o }, "glint")];
 
+/** 血性狂亂（心跳紅光、血色熱氣、甩出的血滴、怒紋）：狂亂失序這類狂暴型增益。 */
+export const frenzyAura = (hold, o = {}) => [part(hold, { light: 0.35, ...o }, "frenzy")];
+
 /** 用 pixelfx 現成的循環特效當身上的增益（只能挑不畫「替身人形」身體的：holy/halo、shadow/shadow-flames、fire/spirit-flame、water/ripples…）。 */
 export const heldFx = (fx, hold, o = {}) => [{ fx, at: "hero", follow: true, ...hold, light: 0.25, ...o }];

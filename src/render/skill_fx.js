@@ -9,6 +9,7 @@
 
 import { SKILL_FALLBACK_FX } from "../content/fx_recipes.js";
 import { hexToRgb } from "./fx_player.js";
+import { startSummonSpin } from "./enemy_anim.js"; // 召喚物原地轉一圈的姿勢（迴斬契）
 import { familyOf, recipeFamily } from "../audio/fx_sounds.js"; // 特效配方 → 種類（斬、砸地、爆炸、雷…）；聲音也用同一套分類，打擊感跟聲音一致
 
 // 打擊感（使用者 2026-12-04：「一些感覺要用打擊感（震動特效）的招式沒有，可以補上」）：特效種類 → 震動強度。
@@ -29,6 +30,7 @@ export function fxNamesIn(content) {
 function recipeFor(def, ev) {
   const pfx = def?.fx?.pfx;
   if (!pfx) return undefined;
+  if (ev.variant && pfx[`${ev.phase}.${ev.variant}`]) return pfx[`${ev.phase}.${ev.variant}`]; // 事件自己指定的細分（例：迴斬契的 strike.spin）
   return (variantOf(ev) && pfx[`${ev.phase}.${variantOf(ev)}`]) ?? pfx[ev.phase];
 }
 function variantOf(ev) {
@@ -75,7 +77,7 @@ export function createSkillFx(rc) {
       }
       // 砸地／爆炸類的招式、終極技：照特效種類加重（沒有比較重的種類時照舊：大範圍 0.35、一般 0.2）
       const def = world.content.has?.(ev.skillId) ? world.content.get(ev.skillId) : null;
-      const fam = recipeFamily(def, "strike");
+      const fam = recipeFamily(def, "strike", ev.variant && def?.fx?.pfx?.[`strike.${ev.variant}`] ? ev.variant : variantOf(ev)); // 用這次命中真的播的配方（strike.small／strike.spin…）決定打擊感
       const ult = def?.skillType === "ultimate";
       if (!ev.secondary && impact(fam, s.x, s.y, { ult, min: big ? 0.35 : ult ? 0.25 : 0 })) return;
       if (big) { shake(0.35); wave(s.x, s.y, 0.6); } else if (!ev.secondary) shake(0.2);
@@ -101,6 +103,7 @@ export function createSkillFx(rc) {
     const light = col.map((v) => v / 255);
     const recipe = recipeFor(def, ev) ?? fallbackFor(ev, style);
     if (recipe) fxp.play(recipe, ev, world, col, `${ev.skillId}:${ev.phase}`);
+    if (ev.variant === "spin" && ev.entityId !== undefined) startSummonSpin(ev.entityId, juice.time, ev.seconds ?? 0.4); // 迴斬契：月獸原地撕裂轉一圈
     feedback(ev, world, light);
   }
 

@@ -74,9 +74,9 @@ export function cutCooldownRatio(world, skill, ratio) {
  * 規格的「比例減冷卻」（CAST_SYSTEM.md 減冷卻；FLECHE_SYSTEM.md）：減免量＝最大冷卻 × 比例（不是剩餘 × 比例），可跨充能。
  * 本作的 cooldownTotal 已含急速倍率，所以 cooldownTotal × 比例＝規格「未縮放最大冷卻 × 比例」換成實際秒數。（2026-11-30 必做核對 A 組新增）
  */
-export function cutCooldownMaxRatio(world, skill, ratio) {
+export function cutCooldownMaxRatio(world, skill, ratio, opts = undefined) {
   if (!skill) return;
-  if (skill.ultimate) { reduceUltimate(world, skill, (skill.state.ultReq ?? 0) * ratio); return; } // 終極技：規格 ApplyCooldownReductionByRatio＝需求 × 比例
+  if (skill.ultimate) { reduceUltimate(world, skill, (skill.state.ultReq ?? 0) * ratio, opts); return; } // 終極技：規格 ApplyCooldownReductionByRatio＝需求 × 比例（opts.ignoreLock：存續期間鎖住充能時也照減）
   const n = Math.round((skill.cooldownTotal ?? 0) * ratio);
   if (n <= 0) return;
   if (skill.maxCharges > 1 && skill.rechargeAt) skill.rechargeAt -= n;

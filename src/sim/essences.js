@@ -32,6 +32,25 @@ const inCombat = (world) => world.entities.some((e) => e.alive && e.type === "en
 const isAttackEffect = (hit) => (hit.tags?.basic ? 1 : hit.tags?.effect ?? 0);
 
 /** 角色暫時加成（攻速、移速），由 hero.js 的 currentMoveSpeed／currentAttackSpeed 讀取。 */
+/**
+ * 精華的冷卻計時登錄（規格「減少所有精粹的冷卻」：Yubar 星座「靜心」）。get＝回傳 { readyAt } 的函式（延遲建立的狀態也能登錄）。
+ * 用 WeakMap 依英雄記：不放在英雄身上，多人同步不會複製到它；重建英雄＝新的清單。
+ */
+const GEM_TIMERS = new WeakMap();
+export function gemTimer(hero, get) {
+  let list = GEM_TIMERS.get(hero);
+  if (!list) GEM_TIMERS.set(hero, (list = []));
+  list.push(get);
+}
+/** 這位英雄所有精華的冷卻減 seconds 秒（還在冷卻中的才減）。 */
+export function cutGemCooldowns(world, hero, seconds) {
+  const n = ticks(seconds);
+  for (const get of GEM_TIMERS.get(hero) ?? []) {
+    const st = get();
+    if (st && st.readyAt > world.tick) st.readyAt = Math.max(world.tick, st.readyAt - n);
+  }
+}
+
 export function addBuff(world, hero, stat, amount, seconds, { decay = false, key = null } = {}) {
   if (key) hero.buffs = hero.buffs.filter((b) => b.key !== key);
   hero.buffs.push({ stat, amount, start: world.tick, until: world.tick + ticks(seconds), decay, key });
@@ -90,6 +109,7 @@ const BASE_ESSENCE_HANDLERS = {
     // 1.2 秒後移除已死目標；沒有目標就重設冷卻，否則 2 AD×成長 平分給各目標，逐一派送、每次後等 0.25/人數 秒。
     // 冷卻記在 skill.state（換裝重建保留、換房重置）。假設：本作沒有「施放實例」，以施放後 1.2 秒內此技能槽的命中代表該次施放的命中。
     const st = (skill.state.echoRivet ??= {});
+    gemTimer(hero, () => skill.state.echoRivet);
     let c = null;
     skill.onCast.push((w, h) => {
       if (w.tick < (st.readyAt ?? 0)) return;
@@ -118,6 +138,7 @@ const BASE_ESSENCE_HANDLERS = {
   armedAmp(world, hero, skill, p, q) {
     if (!skill) return;
     const st = { readyAt: 0, armedUntil: 0, element: null };
+    gemTimer(hero, () => st);
     skill.onCast.push((w) => { if (w.tick >= st.readyAt) { st.readyAt = w.tick + ticks(p.cooldown); st.armedUntil = w.tick + ticks(1); emit(w, "essence.proc", { kind: "prism", x: hero.x, y: hero.y }); } });
     skill.hitMods.push((w, h, t, hit, element) => (w.tick <= st.armedUntil ? { amp: gemValue(element === "light" ? p.light : p.other, q), critFlag: true } : null));
   },
@@ -125,6 +146,7 @@ const BASE_ESSENCE_HANDLERS = {
   armedFlat(world, hero, skill, p, q) {
     if (!skill) return;
     const st = { readyAt: 0, armedUntil: 0, hitIds: [] };
+    gemTimer(hero, () => st);
     skill.onCast.push((w) => { if (w.tick >= st.readyAt) { st.readyAt = w.tick + ticks(p.cooldown); st.armedUntil = w.tick + ticks(1); st.hitIds = []; } });
     skill.hitMods.push((w, h, t) => {
       if (w.tick > st.armedUntil || st.hitIds.includes(t.id)) return null;

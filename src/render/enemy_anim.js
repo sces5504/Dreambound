@@ -91,8 +91,18 @@ const LEAP_PREP_TICKS = 12; // 月契狼起跳前的準備（skill.moon_pact_lea
  *   月契狼的跳躍＝{ kind: "leap", phaseName: "windup" → "dash" }（heroes_more_nachia.js）→ 蹬低、整段伸展、落地收回。
  * 呼叫者：draw_world.js 的 enemyPose。
  */
+/** 召喚物原地轉一圈（星座「迴斬契」的月獸撕裂；skill_fx.js 收到 strike.spin 事件時呼叫）：seconds 秒內左右快速翻面＋出手姿勢。 */
+const summonSpin = new Map(); // 實體 id → { at, seconds }
+export function startSummonSpin(id, time, seconds) { summonSpin.set(id, { at: time, seconds }); }
+
 export function summonAnim(e, time) {
   const now = Number.isFinite(time) ? time : 0;
+  const spin = summonSpin.get(e.id);
+  if (spin) {
+    const k = (now - spin.at) / spin.seconds;
+    if (k >= 0 && k < 1) return { state: "attack", t: k < 0.5 ? 0.5 : 1, cycle: 0, move: "bite", facingLeft: Math.floor(k * 6) % 2 === 1 }; // 轉一圈＝左右翻 6 次
+    summonSpin.delete(e.id);
+  }
   const beat = Math.floor(now * FPS + (Number(e.id) || 0));
   const a = e.action;
   if (a?.kind === "leap") {

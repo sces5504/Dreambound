@@ -8,6 +8,8 @@
 //   "rise"   從腳邊往上飄的小光點（火星、微光），稀疏。
 //   "ring"   腳下一圈往前爬的虛線光環（配方 layer: "back"）。
 //   "glint"  頭上一顆一閃一閃的小十字星（「下一擊已強化」這類等著被用掉的增益）。
+//   "frenzy" 血性狂亂（狂亂失序，使用者 2026-12-04）：身後像心跳一樣一縮一放的暗紅光、從肩頭往上竄的血色熱氣、
+//            不時從身上甩出去往下掉的血滴、頭邊一閃一閃的怒紋。
 // 使用者：src/content/skill_fx_recipes.js 與各批次配方的 buff 階段（跟著英雄、hold 到增益結束）。循環特效：由播放器的 hold 結束。
 import { fit, clamp, fract, rand, TAU } from "../../vendor/pixelfx/core/index.js";
 
@@ -85,7 +87,50 @@ export function create(o) {
     p.glow(0, y, big ? 7 : 4, C[3], (big ? 0.5 : 0.25) * k);
   }
 
-  const kinds = { orbit, rise, ring, glint };
+  /** 血性狂亂：心跳紅光＋往上竄的血色熱氣（波浪狀短線）＋甩出去的血滴＋頭邊的怒紋。 */
+  function frenzy(p) {
+    const k = appear(), sp = o.speed ?? 1, h = o.height || 19;
+    // 1. 心跳：快快一下、停一下（每 0.6 秒）
+    const beat = fract(t * 1.65 * sp), pulse = beat < 0.12 ? beat / 0.12 : beat < 0.3 ? 1 - (beat - 0.12) / 0.18 * 0.6 : 0.4 * (1 - (beat - 0.3) / 0.7);
+    p.glow(0, -h * 0.6, 22 + pulse * 8, C[2], (0.25 + pulse * 0.35) * k);
+    // 1b. 貼著身體的一圈血紅火舌（橢圓外緣往上舔），心跳時整圈往外脹、變亮
+    const rx = 9 + pulse * 2, ry = h * 0.75 + pulse * 2, cy0 = -h * 0.55;
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2, bx = Math.cos(a) * rx, by = cy0 + Math.sin(a) * ry;
+      if (Math.sin(a) > 0.55) continue; // 腳前方不畫（不蓋住腳）
+      const lick = 2 + Math.max(0, Math.sin(t * 9 * sp + i * 1.7)) * (3 + pulse * 4) + rand(i, S, Math.floor(t * 12)) * 2;
+      for (let j = 0; j < lick; j++) { const u = j / lick; p.dot(Math.round(bx + Math.sin(t * 6 + i) * u), Math.round(by - j), u < 0.3 ? C[4] : u < 0.7 ? C[3] : C[2], k * (0.95 - u * 0.5)); }
+    }
+    // 2. 血色熱氣：身體兩側往上竄的波浪短線，越上面越暗、斷開
+    const n = o.count || 14;
+    for (let i = 0; i < n; i++) {
+      const life = 0.5 + rand(i, S, 1) * 0.35, q = t * sp / life + rand(i, S, 2), u = fract(q), lap = Math.floor(q);
+      const side = i % 2 ? 1 : -1, x0 = side * (4 + rand(i, S, lap + 3) * 7), y0 = -4 - rand(i, S, lap + 5) * h * 0.8;
+      for (let j = 0; j < 5; j++) {
+        const v = u + j * 0.05; if (v > 1) break;
+        const x = Math.round(x0 + Math.sin(v * 9 + i) * 2), y = Math.round(y0 - v * 22);
+        if (v > 0.6 && rand(j, i, lap) < v - 0.5) continue;
+        const c = v < 0.3 ? C[4] : v < 0.6 ? C[3] : C[2];
+        p.dot(x, y, c, k * (1 - v * 0.6)); if (v < 0.5) p.dot(x + side, y, C[2], k * 0.8);
+      }
+    }
+    // 3. 血滴：從身上甩出去、畫拋物線往下掉（2×2 → 1 顆）
+    for (let i = 0; i < 4; i++) {
+      const life = 0.55, q = t * sp / life + rand(i, S, 7) * 1.7, u = fract(q), lap = Math.floor(q);
+      if (rand(i, S, lap + 11) < 0.35) continue; // 不是每一拍都有
+      const dir = (rand(i, S, lap + 13) - 0.5) * 2.6 + (i % 2 ? 0 : Math.PI), vx = Math.cos(dir) * 26, vy = -30 - rand(i, S, lap) * 20;
+      const x = Math.round(Math.cos(dir) * 5 + vx * u), y = Math.round(-h * 0.7 + vy * u + 70 * u * u);
+      p.px(x, y, C[3]); if (u < 0.5) { p.px(x + 1, y, C[2]); p.px(x, y + 1, C[2]); }
+    }
+    // 4. 頭邊的怒紋（漫畫的十字青筋）：跟心跳一起閃
+    if (pulse > 0.5) {
+      const ax = 7, ay = -h - 14;
+      for (const [dx, dy] of [[-2, -1], [-1, -2], [1, -2], [2, -1], [2, 1], [1, 2], [-1, 2], [-2, 1]]) p.dot(ax + dx, ay + dy, C[4], k);
+      p.glow(ax, ay, 5, C[3], 0.4 * k);
+    }
+  }
+
+  const kinds = { orbit, rise, ring, glint, frenzy };
   return {
     update(dt) { t += dt; },
     draw(p) { (kinds[o.kind] ?? orbit)(p); },

@@ -10,7 +10,7 @@ import { HERO_LOOKS, paintHeroFigure } from "../render/sprites/heroes.js";
 import { el, esc, fmt, hoverSounds } from "./dom.js";
 import { iconImg, descBlock } from "./item_view.js";
 import { describe } from "./describe.js";
-import { loadProfile, openStarBoard, starsForRun } from "./star_board.js";
+import { loadProfile, openStarBoard, starsForRun, starsUnlocked } from "./star_board.js";
 import { mirageDefaultOn } from "../sim/mirage_skin.js";
 import { DIFFICULTIES } from "../run/difficulty.js";
 import { confirmNewRun } from "./confirm_dialog.js";
@@ -76,7 +76,9 @@ export function selectScreen({ content, audio, actions }, state) {
         </div>
         <div class="select-actions">
           <button class="btn small ghost" data-a="back">${esc(t("ui.back"))}</button>
-          <button class="btn small" data-a="stars">${esc(t("ui.stars"))}（<span class="star-count">${starsForRun(content, loadProfile(), hero.id).length}</span>）</button>
+          ${starsUnlocked(loadProfile())
+            ? `<button class="btn small" data-a="stars">${esc(t("ui.stars"))}（<span class="star-count">${starsForRun(content, loadProfile(), hero.id).length}</span>）</button>`
+            : `<button class="btn small locked" data-a="stars" title="${esc(t("ui.stars.locked"))}">🔒 ${esc(t("ui.stars"))}</button>`}
           <span class="seed">${esc(t("ui.seed"))} <input data-a="seed" value="${esc(state.seed)}" ${state.hostLocked ? "disabled" : ""}/></span>
           <button class="btn primary" data-a="go">${esc(t("ui.begin"))}</button>
         </div>
@@ -148,8 +150,16 @@ export function selectScreen({ content, audio, actions }, state) {
   paintDifficulty();
   node.repaintDifficulty = () => { paintDifficulty(); paintMirage(); }; // 大廳切換靈薄獄時呼叫
   node.querySelector('[data-a="stars"]').onclick = () => {
-    audio.ui("open");
     const profile = loadProfile();
+    if (!starsUnlocked(profile)) { // 第一次玩：開過一局才開放（按下去短暫顯示原因；src/ui/feature_lock.js）
+      audio.ui("deny");
+      const btn = node.querySelector('[data-a="stars"]');
+      btn.textContent = t("ui.stars.locked");
+      clearTimeout(btn.lockTimer);
+      btn.lockTimer = setTimeout(() => { btn.textContent = `🔒 ${t("ui.stars")}`; }, 1800);
+      return;
+    }
+    audio.ui("open");
     openStarBoard({ content, audio, heroId: hero.id, equipped: Object.values(state.picks) }, profile, () => { node.querySelector(".star-count").textContent = starsForRun(content, loadProfile(), hero.id).length; });
   };
   node.querySelector('[data-a="back"]').onclick = () => { audio.ui("click"); actions.toTitle(); };

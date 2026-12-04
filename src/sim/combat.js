@@ -2,6 +2,7 @@
 // 所有「誰受傷、扣多少、誰死」都在這裡裁決，顯示層只看 hit / death 事件。
 // 英雄的被動與獎勵透過 hero.hooks（onHit / onCrit / onKill）接進來。
 
+import { missesUncollidable } from "./uncollidable.js";
 import { onMiniBossDeath } from "./miniboss_effects.js";
 import { onEnemyKilled } from "./progression.js";
 import { breakProp } from "./room_mods.js";
@@ -64,6 +65,11 @@ function resolveDamage(world, hit) {
     }
     return null;
   }
+  // 不可碰撞（迴避、衝刺類位移；規格 UncollidableEffect，src/sim/uncollidable.js）：敵方的碰撞判定選不到它；身上狀態的跳傷害照吃
+  if (missesUncollidable(world, target, hit)) {
+    if (target.dodgeInvuln) target.onEvade?.(world, target, hit);
+    return null;
+  }
   // 幻膚・聖庇的庇護：免疫傷害（src/sim/mirage_skin.js）
   if (target.statuses?.mirageProtected && mirageProtectedHit(world, target)) return null;
 
@@ -95,13 +101,14 @@ function resolveDamage(world, hit) {
   let element = slotSkill?.convertElement ?? hit.element ?? null;
   if (world.elementFilter) element = world.elementFilter(world, source, hit, element); // 房間修飾器「逆印」（src/sim/batches/roommods_more.js）
   if (world.lucidFx?.noEnemyElement && source?.team === "enemy") element = null; // 清醒夢「淡星湯」：怪物的傷害不帶元素（規格 dealtDamageProcessor 優先 1000，在最後）
-  let amp = 1 + (hit.amp ?? 0), flat = 0, critFlag = !!hit.critFlag, zeroed = false;
+  let amp = 1 + (hit.amp ?? 0), flat = 0, critFlag = !!hit.critFlag, zeroed = false, shieldMul = 1;
   for (const mod of [...(slotSkill?.hitMods ?? []), ...(source?.globalHitMods ?? [])]) {
     const r = mod(world, source, target, hit, element);
     if (!r) continue;
     amp *= 1 + (r.amp ?? 0);
     flat += r.flat ?? 0;
     if (r.critFlag) critFlag = true;
+    if (r.shieldAmp) shieldMul *= r.shieldAmp; // 只放大打在護盾上的那部分（星座破盾打擊：規格 ApplyDamageToShieldMultiplier）
     if (r.zero) zeroed = true;
     if (r.element !== undefined) element = r.element; // 精華改寫這一下的元素（逆序法環翻轉、暮光交界普攻轉暗；2026-11-30 F 組）
   }
@@ -130,8 +137,8 @@ function resolveDamage(world, hit) {
   // 護盾先吸收
   // hit.shieldAmp：對護盾的倍率（規格黯樁 damageToShieldAmp：有盾時對盾 ×2）；扣盾量 ÷ 倍率＝抵掉的傷害（2026-11-30 A 組新增）
   let absorbed = 0;
-  if (target.shields?.length && !softSkin) {
-    const sAmp = hit.shieldAmp ?? 1;
+  if (target.shields?.length && !softSkin && !hit.ignoreShield) { // ignoreShield：無視護盾的傷害（星座「噬印」落空的代價）
+    const sAmp = (hit.shieldAmp ?? 1) * shieldMul;
     let used = 0;
     for (const s of target.shields) {
       const take = Math.min(s.amount, amount * sAmp - used);
@@ -149,7 +156,7 @@ function resolveDamage(world, hit) {
   const discarded = Math.max(0, -target.hp); // 規格 discardedAmount：打死時超出剩餘生命的部分（息戰露、陰影棲所的治療不算這段）
   applyOneShot(world, target, hit); // 單次致命傷害保護：生命 80% 以上 0.7 秒內被打到 ≤15% → 留 15%（每房一次）
   // 致命保護（星座）
-  if (target.hp <= 0 && target.onFatal?.(world, target)) target.hp = 1;
+  if (target.hp <= 0 && target.onFatal?.(world, target)) target.hp = Math.max(1, target.hp); // onFatal 可以自己設生命（不屈之星：25%），沒設就留 1
   if (target.hp < 1 && target.type === "hero" && world.devGod) target.hp = 1; // 測試控制台 god：鎖一滴血
   if (target.mirage && absorbed > 0 && target.hp > 0) checkMirageBreak(world, target, hit.dir ?? angleTo(origin.x, origin.y, target.x, target.y)); // 幻膚護盾破了
   if (element) applyElement(world, target, element, hit.proc ?? 1, source);
@@ -208,12 +215,28 @@ function resolveDamage(world, hit) {
   }
   // 鑲在該技能的精華「命中後」效果（回鋒鉚追斬、迴響鉚、滯環…）
   if (slotSkill && hit.procs !== false) for (const fn of slotSkill.onSkillHit ?? []) fn(world, source, target, hit, result);
+  // 每一筆傷害之後（不看 procs：連鎖、持續傷害也算；星座「汲寒」的魔法吸血）
+  if (source?.afterDamage) for (const fn of source.afterDamage) fn(world, source, target, hit, result);
 
   if (target.hp <= 0) {
     result.killed = true;
     killEntity(world, target, source);
   }
   return result;
+}
+
+/**
+ * 只觸發攻擊效果、不造成傷害（規格 TriggerAttackEffects(施放者, 目標, 強度, Others)；星座「副矢」）。
+ * 跟真的命中一樣跑英雄的 onHit（有些攻擊效果是讀 tags.effect 的命中掛點）與 onAttackEffect，但傷害 0：不扣血、不吃護盾、不發 hit 事件。
+ */
+export function triggerAttackEffects(world, source, target, strength, tags = {}) {
+  if (!source?.hooks || !target?.alive || !target.hittable || target.spawning || strength <= 0.001) return;
+  const hit = { source, target, base: 0, type: "physical", tags: { effect: strength, effectOnly: true, ...tags } };
+  const result = { amount: 0, crit: false, killed: false, element: null, discarded: 0 };
+  pushFocus(world, creditedHero(world, source) ?? source);
+  for (const fn of source.hooks.onHit) fn(world, source, target, hit, result);
+  for (const fn of source.hooks.onAttackEffect ?? []) fn(world, source, target, { strength, type: "others", hit, result });
+  popFocus(world);
 }
 
 export function killEntity(world, target, killer) {

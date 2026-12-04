@@ -3,6 +3,7 @@
 // 判定一律有預警（spawnArea 會畫出形狀與倒數）；沒有傷害的招（鉗刃牽引、映界擾視）也先畫範圍。
 // 假設（規格多邊形的完整父鏈縮放沒有重建）：多邊形以扇形／矩形近似，見資料檔註解。
 
+import { passesThrough } from "../uncollidable.js";
 import { standingOf, playersOf } from "../heroes.js";
 import { emit, ticks, moveEntity, enemiesOf } from "../world.js";
 import { angleTo, dist } from "../geometry.js";
@@ -278,7 +279,7 @@ function fireBolt(world, e, x, y, dir, length, last, done, hitList) {
       const repeat = hitList.has(t.id);
       const p = pack(e, m.coef * (repeat ? m.repeat : 1), m.stat, m.element);
       const r = dealDamage(w, { source: e, target: t, base: p.damage, type: p.type, element: p.element, tags: { skill: "trioathBolt" }, origin: { x: e.x, y: e.y }, hitstop: 0.02 });
-      if (!r && t.invulnUntil > w.tick) return false; // 迴避／無敵中：穿過去
+      if (!r && passesThrough(w, t)) return false; // 迴避／無敵中：穿過去
       resolved = true;
       hitList.add(t.id);
       relink(w, e, t.x, t.y, dir, t, m.entityRadius, done + 1, hitList);

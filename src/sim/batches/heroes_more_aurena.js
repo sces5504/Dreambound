@@ -11,7 +11,7 @@ import { nextFloat } from "../rng.js";
 import { addBuff } from "../essences.js";
 import { aimAngle } from "../hero.js";
 import { rangedBasic } from "../skills/ranged_basic.js";
-import { startCooldown, castComplete, cutCooldownRatio, skillReady, growth } from "../skills/skill_common.js";
+import { startCooldown, castComplete, cutCooldownMaxRatio, skillReady, growth } from "../skills/skill_common.js";
 import { lockUltimateCharge } from "../ultimate_charge.js";
 import { ready, cast, stepCast, strike, skillProjectile, emitFx, dashAction, stepDash, victimsIn } from "../skills/skill_kit.js";
 import { aimPoint, heroHeal, payHealth, lifeRatio } from "./heroes_more_common.js";
@@ -113,14 +113,16 @@ function shootFeather(world, skill, target) {
 const witherOf = (world, skill) => (skill.state.witherUntil > world.tick ? skill.state.wither ?? 0 : 0);
 const burstCost = (world, hero, skill) => (freeBurst(world, hero, skill) ? 0 : (skill.params.costBase + skill.params.costPerStack * witherOf(world, skill)) * hero.maxHp);
 /**
- * 星座讓暖裂不付生命（只在戰鬥中＝房裡還有活著的敵人）：「閃金」迴避後 freeAfterDodge 秒內（Se_Star_Aurena_F_GB_NoSacrificeAfterDodge）、
- * 「淨金」沒有枯竭層數時（Se_Star_Aurena_F_GB_NoWitherNoSacrifice）。沒裝星時 params.star 是 undefined。
+ * 星座讓暖裂不付生命（只在戰鬥中＝房裡還有活著的敵人）：「閃金」迴避後 freeAfterDodge 秒內的「下一次」（Se_Star_Aurena_F_GB_NoSacrificeAfterDodge：
+ * 每次施放都把迴避時間清掉，一次迴避只免費一次）、「淨金」沒有枯竭層數時（Se_Star_Aurena_F_GB_NoWitherNoSacrifice）。沒裝星時 params.star 是 undefined。
+ * 假設：規格在「迴避當下」檢查是否在戰鬥中，本作在施放時檢查（差別只在迴避後敵人才出現的那 3 秒）。
  */
 function freeBurst(world, hero, skill) {
   const st = skill.params.star;
   if (!st || !enemiesOf(world, hero.team).some((e) => e.alive && e.type !== "prop")) return false;
   if (st.freeNoWither && witherOf(world, skill) === 0) return true;
-  return !!st.freeAfterDodge && world.tick - (hero.dodgeStartTick ?? -1e9) <= ticks(st.freeAfterDodge);
+  const at = hero.dodgeStartTick ?? -1e9;
+  return !!st.freeAfterDodge && at !== skill.state.dodgeUsedAt && world.tick - at <= ticks(st.freeAfterDodge);
 }
 
 /** 暖裂：付出 (5%+7%×枯竭) 最大生命，前方 65° 扇形光擊（範圍 ×(1+0.1×枯竭)）。單一目標 +100% 並暴擊；有枯竭時再 +100%×層數並暴擊。之後枯竭 +1（最多 3，3.5 秒一次清空）。 */
@@ -135,6 +137,7 @@ export const aurenaWarmRift = {
       castComplete(w, h, skill); // 施放完成在傷害之前（規格 OnCastComplete；B3：迴響鉚等才收得到這次的命中）
       const wither = witherOf(w, skill);
       payHealth(w, h, burstCost(w, h, skill), 1e-5); // 規格：最多付到「當前生命 − 0.00001」
+      if (skill.params.star?.freeAfterDodge) skill.state.dodgeUsedAt = h.dodgeStartTick; // 「閃金」：每次施放都用掉這次迴避（規格 _lastDodgeTime＝−∞）
       const shape = { kind: "arc", x: h.x, y: h.y, r: p.radius * (1 + p.rangePerStack * wither), dir, halfArc: (p.arcDeg * Math.PI) / 360 };
       const foes = victimsIn(w, h, shape);
       const allies = alliesIn(w, h, (e) => e !== h && dist(h.x, h.y, e.x, e.y) <= shape.r + e.r);
@@ -162,16 +165,20 @@ export const aurenaCopperGlint = {
     cast(world, hero, skill, slot, p.channel, "copperGlint", (w) => {
       const h = w.hero;
       payHealth(w, h, h.maxHp * p.sacrifice, 1); // 規格：min(最大生命 × 比率, 當前生命 − 1)
+      const st = p.star ?? {};
       for (let i = 0; i < p.shots; i++) {
         schedule(w, i * p.interval, (w2) => {
           const hh = w2.hero;
           if (!hh.alive) return;
+          let did = false; // 星座「碎金附咒」：每一發只有第一個命中的敵人觸發攻擊效果
           // 起點＝施放者中心＋球內亂數 ×0.5（平面圓盤近似 insideUnitSphere）
           const ja = nextFloat(w2.rng) * Math.PI * 2, jr = Math.sqrt(nextFloat(w2.rng)) * p.jitter;
           skillProjectile(w2, hh, skill, {
             x: hh.x + Math.cos(ja) * jr, y: hh.y + Math.sin(ja) * jr, dir,
             speed: p.speed, r: p.radius, range: p.length, pierce: true, dmg: p.dmg.shot,
-            onAllyHit: (w3, mate) => heroHeal(w3, hh, mate, p.allyHealAp * hh.stats.abilityPower * growth(skill, p.allyHealM), "copperGlint"), // 規格：命中友方＝治療（0.18 AP，成長 ×0.75）
+            ...(st.firstHitEffect ? { each: () => (did ? {} : ((did = true), { attackEffect: 1 })) } : {}),
+            // 規格：命中友方＝治療（0.18 AP，成長 ×0.75）；星座「冷還原」不再碰撞友方（collisionTargets 拿掉 Ally）
+            onAllyHit: st.noAllyHit ? null : (w3, mate) => heroHeal(w3, hh, mate, p.allyHealAp * hh.stats.abilityPower * growth(skill, p.allyHealM), "copperGlint"),
           });
         });
       }
@@ -212,7 +219,7 @@ export const aurenaPressingPulse = {
     // 規格 Se_R_DangerousTheory.OnCreate：狀態建立時以「生命比例 − 0.02」比較門檻（起手與顯示用原比例，見 canUse）
     const empowered = lifeRatio(hero) - 0.02 < p.threshold;
     startCooldown(world, skill, p.cooldown);
-    if (empowered) cutCooldownRatio(world, skill, p.cutRatio);
+    if (empowered) cutCooldownMaxRatio(world, skill, p.cutRatio); // 規格 ref_00857：最大冷卻 × 比例
     const pt = aimPoint(hero, p.range);
     const d = Math.max(p.minDistance, pt.d);
     dashAction(world, hero, skill, slot, pt.a, d, d / (p.dashSpeed * p.dashMul), { ease: linear });
@@ -233,11 +240,11 @@ export const aurenaEchoRing = {
   canUse: (world, hero, skill) => skillReady(world, skill) && !(skill.state.activeUntil > world.tick),
   use(world, hero, skill, slot) {
     const p = skill.params;
-    if (p.star?.chargeMax) { // 星座「蓄印」（CR_ChargedCast）：可移動地蓄力，再按或蓄滿時在自己腳下展開
-      const max = ticks(p.star.chargeMax);
-      hero.action = { kind: "charge", slot, t: 0, allowMove: true, max, botRelease: ticks(1), echoCharge: true };
+    if (p.star?.chargeMax) { // 星座「蓄印」（CR_ChargedCast／aux_0001）：可移動地蓄力，chargeFull 秒蓄滿、chargeMax 秒自動放出，再按就在自己腳下展開
+      const max = ticks(p.star.chargeMax), full = ticks(p.star.chargeFull ?? p.star.chargeMax);
+      hero.action = { kind: "charge", slot, t: 0, allowMove: true, max, full, botRelease: ticks(1), echoCharge: true };
       skill.state.recastUntil = world.tick + max + 1;
-      emitFx(world, skill, "charge", { x: hero.x, y: hero.y, seconds: p.star.chargeMax });
+      emitFx(world, skill, "charge", { x: hero.x, y: hero.y, seconds: p.star.chargeFull ?? p.star.chargeMax });
       return;
     }
     const pt = aimPoint(hero, p.range);
@@ -254,7 +261,7 @@ export const aurenaEchoRing = {
   },
   recast(world, hero, skill) { // 只有「蓄印」會設 recastUntil
     const a = hero.action?.echoCharge && hero.action.slot === skill.slot ? hero.action : null;
-    const k = a ? Math.min(1, a.t / a.max) : 0;
+    const k = a ? echoChargeRatio(a) : 0;
     if (a) hero.action = null;
     skill.state.recastUntil = 0;
     lockEchoCooldown(world, skill, 0);
@@ -262,6 +269,9 @@ export const aurenaEchoRing = {
     castComplete(world, hero, skill);
   },
 };
+
+/** 「蓄印」的蓄力比例：t／蓄滿時間（最多 1），超過 0.9 算滿（規格 aux_0001 DoCharge）。charge_preview.js 也用。 */
+export const echoChargeRatio = (a) => { const k = Math.min(1, a.t / (a.full ?? a.max)); return k > 0.9 ? 1 : k; };
 
 /** 開始冷卻；規格：實例存續時鎖定冷卻（delay＝之後還有幾秒通道）。 */
 function lockEchoCooldown(world, skill, delay) {
@@ -284,6 +294,7 @@ function echoRingTicks(w, skill, pt, k) {
       if (!h.alive) return;
       emitFx(w2, skill, "zone", { shape, seconds: p.interval });
       strike(w2, h, skill, shape, effect === 1 ? p.dmg.tick : { ...p.dmg.tick, amp: effect - 1 }, { each: (t) => (isBoss(t) ? { amp: (1 + p.bossAmp) * effect - 1, critFlag: true } : {}), fx: { quiet: i > 0 } });
+      if (st.noHeal) return; // 星座「斷鏈」（CR_NoHealCooldownReduction）：迴響圈不再治療
       let weight = 0;
       for (const e of enemiesOf(w2, h.team)) if (e.type !== "prop" && dist(e.x, e.y, pt.x, pt.y) <= r + e.r) weight += isBoss(e) ? 1 + p.bossAmp : 1;
       if (weight <= 0) return;

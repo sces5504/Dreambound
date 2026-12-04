@@ -17,6 +17,7 @@ import { strike } from "../skills/skill_kit.js";
 import { currentAttackSpeed, currentMoveSpeed } from "../hero.js";
 import { buffSum } from "./heroes_more_common.js";
 import { actorAttackEffect } from "./heroes_more_nachia.js";
+import { heroById } from "../heroes.js";
 
 const TAG = "heroes_more";
 const LEASH = 9; // 離英雄超過這個距離就先回來（本作設計）
@@ -119,7 +120,8 @@ function stepSummon(world, s, share) {
   if (world.tick < s.staggerUntil) return;
   if (s.think) { s.think(world, s, share); return; } // 自訂閒置行為（熔心龍的幼龍：盤旋，不自己攻擊）
   const h = world.hero;
-  const attackSpeed = 1 + buffSum(world, s, "attackSpeed") + share.attackSpeed;
+  const owner = heroById(world, s.ownerId) ?? h;
+  const attackSpeed = 1 + buffSum(world, s, "attackSpeed") + share.attackSpeed + (owner?.summonAttackSpeedBonus ?? 0); // 星座「群獵」：主人的召喚物攻速加成
   const speed = s.speed * (1 + buffSum(world, s, "moveSpeed") + share.moveSpeed) * slowFactor(s);
   const target = pickTarget(world, s);
   if (target) {

@@ -15,13 +15,13 @@ import { SOCKETS_PER_SLOT } from "../content/essences.js";
 import { statAtLevel } from "../sim/progression.js";
 import { starValue, starMaxHp } from "../sim/stars.js";
 import { fitStars } from "../content/stars.js";
-import { starsOnNewRun, starsOnZoneEnter, shopPriceMultiplier, shopExtraCount, starsOnDismantle, guidanceCost, starsOnGuidance, starsDismantleReroll, starsOnGemEquip, starsOnBossKill, doubleChaos } from "./star_effects.js";
+import { starsOnNewRun, starsOnZoneEnter, starsOnArrive, shopPriceMultiplier, shopExtraCount, starsOnDismantle, guidanceCost, starsOnGuidance, starsDismantleReroll, starsOnGemEquip, starsOnBossKill, doubleChaos, dustIncome } from "./star_effects.js";
 import { SPEC_ORDER, CURSES } from "../content/batches/roommods_more.js";
 import { placeStones } from "./room_stones.js";
 import { pickPropSpot } from "../sim/prop_spots.js";
 import { addChaosChoices, placeMoreProps, placeFixedProps, onModRoomCleared, regularRewardsDisabled, onArrive, progressCurses, runFxOf, EDIT_CONTEXT, editShrineCost, rarityOf } from "./room_props.js";
 import { gemsOnArrive, gemsOnZoneEnter, applyClearGains } from "./gem_effects.js";
-import { playerRuns } from "./players.js"; // 每位玩家的視角（單人：[run]）
+import { playerRuns, isCoop } from "./players.js"; // 每位玩家的視角（單人：[run]）
 import { gemMaxHpMultiplier } from "../sim/essences.js";
 import { mirageDefaultOn, mirageRoomConfig } from "../sim/mirage_skin.js";
 import { rollSkillLevel, rollGemQuality } from "./loot_scaling.js";
@@ -89,9 +89,9 @@ export function newRun(content, opts) {
     stats: { rooms: 0, kills: 0, damageDealt: 0, damageTaken: 0, ticks: 0 },
     result: null,
   };
-  const startLevel = Math.max(1, starValue(content, run.stars, "startSkillLevel")); // 星座：起始技能等級
-  run.equipment.slots.q = { uid: run.uidSeq++, id: pick("q"), level: startLevel };
-  run.equipment.slots.r = { uid: run.uidSeq++, id: pick("r"), level: startLevel };
+  run.equipment.slots.q = { uid: run.uidSeq++, id: pick("q"), level: 1 };
+  run.equipment.slots.r = { uid: run.uidSeq++, id: pick("r"), level: 1 };
+  startSkillStar(content, run); // 星座「宿慧之星」：開局多一個隨機記憶
   if (mirageSkin ?? mirageDefaultOn(difficulty)) run.mirageSkin = true; // 幻膚（src/sim/mirage_skin.js）
   run.hp = heroMaxHp(content, run); // 開局滿血（含星座的生命加成）
   starsOnNewRun(content, run); // 星座：起始金幣／夢塵等（src/run/star_effects.js）
@@ -100,6 +100,23 @@ export function newRun(content, opts) {
   lucidNewRun(content, run, lucidDreams); // 清醒夢：大廳勾選的（src/run/lucid_run.js；沒選就不寫任何欄位，回放不變）
   limboNewRun(run, limbo); // 靈薄獄：深度（src/run/limbo.js；沒選就不寫欄位）
   return run;
+}
+
+/**
+ * 宿慧之星（Se_Star_I_StartSkill）：開局抽一個隨機稀有度的隨機記憶（掉落亂數），等級＝星的值。
+ * 規格是掉在英雄旁邊的地上；本作開局還沒有房間，直接照撿取規則放進空的技能槽（自己類型的槽 → Q→W→E→R 第一個空槽），都滿了拿在手上。
+ */
+function startSkillStar(content, run) {
+  const level = starValue(content, run.stars, "startSkillLevel");
+  if (!(level > 0)) return;
+  const rng = restoreRng(run.rng.loot);
+  const item = rollSkill(content, run, rng);
+  run.rng.loot = snapshotRng(rng);
+  const def = content.get(item.id);
+  const slot = (ACTIVE_SLOTS.includes(def.slot) && !run.equipment.slots[def.slot] ? def.slot : null) ?? ACTIVE_SLOTS.find((x) => !run.equipment.slots[x]);
+  const placed = { uid: run.uidSeq++, id: item.id, level };
+  if (slot) run.equipment.slots[slot] = placed;
+  else run.held = { kind: "skill", ...placed };
 }
 
 /** 只保留存在、等級合法、屬於這位角色（或通用）、且放得進這位角色格子（content/stars.js fitStars）的星座。 */
@@ -114,7 +131,7 @@ export function heroMaxHp(content, run) {
   const hp = statAtLevel(def.params, def.growth, run.level ?? 1).maxHp;
   // 星座（與 sim/stars.js 相同的套用順序；彈性星只在裝著指定技能時算）
   const skillIds = Object.values(run.equipment?.slots ?? {}).filter(Boolean).map((s) => s.id).concat(run.equipment?.identity ? [run.equipment.identity] : []);
-  let max = starMaxHp(content, run.stars, hp, run.level ?? 1, run.heroId, skillIds);
+  let max = starMaxHp(content, run.stars, hp, run.level ?? 1, run.heroId, skillIds, run.starState);
   // 混沌祭壇的生命、詛咒「腦霧」（與 sim/batches/roommods_more.js applyRunEffects 相同）
   max += run.permStats?.maxHp ?? 0; // 永久屬性（run_events.js）
   max *= gemMaxHpMultiplier(content, run.equipment, run.curses); // 引路針的詛咒、金屬晶（與 sim/hero.js 相同：在混沌的生命之前）
@@ -125,7 +142,7 @@ export function heroMaxHp(content, run) {
 }
 
 /** 傳給 createHero 的配裝（不含地上物品）。 */
-export const heroSetupOf = (run, hp) => ({ knockedOut: !!run.knockedOut, heroId: run.heroId, equipment: cursedEquipment(run), hp, level: run.level ?? 1, exp: run.exp ?? 0, stars: run.stars ?? [], smallSoul: run.smallSoul ?? 0, runFx: runFxOf(run), permStats: run.permStats ?? null, itemState: run.itemState ?? null, gemState: run.gemState ?? null, healRaw: DIFFICULTIES[run.difficulty]?.healRaw ?? 1 }); // healRaw：難度的受治療倍率（規格 healRawMultiplier） // gemState：精華的跨房狀態（依 uid；御暴冠、虔信燈…） // itemState：跨房的技能狀態（persistKeys） // permStats：永久屬性（獵首牙等，run_events.js） // runFx：混沌祭壇屬性與詛咒（session 建英雄後套用）
+export const heroSetupOf = (run, hp) => ({ knockedOut: !!run.knockedOut, heroId: run.heroId, equipment: cursedEquipment(run), hp, level: run.level ?? 1, exp: run.exp ?? 0, stars: run.stars ?? [], smallSoul: run.smallSoul ?? 0, runFx: runFxOf(run), permStats: run.permStats ?? null, itemState: run.itemState ?? null, gemState: run.gemState ?? null, starState: run.starState ?? null, healRaw: DIFFICULTIES[run.difficulty]?.healRaw ?? 1 }); // healRaw：難度的受治療倍率（規格 healRawMultiplier） // gemState：精華的跨房狀態（依 uid；御暴冠、虔信燈…） // starState：星座的跨房狀態（依星 id；凝神之星的衰減、不屈之星用過了沒…） // itemState：跨房的技能狀態（persistKeys） // permStats：永久屬性（獵首牙等，run_events.js） // runFx：混沌祭壇屬性與詛咒（session 建英雄後套用）
 
 /** 走向下一個節點（進房前的安全節點）。 */
 export function enterNode(content, run, nodeIndex, { direct = false } = {}) {
@@ -158,6 +175,7 @@ export function enterNode(content, run, nodeIndex, { direct = false } = {}) {
   lucidOnEnterNode(content, run, nodeIndex, firstVisit); // 清醒夢「宿命沼」：苦難之種、每房隨機詛咒；暫時詛咒到期（src/run/lucid_run.js）
   if (placeFixedProps(content, run, nodeIndex) && !run.shops[nodeIndex]) stockShop(content, run, nodeIndex); // 房間固定設施（樞光庭起點房）；有無人商店就開店
   for (const p of playerRuns(run)) gemsOnArrive(content, p, run.map.nodes[nodeIndex], { firstVisit, hunted }); // 精華：遠途籌、引路針任務與詛咒、料理鍋（src/run/gem_effects.js；多人：每位玩家的精華都算）
+  for (const p of playerRuns(run)) starsOnArrive(content, p, run.map.nodes[nodeIndex], dropItem, isCoop(run)); // 星座「霜禮」：進區域時記下的寒冷記憶掉在出生點旁
   // clearedCount：本區已清節點數（不含起點），決定刷怪池的解鎖條件。visit：同一節點第幾次進入（房間種子用）
   const visit = run.visited.filter((v) => v === nodeIndex).length;
   run.roomEntry = { nodeIndex, roomSeed: hashSeed(`${run.seed}:room:${nodeIndex}:${visit}`), hp: run.hp, level: run.level, exp: run.exp, clearedCount: Math.max(0, run.cleared.length - 1), hunted, huntLevel };
@@ -245,17 +263,18 @@ export function onRoomCleared(content, run, summary, altar) {
   const node = run.map.nodes[run.currentNode];
   const reclear = run.cleared.includes(node.index); // 被獵人佔領的房間再清一次：只拿經驗與金幣，不再出祭壇
   if (reclear && !run.roomEntry?.hunted) return;
-  if (reclear) { mergeStats(run, summary); takeHeroState(run, summary); run.dust += summary.dustGained ?? 0; run.gold += summary.goldGained ?? 0; applyClearGains(content, run, summary, altar); run.roomEntry.hunted = false; return; }
+  if (reclear) { mergeStats(run, summary); takeHeroState(run, summary); run.dust += dustIncome(content, run, summary.dustGained ?? 0, "room"); run.gold += summary.goldGained ?? 0; applyClearGains(content, run, summary, altar); run.roomEntry.hunted = false; return; }
   mergeStats(run, summary);
   applyClearGains(content, run, summary, altar); // 精華：食材、品質變化（血契珀、引路針）、引路針任務的獎賞（src/run/gem_effects.js）
   takeHeroState(run, summary);
-  run.dust += summary.dustGained ?? 0; // 星座：擊殺得到的夢塵
+  run.dust += dustIncome(content, run, summary.dustGained ?? 0, "room"); // 星座：擊殺得到的夢塵（夢塵癮另加）
   run.gold += summary.goldGained ?? 0; // 擊殺金幣（含金礦石）
   for (const i of summary.propsBroken ?? []) if (run.roomProps?.[node.index]?.[i]) run.roomProps[node.index][i].used = true;
   run.cleared.push(node.index);
   run.liftedCurses = [...(run.liftedCurses ?? []), ...progressCurses(run, "kills", (summary.kills ?? 0) + (node.type === "boss" ? 9 : 0))]; // 詛咒：擊殺數（規格 CurseStatusEffect.OnKill：首領算 10 個）
   if (node.type === "boss") {
     for (const p of playerRuns(run)) starsOnBossKill(content, p, 0); // 星座「知識之書」（Bismuth）、白金戰利；多人：每位玩家的星座都算
+    for (const p of playerRuns(run)) firstBossGems(content, p, altar); // 星座「遺寶之星」：第一個首領多掉普通精華
     const order = runZones(content, run);
     const next = order[order.indexOf(run.zoneId) + 1];
     const dream = next ? null : dreamZoneFor(content, run);
@@ -298,6 +317,25 @@ export function dropItem(run, item, x, y) {
   const placed = { ...item, uid: item.uid ?? run.uidSeq++, x: q16(x), y: q16(y) };
   list.push(placed);
   return placed;
+}
+
+/**
+ * 遺寶之星（Se_Star_I_FirstBossGemDrop）：第一次打倒首領時，在首領獎勵位置掉 v 顆品質 quality（10）的「普通」精華（掉落亂數）；之後就沒有了（run.firstBossGemDone）。
+ * 多人：每位有這顆星的玩家各自掉、保留給他（claim）。
+ */
+function firstBossGems(content, run, at) {
+  const n = Math.round(starValue(content, run.stars, "firstBossGems"));
+  if (!(n > 0) || run.firstBossGemDone) return;
+  run.firstBossGemDone = true;
+  const quality = Math.round(starValue(content, run.stars, "firstBossGemQuality")) || 10;
+  const rng = restoreRng(run.rng.loot);
+  for (let i = 0; i < n; i++) {
+    const def = pickByRarity(rng, "common", (r) => content.all("essence").filter((d) => !d.excludeFromPool && (d.rarity ?? "common") === r));
+    if (!def) break;
+    const item = dropItem(run, { kind: "essence", id: def.id, quality }, at.x - 1.2 + i * 1.2, at.y + 2.4);
+    if (run.playerId !== undefined && isCoop(run)) item.claim = run.playerId;
+  }
+  run.rng.loot = snapshotRng(rng);
 }
 
 /**
@@ -357,7 +395,7 @@ export function useShrine(content, run, nodeIndex, target = null) {
   const placed = dropItem(run, item, shrine.x, shrine.y + 1.4);
   // 星座「祭壇多掉」：機率多掉一個同類物品
   const extraChance = starValue(content, run.stars, "shrineExtraChance");
-  if (extraChance > 0 && nextFloat(rng) < extraChance) dropItem(run, shrine.type === "skill" ? rollSkill(content, run, rng) : rollEssence(content, run, rng), shrine.x + 1.2, shrine.y + 1.4);
+  if (extraChance > 0 && nextFloat(rng) < extraChance) dropItem(run, shrine.type === "skill" ? rollSkill(content, run, rng, !!shrine.high) : rollEssence(content, run, rng, shrine.high ? "rare" : "common"), shrine.x + 1.2, shrine.y + 1.4); // 跟主要那件同一個稀有度表
   run.rng.loot = snapshotRng(rng);
   return { ok: true, item: placed };
 }
@@ -375,7 +413,8 @@ export function useShrine(content, run, nodeIndex, target = null) {
 function useBossSoul(content, run, shrine, target = null) {
   const rng = restoreRng(run.rng.loot);
   const upgraded = soulUpgrade(run, rng, target);
-  const { gold, dust } = soulRewards(run, rng);
+  const { gold, dust: soulDust } = soulRewards(run, rng);
+  const dust = dustIncome(content, run, soulDust, "soul");
   run.gold += gold; run.dust += dust;
   const item = soulDrop(content, run, shrine, rng);
   run.rng.loot = snapshotRng(rng);
@@ -437,7 +476,7 @@ export function bossSoulBurst(content, players, nodeIndex) {
   const { gold, dust } = soulRewards(first, rng);
   const items = [];
   for (const player of players) {
-    player.gold += gold; player.dust += dust;
+    player.gold += gold; player.dust += dustIncome(content, player, dust, "soul"); // 夢塵癮看每位玩家自己的星座
     const item = soulDrop(content, player, shrine, rng);
     if (item) { item.claim = player.playerId; items.push(item); }
   }
@@ -515,7 +554,7 @@ export function useGuidance(content, run, index, maxHp) {
   if (run.gold < cost) return { ok: false, reason: "gold" };
   run.gold -= cost;
   prop.used = true;
-  starsOnGuidance(content, run); // 星座：指引增生（最大生命）
+  starsOnGuidance(content, run, prop); // 星座：指引增生（最大生命；受祝福的祭壇加更多）
   return { ok: true, heal: maxHp * prop.healRatio };
 }
 
@@ -714,9 +753,6 @@ export function pickUp(content, run, uid, heroPos) {
     run.held = strip(item);
     return { ok: true, held: true };
   }
-  // 星座「第一顆精華升級」
-  const firstBonus = starValue(content, run.stars, "firstGemBonus");
-  if (firstBonus > 0 && !run.firstGemDone && !content.get(item.id).params.ignoreFirstUpgrade) { run.firstGemDone = true; item.quality += firstBonus; } // 贈禮花不算（規格 IIgnoreFirstGemUpgrade）
   const existing = findGem(run, item.id);
   if (existing) {
     const gem = run.equipment.gems[existing.slot][existing.index];
@@ -747,7 +783,7 @@ export function placeHeld(content, run, slot, heroPos) {
   if (free < 0) return { ok: false, reason: "sockets-full" };
   const { kind, uid, id, quality, ...extra } = held; // eslint-disable-line no-unused-vars
   sockets[free] = { uid, id, quality, ...extra }; // 保留精華的額外欄位（售價 sellGold、hpPct…）；欄位順序不變（存檔雜湊）
-  starsOnGemEquip(content, run, sockets[free]); // 星座「初霜」：第一顆裝上的寒冷精華品質提升
+  starsOnGemEquip(content, run, sockets[free]); // 星座「初光」「初霜」：第一顆裝上的（寒冷）精華品質提升
   run.held = null;
   return { ok: true };
 }
@@ -808,7 +844,7 @@ export function dismantle(content, run, uid) {
   removeGround(run, uid);
   const swap = starsDismantleReroll(content, run, item); // 星座「命運交易」：換成同稀有度的隨機物品（放在原地）
   if (swap) { dropItem(run, swap, item.x, item.y); return { ok: true, gained: 0, rerolled: swap }; }
-  const refund = wellRefund(item); // 升級之井投入的一半
+  const refund = dustIncome(content, run, wellRefund(item), "refund"); // 升級之井投入的一半（夢塵癮另加）
   run.dust += refund;
   const gained = starsOnDismantle(content, run, item, dustValue(content, item)) + refund; // 加進夢塵（含星座：拆解加成、換金幣…）
   return { ok: true, gained, refund };
@@ -850,7 +886,7 @@ export function dismantleEquipped(content, run, target) {
   const swap = starsDismantleReroll(content, run, item); // 星座「命運交易」：換成同稀有度的隨機物品，放回同一個位置（本作設計）
   if (swap) { putBack(run, target, swap); return { ok: true, gained: 0, id: item.id, rerolled: swap }; }
   takeItem(run, target);
-  const refund = wellRefund(item); // 升級之井投入的一半
+  const refund = dustIncome(content, run, wellRefund(item), "refund"); // 升級之井投入的一半（夢塵癮另加）
   run.dust += refund;
   const gained = starsOnDismantle(content, run, item, dustValue(content, item)) + refund;
   return { ok: true, gained, id: item.id, refund };
@@ -964,7 +1000,7 @@ export function concludeEnding(content, run, summary, ending) {
   if (!run.cleared.includes(run.currentNode)) {
     mergeStats(run, summary);
     takeHeroState(run, summary);
-    run.dust += summary.dustGained ?? 0;
+    run.dust += dustIncome(content, run, summary.dustGained ?? 0, "room");
     run.gold += summary.goldGained ?? 0;
     run.cleared.push(run.currentNode);
   }

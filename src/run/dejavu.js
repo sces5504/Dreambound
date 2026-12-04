@@ -4,6 +4,8 @@
 //       CONTROL_AND_LOBBY.md「既視感清單、選擇與清醒夢」（記憶、精華分兩組，各依稀有度排序；同一項點兩次＝取消）。
 // 不做：星塵成本表、勝場解鎖、禁用清單（使用者指示）。
 
+import { starsOnGemEquip } from "./star_effects.js";
+
 /** 規格 DoDejavuSpawn：Dew.CreateSkillTrigger(..., level 1)、Dew.CreateGem(..., quality 100)。 */
 export const DEJAVU_SKILL_LEVEL = 1;
 export const DEJAVU_GEM_QUALITY = 100;
@@ -53,5 +55,6 @@ export function applyDejavu(content, run, id) {
   if (entry.kind === "skill") { eq.slots[slot] = item; return { slot, item }; }
   const socket = eq.gems[slot].findIndex((g) => !g);
   eq.gems[slot][socket] = item;
+  starsOnGemEquip(content, run, item); // 星座「初光」「初霜」：開局裝上也算第一顆裝上的精華（規格 OnGemEquip）
   return { slot, socket, item };
 }

@@ -138,7 +138,7 @@ export const SKILLS = [
     id: "skill.whirl_blade", kind: "skill", slot: "any", rarity: "common", behavior: "whirlBlade", nameKey: "skill.whirl_blade.name", descKey: "skill.whirl_blade.desc", sourceRef: "skill.0020",
     fx: { color: "#d8e8f0", style: "steel" },
     icon: { shape: "spin", hue: "#d8e8f0" },
-    params: { cooldown: 10, duration: 3.5, radius: 3.5, dmg: { spin: { ad: 1.2, attackEffect: 0.35, proc: 0.5 } }, interval: 0.48, recastAfter: 0.75 },
+    params: { cooldown: 10, duration: 3.5, radius: 3.5, ellipseY: 0.75, dmg: { spin: { ad: 1.2, attackEffect: 0.35, proc: 0.5 } }, interval: 0.48, recastAfter: 0.75 },
   },
 ];
 

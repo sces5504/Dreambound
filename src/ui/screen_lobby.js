@@ -18,6 +18,7 @@ import { dejavuPool, dejavuEntry, isDejavuItem } from "../run/dejavu.js";
 import { lucidSummaryHtml, openLucidWindow } from "./lucid_window.js"; // 清醒夢
 import { validLucid } from "../run/lucid_run.js";
 import { limboCardHtml } from "./limbo_card.js"; // 靈薄獄
+import { featuresUnlocked } from "./feature_lock.js"; // 第一次玩：既視感、靈薄獄、清醒夢鎖住（開過一局就解鎖）
 import { validLimboDepth, evilLucidOnly, limboStartError, limboRecordOf, LIMBO_DIFFICULTY } from "../run/limbo.js";
 import { loadProfile, starsForRun } from "./star_board.js";
 import { fmt } from "./dom.js";
@@ -115,6 +116,10 @@ export function lobbyScreen(ctx, state) {
   const guest = room?.role === "client"; // 客端：全隊的設定跟著房主，不能自己改
   followHost(state, room);
   if (state.dejavu && !isDejavuItem(content, state.dejavu)) state.dejavu = null;
+  // 第一次玩（還沒開過任何一局）：既視感、靈薄獄、清醒夢鎖住並清空（客端的靈薄獄／清醒夢是房主的設定，照房主）
+  const locked = !featuresUnlocked();
+  if (locked) { state.dejavu = null; if (!guest) { state.lucid = []; state.limbo = 0; } }
+  const lockNote = locked ? `<div class="note feature-lock">🔒 ${esc(t("ui.feature.locked"))}</div>` : "";
   // 選角面板的「出發」照舊呼叫 actions.newRun；這裡補上既視感（不改 screen_select.js）
   state.lucid = validLucid(state.lucid);
   state.limbo = validLimboDepth(state.limbo);
@@ -140,8 +145,8 @@ export function lobbyScreen(ctx, state) {
       <div class="lobby-body">
         <div class="lobby-main"></div>
         <div class="lobby-side panel"><div class="lobby-side-scroll" data-keep-scroll="lobbySide">
-          <div data-tour="dejavu"><h3>${esc(t("ui.dejavu"))}</h3>
-          <div class="note">${esc(t("ui.dejavu.hint"))}</div>
+          <div data-tour="dejavu" class="${locked ? "is-locked" : ""}"><h3>${esc(t("ui.dejavu"))}</h3>
+          <div class="note">${esc(t("ui.dejavu.hint"))}</div>${lockNote}
           <div class="dejavu-current"></div>
           <div class="dejavu-buttons">
             <button class="btn small" data-a="dejavu">${esc(t("ui.dejavu.pick"))}</button>
@@ -149,11 +154,11 @@ export function lobbyScreen(ctx, state) {
           </div></div>
           <div class="lobby-sep"></div>
           ${guest ? `<div class="note host-only">${esc(t("mp.lobby.hostOnly"))}</div>` : ""}
-          <div data-tour="limbo"><h3 class="limbo-h">${esc(t("limbo.title"))}</h3>
-          <div class="note">${esc(t("limbo.hint"))}</div>
+          <div data-tour="limbo" class="${locked && !guest ? "is-locked" : ""}"><h3 class="limbo-h">${esc(t("limbo.title"))}</h3>
+          <div class="note">${esc(t("limbo.hint"))}</div>${guest ? "" : lockNote}
           <div class="limbo-box"></div></div>
           <div class="lobby-sep"></div>
-          <div data-tour="lucid"><h3>${esc(t("ui.lucid"))}</h3>
+          <div data-tour="lucid" class="${locked && !guest ? "is-locked" : ""}"><h3>${esc(t("ui.lucid"))}</h3>${guest ? "" : lockNote}
           <div class="lucid-summary"></div>
           <div class="dejavu-buttons">
             <button class="btn small" data-a="lucid">${esc(t("ui.lucid.pick"))}</button>
@@ -174,7 +179,7 @@ export function lobbyScreen(ctx, state) {
       ? `<div class="dejavu-chip r-${rarityOf(def)}">${iconImg(def, "big")}<div><b>${esc(t(def.nameKey))}</b><small>${esc(t(def.kind === "skill" ? "item.skill" : "item.essence"))}・${esc(t("rarity." + rarityOf(def)))}</small></div></div>`
       : `<div class="dejavu-chip empty">${iconImg(null, "big")}<div><b>${esc(t("ui.dejavu.none"))}</b></div></div>`;
     node.querySelector('[data-a="dejavuClear"]').disabled = !def;
-    node.querySelector('[data-a="dejavu"]').disabled = !!state.limbo; // 規格：靈薄獄不能用既視感
+    node.querySelector('[data-a="dejavu"]').disabled = !!state.limbo || locked; // 規格：靈薄獄不能用既視感；第一次玩鎖住
     node.querySelector('[data-a="dejavu"]').title = state.limbo ? t("limbo.dejavuOff") : "";
   };
   paintCurrent();
@@ -189,7 +194,7 @@ export function lobbyScreen(ctx, state) {
     const heroId = state.heroId ?? content.all("hero").find((h) => !h.unavailable).id;
     limboBox.innerHTML = limboCardHtml(state, { heroName: t(content.get(heroId).nameKey), record: limboRecordOf(loadProfile(), heroId) });
     limboBox.querySelectorAll(".limbo-depth").forEach((b) => {
-      b.disabled = guest; // 多人：只有房主能選
+      b.disabled = guest || locked; // 多人：只有房主能選；第一次玩鎖住
       b.onclick = () => {
         audio.ui("click");
         state.limbo = validLimboDepth(Number(b.dataset.depth));
@@ -213,7 +218,7 @@ export function lobbyScreen(ctx, state) {
   const lucidBtn = node.querySelector('[data-a="lucid"]'), lucidClear = node.querySelector('[data-a="lucidClear"]');
   lucidBtn.onclick = () => { audio.ui("open"); openLucidWindow(ctx, state, () => { paintLucid(); pushSettings(); }, { evilOnly: !!state.limbo }); };
   lucidClear.onclick = () => { audio.ui("click"); state.lucid = []; paintLucid(); pushSettings(); };
-  if (guest) { lucidBtn.disabled = lucidClear.disabled = true; } // 多人：清醒夢只有房主能選（已選的圖示滑過去看得到說明）
+  if (guest || locked) { lucidBtn.disabled = lucidClear.disabled = true; } // 多人：清醒夢只有房主能選（已選的圖示滑過去看得到說明）
   pushSettings(); // 房主：剛建立房間／重畫時也報一次目前的設定
   if (canTutorial) node.querySelector('[data-a="tutorial"]').onclick = () => { audio.ui("start"); actions.startTutorial(); };
   wireLobbyHelp(node, ctx, canTutorial ? () => actions.startTutorial() : null);

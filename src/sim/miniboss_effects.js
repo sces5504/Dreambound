@@ -11,6 +11,7 @@
 //   → src/render/miniboss_fx.js（配方在 src/content/fx_recipes.js EVENT_FX 的 miniboss.*）；命中走一般的 area.hit（tag＝miniboss.<特技>）。
 // 多人：目標是「每位還能作戰的英雄」（血棘每人一根、冰環照到誰算誰），不是只有牠正在追的那一位。
 
+import { passesThrough } from "./uncollidable.js";
 import { emit, ticks, schedule, moveEntity, DT } from "./world.js";
 import { createRng, hashSeed, nextFloat, int, range } from "./rng.js";
 import { spawnArea, cancelAreasFrom } from "./areas.js";
@@ -257,7 +258,7 @@ function tickSpinningArrow(world, e, st, def, t) {
     onHitRaw: (w, target) => {
       const first = w.tick - (target.mbArrowTick ?? -1e9) > ticks(a.repeatWindow);
       const r = dealDamage(w, { source: e.alive ? e : null, target, base: a.coef * e.ap * (first ? a.firstMult : a.repeatMult), type: "magic", tags: tagOf("spinning_arrow"), dir, origin: { x: target.x - Math.cos(dir), y: target.y - Math.sin(dir) } });
-      if (!r) return target.invulnUntil > w.tick ? false : true; // 迴避／無敵中：箭穿過去
+      if (!r) return passesThrough(w, target) ? false : true; // 迴避／無敵中：箭穿過去
       if (first) target.mbArrowTick = w.tick;
       return true;
     },

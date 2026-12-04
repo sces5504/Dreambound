@@ -51,7 +51,8 @@ export function applyElement(world, target, element, proc = 1, source = null) {
   if (!spec || !target.alive || !target.statuses) return;
   const key = `el_${element}`;
   const cur = target.statuses[key];
-  const until = world.tick + ticks(spec.decay * (element === "fire" && target.type === "hero" ? 0.7 : 1) * (world.limbo ? limboElementDecay(world) : 1)); // ×靈薄獄深度 4
+  const resist = element !== "fire" ? (target.elementDecayMult ?? 1) : 1; // 星座「澄心之星」：寒冷／光／暗的持續時間 ×(1−v)（每次刷新都算，規格 decayTime *= 0.45）
+  const until = world.tick + ticks(spec.decay * resist * (element === "fire" && target.type === "hero" ? 0.7 : 1) * (world.limbo ? limboElementDecay(world) : 1)); // ×靈薄獄深度 4
   if (!cur) {
     target.statuses[key] = { until, stacks: 1, sourceId: source?.id ?? 0, nextTick: world.tick + ticks(0.25), element };
     emit(world, "status", { targetId: target.id, status: key, on: true, stacks: 1 });
@@ -71,7 +72,7 @@ export function hasStatus(target, name) {
 /** 移速倍率：寒冷（規格 −35%，英雄 ×0.6、首領 ×0.35 的效果強度）、緩速。 */
 export function slowFactor(target) {
   let k = 1;
-  if (target.statuses?.el_cold) {
+  if (target.statuses?.el_cold && !target.coldSlowImmune) { // coldSlowImmune：星座「寒中自在」（規格 StopAllBasicEffects）
     const strength = target.type === "hero" ? 0.6 : target.boss ? 0.35 : 1;
     k *= 1 - 0.35 * strength;
   }

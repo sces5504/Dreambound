@@ -36,6 +36,8 @@ import { pushFocus, popFocus, isActiveHero, isPresentHero } from "../sim/heroes.
 import { heroMaxHp } from "./run.js";
 import { COOP_SAVE_KEY, COOP_RESULT_KEY } from "./save.js";
 import { isAdjacent } from "./mapgen.js";
+import { starsOnTrade, dustIncome } from "./star_effects.js"; // 星座「買賣藥香」、「夢塵癮」
+import { dropRegenOrb } from "../sim/progression.js";
 
 export const INTERACT_RANGE = 2.6; // 祭壇／營火
 export const PICKUP_RANGE = 1.6; // 地上物品
@@ -167,6 +169,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
         : op.type === "sell" ? sellEquipped(content, run, op.target)
         : op.type === "upgrade" ? editUpgrade(op.target)
         : { ok: false, reason: "unknown-op" };
+      if (r.ok && op.type === "sell") tradePotion(s.world);
       if (r.ok && (op.type === "dismantle" || op.type === "sell")) emit(s.world, op.type === "sell" ? "item.sell" : "item.dismantle", { x: hero.x, y: hero.y, gained: r.gained });
       if (r.ok && r.event) emit(s.world, r.event, { x: hero.x, y: hero.y, ...r });
       if (!r.ok && op.type === "upgrade") emit(s.world, "loadout.denied", { reason: r.reason });
@@ -310,13 +313,13 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       .filter((p) => p.owner === undefined || p.owner === run.playerId); // 多人：只屬於某位玩家的道具（料理鍋）別人看不到
     const rift = run.dreamRift?.node === node && run.dreamRift.x !== undefined ? { x: run.dreamRift.x, y: run.dreamRift.y, confirm: s.riftConfirmUntil > w.tick } : null; // 「初始之夢」裂隙（畫面、HUD 讀）
     const unmanned = content.get(w.roomId).params.fixedProps?.find((f) => f.kind === "unmannedMerchant"); // 無人商店（樞光庭起點房）：看不見的商人，一樣能賣東西
-    w.loot = { node, shrine, dreamRift: rift, items: run.items[node] ?? [], held: run.held, dust: run.dust, gold: run.gold, equipment: run.equipment, shop, merchant: w.nodeType === "merchant" && !fled ? w.room.altar : unmanned ? { x: unmanned.x, y: unmanned.y } : null, merchantHidden: !!unmanned && w.nodeType !== "merchant", props, mods: run.map.nodes[node].mods ?? [] };
+    w.loot = { node, shrine, dreamRift: rift, items: run.items[node] ?? [], held: run.held, dust: run.dust, gold: run.gold, equipment: run.equipment, shop, merchant: w.nodeType === "merchant" && !fled ? w.room.altar : unmanned ? { x: unmanned.x, y: unmanned.y } : null, merchantHidden: !!unmanned && w.nodeType !== "merchant", props, mods: run.map.nodes[node].mods ?? [], placeKey: `${run.loopIndex ?? 0}:${run.zoneIndex ?? 0}:${node}` }; // placeKey：這個房間在整局裡的身分（週目:區域:節點；星座「敲竹槓」記每位商人的上限）
     w.flags.altarReady = !!(shrine && !shrine.used && s.shrineAt < 0);
     w.flags.altarClaimed = !!shrine?.used;
   }
 
   /** 套用一次提交：成功 → 紀錄、存檔、（配裝有變才）依新配裝重建英雄、同步畫面。 */
-  /** 把技能的跨房狀態（技能資料 persistKeys）寫回 run.itemState、精華的狀態（gem.state）寫回 run.gemState（都依 uid）。 */
+  /** 把技能的跨房狀態（技能資料 persistKeys）寫回 run.itemState、精華的狀態（gem.state）寫回 run.gemState（都依 uid）、星座的狀態寫回 run.starState（依星 id）。 */
   function syncPersist(w) {
     if (!w?.hero) return;
     syncLucidFromWorld(s.run, w); // 清醒夢：魚鱗量、宿命沼的擊殺時間（沒選時什麼都不做）
@@ -325,6 +328,12 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       if (!keys || !sk.uid) continue;
       s.run.itemState = s.run.itemState ?? {};
       s.run.itemState[sk.uid] = Object.fromEntries(keys.map((k) => [k, sk.state[k]]));
+    }
+    // 星座：只寫有內容的狀態（依星 id；沒有這類星時存檔完全不變）
+    for (const [id, st] of Object.entries(w.hero.starState ?? {})) {
+      if (!st || !Object.keys(st).length) continue;
+      s.run.starState = s.run.starState ?? {};
+      s.run.starState[id] = structuredClone(st);
     }
     // 精華：只寫有內容的狀態（沒有這類精華時存檔完全不變）
     for (const [uid, st] of Object.entries(w.hero.gemState ?? {})) {
@@ -360,6 +369,13 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       if (dodge !== undefined && w.hero.skills.movement) w.hero.skills.movement.charges = Math.min(w.hero.skills.movement.maxCharges ?? dodge, Math.max(w.hero.skills.movement.charges, dodge));
       emit(w, "loadout.change", { kind: type });
     }
+  }
+
+  /** 星座「買賣藥香」：買賣成功後在商人旁掉回復球（每位商人有次數上限，src/run/star_effects.js starsOnTrade）。 */
+  function tradePotion(w) {
+    if (!w || !starsOnTrade(content, s.run)) return;
+    const at = w.loot?.merchant ?? w.room.altar ?? w.hero;
+    dropRegenOrb(w, at.x, at.y + 1.2);
   }
 
   function commit(type, result, data = {}) {
@@ -568,6 +584,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
       if (r.ok && coopRun()) r.item.claim = run.playerId; // 多人：買到的東西掉在地上、保留給買的人（規格 COOP_RULES 第 3 節）
       if (r.ok) emit(w, "item.drop", { x: r.item.x, y: r.item.y, kind: r.item.kind, id: r.item.id, bought: true, ...(r.item.claim ? { claim: r.item.claim } : {}) });
       else emit(w, "loadout.denied", { reason: r.reason });
+      if (r.ok) tradePotion(w);
       commit("buy", r, { uid: target.goods.uid });
       return;
     }
@@ -608,6 +625,7 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
     if (target?.kind === "sell") {
       const r = sellHeld(content, run);
       if (r.ok) emit(w, "item.sell", { x: w.hero.x, y: w.hero.y, gained: r.gained });
+      if (r.ok) tradePotion(w);
       commit("sell", r);
       return;
     }
@@ -789,20 +807,20 @@ export function createSession({ content, storage, onWorldCreated = null, chooseB
   /** 多人：第一位玩家以外的人也拿到同一份平分的金幣／夢塵。 */
   function shareToOthers(gold, dust) {
     if (!coopRun()) return;
-    playerRuns(runRef).forEach((p, i) => { if (i > 0) { p.gold = Math.max(0, (p.gold ?? 0) + gold); p.dust = Math.max(0, (p.dust ?? 0) + dust); } });
+    playerRuns(runRef).forEach((p, i) => { if (i > 0) { p.gold = Math.max(0, (p.gold ?? 0) + gold); p.dust = Math.max(0, (p.dust ?? 0) + dustIncome(content, p, dust, "room")); } }); // 夢塵癮看每位玩家自己的星座
   }
 
   function afterStep(w) {
     const run = s.run;
     // 房內直接給 run 的金幣（星座「敲竹槓」打商人）
-    if (w.flags.runGold) { run.gold += w.flags.runGold; w.flags.runGold = 0; commit("runGold", { ok: true }); }
+    if (w.flags.runGold) { run.gold = Math.max(0, run.gold + w.flags.runGold); w.flags.runGold = 0; commit("runGold", { ok: true }); } // 負值＝扣（玻璃口袋）
     if (w.flags.runGoldSeats) { // 多人：第一位以外的人打商人拿到的金幣，給打的那位（src/sim/heroes.js seatTag）
-      for (const [i, n] of Object.entries(w.flags.runGoldSeats)) if (runRef.players?.[i]) playerRun(runRef, Number(i)).gold += n;
+      for (const [i, n] of Object.entries(w.flags.runGoldSeats)) if (runRef.players?.[i]) { const pr = playerRun(runRef, Number(i)); pr.gold = Math.max(0, pr.gold + n); }
       w.flags.runGoldSeats = null;
       commit("runGold", { ok: true });
     }
     // 房內留給 run 層的事件（歸炬銷毀、赤冥槍、精華成長／破碎／消耗、永久屬性）
-    if (run.phase === "room" && (w.flags.consumedSkills?.length || w.flags.crimsonLanceLodged || w.flags.essenceEvents?.length || w.flags.cleanseCurses)) { // cleanseCurses：淨域解除詛咒
+    if (run.phase === "room" && (w.flags.consumedSkills?.length || w.flags.crimsonLanceLodged || w.flags.essenceEvents?.length || w.flags.cleanseCurses || w.flags.destroySkills?.length)) { // cleanseCurses：淨域解除詛咒；destroySkills：破碎重生摧毀記憶
       const out = {};
       if (applyWorldFlags(content, run, w, out)) {
         if (out.quiet) { // 只有 quiet 的變更（贈禮花破碎）：存檔但不在戰鬥中重建英雄（重建會打斷動作）

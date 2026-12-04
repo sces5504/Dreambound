@@ -53,7 +53,7 @@ export default {
     const w = arena("hero.rimeforge", { q: "skill.frost_dome" });
     t.eq(w.hero.skills.q.params.star, undefined);
     const w2 = arena("hero.rimeforge", { q: "skill.frost_dome" }, ["star.cet_dome_chase"]);
-    t.eq(w2.hero.skills.q.params.star, { chaseSpeed: 5, chaseRadius: 15 });
+    t.eq(w2.hero.skills.q.params.star, { chaseSpeed: 2.5, chaseRadius: 15 }); // 規格 chasingSpeed 2.5（.cs 預設值 5 是陷阱）
   },
 
   "追霜：霜穹的中心追著敵人移動（沒裝星時不動）"(t) {
@@ -139,7 +139,7 @@ export default {
     const w = arena("hero.iren", { r: "skill.echo_ring" }, ["star.aur_chain_charged"]);
     run(w, 2, { 0: { r: true } });
     t.ok(w.hero.action?.echoCharge, "按下後蓄力");
-    run(w, 200); // 3 秒蓄滿自動施放
+    run(w, 260); // 3 秒蓄滿、4 秒自動施放
     const z = fxOf(w, "skill.echo_ring", "zone")[0]?.shape;
     t.ok(z && Math.abs(z.r - 5.5 * 1.25) < 1e-6, `蓄滿範圍 ×1.25：${z?.r}`);
 

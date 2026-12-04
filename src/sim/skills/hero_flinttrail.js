@@ -108,14 +108,18 @@ export const emberMuzzle = {
       castComplete(w, hero, skill); // 施放完成＝建立實例的當下、傷害之前（規格 AbilityTrigger.OnCastComplete → OnCastCompleteBeforePrepare；B3：迴響鉚等「施放後」精華才收得到這次的命中）
       const dir = hero.dir;
       const ox = hero.x, oy = hero.y;
-      // 規格：先啟動後座，再擷取近區與遠區清單（以施放位置為準）
-      hero.knock = { dir: dir + Math.PI, remaining: p.recoil, speed: p.recoil / p.recoilTime };
-      for (const fn of hero.hooks.onDisplace) fn(w, hero, { kind: "recoil", friendly: true });
+      // 規格：先啟動後座，再擷取近區與遠區清單（以施放位置為準）。星座「速膛」把後座設成 0：不位移、也不算位移事件
+      if (p.recoil > 0) {
+        hero.knock = { dir: dir + Math.PI, remaining: p.recoil, speed: p.recoil / p.recoilTime };
+        for (const fn of hero.hooks.onDisplace) fn(w, hero, { kind: "recoil", friendly: true });
+      }
       const near = strike(w, hero, skill, { kind: "arc", x: ox, y: oy, r: p.nearLength, dir, halfArc: Math.atan2(p.nearHalfWidth, p.nearLength) }, p.dmg.near, {
         each: () => ({ knockback: { dist: p.knockback, dir, time: p.knockbackTime }, hitstop: 0.06 }),
       });
       strike(w, hero, skill, { kind: "arc", x: ox, y: oy, r: p.farLength, dir, halfArc: Math.atan2(p.farHalfWidth, p.farLength) }, p.dmg.far, {
         filter: (t) => !near.includes(t), fx: { secondary: true },
+        // 星座「重膛」（規格 alwaysKnockback）：遠區命中的敵人也擊退
+        ...(p.star?.alwaysKnockback ? { each: () => ({ knockback: { dist: p.knockback, dir, time: p.knockbackTime } }) } : {}),
       });
     });
   },
@@ -139,11 +143,18 @@ export const fireLoad = {
       st.until = w.tick + ticks(p.hasteTime);
       addBuff(w, h, "attackSpeed", (p.hasteBase + p.hastePerLevel * skill.level) / 100, p.hasteTime, { key: "fireLoad" });
       addBuff(w, h, "moveSpeed", p.speedBonus / 100, p.speedTime, { key: "fireLoadSpeed" });
-      if (st.shots >= p.shots) endFireLoad(w, h, skill);
+      if (st.shots >= p.shots + (p.star?.retargetRefill ? st.bonusShots ?? 0 : 0)) endFireLoad(w, h, skill);
     });
     hero.hooks.onBasicHit.push((w, h, t, info) => {
       if (!info.mods?.fireLoad) return;
       strike(w, h, skill, { kind: "circle", x: t.x, y: t.y, r: 0.1 + t.r }, p.dmg.load, { filter: (x) => x === t });
+      // 星座「爆燃彈」（規格 doAreaOfEffectDamage）：周圍 aoe 格內的其他敵人吃同樣的火焰傷害（主目標不重複）
+      if (p.star?.aoe) strike(w, h, skill, { kind: "circle", x: t.x, y: t.y, r: p.star.aoe }, p.dmg.load, { filter: (x) => x !== t });
+      // 星座「灼芯彈」：命中和上一個不同的敵人時，裝填多 1 發（上一個目標跨施放保留；裝填已結束時只記目標）
+      if (p.star?.retargetRefill && t.id !== skill.state.starLastVictim) {
+        skill.state.starLastVictim = t.id;
+        if (skill.state.until > w.tick) skill.state.bonusShots = (skill.state.bonusShots ?? 0) + 1;
+      }
     });
   },
   tick(world, hero, skill) {
@@ -153,6 +164,7 @@ export const fireLoad = {
     const p = skill.params;
     startCooldown(world, skill, p.cooldown);
     skill.state.shots = 0;
+    if (p.star?.retargetRefill) skill.state.bonusShots = 0;
     skill.state.until = world.tick + ticks(p.hasteTime);
     hero.skills.basic.cooldownUntil = 0;
     addBuff(world, hero, "attackSpeed", (p.hasteBase + p.hastePerLevel * skill.level) / 100, p.hasteTime, { key: "fireLoad" });
@@ -163,6 +175,7 @@ export const fireLoad = {
 function endFireLoad(world, hero, skill) {
   skill.state.until = 0;
   skill.state.shots = 0;
+  if (skill.params.star?.retargetRefill) skill.state.bonusShots = 0;
   hero.buffs = hero.buffs.filter((b) => b.key !== "fireLoad");
 }
 
@@ -181,7 +194,7 @@ export const gapShot = {
     const bag = [];
     const draw = () => { if (!bag.length) bag.push(...p.angles.keys()); return p.angles[bag.splice(Math.floor(nextFloat(world.rng) * bag.length), 1)[0]]; };
     const speed = Math.max(0.1, currentAttackSpeed(world, hero));
-    const count = Math.max(p.shotCount, p.angles.length); // 星座「連珠」把角度表換成 6 個 → 6 發
+    const count = Math.max(p.shotCount, p.angles.length); // 星座「連珠」把發數改成 6：同樣 3 個角度，抽完再放回（每個角度用兩次）
     hero.action = { kind: "cast", slot, t: 0, duration: Math.max(1, ticks((count * p.gap) / speed)), allowMove: true, fired: true, fire() {} };
     const fire = (w, i) => {
       if (!hero.alive) return;
@@ -243,15 +256,34 @@ export const fixStar = {
     startCooldown(world, skill, p.cooldown);
     const dir = (hero.dir = aimAngle(hero));
     let amp = 0;
+    const hitAt = p.star?.killReset ? new Map() : null; // 星座「收割一槍」：這一槍打到的目標 → 最後一次打到的 tick
     // 規格起點在前方 1 格；本作投射物只在移動後檢查碰撞，所以往回退一步（速度/60）生成，讓第一次檢查落在起點附近（不早於角色位置）
     const back = Math.max(0, p.startOffset - p.speed / 60);
-    skillProjectile(world, hero, skill, {
+    const shot = skillProjectile(world, hero, skill, {
       x: hero.x + Math.cos(dir) * back, y: hero.y + Math.sin(dir) * back, dir, speed: p.speed, r: p.radius,
       range: rel.range, pierce: true, passWalls: true, dmg: { ...p.dmg.shot, ap: rel.ap },
       each: () => ({ critFlag: rel.crit || amp > 0.01, amp, knockback: { dist: p.knockback, dir, time: 0.25 }, hitstop: 0.06 + 0.06 * rel.charge }),
-      onHit: (t) => { applyStatus(world, t, "stun", { duration: rel.stun, source: hero }); amp += p.ampPerHit; },
+      onHit: (t, r) => { applyStatus(world, t, "stun", { duration: rel.stun, source: hero }); amp += p.ampPerHit; if (r && hitAt) hitAt.set(t, world.tick); },
     });
+    if (p.star?.sweep) shot.sweep = true; // 收割一槍把寬度縮成 0.4 倍：一步 2.7 格會跨過敵人，改用線段判定
+    if (hitAt) watchKillReset(world, skill, hitAt, rel.range / p.speed);
     emitFx(world, skill, "release", { x: hero.x, y: hero.y, dir, power: rel.charge, length: rel.range });
     castComplete(world, hero, skill);
   },
 };
+
+/**
+ * 星座「收割一槍」（規格 star.0185）：這一槍打過的目標在最後一次被打到後 killReset 秒內死亡（不論誰殺的）→ 重置冷卻，每一槍一次。
+ * 投射物飛完後再看 killReset 秒。
+ */
+function watchKillReset(world, skill, hitAt, flySeconds) {
+  const grace = ticks(skill.params.star.killReset);
+  const until = world.tick + ticks(flySeconds) + grace + 1;
+  const poll = (w) => {
+    for (const [t, at] of hitAt) {
+      if (!t.alive && w.tick - at <= grace + 1) { skill.cooldownUntil = w.tick; return; }
+    }
+    if (w.tick < until) schedule(w, 1 / 60, poll);
+  };
+  schedule(world, 1 / 60, poll);
+}

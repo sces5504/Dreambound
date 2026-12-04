@@ -3,7 +3,7 @@
 // 數值照規格包 spec/skills/St_*.md 與 assets/by_type/*.json（ScalingValue：AddedMultiplierPerLevel 0.25 → m 1、0.1875 → m 0.75、0.125 → m 0.5）。
 // 名稱：規格包沒有原創名的都是「本作命名」；歸炬（skill.0142）是規格 portable/HERO_RETURN.md 的原創名。
 
-import { onState, onBuff, brief, orbitAura, riseAura } from "../buff_fx.js"; // 持續型增益的身上特效零件
+import { onState, onBuff, brief, orbitAura, riseAura, frenzyAura } from "../buff_fx.js"; // 持續型增益的身上特效零件
 const e = (fx, o = {}) => ({ fx, ...o });
 const need = (p, fields) => fields.filter((f) => typeof p[f] !== "number" || !Number.isFinite(p[f])).map((f) => `參數 ${f} 必須是數字`);
 const needDmg = (p) => (p.dmg && typeof p.dmg === "object" ? [] : ["參數 dmg 必須是物件"]);
@@ -192,7 +192,7 @@ const fx = {
   // 霜暴（2026-11-30 修正）：場地＝俯視的冰色旋渦（圓心＝目標點，寬約 4 格＝判定半徑）整段持續；每波 fall＝圓內 6 根冰錐開始掉（skip 0.58 從斷裂前開始，speed 1.35 → 0.27 秒後著地＝傷害）；
   //   命中 strike＝貼地冰霜衝擊環（大小＝判定半徑）＋雪花。原本 poison-cloud 固定大小、icicle-fall 在傷害那一刻才開始掉（晚 0.43 秒）、只有一根。
   "skill.blizzard": { zone: [e("water/whirlpool", { hold: "seconds", layer: "back", light: 0.15, pal: ["#0c1430", "#162c5c", "#1f4f94", "#2f7fcc", "#58b4ec", "#9bdcff", "#d8f4ff", "#ffffff"] })], fall: [e("ice/icicle-fall", { skip: 0.58, speed: 1.35, light: 0.3 })], strike: [e("impacts/ground-slam", { fit: "reach", k: 1, speed: 1.6, light: 0.2, pal: ["#0c1430", "#162c5c", "#2f7fcc", "#58b4ec", "#9bdcff", "#d8f4ff", "#ffffff"] }), e("ice/snowflake-burst", { speed: 1.8, light: 0.3 })] }, // 霜暴：暴風雪旋渦＋每波冰錐
-  "skill.butchers_strike": { cast: [], "strike.rect": [e("melee/heavy-cleave", { at: "mid", turn: true, speed: 1.6 })], strike: [], mark: [e("nature/healing-bloom", { speed: 1.2, light: 0.3 })], buff: [e("holy/heal", { at: "hero", speed: 1.4 })] }, // 屠刃：重劈＋肉塊
+  "skill.butchers_strike": { cast: [], "strike.rect": [e("custom/cleave-crack", { at: "start", turn: true, fit: "length", fitWidth: "width", light: 0.45, color: "#e03a2a" }), e("impacts/ground-slam", { at: "tip", fitScale: 60, k: 0.35, speed: 1.6, light: 0.3 }), e("impacts/crit-hit", { at: "mid", speed: 1.3, light: 0.35 })], strike: [], mark: [e("nature/healing-bloom", { speed: 1.2, light: 0.3 })], buff: [e("holy/heal", { at: "hero", speed: 1.4 })] }, // 屠刃：粗大的楔形刀光沿判定砍下 → 地面裂開、碎石與塵土往兩側噴＋遠端砸地與重擊星芒（原本 heavy-cleave 太小、像沒砍到，使用者 2026-12-04）＋肉塊
   "skill.coin_explosion": { cast: [], strike: [e("explosions/cartoon-pow", { speed: 1.8, light: 0.45 }), e("impacts/hit-spark")], stack: [e("impacts/crit-hit", { speed: 1.5 })], end: [] }, // 金爆：金幣炸開
   "skill.heros_return": { cast: [e("fire/spirit-flame", { at: "hero", follow: true, hold: 1, light: 0.35 })], charge: [e("fire/spirit-flame", { at: "hero", follow: true, hold: 4.5, light: 0.35 })], release: [e("holy/feather-burst", { at: "hero", speed: 1.5, light: 0.4 })] }, // 歸炬：腳下燈芯之火＋起身
   "skill.light_explosion": { cast: [], mark: [e("holy/halo", { life: 1.5, light: 0.3 })], strike: [e("holy/sunburst", { speed: 2.5, life: 0.8, light: 0.55 }), e("impacts/ground-slam", { fit: "reach", speed: 1.8, light: 0.3 })] }, // 輝爆：光環預警＋光爆
@@ -204,10 +204,10 @@ const fx = {
   "skill.spectre_bullet": { cast: [], proj: [e("projectiles/bullet-tracer", { turn: true, opts: { length: 30 } })], hit: [e("critters/ghost", { speed: 2, life: 0.8 })], proc: [e("critters/ghost", { speed: 1.6, life: 0.9, dy: -4 })] }, // 魂彈：幽魂子彈
   // ===== 獨特 =====
   "skill.beam_of_balance": { cast: [], buff: [e("holy/halo", { at: "hero", follow: true, hold: 6, light: 0.3 })], zone: [e("arcane/rune-circle", { life: 0.3, layer: "back", light: 0.35 })], strike: [], end: [] }, // 衡光：升空光環＋移動的光圈
-  "skill.big_chomp": { cast: [], strike: [e("custom/arc-sweep", { at: "origin", aim: true, fit: "radius", evOpts: ["halfArc"], speed: 1.2, light: 0.35 }), e("impacts/crit-hit", { at: "tip", speed: 1.1 })] }, // 巨噬：照判定大小（半徑 4、180°）的咬合扇形＋前緣重擊
+  "skill.big_chomp": { cast: [e("custom/jaw-chomp", { at: "hero", follow: true, aim: true, fit: "radius", size: 4, k: 1.05, light: 0.4, opts: { halfArc: Math.PI / 2, openTime: 0.3, holdOpen: 0.17 } })], strike: [e("impacts/crit-hit", { at: "tip", speed: 1.1 })] }, // 巨噬：讀條時兩排尖牙的巨顎在前方 180° 慢慢張開，傷害那一刻（讀條 0.5＋0.05 秒）猛力咬合、往內吸、迸出碎屑與血（使用者 2026-12-04「要有吞噬的感覺」）
   "skill.burrow": { cast: [], buff: [e("nature/quake", { at: "hero", speed: 1.8, life: 0.8, light: 0.2 })], zone: [], strike: [e("nature/earth-spike", { speed: 1.8, light: 0.3 }), e("impacts/ground-slam", { fit: "reach", speed: 1.6, light: 0.3 })] }, // 遁土：鑽地＋破土
   "skill.her_world": { cast: [], buff: [e("shadow/black-hole", { at: "hero", follow: true, hold: "stance", layer: "back", light: 0.35 })], strike: [e("shadow/dark-explosion", { fit: "reach", speed: 1.3, light: 0.5 }), e("impacts/ground-slam", { fit: "reach", speed: 1.5, light: 0.3 })] }, // 淵核：黑洞＋爆炸
-  "skill.hysteria": { cast: [], buff: [...orbitAura({ hold: "stance" }, { count: 3, speed: 1.9, color: "#ff5a4a" }), ...riseAura({ hold: "stance" }, { count: 6, color: "#ff5a4a" })], strike: [e("melee/claw-swipe", { at: "tip", turn: true, speed: 1.6 })], end: [] }, // 狂爪：連續爪擊
+  "skill.hysteria": { cast: [], buff: [...frenzyAura({ hold: "stance" }, { color: "#e02a2a" }), ...riseAura({ hold: "stance" }, { count: 6, color: "#ff5a4a" })], strike: [e("custom/crescent-slash", { at: "hero", aim: true, fit: "radius", k: 0.95, evOpts: ["halfArc", "stage"], light: 0.25, color: "#e8302a", opts: { claws: 3, blood: true } }), e("impacts/hit-spark", { at: "tip", speed: 1.6, light: 0.3, color: "#ff6050" })], end: [] }, // 狂爪：三道血紅爪痕甩出血滴（左右交替），狂暴期間身上心跳紅光、血色熱氣、血滴與怒紋（使用者 2026-12-04）
   "skill.shout_of_oblivion": { cast: [e("shadow/eclipse", { at: "hero", follow: true, hold: 1, light: 0.3 })], strike: [e("custom/cone-wave", { at: "origin", aim: true, fit: "radius", evOpts: ["halfArc"], light: 0.35 })], dash: [] }, // 忘咆：蝕日讀條＋照判定大小推出去的扇形衝擊波（原本固定大小的暗影觸手只蓋到 20 格扇形的一小塊）
   "skill.world_cracker": { cast: [e("lightning/charge-up", { at: "hero", follow: true, hold: 0.6 })], buff: [], strike: [e("custom/energy-beam", { at: "hero", dy: -8, follow: true, ahead: 1.25, turn: true, fit: "length", sustain: true, life: 0.15, light: 0.45, opts: { width: 12 } })], end: [] }, // 裂界光：持續光束（sustain：每 0.05 秒的判定延長同一道光束，長度＝判定長度、跟著英雄；原本 arcane-beam 長度固定且偏離，稽核 C0）
 };

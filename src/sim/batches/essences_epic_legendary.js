@@ -11,6 +11,7 @@ import { applyStatus, applyElement, elementStacks } from "../statuses.js";
 import { spawnProjectile } from "../projectiles.js";
 import { cutCooldown, cutCooldownRatio, skillReady } from "../skills/skill_common.js";
 import { grantUnstoppable } from "../skills/skill_kit.js";
+import { gemTimer } from "../essences.js"; // 精華冷卻登錄（「減少所有精粹冷卻」的效果用）
 import { SKILL_HANDLERS } from "../skills/index.js";
 import { gv, clamp01, every, elemOf, inCombat, isBossLike, setArmorBonus, setStatBonus, castEmpower, gemDamage, enemiesNear, selfDamage, essenceEvent, activeSkills, setCdMult, selfDot, immune, evalCurve } from "./essences_epic_legendary_kit.js";
 import { skillHealFilter } from "./essences_common_rare_kit.js";
@@ -284,6 +285,7 @@ const essences = {
     if (!skill) return;
     const apR = gv(p.apRatio, q), haste = gv(p.haste, q), n = Math.round(gv(p.count, q));
     const st = { readyAt: 0 };
+    gemTimer(hero, () => st);
     skill.onSkillHit.push((w, h, t) => {
       if (w.tick < st.readyAt) return;
       st.readyAt = w.tick + ticks(p.cooldown);
@@ -381,6 +383,7 @@ const essences = {
     if (!skill) return;
     const cut = gv(p.cut, q);
     const st = { readyAt: 0 };
+    gemTimer(hero, () => st);
     skill.onCast.push((w, h) => {
       const mv = h.skills.movement;
       if (w.tick < st.readyAt || !mv || mv.charges >= mv.maxCharges) return;
@@ -487,6 +490,7 @@ const essences = {
     if (!skill) return;
     const armor = gv(p.armor, q);
     const st = { readyAt: 0 };
+    gemTimer(hero, () => st);
     skill.onCast.push((w, h) => {
       if (w.tick < st.readyAt) return;
       st.readyAt = w.tick + ticks(p.cooldown);
@@ -807,6 +811,7 @@ const essences = {
     if (!skill) return;
     const ratio = gv(p.ratio, q);
     const S = () => (skill.state.elPure ??= { readyAt: 0 });
+    gemTimer(hero, () => skill.state.elPure);
     let affected = new Set();
     const emp = castEmpower(skill, "elPureCast", {
       ready: (w) => w.tick >= S().readyAt,
@@ -841,6 +846,7 @@ const essences = {
     hero.fireAmp = (hero.fireAmp ?? 0) + p.fireAmp;
     if (!skill) return;
     const apR = gv(p.apRatio, q), total = Math.ceil(gv(p.stacks, q));
+    gemTimer(hero, () => skill.state.elSolar);
     skill.onCast.push((w, h) => {
       const st = (skill.state.elSolar ??= { readyAt: 0 });
       if (w.tick < st.readyAt) return;
@@ -959,6 +965,7 @@ const essences = {
   elGlacialCore(world, hero, skill, p, q) {
     const healR = gv(p.heal, q), convert = gv(p.convert, q);
     const st = { readyAt: 0, lastShot: -1e9 };
+    gemTimer(hero, () => st);
     const groups = [];
     if (skill) skill.onSkillHit.push((w, h, t, hit, r) => {
       if (t.team === h.team) return;
@@ -1019,6 +1026,7 @@ const essences = {
   elLastStarlight(world, hero, skill, p, q) {
     if (!skill) return;
     const apR = gv(p.apRatio, q);
+    gemTimer(hero, () => skill.state.elStar);
     skill.onCast.push((w, h) => {
       const st = (skill.state.elStar ??= { readyAt: 0 });
       if (w.tick < st.readyAt) return;

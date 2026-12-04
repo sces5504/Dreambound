@@ -15,7 +15,7 @@ import { cookDish } from "./gem_effects.js";
 import { MERCHANT_BACKPACK } from "../content/hunted.js";
 import { rollSkillLevel, rollGemQuality } from "./loot_scaling.js";
 import { limboCostMult } from "./limbo.js"; // 靈薄獄深度 3：金幣花費 ×1.25（規格 GetAdjustedGoldAmount_Cost_Service）
-import { chaosExtraChoices, chaosGoldOnUse, doubleChaos, mawPriceMultiplier, mawProtects, disintegrateDust } from "./star_effects.js"; // 星座的掛點（沒有相關星座時都不改東西）
+import { chaosExtraChoices, chaosGoldOnUse, doubleChaos, mawPriceMultiplier, mawProtects, disintegrateDust, dustIncome } from "./star_effects.js"; // 星座的掛點（沒有相關星座時都不改東西）
 
 const P = (content, key) => content.get(`roommod.${key}`).params;
 const has = (content, key) => content.has(`roommod.${key}`);
@@ -307,7 +307,7 @@ export function useRoomProp(content, run, index, ctx) {
       prop.uses++;
       const gold = withLoot(run, (rng) => randomRound(rng, specialGold(run) * p.goldMult * (1 + p.perUse * (prop.uses - 1))));
       run.gold += gold;
-      const dust = disintegrateDust(content, run, gold); // 星座「拆祠」（Yubar）：另得夢塵
+      const dust = dustIncome(content, run, disintegrateDust(content, run, gold), "disintegrate"); // 星座「拆祠」（Yubar）：另得夢塵（夢塵癮另加）
       run.dust += dust;
       if (prop.uses >= p.maxUses) prop.used = true;
       return { ok: true, event: "rmm.disintegrate", gold, dust, hpCost };
@@ -327,6 +327,7 @@ export function useRoomProp(content, run, index, ctx) {
         else if (c === 3) { gold = randomRound(rng, specialGold(run) * range(rng, ...p.goldRange)); gm(); }
         else if (c === 4) { dust = randomRound(rng, specialGold(run) * range(rng, ...p.goldRange)); gm(); }
         else { const it = rollSkillOf(content, run, rng, ["rare"]); it.level += p.bonusSkillLevel; items.push(it); } // 規格是一個固定的整人記憶（噴嚏）+5 級；本作沒有 → 隨機稀有記憶 +5 級（本作設計）
+        dust = dustIncome(content, run, dust, "stash");
         run.gold += gold; run.dust += dust;
         const placed = items.map((it, i) => dropItem(run, it, prop.x + (i - (items.length - 1) / 2) * 1.1, prop.y + 1.4));
         return { ok: true, event: "rmm.stash", items: placed, gold, dust, jackpot: score >= p.jackpot };
@@ -367,7 +368,7 @@ export function useRoomProp(content, run, index, ctx) {
     }
     case "hatredReward": return useHatredReward(content, run, prop);
     case "artifactGiver": { // 神器給予者：看一看＝拿起神器（一次），星塵換夢塵
-      const dust = Math.round(ARTIFACT_STARDUST * DUST_PER_STARDUST);
+      const dust = dustIncome(content, run, Math.round(ARTIFACT_STARDUST * DUST_PER_STARDUST), "artifact");
       run.dust += dust; prop.used = true;
       return { ok: true, event: "rmm.artifact", dust, id: prop.artifact };
     }
@@ -386,7 +387,7 @@ function useHatredReward(content, run, prop) {
     while (k < w.length - 1 && r >= w[k]) { r -= w[k]; k++; }
     const dev = () => 1 + range(rng, -p.deviation, p.deviation);
     if (k === 0) { const gold = randomRound(rng, specialGold(run) * p.goldMultipliers[s] * dev()); run.gold += gold; return { ok: true, event: "rmm.gold", gold }; }
-    if (k === 1) { const dust = randomRound(rng, specialDust(content, run) * p.dustMultipliers[s] * dev()); run.dust += dust; return { ok: true, event: "rmm.dust", dust }; }
+    if (k === 1) { const dust = dustIncome(content, run, randomRound(rng, specialDust(content, run) * p.dustMultipliers[s] * dev()), "hatred"); run.dust += dust; return { ok: true, event: "rmm.dust", dust }; }
     if (k === 2) { const it = rollSkillOf(content, run, rng, tiers); if (s > 0) it.level += p.bonusLevel; return { ok: true, event: "item.drop", items: [dropItem(run, it, prop.x, prop.y + 1.4)] }; }
     if (k === 3) { const it = rollEssenceOf(content, run, rng, tiers); if (s > 0) it.quality += p.bonusQuality; return { ok: true, event: "item.drop", items: [dropItem(run, it, prop.x, prop.y + 1.4)] }; }
     return { ok: true, event: "rmm.open", chaos: { high: s >= 2, rarities: tiers } };

@@ -191,7 +191,7 @@ const locale = {
   "skill.iren_feather.name": "羽刃", // 本作命名
   "skill.iren_feather.desc": "（環羽啟用時的普攻）射出一片羽刃：1 AD 物理（{dmg.basic}）。射程 {p.range} 格。",
   "skill.feather_step.name": "羽步",
-  "skill.feather_step.desc": "朝移動方向輕掠 {p.distance} 格（最短 {p.minDistance}），途中無敵並重置普攻。{p.charges} 充能、每 {p.rechargeTime} 秒補 1。",
+  "skill.feather_step.desc": "朝移動方向輕掠 {p.distance} 格（最短 {p.minDistance}），途中不受碰撞（敵人的攻擊與投射物會穿過你，身上的燃燒、流血照樣扣血），並重置普攻。{p.charges} 充能、每 {p.rechargeTime} 秒補 1。",
   "skill.rending_claw.name": "裂甲",
   "skill.rending_claw.desc": "每次攻擊效果命中（依強度）：回復 {p.healAd} AD 生命，並對目標追加 {dmg.claw}。對首領兩者 +{pct.bossAmp} 並標記暴擊。",
   "skill.ring_feathers.name": "環羽",
@@ -279,14 +279,14 @@ const fx = {
   // 落頁：淡金光頁從英雄飛到落點（旋轉的光片）→ 到點時（傷害那一刻）光頁散開成羽片＋小火花。
   //   2026-11-30 使用者指示：不要從天而降的雷擊（holy/smite 在傷害後 0.3 秒才落下），要「丟出去、飛過去」的東西；arcane-orb 沒有 size 選項、太小看不出來。
   "skill.falling_pages": { cast: [], proj: [e("projectiles/energy-disc", { light: 0.45, opts: { size: 6, teeth: 4 } })], strike: [e("holy/feather-burst", { speed: 1.4, light: 0.35, opts: { glow: "#ffe6a8" } }), e("impacts/hit-spark", { speed: 1.4, light: 0.3, opts: { height: 14 } })] },
-  "skill.ember_ring": { zone: [e("fire/fire-ring", { at: "hero", follow: true, fit: "reach", once: 3, light: 0.3 })], strike: [] }, // 燼環：繞身火環
-  "skill.open_slash": { cast: [], strike: [e("melee/spear-sweep", { at: "mid", turn: true, fit: "reach", speed: 1.5 })] }, // 開卷斬：書頁斬面
+  "skill.ember_ring": { zone: [e("fire/fire-ring", { at: "hero", follow: true, fit: "reach", k: 0.95, skip: 0.5, speed: 1.1, life: 0.85, light: 0.3 })], strike: [] }, // 燼環：繞身火環——每 0.5 秒（zone 事件）重播一次、跳過擴張的開頭，前後疊著覆蓋整段 3 秒（使用者 2026-12-04）
+  "skill.open_slash": { cast: [], strike: [e("custom/crescent-slash", { at: "start", aim: true, fit: "radius", k: 0.95, light: 0.4, color: "#f2e2b8", opts: { halfArc: 0.5, width: 14 } }), e("impacts/hit-spark", { at: "tip", speed: 1.5, light: 0.3, color: "#fff0c8", opts: { height: 14 } })] }, // 開卷斬：從書本往前掃出一道書頁色的新月刀光（長度＝矩形 4.5 格，前緣寬約 4 格；原本 spear-sweep 沒縮放、一段畫在身後，使用者 2026-12-04）
   "skill.dusk_rain": { charge: [e("arcane/spell-charge", { at: "hero", follow: true, life: 1.2 })], release: [], zone: [e("shadow/hex-sigil", { fit: "radius", once: 0.2, perSpot: true, layer: "back" })], strike: [e("water/ripples", { speed: 1.5 })] }, // 暮雨：墨點落下（落點預兆）＋地面墨圈
   // 輕語
   "skill.pack_heart": { stack: [], mark: [], strike: [e("explosions/plasma-explosion", { speed: 1.6, light: 0.3 })] }, // 群心：暖白爆發圈
   "skill.life_circle": {}, // 生息環：只有治療事件（由舊事件處理）
   "skill.leaf_hound_call": { cast: [], zone: [e("nature/leaf-storm", { once: 0.5, fit: "radius" })], strike: [e("melee/claw-swipe", { at: "tip", turn: true, speed: 1.4, light: 0.25 })], "strike.rect": [e("melee/uppercut", { at: "mid", turn: true, speed: 1.6 })] }, // 葉犬令：落地＋葉犬撲咬
-  "skill.moon_pact_leap": { cast: [], zone: [e("water/ripples", { once: 0.5 })], "strike.big": [e("explosions/dirt-explosion", { speed: 1.6, light: 0.2 }), e("impacts/ground-slam", { fit: "reach", speed: 1.6, light: 0.3 })], "strike.rect": [e("custom/claw-rake", { at: "start", turn: true, fit: "length", fitWidth: "width", light: 0.35 })] }, // 月契躍：落地的震波照實際半徑 3.3 格；狼人的爪擊＝三道爪痕耙過實際的矩形判定（長 3.3 × 寬 2；原本是地上長荊棘＋固定大小的側視爪痕，跟打擊範圍對不起來，使用者 2026-12-03）
+  "skill.moon_pact_leap": { cast: [], zone: [e("water/ripples", { once: 0.5 })], "strike.big": [e("explosions/dirt-explosion", { speed: 1.6, light: 0.2 }), e("impacts/ground-slam", { fit: "reach", speed: 1.6, light: 0.3 })], "strike.spin": [e("custom/crescent-slash", { at: "entity", follow: "entity", aim: true, fit: "radius", k: 1.05, evOpts: ["squash"], light: 0.25, color: "#b8d8ff", opts: { halfArc: Math.PI, claws: 3, twin: true, twinSame: true, twinDelay: 0.18 } }), e("impacts/hit-spark", { at: "entity", speed: 1.4, light: 0.3, color: "#e0f0ff", opts: { height: 16 } })], "strike.rect": [e("custom/claw-rake", { at: "start", turn: true, fit: "length", fitWidth: "width", light: 0.35 })] }, // 月契躍：落地的震波照實際半徑 3.3 格；狼人的爪擊＝三道爪痕耙過實際的矩形判定（長 3.3 × 寬 2；原本是地上長荊棘＋固定大小的側視爪痕，跟打擊範圍對不起來，使用者 2026-12-03）；星座「迴斬契」（不跳）＝月獸原地轉兩圈的三道爪痕（strike.spin，使用者 2026-12-04）
   // 林息令：Haste 期間三顆葉色光點繞身（使用者指示 2026-12-03：持續型增益期間身上要有特效；召喚物位置也會發 buff 事件，英雄身上只會有一份）
   "skill.grove_command": { proj: [e("nature/vine-whip", { turn: true })], mark: [], zone: [], buff: [...orbitAura(onBuff("groveCommand"), { count: 3, speed: 1.3 })] }, // 林息令：指令光路
   // 蛇紋祝禱：受祝福的是英雄自己時，整段期間腳下蛇綠虛線環＋兩顆光點繞身（使用者指示 2026-12-03：持續型增益期間身上要有特效；祝福召喚物的那次事件不會畫在英雄身上）

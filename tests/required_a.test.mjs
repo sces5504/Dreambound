@@ -310,7 +310,8 @@ export default {
     const { w, h } = arena({ heroId: "hero.flinttrail" });
     step(w, 1, { dodge: true, mx: 1 });
     const duration = h.action.duration;
-    t.eq(h.invulnUntil - w.tick, Math.round(duration * 0.8), `無敵 ${h.invulnUntil - w.tick} / 位移 ${duration}`);
+    t.eq(h.uncollidableUntil - w.tick, Math.round(duration * 0.8), `不可碰撞 ${h.uncollidableUntil - w.tick} / 位移 ${duration}`);
+    t.ok(!(h.invulnUntil > w.tick), "迴避不是無敵（規格 UncollidableEffect）");
   },
   "skill.0078 燼口砲：近區 1.8 AP 標暴擊（不是擲骰）＋擊退 4；遠區略過近區已命中、無擊退；後座 2.75"(t) {
     const p = P("skill.ember_muzzle");

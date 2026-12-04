@@ -481,6 +481,7 @@ b.val { color: var(--gold-hi); font-weight: 600; }
 .cx-move.playable:hover { background: rgba(232, 194, 122, .10); }
 .cx-move.on { background: rgba(232, 194, 122, .18); box-shadow: inset 2px 0 0 #e8c27a; }
 .cx-move.locked { opacity: .5; padding-left: 6px; }
+.select-actions .btn.locked { opacity: .55; filter: grayscale(.6); }
 .cx-hint { margin-left: 10px; font-family: var(--sans, inherit); font-size: 11px; color: var(--muted); font-weight: normal; }
 .cx-map { width: 100%; max-width: 520px; margin-top: 10px; border: 1px solid #2a2c27; }
 .cx-map .floor { fill: #141a14; } .cx-map .lm { fill: #3c443b; stroke: #5d666c; } .cx-map .exit { fill: #6fe0d0; } .cx-map .altar { fill: #d9b36a; }
@@ -931,3 +932,5 @@ body.show-detail .ctrl-hint { color: var(--gold-hi); }
 .pick-preview-close { position: absolute; right: 6px; top: 6px; z-index: 2; padding: 1px 6px; }
 /* 既視感視窗：選中的記憶在說明卡下面播預覽 */
 .dv-detail .cx-preview { margin-top: 10px; }
+.lobby-side .is-locked h3, .lobby-side .is-locked .dejavu-current, .lobby-side .is-locked .limbo-box, .lobby-side .is-locked .lucid-summary, .lobby-side .is-locked .dejavu-buttons { opacity: .45; filter: grayscale(.6); }
+.lobby-side .feature-lock { color: #e8c98a; }

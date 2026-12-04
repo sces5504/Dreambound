@@ -6,6 +6,7 @@
 // 場地中心＝房間中心（首領房 52×46）；出場後先鑽地移到中心（規格 Hide 的出土流程，本作設計）。
 // 呼叫者：src/sim/batches/zone_despair.js（enemyAi 表）。
 
+import { passesThrough } from "../uncollidable.js";
 import { emit, ticks, moveEntity, schedule, DT, solidRects } from "../world.js";
 import { angleTo, dist, circleHitsCircle, turnToward, circleRectPush } from "../geometry.js";
 import { nextFloat, range as randRange, int } from "../rng.js";
@@ -127,7 +128,7 @@ const POOL0 = {
           emit(w, "boss.land", { x: self.x, y: self.y });
           for (const t of w.entities) {
             if (!t.alive || t === self || !(t.type === "hero" || t.type === "enemy") || !circleHitsCircle(self.x, self.y, m.stunRadius, t.x, t.y, t.r)) continue;
-            if (t.type === "hero" && t.invulnUntil > w.tick) continue;
+            if (t.type === "hero" && passesThrough(w, t)) continue;
             applyStatus(w, t, "stun", { duration: m.stun, source: self }); // 不可阻擋的單位由共用規則免疫
           }
           // 1.4 秒後兩波生成（生成器綁首領死亡；已生成的不綁）

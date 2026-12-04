@@ -12,6 +12,7 @@ const BY_NAME = {
   "holy/heal": "heal", "holy/heal-aoe": "heal", "nature/healing-bloom": "heal", "holy/divine-shield": "holy",
   "custom/energy-beam": "beam", "projectiles/laser-bolt": "beam", "scifi/emp-blast": "lightning",
   "custom/crescent-wave": "blade", "custom/sword-wave": "blade", "custom/arc-sweep": "blade", "custom/claw-rake": "blade", "custom/blade-cyclone": "blade",
+  "custom/crescent-slash": "blade", "custom/cleave-crack": "slam", "custom/jaw-chomp": "blunt", "custom/ice-spike-ring": "ice",
   "custom/bolt-link": "lightning", "custom/spark-pop": "blunt", "custom/ground-zone": "arcane", "custom/guard-arc": "holy", "custom/cone-wave": "shadow",
   "nature/toxic-puddle": "nature", "status/bleeding": "blunt",
 };
@@ -32,10 +33,12 @@ export function familyOf(list) {
   return null;
 }
 
-/** 技能某個階段的配方：先找「phase.細分」（strike.big…），再找 phase。 */
-export function recipeFamily(def, phase) {
+/** 技能某個階段的配方：先找「phase.細分」（strike.big…），再找 phase。variant：這次事件的細分（有給就先看 phase.variant；
+ *  例：引燃的單體命中 strike.small 不能拿爆炸的 strike 來決定打擊感）。 */
+export function recipeFamily(def, phase, variant = null) {
   const pfx = def?.fx?.pfx;
   if (!pfx || typeof pfx !== "object") return null;
+  if (variant && pfx[`${phase}.${variant}`]) return familyOf(pfx[`${phase}.${variant}`]);
   if (pfx[phase]) return familyOf(pfx[phase]);
   for (const [k, v] of Object.entries(pfx)) if (k.startsWith(phase + ".")) { const f = familyOf(v); if (f) return f; }
   return null;

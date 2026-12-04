@@ -3,7 +3,7 @@
 export const EVENT_SITES = {
  "telegraph": [
   "src/sim/areas.js:57",
-  "src/sim/batches/heroes_more_b_yubar.js:223",
+  "src/sim/batches/heroes_more_b_yubar.js:295",
   "src/sim/batches/roommods_more.js:168",
   "src/sim/batches/zone_snowmountain_enemies.js:61",
   "src/sim/batches/zone_special_light_moves.js:116",
@@ -13,7 +13,7 @@ export const EVENT_SITES = {
  "telegraph.cancel": [
   "src/sim/areas.js:71",
   "src/sim/areas.js:88",
-  "src/sim/batches/heroes_more_b_yubar.js:237",
+  "src/sim/batches/heroes_more_b_yubar.js:310",
   "src/sim/batches/roommods_more.js:170",
   "src/sim/batches/zone_special_polaris_kit.js:258",
   "src/sim/curses.js:227",
@@ -22,9 +22,9 @@ export const EVENT_SITES = {
  "area.hit": [
   "src/sim/areas.js:91",
   "src/sim/batches/zone_darkcave_boss.js:89",
-  "src/sim/batches/zone_despair_boss.js:273",
-  "src/sim/batches/zone_lavaland_boss.js:302",
-  "src/sim/batches/zone_lavaland_boss.js:384",
+  "src/sim/batches/zone_despair_boss.js:274",
+  "src/sim/batches/zone_lavaland_boss.js:303",
+  "src/sim/batches/zone_lavaland_boss.js:385",
   "src/sim/batches/zone_sky_kit.js:206",
   "src/sim/batches/zone_special_erebos_kit.js:186",
   "src/sim/batches/zone_special_erebos_moves.js:75",
@@ -42,103 +42,106 @@ export const EVENT_SITES = {
   "src/sim/batches/essences_common_rare_a.js:112",
   "src/sim/batches/essences_common_rare_a.js:127",
   "src/sim/batches/essences_common_rare_a.js:143",
-  "src/sim/batches/essences_common_rare_a.js:172",
-  "src/sim/batches/essences_common_rare_a.js:193",
-  "src/sim/batches/essences_common_rare_a.js:222",
-  "src/sim/batches/essences_common_rare_a.js:237",
-  "src/sim/batches/essences_common_rare_a.js:257",
-  "src/sim/batches/essences_common_rare_a.js:272",
-  "src/sim/batches/essences_common_rare_a.js:289",
-  "src/sim/batches/essences_common_rare_a.js:306",
-  "src/sim/batches/essences_common_rare_b.js:24",
-  "src/sim/batches/essences_common_rare_b.js:46",
-  "src/sim/batches/essences_common_rare_b.js:76",
-  "src/sim/batches/essences_common_rare_b.js:88",
-  "src/sim/batches/essences_common_rare_b.js:107",
-  "src/sim/batches/essences_common_rare_b.js:124",
-  "src/sim/batches/essences_common_rare_b.js:138",
-  "src/sim/batches/essences_common_rare_b.js:153",
-  "src/sim/batches/essences_common_rare_b.js:183",
-  "src/sim/batches/essences_common_rare_b.js:214",
-  "src/sim/batches/essences_common_rare_b.js:231",
-  "src/sim/batches/essences_common_rare_b.js:247",
-  "src/sim/batches/essences_common_rare_b.js:293",
-  "src/sim/batches/essences_common_rare_b.js:303",
-  "src/sim/batches/essences_epic_legendary.js:46",
-  "src/sim/batches/essences_epic_legendary.js:66",
-  "src/sim/batches/essences_epic_legendary.js:87",
-  "src/sim/batches/essences_epic_legendary.js:97",
-  "src/sim/batches/essences_epic_legendary.js:109",
-  "src/sim/batches/essences_epic_legendary.js:142",
-  "src/sim/batches/essences_epic_legendary.js:164",
-  "src/sim/batches/essences_epic_legendary.js:185",
-  "src/sim/batches/essences_epic_legendary.js:223",
-  "src/sim/batches/essences_epic_legendary.js:246",
-  "src/sim/batches/essences_epic_legendary.js:287",
-  "src/sim/batches/essences_epic_legendary.js:319",
-  "src/sim/batches/essences_epic_legendary.js:353",
-  "src/sim/batches/essences_epic_legendary.js:366",
-  "src/sim/batches/essences_epic_legendary.js:382",
-  "src/sim/batches/essences_epic_legendary.js:431",
-  "src/sim/batches/essences_epic_legendary.js:447",
-  "src/sim/batches/essences_epic_legendary.js:470",
-  "src/sim/batches/essences_epic_legendary.js:488",
-  "src/sim/batches/essences_epic_legendary.js:506",
-  "src/sim/batches/essences_epic_legendary.js:539",
-  "src/sim/batches/essences_epic_legendary.js:562",
-  "src/sim/batches/essences_epic_legendary.js:578",
-  "src/sim/batches/essences_epic_legendary.js:600",
-  "src/sim/batches/essences_epic_legendary.js:630",
-  "src/sim/batches/essences_epic_legendary.js:653",
-  "src/sim/batches/essences_epic_legendary.js:673",
-  "src/sim/batches/essences_epic_legendary.js:684",
-  "src/sim/batches/essences_epic_legendary.js:693",
-  "src/sim/batches/essences_epic_legendary.js:723",
-  "src/sim/batches/essences_epic_legendary.js:738",
-  "src/sim/batches/essences_epic_legendary.js:756",
-  "src/sim/batches/essences_epic_legendary.js:775",
-  "src/sim/batches/essences_epic_legendary.js:819",
-  "src/sim/batches/essences_epic_legendary.js:841",
-  "src/sim/batches/essences_epic_legendary.js:884",
-  "src/sim/batches/essences_epic_legendary.js:911",
-  "src/sim/batches/essences_epic_legendary.js:930",
-  "src/sim/batches/essences_epic_legendary.js:957",
-  "src/sim/batches/essences_epic_legendary.js:1000",
-  "src/sim/batches/essences_epic_legendary.js:1016",
-  "src/sim/batches/essences_epic_legendary.js:1046",
-  "src/sim/essences.js:97",
-  "src/sim/essences.js:120",
-  "src/sim/essences.js:145",
-  "src/sim/essences.js:158",
-  "src/sim/essences.js:170",
-  "src/sim/essences.js:228",
-  "src/sim/essences.js:258"
+  "src/sim/batches/essences_common_rare_a.js:173",
+  "src/sim/batches/essences_common_rare_a.js:195",
+  "src/sim/batches/essences_common_rare_a.js:224",
+  "src/sim/batches/essences_common_rare_a.js:240",
+  "src/sim/batches/essences_common_rare_a.js:260",
+  "src/sim/batches/essences_common_rare_a.js:275",
+  "src/sim/batches/essences_common_rare_a.js:292",
+  "src/sim/batches/essences_common_rare_a.js:309",
+  "src/sim/batches/essences_common_rare_b.js:25",
+  "src/sim/batches/essences_common_rare_b.js:48",
+  "src/sim/batches/essences_common_rare_b.js:78",
+  "src/sim/batches/essences_common_rare_b.js:90",
+  "src/sim/batches/essences_common_rare_b.js:110",
+  "src/sim/batches/essences_common_rare_b.js:128",
+  "src/sim/batches/essences_common_rare_b.js:143",
+  "src/sim/batches/essences_common_rare_b.js:158",
+  "src/sim/batches/essences_common_rare_b.js:188",
+  "src/sim/batches/essences_common_rare_b.js:219",
+  "src/sim/batches/essences_common_rare_b.js:236",
+  "src/sim/batches/essences_common_rare_b.js:253",
+  "src/sim/batches/essences_common_rare_b.js:299",
+  "src/sim/batches/essences_common_rare_b.js:309",
+  "src/sim/batches/essences_epic_legendary.js:50",
+  "src/sim/batches/essences_epic_legendary.js:71",
+  "src/sim/batches/essences_epic_legendary.js:92",
+  "src/sim/batches/essences_epic_legendary.js:102",
+  "src/sim/batches/essences_epic_legendary.js:114",
+  "src/sim/batches/essences_epic_legendary.js:148",
+  "src/sim/batches/essences_epic_legendary.js:171",
+  "src/sim/batches/essences_epic_legendary.js:192",
+  "src/sim/batches/essences_epic_legendary.js:230",
+  "src/sim/batches/essences_epic_legendary.js:253",
+  "src/sim/batches/essences_epic_legendary.js:295",
+  "src/sim/batches/essences_epic_legendary.js:327",
+  "src/sim/batches/essences_epic_legendary.js:361",
+  "src/sim/batches/essences_epic_legendary.js:375",
+  "src/sim/batches/essences_epic_legendary.js:392",
+  "src/sim/batches/essences_epic_legendary.js:441",
+  "src/sim/batches/essences_epic_legendary.js:457",
+  "src/sim/batches/essences_epic_legendary.js:480",
+  "src/sim/batches/essences_epic_legendary.js:499",
+  "src/sim/batches/essences_epic_legendary.js:517",
+  "src/sim/batches/essences_epic_legendary.js:552",
+  "src/sim/batches/essences_epic_legendary.js:575",
+  "src/sim/batches/essences_epic_legendary.js:591",
+  "src/sim/batches/essences_epic_legendary.js:613",
+  "src/sim/batches/essences_epic_legendary.js:643",
+  "src/sim/batches/essences_epic_legendary.js:666",
+  "src/sim/batches/essences_epic_legendary.js:688",
+  "src/sim/batches/essences_epic_legendary.js:699",
+  "src/sim/batches/essences_epic_legendary.js:708",
+  "src/sim/batches/essences_epic_legendary.js:739",
+  "src/sim/batches/essences_epic_legendary.js:754",
+  "src/sim/batches/essences_epic_legendary.js:772",
+  "src/sim/batches/essences_epic_legendary.js:791",
+  "src/sim/batches/essences_epic_legendary.js:836",
+  "src/sim/batches/essences_epic_legendary.js:859",
+  "src/sim/batches/essences_epic_legendary.js:902",
+  "src/sim/batches/essences_epic_legendary.js:929",
+  "src/sim/batches/essences_epic_legendary.js:948",
+  "src/sim/batches/essences_epic_legendary.js:976",
+  "src/sim/batches/essences_epic_legendary.js:1019",
+  "src/sim/batches/essences_epic_legendary.js:1036",
+  "src/sim/batches/essences_epic_legendary.js:1066",
+  "src/sim/essences.js:118",
+  "src/sim/essences.js:142",
+  "src/sim/essences.js:168",
+  "src/sim/essences.js:181",
+  "src/sim/essences.js:193",
+  "src/sim/essences.js:251",
+  "src/sim/essences.js:282"
  ],
  "gold.gain": [
   "src/sim/batches/essences_common_rare_a.js:142",
-  "src/sim/batches/essences_common_rare_b.js:277",
-  "src/sim/batches/memories_epic_legendary_a.js:483",
-  "src/sim/batches/stars_more.js:153",
-  "src/sim/batches/stars_more.js:201",
-  "src/sim/batches/stars_more_skill.js:158",
+  "src/sim/batches/essences_common_rare_b.js:283",
+  "src/sim/batches/memories_epic_legendary_a.js:485",
+  "src/sim/batches/stars_more.js:228",
+  "src/sim/batches/stars_more.js:280",
+  "src/sim/batches/stars_more_skill.js:233",
   "src/sim/progression.js:65"
  ],
  "status": [
-  "src/sim/batches/essences_common_rare_b.js:122",
-  "src/sim/batches/essences_epic_legendary.js:566",
+  "src/sim/batches/essences_common_rare_b.js:126",
+  "src/sim/batches/essences_epic_legendary.js:579",
   "src/sim/batches/heroes_more_nachia.js:60",
   "src/sim/batches/heroes_more_nachia.js:104",
-  "src/sim/batches/heroes_more_nachia.js:359",
+  "src/sim/batches/heroes_more_nachia.js:385",
+  "src/sim/batches/heroes_more_nachia.js:404",
   "src/sim/batches/memories_common_rare_a_common.js:275",
   "src/sim/batches/memories_common_rare_a_common.js:281",
   "src/sim/batches/memories_epic_legendary_b.js:45",
   "src/sim/batches/memories_epic_legendary_b.js:46",
-  "src/sim/batches/stars_more.js:427",
-  "src/sim/batches/stars_more.js:431",
-  "src/sim/batches/stars_more_skill.js:191",
+  "src/sim/batches/stars_more.js:426",
+  "src/sim/batches/stars_more.js:555",
+  "src/sim/batches/stars_more.js:559",
+  "src/sim/batches/stars_more_bismuth.js:96",
+  "src/sim/batches/stars_more_skill.js:288",
   "src/sim/batches/zone_despair_kit.js:96",
   "src/sim/batches/zone_special_polaris.js:275",
-  "src/sim/batches/zone_special_polaris_holy.js:149",
+  "src/sim/batches/zone_special_polaris_holy.js:150",
   "src/sim/batches/zone_special_polaris_kit.js:185",
   "src/sim/batches/zone_special_polaris_kit.js:196",
   "src/sim/batches/zone_special_polaris_kit.js:216",
@@ -148,63 +151,65 @@ export const EVENT_SITES = {
   "src/sim/batches/zone_special_primus_door.js:38",
   "src/sim/batches/zone_special_primus_ending.js:53",
   "src/sim/batches/zone_special_primus_ending.js:94",
-  "src/sim/mirage_skin.js:293",
-  "src/sim/mirage_skin.js:300",
-  "src/sim/mirage_skin.js:374",
+  "src/sim/mirage_skin.js:294",
+  "src/sim/mirage_skin.js:301",
+  "src/sim/mirage_skin.js:375",
   "src/sim/skills/common_skills.js:219",
   "src/sim/skills/common_skills.js:224",
+  "src/sim/stars.js:87",
+  "src/sim/stars.js:108",
   "src/sim/statuses.js:41",
-  "src/sim/statuses.js:57",
-  "src/sim/statuses.js:115"
+  "src/sim/statuses.js:58",
+  "src/sim/statuses.js:116"
  ],
  "shield": [
   "src/sim/batches/essences_common_rare_kit.js:78",
-  "src/sim/batches/essences_epic_legendary.js:885",
+  "src/sim/batches/essences_epic_legendary.js:903",
   "src/sim/batches/zone_sky_boss.js:114",
   "src/sim/batches/zone_sky_boss_hard.js:208",
   "src/sim/batches/zone_special_obliviax_charge.js:57",
-  "src/sim/combat.js:288"
+  "src/sim/combat.js:311"
  ],
  "orb.drop": [
-  "src/sim/batches/essences_epic_legendary.js:461",
+  "src/sim/batches/essences_epic_legendary.js:471",
   "src/sim/progression.js:82"
  ],
  "hit": [
   "src/sim/batches/essences_epic_legendary_kit.js:125",
   "src/sim/batches/essences_epic_legendary_kit.js:166",
-  "src/sim/batches/memories_epic_legendary_a.js:338",
-  "src/sim/combat.js:158"
+  "src/sim/batches/memories_epic_legendary_a.js:339",
+  "src/sim/combat.js:165"
  ],
  "dodge": [
   "src/sim/batches/heroes_more_b_extra.js:68",
-  "src/sim/batches/heroes_more_b_util.js:160",
+  "src/sim/batches/heroes_more_b_util.js:166",
   "src/sim/skills/dodge_dash.js:43"
  ],
  "swing": [
   "src/sim/batches/heroes_more_b_extra.js:282",
-  "src/sim/batches/heroes_more_b_vesper.js:35",
+  "src/sim/batches/heroes_more_b_vesper.js:38",
   "src/sim/skills/melee_basic.js:56"
  ],
  "swing.resolve": [
-  "src/sim/batches/heroes_more_b_vesper.js:72",
+  "src/sim/batches/heroes_more_b_vesper.js:75",
   "src/sim/skills/melee_basic.js:88"
  ],
  "projectile.end": [
-  "src/sim/batches/heroes_more_b_yubar.js:30",
+  "src/sim/batches/heroes_more_b_yubar.js:32",
   "src/sim/batches/zone_darkcave_boss.js:538",
   "src/sim/batches/zone_special_maw_kit.js:120",
-  "src/sim/miniboss_effects.js:62",
-  "src/sim/projectiles.js:36"
+  "src/sim/miniboss_effects.js:63",
+  "src/sim/projectiles.js:44"
  ],
  "shot": [
-  "src/sim/batches/heroes_more_bismuth.js:81",
+  "src/sim/batches/heroes_more_bismuth.js:82",
   "src/sim/skills/ranged_basic.js:76"
  ],
  "hero.pay": [
-  "src/sim/batches/heroes_more_common.js:120"
+  "src/sim/batches/heroes_more_common.js:130"
  ],
  "summon.spawn": [
-  "src/sim/batches/heroes_more_summons.js:53"
+  "src/sim/batches/heroes_more_summons.js:54"
  ],
  "cast": [
   "src/sim/batches/memories_common_rare_a_common.js:32",
@@ -218,11 +223,11 @@ export const EVENT_SITES = {
   "src/sim/batches/memories_common_rare_a_rare.js:411",
   "src/sim/batches/memories_common_rare_a_rare.js:435",
   "src/sim/batches/memories_common_rare_a_rare.js:497",
-  "src/sim/batches/memories_epic_legendary_a.js:307",
-  "src/sim/batches/memories_epic_legendary_a.js:355",
-  "src/sim/batches/memories_epic_legendary_a.js:403",
-  "src/sim/batches/memories_epic_legendary_a.js:443",
-  "src/sim/batches/memories_epic_legendary_a.js:495",
+  "src/sim/batches/memories_epic_legendary_a.js:308",
+  "src/sim/batches/memories_epic_legendary_a.js:356",
+  "src/sim/batches/memories_epic_legendary_a.js:404",
+  "src/sim/batches/memories_epic_legendary_a.js:444",
+  "src/sim/batches/memories_epic_legendary_a.js:497",
   "src/sim/batches/memories_epic_legendary_b.js:32",
   "src/sim/batches/memories_epic_legendary_b.js:182",
   "src/sim/batches/memories_epic_legendary_b.js:247",
@@ -245,11 +250,11 @@ export const EVENT_SITES = {
   "src/sim/skills/common_skills.js:284",
   "src/sim/skills/common_skills.js:330",
   "src/sim/skills/common_skills.js:363",
-  "src/sim/skills/fleche.js:46",
-  "src/sim/skills/lunge.js:31",
-  "src/sim/skills/resolve.js:72",
+  "src/sim/skills/fleche.js:50",
+  "src/sim/skills/lunge.js:38",
+  "src/sim/skills/resolve.js:74",
   "src/sim/skills/riposte.js:30",
-  "src/sim/skills/skill_kit.js:31"
+  "src/sim/skills/skill_kit.js:32"
  ],
  "gold.spend": [
   "src/sim/batches/memories_rare_b_legendary.js:139"
@@ -257,20 +262,20 @@ export const EVENT_SITES = {
  "dust.gain": [
   "src/sim/batches/memories_rare_b_legendary.js:561",
   "src/sim/batches/roommods_more.js:64",
-  "src/sim/batches/stars_more.js:161",
+  "src/sim/batches/stars_more.js:236",
   "src/sim/batches/zone_special_primus_ending.js:46",
   "src/sim/lucid_dreams.js:238",
   "src/sim/progression.js:69"
  ],
  "block": [
   "src/sim/batches/memories_rare_b_rare.js:204",
-  "src/sim/batches/zone_despair_boss.js:175",
+  "src/sim/batches/zone_despair_boss.js:176",
   "src/sim/batches/zone_snowmountain_enemies.js:426",
   "src/sim/skills/riposte.js:46"
  ],
  "death": [
   "src/sim/batches/roommods_more.js:78",
-  "src/sim/combat.js:226"
+  "src/sim/combat.js:249"
  ],
  "rmm.warp": [
   "src/sim/batches/roommods_more.js:136"
@@ -306,15 +311,15 @@ export const EVENT_SITES = {
   "src/sim/batches/roommods_more.js:336"
  ],
  "gold.lose": [
-  "src/sim/batches/stars_more.js:273"
+  "src/sim/batches/stars_more.js:362"
  ],
  "skill.fx": [
-  "src/sim/batches/stars_more_skill.js:125",
-  "src/sim/skills/skill_kit.js:25"
+  "src/sim/batches/stars_more_skill.js:187",
+  "src/sim/skills/skill_kit.js:26"
  ],
  "enemy.dash": [
   "src/sim/batches/zone_darkcave.js:43",
-  "src/sim/batches/zone_despair_boss.js:304",
+  "src/sim/batches/zone_despair_boss.js:305",
   "src/sim/batches/zone_despair_kit.js:51",
   "src/sim/batches/zone_lavaland_common.js:146",
   "src/sim/batches/zone_snowmountain_boss.js:252",
@@ -326,7 +331,7 @@ export const EVENT_SITES = {
   "src/sim/enemies/ink_bosses.js:422",
   "src/sim/enemies/ink_bosses.js:461",
   "src/sim/enemies/ink_bosses_hard.js:137",
-  "src/sim/enemies/ink_enemies.js:110",
+  "src/sim/enemies/ink_enemies.js:111",
   "src/sim/enemies/riftcrown.js:70"
  ],
  "stagger": [
@@ -340,9 +345,9 @@ export const EVENT_SITES = {
  ],
  "enemy.land": [
   "src/sim/batches/zone_darkcave.js:188",
-  "src/sim/batches/zone_despair_boss.js:79",
-  "src/sim/batches/zone_despair_boss.js:246",
-  "src/sim/batches/zone_despair_boss.js:383",
+  "src/sim/batches/zone_despair_boss.js:80",
+  "src/sim/batches/zone_despair_boss.js:247",
+  "src/sim/batches/zone_despair_boss.js:384",
   "src/sim/batches/zone_despair_kit.js:78",
   "src/sim/batches/zone_lavaland_enemies.js:196",
   "src/sim/batches/zone_sky_enemies.js:99",
@@ -362,9 +367,9 @@ export const EVENT_SITES = {
   "src/sim/batches/zone_darkcave_boss.js:397",
   "src/sim/batches/zone_despair_enemies.js:285",
   "src/sim/batches/zone_despair_enemies.js:400",
-  "src/sim/batches/zone_lavaland_boss.js:258",
-  "src/sim/batches/zone_lavaland_boss.js:344",
-  "src/sim/batches/zone_lavaland_boss.js:436",
+  "src/sim/batches/zone_lavaland_boss.js:259",
+  "src/sim/batches/zone_lavaland_boss.js:345",
+  "src/sim/batches/zone_lavaland_boss.js:437",
   "src/sim/batches/zone_lavaland_enemies.js:97",
   "src/sim/batches/zone_lavaland_enemies.js:267",
   "src/sim/batches/zone_lavaland_enemies.js:384",
@@ -393,11 +398,11 @@ export const EVENT_SITES = {
   "src/sim/batches/zone_special_obliviax_moves.js:404",
   "src/sim/batches/zone_special_obliviax_moves.js:412",
   "src/sim/batches/zone_special_polaris.js:157",
-  "src/sim/batches/zone_special_polaris_holy.js:96",
-  "src/sim/batches/zone_special_primus_moves.js:170",
+  "src/sim/batches/zone_special_polaris_holy.js:97",
+  "src/sim/batches/zone_special_primus_moves.js:171",
   "src/sim/enemies/ink_bosses.js:119",
   "src/sim/enemies/ink_bosses_hard.js:25",
-  "src/sim/enemies/ink_enemies.js:191",
+  "src/sim/enemies/ink_enemies.js:192",
   "src/sim/room_sections.js:156"
  ],
  "enemy.camo": [
@@ -406,9 +411,9 @@ export const EVENT_SITES = {
  "boss.ultimate": [
   "src/sim/batches/zone_darkcave_boss.js:343",
   "src/sim/batches/zone_darkcave_boss.js:403",
-  "src/sim/batches/zone_despair_boss.js:159",
-  "src/sim/batches/zone_despair_boss.js:197",
-  "src/sim/batches/zone_despair_boss.js:321",
+  "src/sim/batches/zone_despair_boss.js:160",
+  "src/sim/batches/zone_despair_boss.js:198",
+  "src/sim/batches/zone_despair_boss.js:322",
   "src/sim/batches/zone_despair_boss_hard.js:159",
   "src/sim/batches/zone_sky_boss.js:94",
   "src/sim/batches/zone_sky_boss.js:329",
@@ -434,26 +439,26 @@ export const EVENT_SITES = {
   "src/sim/batches/zone_darkcave_boss.js:621"
  ],
  "boss.jump": [
-  "src/sim/batches/zone_despair_boss.js:79",
+  "src/sim/batches/zone_despair_boss.js:80",
   "src/sim/batches/zone_despair_kit.js:71",
-  "src/sim/batches/zone_lavaland_boss.js:180",
+  "src/sim/batches/zone_lavaland_boss.js:181",
   "src/sim/batches/zone_snowmountain_boss.js:153",
   "src/sim/batches/zone_special_erebos_moves.js:229",
   "src/sim/batches/zone_special_maw_moves_b.js:303",
   "src/sim/batches/zone_special_polaris_monster.js:65",
-  "src/sim/batches/zone_special_primus_moves.js:43",
+  "src/sim/batches/zone_special_primus_moves.js:44",
   "src/sim/enemies/ink_bosses.js:488"
  ],
  "boss.land": [
-  "src/sim/batches/zone_despair_boss.js:87",
-  "src/sim/batches/zone_despair_boss.js:127",
-  "src/sim/batches/zone_despair_boss.js:226",
-  "src/sim/batches/zone_despair_boss.js:272",
-  "src/sim/batches/zone_despair_boss.js:379",
+  "src/sim/batches/zone_despair_boss.js:88",
+  "src/sim/batches/zone_despair_boss.js:128",
+  "src/sim/batches/zone_despair_boss.js:227",
+  "src/sim/batches/zone_despair_boss.js:273",
+  "src/sim/batches/zone_despair_boss.js:380",
   "src/sim/batches/zone_despair_boss_hard.js:49",
   "src/sim/batches/zone_despair_boss_hard.js:265",
-  "src/sim/batches/zone_lavaland_boss.js:63",
-  "src/sim/batches/zone_lavaland_boss.js:206",
+  "src/sim/batches/zone_lavaland_boss.js:64",
+  "src/sim/batches/zone_lavaland_boss.js:207",
   "src/sim/batches/zone_lavaland_common.js:107",
   "src/sim/batches/zone_sky_boss.js:105",
   "src/sim/batches/zone_sky_boss.js:341",
@@ -467,15 +472,15 @@ export const EVENT_SITES = {
   "src/sim/batches/zone_special_obliviax_charge.js:150",
   "src/sim/batches/zone_special_polaris.js:203",
   "src/sim/batches/zone_special_polaris_monster.js:145",
-  "src/sim/batches/zone_special_primus_moves.js:125",
-  "src/sim/batches/zone_special_primus_moves.js:139",
-  "src/sim/batches/zone_special_primus_moves.js:624",
+  "src/sim/batches/zone_special_primus_moves.js:126",
+  "src/sim/batches/zone_special_primus_moves.js:140",
+  "src/sim/batches/zone_special_primus_moves.js:625",
   "src/sim/enemies/ink_bosses.js:490",
   "src/sim/enemies/riftcrown.js:313"
  ],
  "boss.charge": [
-  "src/sim/batches/zone_despair_boss.js:123",
-  "src/sim/batches/zone_despair_boss.js:197",
+  "src/sim/batches/zone_despair_boss.js:124",
+  "src/sim/batches/zone_despair_boss.js:198",
   "src/sim/batches/zone_despair_boss_hard.js:83",
   "src/sim/batches/zone_despair_boss_hard.js:110",
   "src/sim/batches/zone_despair_boss_hard.js:132",
@@ -497,18 +502,18 @@ export const EVENT_SITES = {
   "src/sim/batches/zone_special_obliviax_moves.js:372",
   "src/sim/batches/zone_special_polaris.js:148",
   "src/sim/batches/zone_special_polaris.js:194",
-  "src/sim/batches/zone_special_polaris_holy.js:111",
-  "src/sim/batches/zone_special_polaris_holy.js:147",
-  "src/sim/batches/zone_special_polaris_holy.js:166",
-  "src/sim/batches/zone_special_polaris_holy.js:297",
-  "src/sim/batches/zone_special_polaris_holy.js:365",
-  "src/sim/batches/zone_special_polaris_holy.js:423",
+  "src/sim/batches/zone_special_polaris_holy.js:112",
+  "src/sim/batches/zone_special_polaris_holy.js:148",
+  "src/sim/batches/zone_special_polaris_holy.js:167",
+  "src/sim/batches/zone_special_polaris_holy.js:298",
+  "src/sim/batches/zone_special_polaris_holy.js:366",
+  "src/sim/batches/zone_special_polaris_holy.js:424",
   "src/sim/batches/zone_special_polaris_monster.js:91",
   "src/sim/batches/zone_special_polaris_monster.js:190",
   "src/sim/batches/zone_special_polaris_monster.js:247",
   "src/sim/batches/zone_special_polaris_monster.js:285",
-  "src/sim/batches/zone_special_primus_moves.js:239",
-  "src/sim/batches/zone_special_primus_moves.js:582",
+  "src/sim/batches/zone_special_primus_moves.js:240",
+  "src/sim/batches/zone_special_primus_moves.js:583",
   "src/sim/batches/zone_special_primus_phase.js:178",
   "src/sim/enemies/ink_bosses_hard.js:125",
   "src/sim/enemies/riftcrown.js:146",
@@ -517,7 +522,7 @@ export const EVENT_SITES = {
   "src/sim/enemies/riftcrown.js:262"
  ],
  "enemy.summon": [
-  "src/sim/batches/zone_despair_boss.js:143",
+  "src/sim/batches/zone_despair_boss.js:144",
   "src/sim/batches/zone_despair_boss_hard.js:93",
   "src/sim/batches/zone_despair_enemies.js:50",
   "src/sim/batches/zone_despair_enemies.js:451",
@@ -529,12 +534,12 @@ export const EVENT_SITES = {
   "src/sim/batches/zone_special_erebos_moves_b.js:106",
   "src/sim/batches/zone_special_light_moves.js:334",
   "src/sim/batches/zone_special_maw_moves_b.js:56",
-  "src/sim/batches/zone_special_polaris_holy.js:451",
+  "src/sim/batches/zone_special_polaris_holy.js:452",
   "src/sim/batches/zone_special_polaris_kit.js:259",
   "src/sim/enemies/basic_enemies.js:278"
  ],
  "bomb.explode": [
-  "src/sim/batches/zone_despair_boss.js:267",
+  "src/sim/batches/zone_despair_boss.js:268",
   "src/sim/batches/zone_despair_boss_hard.js:127",
   "src/sim/batches/zone_despair_boss_hard.js:269",
   "src/sim/batches/zone_despair_enemies.js:56",
@@ -543,7 +548,7 @@ export const EVENT_SITES = {
   "src/sim/skills/common_skills.js:35"
  ],
  "boss.blink": [
-  "src/sim/batches/zone_despair_boss.js:350",
+  "src/sim/batches/zone_despair_boss.js:351",
   "src/sim/enemies/riftcrown.js:113"
  ],
  "enemy.roarPulse": [
@@ -554,19 +559,19 @@ export const EVENT_SITES = {
   "src/sim/enemies/common.js:194"
  ],
  "lava.shieldBreak": [
-  "src/sim/batches/zone_lavaland_boss.js:64"
+  "src/sim/batches/zone_lavaland_boss.js:65"
  ],
  "lava.breath": [
-  "src/sim/batches/zone_lavaland_boss.js:237"
+  "src/sim/batches/zone_lavaland_boss.js:238"
  ],
  "lava.shield": [
-  "src/sim/batches/zone_lavaland_boss.js:272"
+  "src/sim/batches/zone_lavaland_boss.js:273"
  ],
  "lava.roar": [
-  "src/sim/batches/zone_lavaland_boss.js:440"
+  "src/sim/batches/zone_lavaland_boss.js:441"
  ],
  "lava.ground": [
-  "src/sim/batches/zone_lavaland_boss.js:494",
+  "src/sim/batches/zone_lavaland_boss.js:495",
   "src/sim/batches/zone_lavaland_common.js:126"
  ],
  "lava.chain": [
@@ -580,9 +585,9 @@ export const EVENT_SITES = {
   "src/sim/batches/zone_sky_boss.js:337",
   "src/sim/batches/zone_snowmountain_boss.js:428",
   "src/sim/batches/zone_special_maw_moves.js:237",
-  "src/sim/batches/zone_special_polaris_holy.js:341",
+  "src/sim/batches/zone_special_polaris_holy.js:342",
   "src/sim/batches/zone_special_polaris_monster.js:311",
-  "src/sim/enemies/ink_enemies.js:69"
+  "src/sim/enemies/ink_enemies.js:70"
  ],
  "boss.roar": [
   "src/sim/batches/zone_snowmountain_boss.js:128"
@@ -611,11 +616,11 @@ export const EVENT_SITES = {
   "src/sim/batches/zone_special_maw_moves_b.js:275",
   "src/sim/batches/zone_special_polaris.js:202",
   "src/sim/batches/zone_special_polaris.js:259",
-  "src/sim/batches/zone_special_polaris_holy.js:193",
+  "src/sim/batches/zone_special_polaris_holy.js:194",
   "src/sim/batches/zone_special_polaris_monster.js:151",
   "src/sim/batches/zone_special_polaris_monster.js:235",
   "src/sim/batches/zone_special_polaris_monster.js:255",
-  "src/sim/batches/zone_special_primus_moves.js:380",
+  "src/sim/batches/zone_special_primus_moves.js:381",
   "src/sim/batches/zone_special_primus_phase.js:116",
   "src/sim/enemies/ink_bosses.js:326"
  ],
@@ -650,8 +655,8 @@ export const EVENT_SITES = {
  ],
  "mirage.silenced": [
   "src/sim/batches/zone_special_polaris_monster.js:264",
-  "src/sim/batches/zone_special_primus_moves.js:610",
-  "src/sim/mirage_skin.js:326"
+  "src/sim/batches/zone_special_primus_moves.js:611",
+  "src/sim/mirage_skin.js:327"
  ],
  "primusDoor.knock": [
   "src/sim/batches/zone_special_primus_door.js:20"
@@ -665,9 +670,9 @@ export const EVENT_SITES = {
   "src/sim/batches/zone_special_primus_ending.js:184"
  ],
  "beast.grab": [
-  "src/sim/batches/zone_special_primus_moves.js:95",
-  "src/sim/enemies/ink_enemies.js:376",
-  "src/sim/enemies/ink_enemies.js:388"
+  "src/sim/batches/zone_special_primus_moves.js:96",
+  "src/sim/enemies/ink_enemies.js:377",
+  "src/sim/enemies/ink_enemies.js:389"
  ],
  "hero.bossHeal": [
   "src/sim/boss_heal.js:20",
@@ -675,14 +680,14 @@ export const EVENT_SITES = {
  ],
  "heal": [
   "src/sim/boss_heal.js:36",
-  "src/sim/combat.js:275"
+  "src/sim/combat.js:298"
  ],
  "hero.death": [
-  "src/sim/combat.js:234",
+  "src/sim/combat.js:257",
   "src/sim/knockout.js:37"
  ],
  "boss.partnerDown": [
-  "src/sim/combat.js:246"
+  "src/sim/combat.js:269"
  ],
  "curse.zap": [
   "src/sim/curses.js:118"
@@ -773,23 +778,23 @@ export const EVENT_SITES = {
   "src/sim/enemies/ink_bosses_hard.js:247"
  ],
  "ink.volley": [
-  "src/sim/enemies/ink_enemies.js:286"
+  "src/sim/enemies/ink_enemies.js:287"
  ],
  "beast.bite": [
-  "src/sim/enemies/ink_enemies.js:380",
-  "src/sim/enemies/ink_enemies.js:391"
+  "src/sim/enemies/ink_enemies.js:381",
+  "src/sim/enemies/ink_enemies.js:392"
  ],
  "boss.burst": [
   "src/sim/enemies/riftcrown.js:211"
  ],
  "chain": [
-  "src/sim/essences.js:297"
+  "src/sim/essences.js:321"
  ],
  "hero.spawn": [
   "src/sim/hero.js:109"
  ],
  "hero.rebuild": [
-  "src/sim/hero.js:159"
+  "src/sim/hero.js:160"
  ],
  "hunter.buff": [
   "src/sim/hunted.js:42"
@@ -828,66 +833,66 @@ export const EVENT_SITES = {
   "src/sim/lucid_dreams.js:227"
  ],
  "miniboss.bleed": [
-  "src/sim/miniboss_effects.js:89"
+  "src/sim/miniboss_effects.js:90"
  ],
  "miniboss.thornFly": [
-  "src/sim/miniboss_effects.js:107"
+  "src/sim/miniboss_effects.js:108"
  ],
  "telegraph.move": [
-  "src/sim/miniboss_effects.js:129",
-  "src/sim/miniboss_effects.js:171",
-  "src/sim/miniboss_effects.js:270"
+  "src/sim/miniboss_effects.js:130",
+  "src/sim/miniboss_effects.js:172",
+  "src/sim/miniboss_effects.js:271"
  ],
  "miniboss.cast": [
-  "src/sim/miniboss_effects.js:148",
-  "src/sim/miniboss_effects.js:157",
-  "src/sim/miniboss_effects.js:199",
-  "src/sim/miniboss_effects.js:246",
-  "src/sim/miniboss_effects.js:275",
-  "src/sim/miniboss_effects.js:281"
+  "src/sim/miniboss_effects.js:149",
+  "src/sim/miniboss_effects.js:158",
+  "src/sim/miniboss_effects.js:200",
+  "src/sim/miniboss_effects.js:247",
+  "src/sim/miniboss_effects.js:276",
+  "src/sim/miniboss_effects.js:282"
  ],
  "miniboss.zone": [
-  "src/sim/miniboss_effects.js:180"
+  "src/sim/miniboss_effects.js:181"
  ],
  "miniboss.orb": [
-  "src/sim/miniboss_effects.js:222"
+  "src/sim/miniboss_effects.js:223"
  ],
  "mirage.apply": [
-  "src/sim/mirage_skin.js:113"
+  "src/sim/mirage_skin.js:114"
  ],
  "mirage.break": [
-  "src/sim/mirage_skin.js:132"
+  "src/sim/mirage_skin.js:133"
  ],
  "mirage.missile": [
-  "src/sim/mirage_skin.js:220"
+  "src/sim/mirage_skin.js:221"
  ],
  "mirage.charge": [
-  "src/sim/mirage_skin.js:259"
+  "src/sim/mirage_skin.js:260"
  ],
  "mirage.stomp": [
-  "src/sim/mirage_skin.js:275"
+  "src/sim/mirage_skin.js:276"
  ],
  "mirage.protect": [
-  "src/sim/mirage_skin.js:294"
+  "src/sim/mirage_skin.js:295"
  ],
  "mirage.protectedHit": [
-  "src/sim/mirage_skin.js:312"
+  "src/sim/mirage_skin.js:313"
  ],
  "mirage.heroStun": [
-  "src/sim/mirage_skin.js:331"
+  "src/sim/mirage_skin.js:332"
  ],
  "mirage.shieldBreak": [
-  "src/sim/mirage_skin.js:343"
+  "src/sim/mirage_skin.js:344"
  ],
  "mirage.delusional": [
-  "src/sim/mirage_skin.js:365",
-  "src/sim/mirage_skin.js:375"
+  "src/sim/mirage_skin.js:366",
+  "src/sim/mirage_skin.js:376"
  ],
  "mirage.delusionIgnored": [
-  "src/sim/mirage_skin.js:369"
+  "src/sim/mirage_skin.js:370"
  ],
  "mirage.healReduced": [
-  "src/sim/mirage_skin.js:401"
+  "src/sim/mirage_skin.js:402"
  ],
  "hero.oneShotSave": [
   "src/sim/one_shot_protection.js:29"
@@ -905,7 +910,7 @@ export const EVENT_SITES = {
   "src/sim/progression.js:144"
  ],
  "projectile.spawn": [
-  "src/sim/projectiles.js:30"
+  "src/sim/projectiles.js:31"
  ],
  "smallSoul.hit": [
   "src/sim/room_mods.js:120"
@@ -927,8 +932,8 @@ export const EVENT_SITES = {
  ],
  "thrust": [
   "src/sim/skills/common_skills.js:344",
-  "src/sim/skills/fleche.js:76",
-  "src/sim/skills/lunge.js:77"
+  "src/sim/skills/fleche.js:100",
+  "src/sim/skills/lunge.js:88"
  ],
  "spin.tick": [
   "src/sim/skills/common_skills.js:383"
@@ -971,103 +976,103 @@ export const EVENT_SITES = {
   "src/sim/world.js:94"
  ],
  "rmm.curseLifted": [
-  "src/run/run_events.js:93",
-  "src/run/session.js:233",
-  "src/run/session.js:989"
+  "src/run/run_events.js:104",
+  "src/run/session.js:236",
+  "src/run/session.js:1007"
  ],
  "coop.give": [
-  "src/run/session.js:155"
+  "src/run/session.js:157"
  ],
  "loadout.denied": [
-  "src/run/session.js:172",
-  "src/run/session.js:200",
-  "src/run/session.js:570",
-  "src/run/session.js:577",
-  "src/run/session.js:954"
+  "src/run/session.js:175",
+  "src/run/session.js:203",
+  "src/run/session.js:586",
+  "src/run/session.js:594",
+  "src/run/session.js:972"
  ],
  "loadout.change": [
-  "src/run/session.js:361"
+  "src/run/session.js:370"
  ],
  "shrine.use": [
-  "src/run/session.js:451",
-  "src/run/session.js:466",
-  "src/run/session.js:563"
+  "src/run/session.js:467",
+  "src/run/session.js:482",
+  "src/run/session.js:579"
  ],
  "item.drop": [
-  "src/run/session.js:452",
-  "src/run/session.js:481",
-  "src/run/session.js:569",
-  "src/run/session.js:704",
-  "src/run/session.js:825",
-  "src/run/session.js:837",
-  "src/run/session.js:962",
+  "src/run/session.js:468",
+  "src/run/session.js:497",
+  "src/run/session.js:585",
+  "src/run/session.js:722",
+  "src/run/session.js:843",
+  "src/run/session.js:855",
+  "src/run/session.js:980",
   "src/run/tutorial_lessons.js:157"
  ],
  "bossSoul.burst": [
-  "src/run/session.js:453",
-  "src/run/session.js:478",
-  "src/run/session.js:826"
+  "src/run/session.js:469",
+  "src/run/session.js:494",
+  "src/run/session.js:844"
  ],
  "bossSoul.take": [
-  "src/run/session.js:467"
+  "src/run/session.js:483"
  ],
  "exit.confirm": [
-  "src/run/session.js:534"
+  "src/run/session.js:550"
  ],
  "dreamRift.confirm": [
-  "src/run/session.js:539"
+  "src/run/session.js:555"
  ],
  "item.pickup": [
-  "src/run/session.js:548"
+  "src/run/session.js:564"
  ],
  "well.hint": [
-  "src/run/session.js:553",
-  "src/run/session.js:599",
-  "src/run/session.js:600"
+  "src/run/session.js:569",
+  "src/run/session.js:616",
+  "src/run/session.js:617"
  ],
  "guidance.use": [
-  "src/run/session.js:576"
+  "src/run/session.js:593"
  ],
  "anitya.pray": [
-  "src/run/session.js:583"
+  "src/run/session.js:600"
  ],
  "cat.pet": [
-  "src/run/session.js:589"
+  "src/run/session.js:606"
  ],
  "smallSoul.gain": [
-  "src/run/session.js:596"
+  "src/run/session.js:613"
  ],
  "shop.refresh": [
-  "src/run/session.js:604"
+  "src/run/session.js:621"
  ],
  "item.sell": [
-  "src/run/session.js:610"
+  "src/run/session.js:627"
  ],
  "item.dismantle": [
-  "src/run/session.js:625"
- ],
- "travel.ready": [
   "src/run/session.js:643"
  ],
+ "travel.ready": [
+  "src/run/session.js:661"
+ ],
  "travel.propose": [
-  "src/run/session.js:738"
+  "src/run/session.js:756"
  ],
  "travel.cancel": [
-  "src/run/session.js:758"
+  "src/run/session.js:776"
  ],
  "travel.go": [
-  "src/run/session.js:771"
+  "src/run/session.js:789"
  ],
  "chaos.appear": [
-  "src/run/session.js:836"
+  "src/run/session.js:854"
  ],
  "shrine.appear": [
-  "src/run/session.js:849",
+  "src/run/session.js:867",
   "src/run/tutorial_lessons.js:147",
   "src/run/tutorial_lessons.js:167"
  ],
  "dreamRift.appear": [
-  "src/run/session.js:850"
+  "src/run/session.js:868"
  ],
  "tutorial.lessonDone": [
   "src/run/tutorial_lessons.js:98"
@@ -1077,23 +1082,24 @@ export const EVENT_SITES = {
 export const UI_SITES = {
  "hover": [
   "src/ui/dom.js:11",
-  "src/ui/edit_panel.js:117",
+  "src/ui/edit_panel.js:121",
   "src/ui/mates_panel.js:79"
  ],
  "equip": [
-  "src/ui/edit_panel.js:105",
-  "src/ui/star_board.js:91"
+  "src/ui/edit_panel.js:109",
+  "src/ui/star_board.js:102"
  ],
  "deny": [
-  "src/ui/edit_panel.js:105",
-  "src/ui/star_board.js:88"
+  "src/ui/edit_panel.js:109",
+  "src/ui/screen_select.js:155",
+  "src/ui/star_board.js:99"
  ],
  "open": [
   "src/ui/lobby_help.js:40",
   "src/ui/screen_lobby.js:181",
   "src/ui/screen_lobby.js:214",
   "src/ui/screen_pause.js:30",
-  "src/ui/screen_select.js:133"
+  "src/ui/screen_select.js:162"
  ],
  "click": [
   "src/ui/lobby_help.js:42",
@@ -1117,17 +1123,19 @@ export const UI_SITES = {
   "src/ui/screen_lobby.js:182",
   "src/ui/screen_lobby.js:194",
   "src/ui/screen_lobby.js:215",
-  "src/ui/screen_lobby.js:244",
+  "src/ui/screen_lobby.js:251",
   "src/ui/screen_map.js:167",
   "src/ui/screen_pause.js:34",
   "src/ui/screen_pause.js:43",
   "src/ui/screen_results.js:40",
   "src/ui/screen_results.js:41",
-  "src/ui/screen_select.js:91",
-  "src/ui/screen_select.js:102",
-  "src/ui/screen_select.js:117",
-  "src/ui/screen_select.js:127",
+  "src/ui/screen_select.js:97",
+  "src/ui/screen_select.js:108",
+  "src/ui/screen_select.js:121",
+  "src/ui/screen_select.js:122",
   "src/ui/screen_select.js:137",
+  "src/ui/screen_select.js:147",
+  "src/ui/screen_select.js:165",
   "src/ui/screen_title.js:26",
   "src/ui/screen_title.js:27",
   "src/ui/screen_title.js:28"
@@ -1136,14 +1144,14 @@ export const UI_SITES = {
   "src/ui/lobby_help.js:72",
   "src/ui/lucid_window.js:64",
   "src/ui/screen_codex.js:243",
-  "src/ui/screen_lobby.js:250",
+  "src/ui/screen_lobby.js:257",
   "src/ui/screen_map.js:197",
   "src/ui/screen_pause.js:31",
-  "src/ui/star_board.js:95"
+  "src/ui/star_board.js:106"
  ],
  "start": [
   "src/ui/lobby_help.js:89",
   "src/ui/screen_lobby.js:218",
-  "src/ui/screen_select.js:139"
+  "src/ui/screen_select.js:167"
  ]
 };

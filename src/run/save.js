@@ -53,7 +53,7 @@ export function validateRun(content, run) {
   const eq = run.equipment;
   need(eq && eq.slots && eq.gems, "配裝缺失");
   if (problems.length) return problems;
-  need(content.has(eq.identity), `被動不存在 ${eq.identity}`);
+  need(eq.identity == null || content.has(eq.identity), `被動不存在 ${eq.identity}`); // null＝被動被摧毀了（星座「破碎重生」）
   need(content.has(eq.movement), `迴避不存在 ${eq.movement}`);
   for (const slot of ACTIVE_SLOTS) {
     const sk = eq.slots[slot];
@@ -87,6 +87,8 @@ export function dropRemovedContent(content, run) {
     if (REMOVED_CONTENT.has(eq.identity)) eq.identity = content.has(run.heroId) ? content.get(run.heroId).slots.identity?.[0] ?? null : null; // 換成角色的第一個被動候選
   }
   if (gone(run.held)) run.held = null;
+  if (Array.isArray(run.stars)) run.stars = run.stars.filter((s) => !gone(s)); // 被刪除的星座
+  for (const pl of run.players ?? []) if (Array.isArray(pl?.stars)) pl.stars = pl.stars.filter((s) => !gone(s));
   for (const k of Object.keys(run.items ?? {})) run.items[k] = run.items[k].filter((i) => !gone(i));
   for (const k of Object.keys(run.shops ?? {})) run.shops[k] = run.shops[k].map((g) => (gone(g) ? { ...g, sold: true } : g));
 }

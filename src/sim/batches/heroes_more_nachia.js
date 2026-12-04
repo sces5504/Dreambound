@@ -189,7 +189,8 @@ export const nachiaLeafHoundCall = {
         life: p.houndLife, dir: Math.floor(nextFloat(w.rng) * 360) * (Math.PI / 180),
         attack: { cooldown: p.biteCooldown, channel: p.biteChannel, range: p.biteRange, length: p.biteLength, width: p.biteWidth, offset: p.biteOffset, dmg: p.dmg.bite, selfEffect: 1 },
       });
-      if (p.star?.spawnHaste) buffAny(w, hound, "attackSpeed", p.star.spawnHaste / 100, p.star.spawnHasteTime ?? 5, "houndFrenzy"); // 星座「葉犬狂奔」
+      // 星座「葉犬狂奔」：規格的時間＝hasteDuration＋出生動畫＋出生後的呆滯；本作召喚物出生後呆 0.3 秒（假設：出生動畫算在這 0.3 秒裡）
+      if (p.star?.spawnHaste) buffAny(w, hound, "attackSpeed", p.star.spawnHaste / 100, (p.star.spawnHasteTime ?? 5) + 0.3, "houndFrenzy");
       emitFx(w, skill, "zone", { shape: { kind: "circle", x: pt.x, y: pt.y, r: p.landRadius }, seconds: 0.3 });
       schedule(w, p.landDelay, (w2) => {
         if (!w2.hero.alive) return;
@@ -233,23 +234,36 @@ function leapAction(world, skill, f, to) {
       s.staggerUntil = w.tick + ticks(p.landStagger);
       const near = enemiesNear(w, s.team, s.x, s.y, p.aggroRadius)[0];
       if (near) { s.commandTargetId = near.id; s.commandUntil = w.tick + ticks(4); s.dir = angleTo(s.x, s.y, near.x, near.y); }
-      schedule(w, 5 / 60, (w1) => {
-        if (!s.alive || !w1.hero.alive) return;
-        const lx = s.x, ly = s.y; // 落地實例建在月獸當下位置，延遲 landDelay 後判定（Ai_Q_MoonlightPact_Land damageDelay 0.05）
-        schedule(w1, p.landDelay, (w2) => {
-          if (!w2.hero.alive) return;
-          const sk = ownerSkill(w2, s.skillId, s.skillSnap);
-          strike(w2, w2.hero, sk, { kind: "circle", x: lx, y: ly, r: p.landRadius }, p.dmg.land, {
-            each: (t) => ({ origin: { x: lx, y: ly }, knockback: { dist: p.landKnockback, dir: angleTo(lx, ly, t.x, t.y), time: 0.25 } }),
-            onHit: (t) => {
-              applyStatus(w2, t, "stun", { duration: p.landStun, source: w2.hero });
-              if (s.alive) heroHeal(w2, w2.hero, s, (p.landHealBase + p.landHealPerLevel * L(sk)) * s.maxHp, "moonPact");
-            },
-          });
-        });
-      });
+      landStrike(w, skill, s, p.landRadius);
     },
   };
+}
+
+/**
+ * 月獸的落地實例：5 幀後建在月獸當下位置，延遲 landDelay 後判定（Ai_Q_MoonlightPact_Land damageDelay 0.05）：傷害、擊退、暈眩、治療月獸。
+ * 星座「同契」（selfHealMul）：每命中一個敵人，輕語也回復（月獸的回復比例 × selfHealMul）× 自己的最大生命（規格：月獸還在才治療）。
+ */
+function landStrike(world, skill, s, r, fx = null, squash = 1) { // fx：判定事件多帶的畫面資料（迴斬契：variant spin）；squash＜1＝上下較扁的橢圓判定
+  const p = skill.params;
+  schedule(world, 5 / 60, (w1) => {
+    if (!s.alive || !w1.hero.alive) return;
+    const lx = s.x, ly = s.y;
+    schedule(w1, p.landDelay, (w2) => {
+      if (!w2.hero.alive) return;
+      const sk = ownerSkill(w2, s.skillId, s.skillSnap);
+      const ratio = () => p.landHealBase + p.landHealPerLevel * L(sk);
+      const shape = squash < 1 ? { kind: "ellipse", x: lx, y: ly, r, rx: r, ry: r * squash } : { kind: "circle", x: lx, y: ly, r };
+      strike(w2, w2.hero, sk, shape, p.dmg.land, {
+        ...(fx ? { fx } : {}),
+        each: (t) => ({ origin: { x: lx, y: ly }, knockback: { dist: p.landKnockback, dir: angleTo(lx, ly, t.x, t.y), time: 0.25 } }),
+        onHit: (t) => {
+          applyStatus(w2, t, "stun", { duration: p.landStun, source: w2.hero });
+          if (s.alive) heroHeal(w2, w2.hero, s, ratio() * s.maxHp, "moonPact");
+          if (s.alive && sk.params.star?.selfHealMul) heroHeal(w2, w2.hero, w2.hero, ratio() * w2.hero.maxHp * sk.params.star.selfHealMul, "moonPact");
+        },
+      });
+    });
+  });
 }
 
 function fenrirOf(world, skill) {
@@ -298,6 +312,15 @@ export const nachiaMoonPact = {
     const p = skill.params;
     const f = fenrirOf(world, skill);
     startCooldown(world, skill, p.cooldown);
+    if (p.star?.noJump) { // 星座「迴斬契」（MP_NoJump）：不跳躍，落地實例直接建在月獸當下位置（月獸硬直 0.15 秒、範圍 ×(1＋landRadiusMul)）
+      f.staggerUntil = world.tick + ticks(0.15);
+      if (f.action?.kind === "attack") f.action = null;
+      const r = p.landRadius * (1 + (p.star.landRadiusMul ?? 0));
+      landStrike(world, skill, f, r, { variant: "spin", entityId: f.id, seconds: 0.4, squash: 0.75 }, 0.75); // 判定與爪痕都是上下 0.75 的橢圓（使用者 2026-12-04） // 畫面：月獸原地撕裂轉一圈（strike.spin，使用者 2026-12-04「像沃維克那樣撕裂轉一圈」）
+      emitFx(world, skill, "cast", { x: f.x, y: f.y, dir: f.dir });
+      castComplete(world, hero, skill);
+      return;
+    }
     const pt = walkablePoint(world, f, aimPoint(hero, p.range), f.r); // 規格：從月獸位置以 Closest 修正落點
     f.action = leapAction(world, skill, f, { x: pt.x, y: pt.y });
     emitFx(world, skill, "cast", { x: f.x, y: f.y, dir: f.dir });
@@ -318,6 +341,8 @@ export const nachiaGroveCommand = {
     const target = enemiesNear(world, hero.team, pt.x, pt.y, p.searchRadius)[0] ?? null;
     const haste = (p.hasteBase + p.hastePerLevel * L(skill)) / 100;
     buffAny(world, hero, "attackSpeed", haste, p.buffTime, "groveCommand");
+    const speed = p.star?.speedMul ? haste * p.star.speedMul : 0; // 星座「風語」（NW_MovSpeed）：攻速加成的 speedMul 倍也加到移動速度（英雄與召喚物）
+    if (speed) buffAny(world, hero, "moveSpeed", speed, p.buffTime, "groveCommandSpeed");
     notifyBenefit(world, hero, hero);
     let tp = 0;
     for (const s of summonsOf(world)) {
@@ -329,6 +354,7 @@ export const nachiaGroveCommand = {
         moveEntity(world, s, 0, 0);
       }
       buffAny(world, s, "attackSpeed", haste, p.buffTime, "groveCommand");
+      if (speed) buffAny(world, s, "moveSpeed", speed, p.buffTime, "groveCommandSpeed");
       notifyBenefit(world, hero, s);
       if (target) { s.commandTargetId = target.id; s.commandPoint = null; } else { s.commandTargetId = 0; s.commandPoint = { x: pt.x, y: pt.y }; }
       s.commandUntil = world.tick + ticks(target ? p.focusTime : p.moveTime);
@@ -356,11 +382,33 @@ function blessTarget(world, hero, skill, target) {
     until, skillId: skill.id, armor: p.armorBase + p.armorPerLevel * L(skill), ...ownerTag(world, hero),
     snap: { id: skill.id, def: skill.def, params: skill.params, level: skill.level, slot: skill.slot, hitMods: [], onSkillHit: [] },
   };
+  if (p.star?.secondWind) { target.statuses.serpent_blessing.secondWind = p.star.secondWind; hookSecondWind(target); } // 星座「蛇蛻」
   emit(world, "status", { targetId: target.id, status: "serpent_blessing", on: true });
   buffAny(world, target, "attackSpeed", (p.hasteBase + p.hastePerLevel * L(skill)) / 100, p.duration, "serpentBlessing");
   if (target.type === "summon") heroHeal(world, hero, target, p.summonHeal * target.maxHp, "serpentBlessing");
   notifyBenefit(world, hero, target);
   emitFx(world, skill, "buff", { x: target.x, y: target.y, seconds: 0.6, targetId: target.id });
+}
+
+/**
+ * 星座「蛇蛻」（SB_SecondWind）：帶祝禱的對象（英雄、召喚物、隊友）受到致命傷 → 生命留 1、移除祝禱（含攻速），
+ * 再用輕語的治療回復 secondWind × 最大生命。接在對象原本的 onFatal 前面；英雄重建後 onFatal 會不見，所以祝禱的 tick 每次補掛。
+ */
+function hookSecondWind(t) {
+  if (t.hmSecondWindHooked) return;
+  t.hmSecondWindHooked = true;
+  const prev = t.onFatal;
+  t.onFatal = (w, x) => {
+    const b = x.statuses?.serpent_blessing;
+    if (!(b && b.until > w.tick && b.secondWind)) return prev ? prev(w, x) : false;
+    delete x.statuses.serpent_blessing;
+    emit(w, "status", { targetId: x.id, status: "serpent_blessing", on: false });
+    x.buffs = (x.buffs ?? []).filter((buff) => buff.key !== "serpentBlessing");
+    x.hp = 1;
+    const owner = (b.ownerId && heroById(w, b.ownerId)) || w.hero;
+    heroHeal(w, owner, x, x.maxHp * b.secondWind, "serpentBlessing");
+    return true;
+  };
 }
 
 /** 英雄身上的祝禱護甲（重建英雄時 armor 會重算，所以記在英雄身上對帳）。 */
@@ -385,7 +433,7 @@ export const nachiaSerpentBlessing = {
       ? summons.filter((s) => dist(s.x, s.y, hero.x, hero.y) <= p.secondRadius).sort((a, b) => dist(a.x, a.y, hero.x, hero.y) - dist(b.x, b.y, hero.x, hero.y))[0] ?? null
       : hero;
     blessTarget(world, hero, skill, primary);
-    if (second) blessTarget(world, hero, skill, second);
+    if (second && !p.star?.noSecond) blessTarget(world, hero, skill, second); // 星座「獻佑」（SB_StrongerBuffNoSelf）：只祝禱主目標
     startCooldown(world, skill, p.cooldown);
     if (skill.ultimate) lockUltimateCharge(world, skill, p.duration); // 規格：冷卻在祝禱存續時鎖定（終極技＝不充能）
     else skill.cooldownUntil += ticks(p.duration);
@@ -394,6 +442,7 @@ export const nachiaSerpentBlessing = {
     castComplete(world, hero, skill);
   },
   tick(world, hero, skill) {
+    if (skill.params.star?.secondWind) for (const t of [hero, ...summonsOf(world), ...matesOf(world, hero)]) if (t.statuses?.serpent_blessing?.secondWind) hookSecondWind(t);
     syncSerpentArmor(world, hero);
     for (const m of matesOf(world, hero)) syncSerpentArmor(world, m); // 多人：被祝禱的隊友
     linkMates(world, hero);

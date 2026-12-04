@@ -6,6 +6,7 @@
 // 亂數一律用 world.mirage.rng（房間種子衍生的獨立亂數流）：沒開幻膚時完全不碰 world.rng，原本的重播不變。
 // 資料在 src/content/mirage_skins.js；畫面在 src/render/mirage_fx.js（只看這裡發出的 mirage.* 事件）。
 
+import { passesThrough } from "./uncollidable.js";
 import { emit, ticks, findEntity } from "./world.js";
 import { focusOn, pushFocus, popFocus } from "./heroes.js";
 import { createRng, hashSeed, nextFloat, range, int } from "./rng.js";
@@ -243,7 +244,7 @@ const SPECIAL_ATTACKS = {
           source: findEntity(w, sourceId), target, base: lerp(o.maxHpDamage[0], o.maxHpDamage[1], t) * target.maxHp,
           type: "physical", tags: { skill: "mirage.oblivion" }, dir: proj.dir, origin: { x: proj.x, y: proj.y },
         });
-        if (!result && target.invulnUntil > w.tick) return retry(); // 迴避穿過
+        if (!result && passesThrough(w, target)) return retry(); // 迴避穿過
         return true;
       },
     });

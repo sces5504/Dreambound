@@ -24,7 +24,7 @@ export const backstep = {
     startCooldown(world, skill, p.cooldown);
     const sx = hero.x, sy = hero.y;
     emit(world, "cast", { heroId: hero.id, skill: "backstep", x: sx, y: sy, dir: aim });
-    dashAction(world, hero, skill, slot, aim + Math.PI, p.distance, p.duration, { invuln: true, ease: (t) => t });
+    dashAction(world, hero, skill, slot, aim + Math.PI, p.distance, p.duration, { uncollidable: true, ease: (t) => t }); // 規格 Ai_C_BackStep：stepDuration 的不可碰撞（不是無敵）
     hero.dir = aim;
     for (let i = 0; i < p.bombs; i++) {
       const d = p.landSpread[i] ?? 3;
@@ -380,8 +380,9 @@ export const whirlBlade = {
     if (a.t >= a.nextHit) {
       const interval = p.interval / Math.max(1, currentAttackSpeed(world, hero));
       a.nextHit = a.t + Math.max(1, ticks(interval));
-      emit(world, "spin.tick", { heroId: hero.id, x: hero.x, y: hero.y, r: p.radius });
-      for (const t of victimsIn(world, hero, { kind: "circle", x: hero.x, y: hero.y, r: p.radius })) {
+      const ry = p.radius * (p.ellipseY ?? 1); // 判定是上下較扁的橢圓（使用者 2026-12-04：配合飛刃圓舞的橢圓特效，上下範圍稍微調小）
+      emit(world, "spin.tick", { heroId: hero.id, x: hero.x, y: hero.y, r: p.radius, ry });
+      for (const t of victimsIn(world, hero, { kind: "ellipse", x: hero.x, y: hero.y, r: p.radius, rx: p.radius, ry })) {
         skillDamage(world, hero, skill, t, { ...p.dmg.spin, dir: angleTo(hero.x, hero.y, t.x, t.y), tags: { dot: true } });
       }
     }

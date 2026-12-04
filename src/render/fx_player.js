@@ -203,7 +203,8 @@ export function createFxPlayer(rc) {
       const k = it.ahead ?? 0;
       const heroId = world.hero?.id; // 建立特效當下的英雄（多人：施放的那位）。記 id 不記物件：換配裝會重建英雄物件，id 不變
       const who = () => world.entities.find((e) => e.id === heroId && e.type === "hero" && e.alive !== false) ?? world.hero;
-      return () => { const h = who(); return h ? { x: (h.x + Math.cos(h.dir) * k) * PX, y: (h.y + Math.sin(h.dir) * k) * PX + 2 + dy } : null; };
+      const dx = it.dx ?? 0; // dx：水平位移（像素；例：迴刃拉伸後的圓心補正）
+      return () => { const h = who(); return h ? { x: (h.x + Math.cos(h.dir) * k) * PX + dx, y: (h.y + Math.sin(h.dir) * k) * PX + 2 + dy } : null; };
     }
     const e = entity(world, it.follow === "target" ? ev.targetId : ev.entityId ?? ev.targetId);
     if (!e) return null;
@@ -272,6 +273,10 @@ export function createFxPlayer(rc) {
         }
       }
       const extra = { speed: it.speed ?? 1, skip: it.skip ?? 0, layer: it.layer ?? "front" };
+      // scale：固定倍率；fitScale：特效原本的半徑（像素）→ 依判定大小（a.reach × k）換算倍率（沒有大小選項的 vendor 特效，src/render/pixelfx_scale.js）
+      if (it.fitScale) extra.scale = Math.max(0.25, Math.min(2.5, (a.reach * PX * (it.k ?? 1)) / it.fitScale));
+      else if (it.scale) extra.scale = it.scale;
+      if (it.stretchY) extra.scaleY = (extra.scale ?? 1) * (typeof it.stretchY === "string" ? ev[it.stretchY] ?? 1 : it.stretchY); // 上下另外拉伸（數字，或事件欄位名）
       // 持續多久：once／hold 指定；循環特效（loop）沒指定就用 life（預設 0.6 秒）自動結束，一次性特效可用 life 提早淡出
       const meta = fx.meta(it.fx), loop = !!meta?.loop;
       // 一次性但很長（> 3 秒）的特效沒指定 life 時，2.2 秒後淡出（戰鬥節奏；不讓煙柱、火海殘留遮畫面）
@@ -293,7 +298,7 @@ export function createFxPlayer(rc) {
       let made = null;
       if (it.sustain) extra.until = () => juice.time > (made?.keepUntil ?? 0);
       if (heldKey && extra.until) { const over = extra.until; extra.until = () => { if (!over()) return false; if (made) made.ending = true; return true; }; } // ending：正在淡出，不算「還在播」
-      const inst = fx.spawn(it.fx, a.x * PX + shift.x, a.y * PX + dy + shift.y, opts, extra);
+      const inst = fx.spawn(it.fx, a.x * PX + shift.x + (it.dx ?? 0), a.y * PX + dy + shift.y, opts, extra);
       if (inst) {
         out.push(inst);
         if (heldKey) { made = inst; looping.set(heldKey, inst); }

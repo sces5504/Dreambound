@@ -111,7 +111,7 @@ export const iceDash = {
   ...dodgeBase,
   init() {}, // 充能由寒息設定
   use(world, hero, skill, slot) {
-    startDodge(world, hero, skill, slot);
+    startDodge(world, hero, skill, slot, null, { invuln: true }); // 規格：凝域脈每次施放給 Invulnerable，直到這次移動結束
     skill.rechargeAt = 0; // 規格：寒衝不自己補充能
   },
   step(world, hero, skill) {

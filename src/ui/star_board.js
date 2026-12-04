@@ -3,13 +3,16 @@
 // 彈性星只在裝著指定技能時生效（卡片上寫「需裝備：技能名」）；unavailable 的星（本作還沒有那個系統）灰掉不能選。
 // 選擇存在 localStorage 的玩家檔案（dreambound.profile）：starsByHero[角色 id]＝這位角色的星；舊版的 profile.stars 當作沒設定過的角色的預設。
 // 開新局時用 starsForRun 帶進 run.stars（全部最高等級，使用者指示：預設全部解鎖）。內建星（builtIn：夢屑之星）不顯示、不能選，只在上方提示。
-// 呼叫者：src/ui/screen_select.js。
+// 第一次玩鎖住（使用者 2026-12-04：開過一場冒險就解鎖；規則在 src/ui/feature_lock.js，跟既視感、靈薄獄、清醒夢共用）；
+//   鎖住時 starsForRun 不帶任何星（內建星照樣由模擬套用）、選角畫面的星座按鈕灰掉。
+// 呼叫者：src/ui/screen_select.js、src/ui/screen_lobby.js。
 
 import { t } from "../content/locale.js";
 import { STAR_CATEGORIES, fitStars, starFitsHero } from "../content/stars.js";
 import { el, esc, hoverSounds } from "./dom.js";
 import { iconImg } from "./item_view.js";
 import { describe } from "./describe.js";
+import { featuresUnlocked } from "./feature_lock.js";
 
 const PROFILE_KEY = "dreambound.profile";
 export function loadProfile() {
@@ -19,6 +22,11 @@ export function saveProfile(profile) {
   try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch { /* 無法存就算了 */ }
 }
 
+/** 星座開放了沒：開過一局冒險（src/ui/feature_lock.js）。 */
+export function starsUnlocked(profile) {
+  return featuresUnlocked(profile);
+}
+
 /** 這位角色目前選的星（id 陣列）。沒設定過就用舊版共用的 profile.stars。 */
 export function starIdsFor(profile, heroId) {
   return [...(heroId && profile.starsByHero?.[heroId]) || profile.stars || []];
@@ -26,9 +34,10 @@ export function starIdsFor(profile, heroId) {
 
 /**
  * 目前選擇 → run.stars（最高等級；放不下或不屬於這位角色的略過）。
- * 第二個參數可以是 id 陣列（舊用法）或玩家檔案；heroId 有給才套角色規則。
+ * 第二個參數可以是 id 陣列（舊用法）或玩家檔案；heroId 有給才套角色規則。傳玩家檔案時，星座還沒開放（starsUnlocked）就回傳空陣列。
  */
 export function starsForRun(content, idsOrProfile, heroId = null) {
+  if (!Array.isArray(idsOrProfile) && !starsUnlocked(idsOrProfile)) return []; // 還沒玩過一局：星座鎖住
   const ids = Array.isArray(idsOrProfile) ? idsOrProfile : starIdsFor(idsOrProfile ?? {}, heroId);
   const known = ids.filter((id) => content.has(id) && content.get(id).kind === "star" && !content.get(id).builtIn); // 內建星（夢屑之星）不從星座盤帶，模擬一律套用
   const placed = heroId ? fitStars(content, heroId, known).placed.map((p) => p.id) : known;

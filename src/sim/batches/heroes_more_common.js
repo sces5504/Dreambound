@@ -1,5 +1,5 @@
 // 批次「heroes_more」（伊芮、綴頁、輕語）共用的小工具：瞄準點、同距取偶、飛行時間、純顯示的點投射物、
-// 對英雄或召喚物給增益、會觸發「治療事件」的治療（伊芮環羽、輕語群心用）。
+// 對英雄或召喚物給增益、會觸發「治療事件」的治療（伊芮環羽、輕語群心用）、綴頁「同一個角色記憶裝兩格」的判定（星座用）。
 // 呼叫者：src/sim/batches/heroes_more_aurena.js、heroes_more_bismuth.js、heroes_more_nachia.js、heroes_more_summons.js。
 // 注意循環 import：這裡只在函式內使用 hero.js／skill_kit.js 的東西。
 
@@ -84,11 +84,18 @@ export function notifyBenefit(world, hero, target) {
 }
 
 /**
+ * 英雄「給出去」的治療／護盾倍率（星座 林之癒、群護；規格 dealtHealProcessor／dealtShieldProcessor）：
+ * 給自己＝hero.healSelfAmp；給別人（召喚物、隊友）＝hero.healDealtAmp，給召喚物再乘 hero.healSummonAmp。都是乘數，預設 1。
+ */
+export const dealtAmp = (hero, target) => (target === hero ? hero.healSelfAmp ?? 1 : (hero.healDealtAmp ?? 1) * (target.type === "summon" ? hero.healSummonAmp ?? 1 : 1));
+
+/**
  * 英雄造成的治療（會觸發治療事件：伊芮環羽、輕語群心）。opts.chain＝由治療事件自己引發（不再觸發，防循環）。
  * 回傳實際回復量。
  */
 export function heroHeal(world, hero, target, amount, reason, opts = {}) {
   if (!target?.alive || amount <= 0) return 0;
+  amount *= dealtAmp(hero, target);
   const before = target.hp;
   const gained = baseHeal(world, target, amount, reason);
   if (!opts.chain) {
@@ -101,9 +108,12 @@ export function heroHeal(world, hero, target, amount, reason, opts = {}) {
 /** 英雄給的護盾（同樣通知群心）。key：同一種增益的護盾（葉旋步），先移除舊的再給新的（規格：先銷毀既有同類增益）。 */
 export function heroShield(world, hero, target, amount, seconds, key = null) {
   if (!target?.alive || amount <= 0) return;
+  amount *= dealtAmp(hero, target);
   if (!target.shields) target.shields = [];
   if (key) target.shields = target.shields.filter((s) => s.key !== key);
+  if (target !== hero) amount *= hero.shieldDealtAmp ?? 1; // 給別人的護盾倍率（星座「厚盾」，規格 dealtShieldProcessor；給自己的已經在 shieldAmp 裡）
   baseShield(world, target, amount, seconds);
+  if (target !== hero) for (const fn of hero.onGiveShield ?? []) fn(world, hero, target); // 給別人護盾的掛點（星座「鍛甲」：對方護甲 +N）
   if (key && target.shields.length) target.shields[target.shields.length - 1].key = key;
   notifyBenefit(world, hero, target);
 }
@@ -122,3 +132,19 @@ export function payHealth(world, hero, amount, floor = 1) {
 }
 
 export const lifeRatio = (e) => (e.maxHp > 0 ? clamp(e.hp / e.maxHp, 0, 1) : 0);
+
+/**
+ * 規格 Hero_Bismuth.HasSameTravelerMemory：Q/W/E/R 裡有兩格裝著同一個「角色專屬記憶」（slot 不是 "any"）。
+ * 綴頁的 Q、R 候選相同，可以兩格選同一個。ids＝裝著的記憶 id；content 用來查是不是角色專屬。run 層（star_effects.js）也用這個。
+ */
+export function sameTravelerMemory(content, ids) {
+  const seen = new Set();
+  for (const id of ids) {
+    if (!id || !content.has(id) || content.get(id).slot === "any") continue;
+    if (seen.has(id)) return true;
+    seen.add(id);
+  }
+  return false;
+}
+/** 英雄身上的版本（換配裝會重建英雄，所以建英雄時算一次就好）。 */
+export const hasSameTravelerMemory = (world, hero) => sameTravelerMemory(world.content, ["q", "w", "e", "r"].map((s) => hero.skills[s]?.id));

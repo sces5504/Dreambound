@@ -6,6 +6,7 @@
 // 傷害係數在 content/skills_rivetshade.js 的 params.dmg；命中範圍用 skill_kit（自動有特效）。
 // 2026-11-30 必做核對（A 組）依規格重做，差異見 docs/batches/required_audit_a.md。
 
+import { grantUncollidable } from "../uncollidable.js";
 import { ticks, enemiesOf, findEntity, moveEntity, schedule, emit } from "../world.js";
 import { dist, angleTo, dist2, rectHitsCircle } from "../geometry.js";
 import { heal, dealDamage } from "../combat.js";
@@ -16,6 +17,19 @@ import { spawnProjectile } from "../projectiles.js";
 import { ready, cast, stepCast, strike, skillProjectile, emitFx, dashAction, stepDash, grantUnstoppable, setOwner } from "./skill_kit.js";
 
 const displace = (world, hero, kind) => { for (const fn of hero.hooks.onDisplace) fn(world, hero, { kind }); };
+/** 迴避回復 1 次充能（規格 ResetCooldown＝ByRatio(1)：減一整格最大冷卻、剩的帶到下一格 → 等於多 1 充能、正在充的那格進度不變）。 */
+function refundDodgeCharge(world, hero) {
+  const mv = hero.skills.movement;
+  if (!mv || !mv.rechargeAt || mv.charges >= mv.maxCharges) return;
+  mv.charges++;
+  if (mv.charges >= mv.maxCharges) mv.rechargeAt = 0;
+}
+/** 迴避冷卻 −seconds 秒（只縮正在充的那一格）。 */
+function cutDodgeSeconds(world, hero, seconds) {
+  const mv = hero.skills.movement;
+  if (!mv?.rechargeAt) return;
+  mv.rechargeAt -= Math.min(Math.max(0, mv.rechargeAt - world.tick), ticks(seconds));
+}
 const easeOutQuart = (t) => 1 - (1 - t) ** 4;
 
 /** 鉚影的「強制暴擊」狀態：建立或刷新 seconds 秒，暴擊普攻發射時消耗（規格 HUSK_TRAITS）。 */
@@ -84,8 +98,7 @@ function windScarBasic(skill) {
       for (const fn of hero.hooks.onBasic) fn(world, hero, { dir, crit, index: hero.combo.index });
       hero.basicOverride = null; // 規格：替換普攻完成後清除（用一次）
       const sx = hero.x, sy = hero.y;
-      hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + ticks(p.uncollidable)); // 不可碰撞（本作以無敵表示，同迴避）
-      hero.dodgeInvuln = false;
+      grantUncollidable(world, hero, ticks(p.uncollidable)); // 規格 Ai_D_ScarOfTheWind_DashAtk：不可碰撞（不是無敵）
       grantUnstoppable(world, hero, p.unstoppable);
       // 判定：零頻道，矩形從起點向前（假設：建立當下判定，角色同時衝過去）
       const shape = { kind: "rect", x: sx, y: sy, dir, offset: p.length / 2, length: p.length, width: p.width };
@@ -126,8 +139,7 @@ export const crossEdge = {
     if (skill.state.form === "dash") {
       const hitIds = [];
       let refunded = false;
-      hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + ticks(p.dashProtect)); // 不可碰撞（本作以無敵表示）
-      hero.dodgeInvuln = false;
+      grantUncollidable(world, hero, ticks(p.dashProtect)); // 規格 Ai_Q_Laceration_Dash：不可碰撞＋不可阻擋 0.35 秒（不是無敵）
       grantUnstoppable(world, hero, p.dashProtect);
       const sweep = (w) => {
         for (const t of enemiesOf(w, hero.team)) {
@@ -137,6 +149,7 @@ export const crossEdge = {
           if (r.length && !refunded) { refunded = true; cutCooldownMaxRatio(w, skill, p.dashCut); }
         }
       };
+      if (p.star?.resetDodgeOnDash) refundDodgeCharge(world, hero); // 星座「交錯閃」：只有衝刺型（紅）才回復迴避（規格 star.0164）
       castComplete(world, hero, skill); // 施放完成＝建立實例的當下、傷害之前（規格 AbilityTrigger.OnCastComplete → OnCastCompleteBeforePrepare；B3：迴響鉚等「施放後」精華才收得到這次的命中）
       sweep(world);
       emitFx(world, skill, "strike", { shape: { kind: "rect", x: hero.x, y: hero.y, dir, offset: (p.dashDistance + p.dashLength) / 2, length: p.dashDistance + p.dashLength, width: p.dashWidth } });
@@ -148,11 +161,13 @@ export const crossEdge = {
         castComplete(w, hero, skill); // 施放完成在傷害之前（B3）
         const hit = strike(w, hero, skill, { kind: "circle", x: hero.x, y: hero.y, r: p.spinRadius }, p.dmg.spin);
         cutCooldownMaxRatio(w, skill, Math.min(p.spinCutPer * hit.length, p.spinCutMax));
-        addBuff(w, hero, "moveSpeed", p.afterSlow / 100, p.afterSlowTime, { decay: true, key: "crossEdgeSpin" });
+        if (!p.star?.noAfterSlow) addBuff(w, hero, "moveSpeed", p.afterSlow / 100, p.afterSlowTime, { decay: true, key: "crossEdgeSpin" }); // 星座「疾交錯」：斬後不減速（selfSlowAmount 0）
         hero.skills.basic.cooldownUntil = Math.max(hero.skills.basic.cooldownUntil, w.tick + ticks(p.afterBasicBlock));
       });
-      hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + ticks(p.spinWindup));
-      hero.dodgeInvuln = false;
+      if (!p.star?.noInvul) { // 星座「疾交錯」：旋斬前搖不再無敵（規格 disableInvul）
+        hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + ticks(p.spinWindup));
+        hero.dodgeInvuln = false;
+      }
     }
   },
   step(world, hero, skill) {
@@ -164,18 +179,23 @@ export const crossEdge = {
 
 
 /**
- * 星座「藍之型」（Se_Star_Husk_F_LA_BlueFormOnly）：旋轉型的無敵起手 +50%，可移動地蓄力（最多 chargeTime 秒）；
+ * 星座「藍之型」（Se_Star_Husk_F_LA_BlueFormOnly）：旋轉型的無敵起手 +50%，可移動地蓄力（最多 chargeTime 秒，「疾交錯」再 ×(1−chargeCut)）；
+ * 蓄力期間跟一般旋轉型一樣速度 +100%（隨時間衰減）。規格蓄力時另有 30% 自身緩速——使用者規則「招式不影響移動」優先，不做。
  * 再按（＝放開，本作沒有放開事件）提早結束無敵並立刻旋斬；蓄越久範圍越大（最多 +20%）。
  */
 function startBlueCharge(world, hero, skill, slot) {
   const p = skill.params, st = p.star;
-  const max = ticks(st.chargeTime ?? 1);
-  const invuln = ticks(p.spinWindup * (1 + (st.invulnAdd ?? 0)));
+  const chargeSec = (st.chargeTime ?? 1) * (1 - (st.chargeCut ?? 0));
+  const max = ticks(chargeSec);
+  const invuln = st.noInvul ? 0 : ticks(p.spinWindup * (1 + (st.invulnAdd ?? 0)));
   hero.action = { kind: "charge", slot, t: 0, allowMove: true, max, botRelease: max, crossBlue: true };
   skill.state.recastUntil = world.tick + max + 1;
   skill.state.blueInvulnUntil = world.tick + invuln;
-  hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + invuln);
-  hero.dodgeInvuln = false;
+  if (invuln > 0) {
+    hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + invuln);
+    hero.dodgeInvuln = false;
+  }
+  addBuff(world, hero, "moveSpeed", p.spinSpeed / 100, chargeSec, { decay: true, key: "crossEdgeSpin" });
   emitFx(world, skill, "charge", { x: hero.x, y: hero.y, seconds: max / 60 });
 }
 function releaseBlue(world, hero, skill) {
@@ -186,10 +206,13 @@ function releaseBlue(world, hero, skill) {
   skill.state.recastUntil = 0;
   if (skill.state.blueInvulnUntil > world.tick) hero.invulnUntil = Math.min(hero.invulnUntil, world.tick); // 提早放開：無敵提早結束
   skill.state.blueInvulnUntil = 0;
+  hero.buffs = hero.buffs.filter((b) => b.key !== "crossEdgeSpin"); // 蓄力的加速跟著結束
+  castComplete(world, hero, skill); // 施放完成在傷害之前（同一般旋轉型，B3）
   const hit = strike(world, hero, skill, { kind: "circle", x: hero.x, y: hero.y, r: p.spinRadius * (1 + (p.star?.chargeRange ?? 0) * k) }, p.dmg.spin);
-  cutCooldownRatio(world, skill, Math.min(p.spinCutPer * hit.length, p.spinCutMax));
+  cutCooldownMaxRatio(world, skill, Math.min(p.spinCutPer * hit.length, p.spinCutMax)); // 規格 ByRatio：最大冷卻 × 比例
+  // 規格斬後 −50% 速度 0.5 秒：使用者規則「招式不影響移動」優先，藍之型不做（一般旋轉型沿用原本的處理）
+  hero.skills.basic.cooldownUntil = Math.max(hero.skills.basic.cooldownUntil, world.tick + ticks(p.afterBasicBlock));
   emitFx(world, skill, "release", { x: hero.x, y: hero.y, dir: hero.dir, power: k });
-  castComplete(world, hero, skill);
 }
 
 /**
@@ -200,6 +223,14 @@ function releaseBlue(world, hero, skill) {
  */
 export const inkNail = {
   ...ready,
+  init(world, hero, skill) {
+    const st = skill.params.star;
+    if (!st?.markAmp && !st?.markDodge) return;
+    // 星座「印步」（規格 star.0162）：標記中的敵人（再施放的期限內）——受到你的暗屬性傷害 +markAmp 並視為暴擊；你對它觸發攻擊效果時迴避冷卻 −markDodge 秒
+    const marked = (w, t) => t.id === skill.state.markId && skill.state.recastUntil > w.tick;
+    if (st.markAmp) hero.globalHitMods.push((w, h, t, hit, element) => (element === "dark" && marked(w, t) ? { amp: st.markAmp, critFlag: true } : null));
+    if (st.markDodge) hero.hooks.onAttackEffect.push((w, h, t) => { if (marked(w, t)) cutDodgeSeconds(w, h, st.markDodge); });
+  },
   use(world, hero, skill, slot) {
     const p = skill.params;
     startCooldown(world, skill, p.cooldown);
@@ -222,6 +253,10 @@ export const inkNail = {
       // 投射物飛完：從命中記錄倒序找第一個仍有效的目標做標記
       schedule(w, p.length / p.speed + 0.02, (w2) => {
         if (p.star?.missReset && !anyHit) skill.state[key] = 0; // 飛完全程都沒打到
+        // 星座「噬印」（規格 star.0161）：完全落空 → 失去最大生命 missPenalty 的純傷害（無視護盾）。無敵中不扣（也不會被當成迴避）
+        if (p.star?.missPenalty && !anyHit && hero.alive && !(hero.invulnUntil > w2.tick)) {
+          dealDamage(w2, { source: null, target: hero, base: hero.maxHp * p.star.missPenalty, type: "true", ignoreShield: true, procs: false, tags: { self: true } });
+        }
         for (let i = hitList.length - 1; i >= 0; i--) {
           const t = findEntity(w2, hitList[i]);
           if (!t?.alive) continue;
@@ -243,8 +278,7 @@ export const inkNail = {
     const a = angleTo(hero.x, hero.y, t.x, t.y);
     const tx = t.x + Math.cos(a) * (t.r + p.behind), ty = t.y + Math.sin(a) * (t.r + p.behind);
     const d = dist(hero.x, hero.y, tx, ty);
-    hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + ticks(p.blinkProtect)); // 不可碰撞（本作以無敵表示）
-    hero.dodgeInvuln = false;
+    grantUncollidable(world, hero, ticks(p.blinkProtect)); // 規格：不可碰撞＋不可阻擋（不是無敵）
     grantUnstoppable(world, hero, p.blinkProtect);
     dashAction(world, hero, skill, skill.slot, a, d, Math.max(0.01, d / p.blinkSpeed), { ease: (x) => x, onEnd: () => { hero.dir = a + Math.PI; } });
     displace(world, hero, "blink");
@@ -263,6 +297,18 @@ export const tideStance = {
   canUse: (world, hero, skill) => world.tick >= skill.cooldownUntil && !(skill.state.activeUntil > world.tick),
   init(world, hero, skill) {
     skill.state.side = 1;
+    const star = skill.params.star;
+    if (star?.hitExtend) {
+      // 星座「戰意不止」（規格 star.0154）：架式期間普攻（含暴擊與風痕突進斬）或暗潮波每造成一次傷害，架式 +hitExtend 秒（不設上限），
+      // 並為裝著的每個終極技充能 ultGain（最大充能 × 比例；架式本身還沒開始充能，略過）
+      hero.hooks.onHit.push((w, h, t, hit) => {
+        if (!(skill.state.activeUntil > w.tick) || t.team === h.team) return;
+        const wave = hit.tags?.slot === skill.slot && hit.tags?.skill === skill.def.behavior;
+        if (!hit.tags?.basic && !wave && hit.tags?.skill !== "windScar") return;
+        skill.state.activeUntil += ticks(star.hitExtend);
+        for (const sk of Object.values(h.skills)) if (sk?.ultimate && !(sk === skill)) cutCooldownMaxRatio(w, sk, star.ultGain ?? 0);
+      });
+    }
     hero.hooks.onBasic.push((w, h, info) => {
       if (!(skill.state.activeUntil > w.tick)) return;
       const p = skill.params;
@@ -375,6 +421,8 @@ function reveal(world, hero, skill) {
   hero.revealedUntil = 0;
   hero.buffs = hero.buffs.filter((b) => b.key !== "mistVeil");
   if (!hero.alive) return;
+  // 星座「影散疾攻」（規格 star.0157）：潛行一結束（不論怎麼結束）就得到攻擊速度 + 霧遁的移動速度加成，endHaste 秒
+  if (p.star?.endHaste) addBuff(world, hero, "attackSpeed", p.speed / 100, p.star.endHaste, { key: "mistVeilStar" });
   strike(world, hero, skill, { kind: "circle", x: hero.x, y: hero.y, r: p.burstRadius }, p.dmg.burst, {
     each: (t) => ({ knockback: { dist: p.knockback, dir: angleTo(hero.x, hero.y, t.x, t.y), time: p.knockbackTime }, hitstop: 0.06 }),
   });

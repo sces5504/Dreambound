@@ -65,14 +65,16 @@ export const resolve = {
     const move = hero.skills.movement;
     move.charges = move.maxCharges;
     move.rechargeAt = 0;
-    hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + ticks(p.invulnerable));
-    hero.dodgeInvuln = false;
-    addBuff(world, hero, "moveSpeed", p.openingSpeed, p.openingSpeedTime, { key: "resolveOpen" });
-    hero.action = { kind: "cast", slot, t: 0, duration: ticks(p.channel), allowMove: true };
+    if (!p.star?.skipOpening) { // 日常意志：沒有無敵、開場加速與施放動作（規格 invulnerableDuration 0、停用速度效果與兩段頻道）
+      hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + ticks(p.invulnerable));
+      hero.dodgeInvuln = false;
+      addBuff(world, hero, "moveSpeed", p.openingSpeed, p.openingSpeedTime, { key: "resolveOpen" });
+      hero.action = { kind: "cast", slot, t: 0, duration: ticks(p.channel), allowMove: true };
+    }
     emit(world, "cast", { heroId: hero.id, skill: "resolve", x: hero.x, y: hero.y, duration: p.duration });
     emitFx(world, skill, "buff", { x: hero.x, y: hero.y, seconds: p.duration });
-    // 開場爆發：頻道 0.5 秒 → 0 秒等待 → 0.1 秒後判定，位置跟著角色
-    schedule(world, p.channel + p.openingDelay, (w) => {
+    // 開場爆發：頻道 0.5 秒 → 0 秒等待 → 0.1 秒後判定，位置跟著角色（星座「日常意志」：沒有開場爆發，規格 skipExplosion）
+    if (!p.star?.skipOpening) schedule(world, p.channel + p.openingDelay, (w) => {
       if (!hero.alive) return;
       strike(w, hero, skill, { kind: "circle", x: hero.x, y: hero.y, r: p.openingRadius }, p.dmg.opening, { each: () => ({ hitstop: 0.14, tags: { heavy: true } }) });
     });

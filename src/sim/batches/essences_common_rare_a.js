@@ -6,7 +6,7 @@ import { dist } from "../geometry.js";
 import { nextFloat } from "../rng.js";
 import { heal } from "../combat.js";
 import { applyStatus, elementStacks } from "../statuses.js";
-import { addBuff } from "../essences.js";
+import { addBuff, gemTimer } from "../essences.js";
 import { seatTag } from "../heroes.js";
 import { cutCooldown, cutCooldownMaxRatio } from "../skills/skill_common.js";
 import {
@@ -161,6 +161,7 @@ export const HANDLERS_A = {
     const store = (world.ecrBlood ??= {});
     const key = gem.uid || (skill?.slot ?? "none");
     const st = (store[key] ??= { q, readyAt: 0 });
+    gemTimer(hero, () => st);
     onTakeDamage(hero, (w, h) => {
       schedule(w, 0, (w2) => {
         if (!h.alive || w2.tick < st.readyAt || h.hp / h.maxHp > p.threshold || st.q <= p.minQuality) return;
@@ -178,6 +179,7 @@ export const HANDLERS_A = {
   ecrGlintfall(world, hero, skill, p, q) {
     if (!skill) return;
     const st = { readyAt: 0, armedUntil: -1, targets: new Set() };
+    gemTimer(hero, () => st);
     skill.onCast.push((w) => {
       if (w.tick < st.readyAt) return;
       st.readyAt = w.tick + ticks(p.cooldown);
@@ -231,6 +233,7 @@ export const HANDLERS_A = {
   ecrAperture(world, hero, skill, p, q) {
     if (!skill) return;
     const st = { readyAt: 0 };
+    gemTimer(hero, () => st);
     skill.onCast.push((w, h) => {
       if (w.tick < st.readyAt) return;
       st.readyAt = w.tick + ticks(p.cooldown);

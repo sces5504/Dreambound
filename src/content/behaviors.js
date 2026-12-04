@@ -17,7 +17,7 @@ export const BEHAVIORS = {
   ...Object.fromEntries(["accelerated_time", "gold_everywhere", "harder_fight", "spawn_guidance", "spawn_well", "engulfed_in_flame", "leaf_puppies", "lingering_guidance", "spawn_miniboss", "anitya", "small_soul", "black_rain", "ink_strike", "hunted", "no_merchant", "merchant_backpack"]
     .map((k) => [`mod_${k}`, { kinds: ["roommod"], validate: () => [] }])),
   // 星座（params.values＝各等級數值）
-  ...Object.fromEntries(["starStatFlat", "starAttackSpeed", "starBossAmp", "starCritDamage", "starElementAmp", "starStackAmp", "starUltimateHaste", "starLowerAsHigherAd", "starScalingStat", "starHealOnKill", "starHealOnAttack", "starDodgeCooldown", "starHealAmp", "starHealthUpHealDown", "starFatalProtection", "starHitImmune", "starDustOnKill", "starRegenChance", "starRegenHeal", "starRun"]
+  ...Object.fromEntries(["starStatFlat", "starAttackSpeed", "starBossAmp", "starCritDamage", "starElementAmp", "starFireAmp", "starStackAmp", "starUltimateHaste", "starLowerAsHigherAd", "starScalingStat", "starHealOnKill", "starHealOnAttack", "starDodgeCooldown", "starHealAmp", "starHealthUpHealDown", "starFatalProtection", "starHitImmune", "starDustOnKill", "starRegenChance", "starRegenHeal", "starRun"]
     .map((name) => [name, { kinds: ["star"], validate: (p) => (Array.isArray(p?.values) && p.values.length ? [] : ["params.values 必須是各等級數值陣列"]) }])),
   // 招式（新角色；參數驗證只檢查關鍵欄位，傷害係數在 params.dmg）
   rangedBasic: { kinds: ["skill"], validate: (p) => need(p, ["cooldown", "channel", "range", "speed", "radius"]) },

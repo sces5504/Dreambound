@@ -158,13 +158,13 @@ export default {
     void far;
   },
 
-  "分光（星座）：伊芮自己回血時，8 格內生命比例最低的隊友分到一份；兩位都有這顆星也不會互相來回分"(t) {
+  "分光（星座）：伊芮自己回血時，7 格內生命比例最低的隊友分到一份；兩位都有這顆星也不會互相來回分"(t) {
     const STAR = { id: "star.aur_share_heal", level: 1 };
     const session = createSession({ content, storage: createMemoryStorage(), coop: true, onWorldCreated: (w) => { w.strictHero = true; } });
     session.newCoopRun({ seed: 21, players: [{ id: "p0", heroId: "hero.iren", stars: [STAR] }, { id: "p1", heroId: "hero.iren", stars: [STAR] }] });
     session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 })));
     const w = session.world, [a, b] = w.heroes;
-    t.ok(b.onHealed?.length, "第二位帶著分光");
+    t.ok(b.onHealResult?.length, "第二位帶著分光"); // 分光改掛 onHealResult（溢補也算，2026-12-04）
     b.x = a.x + 1; b.y = a.y;
     a.hp = Math.round(a.maxHp * 0.3); b.hp = Math.round(b.maxHp * 0.5);
     const before = a.hp;

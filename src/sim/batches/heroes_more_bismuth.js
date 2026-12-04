@@ -13,14 +13,15 @@ import { dealDamage } from "../combat.js";
 import { applyStatus } from "../statuses.js";
 import { addBuff } from "../essences.js";
 import { spawnProjectile } from "../projectiles.js";
-import { aimAngle } from "../hero.js";
+import { aimAngle, currentAttackSpeed } from "../hero.js";
 import { dodgeDash } from "../skills/dodge_dash.js";
 import { rollBasicCrit } from "../skills/melee_basic.js";
-import { startCooldown, castComplete, skillReady, skillDamage } from "../skills/skill_common.js";
-import { ready, strike, emitFx, dashAction, stepDash, holdUnstoppable, releaseUnstoppable } from "../skills/skill_kit.js";
-import { aimPoint, enemiesNear, pointShot, spendAttack, basicCooldownTicks, roundEven } from "./heroes_more_common.js";
+import { startCooldown, castComplete, skillReady, skillDamage, cutCooldownMaxRatio } from "../skills/skill_common.js";
+import { ready, strike, emitFx, dashAction, stepDash, holdUnstoppable, releaseUnstoppable, victimsIn } from "../skills/skill_kit.js";
+import { aimPoint, enemiesNear, pointShot, spendAttack, basicCooldownTicks, roundEven, hasSameTravelerMemory } from "./heroes_more_common.js";
 
 const L = (skill) => skill.level ?? 1;
+const ELEMENTS = ["fire", "cold", "light", "dark"]; // 星座「百色魂」的隨機元素（規格 Random.Range(0,4)；元素順序規格沒寫，均勻抽所以不影響）
 const LOCKED_BASIC = { canUse: () => false, use() {}, step(world, hero) { hero.action = null; } };
 const scatter = (world, x, y, radius) => {
   const a = nextFloat(world.rng) * Math.PI * 2, r = Math.sqrt(nextFloat(world.rng)) * radius;
@@ -109,8 +110,11 @@ export const bismuthFallingPages = {
   ...ready,
   use(world, hero, skill) {
     const p = skill.params;
-    startCooldown(world, skill, p.cooldown);
-    const n = Math.min(p.maxCount, roundEven(p.countBase + p.countPerLevel * L(skill)));
+    const st = p.star ?? {};
+    // 星座「疾魂」：Q、R 裝同一個記憶時冷卻 +dupCooldown（規格 HasSameTravelerMemory）
+    startCooldown(world, skill, p.cooldown + (st.dupCooldown && hasSameTravelerMemory(world, hero) ? st.dupCooldown : 0));
+    // 星座「疾魂」：多射出「每秒普攻次數」（四捨五入）枚，加在上限 8 之後（規格 spawnCountOffset）
+    const n = Math.min(p.maxCount, roundEven(p.countBase + p.countPerLevel * L(skill))) + (st.extraByAtkSpd ? roundEven(currentAttackSpeed(world, hero) / hero.skills.basic.params.cooldown) : 0);
     const cursor = aimPoint(hero, p.targetRange);
     const targets = enemiesNear(world, hero.team, hero.x, hero.y, p.targetRange).filter((e) => e.type !== "prop");
     let last = { x: cursor.x, y: cursor.y };
@@ -124,10 +128,12 @@ export const bismuthFallingPages = {
         const t = targets.length ? targets[i % targets.length] : null;
         if (t && t.alive) last = { x: t.x, y: t.y };
         const at = scatter(w, last.x, last.y, p.scatter);
+        // 星座「百色魂」：每一頁擲一次元素，這一頁的爆炸改成那個元素（規格 elementalOverride；沒裝星時不抽亂數）
+        const blast = st.randomElement ? { ...p.dmg.blast, element: ELEMENTS[Math.floor(nextFloat(w.rng) * 4)] } : p.dmg.blast;
         const time = pointShot(w, h, skill, h.x, h.y, at.x, at.y, { speed: p.shotSpeed, accel: p.shotAccel, maxSpeed: p.shotMaxSpeed, r: 0.3 });
         schedule(w, time, (w2) => {
           if (!w2.hero.alive) return;
-          strike(w2, w2.hero, skill, { kind: "circle", x: at.x, y: at.y, r: p.radius }, p.dmg.blast, {
+          strike(w2, w2.hero, skill, { kind: "circle", x: at.x, y: at.y, r: p.radius }, blast, {
             onHit: (v) => { if (!v.unstoppable) applyStatus(w2, v, "slow", { duration: p.slowTime, amount: p.slowAmount / 100, source: w2.hero }); },
           });
         });
@@ -157,21 +163,34 @@ export const bismuthEmberRing = {
     if (p.star?.dashes) { skill.state.dashesLeft = p.star.dashes; skill.state.recastUntil = skill.state.activeUntil; } // 星座「奔火」：環存在時可再按衝刺
     spendAttack(world, hero);
     const last = {}, cd = ticks(p.hitCooldown);
-    for (let i = 0; i < p.ticks; i++) {
-      schedule(world, i * p.interval, (w) => {
-        const h = w.hero;
-        if (!h.alive) return;
-        // grow＞0 時前幾次判定由內向外擴張（目前資料 grow 0＝照規格固定空心環）
-        const k = i < p.grow ? (i + 1) / (p.grow + 1) : 1;
-        const shape = { kind: "circle", x: h.x, y: h.y, r: p.outer * k };
-        if (i % 5 === 0) emitFx(w, skill, "zone", { shape, inner: p.inner * k, seconds: 0.5 });
-        strike(w, h, skill, shape, p.dmg.ring, {
-          filter: (t) => (p.hitsInside || dist(h.x, h.y, t.x, t.y) + t.r >= p.inner * k) && !(w.tick - (last[t.id] ?? -1e9) < cd),
-          onHit: (t) => { last[t.id] = ringStamp(last[t.id], w.tick, cd); },
-          fx: { quiet: i > 0 },
-        });
+    // 星座「長篇」（IT_AddedDurationOnHit）：每命中一次，環多 durPerHit 秒（最多加 durMax 秒）——在原本 30 次判定後面接著排
+    const grow = { added: 0, extra: 0 };
+    const extend = (w, i) => {
+      const st = p.star;
+      if (!st?.durPerHit || grow.added >= st.durMax - 1e-9) return;
+      const n = Math.round(Math.min(st.durPerHit, st.durMax - grow.added) / p.interval);
+      if (n <= 0) return;
+      grow.added += n * p.interval;
+      const more = ticks(n * p.interval);
+      skill.state.activeUntil += more;
+      skill.cooldownUntil += more;
+      if (skill.state.recastUntil > w.tick) skill.state.recastUntil += more;
+      for (let j = 0; j < n; j++, grow.extra++) { const idx = p.ticks + grow.extra; schedule(w, (idx - i) * p.interval, (w2) => ringTick(w2, idx)); }
+    };
+    const ringTick = (w, i) => {
+      const h = w.hero;
+      if (!h.alive) return;
+      // grow＞0 時前幾次判定由內向外擴張（目前資料 grow 0＝照規格固定空心環）
+      const k = i < p.grow ? (i + 1) / (p.grow + 1) : 1;
+      const shape = { kind: "circle", x: h.x, y: h.y, r: p.outer * k };
+      if (i % 5 === 0) emitFx(w, skill, "zone", { shape, inner: p.inner * k, seconds: 0.5 });
+      strike(w, h, skill, shape, p.dmg.ring, {
+        filter: (t) => (p.hitsInside || dist(h.x, h.y, t.x, t.y) + t.r >= p.inner * k) && !(w.tick - (last[t.id] ?? -1e9) < cd),
+        onHit: (t) => { last[t.id] = ringStamp(last[t.id], w.tick, cd); extend(w, i); },
+        fx: { quiet: i > 0 },
       });
-    }
+    };
+    for (let i = 0; i < p.ticks; i++) schedule(world, i * p.interval, (w) => ringTick(w, i));
     castComplete(world, hero, skill);
   },
   // 星座「奔火」（Se_Star_Bismuth_F_IT_SmallerRingAddDisplacement → _Dash：4 格、速度 25、線性、不可阻擋）：再按往游標方向衝刺，最多 dashes 次
@@ -202,8 +221,17 @@ export const bismuthOpenSlash = {
       const h = w.hero;
       if (!h.alive) return;
       let first = true;
-      strike(w, h, skill, { kind: "rect", x: origin.x, y: origin.y, dir, offset: p.length / 2, length: p.length, width: p.width }, p.dmg.slash, {
+      const shape = { kind: "rect", x: origin.x, y: origin.y, dir, offset: p.length / 2, length: p.length, width: p.width };
+      // 星座「閃心」（VH_ResetOnDodge）：只打離矩形中心最近的 targetLimit 個（規格 ref_00865.targetLimitCount）
+      const limit = p.star?.targetLimit;
+      let only = null;
+      if (limit) {
+        const cx = origin.x + Math.cos(dir) * (p.length / 2), cy = origin.y + Math.sin(dir) * (p.length / 2);
+        only = new Set(victimsIn(w, h, shape).sort((a, b) => dist(cx, cy, a.x, a.y) - dist(cx, cy, b.x, b.y)).slice(0, limit).map((t) => t.id));
+      }
+      strike(w, h, skill, shape, p.dmg.slash, {
         dir,
+        ...(only ? { filter: (t) => only.has(t.id) } : {}),
         each: (t) => ({ origin: { x: h.x, y: h.y }, knockback: { dist: p.knockback, dir: angleTo(h.x, h.y, t.x, t.y), time: p.knockbackTime } }),
         onHit: () => {
           if (!first) return;
@@ -247,8 +275,12 @@ function release(world, hero, skill, heldTicks) {
   skill.state.recastUntil = 0;
   hero.buffs = hero.buffs.filter((b) => b.key !== "duskRain");
   const k = clamp(heldTicks / ticks(p.chargeFull), 0, 1);
-  const maxN = Math.min(roundEven(p.countBase + p.countPerLevel * L(skill)), p.countCap);
-  const n = Math.floor(1 + (maxN - 1) * k + 0.01);
+  const st = p.star ?? {};
+  // 星座「定弦」：上限 12 之後再 +countOffset（規格 clampedCount＝min(round(數量),12)＋countOffset，蓄力的內插也用它）
+  const maxN = Math.min(roundEven(p.countBase + p.countPerLevel * L(skill)), p.countCap) + (st.countOffset ?? 0);
+  let n = Math.floor(1 + (maxN - 1) * k + 0.01);
+  if (n < maxN && st.partialCdr) cutCooldownMaxRatio(world, skill, st.partialCdr); // 星座「急弦」：沒蓄滿就放出，冷卻減少最大冷卻的 partialCdr
+  if (n === maxN) n += st.fullChargeBonus ?? 0; // 星座「滿弦」：蓄滿時多 fullChargeBonus 發（沒蓄滿不加）
   spendAttack(world, hero);
   emitFx(world, skill, "release", { x: hero.x, y: hero.y, dir: hero.dir, power: k, count: n });
   const cursor = aimPoint(hero, p.targetRange);

@@ -91,9 +91,10 @@ export function syncUltimate(world, skill) {
 }
 
 /** 直接扣掉 units（未縮放的需求單位）。減冷卻類效果用；鎖住時無效（規格：實例結束才開始冷卻，之前的減免會被蓋掉）。 */
-export function reduceUltimate(world, skill, units) {
+export function reduceUltimate(world, skill, units, { ignoreLock = false } = {}) {
   const st = skill.state;
-  if (!ultimateCharging(world, skill) || !(units > 0) || world.tick < (st.ultLockUntil ?? 0)) return;
+  // ignoreLock：規格 ApplyCooldownReductionByRatio 不看鎖定（鎖定只是暫停充能）；預設照舊，鎖住時不減
+  if (!ultimateCharging(world, skill) || !(units > 0) || (!ignoreLock && world.tick < (st.ultLockUntil ?? 0))) return;
   st.ultLeft -= units;
   if (st.ultLeft <= 1e-6) { st.ultLeft = 0; st.ultLockUntil = 0; skill.cooldownUntil = world.tick; }
 }

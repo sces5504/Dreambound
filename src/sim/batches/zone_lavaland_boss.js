@@ -6,6 +6,7 @@
 // 撞牆擊退：被重拳打中會被推開，撞到牆或障礙再受 0.7×AP 並暈眩 0.5 秒（zone_lavaland_common.js wallStun）。
 // 運鏡：無敵柱升起時一段 2.6 秒演出（看首領 → 看柱子 → 回英雄，只放一次）；跳躍落地、火柱爆發、護盾破碎用不鎖操作的 camera.cue。
 
+import { passesThrough } from "../uncollidable.js";
 import { emit, ticks } from "../world.js";
 import { angleTo, dist, clamp, lerp, turnToward, circleHitsCircle } from "../geometry.js";
 import { nextFloat, range as randRange, int, shuffle } from "../rng.js";
@@ -383,7 +384,7 @@ function eruptions(world, e, facing) {
         if (!e.alive) return;
         emit(w2, "area.hit", { areaId: 0, shape, style: "heavy", team: "enemy", tag: "infernusEruption" });
         for (const h of hitHeroes(w2)) { // 噴發圈裡的每一位英雄（限流記在各自身上）
-          if (!h.alive || !shapeHits(shape, h.x, h.y, h.r) || h.invulnUntil > w2.tick || w2.cutscene) continue;
+          if (!h.alive || !shapeHits(shape, h.x, h.y, h.r) || passesThrough(w2, h) || w2.cutscene) continue;
           if (!throttle(w2, "erupt", h, m.eruptHitCooldown)) continue;
           dealDamage(w2, { source: e, target: h, base: dmgOf(e, m.eruptCoef, m.eruptStat), type: "magic", element: "fire", knockup: m.eruptKnockup, knockback: { dist: m.eruptKnockback, time: 0.65 }, origin: { x, y }, tags: { skill: "infernusEruption" }, hitstop: 0.04 });
         }
@@ -405,7 +406,7 @@ function jet(world, e) {
     r: m.jetRadius[0], maxDist: m.maxDist, damage: 0, pierce: true, style: "bossBolt", element: "fire",
     onHitRaw: (w, t) => {
       p.hitIds.length = 0; // 可以再打（限流改用受害者共用記錄）
-      if (t.invulnUntil > w.tick || !throttle(w, "jet", t, m.minHitInterval)) return false;
+      if (passesThrough(w, t) || !throttle(w, "jet", t, m.minHitInterval)) return false;
       dealDamage(w, { source: e, target: t, base: dmgOf(e, m.coef, m.stat), type: "magic", element: "fire", proc: m.proc, tags: { skill: "infernusBreath", dot: true }, origin: { x: e.x, y: e.y } });
       return false;
     },
@@ -445,7 +446,7 @@ function roarPhases(e) {
             source: self, x: self.x + Math.cos(dir) * m.front, y: self.y + Math.sin(dir) * m.front, dir, speed: m.speed, r: m.radius, maxDist: m.maxDist, damage: 0, pierce: true, passWalls: true, style: "bossBolt",
             onHitRaw: (w2, t) => {
               p.hitIds.length = 0;
-              if (t.invulnUntil > w2.tick || !throttle(w2, "titanRoar", t, m.interval)) return false;
+              if (passesThrough(w2, t) || !throttle(w2, "titanRoar", t, m.interval)) return false;
               dealDamage(w2, { source: self.alive ? self : null, target: t, base: dmgOf(self, m.coef, m.stat), type: "magic", knockback: { dist: m.knockback, time: m.knockbackTime }, origin: { x: p.x, y: p.y }, tags: { skill: "infernusRoar" } });
               return false;
             },

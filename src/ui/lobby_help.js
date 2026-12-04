@@ -4,6 +4,9 @@
 // 呼叫者：src/ui/screen_lobby.js（helpButtonHtml 放在標題旁、wireLobbyHelp 接按鈕）。文字在 locale.js 的 ui.help.*；要圈的地方用選擇器找（大廳的區塊有 data-tour）。
 import { t } from "../content/locale.js";
 import { el, esc } from "./dom.js";
+import { featuresUnlocked } from "./feature_lock.js";
+
+const LOCKABLE = new Set(["stars", "dejavu", "limbo", "lucid"]); // 第一次玩鎖住的功能：還沒解鎖時導覽多一句「開過一場冒險後解鎖」，解鎖後不顯示
 
 const SEEN_KEY = "dreambound.lobbyHelpSeen"; // localStorage：看過導覽（或關掉提示）＝"1"
 /** 導覽的每一步：文字鍵（ui.help.<key>）＋要圈的元素（大廳裡第一個符合的；找不到或看不見就跳過這步）。 */
@@ -76,7 +79,7 @@ export function startLobbyTour(audio, startTutorial) {
   const paint = () => {
     const step = steps[i], last = i === steps.length - 1;
     targetOf(step)?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    text.textContent = t(`ui.help.${step.key}`);
+    text.textContent = t(`ui.help.${step.key}`) + (LOCKABLE.has(step.key) && !featuresUnlocked() ? t("ui.help.locked") : "");
     const btn = (a, label, cls = "") => `<button class="btn small ${cls}" data-t="${a}">${esc(label)}</button>`;
     buttons.innerHTML = `<span class="tour-count">${i + 1} / ${steps.length}</span>`
       + (last ? "" : btn("skip", t("ui.help.skip"), "ghost"))

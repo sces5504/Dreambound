@@ -1,3 +1,49 @@
+## 2026-12-04 功能鎖改「開過一場」、15 招特效重做（pixelfx）、橢圓判定、星座刪改、重凍基準並推上線
+
+使用者 2026-12-04：既視感／清醒夢／靈薄獄也跟星座一樣第一次鎖住，「開過一場就可以，不用真的打完」，解鎖後不顯示鎖住文字；一批特效調整；星座 0260 補懲罰、0037／0178 刪除；「全部做完，自己 re-freeze 然後推到線上版」。
+1. **功能鎖**：新檔 `src/ui/feature_lock.js`（`featuresUnlocked`＝玩家檔案 `runsStarted` > 0，舊檔有結算紀錄或角色局數也算；`markRunStarted` 在 main.js 開新局／多人開局時 +1）。
+   星座（`star_board.js starsUnlocked` 改呼叫它）、既視感、清醒夢、靈薄獄共用；鎖住時大廳區塊變灰、按鈕停用、顯示「🔒 開過一場冒險後解鎖」，解鎖後不顯示；大廳導覽的鎖住說明也只在鎖住時出現。
+2. **特效（全部 pixelfx 配方）**：
+   - 通用縮放 `src/render/pixelfx_scale.js`（Painter 座標多乘倍率，配方 `scale`／`fitScale`／`stretchY`；fx_bridge 畫之前設定）；配方新增 `dx`（左右偏移，跟隨時也算）、事件 `variant`（`strike.spin` 這種鍵）。
+   - 新自製模組（`src/render/fx_custom/`）：`crescent-slash`（俯視月牙斬，可雙斬、爪痕 claws、血、橢圓 squash）、`ice-spike-ring`（身體為中心的圓形冰刺）、`cleave-crack`（重斬裂地）、`jaw-chomp`（巨顎張開→咬合）、`flame-trail`（衝刺火焰拖影）；`buff-aura` 加 `frenzy`（血性狂亂：心跳紅光、血色火舌環、血霧、怒紋；配方 `buff_fx.js frenzyAura`）。
+   - 火舌長鞭：`melee/whip-crack` 依長度縮放，鞭響約 0.15 秒＝傷害時間；命中閃光＋小爆。狂亂失序：三道血爪＋身上 frenzy。霜牙雙掃：兩段爪痕。雙衡劍：雙月牙（依半徑與半角）。
+     寒潮俯衝：ice-spike-ring。燼環：每 0.5 秒的區域事件都重播一次火環（重疊蓋滿 3 秒）。引燃烈性：單體只有小爆點，真的爆炸才播爆炸。回焰井：打的地方播、自己身上不播。
+     開卷斬：月牙斬。蝕心重擊、冥衝：fitScale 縮小（仍稍大於判定）。屠場重斬：cleave-crack。巨顎吞噬：jaw-chomp（咬到底對上傷害）。灼步突進：身後火焰拖影。
+   - **迴刃**：保留飛刃圓舞的 `melee/spin-slash`，用 stretchY 拉成橢圓並以 dx／dy 校正到英雄中心；**判定改成橢圓**（上下 0.75 倍，`params.ellipseY`）。
+   - **月契躍 迴斬契**（noJump 星）：狼原地轉一圈撕裂（橢圓雙爪痕 `strike.spin`，狼的姿勢左右快速翻轉 `enemy_anim.startSummonSpin`）；判定也改橢圓（上下 0.75）。
+   - 判定新形狀 `ellipse`（`geometry.ellipseHitsCircle`、`areas.shapeHits`）。測試的「主特效最多 4 個」限制依使用者指示拿掉。
+3. **星座**：0260 行日（燼砧灼輪壓）蓄力時不再加護甲（`star.noArmor`）；0037 豐饒、0178 重膛刪除（`removed.js`，讀檔時從 run.stars 拿掉）；伊芮相關先不管。`docs/batches/stars_coverage.md` 重新產生。
+4. **重凍**：上一批（迴避＝不可碰撞、宿慧之星）加上這批（迴刃橢圓、行日、刪星）改變的 7 個單人基準 `--force` 重凍（hero_rivetshade_kilnridge_easy、hero_emberanvil_hushbell、rules_stars_dejavu、edit_midcombat、boss_cinder_titan、boss_despair_azurak、special_polaris），`npm run goldens` 更新回放基準。`npm test` 1309 過、0 失敗。
+   瀏覽器（圖鑑預覽、逐 tick）看過：鎖／解鎖、雙衡劍、狂亂失序（爪＋狂亂光）、迴刃（置中、橢圓）、迴斬契轉圈、灼步突進拖影、火舌長鞭（鞭響＝傷害那一 tick）、巨顎吞噬（咬合＝傷害那一 tick）、
+   引燃烈性兩種情況、回焰井（自己身上沒特效）、燼環；16 招都在遊戲裡播過、主控台沒有錯誤。寒潮俯衝、開卷斬、蝕心重擊、冥衝、屠場重斬、霜牙雙掃只用離線逐格圖（scratchpad strip.mjs）對過大小。
+   推送前的檢查修了一個：**命中的打擊感（震動＋衝擊波）原本只看 `strike` 配方**，引燃的單體命中（strike.small）被當成爆炸而大震、大白光 → `fx_sounds.recipeFamily(def, phase, variant)` 先看這次真的播的細分配方。
+   燼環的火環沿用 vendor fire-ring（南北比較稀），使用者只要求「多播幾次蓋滿時間」，形狀沒改。
+
+## 2026-12-04 星座照補充規格包重做、第一次玩鎖星座、迴避改「不可碰撞」、打擊判定稽核
+
+使用者 2026-12-04：「1.把星座做好，並且第一次玩先鎖定這個功能，至少進去玩過一場才解鎖 2.把迴避無敵拿掉（改成跟規格一樣）3.幫我去抓打擊判定跟特效明顯不符的招式，比如火舌長鞭，然後回報」。
+補充規格包：`/Users/roy/Documents/ChatGPT/sodrecomp/deliverables/star_spec_supplement_2026-12-04 2`。
+1. **星座鎖住到打完第一局**：`star_board.js starsUnlocked(profile)`（結算紀錄 history 或任一角色 runs > 0）；沒解鎖時 `starsForRun` 回空陣列、選角畫面的星座按鈕顯示 🔒、按下提示「完成一場冒險後解鎖」。瀏覽器看過。
+2. **迴避＝不可碰撞**（規格 UncollidableEffect；新檔 `src/sim/uncollidable.js`）：`hero.uncollidableUntil`。敵方的範圍／近戰判定與投射物打不到（投射物穿過去），
+   但身上狀態的跳傷害（燃燒、流血…）照樣扣；不是無敵。所有迴避、衝刺類位移改用 `grantUncollidable`；規格另外給無敵的（閃星 Se_M_Flicker、霜沿行、雙刃旋轉）照舊無敵。
+   敵人自己算碰撞的地方改用 `passesThrough`。說明文字（側掠、疾步、羽步、讀取提示）改寫。測試 `tests/uncollidable.test.mjs`。
+   → 會改變 6 個單人基準（hero_rivetshade_kilnridge_easy、hero_emberanvil_hushbell、edit_midcombat、boss_cinder_titan、boss_despair_azurak、special_polaris）與回放基準（replay ×3、assets ×1），**還沒重凍，等使用者同意**。
+3. **打擊判定 vs 特效稽核**：報告 `docs/HITBOX_FX_AUDIT.md`（證據圖 `docs/img/hitfx/`），**只回報、還沒修**。火舌長鞭已人工確認。
+4. **星座照補充包重做**（305 顆逐項對照：`docs/batches/stars_coverage.md`，由 `node tools/stars_coverage.mjs` 產生，改之前的稽核報告在 `docs/batches/star_audit/`；稽核 188 顆有差異：165 顆已補正、17 顆部分、4 顆未改（使用者決定）、0178 照規格程式碼待決定、0133 維持使用者例外；117 顆核對一致沿用；216 顆有指名的測試）：
+   - 通用星 0001–0063（屠王含小頭目、凝神衰減永久、萬象只對四元素敵人且算暴擊、燎原只加燃燒、沉鋒攻速加法、開戰旗幟＝施放、裂幕只放大打在護盾的部分、
+     不屈每局一次 25% 生命＋暈眩擊退、霧鏡改「受傷後 1 秒免疫」、澄心每次刷新都縮短、汲取乘普攻倍率且暴擊 ×2.5、扒竊只算普攻、玻璃口袋扣持有金幣、
+     初光改「第一顆裝上的」、遺寶改掉 3 顆品質 10 普通精華、宿慧改「開局多一個 4 級隨機記憶」、引光受祝福 +80、買賣藥香每位商人 3 次、豐饒多掉的跟主要那件同稀有度）。
+   - 共用：5 級型最多 4 段（5／10／15／20 級）、每級型用 (等級−1)；星的比例減冷卻一律「最大冷卻 × 比例」；「首領」條件含小頭目、獵人＝那隻敵人帶獵人增益；
+     新增星座跨房狀態 `run.starState`（`applyStars` 的 ctx.state：一局一次、永久累計）；給別人的治療／護盾倍率 `healDealtAmp`／`healSelfAmp`／`healSummonAmp`／`shieldDealtAmp`（heroes_more_common.js）；
+     彈性星套到「每一個」裝著的同名記憶；`countElementSkills` 可算被動與 descTags；商店的折扣／加價改相乘；拆解夢塵倍率改相乘；夢塵癮（Yubar）的收入 +20% 走 `dustIncome`。
+   - 角色星分五組修（伊芮／葉縫、寒鑄／鉚影、燧痕／霧刃、苔語／燼砧、星屑）：說明文字的招式名全部改成遊戲裡的名稱，拿掉「尚未」。新檔 `src/sim/batches/stars_more_bismuth.js`。
+   - 測試：`tests/stars_generic.test.mjs`＋五個 `tests/stars_<組>.test.mjs`（共 146 項）。`npm test` 1298 過、11 失敗，失敗的全是下面列的基準（6 個單人基準＋宿慧之星的 rules_stars_dejavu＋回放 ×3＋素材 ×1）。
+   → `rules_stars_dejavu` 單人基準因宿慧之星改變（還沒重凍）。
+   **使用者要決定**（都還沒改）：0058 藥水機率（規格程式碼乘 1.0＝沒效果，說明寫 +100%；現在照說明）、0037 豐饒（規格是祭壇多一個選項，本作沒有選項介面，現在是多掉一件）、
+   0070 伊芮遍照圈外治療也給召喚物、0216 商人的貓、0178 重膛英雄後座力要不要也 +40%（現在照程式碼只放大敵人擊退）、0260 燼砧灼輪壓「蓄力時沒有護甲」、0264 聖域「+1」＝每 3 下強化（假設）。
+   使用者規則優先而略過的：0098、0163 的蓄力／斬後減速（招式不影響移動）；0133 冰拳架式需求維持 50。
+   已知近似：0282／0253 沒有 AP%／AD% 屬性所以不乘；0296 擊飛用暈眩代替；0096 自鳴只對射程內敵人；0140／0144 寒鑄給隊友護盾的部分目前沒有技能會觸發。
+
 ## 2026-12-04 小修第四批：精粹層數、護盾、難度、淨泡特效、旋箭音效、星座彈性、回血音效、打擊感＋三份稽核
 
 使用者 2026-12-04 的清單：

@@ -3,6 +3,7 @@
 // 行為依規格包 behavior/csharp 的 Ai_E_*／Se_E_*；單人遊戲：「友方」效果套在英雄身上。標「本作設計」者為規格沒有或為單人／使用者規則調整。
 // 使用者規則：普攻與招式不影響移動 → 非位移類一律 allowMove。
 
+import { grantUncollidable } from "../uncollidable.js";
 import { emit, ticks, enemiesOf, schedule, moveEntity } from "../world.js";
 import { angleTo, dist, clamp, lerp } from "../geometry.js";
 import { nextFloat } from "../rng.js";
@@ -442,6 +443,7 @@ export const epJusticeGuillotine = {
     holdUnstoppable(hero, skill.def.id);
     emit(world, "cast", { heroId: hero.id, skill: "justiceGuillotine", x: hero.x, y: hero.y, dir });
     castComplete(world, hero, skill); // 施放完成＝建立實例的當下、傷害之前（規格 channel 0；OnCastComplete → OnCastCompleteBeforePrepare；B3：迴響鉚等才收得到這次的命中）
+    grantUncollidable(world, hero, ticks(p.dashTime + p.descendTime)); // 規格 Ai_E_JusticeGuillotine：實例存在期間不可碰撞（衝刺＋落下；不是無敵）
     dashAction(world, hero, skill, slot, dir, travel, p.dashTime, {
       onEnd: (w) => {
         const at = t.alive ? { x: t.x, y: t.y } : start;

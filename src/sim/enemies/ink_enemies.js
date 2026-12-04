@@ -6,6 +6,7 @@
 //   燼角伏獸 inkBeast — 霸體重型：入場踏擊、撲咬（抓住拖走連咬）、落火（7 個火圈）
 // 共用工具（預測位置、拉人、跑位、持續區域）也給首領（ink_bosses.js）用。
 
+import { passesThrough } from "../uncollidable.js";
 import { emit, ticks, moveEntity, schedule } from "../world.js";
 import { angleTo, dist, clamp, circleHitsCircle } from "../geometry.js";
 import { nextFloat, range as randRange } from "../rng.js";
@@ -353,14 +354,14 @@ function pounce(world, e) {
         const box = { kind: "rect", x: self.x, y: self.y, dir, offset: self.r + 1.2, length: 3, width: m.width };
         if (w.heroes.length > 1) { // 多人：矩形碰到的每一位都抓（規格：咬擊序列「全部被抓目標共享計數」）；抓到誰記在 a.data.ids
           for (const h of hitHeroes(w)) {
-            if (a.data.ids?.includes(h.id) || h.invulnUntil > w.tick || !shapeHits(box, h.x, h.y, h.r)) continue;
+            if (a.data.ids?.includes(h.id) || passesThrough(w, h) || !shapeHits(box, h.x, h.y, h.r)) continue;
             a.data.grabbed = true; (a.data.ids ??= []).push(h.id);
           }
           return;
         }
         if (a.data.grabbed) return;
         const h = w.hero; // 撲咬判定：身體前方的矩形碰到英雄就抓住（迴避無敵中抓不到）
-        if (!(h.invulnUntil > w.tick) && shapeHits(box, h.x, h.y, h.r)) a.data.grabbed = true;
+        if (!passesThrough(w, h) && shapeHits(box, h.x, h.y, h.r)) a.data.grabbed = true;
       },
     }),
     {

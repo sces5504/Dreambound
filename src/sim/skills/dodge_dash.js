@@ -1,6 +1,7 @@
 // 迴避（規格 skill.0067 快步）：往移動方向（0.4 秒內有移動）或游標方向衝刺，距離 4.25（最短 2）、速度 22、
-// 時長 T＝距離/22、smoothstep 曲線；期間不可碰撞（以無敵表示）；2 充能、每 3.25 秒補 1；重置普攻冷卻。
+// 時長 T＝距離/22、smoothstep 曲線；期間不可碰撞（規格 UncollidableEffect，不是無敵：src/sim/uncollidable.js）；2 充能、每 3.25 秒補 1；重置普攻冷卻。
 
+import { grantUncollidable } from "../uncollidable.js";
 import { emit, ticks } from "../world.js";
 import { moveEntity } from "../world.js";
 import { dist } from "../geometry.js";
@@ -34,8 +35,7 @@ export const dodgeDash = {
     skill.cooldownTotal = ticks(recharge);
     const duration = Math.max(2, Math.round(ticks(distance / p.speed)));
     hero.action = { kind: "dash", slot, dir, t: 0, duration, distance, ease: EASE[p.ease] ?? EASE.smoothstep, allowMove: false, hitIds: [], keepFacing: !!p.keepFacing, facing: hero.dir };
-    hero.invulnUntil = Math.max(hero.invulnUntil, world.tick + Math.max(1, Math.round(duration * (p.uncollidableRatio ?? 1)))); // 規格 uncollidableRatio（側掠 0.8）
-    hero.dodgeInvuln = true;
+    grantUncollidable(world, hero, duration * (p.uncollidableRatio ?? 1), { dodge: true }); // 規格：不可碰撞 T×uncollidableRatio（側掠 0.8），不是無敵（src/sim/uncollidable.js）
     hero.dodgeStartTick = world.tick;
     hero.phasing = true;
     if (!p.keepFacing) hero.dir = dir;

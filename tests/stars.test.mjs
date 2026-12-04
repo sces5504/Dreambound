@@ -1,6 +1,7 @@
 // 星座（局外成長，規格 catalogs/stars.json）：資料可載入、效果套到英雄、每位角色的格數上限、專屬星與彈性星的限制、run 層效果、
 // 每位角色帶滿全部星座打一場不出 NaN、說明文字都填得出數值。
 import { createContent } from "../src/content/index.js";
+import { REMOVED_CONTENT } from "../src/content/removed.js";
 import { createWorld, stepWorld } from "../src/sim/world.js";
 import { newRun, enterNode, roomSetup, dismantle, heroMaxHp, itemValue } from "../src/run/run.js";
 import { STAR_SLOTS, HERO_STAR_SLOTS, fitStars, starFitsHero, starSlotsFor } from "../src/content/stars.js";
@@ -33,7 +34,8 @@ export default {
   "星座資料：四類都有、規格 305 顆全部收錄、每個處理器都存在"(t) {
     const all = content.all("star");
     for (const c of ["D", "L", "I", "F"]) t.ok(all.some((s) => s.category === c), `類別 ${c}`);
-    t.ok(all.length >= 305, `共 ${all.length} 顆`);
+    const removedStars = [...REMOVED_CONTENT].filter((id) => id.startsWith("star.")).length; // 使用者刪掉的星（src/content/removed.js）
+    t.ok(all.length + removedStars >= 305, `共 ${all.length} 顆（另刪除 ${removedStars} 顆）`);
     for (const s of all) t.ok(typeof STAR_HANDLERS[s.behavior] === "function", `${s.id} 的處理器 ${s.behavior} 不存在`);
     const refs = new Set(all.map((s) => s.sourceRef));
     t.eq(refs.size, all.length, "每顆星對到不同的規格類別");
@@ -81,7 +83,7 @@ export default {
     t.eq(run.stars.map((s) => s.id), ["star.lac_attack_damage"]);
     const mine = newRun(content, { seed: 3, heroId: "hero.verdedge", stars: [{ id: "star.mist_attack_damage", level: 4 }] });
     t.eq(mine.stars.length, 1);
-    const ids = starsForRun(content, { starsByHero: { "hero.flinttrail": ["star.lac_attack_damage", "star.mist_attack_damage"] } }, "hero.flinttrail").map((s) => s.id);
+    const ids = starsForRun(content, { history: [{}], starsByHero: { "hero.flinttrail": ["star.lac_attack_damage", "star.mist_attack_damage"] } }, "hero.flinttrail").map((s) => s.id);
     t.eq(ids, ["star.lac_attack_damage"], "星座盤帶進新局時也過濾");
   },
   "彈性星：只在裝著指定技能時生效（綻夢：閃刺充能 −2、冷卻 −6 秒）"(t) {
@@ -127,7 +129,11 @@ export default {
   },
   "起始技能等級與拆解加成（run 層）"(t) {
     const run = newRun(content, { seed: 3, heroId: "hero.verdedge", stars: [{ id: "star.start_skill", level: 4 }, { id: "star.dismantle_bonus", level: 5 }] });
-    t.eq(run.equipment.slots.q.level, 4);
+    t.eq(run.equipment.slots.q.level, 1, "起始技能照舊 1 級（規格：宿慧之星是另外給一個記憶）");
+    const extra = ["w", "e"].map((k) => run.equipment.slots[k]).filter(Boolean);
+    t.eq(extra.length, 1, "多一個隨機記憶放進空槽");
+    t.eq(extra[0].level, 4, "等級 4");
+    t.eq(content.get(extra[0].id).slot, "any", "從一般記憶池抽");
     run.phase = "room";
     run.items[run.currentNode] = [{ uid: 500, kind: "essence", id: "essence.cycle_mark", quality: 100, x: 1, y: 1 }];
     t.eq(dismantle(content, run, 500).gained, Math.round(Math.round((30 + 7) * 0.75) * 1.15));
@@ -153,18 +159,31 @@ export default {
     const b = shopAt(newRun(content, { seed: 3, heroId: "hero.verdedge", stars: full(["star.haggler", "star.mist_start_gold"]) }));
     if (a && b) {
       for (const g of a) t.eq(g.price, itemValue(content, g), "沒有星座：價格不變");
-      for (let i = 0; i < a.length; i++) t.eq(b[i].price, Math.round(itemValue(content, b[i]) * (1 - 0.18 + 0.1)), "折扣 18%、加價 10%");
+      for (let i = 0; i < a.length; i++) t.eq(b[i].price, Math.round(itemValue(content, b[i]) * (1 - 0.18) * (1 + 0.1)), "折扣 18%、加價 10%（規格逐顆相乘）");
     }
   },
-  "不屈之星：致命傷改為無敵；霧鏡之星：定時擋下一次傷害"(t) {
+  "不屈之星：致命傷保留 25% 生命、無敵、周圍敵人暈眩（每局一次）；霧鏡之星：受傷後 1 秒免疫"(t) {
     const { w } = worldWith([{ id: "star.fatal_protection", level: 4 }, { id: "star.post_hit_immune", level: 3 }]);
     const h = w.hero;
     const src = { team: "enemy", stats: { critChance: 0 }, x: h.x, y: h.y - 1 };
-    t.ok(dealDamage(w, { source: src, target: h, base: 50, type: "true" }) && h.hp === h.maxHp, "第一下被霧鏡擋掉");
+    dealDamage(w, { source: src, target: h, base: 50, type: "true" });
+    t.ok(h.hp < h.maxHp, "觸發的那一下照樣吃到（規格 OnTakeDamage 之後才給免疫）");
+    const hp = h.hp;
+    dealDamage(w, { source: src, target: h, base: 50, type: "true" });
+    t.eq(h.hp, hp, "接下來 1 秒免疫傷害");
+    for (let i = 0; i < 70; i++) stepWorld(w, idle());
     h.invulnUntil = 0;
+    const foe = w.entities.find((e) => e.alive && e.team === "enemy" && e.type === "enemy");
+    if (foe) { foe.x = h.x + 2; foe.y = h.y; }
     dealDamage(w, { source: src, target: h, base: 99999, type: "true" });
-    t.eq(h.hp, 1, "致命傷保留 1 生命");
+    t.eq(h.hp, Math.round(h.maxHp * 0.25), "致命傷保留 25% 生命");
     t.ok(h.invulnUntil > w.tick, "並進入無敵");
+    if (foe) t.ok(foe.statuses.stun, "周圍敵人暈眩");
+    t.ok(h.starState["star.fatal_protection"].used, "用過了（存在 starState，跨房保留）");
+    h.invulnUntil = 0;
+    for (let i = 0; i < 70; i++) stepWorld(w, idle());
+    dealDamage(w, { source: src, target: h, base: 99999, type: "true" });
+    t.ok(h.hp <= 0 || !h.alive, "第二次不再保護");
   },
   "條件與事件星：低血時護甲＋；受傷減免＋；迴避後移速＋"(t) {
     const ves = content.all("hero").find((h) => h.sourceRef === "hero.0001");
@@ -196,7 +215,7 @@ export default {
     const bis = content.all("hero").find((x) => x.sourceRef === "hero.0002");
     if (bis) {
       const b = worldWith(full(["star.bis_attune"]), bis.id).w, bh = b.hero, ad = bh.stats.attackDamage;
-      for (let k = 0; k < 20; k++) for (const fn of bh.hooks.onBasic) fn(b, bh, {});
+      for (let k = 0; k < 20; k++) for (const fn of bh.hooks.onBasicHit) fn(b, bh, null, {}); // 規格 OnAttackHit：普攻命中才疊
       t.eq(bh.stats.attackDamage, ad + 8 * 1.5, "共鳴最多 8 層");
       dealDamage(b, { source: { team: "enemy", stats: { critChance: 0 }, x: bh.x, y: bh.y - 1 }, target: bh, base: 5, type: "true" });
       t.eq(bh.stats.attackDamage, ad, "受傷後全部失去");

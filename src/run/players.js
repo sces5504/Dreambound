@@ -13,9 +13,9 @@ import { newRun } from "./run.js";
 /** 每位玩家各自一份的欄位（其餘都是全隊共用）。新增一局狀態時要決定放哪邊：跟「這個人」有關的才放這裡。 */
 export const PLAYER_FIELDS = [
   "heroId", "stars", "equipment", "hp", "level", "exp", "held", "gold", "dust", "platinum",
-  "chaos", "smallSoul", "permStats", "itemState", "gemState",
+  "chaos", "smallSoul", "permStats", "itemState", "gemState", "starState", "tradePotions", // tradePotions：買賣藥香每位商人用了幾次（依節點）；starState：星座的跨房狀態（依星 id，src/sim/stars.js）
   "roomEntry", // 進房時的快照（生命、等級、經驗每人不同；nodeIndex、roomSeed 每人存一樣的值）
-  "ingredients", "compassQuest", "starRerolls", "firstGemDone", "firstColdGemDone", "dejavu",
+  "ingredients", "compassQuest", "starRerolls", "firstGemDone", "firstColdGemDone", "firstBossGemDone", "dejavu",
   "knockedOut", // 倒地中（帶到下一個房間，直到被救起或換區；src/sim/knockout.js）
   "shops", // 商人的貨架：每位玩家各一份、各付各的（規格 COOP_RULES 第 3 節「商人以玩家穩定身分保存各自商品陣列」）
 ];

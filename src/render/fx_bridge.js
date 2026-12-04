@@ -6,6 +6,7 @@
 
 import { createFx, createFrame } from "../vendor/pixelfx/core/index.js";
 import "./pixelfx_guard.js"; // 擋下 vendor Painter.line 遇到 NaN 座標時的無限迴圈
+import { setPaintScale } from "./pixelfx_scale.js"; // 通用縮放（配方 scale／fitScale → extra.scale）
 import { makeCanvas } from "./pixel.js";
 import { allFxNames } from "../content/fx_recipes.js";
 
@@ -61,7 +62,7 @@ export function createFxBridge() {
       if (!mod) { loadOne(name); return null; } // 還沒載入：開始載入，這次先不播
       const fx = createFx(mod, { seed: (Math.random() * 1e6) | 0, ...opts });
       if (extra.skip > 0) fx.update(extra.skip); // 略過開頭（讓有前搖的特效在命中瞬間就到主要畫面）
-      const inst = { fx, x, y, follow: extra.follow ?? null, until: extra.until ?? null, layer: extra.layer ?? "front", scale: extra.scale ?? 1, speed: extra.speed ?? 1 };
+      const inst = { fx, x, y, follow: extra.follow ?? null, until: extra.until ?? null, layer: extra.layer ?? "front", scale: extra.scale ?? 1, scaleY: extra.scaleY ?? extra.scale ?? 1, speed: extra.speed ?? 1 };
       live.push(inst);
       return inst;
     },
@@ -94,7 +95,10 @@ export function createFxBridge() {
         if (sx < -260 || sy < -260 || sx > w + 260 || sy > h + 260) continue;
         inst.fx.options.x = sx;
         inst.fx.options.y = sy;
+        const scaled = inst.scale !== 1 || inst.scaleY !== 1;
+        if (scaled) setPaintScale(inst.scale, inst.scaleY);
         inst.fx.draw(frame);
+        if (scaled) setPaintScale(1);
         any = true;
       }
       if (!any) return;

@@ -7,6 +7,7 @@ import { clamp, dist } from "../geometry.js";
 import { fixStarRelease } from "./hero_flinttrail.js";
 import { forgeThrowRelease, frostGuardRelease } from "./hero_rimeforge.js";
 import { novaRadius } from "../batches/heroes_more_b_yubar.js";
+import { echoChargeRatio } from "../batches/heroes_more_aurena.js";
 
 const lerp = (a, b, k) => a + (b - a) * k;
 const ray = (hero, dir, start, length, width) => ({ kind: "rect", x: hero.x, y: hero.y, dir, offset: start + length / 2, length, width });
@@ -60,7 +61,7 @@ const PREVIEW = {
   // 迴響圈（星座「蓄印」）：在自己腳下展開，範圍隨蓄力放大
   aurenaEchoRing(w, hero, sk, a) {
     if (!a.echoCharge) return null;
-    const p = sk.params, k = Math.min(1, a.t / a.max);
+    const p = sk.params, k = echoChargeRatio(a);
     return { shapes: [{ kind: "circle", x: hero.x, y: hero.y, r: p.radius * (1 + (p.star?.rangeAmp ?? 0) * k) }], k };
   },
   // 暮雨：墨點落在 13 格內的敵人身上（顯示索敵範圍）

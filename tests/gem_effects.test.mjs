@@ -8,7 +8,7 @@ import { newRun, enterNode, heroMaxHp, heroSetupOf, sellValue, advanceZone, plac
 import { applyWorldFlags } from "../src/run/run_events.js";
 import { applyClearGains } from "../src/run/gem_effects.js";
 import { useRoomProp, addChaosChoices, useEditShrine, editShrineCost } from "../src/run/room_props.js";
-import { doubleChaos, starsOnBossKill } from "../src/run/star_effects.js";
+import { doubleChaos, starsOnBossKill, starsOnTrade } from "../src/run/star_effects.js";
 import { createWorld, stepWorld, addEntity } from "../src/sim/world.js";
 import { applyRunEffects } from "../src/sim/batches/roommods_more.js";
 
@@ -226,7 +226,7 @@ export default {
     t.ok(r.ok);
     t.eq(run.dust - dust0, Math.round(r.gold * 1.5));
   },
-  "星座（房內）：敲礦（金礦石另得金幣夢塵）、買賣藥香（商人房金幣變動掉回復球）"(t) {
+  "星座（房內）：敲礦（金礦石另得金幣夢塵）、買賣藥香（每位商人最多 3 次）"(t) {
     const lac = newRun(content, { seed: 3, heroId: "hero.flinttrail", stars: [star("star.lac_stone_bonus")] });
     const w = world(lac);
     const stone = addEntity(w, { type: "prop", kind: "goldStone", team: "enemy", x: 5, y: 5, r: 0.5, hp: 1, maxHp: 1, gold: 10, statuses: {}, shields: [] });
@@ -234,13 +234,15 @@ export default {
     for (let i = 0; i < 3; i++) stepWorld(w, idle());
     t.eq(w.stats.goldGained, 12);
     t.eq(w.stats.dustGained, 12);
+    // 買賣藥香（規格 Se_Star_L_PotionOnBuyOrSell）：每位商人最多 v 次，跨造訪保留（run.tradePotions）
     const trader = newRun(content, { seed: 3, heroId: "hero.verdedge", stars: [star("star.potion_on_trade")] });
-    const m = createWorld({ content, roomId: "room.merchant_glade", roomSeed: 1, nodeType: "merchant", encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetup: heroSetupOf(trader, 200) });
-    m.loot = { gold: 100, merchant: { x: 15, y: 8.5 } };
-    for (let i = 0; i < 12; i++) stepWorld(m, idle());
-    m.loot.gold = 40; // 買了東西
-    for (let i = 0; i < 12; i++) stepWorld(m, idle());
-    t.eq(m.entities.filter((e) => e.type === "pickup" && e.kind === "regenOrb").length, 1, "掉一個回復球");
+    trader.currentNode = 4;
+    const uses = [1, 2, 3, 4].map(() => starsOnTrade(content, trader));
+    t.eq(uses, [true, true, true, false], "同一位商人最多 3 次");
+    trader.currentNode = 5;
+    t.ok(starsOnTrade(content, trader), "另一位商人重新算");
+    const plain = newRun(content, { seed: 3, heroId: "hero.verdedge" });
+    t.ok(!starsOnTrade(content, plain) && !("tradePotions" in plain), "沒帶星：不寫欄位");
   },
   "清房摘要：沒有這些精華時 onRoomCleared 不加任何欄位"(t) {
     const run = newRun(content, { seed: 3, heroId: "hero.verdedge" });

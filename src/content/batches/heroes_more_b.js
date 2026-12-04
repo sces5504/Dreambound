@@ -185,6 +185,7 @@ const CINDERLOOM = [
     // 無敵、不受碰撞、移速 +40%；其他技能（含迴避，不含普攻）冷卻分 4 次（第一次立即、每 0.25 秒一次）各減 (3+0.5L)/4 秒。
     id: "skill.still_breath", kind: "skill", slot: "r", behavior: "stillBreath", nameKey: "skill.still_breath.name", descKey: "skill.still_breath.desc", sourceRef: "skill.0125",
     icon: { shape: "wind", hue: "#e8e0ff" }, fx: STAR,
+    descTags: ["light"], // 規格 DescriptionTags 有 Light（沒有傷害，從資料推不出來）：Yubar 星座「聚光」「群星天災」會算它
     params: { cooldown: 12, duration: 1, speedBonus: 0.4, cutBase: 3, cutPerLevel: 0.5, ticks: 4 },
   },
   {
@@ -381,9 +382,10 @@ const fx = {
   "skill.ether_loop": { cast: [], proj: [e("lightning/ball-lightning", { light: 0.3 })], strike: [e("explosions/plasma-explosion", { speed: 1.4, light: 0.4 }), e("nature/root-snare", { speed: 1.4 })] }, // 迴乙光：乙太球＋爆炸定身
   // 碎穹耀：蓄力中只有越長越大的星光地面（每 1/3 秒一個 zone 事件，半徑＝星體目前大小），引爆（strike）才有爆炸
   // 使用者 2026-12-03「一按下去就有爆炸特效，應該要是蓄力完炸才有特效」：原本 zone 用 plasma-explosion，按下去就開始一直炸
-  "skill.nova_burst": { cast: [], zone: [e("custom/ground-zone", { fit: true, hold: "seconds", layer: "back", light: 0.2, pal: ["#100a24", "#2a1f60", "#5a4ab0", "#a89aff", "#d8ccff", "#fff0b0", "#ffffff"], opts: { motes: 1.2 } })], strike: [e("explosions/plasma-explosion", { speed: 1.5, light: 0.5 }), e("arcane/mana-burst", { speed: 1.8 })] },
+  "skill.nova_burst": { cast: [], zone: [e("custom/ground-zone", { fit: true, hold: "seconds", layer: "back", light: 0.2, pal: ["#100a24", "#2a1f60", "#5a4ab0", "#a89aff", "#d8ccff", "#fff0b0", "#ffffff"], opts: { motes: 1.2 } })], strike: [e("explosions/plasma-explosion", { speed: 1.5, light: 0.5 }), e("arcane/mana-burst", { speed: 1.8 })], proc: [e("shadow/black-hole", { life: 0.75, dy: 66 /* 黑洞中心在原點上方：拉回落點（同吞星渦） */, layer: "back", light: 0.35, pal: ["#100a24", "#2a1f60", "#5a4ab0", "#a89aff", "#d8ccff", "#fff0b0", "#ffffff"] })] }, // proc：星座「引力星」的拉近
   // 崩星幕：增益期間頭上光環＋腳下虛線環（使用者指示 2026-12-03：持續型增益期間身上要有特效；護盾被打破後法力加成還在，光環照樣留到增益結束）
-  "skill.star_cataclysm": { buff: [e("arcane/rune-circle", { at: "hero", follow: true, hold: 1.2, layer: "back", light: 0.25 }), ...heldFx("holy/halo", onState("until"), { light: 0.3 }), ...ringAura(onState("until"), { radius: 14 })], fall: [e("fire/meteor", { speed: 1.24, light: 0.4 })], strike: [e("arcane/mana-burst", { speed: 2, light: 0.35 })] }, // 墜星劫：護盾＋三顆隕石（每顆 fall 開始落下、著地＝一次 strike；隕石自己有撞擊爆炸）
+  "skill.star_cataclysm": { buff: [e("arcane/rune-circle", { at: "hero", follow: true, hold: 1.2, layer: "back", light: 0.25 }), ...heldFx("holy/halo", onState("until"), { light: 0.3 }), ...ringAura(onState("until"), { radius: 14 })], fall: [e("fire/meteor", { speed: 1.24, light: 0.4 })], strike: [e("arcane/mana-burst", { speed: 2, light: 0.35 })],
+    zone: [e("custom/ground-zone", { fit: true, hold: "seconds", layer: "back", light: 0.25, pal: ["#1a0c10", "#4a1f20", "#a04a20", "#e08a30", "#ffd27a", "#fff0b0", "#ffffff"], opts: { motes: 1.4 } })] }, // zone：星座「焦土」的灼場 // 墜星劫：護盾＋三顆隕石（每顆 fall 開始落下、著地＝一次 strike；隕石自己有撞擊爆炸）
   "skill.still_breath": { buff: [e("water/ripples", { at: "hero", follow: true, hold: 1, light: 0.25 })] }, // 靜息：平靜的波紋
   "skill.exotic_core": { stack: [], strike: [e("shadow/black-hole", { speed: 2, life: 0.5, light: 0.4 })] }, // 異質核：異質能量爆炸
   // 既有角色的額外特性

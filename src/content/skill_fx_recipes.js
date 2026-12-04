@@ -11,7 +11,8 @@
 //   精華用 proc（essence.proc 事件）與 proj。
 // 每個項目：{ fx: 特效名, at, turn, fit, k, speed, skip, light, layer, follow, hold, native, opts }
 //   at：origin（預設：判定形狀中心／事件位置）、hero（英雄）、start（長條起點）、tip（判定最遠端）、mid（長條中段）、end（衝刺／瞬移終點）
-//   turn：朝技能方向旋轉；fit：依判定範圍設定特效大小（radius／reach／length，k 為倍率）
+//   turn：朝技能方向旋轉；fit：依判定範圍設定特效大小（radius／reach／length，k 為倍率）；沒有大小選項的特效用 scale（固定倍率）或
+//   fitScale（特效原本的半徑像素 → 照判定大小縮放，src/render/pixelfx_scale.js）
 //   speed：播放加速；skip：略過開頭幾秒（讓命中瞬間對上傷害）；light：發光強度；layer："back" 畫在角色後
 //   follow：跟著英雄；hold：持續到 "stance"（架式結束）或秒數；native：保留特效原色（否則用技能顏色重新上色）
 // life：秒數後淡出（循環特效沒寫 hold／life 時預設 0.6 秒）；once：持續區域只產生一次、持續幾秒（perSpot：同一個位置才算同一個）
@@ -50,8 +51,8 @@ export const SKILL_FX = {
   "skill.glacier_stomp": { cast: [], strike: [e("impacts/ground-slam", { fit: "reach", speed: 1.5, light: 0.3 }), e("ice/snowflake-burst", { speed: 1.8, light: 0.3 })] }, // 裂冰踏：踐踏
   // 緋痕：強化還沒用掉的期間，頭上一顆紅色小星＋腳邊紅色光點（使用者指示 2026-12-03：持續型增益期間身上要有特效；原本的 status/rage 會把替身人形畫在英雄身上，換掉）
   "skill.crimson_mark": { cast: [...glintAura(onState("activeUntil")), ...riseAura(onState("activeUntil"), { count: 8 })], strike: [e("impacts/crit-hit"), e("status/bleeding", { at: "target", follow: "target", actor: "required", hold: "seconds", speed: 1.4 })] }, // 緋痕：強化一擊＋流血（用目標自己的精靈、跟著目標、持續整段流血；原本 0.6 秒，稽核 B16）
-  "skill.frost_fang": { dash: [], strike: [e("melee/claw-swipe", { at: "tip", turn: true }), e("ice/snowflake-burst", { at: "tip", speed: 2.5, skip: 0.4, light: 0.15 })] }, // 霜牙雙掃：爪擊
-  "skill.twin_balance": { dash: [], strike: [e("custom/arc-sweep", { at: "hero", follow: true, aim: true, fit: "radius", evOpts: ["halfArc", "physical"], light: 0.4 })] }, // 雙衡劍：貼地掃過整個半徑 5 的 180° 半圓（規格判定），物理暖白／魔法冷青
+  "skill.frost_fang": { dash: [], strike: [e("custom/crescent-slash", { at: "hero", follow: true, aim: true, fit: "radius", k: 0.95, evOpts: ["halfArc", "stage"], light: 0.25, opts: { claws: 3 } }), e("ice/snowflake-burst", { at: "tip", speed: 2.5, skip: 0.4, light: 0.15 })] }, // 霜牙雙掃：三道冰色爪痕掃過扇形（第二段反方向；使用者 2026-12-04「要有明顯的爪擊特效」）
+  "skill.twin_balance": { dash: [], strike: [e("custom/crescent-slash", { at: "hero", follow: true, aim: true, fit: "radius", evOpts: ["halfArc", "physical"], light: 0.4, opts: { twin: true } })] }, // 雙衡劍：兩道貼著判定外緣的新月刀光（半徑 5 的 180° 半圓，規格判定；pixelfx sword-slash 的畫法改成俯視，使用者 2026-12-04），物理暖白／魔法冷青
   "skill.wall_breaker": { cast: [], strike: [e("impacts/blunt-hit", { at: "near", turn: true }), e("impacts/ground-slam", { at: "near", speed: 2, opts: { reach: 40 }, light: 0.3 })] }, // 震壁拳：掌擊
   "skill.swift_slash": { dash: [e("melee/sword-slash", { at: "hero", follow: true, ahead: 0.6, turn: true, opts: { radius: 30 } }), e("spawn/poof", { at: "hero", speed: 2.4, life: 0.4, light: 0.1 })] }, // 疾掠：前衝斬（斬光跟著英雄一起衝：撞牆提早停下也畫在實際位置，原本 at "end" 用預計距離，稽核 C4）
   "skill.whirl_blade": { buff: [] }, // 迴刃：旋轉斬（每段 spin.tick 在 event_fx 用 melee/spin-slash）

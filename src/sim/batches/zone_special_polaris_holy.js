@@ -3,6 +3,7 @@
 // 判定一律先有預警（spawnArea 會畫形狀與倒數）；不傷害的招（位移、護甲、自淨、反制、召喚）也先畫範圍（aim／holy 樣式）。
 // 誰在什麼時候放哪招由 zone_special_polaris.js 的晝相 AI 決定（BOSS_POLARIS.md「Holy AI」）。
 
+import { passesThrough } from "../uncollidable.js";
 import { startAction, setCooldown, channelOf, postOf, createEnemy } from "../enemies/common.js";
 import { spawnProjectile } from "../projectiles.js";
 import { heal, dealDamage } from "../combat.js";
@@ -194,7 +195,7 @@ export function triggerCounter(world, e, slot) {
   spawnProjectile(world, {
     source: e, x: e.x, y: e.y, dir: angleTo(e.x, e.y, h.x, h.y), speed: m.speed, maxSpeed: m.maxSpeed, accel: m.accel, r: 0.3, maxDist: 80, homingId: h.id, turnRate: 14, passWalls: true, style: "bossBolt", damage: 0,
     onHitRaw: (w, t) => {
-      if (t.type !== "hero" || t.invulnUntil > w.tick) return false; // 迴避／無敵中穿過
+      if (t.type !== "hero" || passesThrough(w, t)) return false; // 迴避／無敵中穿過
       applyStatus(w, t, "stun", { duration: m.stun, source: e }); // 規格：先暈，再驗技能
       disarm(w, e, t, slot);
       return true;
