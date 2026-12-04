@@ -13,4 +13,5 @@ export const REMOVED_CONTENT = new Set([
   "skill.permafrost", // 萬年封凍
   "star.more_shrine_items", // 豐饒之星（規格 star.0037；使用者 2026-12-04 刪除）
   "star.lac_cannon_push", // 重膛（規格 star.0178；使用者 2026-12-04 刪除）
+  "essence.shield_heart", // 護盾之心（規格 essence.0096 Gem_L_Supersymmetry；使用者 2026-12-05 刪除）
 ]);
