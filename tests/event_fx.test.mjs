@@ -1,6 +1,11 @@
 // 事件 → 特效配方的挑選（src/render/event_fx.js）：真的由模擬發出事件，交給 handleEvents，看它查了哪一條配方。
 // 畫面的東西都用假的（只記「播了哪個配方鍵」），所以在 node 裡就能跑。
 // 起因（2026-12-08）：emit 會把資料裡的 kind 改放到 subKind，夢塵石破碎的專屬特效因為還在比 ev.kind 而從來沒播過。
+// 預設查表（架構整理第 3 輪 #26）：沒有專屬分支的事件，配方表有同名的配方就播；分派裡不能再寫「只轉給同名配方」的分支。
+import { readFileSync } from "node:fs";
+import { EVENT_FX } from "../src/content/fx_recipes.js";
+import { allEvents } from "../src/sim/event_catalog.js";
+import { scanConsumerRefs } from "../tools/event_scan.mjs";
 
 import { breakProp } from "../src/sim/room_mods.js";
 import { createEventFx } from "../src/render/event_fx.js";
@@ -21,6 +26,18 @@ function fakeScreen() {
   return { rc, played };
 }
 
+/** 直接把幾個事件交給分派（不經過 emit），回傳查了哪些配方鍵。 */
+function keysFor(events) {
+  const world = room();
+  const { rc, played } = fakeScreen();
+  createEventFx(rc).handleEvents(events.map((ev, i) => ({ seq: i + 1, tick: 0, x: 5, y: 5, ...ev })), world);
+  return played;
+}
+
+/** 事件特效的大分派裡有專屬分支的事件名稱。 */
+const BRANCHES = new Set(scanConsumerRefs().filter((r) => r.at.startsWith("src/render/event_fx.js") && r.how === "case").map((r) => r.name));
+const SUB_MODULES = ["mirage.", "miniboss.", "curse.", "lucid."]; // 這些前綴先交給子模組（mirage_fx.js、miniboss_fx.js、curse_fx.js）
+
 /** 打碎一個道具，回傳畫面為它查的配方鍵。 */
 function keysForBrokenProp(kind, extra) {
   const world = room();
@@ -35,5 +52,24 @@ export default {
   "夢塵石破碎播紫色晶屑，金礦石破碎播金幣（兩種石頭的特效不一樣）"(t) {
     t.eq(keysForBrokenProp("dreamStone", { dust: 3, propIndex: 0 }), ["prop.break.dust"], "夢塵石");
     t.eq(keysForBrokenProp("goldStone", { gold: 5, propIndex: 1 }), ["prop.break"], "金礦石");
+  },
+
+  "預設查表：沒有專屬分支、配方表有同名配方的事件，發出後播那份配方（例：經驗、金幣、英雄出現）"(t) {
+    for (const kind of ["exp.gain", "gold.gain", "hero.spawn"]) {
+      t.ok(!BRANCHES.has(kind) && EVENT_FX[kind], `${kind} 應該沒有專屬分支、配方表有同名配方`);
+      t.eq(keysFor([{ kind, amount: 3 }]), [kind], kind);
+    }
+  },
+
+  "預設查表：配方表沒有同名配方、也沒有專屬分支的事件不會出錯，什麼都不播"(t) {
+    const quiet = allEvents().map((e) => e.name).filter((n) => !BRANCHES.has(n) && !EVENT_FX[n] && !SUB_MODULES.some((p) => n.startsWith(p)));
+    t.ok(quiet.length > 0, "找不到這種事件（目錄裡全部都有分支或配方？）");
+    t.eq(keysFor(quiet.map((kind) => ({ kind }))), [], `這些事件不該播任何配方：${quiet.join(", ")}`);
+  },
+
+  "分派裡沒有「只把事件轉給同名配方」的分支（那種事件靠預設查表：在配方表 EVENT_FX 加一筆就好）"(t) {
+    const src = readFileSync(new URL("../src/render/event_fx.js", import.meta.url), "utf8");
+    const forwarding = [...src.matchAll(/^\s*case "([\w.]+)":\s*run\("\1", ev, world\);\s*break;/gm)].map((m) => m[1]);
+    t.eq(forwarding, [], "src/render/event_fx.js 有純轉發的分支：刪掉它，在 src/content/fx_recipes.js 的 EVENT_FX 加同名的配方就會播（預設查表）");
   },
 };

@@ -83,14 +83,17 @@ export default {
     for (const r of EVENT_SOUNDS) if (r.silent) t.ok(typeof r.silent === "string" && r.silent.length > 1, `${r.event} 的刻意安靜要寫理由`);
   },
 
-  "畫面的事件特效配方表（EVENT_FX）每個鍵都有人用：字面引用、EVENT_FX.鍵、或樣板字串組出來（前綴）"(t) {
+  "畫面的事件特效配方表（EVENT_FX）每個鍵都有人用：字面引用、EVENT_FX.鍵、樣板字串組出來（前綴）、或同名事件的預設查表"(t) {
     const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : p.endsWith(".js") ? [p] : []; });
     const src = [...walk(join(ROOT, "src/render")), ...walk(join(ROOT, "src/ui"))].map((f) => readFileSync(f, "utf8")).join("\n")
       .replace(/\.kind\s*[!=]==?\s*"[\w.]+"/g, ""); // 比對種類的字串不算「用到配方」（例：draw_world.js 的實體 phantom）
     const literal = new Set([...src.matchAll(/["'`]([\w.]+)["'`]/g)].map((m) => m[1]));
     const prop = new Set([...src.matchAll(/\bEVENT_FX\.(\w+)/g)].map((m) => m[1]));
     const prefixes = [...new Set([...src.matchAll(/`([\w.]+\.)\$\{/g)].map((m) => m[1]))];
-    const used = (k) => literal.has(k) || prop.has(k) || prefixes.some((p) => k.startsWith(p));
+    // 預設查表（src/render/event_fx.js 的 default）：事件名稱的配方、事件沒有專屬分支、不是先交給子模組的前綴 → 發出時就播
+    const branches = new Set(refs.filter((r) => r.how === "case" && r.at.startsWith("src/render/event_fx.js")).map((r) => r.name));
+    const byDefault = (k) => names.has(k) && !branches.has(k) && !["mirage.", "miniboss.", "curse.", "lucid."].some((p) => k.startsWith(p));
+    const used = (k) => literal.has(k) || prop.has(k) || prefixes.some((p) => k.startsWith(p)) || byDefault(k);
     const unused = Object.keys(EVENT_FX).filter((k) => !used(k) && !UNUSED_RECIPES[k]);
     t.ok(!unused.length, `這些 EVENT_FX 的鍵沒有人用（刪掉，或確認是從事件組出來的）：${unused.join(", ")}`);
     for (const k of Object.keys(UNUSED_RECIPES)) {

@@ -14,7 +14,7 @@
 | #23 | 目錄 module（名稱）＋執行時檢查 | #22 | 做完（2026-12-08） |
 | #24 | 欄位＋執行時檢查欄位 | #23 | 做完（2026-12-08） |
 | #25 | 消費者對上目錄、收掉現有缺口 | #24 | 做完（2026-12-08） |
-| #26 | 畫面的純轉發分支改成預設查表 | #25 | 還沒做 |
+| #26 | 畫面的純轉發分支改成預設查表 | #25 | 做完（2026-12-08） |
 | #27 | 收尾（指南＋自動檢查＋清單＋程式審查） | #26 | 還沒做 |
 
 **照編號做，一張一張，不平行。** 每張做完：`npm test` 全過 → 三份快照跟基準一樣 → commit 到 `arch/refactor`（不推送）→ 在票上留言 → 手動關票 → 更新這張表。
@@ -159,6 +159,28 @@
 - **事件發出位置的工具** `tools/audio/event_sites.mjs` 的 `scanEmits` 改成以目錄為準：字面名稱用 `scanEmitSites`（可以跨行），算出來的名稱用目錄的 `COMPUTED`；原始碼有目錄沒有的名稱、或算出來的位置沒登記就丟錯。重新產生 `src/audio/event_sites.js` 與 `docs/AUDIO.md`：212 種事件（以前 193 種），「對照表沒列」0 個。
 - 紅燈看過：`event_fx.js` 加 `case "hit.typo"`、音效表加 `boss.typo` 一列 → 消費者檢查各紅；`bomb.throw` 改成 `bomb.thrown` → 工具丟錯並指出位置。改回全綠。
 - 三份快照跟基準一樣（刪掉的分支與列本來就不會執行）。整套測試 1389 通過，53.8 秒。
+
+### #26 做完之後（2026-12-08）：預設查表
+
+- `src/render/event_fx.js` 的 `default`：先照舊交給子模組（`mirage.`、`miniboss.`、`curse.`／`lucid.`，順序不變），其餘的 `else if (EVENT_FX[ev.kind]) run(ev.kind, ev, world)`。跟原本的純轉發分支是同一個呼叫（`fxp.play(EVENT_FX[鍵], ev, world, null, 鍵)`）。
+- 刪掉的純轉發分支 25 個（開工時重數，跟 #22 的名單一樣）：`block`、`windTrail`、`shield`、`smallSoul.hit`、`ink.volley`、`boss.jump`、`enemy.whirl`、`enemy.rush`、`enemy.land`、`enemy.stalk`、`enemy.summon`、`lava.breath`、`spin.end`、`summon.spawn`、`hero.spawn`、`exp.gain`、`gold.gain`、`dust.gain`、`rmm.stardust`、`rmm.ambushShot`、`rmm.hunterArrive`、`orb.expire`、`hero.bossHeal`、`orb.pickup`、`bomb.throw`。分派剩 112 個 case。
+- 開工前確認過：目錄裡**沒有**「沒有專屬分支、也不走子模組前綴、配方表卻有同名配方」的事件——所以預設查表不會讓任何之前不播的事件開始播。子模組前綴的事件有 14 個有同名配方（`miniboss.*`、`curse.*`、`lucid.*`），前綴先判斷，不會播兩次。
+- 測試（`tests/event_fx.test.mjs`）：沒有專屬分支的 `exp.gain`、`gold.gain`、`hero.spawn` 播同名配方；沒有分支也沒有配方的事件全部丟進去什麼都不播、不出錯；分派裡不能再有 `case "X": run("X", ev, world); break;`（訊息：在 EVENT_FX 加一筆就好）。`tests/event_consumers.test.mjs` 的「每個配方鍵都有人用」多認一種：同名事件的預設查表。
+- 紅燈看過：把 `gold.gain` 的純轉發分支加回去 → 兩條紅。
+- 預覽（靜音分頁）看過：在房間裡發 `gold.gain`、`exp.gain`、`hero.spawn`，金幣、經驗光點、出現光環都照樣播，主控台沒有錯誤。
+- 三份快照跟基準一樣（`event_snapshots.test.mjs` 的「純轉發 25 個每個都播出特效」照樣過）。整套測試 1391 通過，54.6 秒。
+
+### 給 #27（收尾）的接手筆記
+
+- 已經有的自動檢查（#27 只要各看一次紅燈、缺的補）：
+  1. 另外發明沒登記的事件名稱：執行時 `tests/run_all.mjs`＋`checkEvent`（名稱與欄位）；靜態 `tests/event_catalog.test.mjs`（字面名稱、算出來的名稱、字面欄位）；`tools/audio/event_sites.mjs` 也會丟錯。
+  2. 消費者引用不存在的名稱：`tests/event_consumers.test.mjs`（畫面、介面、連線、聲音、圖鑑、星座；音效表兩個方向）。
+  3. 畫面分派裡新寫純轉發分支：`tests/event_fx.test.mjs` 最後一條。
+  - 還沒擋的：子模組（`miniboss_fx.js`、`curse_fx.js`）裡也有「同名配方原樣播」的 case（它們不經過 `event_fx.js` 的預設查表）；要不要也收成預設查表，#27 決定（收的話快照照樣要一樣）。
+- 指南要寫「新增一個事件」的三步（目錄登記名稱＋欄位 → 只要播特效就在 `EVENT_FX` 加同名配方、要震動／標記才寫分支 → 音效表一列），範例可以用 `gold.gain`（沒有分支、靠預設查表）。欄位的樣子：`kind`／`subKind`、`COMMON_FIELDS`、多人才有的 `heroId`。
+- 程式審查的起點：`git log --oneline --grep "Round 3 notes:" | tail -1`（`4cb4fd8`）。範圍是 #22–#27 全部。
+- 「發現了但沒改」的清單已經邊做邊寫在最後一節；#27 再加：整套測試沒發出過的 18 個（`run_all.mjs` 的報告）、#26 的子模組純轉發。
+- 進度：`docs/PROGRESS.md` 有（十八）一節；`docs/ARCH_REVIEW_2026-12-08.md` 的進度表第 3 輪寫到「#22–#26 做完」。CLAUDE.md 的檔案地圖已補 `event_consumers.test.mjs`、`event_scan.mjs` 的新函式、`event_catalog.js` 的欄位。
 
 ## 會出事的地方
 

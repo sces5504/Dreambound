@@ -7,7 +7,7 @@ import { buildAllSnapshots, FEEDBACK_URL, SOUND_URL } from "./event_snapshots.mj
 import { diffSnapshot } from "./fx_snapshot.mjs";
 
 // 畫面事件特效裡「純轉發」的分支（2026-12-08 數的 25 個；#26 要把它們改成預設查表）：每一個都要真的經過分派、而且播出特效，
-// 不然刪掉分支之後快照照樣是綠的（證明是空的）。#26 之後它們沒有專屬分支了，這條照樣要成立（預設查表要播出同一份配方）。
+// 不然刪掉分支之後快照照樣是綠的（證明是空的）。#26 之後它們沒有專屬分支了（預設查表：同名配方就播），這條照樣要成立。
 const FORWARDING = ["block", "windTrail", "shield", "smallSoul.hit", "ink.volley", "boss.jump", "enemy.whirl", "enemy.rush", "enemy.land", "enemy.stalk", "enemy.summon", "lava.breath",
   "spin.end", "summon.spawn", "hero.spawn", "exp.gain", "gold.gain", "dust.gain", "rmm.stardust", "rmm.ambushShot", "rmm.hunterArrive", "orb.expire", "hero.bossHeal", "orb.pickup", "bomb.throw"];
 

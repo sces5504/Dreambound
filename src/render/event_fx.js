@@ -135,14 +135,12 @@ export function createEventFx(rc) {
           addLight(ev.x, ev.y, 6, [1, 0.9, 0.6], 1.3, 0.35);
           markers.push({ kind: "text", text: t("fx.parry"), x: ev.x, y: ev.y, t: 0, life: 0.9, color: "#ffe2a0" });
           break;
-        case "block": run("block", ev, world); break;
         case "stagger":
           run("stagger", ev, world);
           flash(0.2); shake(0.45); wave(ev.x, ev.y, 1);
           markers.push({ kind: "text", text: t("fx.stagger"), x: ev.x, y: ev.y - 1, t: 0, life: 1.0, color: "#ffd27a" });
           break;
         case "vanguard.finish": run("vanguard.finish", ev, world); wave(ev.x, ev.y, 1.3); shake(0.5 * PASSIVE_SHAKE.vanguard); flash(0.15, [1, 0.9, 0.6]); break;
-        case "windTrail": run("windTrail", ev, world); break;
         case "chain":
           for (let i = 0; i < ev.points.length - 1; i++) {
             const a = ev.points[i], b = ev.points[i + 1];
@@ -156,7 +154,6 @@ export function createEventFx(rc) {
           if (!noBloom && (lastHeal.get(ev.targetId) ?? -9) + 0.5 < juice.time) { lastHeal.set(ev.targetId, juice.time); run("heal", ev, world); }
           break;
         }
-        case "shield": run("shield", ev, world); break;
         case "status": {
           const key = `${ev.status}${ev.targetId}`;
           if (ev.on && (ev.status === "burn" || ev.status === "stun")) {
@@ -229,10 +226,8 @@ export function createEventFx(rc) {
           run("smallSoul.gain", ev, world);
           markers.push({ kind: "text", text: t("fx.smallSoul").replace("{n}", ev.stacks), x: ev.x, y: ev.y - 1.5, t: 0, life: 1.2, color: "#e2dcff" });
           break;
-        case "smallSoul.hit": run("smallSoul.hit", ev, world); break;
         case "inkStrike.hit": run("inkStrike.hit", ev, world); shake(0.6); wave(ev.x, ev.y, 1.6); break;
         case "boss.partnerDown": markers.push({ kind: "banner", text: t("fx.inkRage"), t: 0, life: 1.6, color: "#ff9a9a" }); break;
-        case "ink.volley": run("ink.volley", ev, world); break;
         case "ink.spear": run("ink.spear", ev, world); shake(0.25); break;
         case "beast.grab": run("beast.grab", ev, world); shake(0.4); break;
         case "beast.bite": run(ev.big ? "beast.bite.big" : "beast.bite", ev, world); shake(ev.big ? 0.35 : 0.15); break;
@@ -254,7 +249,6 @@ export function createEventFx(rc) {
           flash(0.2, [0.8, 0.7, 1]); juice.aberration = 1.2;
           break;
         case "boss.blades": markers.push({ kind: "banner", text: t("fx.hangingBlades"), t: 0, life: 1.0, color: "#c8c0ff" }); break;
-        case "boss.jump": run("boss.jump", ev, world); break;
         case "boss.phase":
           run("boss.phase", ev, world);
           flash(0.5, [1, 0.6, 0.35]); shake(1); wave(ev.x, ev.y, 2.2); juice.aberration = 2;
@@ -274,8 +268,6 @@ export function createEventFx(rc) {
         case "boss.land": run("boss.land", { ...ev, r: 3.5 }, world); shake(0.6); wave(ev.x, ev.y, 1); break;
         case "boss.blink": run("boss.blink", { ...ev, x: ev.toX, y: ev.toY }, world); break;
         case "boss.burst": break;
-        case "enemy.whirl": run("enemy.whirl", ev, world); break;
-        case "enemy.rush": run("enemy.rush", ev, world); break;
         case "enemy.beamGrow": { // 會長出來的光束（聚光浮標）：長度 from → to（seconds 秒）
           const t0 = juice.time, len = () => (ev.from + (ev.to - ev.from) * Math.min(1, (juice.time - t0) / ev.seconds)) * PX;
           run("enemy.beamGrow", { ...ev, length: ev.from, follow: () => ({ x: ev.x * PX, y: ev.y * PX - 6, angle: ev.dir, opts: { length: Math.max(4, len()) } }) }, world);
@@ -309,27 +301,23 @@ export function createEventFx(rc) {
           sustains.push({ until: until + 0.05, fn() { if (!landed && juice.time >= until) { landed = true; run("enemy.jump.land", ev, world); } } });
           break;
         }
-        case "enemy.land": run("enemy.land", ev, world); break;
         case "enemy.rage": {
           const e = entityById(world, ev.entityId);
           if (e) { run("enemy.rage", ev, world); markers.push({ kind: "text", text: t("fx.rage"), x: e.x, y: e.y - 1, t: 0, life: 1.0, color: "#ff8a6a" }); }
           break;
         }
-        case "enemy.stalk": run("enemy.stalk", ev, world); break;
         case "enemy.camo": run(ev.on ? "enemy.camo.on" : "enemy.camo.off", ev, world); break;
         case "miniboss.spawn":
           run("miniboss.spawn", ev, world);
           // 使用者 2026-12-01：小頭目出現時不要有畫面上方的橫幅（規格沒有）；抽到哪個特技看牠頭上的名稱（src/render/miniboss_fx.js drawName）
           addLight(ev.x, ev.y, 5, [1, 0.75, 0.4], 0.9, 1.2);
           break;
-        case "enemy.summon": run("enemy.summon", ev, world); break;
         case "room.clear":
           flash(0.12, [1, 0.95, 0.8]);
           markers.push({ kind: "banner", text: ev.boss ? "" : t("fx.cleared"), t: 0, life: 1.6 });
           break;
         // ---- 熔脊（區域包）----
         case "lava.roar": run("lava.roar", ev, world); shake(0.7); wave(ev.x, ev.y, 2); juice.aberration = Math.max(juice.aberration, 1.2); break;
-        case "lava.breath": run("lava.breath", ev, world); break;
         case "lava.shield": {
           const key = `lavaShield${ev.entityId}`;
           looping.get(key)?.fx.stop();
@@ -361,21 +349,15 @@ export function createEventFx(rc) {
           addLight(ev.x, ev.y, ev.crit ? 3 : 2, col.map((v) => v / 255), ev.crit ? 1.2 : 0.8, 0.08);
           break;
         }
-        case "spin.end": run("spin.end", ev, world); break;
         case "wall.slam": run("wall.slam", ev, world); shake(0.35); break;
-        case "summon.spawn": run("summon.spawn", ev, world); break;
-        case "hero.spawn": run("hero.spawn", ev, world); break;
 
         // ---- 等級與回復球 ----
-        case "exp.gain": run("exp.gain", ev, world); break;
         case "hero.levelUp":
           run("hero.levelUp", ev, world);
           addLight(ev.x, ev.y, 7, [1, 0.85, 0.5], 1.2, 0.9);
           flash(0.1, [1, 0.95, 0.8]);
           markers.push({ kind: "banner", text: `${t("fx.levelUp")} ${ev.level}`, t: 0, life: 1.6, color: "#ffd27a" });
           break;
-        case "gold.gain": run("gold.gain", ev, world); break;
-        case "dust.gain": run("dust.gain", ev, world); break;
         case "item.buy": markers.push({ kind: "text", text: `-${ev.price}`, x: ev.x, y: ev.y - 1.5, t: 0, life: 1.0, color: "#ffd070" }); break;
         case "item.sell": markers.push({ kind: "text", text: `+${ev.gained}`, x: ev.x, y: ev.y - 1.5, t: 0, life: 1.0, color: "#ffe08a" }); break;
         case "prop.break": {
@@ -387,7 +369,6 @@ export function createEventFx(rc) {
         }
         // ---- 房間修飾器（批次 roommods_more）----
         case "rmm.warp": run("rmm.warp", { x: ev.x, y: ev.y, dir: ev.dir, distance: ev.d }, world); break;
-        case "rmm.stardust": run("rmm.stardust", ev, world); break;
         case "rmm.starfall": run("rmm.starfall", ev, world); addLight(ev.x, ev.y, 4, [1, 0.5, 0.7], 0.9, 0.3); break;
         case "rmm.dreamBurst": run(ev.big ? "rmm.dreamBurst.big" : "rmm.dreamBurst", ev, world); addLight(ev.x, ev.y, ev.big ? 4 : 2, [0.4, 0.8, 1], 0.8, 0.4); break;
         case "rmm.stoneBroken":
@@ -400,8 +381,6 @@ export function createEventFx(rc) {
           flash(0.5, [0.7, 0.75, 1]); shake(0.8); wave(ev.x, ev.y, 2.2);
           markers.push({ kind: "banner", text: t("fx.rmm.spawnerBroken"), t: 0, life: 1.6, color: "#b8c0ff" });
           break;
-        case "rmm.ambushShot": run("rmm.ambushShot", ev, world); break;
-        case "rmm.hunterArrive": run("rmm.hunterArrive", ev, world); break;
         case "hunter.welcome": markers.push({ kind: "banner", text: t("ui.toast.welcoming"), t: 0, life: 1.8, color: "#ff7a6a" }); break; // 獵人佔領的迎接波（src/sim/hunted.js）
         case "hunter.welcomeDone": markers.push({ kind: "banner", text: t("ui.toast.welcomingDone"), t: 0, life: 1.4, color: "#ffd0a0" }); break;
         case "rmm.pot": case "rmm.gold": case "rmm.disintegrate":
@@ -434,13 +413,9 @@ export function createEventFx(rc) {
         case "guidance.use": run("guidance.use", ev, world); addLight(ev.x, ev.y, 6, [0.6, 1, 0.7], 1.1, 0.6); break;
         case "guidance.burst": run("guidance.burst", ev, world); addLight(ev.x, ev.y, ev.r ?? 15, [0.6, 1, 0.7], 0.8, 0.8); break; // 指引祭壇 1 秒後的回復圈（半徑 15 格）
         case "orb.drop": addLight(ev.x, ev.y, 2, [1, 0.4, 0.4], 0.8, 0.3); if (ev.regen) run("orb.drop", ev, world); break; // 愛心＋治療光只給回復球
-        case "orb.expire": run("orb.expire", ev, world); break;
-        case "hero.bossHeal": run("hero.bossHeal", ev, world); break;
         case "hero.oneShotSave": run("hero.oneShotSave", ev, world); addLight(ev.x, ev.y, 3, [1, 0.95, 0.75], 1, 0.4); break; // 單次致命傷害保護
-        case "orb.pickup": run("orb.pickup", ev, world); break;
 
         // ---- 常見技能與精華 ----
-        case "bomb.throw": run("bomb.throw", ev, world); break;
         case "bomb.explode": run("bomb.explode", ev, world); addLight(ev.x, ev.y, 3.5, [1, 0.75, 0.4], 1, 0.25); shake(0.2); break;
         case "spin.tick": run("spin.tick", ev, world); addLight(ev.x, ev.y, 2.5, [0.7, 1, 0.95], 0.5, 0.15); break;
         case "essence.proc":
@@ -496,6 +471,9 @@ export function createEventFx(rc) {
           if (ev.kind.startsWith("mirage.")) rc.mirage.handle(ev, world); // 幻膚（src/render/mirage_fx.js）
           else if (ev.kind.startsWith("miniboss.")) rc.miniboss.handle(ev, world); // 小頭目的隨機特技（src/render/miniboss_fx.js）
           else if (ev.kind.startsWith("curse.") || ev.kind.startsWith("lucid.")) rc.curseFx?.handle(ev, world); // 詛咒與清醒夢（src/render/curse_fx.js）
+          // 沒有專屬分支：配方表（EVENT_FX）有同名的配方就原樣播。只需要在事件位置播特效的事件不用寫分支——目錄登記＋配方表加一筆＋音效表一列
+          // （tests/event_fx.test.mjs 擋「只轉給同名配方」的分支）。要震動、閃光、標記、條件、上色的才寫專屬分支。
+          else if (EVENT_FX[ev.kind]) run(ev.kind, ev, world);
           break;
       }
     }
