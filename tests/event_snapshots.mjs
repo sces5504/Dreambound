@@ -44,7 +44,8 @@ function shapeOf(v) {
   return v;
 }
 /** 一筆輸出（特效紀錄或畫面回饋）→ 摘要用的種類字串。 */
-const sigOf = (item) => (item.fx ? `fx ${item.fx} ${JSON.stringify(shapeOf({ ...item, fx: undefined, opts: shapeOf(item.opts) }))}` : `${item.op} ${JSON.stringify(shapeOf({ ...item, op: undefined }))}`);
+// 特效紀錄的擺法（place：HD-2D 的欄位，票 #34）不進事件的輸出快照（種類字串與雜湊都不含）：它是特效解析快照那邊的欄位
+const sigOf = (item) => (item.fx ? `fx ${item.fx} ${JSON.stringify(shapeOf({ ...item, fx: undefined, place: undefined, opts: shapeOf(item.opts) }))}` : `${item.op} ${JSON.stringify(shapeOf({ ...item, op: undefined }))}`);
 
 /**
  * 收集器：每個情境（鍵）一個桶；scenario(key) 回傳交給 tests/fx_snapshot.mjs 的「接頭」（stage 用的 feedback 陣列＋dispatch）。
@@ -101,7 +102,7 @@ export function createOutputCollector() {
       for (const kind of [...fb.keys()].sort()) {
         const outs = fb.get(kind), ops = {};
         for (const o of outs) { for (const item of [...o.fx, ...o.fb]) { const k = sigOf(item); ops[k] = (ops[k] ?? 0) + 1; } if (o.juice) { const k = `juice ${JSON.stringify(o.juice)}`; ops[k] = (ops[k] ?? 0) + 1; } if (o.error) { const k = `error ${o.error}`; ops[k] = (ops[k] ?? 0) + 1; } }
-        f[kind] = { n: outs.length, hash: sha(JSON.stringify(outs)), ops: sortKeys(ops) };
+        f[kind] = { n: outs.length, hash: sha(JSON.stringify(outs.map((o) => ({ ...o, fx: o.fx.map(({ place, ...r }) => r) })))), ops: sortKeys(ops) };
       }
       for (const kind of [...snd.keys()].sort()) {
         const lists = snd.get(kind), sounds = {};

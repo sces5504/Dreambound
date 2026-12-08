@@ -4,9 +4,9 @@
 
 ## 做了什麼
 
-- **鏡頭震動有來源了**：新畫面的事件跟舊畫面走**同一份事件對應**（`src/render/event_fx.js` 和它的子模組：幻膚、小頭目、詛咒、技能特效、範圍命中），所以「哪個事件震多少」只有一份，1.10 怎麼震新畫面就怎麼震。同一局、同一段操作，新舊畫面量到的最大震動值一樣（瀏覽器裡裂冠戰 700 tick：兩邊都是 0.8113）。
+- **鏡頭震動有來源了**：新畫面的事件跟舊畫面走**同一份事件對應**（`src/render/event_fx.js` 和它的子模組：幻膚、小頭目、詛咒、技能特效、範圍命中；新畫面裡就是 #34 的 `fx_layer.js` 那一份），所以「哪個事件震多少」只有一份，1.10 怎麼震新畫面就怎麼震。同一局、同一段操作，新舊畫面量到的最大震動值一樣（瀏覽器裡裂冠戰 700 tick：兩邊都是 0.8113；#34 合併前後各量一次都一樣）。
 - **玩家設定（輕 0.4／正常 1／重 1.6）**：沿用 `setShakeScale`（`main.js` 本來就會呼叫）。
-- **隊友造成的只留一點點**：舊畫面 `renderer.js` 裡「跑完事件只留增加量的 12%」那一段搬到 `src/render/mate_feedback.js` 的 `dispatchWithMateFeedback`，**兩套畫面共用**（舊畫面行為不變）。`view.handleEvents` 現在收 `who`（多人才給）。
+- **隊友造成的只留一點點**：舊畫面 `renderer.js` 裡「跑完事件只留增加量的 12%」那一段搬到 `src/render/mate_feedback.js` 的 `dispatchWithMateFeedback`，**兩套畫面共用**（舊畫面行為不變）。`view.handleEvents` 現在收 `who`（多人才給）交給 `fx_layer.js`。
 - **暴擊的畫面推近（zoomKick）**：跟 1.10 一樣乘在縮放上：畫出來的鏡頭 zoom ＝ 運鏡導演的 zoom × (1 + zoomKick)。
 - **首領登場運鏡、推鏡、略過**：#30 起運鏡導演（`camera_director.js`）就決定新鏡頭的目標與縮放；這張票補了新畫面下的測試（對到首領、照腳本拉近、黑邊、演完／略過回到英雄）。
 - **電影黑邊與首領名稱字卡**：沿用運鏡導演的 **DOM 疊層**（`.cinema`，z-index 40，疊在 `#game` 與覆蓋層畫布之上），不經過 three.js 與後製，所以不會被景深、泛光弄糊；兩套畫面同一份。沒有改成覆蓋層的 `SCREEN_MARKS`（票上寫「SCREEN_MARKS 或覆蓋層畫布」二選一）——DOM 已經滿足「不糊」，再畫一份就是重複；如果之後要讓字卡跟著畫面縮放或吃後製再搬。運鏡導演多一個 `letterbox`（黑邊 0..1）給測試與除錯看。
@@ -15,9 +15,9 @@
 
 | 檔案 | 負責 |
 |---|---|
-| `src/render/hd2d/screen_feedback.js`（新） | 事件 → 震動（加在 `rig.shake`）、`juice`（閃光、色差、推近、波紋、褪色的數值；衰減同 1.10）。裡面建一份跟 `renderer.js` 同形狀的共用畫面狀態（rc），交給 `createEventFx`。特效橋接可以換，預設 `inertFx()`＝什麼都不畫。新畫面還沒有的東西（光源、標記、屍體、殘影、持續效果）每幀清掉，不會越積越多。自己帶一份預警表（`createVfx()`）：範圍命中要查出手者（首領的範圍攻擊震比較大、隊友規則） |
-| `src/render/hd2d/camera_rig.js` | 震動位移的換算（下面）；`drawPose` 乘上 zoomKick；`aimPose` 不含震動與推近 |
-| `src/render/hd2d/view.js` | 建 `feedback`、`handleEvents(events, w, who)` 先交給它；`update` 推進衰減；`setWorld` 換房重設；`setAssets` 同步；對外多 `director`、`feedback`（測試與除錯） |
+| `src/render/hd2d/fx_layer.js`（#34 建的，新畫面**唯一一份**事件對應） | 多一個 `cam` 選項：`rc.shake` 加在 `cam.shake`（view.js 給鏡頭 rig）；`handleEvents(events, world, who)` 經過 `dispatchWithMateFeedback`（隊友規則）；不再自己衰減震動（衰減在 `rig.update`）。閃光、色差、推近、波紋的數值在 `rc.juice`（衰減同 1.10） |
+| `src/render/hd2d/camera_rig.js` | 震動位移的換算（下面）；`drawPose` 乘上 `zoomKick()`（view.js 給 `effects.rc.juice.zoomKick`）；`aimPose` 不含震動與推近 |
+| `src/render/hd2d/view.js` | `createFxLayer({ …, cam: rig })`、`createCameraRig({ director, zoomKick })`；`handleEvents(events, w, who)` 把 `who` 交給特效那一層；對外多 `director`（測試與除錯） |
 | `src/render/mate_feedback.js` | 新增 `dispatchWithMateFeedback`（兩套畫面共用） |
 | `src/render/renderer.js` | 改用 `dispatchWithMateFeedback`（純搬移，輸出不變） |
 | `src/render/camera_director.js` | 多一個 `letterbox` getter |
@@ -43,24 +43,20 @@
 
 ## 測試
 
-- `tests/hd2d_camera_fx.test.mjs`（新，6 個）：事件讓鏡頭震、瞄準不動；5 像素的換算；設定倍率；隊友只留一點點、首領照常、自己的照常；推近只進畫出來的鏡頭、推鏡縮放進瞄準；事件樣本 `tests/event_snapshots/samples.json` 每一種事件交給新畫面都不出錯（證明「什麼都不畫」的橋接撐得住所有分支）。
+- `tests/hd2d_camera_fx.test.mjs`（新，6 個）：事件讓鏡頭震、瞄準不動；5 像素的換算；設定倍率；隊友只留一點點、首領照常、自己的照常；推近只進畫出來的鏡頭、推鏡縮放進瞄準；事件樣本 `tests/event_snapshots/samples.json` 每一種事件交給新畫面都不出錯（合併後跑的是 #34 的特效那一層）。
 - `tests/boss_intro_camera.test.mjs` 多兩個新畫面的測試：裂冠（暮穗林首領房）與幕星織者的登場——每個看首領的鏡頭最後一刻，首領（加上腳本的偏移）在畫面正中（偏 < 0.03）、縮放照腳本、黑邊拉滿；演完黑邊收掉、縮放回 1、鏡頭回到英雄。略過（演出第 70 tick 按閃避）：提早結束、黑邊收掉、縮放回 1、回到英雄。
 - 場景描述快照重寫一次：差異只有 5 個畫面的 `camera` 與跟著它投影的 `overlay`（戰鬥房普攻、熔脊自動駕駛打到東西時鏡頭在震）；立牌、預警、景物都沒變。
 - 舊畫面：`renderer.js` 只把那一段搬去 `mate_feedback.js`；事件快照、特效解析快照、單人與回放基準都沒重寫，全過。
 
-## 合併（給協調者；#34 特效在另一個 worktree 同時做）
+## 跟 #34 合併（已做）
 
-**整個新畫面只能有一份事件對應**，不然震動會加兩次。#34 多半也會在新畫面裡跑 `createEventFx`（帶真的特效橋接）。合併時：
+#47 一開始跟 #34 同時做，自己建了一份「什麼都不畫」的事件對應（`screen_feedback.js`）。合併 `hd2d`（#34 已進）時刪掉它，改接 #34 的 `fx_layer.js`：整個新畫面只有一份事件對應，震動不會加兩次。`tests/hd2d_camera_fx.test.mjs`「首領吼叫之後震動值剛好 0.6」這一條會抓到加兩次（變 1.2）。
 
-1. 留 #34 那一份 rc／`createEventFx`，把 `screen_feedback.js` 的 `hooks`（`shake`、`flash`、`wave`、`juice`）展開進它的 rc，`handleEvents` 經過 `dispatchWithMateFeedback`（隊友規則）；或反過來把 #34 的橋接當 `createScreenFeedback({ fx })` 交進來。兩條路擇一，`inertFx` 就可以刪。
-2. 衰減（`feedback.update`）與 `zoomKick` 給鏡頭（`createCameraRig({ zoomKick })`）保持一條。
-3. 合併後跑 `tests/hd2d_camera_fx.test.mjs`：「首領吼叫之後震動值 0.6」這一條會抓到加兩次（變 1.2）。
-
-#36（光影、後製）要的閃光、色差、波紋、褪色：讀 `view.feedback.juice`（欄位、衰減跟 1.10 的 `juice` 一樣）。
+#36（光影、後製）要的閃光、色差、波紋、褪色：讀 `view.effects.rc.juice`（欄位、衰減跟 1.10 的 `juice` 一樣；1.10 的褪色 desat 會慢慢加深到 0.85，`fx_layer.js` 還沒有這一行，#36 接的時候補）。
 
 ## 量測（非正式）
 
-Claude 預覽分頁 1197×907、dpr 1、M3 Pro（不是正式量法）：畫一幀 0.96／0.72／0.63 ms（1.10：8.7／6.4／9.4）。事件對應每個事件多一點 CPU，在誤差內；正式數字交給協調者。
+Claude 預覽分頁 1197×907、dpr 1、M3 Pro（不是正式量法）：畫一幀 0.96／0.72／0.63 ms（1.10：8.7／6.4／9.4）——在 #34 合併之前量的（還沒有特效）；合併後震動走 #34 那一份事件對應，只多了隊友規則與換算，沒有重量。正式數字交給協調者。
 
 ## 踩過的坑
 

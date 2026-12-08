@@ -4,6 +4,7 @@
 import { measureSizes, outOfRange, readExempt, RANGE } from "./fx_size.mjs";
 
 const sizes = await measureSizes(), off = outOfRange(sizes), exempt = readExempt();
+const hd2dSizes = await measureSizes({ view: "hd2d" }), hd2dOff = outOfRange(hd2dSizes); // HD-2D 新畫面：只看貼地的特效（票 #34）
 
 export default {
   "量得到東西：一百個以上帶判定形狀的階段，修過的招比例是 1"(t) {
@@ -18,5 +19,10 @@ export default {
     const stale = Object.keys(exempt).filter((k) => !off.has(k));
     t.eq(stale, [], "這些已經在容許範圍裡（或不再發生）：從 tests/fx_size_exempt.json 刪掉");
     for (const [k, v] of Object.entries(exempt)) t.ok(typeof v.ratio === "string" && v.ratio && typeof v.why === "string" && v.why.length > 5 && v.fx, `${k} 要有 ratio、fx、why`);
+  },
+  "新畫面（HD-2D）也跑：貼地的特效在地上的大小 ÷ 判定在容許範圍裡（豁免清單同一份）"(t) {
+    t.ok(hd2dSizes.size > 60, `新畫面量到 ${hd2dSizes.size} 個有貼地特效的階段`);
+    const bad = [...hd2dOff].filter(([k]) => !exempt[k]).map(([k, v]) => `${k}：${v.lo}–${v.hi}（${v.fx}，${v.how}；容許 ${(RANGE[v.kind] ?? RANGE.circle).join("–")}）`);
+    t.eq(bad, [], "新畫面裡貼地的特效大小對不上判定（舊畫面的最大特效是立起來的、新畫面量到的是另一個貼地的特效時也會出現）");
   },
 };

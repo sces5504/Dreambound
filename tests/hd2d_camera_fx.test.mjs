@@ -117,7 +117,7 @@ export default {
       const aim0 = view.screenToWorld(sx, sy);
       view.render(world, 0, "game");
       const w0 = backend.last.camera.tanX;
-      view.feedback.juice.zoomKick = 0.035; // 暴擊（event_fx.js：最多 0.035）
+      view.effects.rc.juice.zoomKick = 0.035; // 暴擊（event_fx.js：最多 0.035）
       view.camera.shake = 1.2;
       view.render(world, 0, "game");
       t.ok(Math.abs(backend.last.camera.zoom - 1.035) < 1e-9, `畫出來的鏡頭推近 1.035，實際 ${backend.last.camera.zoom}`);

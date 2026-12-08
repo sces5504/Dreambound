@@ -71,6 +71,8 @@
 | 不能當技能特效 | 檔內的禁用清單；`fxBanned()` | 內容規約、測試 |
 | 不經配方直接用（要預載） | `direct`；`directFx()` | `fx_bridge.js` |
 | 有哪些特效、大小選項的預設值、實際畫到的範圍 | `fxKnown()`、`fxMeasured()` | 內容規約（打錯名稱載入就失敗）、測試 |
+| HD-2D 新畫面的擺法：貼地 `ground`／立起來 `stand`；混合型（要拆兩層，先用一種）；配方的 `place` 蓋掉單一用法（2026-12-09 票 #34） | 資料在 `src/content/fx_placement.js`；`fxPlace()`、`placeOf()`、`fxMixed()`、`placementProblems()` | 播放器（`extra.place`）→ `src/render/hd2d/`；舊畫面不讀 |
+| 自製模組自己畫進去的假斜視壓扁（前後 ÷ 左右，0.6／0.8） | `tilt`；`fxTilt()` | HD-2D 貼地時前後拉長 1 ÷ tilt（`src/render/hd2d/fx_paint.js`）；舊畫面不讀 |
 
 ### 特效庫的兩個來源（2026-12-08，票 #17）
 

@@ -1,14 +1,24 @@
 ## 2026-12-09 HD-2D #47：過場運鏡、鏡頭震動與縮放
 
-- 分支 `hd2d`（`?view=hd2d`）。新畫面的事件交給新檔 `src/render/hd2d/screen_feedback.js`：跟舊畫面同一份事件對應（`event_fx.js`＋幻膚、小頭目、詛咒、技能、範圍命中），特效橋接預設「什麼都不畫」（#34 合併時換成真的），震動加在鏡頭 `rig.shake`、閃光等數值放在 `feedback.juice`（給 #36）。
+- 分支 `hd2d`（`?view=hd2d`）。鏡頭震動走新畫面唯一一份事件對應（#34 的 `src/render/hd2d/fx_layer.js`，跟舊畫面同一個 `event_fx.js`）：`rc.shake` 加在鏡頭 `rig.shake`（`createFxLayer({ cam: rig })`），暴擊推近讀 `rc.juice.zoomKick`。#47 原本自己建的暫時事件對應（`screen_feedback.js`）在合併 #34 時刪掉。
 - 隊友造成的畫面回饋只留 12%：舊畫面 `renderer.js` 那一段搬到 `src/render/mate_feedback.js` 的 `dispatchWithMateFeedback`，兩套畫面共用（舊畫面輸出不變）。
 - 換算：1.10 的震動最多 5 像素（620 寬）→ 左右 ÷ 16、上下 ÷ 16 ÷ sin 70° 世界單位；測試直接拿 5 像素比。暴擊推近（zoomKick）乘在畫出來的縮放上；瞄準不含震動與推近、含運鏡縮放（#30 的決定，有測試）。
 - 黑邊與首領字卡沿用運鏡導演的 DOM 疊層（在畫布之上、不經後製），沒有改成 `SCREEN_MARKS`；運鏡導演多一個 `letterbox` getter。
-- 新測試 `tests/hd2d_camera_fx.test.mjs`（6 個）；`tests/boss_intro_camera.test.mjs` 多新畫面的登場（裂冠、幕星織者）與略過。場景描述快照重寫：只有震動中那 5 幀的 `camera`／`overlay` 變。
-- 非正式量測 0.96／0.72／0.63 ms。**合併提醒：跟 #34 只能留一份事件對應**（不然震兩次），做法在 `docs/hd2d/S11_CAMERA_FX.md`「合併」。
+- 新測試 `tests/hd2d_camera_fx.test.mjs`（6 個）；`tests/boss_intro_camera.test.mjs` 多新畫面的登場（裂冠、幕星織者）與略過。場景描述快照合併後重新產生（震動中的幀 `camera`／`overlay` 變）。
+- 非正式量測（#34 合併前）0.96／0.72／0.63 ms。#36 讀 `view.effects.rc.juice` 做閃光、色差。
 
-下一步：協調者合併 C 段（#36、#38、#47）＋ #34，照筆記把事件對應收成一份；之後 #48（多人客端、小框預覽、標題）。
+下一步：協調者合併 #36、#38；之後 #48（多人客端、小框預覽、標題）。
 
+## 2026-12-09 HD-2D #34：特效的擺法（貼地／立起來）
+
+- 分支 `hd2d`（`?view=hd2d`）。每個用到的特效（143 個）在特效事實有擺法：`src/content/fx_placement.js`（貼地 40、立起來 75、混合型 28 先用一種，#35 拆兩層）；`fx_facts.js` 多 `fxPlace`／`placeOf`／`fxMixed`／`placementProblems`／`fxTilt`（新事實 `tilt`：自製模組自己畫的 0.6／0.8 壓扁）。配方可用 `place` 蓋掉（`ringAura` → 貼地）；內容規約擋寫錯的值。
+- 播放器多交 `extra.place`、`extra.lift`、`projectileId` 給橋接（舊畫面不讀）。特效解析快照 `tests/fx_snapshot/resolved.json` **重寫一次**：`node tools/hd2d/fx_snapshot_place_diff.mjs` 證明拿掉 place 跟舊的完全一樣。事件快照不含擺法；單人基準、回放基準、事件快照都沒動。
+- 新畫面：`src/render/hd2d/fx_layer.js`（同一份 `event_fx`＋播放器；共用畫面狀態 rc 記著震動、閃光、標記、傷害數字給之後的票讀——**新畫面只建這一份事件對應**）、`fx_store.js`（橋接）、`fx_paint.js`（特效頁：畫進草稿、只抄真的畫到的那一塊、沒變不重畫）、`fx_mesh.js`（three.js：貼地／立起來各兩個實例化網格、重畫過才上傳）。貼地的平鋪在地上、不套用假斜視（band 拿掉、tilt 拉回）；立起來的面向鏡頭、前後照腳底；投射物的暫代光球換成真的本體。
+- 測試：`tests/fx_placement.test.mjs`、`tests/hd2d_fx.test.mjs`（新）；`tests/fx_size.test.mjs` 多「新畫面下也跑」。場景描述快照重寫（只多 `effects: []`）。`npm test` 1446 全過。
+- 量測頁多「特效」一段與每幀上傳量。非正式試跑（分頁藏著、dpr 1）：3.17／2.78／4.56 ms（第二次 4.60／4.41／7.95）；特效花的時間幾乎都是 pixelfx 畫特效本身（跟舊畫面同一筆）。
+- 沒做（別的票）：房間物件的特效（房門、出口、祭壇光柱、營火，#38）、區域包每幀生成的特效（#39 起）、隊友回饋調輕（#48）、混合型拆兩層（#35）。施工筆記 `docs/hd2d/S6_FX_PLACEMENT.md`；決定已記在 `docs/HD2D.md`「C 段收尾要回報的決定」。
+
+下一步：#35（全部技能的對照頁＋混合型拆兩層）。
 ## 2026-12-09 HD-2D #37：覆蓋層（血條、傷害數字、互動提示、頭上的記號）
 
 - 分支 `hd2d`（`?view=hd2d`）。新畫面多一層覆蓋層，畫在三維場景（與之後的後製）之後的**另一張 2D 畫布**（`src/render/hd2d/overlay_canvas.js`，疊在 `#game` 上、`#hud` 下）：敵人血條、守鋒破綻、先鋒權、傷害數字、浮空字／準星／橫幅、腳下光圈與頭上小菱形、按住分解的進度圈。位置用鏡頭的純函式（`camera.js` 新的 `pointToScreen`、`liftToScreen`）以**畫出來的鏡頭**（含震動、縮放）投影，所以跟立牌一起動。
