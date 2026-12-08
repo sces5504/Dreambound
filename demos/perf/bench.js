@@ -4,6 +4,7 @@
 // 換畫面：?view=hd2d 量 HD-2D 的新畫面（跟遊戲同一個建立畫面的入口 src/render/create_view.js），場景不動。
 // HD-2D 另外拆開一幀（docs/hd2d/S3_ATLAS.md「效能拆解」）：貼圖（畫新格＋上傳）、立牌（場景描述＋填實例）、場景（three.js render 送指令＋等顯示卡）、其他（更新、事件、鏡頭），
 // 以及 WebGL 層的貼圖上傳次數（每幀、量測期間、最後 300 幀）。&res=full＝內部解析度用裝置的全解析度（不給＝RENDER_W 1240）。
+// &dof=0、&shadows=0＝關掉 HD-2D 的景深、影子（不給＝預設都開；#36）。
 // 拆解不在中間插 gl.finish：顯示卡的時間全算在「場景」那一段（畫完之後的 settle），各段加起來就是畫一幀的時間。
 
 import { createContent } from "../../src/content/index.js";
@@ -20,8 +21,9 @@ const out = document.getElementById("out");
 const params = new URLSearchParams(location.search);
 const viewParam = params.get("view");
 const fullRes = params.get("res") === "full";
+const quality = { dof: params.get("dof") !== "0", shadows: params.get("shadows") !== "0" }; // HD-2D 的景深、影子（&dof=0&shadows=0＝都關；不給＝預設都開，過關標準用這個）
 await loadView(viewParam);
-const renderer = createView(canvas, { assets: ASSET_SETS.default, content, view: viewParam, ...(fullRes ? { renderW: Infinity } : {}) });
+const renderer = createView(canvas, { assets: ASSET_SETS.default, content, view: viewParam, quality, ...(fullRes ? { renderW: Infinity } : {}) });
 const parts = !!renderer.stats; // HD-2D 才有每一段的時間
 const gl = renderer.gl ?? canvas.getContext("webgl") ?? canvas.getContext("webgl2"); // 新畫面自己給（three.js 的 WebGL2）；舊畫面拿後製那一個
 const px = new Uint8Array(4);
@@ -81,11 +83,11 @@ async function run() {
     await new Promise((r) => setTimeout(r, 30));
     results.push(runScene(s));
   }
-  const info = { view: viewParam ?? "2d", res: fullRes ? "full" : "default", window: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, canvas: `${canvas.width}x${canvas.height}`, gpu: gpuName() };
+  const info = { view: viewParam ?? "2d", res: fullRes ? "full" : "default", dof: quality.dof, shadows: quality.shadows, window: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, canvas: `${canvas.width}x${canvas.height}`, gpu: gpuName() };
   window.__perf = { info, results };
   const partLine = (r) => (r.parts ? `\n  拆解（平均 ms）：貼圖 ${r.parts.atlas.mean}  立牌 ${r.parts.billboards.mean}  場景 ${r.parts.scene.mean}  其他 ${r.parts.other.mean}` +
     `\n  貼圖上傳（WebGL 呼叫）：量測期間 ${r.uploads.total} 次＝新格 ${r.uploads.newCells} 個（${r.uploads.framesWithUpload}/${r.uploads.frames} 幀有）、最後 300 幀 ${r.uploads.last300} 次；格 ${r.atlas.cells}、頁 ${r.atlas.pages}；平均立牌 ${r.avgCards}` : "");
-  out.textContent = `${info.view}${info.view === "hd2d" ? `（解析度 ${info.res}）` : ""}  視窗 ${info.window}（dpr ${info.dpr}）、畫布 ${info.canvas}\n${info.gpu}\n\n` + results.map((r) =>
+  out.textContent = `${info.view}${info.view === "hd2d" ? `（解析度 ${info.res}、景深 ${info.dof ? "開" : "關"}、影子 ${info.shadows ? "開" : "關"}）` : ""}  視窗 ${info.window}（dpr ${info.dpr}）、畫布 ${info.canvas}\n${info.gpu}\n\n` + results.map((r) =>
     `${r.label}  ${r.room}\n  畫一幀  平均 ${r.draw.mean}  中位 ${r.draw.p50}  95% ${r.draw.p95}  最慢 ${r.draw.max} ms\n  模擬一步 平均 ${r.sim.mean}  最慢 ${r.sim.max} ms   進房建畫面 ${r.buildMs} ms\n  平均敵人 ${r.avgEnemies}、投射物 ${r.avgProjectiles}${partLine(r)}`).join("\n\n");
   return window.__perf;
 }

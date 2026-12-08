@@ -16,8 +16,11 @@ export function createCameraRig({ director }) {
     focus: { x: 0, y: 0 }, aspect: 16 / 9,
     shake: 0, shakeScale: 1, time: 0,
     follow: null, // 多人：自己倒地後鏡頭改跟的隊友（null＝自己的英雄）
+    kick: 0, // 打擊的畫面推近（feedback.js 的 juice.zoomKick；1.10 在後製放大，這裡乘進畫出來的鏡頭縮放，瞄準不受影響＝同 1.10）
   };
   const camHero = (world) => (rig.follow && rig.follow.alive !== false && world.heroes?.includes(rig.follow) ? rig.follow : world.hero);
+  /** 鏡頭跟的英雄（景深的焦點也是他；post_desc.js）。 */
+  rig.camHero = camHero;
 
   /** 焦點限制在房間（含外圍 BORDER 格）裡：畫面中間那一直排看到的上下緣、焦點那一排的左右緣都不超出。 */
   function clampFocus(world, p) {
@@ -59,8 +62,8 @@ export function createCameraRig({ director }) {
     const t = rig.shake * rig.shake * rig.shakeScale;
     return (t * 5 * Math.sin(rig.time * (axis ? 53 : 61) + axis * 2.1) * (0.6 + 0.4 * Math.sin(rig.time * 17 + axis))) / 16;
   };
-  /** 畫出來的姿態（含震動）。 */
-  rig.drawPose = () => cameraPose({ focus: rig.focus, aspect: rig.aspect, zoom: director.zoom, shake: { x: shakeOffset(0), y: shakeOffset(1) } });
+  /** 畫出來的姿態（含震動、打擊的推近）。 */
+  rig.drawPose = () => cameraPose({ focus: rig.focus, aspect: rig.aspect, zoom: director.zoom * (1 + rig.kick), shake: { x: shakeOffset(0), y: shakeOffset(1) } });
   /** 瞄準與名牌用的姿態（不含震動）。 */
   rig.aimPose = () => cameraPose({ focus: rig.focus, aspect: rig.aspect, zoom: director.zoom });
 

@@ -1,0 +1,40 @@
+// HD-2D 的光源清單：場景描述的 lights（這一幀地上哪裡有光、多大、什麼顏色、多亮）。純資料，node 裡可以跑。
+// 呼叫者：view.js（每幀，接在 scene_desc.js 的描述後面）；three_lights.js 把它畫成貼地的光照圖。
+// 來源跟 1.10 的光照圖一樣（src/render/lighting.js）：模擬狀態來的光（src/render/light_sources.js eachWorldLight：英雄、營火、投射物、首領、祭壇、礦石、出口、房門…）、
+//   預警（敵人招式的範圍發紅光、英雄的發藍光）、事件來的暫時光源（feedback.js 的 transientLights：打倒敵人的火光、技能的閃光…，照壽命變暗）。
+// 1.10 有、這裡沒有的（docs/HD2D.md「C 段收尾要回報的決定」）：地面圖的陽光光池與發光蘑菇（新畫面用真的影子取代光池）、螢火蟲（新畫面還沒有螢火蟲）。
+
+import { eachWorldLight, shopFire } from "../light_sources.js";
+
+const r3 = (n) => Math.round(n * 1000) / 1000;
+
+/** 房間裡會發光的場景物件（營火、火盆、祭壇晶核；商人房攤位中間的營火）：進房時算一次（同 renderer.js setWorld 的 props）。 */
+export function roomLightProps(world) {
+  if (!world?.room) return [];
+  const props = [];
+  for (const c of world.room.circleObstacles ?? []) props.push({ kind: c.type, x: c.x, y: c.y });
+  for (const r of world.room.rectObstacles ?? []) props.push({ kind: r.type, x: r.x, y: r.y });
+  const fire = shopFire(world);
+  if (fire) props.push({ kind: "campfire", x: fire.x, y: fire.y });
+  return props;
+}
+
+/**
+ * world＝房間；time＝畫面時間；darkness＝暗場（0–1）；props＝roomLightProps 的結果；telegraphs＝場景描述的預警（telegraphs.js describe）；transient＝暫時光源（feedback.js）。
+ * 回傳 [{ x, y, r（半徑，單位）, color（[r, g, b] 0–1）, intensity, source: "world"|"telegraph"|"event" }]，畫的順序同 1.10。
+ */
+export function describeLights(world, { time, darkness = 0, props = [], telegraphs = [], transient = [] }) {
+  const out = [];
+  const add = (source) => (x, y, r, color, intensity) => out.push({ x, y, r: r3(r), color, intensity: r3(intensity), source });
+  eachWorldLight(world, { time, darkness, props }, add("world"));
+  const tele = add("telegraph");
+  for (const t of telegraphs) {
+    if (t.source === "charge" || t.style === "aim") continue; // 1.10：蓄力範圍不在預警表裡、瞄準線不發光
+    const s = t.shape, rect = s.kind === "rect";
+    const cx = rect ? s.x + Math.cos(s.dir) * s.offset : s.x, cy = rect ? s.y + Math.sin(s.dir) * s.offset : s.y;
+    tele(cx, cy, rect ? Math.min(6, s.length / 2) : (s.r ?? Math.max(s.rx ?? 0, s.ry ?? 0)) * 1.3, t.style === "hero" ? [0.4, 0.9, 1] : [1, 0.25, 0.15], 0.35);
+  }
+  const ev = add("event");
+  for (const l of transient) ev(l.x, l.y, l.r, l.color, l.intensity * (1 - l.t / l.life));
+  return out;
+}
