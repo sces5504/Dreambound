@@ -1,0 +1,95 @@
+# 架構整理第 1 輪：測試共用一個「測試場地」——施工筆記
+
+> 給做這一輪票的人（新對話）看的。規格與票在 GitHub，這份放的是規格裡不能寫的東西：檔名、盤點數字、分批名單、風險。
+> 整體背景：`docs/ARCH_REVIEW_2026-12-08.md`。數字是 2026-12-08 在 `ec12fc8` 上量的，動手前自己再量。
+
+## 規格與票
+
+規格：[#1 規格：測試共用一個「測試場地」](https://github.com/sces5504/Dreambound/issues/1)
+
+| 票 | 內容 | 要等誰 | 狀態 |
+|---|---|---|---|
+| #2 | 骨架＋空房間場景，先搬 4 個檔 | 無 | 還沒開始 |
+| #3 | 其餘空房間測試搬過去 | #2 | 還沒開始 |
+| #4 | 技能測試場，搬技能／精華／必做內容的測試 | #2 | 還沒開始 |
+| #5 | 六個角色星座的測試搬過去 | #4 | 還沒開始 |
+| #6 | 區域敵人場與首領場，搬區域與首領的測試 | #2 | 還沒開始 |
+| #7 | 特例與剩下的不按鍵輸入 | #3、#4、#5、#6 | 還沒開始 |
+| #8 | 收尾（自動檢查＋指南） | #7 | 還沒開始 |
+
+照編號順序一張一張做，不平行。每張做完：`npm test` 全過 → commit 到 `arch/refactor` → 在票上留言 → 關票 → 更新這張表。
+
+## 怎麼做一張票
+
+1. `gh issue view <票號>` 讀票，再讀規格 #1 與這份筆記。
+2. 先寫測試再寫程式（`tdd` 技能）。共用場地放 `tests/arena.mjs`（新檔）；它自己的測試放 `tests/arena.test.mjs`。
+3. 搬每一份小工具之前，寫一次性的比對腳本（放暫存資料夾，不進 repo）：舊的小工具與共用場地各建一次世界，比對剛建好的狀態完全一樣。`tests/multi_harness.mjs` 的 `digest` 只比實體的 id／種類／座標／血量／存活與亂數狀態，還要另外比 `world.tick`、英雄的配裝與每個技能的冷卻、`world.flags`、`world.eventLog` 的長度。
+4. 只改 import 與搭場地的小工具，**不改斷言**。搬不動的留在原處，記進下面的「例外清單」。
+5. 單跑一個檔：`node tests/run_all.mjs "<檔名> ›"`（過濾字串是「檔名 › 測試名」的子字串，不是前綴）。執行器會先載入全部測試檔，所以 `tests/arena.mjs` 一壞，所有測試都會壞——每張票結束前一定要跑 `npm test`。
+6. 全部票做完後做一次程式審查（`code-review`），範圍從 `ec12fc8` 開始。最後確認 `git diff ec12fc8 -- src tests/baseline tests/goldens tests/cases` 只有第 0 輪那一行（`src/render/event_fx.js` 的夢塵石修正是 `525a301`，在 `ec12fc8` 之前，所以這個 diff 應該是空的）。
+
+## 設計上已經決定的
+
+- interface 以「場景」為單位：空房間、技能測試場、區域敵人場、首領場。每種只收真的會變的東西。不要做成把 `createWorld` 每個參數原樣轉手的薄殼。
+- 遊戲內容物件預設共用一份（`createContent()` 只跑一次）；會改內容或登錄表的測試自己另外建。目前看到會動全域表的只有 `ENEMY_AI.modInert ??=`（`coop_enemy_hits.test.mjs:16`、`miniboss_effects.test.mjs:17`）。
+- 「不按任何鍵」的輸入：共用場地出一個函式版 `idle(extra)`（49 個檔的寫法）。`tests/net_harness.mjs` 已有一個物件版的 `idle`，不要動它（連線測試照舊用）。
+- `tests/harness.mjs`、`tests/multi_harness.mjs`、`tests/net_harness.mjs` 的行為不改：凍結基準經過它們跑。
+- `src/run/codex_preview.js` 的 `makeEnemyPreviewWorld` 跟區域敵人場長得很像（`enemy_interrupt.test.mjs` 已經在用），但它的房間種子是 5、傷害倍率 0、英雄血量一百萬，而且在遊戲程式裡。這一輪不合併、不改它。
+- 測試內文裡直接改狀態的寫法（改血量、瞬移、清冷卻、凍結 AI，上千行）這一輪不動。共用場地只提供少數給新測試用的小工具（例如「推進 N 個 tick、每個 tick 給這組按鍵」）。
+
+## 盤點（子代理走讀的結果）
+
+90 個 `*.test.mjs`：**56 個直接呼叫 `createWorld`（80 處）**；其中 53 個包在 55 份私有小工具裡（34 份叫 `arena`、21 份別的名字），另有 25 處直接寫在測試裡；3 個檔只有直接寫的（`identity_level:18`、`run_events:90-91`、`coop_rules:168/170`）。15 個檔只走 session，3 個只用 `multiWorld`，16 個不建世界。
+
+### 小工具的家族
+
+| 家族 | 檔案 | 特徵 |
+|---|---|---|
+| **A 技能測試場** | `skills`、`buff_fx`、`cast_complete_order`、`cooldown_level`、`ultimate_charge`、`required_a`–`required_d`、`stars_aurbis`／`cethusk`／`hooks`／`lacmist`／`nacves`／`yub` | `room.grove_crossing`、種子 5、深度 1、三隻敵人一波、往前走 40 tick＋站 90 tick、敵人排在英雄前面 |
+| A 的變形 | `audit_sim_fixes`（1 隻敵人、130 tick、`devGod`、`world.heroSetup`）、`stars`（沒有暖身） | 大致相同 |
+| **B1 空房間（空的波次 `waves: []`）** | `charge_preview`、`dodge_direction`、`event_fx`、`uncollidable`、`stars_builtin`、`stars_generic`（另放 2 隻、5 tick）、`camera_invuln`、`one_shot_protection`、`mirage_skin`（別的房間、種子 11、`initialDelay` 99）、`combat` | |
+| **B2 空房間（沒有遭遇 `kind: "none"`）** | `required_e`、`required_f`、`room_mods`、`gem_effects`、`difficulty_economy`、`spec_rooms` | |
+| B3 需要一局設定 | `curses`、`limbo`、`lucid_dreams` | 用 `heroSetupOf`，建好後還要 `applyRunEffects`；特例 |
+| **C1 區域敵人場** | `ink_zone`、`zone_darkcave`、`zone_sky`、`zone_snowmountain`、`zone_despair`、`zone_lavaland` | `arena(enemyId, { boss, hard, miniBoss })`，種子 7；幾乎是互相複製 |
+| **C2 特殊首領場** | `zone_special`、`oath_flow`、`zone_special_polaris`／`erebos`／`light`／`maw`／`obliviax`、`pivotlight_rooms`、`boss_heal` | 種子 11，另有各自的 `ready()` |
+| D 多英雄直接建 | `coop_enemy_hits`、`miniboss_effects`、`oath_flow:246` | 特例 |
+| E 從一局流程導出 | `stars` 的 `worldWith`、`combat:48`、`gem_effects:137`、`stars:244` | 不屬於這個模式 |
+
+### 會變的地方
+
+- **房間**：`grove_crossing` 35 個檔、`riftcrown_clearing` 5、`pivot_ring` 2，其餘各 1。**種子**：5（29 個檔）、7（9）、3（6）、1（6）、11（4）、1234（3）。**深度**：1 佔絕大多數。**節點種類**：combat 58 處、boss 20、rest 3、merchant 3。
+- **配裝**：42 個檔用 `newRun(content, { seed: 1, heroId }).equipment` 再直接改。槽的覆寫有兩種：有給才換（保留起始記憶，9 個檔，例 `required_b:20`）、沒給就清成空（3 個檔：`audit_sim_fixes:21`、`required_c:23`、`stars_yub:19`）。固定的物品編號：91／92（q／r）、99、精華 800+i 或 900+i。`heroSetup` 另外帶 `stars`（13 個檔）、`starState`（5）、`level`（4）、`itemState`（2）、`runFx`（5）。
+- **英雄**：大多是 `hero.verdedge`；6 個檔會從要測的記憶反推角色（`ownerOf`／`heroFor`）。
+- **遭遇**：波次 44 處、沒有遭遇 22、首領 18。倍率 `{ hp: 1, damage: 1 }` 33 處、`{ 20, 0 }` 9、`{ 1, 0.3 }` 7；首領另有 `hardBoss`／`specialSkill`。`initialDelay` 0.1 佔 45 處。常見的三隻：`buttonback`×2＋`slatepincer`（11 處）。
+- **暖身**：40＋90（15 個檔）、130（`audit_sim_fixes:29`）、5（`stars_generic:23`）、3（`required_f:38`）、其餘沒有。首領的 `ready()`：走 40／50／60 tick，結束條件有三種——只看 `ai.init`（`zone_special:26`）、再加沒有過場（`erebos:27`）、再加不在生成中或 `cutsceneAiResume`（`polaris:25`）；7 個裡有 3 個每 tick 把英雄補滿血。
+- **`idle`**：60 個檔自己定義。49 份是一模一樣的函式；6 份是物件；3 份不收參數；2 份瞄準 `ax: 20, ay: 10`（`curses:20`、`lucid_dreams:27`）。
+- **小工具裡順手做的事**：把敵人排成 `(i - 1) * 1.2, -d` 並設 `spawning = false`；`eventLog = []`（39 個檔；`skills:23` 在暖身前清、`required_a:45` 在暖身後清、`cooldown_level` 從不清）；`cutsceneAiResume = Infinity`（`required_a:41`、`required_f:32`）；關掉單次致命保護（`stars_generic:24`、`uncollidable:15`）；`devGod`／`strictHero`；屬性全設 100（`required_d:33`）。
+- **回傳**：約 40 份只回傳世界，約 10 份回傳物件（`{ w, h, enemies }` 之類）。
+
+### 搬的時候會出事的地方
+
+- **亂數狀態**：`world.rng` 會被選出生點、暴擊、敵人 AI、擊殺獎勵用掉。暖身長度、敵人數量與順序、波次時間都決定測試開始時的亂數狀態。
+- **「沒有遭遇」與「空的波次」不一樣**：前者建好就 `cleared`／`exitOpen`（`world.js:89`）；後者要進場才開始、0.5 秒後才算清完（`encounter.js:76`）。`stars_lacmist:229` 沒有傳 `scale`。
+- **tick 數**：測試會寫 `w.tick + N` 的冷卻；130 tick 的暖身與英雄走到的位置決定釘住敵人的位置。
+- **用物品編號的斷言**：`gemState[900]`（`required_f:246-485`、`gem_effects:36`）、`itemState` 91（`stars_hooks:117`）、99（`ultimate_charge:137`）。
+- **起始記憶保留或清掉**、**`stars: []` 與沒傳**不一樣。
+- **事件紀錄**在哪裡清空會改變測試數到的事件數。
+- **直接檢查亂數結果的測試**：`mirage_skin:89-92`、`miniboss_effects:60-64`、`multi_hero:69-70` 與 `:151`、`zone_special_obliviax:113-147`、`maw:116`、`light:232`。
+- **寫死座標**的有 10 個檔（`curses`／`limbo`／`lucid` 的 30,20；`miniboss_effects` 的 23,22）。
+- **會把東西掛在世界上的**：`required_b`／`required_d`、`stars_nacves`、`audit_sim_fixes`（`w.pinAt`／`w.testSetup`／`world.heroSetup`）。
+- **基準**：`tests/baseline` 只有 `sp_baseline` 與 `net_snapshot` 在讀，`tests/goldens`／`cases` 只有 `replay`；它們都走 session，只要不改 `harness.mjs`／`multi_harness.mjs` 就不受影響。沒有測試檢查寫死的實體 id。
+
+### 分批名單（對應票）
+
+- **#2**：`event_fx`、`dodge_direction`、`charge_preview`、`uncollidable`（挑最單純的四個）。
+- **#3**：`stars_builtin`、`identity_level`、`camera_invuln`、`one_shot_protection`、`stars_generic`、`required_e`、`required_f`、`room_mods`、`gem_effects`、`run_events`、`difficulty_economy`。
+- **#4**：`skills`、`cooldown_level`、`cast_complete_order`、`buff_fx`、`ultimate_charge`、`audit_sim_fixes`、`required_a`–`required_d`、`stars`。
+- **#5**：`stars_aurbis`、`stars_cethusk`、`stars_hooks`、`stars_lacmist`、`stars_nacves`、`stars_yub`。
+- **#6**：`ink_zone`、`zone_darkcave`、`zone_sky`、`zone_snowmountain`、`zone_despair`、`zone_lavaland`、`combat`、`boss_heal`、`mirage_skin`、`zone_special`、`oath_flow`、`zone_special_polaris`／`erebos`／`light`／`maw`／`obliviax`、`pivotlight_rooms`。
+- **#7**：`curses`、`limbo`、`lucid_dreams`、`spec_rooms`、`coop_enemy_hits`、`miniboss_effects`、`coop_rules`，以及只定義了 `idle`、沒建世界的檔。
+
+單跑一個檔約 0.5–1.5 秒（`miniboss_effects` 2.8、`multi_hero` 2.3）；`npm test` 約 45 秒。
+
+## 例外清單（搬不動、留在原處的）
+
+（還沒有。每張票做完把留下的檔與原因記在這裡，#8 會把它放進自動檢查。）
