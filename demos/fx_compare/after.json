@@ -2294,5 +2294,19 @@
    "family": "slam"
   }
  ],
- "screenshots": []
+ "screenshots": [
+  {
+   "key": "hand_guard_arc",
+   "ticket": 15,
+   "name": "格擋時面前的青銅弧",
+   "where": "src/render/draw_world.js drawHeroBody（hero.guard）",
+   "skill": "skill.riposte",
+   "when": "hero.guard.until > tick",
+   "extra": 6,
+   "note": "同時還有配方播的格擋範圍（custom/guard-arc）；手寫的是貼著英雄的那道弧線",
+   "fixed": "手寫的青銅弧線刪掉；配方的扇形光片（custom/guard-arc）換成弧形盾牆（custom/guard-wall，照特效庫「盾牌格擋」的菱形格紋改寫）：盾牆的兩端＝擋得到的分界，半徑與張角照舊跟著模擬",
+   "skillName": "格擋飛刃",
+   "image": "docs/img/fx_compare/after/hand_guard_arc.png"
+  }
+ ]
 }

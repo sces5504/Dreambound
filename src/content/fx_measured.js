@@ -263,6 +263,7 @@ export const FX_MEASURED = {
   "custom/frost-cone": {"opts":{"radius":80},"box":[1,90,65,70]},
   "custom/ground-zone": {"opts":{"radius":48},"box":[48,47,44,37],"loop":true},
   "custom/guard-arc": {"opts":{"radius":32},"box":[0,31,52,52],"loop":true},
+  "custom/guard-wall": {"opts":{"radius":32,"height":0},"box":[0,31,44,19],"loop":true},
   "custom/ice-hammer": {"opts":{"size":28},"box":[63,64,117,64]},
   "custom/ice-spike-ring": {"opts":{"radius":70},"box":[114,110,86,55]},
   "custom/icicle-drop": {"opts":{"radius":64},"box":[61,65,88,36]},

@@ -187,4 +187,25 @@ export default {
     a.knockedOut = true; s.step();
     t.eq(s.held(), 0, "倒地（多人的 knockedOut）就收");
   },
+
+  "格擋的範圍由配方的盾牆畫（票 #15）：格擋中才有、格擋結束就收；兩位英雄各有一份、方向與張角是各自的"(t) {
+    for (const id of ["skill.riposte", "skill.repulsive_shield", "skill.parry_guard"]) {
+      const walls = Object.values(content.get(id).fx.pfx).flat().filter((it) => it.fx === "custom/guard-wall");
+      t.eq(walls.length, 1, `${id} 的格擋範圍＝一道盾牆`);
+      t.ok(walls[0].hold === "action" && walls[0].follow && walls[0].fit === true, `${id}：跟著英雄、看格擋的動作結束、大小跟著事件`);
+    }
+    const w = multiWorld({ heroIds: ["hero.verdedge", "hero.verdedge"] });
+    const [a, b] = w.heroes, s = stage();
+    const items = content.get("skill.riposte").fx.pfx.cast, made = [];
+    // 同模擬的 riposte.js：英雄進入 guard 動作、事件帶方向與真正的格擋角度；同 mp_session.drawEvents：以那位英雄為焦點
+    const guard = (h, dir, halfArc) => { h.action = { kind: "guard", t: 0 }; withHero(w, h, () => made.push(...s.fxp.play(items, { phase: "cast", x: h.x, y: h.y, dir, halfArc }, w, null, "skill.riposte:cast"))); };
+    guard(a, 0.5, Math.PI / 2); s.step(); guard(b, -2, 1); s.step();
+    t.eq(s.held(), 2, "兩位英雄各一份");
+    t.eq(made.map((m) => [m.name, m.fx.options.aim, m.fx.options.halfArc, m.fx.options.radius]), [["custom/guard-wall", 0.5, Math.PI / 2, 32], ["custom/guard-wall", -2, 1, 32]], "各自的方向、張角，半徑 2 格");
+    // 「格擋中再放一次」在模擬裡不會發生（格擋飛刃在冷卻、震退屏障再按＝收盾、截刃步是位移），所以不測疊加
+    b.action = null; s.step();
+    t.eq(s.held(), 1, "隊友的格擋結束：只收隊友那一份");
+    a.action = { kind: "attack", t: 0 }; s.step();
+    t.eq(s.held(), 0, "換成別的動作（格擋成功後反擊、時間到）就收");
+  },
 };

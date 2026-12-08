@@ -93,6 +93,7 @@ const FACTS = {
   "custom/blade-cyclone": { size: "radius", k: 1, family: "blade" },
   "custom/ground-zone": { size: "radius", k: 1, family: "arcane" },
   "custom/guard-arc": { size: "radius", k: 1, family: "holy" },
+  "custom/guard-wall": { size: "radius", arc: "halfArc", k: 1, family: "holy" }, // 格擋的盾牆（照 impacts/shield-block 的格紋改寫，票 #15；取代 guard-arc 與手寫的弧線）
   "custom/crescent-wave": { family: "blade" },
   "custom/sword-wave": { size: "radius", family: "blade" }, "custom/arc-sweep": { size: "radius", arc: "halfArc", family: "blade" }, "custom/crescent-slash": { size: "radius", arc: "halfArc", family: "blade" },
   "custom/claw-rake": { size: "length", width: "width", family: "blade" }, "custom/cleave-crack": { size: "length", width: "width", family: "slam" },

@@ -177,8 +177,8 @@ const fx = {
   "skill.orb_of_light": { cast: [], proj: [e("arcane/arcane-orb", { light: 0.4 })], proc: [e("fire/spirit-flame", { speed: 1.5, life: 0.7, light: 0.4 })], buff: [e("holy/heal", { at: "hero", speed: 1.4 })] }, // 曦珠：光球＋飛回的生命之火
   "skill.phase_shift": { cast: [], blink: [e("scifi/warp-out", { actor: "hero", at: "hero", speed: 2.2, life: 0.6 }), e("arcane/blink-in", { actor: "hero", at: "end", speed: 1.6 })], "strike.secondary": [], strike: [e("scifi/emp-blast", { fit: true, speed: 2.4, life: 0.9, light: 0.35 })] }, // 換影：易位＋衝擊波
   "skill.pillar_of_flame": { cast: [], mark: [], strike: [e("impacts/ground-slam", { fit: true, speed: 1.8, light: 0.3 }), e("fire/fire-ring", { speed: 1.4, life: 2.4, light: 0.45 })], zone: [] }, // 焚柱：火焰旋柱持續燃燒（不用高聳的 flame-pillar 以免擋視野）
-  // 斥盾：格擋範圍用 custom/guard-arc（正面 ±90°，照事件 halfArc；跟著英雄、收盾就收），原本的整圈力場看起來像全方位（使用者指示：盾類要正確顯示能擋的範圍）
-  "skill.repulsive_shield": { buff: [e("custom/guard-arc", { at: "hero", follow: true, aim: true, fit: true, size: 2, evOpts: ["halfArc"], hold: "action", action: "guard", layer: "back", light: 0.25 })], proc: [e("impacts/parry", { at: "hero", turn: true, speed: 2 })], proj: [e("projectiles/energy-disc", { turn: true, opts: { size: 6 } })], end: [] }, // 斥盾：力場盾＋斥力圓盤
+  // 斥盾：格擋範圍用 custom/guard-wall（弧形盾牆，票 #15；正面 ±90°，照事件 halfArc；跟著英雄、收盾就收），原本的整圈力場看起來像全方位（使用者指示：盾類要正確顯示能擋的範圍）
+  "skill.repulsive_shield": { buff: [e("custom/guard-wall", { at: "hero", follow: true, aim: true, fit: true, size: 2, hold: "action", action: "guard", layer: "back", light: 0.25 })], proc: [e("impacts/parry", { at: "hero", turn: true, speed: 2 })], proj: [e("projectiles/energy-disc", { turn: true, opts: { size: 6 } })], end: [] }, // 斥盾：力場盾＋斥力圓盤
   "skill.scattershot": { cast: [], release: [e("impacts/bullet-impact", { at: "hero", turn: true, speed: 2, life: 0.5 })], proj: [e("projectiles/plasma-shot", { turn: true, opts: { size: 3 } })] }, // 散影彈：散射暗彈
   // 影能狂飆：從蓄勢到攻速加成結束，兩顆暗紫光點繞身快轉（使用者指示 2026-12-03：持續型增益期間身上要有特效；看的是蓄勢後才出現的攻速加成，
   //   蓄勢的 0.75 秒在播放器「等增益出現」的寬限內，所以光點從按下就有、不會在兩段加成之間斷掉）

@@ -206,12 +206,7 @@ export function createWorldDrawer(rc) {
       em.fillStyle = `rgba(${L.c[0]},${L.c[1]},${L.c[2]},${0.28 + 0.06 * Math.sin(juice.time * 4 + h.id)})`;
       em.beginPath(); em.arc(x + (left ? s.ax - L.x : L.x - s.ax), y - s.ay + L.y, L.r, 0, Math.PI * 2); em.fill();
     }
-    // 格擋：面前的青銅弧
-    if (h.guard && h.guard.until > world.tick) {
-      em.strokeStyle = "rgba(255,210,140,0.9)";
-      em.lineWidth = 2;
-      em.beginPath(); em.arc(x, y - (look.styled ? 10 : 6), look.styled ? 15 : 13, h.guard.dir - h.guard.halfArc * 0.6, h.guard.dir + h.guard.halfArc * 0.6); em.stroke();
-    }
+    // 格擋的範圍不在這裡畫：由記憶的特效配方播 custom/guard-wall（弧形盾牆；票 #15 拿掉了原本手寫的青銅弧）
     // 凜決架式：腳下青光
     if (Object.values(h.skills).some((sk) => sk.def.behavior === "resolve" && sk.state.activeUntil > world.tick)) {
       em.fillStyle = `rgba(90,230,240,${0.25 + 0.1 * Math.sin(juice.time * 8)})`;

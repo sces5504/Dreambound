@@ -42,9 +42,9 @@ export const SKILL_FX = {
   "skill.lunge": { strike: [e("impacts/heavy-landing", { at: "hero", speed: 1.6 }), e("melee/thrust", { at: "start", turn: true, fit: true })] }, // 躍刺：落地＋刺擊
   "skill.fleche": { strike: [e("melee/thrust", { at: "start", turn: true, fit: true }), e("impacts/hit-spark", { at: "tip" })] }, // 閃刺：突刺
   "skill.resolve": { buff: [e("lightning/thunderclap", { at: "hero", fit: true, size: 3, speed: 1.5, light: 0.35 })] }, // 凜決：開場爆發（雷鳴環）；持續期間的地面符文在 event_fx
-  // 迎刃：格擋範圍（使用者指示 2026-11-30「盾類的技能，特效要正確顯示能擋的範圍」）：自製 custom/guard-arc 照真正的格擋角度（事件 halfArc＝正面 ±90°）
+  // 迎刃：格擋範圍（使用者指示 2026-11-30「盾類的技能，特效要正確顯示能擋的範圍」）：自製 custom/guard-wall（弧形盾牆，照特效庫 shield-block 的格紋改寫；2026-12-08 票 #15 取代幾何光片的 guard-arc 與手寫的青銅弧線）照真正的格擋角度（事件 halfArc＝正面 ±90°）
   //   朝施放方向張開、跟著英雄、格擋結束（含成功後提早結束）就收；半徑 2 格只是畫面（格擋不看距離，邊線外的點線表示整個正面都擋）
-  "skill.riposte": { cast: [e("custom/guard-arc", { at: "hero", follow: true, aim: true, fit: true, size: 2, evOpts: ["halfArc"], hold: "action", action: "guard", layer: "back", light: 0.25 })] },
+  "skill.riposte": { cast: [e("custom/guard-wall", { at: "hero", follow: true, aim: true, fit: true, size: 2, hold: "action", action: "guard", layer: "back", light: 0.25 })] },
   "skill.guardedge": {}, "skill.vanguard": {},
   // 退步擲雷：炸彈爆炸；後撤後的移速加成期間腳邊有兩顆繞身光點（使用者指示 2026-12-03：持續型增益期間身上要有特效；dash 的第一項＝原本通用的落地塵土）
   "skill.backstep": { strike: [e("explosions/small-explosion", { speed: 2, life: 1.3, opts: { size: 0.7 }, light: 0.4 })], dash: [e("impacts/heavy-landing", { speed: 2.2, light: 0.15, pal: DUST }), ...orbitAura(onBuff("backstep"), { count: 2, speed: 1.5, height: 8, radius: 12 })] },

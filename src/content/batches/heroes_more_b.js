@@ -390,7 +390,7 @@ const fx = {
   "skill.exotic_core": { stack: [], strike: [e("shadow/black-hole", { speed: 2, life: 0.5, light: 0.4 })] }, // 異質核：異質能量爆炸
   // 既有角色的額外特性
   "skill.parry_master": { buff: [e("impacts/parry", { at: "hero", speed: 1.4 })] }, // 卸鋒式：擋下攻擊
-  "skill.parry_guard": { buff: [e("custom/guard-arc", { at: "hero", follow: true, fit: true, evOpts: ["halfArc"], hold: "action", action: "parry", layer: "back", light: 0.25, opts: { motes: 0.5 } })] }, // 卸鋒：截得到攻擊的範圍＝放大後的身體半徑整圈（事件 r）；原本側視的盾（只朝左右）看起來像只擋正面，拿掉（使用者指示：盾類要正確顯示範圍）
+  "skill.parry_guard": { buff: [e("custom/guard-wall", { at: "hero", follow: true, fit: true, hold: "action", action: "parry", layer: "back", light: 0.25 })] }, // 卸鋒：截得到攻擊的範圍＝放大後的身體半徑整圈（事件 r）；原本側視的盾（只朝左右）看起來像只擋正面，拿掉（使用者指示：盾類要正確顯示範圍）
   "skill.ice_cold_presence": { buff: [e("ice/freeze", { at: "hero", speed: 1.6 })] }, // 寒息：迴避換成寒衝
   "skill.ice_dash": { strike: [e("custom/ice-spike-ring", { fit: true, speed: 1.4, light: 0.35 })] }, // 寒衝：周圍寒霜爆發（俯視的圓形冰刺；原本的 ice/frost-nova 是一條水平線，2026-12-08）
   "skill.blast_artist": { "strike.secondary": [e("explosions/small-explosion", { speed: 1.8, light: 0.4 })], strike: [e("explosions/small-explosion", { speed: 1.5, light: 0.5 })] }, // 爆炎步：落點爆炸（secondary）＋大爆炸

@@ -75,7 +75,7 @@ export const ITEMS = [
  * → 一次 __db.advance(1) 直到 when 成立、再多走 extra 個 tick → 截 #game 畫布 → 以畫面中心裁切。改之後的圖用同一套步驟截到 after/。
  */
 export const SCREENSHOTS = [
-  { key: "hand_guard_arc", ticket: 15, name: "格擋時面前的青銅弧", where: "src/render/draw_world.js drawHeroBody（hero.guard）", skill: "skill.riposte", when: "hero.guard.until > tick", extra: 6, note: "同時還有配方播的格擋範圍（custom/guard-arc）；手寫的是貼著英雄的那道弧線" },
+  { key: "hand_guard_arc", ticket: 15, name: "格擋時面前的青銅弧", where: "src/render/draw_world.js drawHeroBody（hero.guard）", skill: "skill.riposte", when: "hero.guard.until > tick", extra: 6, note: "同時還有配方播的格擋範圍（custom/guard-arc）；手寫的是貼著英雄的那道弧線", fixed: "手寫的青銅弧線刪掉；配方的扇形光片（custom/guard-arc）換成弧形盾牆（custom/guard-wall，照特效庫「盾牌格擋」的菱形格紋改寫）：盾牆的兩端＝擋得到的分界，半徑與張角照舊跟著模擬" },
   { key: "hand_resolve_glow", ticket: 15, name: "架式的腳下青光", where: "src/render/draw_world.js drawHeroBody（resolve 的 activeUntil）", skill: "skill.resolve", when: "這個記憶的 state.activeUntil > tick", extra: 20, note: "同時還有配方播的符文圈（cast.resolve）；手寫的是腳下的青色橢圓" },
   { key: "hand_shield_ring", ticket: 15, name: "護盾的橢圓圈", where: "src/render/draw_world.js drawHeroBody（hero.shields）", skill: "skill.frost_fan", when: "hero.shields.length > 0", extra: 40, note: "英雄身上的白色橢圓圈" },
   { key: "hand_afterimage", ticket: 15, name: "迴避與位移的殘影", where: "src/render/draw_world.js（ghosts／afterimages）", skill: "skill.quickstep", when: "hero.action.kind === \"dash\" 而且 action.t >= 4", extra: 0, note: "英雄身後青綠色的剪影" },

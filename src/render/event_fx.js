@@ -124,7 +124,7 @@ export function createEventFx(rc) {
             const until = () => !Object.values(world.hero.skills).some((sk) => sk.def.behavior === "resolve" && sk.state.activeUntil > world.tick);
             run("cast.resolve", { ...ev, until }, world);
           }
-          // 迎刃：只有跟著英雄的扇形光盾（skill_fx_recipes.js skill.riposte → custom/guard-arc）；以前另外在原地播一個 shield-block，會留在原地（使用者：不要）
+          // 迎刃：只有跟著英雄的弧形盾牆（skill_fx_recipes.js skill.riposte → custom/guard-wall）；以前另外在原地播一個 shield-block，會留在原地（使用者：不要）
           break;
         }
         case "resolve.end": break;
