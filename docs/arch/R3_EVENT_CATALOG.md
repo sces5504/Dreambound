@@ -227,6 +227,8 @@
 
 ## 要給使用者的「發現了但沒改」清單（#27 整理好，2026-12-08）
 
+> 使用者 2026-12-08：聲音與「從來沒播過的特效」兩件都**先記著**——搬到 `docs/PLAN.md`「先記著、等使用者決定的」（以後以那裡為準）。
+
 **聲音**
 - 19 個事件沒有聲音（音效表標「刻意安靜」，理由「之前沒有聲音，這一輪不改」）：房間道具互動 17 個（`rmm.use`、`rmm.open`、`rmm.chaos`、`rmm.pot`、`rmm.stash`、`rmm.gold`、`rmm.dust`、`rmm.hatredChoose`、`rmm.identity`、`rmm.strayMemory`、`rmm.disintegrate`、`rmm.artifact`、`rmm.ascend`、`rmm.destinyReroll`、`rmm.mawUpgrade`、`rmm.devoured`、`lucid.marsh`）＋詛咒扣金幣／夢塵 2 個（`rmm.goldLoss`、`rmm.dustLoss`）。**使用者 2026-12-08：之後可能補音效。**
 

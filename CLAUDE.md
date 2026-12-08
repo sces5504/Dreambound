@@ -13,7 +13,7 @@
 
 0. **架構整理（重構、把共用做法收成一套）的工作先看 `docs/ARCH_REVIEW_2026-12-08.md`**，再看進行中那一輪的施工筆記 `docs/arch/`（在分支 `arch/refactor` 上做，不碰 main）；**外觀翻新（角色／敵人／首領的造型與動作）的工作先看 `docs/VISUAL_STYLE.md`**；**多人合作的工作先看 `docs/MULTIPLAYER_STATUS.md`**（現況總覽：做到哪、怎麼運作、不能破壞的東西、踩過的坑、進行中的項目）。
 1. **`docs/PROGRESS.md`** 最上面的「目前狀態」與「接手清單」——現在做到哪、哪些寫了還沒接通、下一步。
-2. **`docs/PLAN.md`** 第二版的階段表與待辦（使用者回饋、優先順序）。
+2. **`docs/PLAN.md`** 第二版的階段表與待辦（使用者回饋、優先順序）；「先記著、等使用者決定的」那一節是使用者說先不做的事（自動迭代不要取用）。
 3. 需要數值或行為時看 `docs/spec/*.md`；需要架構時看 `docs/ARCHITECTURE.md`；驗收看 `docs/ACCEPTANCE.md`。
 4. 動手前 `npm test` 看目前狀態。
 

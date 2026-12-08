@@ -105,12 +105,21 @@
 |---|---|---|
 | 0 | 記錄檢視結果、開分支、修夢塵石破碎特效 | 完成（2026-12-08） |
 | 1 | C3 測試共用一個「場地」module | 票 #2–#8 全部完成（2026-12-08，在 `arch/refactor`）：共用場地 `tests/arena.mjs`＋自動檢查 `tests/arena_guard.mjs`＋指南。整輪程式審查也做完、問題已修；規格 #1 已關，**第 1 輪完成**（施工筆記 docs/arch/R1_TEST_ARENA.md） |
-| 2 | C1 每個特效的事實與大小（併入 FX_AUDIT_2026-12-04 還沒修的清單；使用者 2026-12-08 另外要求把手寫的技能畫面一起換成配方、所有外觀改動做前後對照頁） | 規格 #9、票 #10–#16 已開，還沒施工（施工筆記 docs/arch/R2_FX_FACTS.md） |
-| 3 | C2 事件目錄 | 還沒開始 |
+| 2 | C1 每個特效的事實與大小（併入 FX_AUDIT_2026-12-04 還沒修的清單；使用者 2026-12-08 另外要求把手寫的技能畫面一起換成配方、所有外觀改動做前後對照頁） | **第 2 輪完成**（2026-12-08）：規格 #9、票 #10–#20 全部關了（施工筆記 docs/arch/R2_FX_FACTS.md） |
+| 3 | C2 事件目錄 | **第 3 輪完成**（2026-12-08）：規格 #21、票 #22–#27 全部關了；發現了但沒改的兩件事放在下面「先記著」（施工筆記 docs/arch/R3_EVENT_CATALOG.md） |
 | 4 | C5 英雄的限時加成只留一套做法（先補 hero_rimeforge_darkcave 基準少的一間房；要記 ADR） | 還沒開始 |
 | 5 | C8 敵人招式的共用工具（要記 ADR） | 還沒開始 |
 
 延後（流程程式，不影響新增內容；等下次要改那一段時再做）：C4 房間把結果交回 run、C7 存檔時機、C6 前端看到的 session。
+
+## 先記著、等使用者決定的（自動迭代不要取用）
+
+使用者說「先記著」的事放這裡：不主動做，使用者點名才做。做了就劃掉並寫日期。
+
+- **19 個事件沒有聲音**（2026-12-08，架構整理第 3 輪發現；使用者：「要記得，我之後可能會補音效」）：房間道具互動 17 個（`rmm.use`、`rmm.open`、`rmm.chaos`、`rmm.pot`、`rmm.stash`、`rmm.gold`、`rmm.dust`、`rmm.hatredChoose`、`rmm.identity`、`rmm.strayMemory`、`rmm.disintegrate`、`rmm.artifact`、`rmm.ascend`、`rmm.destinyReroll`、`rmm.mawUpgrade`、`rmm.devoured`、`lucid.marsh`）＋詛咒扣金幣／夢塵 2 個（`rmm.goldLoss`、`rmm.dustLoss`）。音效表 `src/audio/event_sounds.js` 標刻意安靜（理由「之前沒有聲音，這一輪不改」）；補的時候把那一列換成有聲音的列。
+- **7 份特效從來沒播過**（2026-12-08，架構整理第 3 輪的程式審查發現；使用者：「跟聲音那個一樣先記著」）：配方寫了 `actor: "required"`（用事件的實體的精靈當身體，沒有就整個不播；`src/render/fx_player.js` 的 actor 那一行），可是事件只帶位置、沒帶 `entityId`／`targetId`。浮字、震動、光照照常。
+  - 整份不播：`curse.anchorSnap`（心錨扯回）、`curse.seal`（技能被封；`curse.silence` 封語也用它）、`curse.sleepwalk`（夢遊）、`curse.zap`（詛咒電擊）、`lucid.lifeline`（假救命索）、`rmm.curse` 的第一層（憎恨祭壇選了帶詛咒的那一項）。只少一層：`rmm.stoneBroken`（打碎夢魘之石的碎裂）。配方都在 `src/content/fx_recipes.js` 的 `EVENT_FX`。
+  - 修法二選一：發出處多帶英雄的 id（會改事件：要動事件目錄的欄位，單人基準可能要看）；或配方的 `actor` 改成 `"hero"`／拿掉（只改畫面，比較簡單）。兩種都會讓玩家第一次看到這些特效，修之前先看一次長什麼樣子。
 
 ## 多人合作（2026-12-01 開工討論後）
 
