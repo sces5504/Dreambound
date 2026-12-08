@@ -3,6 +3,7 @@
 //   drawHalos：可互動東西腳下的呼吸光圈（畫在發光層，暗處也看得到），在排序物件之前畫。
 //   drawMarkers：沒用過的祭壇／道具頭上浮動的小菱形（遠遠就知道哪裡有東西可以按 F），在排序物件之後畫。
 //   drawHoldRing：按住 G 分解的進度圈。
+//   paintDiamond／paintHoldRing、interactables／stones／colorOf：HD-2D 的覆蓋層（hd2d/overlay_marks.js）共用的小函式與名單。
 //   chaosVortices／drawChaosVortex：混沌獎勵（小頭目、伏擊、遙憶的 3 選 1）上方浮空的混沌漩渦（像傳送門，不是祭壇）。
 // 純顯示層，只讀 world。呼叫者：renderer.js（halos、markers、漩渦）、draw_world.js（drawGoldStone → drawOre）、lighting.js（stoneLights）。
 
@@ -14,11 +15,11 @@ const COLORS = {
   well: [120, 210, 255], guidance: [150, 255, 170], cat: [255, 220, 140],
   chaos: [210, 120, 255], choice: [210, 160, 255], shrine: [255, 215, 130], default: [170, 235, 255],
 };
-const colorOf = (kind) => COLORS[kind] ?? COLORS.default;
+export const colorOf = (kind) => COLORS[kind] ?? COLORS.default;
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
-/** 可以按 F 的東西：沒用過的房間道具、甦醒的祭壇。 */
-function interactables(world) {
+/** 可以按 F 的東西：沒用過的房間道具、甦醒的祭壇。HD-2D 的覆蓋層（hd2d/overlay_marks.js）也用這一份。 */
+export function interactables(world) {
   const out = [];
   for (const p of world.loot.props ?? []) {
     if (p.used && p.kind !== "destiny") continue;
@@ -79,7 +80,7 @@ export function drawChaosVortex(ctx, em, v, c, t) {
   em.fillStyle = rgba(pale, 0.6 + 0.3 * Math.sin(t * 5));
   em.fillRect(Math.round(cx) - 1, Math.round(cy) - 1, 2, 2);
 }
-const stones = (world) => world.entities.filter((e) => e.alive && e.type === "prop" && (e.kind === "goldStone" || e.kind === "dreamStone"));
+export const stones = (world) => world.entities.filter((e) => e.alive && e.type === "prop" && (e.kind === "goldStone" || e.kind === "dreamStone"));
 
 /** 腳下的呼吸光圈（發光層）。 */
 export function drawHalos(em, world, c, t) {
@@ -102,12 +103,16 @@ export function drawMarkers(em, world, c, t) {
     if (it.kind === "choice") continue; // 選項珠本身就是發光球
     const near = h && Math.hypot(h.x - it.x, h.y - it.y) < 2.6; // 站在旁邊時 HUD 已經有提示，標記淡一點
     const col = colorOf(it.kind), x = Math.round(it.x * PX - c.x), y = Math.round(it.y * PX - c.y - (it.vortex ? 62 : 30 * it.size) - 3 * Math.sin(t * 3 + it.x));
-    const a = near ? 0.35 : 0.95;
-    em.fillStyle = rgba(col, a);
-    em.beginPath(); em.moveTo(x, y - 4); em.lineTo(x + 3, y); em.lineTo(x, y + 4); em.lineTo(x - 3, y); em.closePath(); em.fill();
-    em.fillStyle = `rgba(255,255,255,${a})`;
-    em.fillRect(x, y - 2, 1, 2);
+    paintDiamond(em, x, y, col, near ? 0.35 : 0.95);
   }
+}
+
+/** 一個小菱形（中心 (x, y)、顏色 col、透明度 a）。兩套畫面共用（HD-2D：hd2d/overlay_marks.js）。 */
+export function paintDiamond(em, x, y, col, a) {
+  em.fillStyle = rgba(col, a);
+  em.beginPath(); em.moveTo(x, y - 4); em.lineTo(x + 3, y); em.lineTo(x, y + 4); em.lineTo(x - 3, y); em.closePath(); em.fill();
+  em.fillStyle = `rgba(255,255,255,${a})`;
+  em.fillRect(x, y - 2, 1, 2);
 }
 
 /** 礦石的光源（暗色森林裡遠遠看得到）。lightAt(x, y, r, [r,g,b] 0–1, 強度)。 */
@@ -167,7 +172,11 @@ export function drawOre(ctx, em, e, c, t, r = { ox: 0 }) {
 
 /** 按住 G 分解的進度圈（物品腳下，金色弧線順時針長滿；快滿時物品周圍冒出碎光）。m：{ x, y, p }。 */
 export function drawHoldRing(em, m, c, t) {
-  const x = Math.round(m.x * PX - c.x), y = Math.round(m.y * PX - c.y - 4), r = 11;
+  paintHoldRing(em, Math.round(m.x * PX - c.x), Math.round(m.y * PX - c.y - 4), m.p, t);
+}
+/** 按住分解的進度圈（中心 (x, y)、進度 p 0..1、畫面時間 t）。兩套畫面共用（HD-2D：hd2d/overlay_marks.js）。 */
+export function paintHoldRing(em, x, y, p, t) {
+  const r = 11, m = { p };
   em.lineWidth = 1;
   em.strokeStyle = "rgba(255,220,150,0.25)";
   em.beginPath(); em.arc(x, y, r, 0, Math.PI * 2); em.stroke();

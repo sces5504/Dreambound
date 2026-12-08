@@ -22,6 +22,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: var(--text); font-family: var(--sans); user-select: none; }
 #game { position: fixed; inset: 0; image-rendering: pixelated; cursor: crosshair; }
+.hd2d-overlay { position: fixed; pointer-events: none; } /* HD-2D 的覆蓋層（血條、傷害數字…）：疊在 #game 上面，src/render/hd2d/overlay_canvas.js */
 #hud, #ui { position: fixed; inset: 0; pointer-events: none; }
 #ui > * { pointer-events: auto; }
 .hidden { display: none !important; }
