@@ -227,4 +227,17 @@ export default {
       }
     } finally { v.done(); }
   },
+
+  "後援：範圍已經不在了、收掉的事件卻沒送到（多人掉事件）→ 0.6 秒後收掉（同舊畫面）"(t) {
+    const world = emptyRoom({ encounter: "none" });
+    const a = spawnArea(world, { team: "enemy", shape: { kind: "circle", x: world.hero.x + 4, y: world.hero.y, r: 2 }, delay: 5, damage: 0 });
+    const v = hd2d(world);
+    try {
+      v.frame();
+      a.alive = false; // 模擬裡已經沒有了，但不送 telegraph.cancel
+      let frames = 0;
+      while (frames < 120 && v.step().telegraphs.some((x) => x.id === a.id)) frames++;
+      t.ok(frames >= 35 && frames <= 38, `大約 0.6 秒（36 幀）後收掉（${frames}）`);
+    } finally { v.done(); }
+  },
 };
