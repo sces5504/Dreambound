@@ -1,0 +1,114 @@
+# 架構整理第 3 輪：事件目錄——施工筆記
+
+> 給做這一輪票的人（新對話）看的。規格與票在 GitHub，這份放規格裡不寫的東西：檔名、盤點數字、清單、風險。
+> 整體背景：`docs/ARCH_REVIEW_2026-12-08.md`（候選 C2；做法、固定條件都在那裡，先讀）。
+> 數字是 2026-12-08 在 `9000899` 上量的（`node tools/event_inventory.mjs`），動手前自己再量。
+
+## 規格與票
+
+規格：[#21 規格：事件目錄](https://github.com/sces5504/Dreambound/issues/21)
+
+| 票 | 內容 | 要等誰 | 狀態 |
+|---|---|---|---|
+| #22 | 安全網（畫面回饋與音效輸出的快照）＋盤點工具 | 無 | 還沒做 |
+| #23 | 目錄 module（名稱）＋執行時檢查 | #22 | 還沒做 |
+| #24 | 欄位＋執行時檢查欄位 | #23 | 還沒做 |
+| #25 | 消費者對上目錄、收掉現有缺口 | #24 | 還沒做 |
+| #26 | 畫面的純轉發分支改成預設查表 | #25 | 還沒做 |
+| #27 | 收尾（指南＋自動檢查＋清單＋程式審查） | #26 | 還沒做 |
+
+**照編號做，一張一張，不平行。** 每張做完：`npm test` 全過 → 三份快照跟基準一樣 → commit 到 `arch/refactor`（不推送）→ 在票上留言 → 手動關票 → 更新這張表。
+
+- **程式審查的起點**（#27 用）：`9000899` 之後的第一個 commit（這份筆記那個）＝這一輪開始之前。用 `git log --oneline -- docs/arch/R3_EVENT_CATALOG.md | tail -1` 找。
+- 不能 commit 的四個路徑：`.claude/launch.json`、`.claude/worktrees/`、`generated_images/`、`docs/img/moon_werewolf_2026-12-03.png`。`git add` 寫明確的路徑，不要 `git add docs`。
+
+## 使用者的決定
+
+2026-12-08：「開始第三輪，正式做票我會先/clear」。沒有額外的決定——這一輪的範圍就是**不改任何玩家看得到、聽得到的東西**，所以開工前沒有問題要問他。做完給他一份「發現了但沒改」的清單（見最後一節）。
+
+中途要停下來問他的情況（照 ARCH_REVIEW）：要重凍基準、三份快照有任何一份要變、發現發出處的 bug 修了會改變事件。
+
+## 跟第 2 輪不一樣的地方（重要）
+
+- 第 2 輪的保證是「`git diff 4981d31 -- src/sim src/run src/net tests/baseline tests/goldens tests/cases` 是空的」。**這一輪會動 `src/sim`**（`emit` 加掛點、目錄檔放在 `src/sim/`），那條檢查不適用。改成：
+  - `tests/baseline/`、`tests/goldens/`、`tests/cases/` 沒有差異（`git diff <這一輪的起點> -- tests/baseline tests/goldens tests/cases` 是空的）；
+  - `npm test` 全過（含 29 個單人逐 tick 基準）；
+  - 發出的事件不增、不減、不換順序。
+- 動到 `src/sim`、`src/run` 的任何檔案，行號就變：結束前跑 `node tools/audio/event_sites.mjs`（不然 `tests/audio_events.test.mjs` 的「event_sites 沒過期」會失敗）。
+
+## 現況（2026-12-08 量的）
+
+### 發出
+
+- `emit(world, kind, data)` 在 `src/sim/world.js`。它做的事：`{ ...data, seq, tick, kind }`；**資料裡如果也有 `kind`，改放 `subKind`**；多人（`world.heroes.length > 1`）而且有焦點英雄、資料沒帶 `heroId` 時加上 `heroId`。`world.eventLog`（測試設成 `[]`）會留下全部事件。
+- 704 處呼叫（`src/sim` 649、`src/run` 55），字面名稱 193 個，76 種前綴（最多的：`boss.` 16、`enemy.` 16、`mirage.` 13、`hero.` 9、`rmm.` 9、`curse.` 7）。
+- **名稱是算出來的 6 處**：
+  - `src/run/session.js`：`op.type === "sell" ? "item.sell" : "item.dismantle"`
+  - `src/run/session.js`（兩處）：`r.event`、`r.event ?? "rmm.use"`——`r` 是房間道具互動／編輯操作的結果，名稱寫在資料的 `event: "…"`：`rmm.chaos`（`gem_effects.js`、`room_props.js`）、`lucid.marsh`（`lucid_run.js`），其餘都在 `room_props.js`：`rmm.open`、`rmm.pot`、`rmm.stash`、`rmm.gold`、`rmm.dust`、`rmm.identity`、`rmm.hatredChoose`、`rmm.strayMemory`、`rmm.disintegrate`、`rmm.artifact`、`rmm.ascend`、`rmm.destinyReroll`、`rmm.mawUpgrade`、`rmm.devoured`（最後兩個是三元運算，ARCH_REVIEW 原本的 15 個名單漏了它們）、`item.drop`（這個不會經過那一處發出，見 session.js 的判斷）。
+  - `src/sim/curses.js`：`gold ? "rmm.goldLoss" : "rmm.dustLoss"`
+  - `src/sim/tutorial.js`：`closed ? "door.seal" : "door.open"`
+  - `src/sim/batches/zone_despair_boss_hard.js`：`i % 4 === 0 ? "boss.land" : "enemy.land"`
+- 欄位：字面寫出的欄位名稱約 151 種。欄位最多的事件：`hit`（16）、`area.hit`（13）、`cast`（11，43 處）、`telegraph`（10）、`essence.proc`（10，77 處）。資料整包展開的（`{ x, y, ...r }`）靜態看不到，要靠觀察。
+
+### 誰拿到事件（消費者）
+
+事件離開模擬的路：`drainEvents(world)`（`src/sim/world.js`）。呼叫它的：`src/main.js`（房間、圖鑑預覽、標題背景與示範、回放）、`src/net/host.js`（房主）、`src/run/codex_preview.js`。多人客端的事件從 `src/net/client.js` 的 `frame()` 來（房主送的＋本機預演的）。`src/main.js` 再分給三個：
+
+| 消費者 | 檔案 | 怎麼認事件 |
+|---|---|---|
+| 畫面 | `src/render/renderer.js` `handleEvents` → `camera_director.js`（`cutscene.*`、`camera.cue`）、`mate_feedback.js`（多人；`hit`、`hero.death`、`boss*`）、`event_fx.js` | `event_fx.js`：`switch (ev.kind)` 141 個 case；`default` 用前綴轉給 `mirage_fx.js`（`mirage.`，13 個名稱）、`miniboss_fx.js`（`miniboss.`，5 個）、`curse_fx.js`（`curse.`／`lucid.`，10 個）；`skill.fx` 轉給 `skill_fx.js`；`projectile.spawn／end` 給 `fx_player.js` |
+| 音效 | `src/audio/sfx.js` `handleEvents` → `event_sounds.js` | `EVENT_SOUNDS` 196 列（39 列刻意安靜），一列一個 `event` |
+| 介面 | `src/ui/hud.js` `handleEvents` | `essence.proc`、`skill.fx`、`hit` |
+
+其他讀事件的：
+
+- `src/main.js`：示範戰鬥濾掉 `cutscene.*`、`camera.cue`。
+- `src/net/predict_sandbox.js`：`COSMETIC`＝`skill.fx`、`cast`、`swing`、`dodge`（預演時本機先播的事件）；另外直接讀沙盒世界的 `world.events`。
+- `src/net/client_predict.js`：`filterAuthoritative` 用 `kind`＋`skillId`＋`phase` 比對「本機已經先播過的」。
+- `src/net/mp_session.js`：只看 `heroId`（把事件分給「那位英雄」）。
+- `src/net/host.js`：`coop.give` → 聊天訊息。
+- `src/run/codex_preview.js`：`enemy.action`（找每招第一次出現）。
+- `src/sim/batches/stars_more.js`：模擬自己讀 `world.events` 最後 12 筆裡的 `gold.gain`（星座的擊殺金幣）——**唯一一處模擬讀事件**，`emit` 的截斷上限註解也提到它。
+- `src/run/run_events.js`：讀的是 `world.flags` 裡的紀錄，不是事件（`statGain`、`compassCurse`…是那邊自己的種類，別當成事件）。
+- 測試：很多測試讀 `w.eventLog`。
+
+**小心假的比對**：`e.kind === "…"` 在很多地方比的是實體或形狀的種類，不是事件——`rect`、`circle`、`leafHound`、`fenrir`、`merchantBody`、`goldStone`、`dreamStone`、`roomExit`、`soul`、`phantom`（`draw_world.js` 那個是道具的種類）。消費者檢查要從「誰拿到事件」追，不要全專案搜 `.kind ===`。
+
+### 對不上的地方
+
+| 什麼 | 名單 | 給哪張票 |
+|---|---|---|
+| 有發出、音效表沒有列（都是算出來的名稱） | `rmm.chaos`、`rmm.open`、`rmm.pot`、`rmm.stash`、`rmm.gold`、`rmm.dust`、`rmm.identity`、`rmm.hatredChoose`、`rmm.strayMemory`、`rmm.disintegrate`、`rmm.artifact`、`rmm.ascend`、`rmm.destinyReroll`、`rmm.mawUpgrade`、`rmm.devoured`、`lucid.marsh`（16 個） | #25：補「刻意安靜」的列，不加聲音 |
+| 音效表有列、找不到發出處 | `skill.strike`、`campfire.rest`、`perfectDodge`（最後一個表裡已經寫「已移除的見切」） | #25 |
+| `event_fx.js` 有 case、找不到發出處 | `phantom`、`empower`、`skill.strike`、`campfire.rest`（`rmm.goldLoss`／`rmm.dustLoss` 工具也會列，但它們有發出處：`curses.js` 的三元運算） | #25 |
+| `EVENT_FX` 的鍵不是事件名稱 | 157 個鍵裡 57 個：38 個在畫面程式裡字面引用（事件＋欄位值組出來的或後援：`hit.enemy.crit`、`death.boss`、`cast.lunge`…），19 個找不到字面引用（多半是模板字串組的：`skill.strike.<形狀>`、`miniboss.<階段>.<特技>`、`ink.zone.<樣式>`；`heroBurn` 要查有沒有人用） | #25：每個鍵都要有人用 |
+| 純轉發的 case | 25 個：`block`、`windTrail`、`shield`、`smallSoul.hit`、`ink.volley`、`boss.jump`、`enemy.whirl`、`enemy.rush`、`enemy.land`、`enemy.stalk`、`enemy.summon`、`lava.breath`、`spin.end`、`summon.spawn`、`hero.spawn`、`exp.gain`、`gold.gain`、`dust.gain`、`rmm.stardust`、`rmm.ambushShot`、`rmm.hunterArrive`、`orb.expire`、`hero.bossHeal`、`orb.pickup`、`bomb.throw`（工具的正規表示式只抓單行、一個 case 的；合併的 case 要人工看） | #26 |
+
+### 現有的安全網涵蓋什麼
+
+- `tests/fx_snapshot.mjs`（第 2 輪）：真的事件經過真的 `event_fx.js`／`skill_fx.js`／`area_hit_fx.js`，記下**最後交給特效庫的東西**（名稱、位置、選項、倍率）。涵蓋：每個記憶施放、每個精華、每隻敵人與首領在預覽世界打一段。**不記**震動、閃光、色差、波紋、標記／橫幅、預警的增減、殘影。
+- 聲音：`tests/audio_events.test.mjs` 檢查「每個事件有對照」「發出位置沒過期」，但沒有任何東西記下 `EVENT_SOUNDS` 的 `play` 實際回傳什麼。
+- 所以 #22 要補兩份快照（畫面回饋、音效輸出），可以直接用 `fx_snapshot.mjs` 產生事件的那一段（它已經會產生約 10 萬筆真的事件）。
+
+## 設計上已經決定的（規格裡有，這裡寫檔名）
+
+- 目錄檔：`src/sim/event_catalog.js`（先 `grep` 確認沒有同名或類似的東西；`src/net/protocol.js` 是連線訊息的格式，不是事件清單）。純資料＋`eventInfo(name)`、`checkEvent(event)`（回傳問題的說明或 `null`）。
+- 掛點：`world.js` 的 `emit` 加一個模組層級、平常是 `null` 的檢查函式（例：`setEmitCheck(fn)`），由 `tests/run_all.mjs` 在開頭掛上。只讀、不改事件。**不要**用 `world.eventLog`（那是每個世界各自設的，掛不到整套測試）。
+- 盤點工具：`tools/event_inventory.mjs`（這份筆記同一個 commit 放了初版：只有靜態掃描）。#22 補「觀察」模式。
+- 共通欄位（只定義一次）：`kind`、`seq`、`tick`、`subKind`（資料帶了 `kind` 才有）、`heroId`（多人才自動加；也有事件自己就帶 `heroId`）。
+- 特效配方鍵不進目錄。
+
+## 會出事的地方
+
+- **凍結基準**：`emit` 是每個事件都會經過的地方。掛點裡不能做任何會影響模擬的事（不能用模擬的亂數、不能改 `world`、不能丟例外到模擬裡——檢查失敗要記下來、由測試執行器在測試結束時報，還是直接丟例外讓那個測試失敗，#23 決定；丟例外的話要確定不會讓一個測試的失敗變成半個世界的狀態留給下一個測試）。
+- **效能**：整套測試約 50 秒、會發出很多事件（光特效快照就約 10 萬筆）。檢查函式要便宜（查表＋數欄位），掛上之後量一次 `npm test` 的時間寫進票的留言。
+- **「有時有」的欄位太多**：如果觀察出來大部分欄位都是「有時有」，目錄就沒有約束力。#24 要看：哪些事件其實是好幾種形狀共用一個名稱（例：`essence.proc` 77 處各帶各的、`cast` 43 處），這種照實寫、並記進「發現了但沒改」。
+- **多人**：`heroId` 只在多人自動加；`tests/multi_*.test.mjs`、`tests/coop_*.test.mjs`、`tests/net_*.test.mjs` 會經過這條路。客端的事件是序列化傳過來的（`src/net/snapshot.js`），不會經過 `emit`——客端收到的事件不受執行時檢查涵蓋，這是已知的洞，記下來就好。
+- **預演沙盒**：`src/net/predict_sandbox.js` 建的沙盒世界也會呼叫 `emit`（真正的技能處理器），掛點對它一樣生效。
+- **`event_fx.js` 預設查表（#26）**：`default` 現在是「前綴 → 子模組」。加「同名配方就播」時順序要想清楚：`mirage.`／`miniboss.`／`curse.`／`lucid.` 的事件有些在 `EVENT_FX`／`MIRAGE_FX` 也有同名鍵，不能變成播兩次。三份快照會抓到。
+- **刪 case 之前**：`campfire.rest`、`skill.strike` 在 `EVENT_FX` 有配方、音效表有列，看起來是舊功能留下的。確認 `src/` 與 `tests/` 都沒有發出處（含 `dev_tools.js`、教學）再刪。
+
+## 要給使用者的「發現了但沒改」清單（#27 整理，邊做邊加）
+
+- 房間道具互動的 16 個事件之前沒有聲音（上表第一列）。要不要加聲音由他決定。
+- （之後每張票發現的加在這裡）
