@@ -1,5 +1,5 @@
 // HD-2D 的鏡頭換算（純函式，不用 three.js）：由焦點、俯角、視野、縮放、震動算出鏡頭姿態，以及「螢幕點 ↔ 地面點」的互換。
-// 呼叫者：camera_rig.js（每幀的姿態、滑鼠瞄準、隊友名牌）、three_scene.js（把姿態交給 three.js 的鏡頭）、tests/hd2d_camera.test.mjs。
+// 呼叫者：camera_rig.js（每幀的姿態、滑鼠瞄準、隊友名牌）、three_scene.js（把姿態交給 three.js 的鏡頭）、occlusion.js（景物蓋不蓋到角色）、tests/hd2d_camera.test.mjs。
 // 座標：世界 (x, y) ＝三維 (x, 0, y)，地面是 y＝0 的平面、高度往上；鏡頭在南邊（世界 y 大的那一側）往北、往下看。
 // 螢幕點用 0–1 的比例 { nx, ny }（左上 0、右下 1），跟畫布的實際大小無關。
 
@@ -38,6 +38,17 @@ export function groundToScreen(pose, x, y) {
   const z = dot(v, pose.forward);
   const ndcX = dot(v, pose.right) / (z * pose.tanX), ndcY = dot(v, pose.up) / (z * pose.tanY);
   return { nx: (ndcX + 1) / 2, ny: (1 - ndcY) / 2 };
+}
+
+/**
+ * 空中的點（世界 x, y，高度 h）→ 螢幕比例 { nx, ny } 與 depth（沿鏡頭正前方的距離，越小越靠近鏡頭）。
+ * 景物淡出（occlusion.js）用：立牌的四角在半空中，前後要比深度。h＝0 時 nx／ny 跟 groundToScreen 一樣。
+ */
+export function pointToScreen(pose, x, y, h = 0) {
+  const v = [x - pose.eye[0], h - pose.eye[1], y - pose.eye[2]];
+  const z = dot(v, pose.forward);
+  const ndcX = dot(v, pose.right) / (z * pose.tanX), ndcY = dot(v, pose.up) / (z * pose.tanY);
+  return { nx: (ndcX + 1) / 2, ny: (1 - ndcY) / 2, depth: z };
 }
 
 /** 螢幕比例 { nx, ny } → 那條視線碰到地面的點（世界 x, y）。70° 俯角下整個畫面都看得到地面。 */

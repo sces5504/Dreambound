@@ -2,14 +2,16 @@
 // 呼叫者：three_scene.js（每幀 sync：景物換了才重建，同一間房只建一次）。
 // 地形：一張網格，頂點照高度圖；貼圖＝進房時畫好的整張地面圖（ground.js）放在中間，外圍用同一個主題的深色地面圖樣補滿；頂點明暗乘上去。
 // 樹：全部放在一個 InstancedMesh（一次畫完），格從貼圖集抄到一張自己的小貼圖、只上傳一次（樹全部同一張貼圖才能一次畫完；貼圖集可能分好幾頁）；著色器同英雄的立牌：後仰、深度用腳底的深度（前後順序照腳底）。
+// 淡出（#46）：每棵樹一個 aFade（每幀只在數字變了才更新這一個屬性，不重建、不傳貼圖）。同一份網格畫兩次：不透明的那次只畫沒淡的樹（照常寫深度）；
+//   半透明的那次只畫變淡的樹，排在角色的立牌之後、不寫深度——被擋住的英雄先畫好，淡掉的樹再疊上去，才看得到他。
 
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { PX, themeOf } from "../ground.js";
 import { makeCanvas, hash2 } from "../pixel.js";
 
 const TREE_VERT = /* glsl */ `
-attribute vec3 aFoot; attribute vec2 aSize; attribute vec2 aAnchor; attribute float aLean; attribute float aFlip; attribute float aShade; attribute vec4 aRect;
-varying vec2 vUv; varying float vShade;
+attribute vec3 aFoot; attribute vec2 aSize; attribute vec2 aAnchor; attribute float aLean; attribute float aFlip; attribute float aShade; attribute vec4 aRect; attribute float aFade;
+varying vec2 vUv; varying float vShade; varying float vFade;
 void main() {
   vec2 c = uv;
   float lx = (c.x - aAnchor.x) * aSize.x;
@@ -22,22 +24,30 @@ void main() {
   gl_Position.z = foot.z / foot.w * gl_Position.w;
   float u = aFlip > 0.5 ? 1.0 - c.x : c.x;
   vUv = vec2(aRect.x + u * aRect.z, aRect.y + (1.0 - c.y) * aRect.w);
-  vShade = aShade;
+  vShade = aShade; vFade = aFade;
 }`;
+// FADED＝半透明那次（只畫變淡的樹）；沒有＝不透明那次（只畫沒淡的樹）
 const TREE_FRAG = /* glsl */ `
 uniform sampler2D uMap;
-varying vec2 vUv; varying float vShade;
+varying vec2 vUv; varying float vShade; varying float vFade;
 void main() {
+#ifdef FADED
+  if (vFade >= 0.999) discard;
+#else
+  if (vFade < 0.999) discard;
+#endif
   vec4 t = texture2D(uMap, vUv);
   if (t.a < 0.5) discard;
-  gl_FragColor = vec4(t.rgb * vShade, 1.0);
+  gl_FragColor = vec4(t.rgb * vShade, vFade);
 }`;
 
 /** scene＝three.js 的場景；renderer＝WebGLRenderer（拿非等向過濾的上限）。 */
 export function createSceneryLayer(scene, renderer) {
-  let current = null, terrainMesh = null, treeMesh = null;
+  let current = null, terrainMesh = null, treeMesh = null, fadedMesh = null;
+  let fadeAttr = null, fadedList = []; // 淡出：每棵樹的 aFade、上一幀列出來（不是 1）的序號
 
   function clear() {
+    if (fadedMesh) { scene.remove(fadedMesh); fadedMesh.material.dispose(); } // 跟不透明那份共用網格與貼圖：下面一起收
     for (const m of [terrainMesh, treeMesh]) {
       if (!m) continue;
       scene.remove(m);
@@ -46,7 +56,8 @@ export function createSceneryLayer(scene, renderer) {
       m.material.map?.dispose();
       m.material.dispose();
     }
-    terrainMesh = treeMesh = null;
+    terrainMesh = treeMesh = fadedMesh = null;
+    fadeAttr = null; fadedList = [];
     current = null;
   }
 
@@ -106,6 +117,8 @@ export function createSceneryLayer(scene, renderer) {
     geo.setAttribute("position", quad.getAttribute("position"));
     geo.setAttribute("uv", quad.getAttribute("uv"));
     const att = (name, size) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size); geo.setAttribute(name, a); return a.array; };
+    att("aFade", 1).fill(1); // 淡出：一開始全部 1
+    geo.getAttribute("aFade").setUsage(THREE.DynamicDrawUsage);
     const foot = att("aFoot", 3), size = att("aSize", 2), anchor = att("aAnchor", 2), lean = att("aLean", 1), flip = att("aFlip", 1), shade = att("aShade", 1), rects = att("aRect", 4);
     sc.trees.forEach((b, i) => {
       foot.set([b.foot.x, b.footH, b.foot.y], i * 3);
@@ -116,10 +129,14 @@ export function createSceneryLayer(scene, renderer) {
       rects.set([u, 0, w, h], i * 4);
     });
     geo.instanceCount = n;
-    const mat = new THREE.ShaderMaterial({ vertexShader: TREE_VERT, fragmentShader: TREE_FRAG, uniforms: { uMap: { value: tex } } });
-    const mesh = new THREE.Mesh(geo, mat);
+    const uniforms = { uMap: { value: tex } };
+    const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: TREE_VERT, fragmentShader: TREE_FRAG, uniforms }));
     mesh.frustumCulled = false;
-    return mesh;
+    const faded = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: TREE_VERT, fragmentShader: TREE_FRAG, uniforms, defines: { FADED: 1 }, transparent: true, depthWrite: false }));
+    faded.frustumCulled = false;
+    faded.renderOrder = 1; // 角色的立牌（0）之後
+    faded.visible = false;
+    return { mesh, faded, fadeAttr: geo.getAttribute("aFade") };
   }
 
   return {
@@ -130,8 +147,25 @@ export function createSceneryLayer(scene, renderer) {
       if (!scenery || !groundCanvas) return;
       terrainMesh = buildTerrainMesh(scenery.terrain, groundCanvas, room);
       scene.add(terrainMesh);
-      if (scenery.trees.length) { treeMesh = buildTreeMesh(scenery, atlas); scene.add(treeMesh); }
+      if (scenery.trees.length) {
+        const t = buildTreeMesh(scenery, atlas);
+        treeMesh = t.mesh; fadedMesh = t.faded; fadeAttr = t.fadeAttr;
+        scene.add(treeMesh); scene.add(fadedMesh);
+      }
       current = scenery;
+    },
+    /** 每幀：變淡的樹（場景描述的 sceneryFade：[{ tree, fade }]，沒有＝全部 1）。只在數字變了才更新 aFade。 */
+    setFades(list) {
+      if (!fadeAttr) return;
+      const a = fadeAttr.array;
+      let changed = false;
+      const now = new Map();
+      for (const { tree, fade } of list ?? []) now.set(tree, Math.fround(fade)); // 屬性是 32 位元：比之前先換成一樣的精度
+      for (const i of fadedList) if (!now.has(i) && a[i] !== 1) { a[i] = 1; changed = true; } // 上一幀淡、這一幀回到 1 的
+      for (const [i, f] of now) if (a[i] !== f) { a[i] = f; changed = true; }
+      fadedList = [...now.keys()];
+      if (changed) fadeAttr.needsUpdate = true;
+      fadedMesh.visible = fadedList.length > 0;
     },
     clear,
     get active() { return !!current; },

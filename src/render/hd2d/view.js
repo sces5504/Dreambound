@@ -3,6 +3,7 @@
 // 每幀：update（畫面時間、震動衰減、敵人姿勢、預警）→ drawFrame（scene_desc.js 產生場景描述 → 後端畫出來）。後端預設是 three.js（three_scene.js），測試給假的。
 // 不碰舊畫面的任何內部狀態。這一版（#31）：立牌都在貼圖集（atlas.js）裡；預警（#33，telegraphs.js）；特效、光影在之後的票。stats＝這一幀每一段花了多久（量測頁拆解用）。
 // #32：進房時建這間房的景物（scenery.js：地形＋樹，樹的格也在貼圖集裡），之後每幀的場景描述帶同一份。
+// #46：景物擋住角色時淡出（occlusion.js）：更新步驟算每棵樹的淡出值，場景描述多一個 sceneryFade（只列不是 1 的樹）。
 
 import { createCameraDirector } from "../camera_director.js";
 import { enemyPose } from "../enemy_pose.js";
@@ -11,6 +12,7 @@ import { createAtlas } from "./atlas.js";
 import { describeScene } from "./scene_desc.js";
 import { buildScenery } from "./scenery.js";
 import { createTelegraphs } from "./telegraphs.js";
+import { createSceneryFade } from "./occlusion.js";
 
 /** 內部解析度的寬（像素）：像素圖的 1 格像素＝畫面上 2×2（620 的兩倍）。螢幕比這個窄就照螢幕。量測頁可以用 renderW: Infinity 量裝置的全解析度。 */
 export const RENDER_W = 1240;
@@ -27,6 +29,7 @@ export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, at
   const director = createCameraDirector({ dom: true }); // 過場的電影黑邊、首領名稱字卡（DOM 疊層）
   const rig = createCameraRig({ director });
   const telegraphs = createTelegraphs(); // 預警（敵人招式、持續區域、蓄力範圍）：出現與收掉的時機、跟著模擬的範圍移動，src/render/hd2d/telegraphs.js
+  const sceneryFade = createSceneryFade({ atlas }); // 每棵樹這一刻的淡出值（景物擋住角色時淡出；不改景物本身），src/render/hd2d/occlusion.js
   const poses = new Map(); // 實體 id → 這一幀的姿勢（敵人、召喚物；更新步驟算，會記「最後一次出手」所以不在畫的時候算）
   let bindings = indexBindings(assets);
   let world = null, holdMarker = null;
@@ -69,7 +72,7 @@ export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, at
     backend.setWorld(world);
   }
 
-  /** 更新步驟：畫面時間、震動衰減、敵人姿勢、預警（跟著模擬的範圍移動、後援收掉）。不畫。 */
+  /** 更新步驟：畫面時間、震動衰減、敵人姿勢、預警（跟著模擬的範圍移動、後援收掉）、景物的淡出。不畫。 */
   function update(w, dt) {
     const t0 = now();
     if (lastWin !== sizeKey()) resize();
@@ -82,12 +85,14 @@ export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, at
       }
     }
     telegraphs.update(w && w === world ? w : null, rig.time);
+    if (w && w === world) sceneryFade.update(w, sceneryOf(w), rig.aimPose(), dt); // 用不含震動的鏡頭：震動不會讓淡出閃
+    else sceneryFade.clear();
     stats.update = now() - t0;
   }
   /** 畫一幀：產生場景描述交給後端。只讀（貼圖集是快取：第一次用到的姿勢在這裡畫進去）。 */
   function drawFrame(w) {
     const t0 = now(), paint0 = atlas.stats.paintMs;
-    const desc = w && w === world ? describeScene(w, { time: rig.time, pose: rig.drawPose(), atlas, spriteAsset, poses, telegraphs, scenery: sceneryOf(w) }) : null;
+    const desc = w && w === world ? describeScene(w, { time: rig.time, pose: rig.drawPose(), atlas, spriteAsset, poses, telegraphs, scenery: sceneryOf(w), sceneryFade: sceneryFade.faded() }) : null;
     stats.describe = now() - t0;
     stats.paint = atlas.stats.paintMs - paint0;
     stats.cards = desc?.billboards.length ?? 0;
