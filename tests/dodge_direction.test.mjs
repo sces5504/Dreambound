@@ -1,15 +1,10 @@
 // 所有角色的迴避方向（使用者 2026-12-03「所有角色閃避方向都是移動方向決定，像女武神那樣」）：
 // 一邊往右走、游標在上方按迴避 → 往右衝；站著不動 → 朝游標。原本星屑的閃星、赤鐵的破陣踏一律朝游標。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
-import { newRun } from "../src/run/run.js";
+import { stepWorld } from "../src/sim/world.js";
+import { sharedContent, idle, emptyRoom } from "./arena.mjs";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
-function arena(heroId) {
-  const equipment = newRun(content, { seed: 1, heroId }).equipment;
-  return createWorld({ content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1, encounter: { kind: "waves", waves: [], scale: { hp: 1, damage: 1 } }, heroSetup: { heroId, equipment, hp: null } });
-}
+const content = sharedContent();
+const arena = (heroId) => emptyRoom({ heroId });
 
 export default {
   "每位角色：移動中迴避＝移動方向，站著＝游標方向"(t) {

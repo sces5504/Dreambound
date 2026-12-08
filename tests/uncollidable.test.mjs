@@ -1,17 +1,13 @@
 // 迴避＝不可碰撞，不是無敵（規格 UncollidableEffect；使用者 2026-12-04「把迴避無敵拿掉（改成跟規格一樣）」；src/sim/uncollidable.js）：
 // 迴避中敵人的範圍判定與投射物打不到，但身上已有狀態的跳傷害（流血、燃燒…）照樣會吃到；迴避結束後一樣會被打到；規格另外給無敵的位移（閃星）照舊無敵。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld, ticks } from "../src/sim/world.js";
-import { newRun } from "../src/run/run.js";
+import { stepWorld, ticks } from "../src/sim/world.js";
 import { spawnArea } from "../src/sim/areas.js";
 import { spawnProjectile } from "../src/sim/projectiles.js";
 import { dealDamage } from "../src/sim/combat.js";
+import { idle, emptyRoom } from "./arena.mjs";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
 function arena(heroId = "hero.verdedge") {
-  const equipment = newRun(content, { seed: 1, heroId }).equipment;
-  const w = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1, encounter: { kind: "waves", waves: [], scale: { hp: 1, damage: 1 } }, heroSetup: { heroId, equipment, hp: null } });
+  const w = emptyRoom({ heroId });
   w.hero.oneShot = { eligible: false, expires: -1 }; // 不讓單次致命傷害保護先救
   return w;
 }

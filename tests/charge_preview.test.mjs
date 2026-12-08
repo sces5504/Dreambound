@@ -1,24 +1,17 @@
 // 蓄力記憶的放出範圍預覽（src/sim/skills/charge_preview.js）：每個沒有星座條件的蓄力記憶，蓄力中都算得出形狀；
 // 放開的那一下，預覽的形狀＝真正打出去的判定形狀（霜擋、烈陽砸、積霆；容許差一個 tick 的蓄力，4%）；預覽只讀狀態、不改模擬。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
-import { newRun } from "../src/run/run.js";
+import { stepWorld } from "../src/sim/world.js";
 import { chargePreviewOf, CHARGE_PREVIEW_BEHAVIORS } from "../src/sim/skills/charge_preview.js";
+import { sharedContent, idle, startingGear, emptyRoom } from "./arena.mjs";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
+const content = sharedContent();
 const heroFor = (skillId) => content.all("hero").find((h) => Object.values(h.slots ?? {}).some((v) => Array.isArray(v) && v.includes(skillId)))?.id ?? "hero.verdedge";
 
 function arena(skillId) {
   const heroId = heroFor(skillId);
-  const eq = structuredClone(newRun(content, { seed: 1, heroId }).equipment);
+  const eq = startingGear(heroId);
   eq.slots.q = { uid: 91, id: skillId, level: 1 };
-  const w = createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 1, damage: 0 }, waves: [] }, heroSetup: { heroId, equipment: eq, hp: null },
-  });
-  w.eventLog = [];
-  return w;
+  return emptyRoom({ heroId, equipment: eq, scale: { hp: 1, damage: 0 }, log: true });
 }
 const aimUp = (h, extra = {}) => idle({ ax: h.x + 1, ay: h.y - 4, ...extra });
 const finite = (s) => Object.values(s).every((v) => typeof v === "string" || Number.isFinite(v));

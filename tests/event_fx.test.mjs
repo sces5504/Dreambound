@@ -2,21 +2,12 @@
 // 畫面的東西都用假的（只記「播了哪個配方鍵」），所以在 node 裡就能跑。
 // 起因（2026-12-08）：emit 會把資料裡的 kind 改放到 subKind，夢塵石破碎的專屬特效因為還在比 ev.kind 而從來沒播過。
 
-import { createContent } from "../src/content/index.js";
-import { createWorld } from "../src/sim/world.js";
 import { breakProp } from "../src/sim/room_mods.js";
-import { newRun } from "../src/run/run.js";
 import { createEventFx } from "../src/render/event_fx.js";
-
-const content = createContent();
+import { emptyRoom } from "./arena.mjs";
 
 /** 一個最小的房間（只為了有 world 可以發事件）。 */
-function room() {
-  const equipment = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
-  return createWorld({ content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 1, damage: 1 }, initialDelay: 0.1, waves: [] },
-    heroSetup: { heroId: "hero.verdedge", equipment, hp: null } });
-}
+const room = () => emptyRoom({ initialDelay: 0.1 });
 
 /** 假的畫面狀態：播放器只記下配方鍵，其餘都是不做事的替身。 */
 function fakeScreen() {
