@@ -7,6 +7,7 @@
 
 import { fxFromExt, fxFile } from "./fx_files.js";
 import { FX_MEASURED } from "./fx_measured.js"; // 量測工具產生的：有哪些特效、大小選項的預設值、實際畫到的範圍
+import { FX_PLACEMENT, FX_MIXED } from "./fx_placement.js"; // 擺法（HD-2D 新畫面：貼地／立起來；混合型）
 
 /**
  * 每個特效的事實（沒列的特效＝全部用預設）。欄位：
@@ -247,8 +248,51 @@ export function fxGround(name, opts = {}) {
   return { ky: GROUND_TILT / f.flat, band: reach * f.flat * 1.2 };
 }
 
+// ---------- 擺法（HD-2D，票 #34）：新畫面裡特效貼在地上，還是立起來（資料在 src/content/fx_placement.js；舊畫面不讀） ----------
+
+/** 擺法的值：ground＝平鋪在地面上；stand＝面向鏡頭的立牌。 */
+export const PLACES = ["ground", "stand"];
+
+const PLACE_OF = new Map();
+for (const place of PLACES) for (const name of FX_PLACEMENT[place] ?? []) PLACE_OF.set(name, place);
+for (const [name, place] of Object.entries(FX_MIXED)) if (!PLACE_OF.has(name)) PLACE_OF.set(name, place);
+
+/** 一個特效的擺法（沒登記＝null）。混合型回傳暫時的那一種。 */
+export const fxPlace = (name) => PLACE_OF.get(name) ?? null;
+
+/** 一個配方項目的擺法：配方寫了 place 就用它（蓋掉單一用法），不然看特效事實。 */
+export const placeOf = (it) => it?.place ?? fxPlace(it?.fx);
+
+/** 這個特效是不是混合型（地上一層＋往上長的一層，要拆兩層：票 #35）。 */
+export const fxMixed = (name) => Object.hasOwn(FX_MIXED, name);
+
+/**
+ * 擺法登記的問題（測試與載入時檢查用；空陣列＝沒問題）。table＝{ 擺法: [名稱…] }、mixed＝{ 名稱: 暫時的擺法 }、used＝會用到的特效名稱（給了才檢查漏寫）。
+ * 每一條訊息都寫出是哪一個特效。
+ */
+export function placementProblems(table = FX_PLACEMENT, mixed = FX_MIXED, used = null) {
+  const out = [], seen = new Map();
+  for (const [place, names] of Object.entries(table)) {
+    if (!PLACES.includes(place)) out.push(`擺法「${place}」不認得（只有 ${PLACES.join("、")}）：${names.join("、")}`);
+    for (const name of names) {
+      if (!fxKnown(name)) out.push(`擺法登記了不存在的特效 ${name}`);
+      if (seen.has(name)) out.push(`${name} 登記了兩種擺法（${seen.get(name)}、${place}）`);
+      seen.set(name, place);
+    }
+  }
+  for (const [name, place] of Object.entries(mixed)) {
+    if (!fxKnown(name)) out.push(`混合型登記了不存在的特效 ${name}`);
+    if (!PLACES.includes(place)) out.push(`混合型 ${name} 的暫時擺法「${place}」不認得（只有 ${PLACES.join("、")}）`);
+    if (seen.has(name)) out.push(`${name} 同時登記在擺法表（${seen.get(name)}）與混合型：只留一處`);
+  }
+  if (used) for (const name of used) if (!seen.has(name) && !Object.hasOwn(mixed, name)) out.push(`${name} 沒有擺法（在 src/content/fx_placement.js 登記）`);
+  return out;
+}
+
 // 載入時自我檢查：登記了不存在的特效（打錯字、特效庫改名）就直接失敗。
 {
   const bad = unknownFx(Object.keys(FACTS));
   if (bad.length) throw new Error(`fx_facts.js 登記了不存在的特效：${bad.join("、")}（新的自製模組要先跑 node tools/fx_measure.mjs）`);
+  const places = placementProblems();
+  if (places.length) throw new Error(`fx_placement.js 的擺法登記有問題：${places.join("；")}`);
 }
