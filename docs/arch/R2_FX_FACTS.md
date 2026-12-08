@@ -1,0 +1,122 @@
+# 架構整理第 2 輪：特效的事實收在一處、大小跟著判定——施工筆記
+
+> 給做這一輪票的人（新對話）看的。規格與票在 GitHub，這份放規格裡不寫的東西：檔名、盤點數字、清單、風險。
+> 整體背景：`docs/ARCH_REVIEW_2026-12-08.md`（候選 C1）。數字是 2026-12-08 在 `4981d31` 上量的，動手前自己再量。
+
+## 規格與票
+
+規格：[#9 規格：特效的事實收在一處、大小跟著判定](https://github.com/sces5504/Dreambound/issues/9)
+
+| 票 | 內容 | 要等誰 | 狀態 |
+|---|---|---|---|
+| #10 | 安全網（解析結果快照）＋「改之前」的畫面＋對照頁骨架 | 無 | 還沒開始 |
+| #11 | 特效事實 module（只搬事實，畫面不變） | #10 | 還沒開始 |
+| #12 | 判定形狀 → 特效大小；配方不再寫特效庫的選項名稱（修 12 筆無效設定） | #11 | 還沒開始 |
+| #13 | 修稽核清單的圓形、區域與精華（A2、A4） | #12 | 還沒開始 |
+| #14 | 修稽核清單的扇形與長方形（A1、A3） | #13 | 還沒開始 |
+| #15 | 手寫的技能畫面換成特效配方 | #14 | 還沒開始 |
+| #16 | 收尾（自動檢查＋指南＋對照頁給使用者看＋程式審查） | #15 | 還沒開始 |
+
+照編號順序一張一張做，不平行。每張做完：`npm test` 全過 → commit 到 `arch/refactor`（不推送）→ 在票上留言 → 關票 → 更新這張表。**規格 #9 要等使用者看過對照頁、說可以才關。**
+
+## 使用者的決定（2026-12-08，原話）
+
+開工前問了三題：
+
+1. 畫面要改到什麼程度？→「**修壞的＋稽核清單**」（現在看起來對的招式一個像素都不變；只修 12 筆沒作用的設定，加上稽核文件裡記著大小不對的約 20 招）。
+2. 怎麼驗收？→「**做一頁前後對照**」（每招改之前／改之後，疊上判定範圍的框線，全部做完看一次，不喜歡的再調）。
+3. 手寫畫面（格擋弧線、護盾圈、殘影、蓄力武器光線、準星圈）要不要一起換成配方？→「**一起換掉，一樣要有對照的給我看。以後這種跟外觀有關的改動，需要用眼睛看的，都要給我對照**」。
+
+第 3 題的後半句是長期規則：以後任何要用眼睛判斷的外觀改動，都要先截「改之前」、做完給對照。
+
+## 怎麼做一張票
+
+1. `gh issue view <票號> --repo sces5504/Dreambound` 讀票，再讀規格 #9 與這份筆記、`docs/FX_PIPELINE.md`、`docs/FX_AUDIT_2026-12-04.md`。
+2. 先寫測試再寫程式（`tdd`）。測試用共用的測試場地 `tests/arena.mjs` 搭房間（第 1 輪的結果；自己建房間會被 `tests/arena_guard.mjs` 擋）。
+3. **會改到畫面的項目，先確認 #10 存的「改之前」有這一項**；沒有就先補截再改。
+4. 每張票結束前：`npm test` 全過；解析結果快照的差異正好是這張票點名的項目；`git diff <開工前> -- src/sim src/run src/net tests/baseline tests/goldens tests/cases` 是空的（這一輪不碰模擬與基準）。開工前＝`4981d31`。
+5. 預覽分頁一律 `?mute=1`；截圖前 `__db.freeze(true)` 再 `__db.advance(n)`。
+6. 稽核文件用的是 2026-12-04 改名前的舊名字（冰殼＝冰殼爆裂…），對照表 `docs/RENAMES_2026-12-04.md`；票的留言與對照頁用現在的名字加 id。
+
+## 盤點（2026-12-08）
+
+量測腳本是一次性的（沒進 repo）：建 `createContent()`，走每個記憶的 `def.fx.pfx`、每個精華的 `def.fx`，以及 `src/content/fx_recipes.js` 所有 `*_FX` 表，收集帶 `fx` 名稱的項目。
+
+- **配方項目**：技能＋精華 456 筆；其他表（`AREA_FX`、`ENEMY_FX`、`EVENT_FX`、`HERO_FX`、`MIRAGE_FX`、`PROJECTILE_FX`、`SKILL_FALLBACK_FX`、`ZONE_FX`）496 筆。共用到 **134 個特效**（19 個 `custom/`）。
+- **大小的寫法**：`fit: true` 38 筆（用 `FX_ADJUST[名稱].size` 當選項）、`fit: "選項名稱"` 140 筆、`fitScale`（原始像素半徑 → 倍率）4 筆、`fitWidth` 2 筆、`evOpts` 12 筆、`stretchY` 2 筆；在 `opts` 裡直接寫像素大小（`radius`／`reach`／`length`／`size`…）154 筆；完全沒有大小設定 630 筆。
+- **特效庫的描述**（每個模組 export `act`、`create`、`meta`）：`meta` 有 `size`（畫布寬高）、`origin`、`duration`、`loop`、`bg`、`actor`、`options`（預設值）。**沒有「特效實際多大」**；只有帶大小選項的看得到預設值（例：`ice/frost-nova` 的 `reach: 104`、`nature/quake` 的 `reach: 118`）。134 個裡只有 54 個有像大小的選項。沒有選項的要量測——2026-12-04 的稽核做過「pixelfx 離線畫出來疊圖」（`docs/HITBOX_FX_AUDIT.md` 開頭），所以 node 裡離線畫是可行的；那次的腳本沒進 repo。
+- **12 筆大小設定無效**（`fit` 指到該特效沒有的選項）：
+
+  | 記憶（現在的名字） | 階段 | 特效 | 寫的選項 | 實際 |
+  |---|---|---|---|---|
+  | 冰殼爆裂 `skill.ice_block` | strike | `ice/frost-nova` | radius | 選項叫 reach |
+  | 寒冰衝刺 `skill.ice_dash` | strike | `ice/frost-nova` | radius | 選項叫 reach |
+  | 碎骨衝撞 `skill.bone_crusher` | strike | `nature/quake` | radius | 選項叫 reach |
+  | 聖土庇護 `skill.anvil_sanctum` | zone | `holy/heal-aoe` | radius | 選項叫 reach |
+  | 化身黑洞 `skill.her_world` | strike | `shadow/dark-explosion` | reach | 沒有大小選項 |
+  | 蓄力墨雨 `skill.dusk_rain` | zone | `shadow/hex-sigil` | radius | 沒有大小選項 |
+  | 燃血暖光 `skill.warm_rift` | strike | `holy/sunburst` | radius | 要查 |
+  | 迴響法陣 `skill.echo_ring` | zone | `arcane/rune-circle` | radius | 要查 |
+  | 毒霧足跡 `skill.corrosive_trail` | zone | `nature/toxic-puddle` | radius | 要查 |
+  | 煉獄烈焰 `skill.purgatory` | zone | `shadow/shadow-flames` | radius | 要查 |
+  | 召喚葉犬 `skill.leaf_hound_call` | zone | `nature/leaf-storm` | radius | 要查 |
+  | 巨冰投擲 `skill.forge_throw` | strike | `ice/snowflake-burst` | radius | 要查 |
+
+  ARCH_REVIEW 原本寫 13 筆：多的是 `skill.great_frost_sword`（`melee/heavy-cleave` 寫 `fit: "reach"`，它的選項只有 `palette`／`stone`／`seed`）。它的配方還在 `src/content/batches/memories_common_rare_a.js`，但這個記憶不在 `createContent()` 的內容裡（已從遊戲移除），所以走內容的量測沒算到。#12 改配方寫法時它的配方也要一起改，但不用進對照頁。
+
+## 現在的五處（#11 要收起來的）
+
+| 事實 | 現在在哪 |
+|---|---|
+| 大小選項、倍率、方向偏移、手的位置與抬高、亮度上限、漂浮高度、只在旋轉時補 | `src/render/fx_player.js` 的 `FX_ADJUST`（26 個特效，17 個有 `size`）與 `handShift` |
+| 特效 → 聲音家族 | `src/audio/fx_sounds.js` 的 `BY_NAME`／`BY_CATEGORY`（`fxFamily`、`familyOf`、`recipeFamily`）。`src/render/skill_fx.js` 的命中震動輕重也讀它 |
+| 不能當技能特效的、會畫身體的 | `src/content/content_rules.js` 的 `BANNED_PFX`、`BODY_PFX`、`drawsDummy` |
+| 不經配方直接用的 | `src/render/fx_bridge.js` 的 `DIRECT_FX` |
+| 原始半徑（像素） | 個別配方裡的 `fitScale: <數字>`（4 筆） |
+
+**算大小的地方有三條路**，都要經過新的換算：`fx_player.js` 約 255 行（`fit` → 選項＝`a.reach × 16 × k`，下限 4）與 277 行（`fitScale` → 倍率，夾在 0.25–2.5）；`fx_player.js` 約 341 行（投射物本體：`fit` 只認 `"radius"`／`"size"`，用投射物半徑，下限 2）；`src/render/area_hit_fx.js`（敵人範圍攻擊）。另外 `src/content/buff_fx.js` 的零件、`src/render/pixelfx_scale.js`（通用縮放）、`evOpts`（把事件欄位原樣交給特效，例 `halfArc`）、`fitWidth`（長方形的寬）。
+
+分層要注意：`content_rules.js` 在 `src/content/`、`fx_sounds.js` 在 `src/audio/`、播放器在 `src/render/`。事實 module 要放在三邊都能 import 的地方，而且**載入時不能碰 DOM、不能 import 特效庫的模組**（node 測試與內容檢查都會載入它）。原始大小因此要是寫在事實裡的資料（量測工具產生），不是執行時去讀 `meta`。放哪一層由 #11 決定並記在這裡；`src/content/` 已經放了配方表，是最自然的位置。
+
+## 設計上已經決定的
+
+- 配方只寫意圖（跟著判定，可帶倍率 `k`）。`fit: "radius"` 這類字串、`fitScale: 數字` 都要消失。
+- **畫面不變的證明＝解析結果快照**：假的特效橋接（記錄 `spawn` 收到的名稱、選項、`extra`）＋真正的 `fx_player`。參考現有用假畫面的測試：`tests/buff_fx.test.mjs`、`tests/event_fx.test.mjs`、`tests/skill_fx.test.mjs`、`tests/mate_feedback.test.mjs`。快照要用**真的模擬事件**的形狀（施放每個記憶、收 `skill.fx` 事件），沒有事件的配方表（`AREA_FX`…）用代表性的形狀。
+- 亂數：`fx_player` 的 `chance` 用 `Math.random()`（顯示層可以）；錄快照時要固定或跳過，不然兩次結果不一樣。
+- **不新增、不改動模擬事件**（#15 尤其）。持續型的手寫畫面改用「看模擬狀態」的做法：`fx_player` 已有 `hold: "state"／"buff"／"override"` 與 `heroBuffActive`，`src/content/buff_fx.js` 是零件，`tests/buff_fx.test.mjs` 是測法。
+- 換特效名稱會連帶改聲音家族與命中震動（`recipeFamily` → `skill_fx.js` 的 `impact`）。優先調大小、不換名稱；要換就在對照頁寫出前後的家族。
+- 使用者只接受特效庫或「照特效庫圖樣改寫」的自製模組，不接受純幾何光片（稽核 B2 把 `arc-sweep`、`cone-wave`、`claw-rake`、`guard-arc`、`ground-zone`、`spark-pop`、`buff-aura` 歸在可疑的一類）。#14、#15 挑特效時先找特效庫（`src/vendor/pixelfx/fx/` 約 260 個）。
+- 收尾的「大小接近判定」檢查會掃到很多這一輪沒修的配方（154 筆寫死像素、630 筆沒設定）。**不要修它們**（使用者選的範圍不含）：產生豁免清單（帶量測比例與原因），只對新項目嚴格。
+
+## 手寫畫面在哪（#15）
+
+| 畫面 | 位置 | 現在怎麼觸發 | 備註 |
+|---|---|---|---|
+| 格擋的青銅弧 | `src/render/draw_world.js` `drawHeroBody` | `h.guard.until > world.tick`，用 `h.guard.dir`／`halfArc` | 已有 `custom/guard-arc`（屬於可疑的幾何類），先找特效庫的 |
+| 架式的腳下青光 | 同上 | 有 `behavior === "resolve"` 的技能且 `state.activeUntil > tick` | 跟 `EVENT_FX` 的 `cast.resolve`（rune-circle）重複 |
+| 護盾的橢圓圈 | 同上 | `h.shields.length` | 另有 `holy/divine-shield` 等配方在某些技能上；注意不要疊兩份 |
+| 殘影 | 同上（`ghosts`／`afterimages`） | `skill_fx.js` 的 `feedback`：`dash`、`blink` 階段 | 用角色精靈染色淡出；要用 `actor` 才拿得到精靈 |
+| 蓄力時武器上的光線 | `draw_world.js` `drawSword` 的 `glow` | `a.kind === "charge"`（還有 `lunge`、普攻揮擊也會亮） | 只換蓄力的；武器本體是角色造型，不動 |
+| 標記的準星圈 | `src/render/overlay.js`（`markers` 的 `reticle`） | `skill_fx.js` 的 `feedback`：`mark` 階段 | 在覆蓋層（不受光）；配方播在場景層，外觀會不同 |
+
+`drawHeroBody` 是每位英雄各畫一次，所以現在隊友也有格擋弧與護盾圈；殘影與準星圈由 `skill.fx` 事件驅動（多人時 `mp_session.drawEvents` 會把焦點換成發事件的那位英雄）。換成配方後要用兩位英雄驗證（`tests/arena.mjs` 的 `heroSetups`、`tests/multi_harness.mjs`）。
+
+不在這一輪：`overlay.js` 的守鋒破綻小刀與先鋒權斷環、`src/render/curse_fx.js` 的心錨、稽核 B4 列為允許的項目。
+
+## 「改之前」的圖與對照頁（#10）
+
+- 對照頁放 `demos/`（跟 `demos/visual_styles/`、`demos/audio_preview/` 一樣，`npm start` 後開）；圖放 `docs/img/` 底下自己的資料夾（`docs/img/hitfx/` 是上次稽核的證據圖，可以當版面參考）。
+- 配方類（12 筆＋A1–A4）：可以離線或在頁面上直接用特效庫畫（同一份配方解析結果＋判定框線）。「改之前」要存成圖，因為改完之後舊的解析結果就沒了。
+- 手寫畫面類：只能從真的遊戲畫面截（預覽分頁 `?mute=1`、測試控制台 `cton` 後用 `give` 拿到對應的記憶、`__db.freeze(true)`／`__db.advance(n)` 停在那一幀）。
+- 蓄力類放最小與滿蓄兩組。
+- 清單（哪一項 → 哪張圖 → 怎麼截的）#10 做完寫在這裡。
+
+## 會出事的地方
+
+- 特效庫模組的 import 在 node 裡可行（量測腳本做過），但 `fx_bridge.js` 要畫布；快照用假的橋接，不要載入真的。
+- `fx_player.js` 的下限與夾值（選項下限 4、投射物下限 2、倍率 0.25–2.5）是現有畫面的一部分，#12 搬規則時要原樣保留，不然快照會變。
+- `it.k ?? adj.k ?? 1`：倍率先看配方、再看特效的預設。`fit: "字串"` 的項目現在**不會**吃到 `FX_ADJUST` 的 `size`，但會吃到 `k`；改成統一寫法時每一筆都要對快照。
+- `fit` 寫字串、而且字串跟 `FX_ADJUST[名稱].size` 不一樣、兩個選項又都存在的情況（故意挑另一個選項）：搬之前先列出來，一筆一筆決定。
+- 換算用的是 `anchor()` 回傳的 `a.reach`（各種形狀怎麼變成一個數字在 `fx_player.js` 的 `anchor`）；扇形的張角現在只靠 `evOpts: ["halfArc"]` 傳給少數自製模組。
+- `audio_events` 測試會檢查每個技能的聲音家族；`event_sites` 是自動產生的，這一輪不動事件所以不用重跑，但動了 `src/audio/fx_sounds.js` 的 import 路徑要確認它沒過期。
+- 內容規約在載入時就跑（`createContent()`），事實 module 一壞整個遊戲與全部測試都起不來。
