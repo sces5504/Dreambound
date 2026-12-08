@@ -2,7 +2,7 @@
 // 其他測試檔靠它搭場地，所以這裡壞了要先修。
 
 import { stepWorld } from "../src/sim/world.js";
-import { sharedContent, idle, advance, startingGear, equip, fullStars, foesOf, lineUp, emptyRoom, placeEnemy, skillArena } from "./arena.mjs";
+import { sharedContent, idle, advance, startingGear, equip, fullStars, foesOf, lineUp, emptyRoom, placeEnemy, skillArena, enemyArena, bossArena, bossReady } from "./arena.mjs";
 
 export default {
   "idle：什麼都不按；給的欄位會蓋過去；每次都是新的物件"(t) {
@@ -116,5 +116,43 @@ export default {
     t.eq([e.x, e.y, e.action, e.hp], [h.x - 2, h.y - 4, null, e.maxHp * 0.5], "hold：取消出招、生命補到一半");
     const cold = skillArena({ warmup: false });
     t.eq([cold.tick, foesOf(cold).length, cold.eventLog], [0, 0, null]);
+  },
+  "區域敵人場：指定的敵人走進去才出來；可以是小頭目、可以一次好幾隻"(t) {
+    const w = enemyArena("enemy.bristlefoot");
+    t.eq(foesOf(w).length, 0, "還沒進場");
+    advance(w, 40, idle({ my: -1 })); advance(w, 30);
+    t.eq(foesOf(w).map((e) => e.contentId), ["enemy.bristlefoot"]);
+    t.ok(!foesOf(w)[0].miniBoss);
+    const mb = enemyArena({ id: "enemy.bristlefoot", miniBoss: true }, { seed: 3 });
+    advance(mb, 40, idle({ my: -1 })); advance(mb, 30);
+    t.ok(foesOf(mb)[0].miniBoss, "小頭目");
+    const many = enemyArena(["enemy.bristlefoot", "enemy.buttonback"]);
+    advance(many, 40, idle({ my: -1 })); advance(many, 30);
+    t.eq(foesOf(many).map((e) => e.contentId).sort(), ["enemy.bristlefoot", "enemy.buttonback"]);
+  },
+  "區域敵人場：倍率整份給、後面幾波、開戰延遲與其他遭遇欄位"(t) {
+    const w = enemyArena("enemy.buttonback", { laterWaves: [["enemy.bristlefoot"]], scale: { hp: 2, damage: 0.4, hardBoss: true }, initialDelay: null, spawnInterval: 0.2, encounterExtra: { difficulty: "hard" }, log: true });
+    const enc = w.encounter;
+    t.eq(enc.scale, { hp: 2, damage: 0.4, hardBoss: true });
+    t.eq(enc.waves.map((x) => x.enemies.map((e) => e.id)), [["enemy.buttonback"], ["enemy.bristlefoot"]]);
+    t.eq(enc.waves[0].spawnInterval, 0.2);
+    t.ok(!("initialDelay" in enc), "不帶開戰延遲");
+    t.eq(enc.difficulty, "hard");
+    t.eq(w.eventLog, []);
+  },
+  "首領場：首領房、bossReady 走到開戰（首領在場、AI 已開始）"(t) {
+    const w = bossArena("enemy.trioath", { room: "room.pivot_ring", seed: 11, scale: { hp: 1, damage: 0.3, specialSkill: 0.25 } });
+    t.eq(w.nodeType, "boss");
+    t.ok(!w.entities.some((e) => e.boss), "還沒開戰");
+    const b = bossReady(w, "enemy.trioath");
+    t.ok(b.alive && b.boss && b.contentId === "enemy.trioath" && b.ai.init, "已開戰");
+  },
+  "bossReady：until 換掉「準備好了」的條件、each 在檢查之前、keepAlive 補血；等不到就丟錯"(t) {
+    const w = bossArena("enemy.riftcrown", { room: "room.riftcrown_clearing", seed: 1234, scale: { hp: 1, damage: 0 }, initialDelay: null });
+    let seen = 0;
+    const b = bossReady(w, "enemy.riftcrown", { walk: 60, keepAlive: true, each: () => { seen++; }, until: (x) => !x.spawning });
+    t.ok(b.boss && !b.spawning && seen >= 1);
+    t.eq(w.hero.hp, w.hero.maxHp);
+    t.throws(() => bossReady(emptyRoom(), "enemy.riftcrown"), /沒有開始/);
   },
 };

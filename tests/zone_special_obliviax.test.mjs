@@ -1,7 +1,5 @@
 // 空殼巡獵者（docs/zones/special_obliviax.md）：空殼獵巢首領房、決策順序與亂數耗用、10 個 At 配置（含不派送的幻影攻陣與黑曜承影）、繪製器。
-import { createContent } from "../src/content/index.js";
-import { newRun } from "../src/run/run.js";
-import { createWorld, stepWorld, ticks } from "../src/sim/world.js";
+import { stepWorld, ticks } from "../src/sim/world.js";
 import { dealDamage, killEntity } from "../src/sim/combat.js";
 import { createRng, nextFloat } from "../src/sim/rng.js";
 import { MOVES, decide } from "../src/sim/batches/zone_special_obliviax.js";
@@ -9,26 +7,19 @@ import { scatterSeeds, turretPoint } from "../src/sim/batches/zone_special_obliv
 import { chargeTimeline, protectSeconds, ringRadii, startSpawner, spawnPhantom } from "../src/sim/batches/zone_special_obliviax_charge.js";
 import { yawToDir, unsignedYaw, roundEven } from "../src/sim/batches/zone_special_obliviax_kit.js";
 import { paintObliviaxHunter, paintObliviaxPhantom } from "../src/render/zone_packs/zone_special_obliviax.js";
+import { sharedContent, idle, bossArena, bossReady } from "./arena.mjs";
 
-const content = createContent();
+const content = sharedContent();
 const BOSS = "enemy.obliviax_hunter", CLONE = "enemy.obliviax_phantom";
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
 
 /** 英雄走進空殼獵巢，對上空殼巡獵者（傷害倍率低，不容易死）。 */
 function nest({ damage = 0.3, seed = 11, special = 0.25 } = {}) {
-  const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
-  const encounter = { kind: "boss", boss: BOSS, scale: { hp: 1, damage, specialSkill: special }, initialDelay: 0.1 };
-  const w = createWorld({ content, roomId: "room.obliviax_nest", roomSeed: seed, nodeType: "boss", depth: 1, encounter, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null } });
-  w.eventLog = [];
-  return w;
+  return bossArena(BOSS, { room: "room.obliviax_nest", seed, scale: { hp: 1, damage, specialSkill: special }, log: true });
 }
 const boss = (w) => w.entities.find((e) => e.alive && e.contentId === BOSS);
 const clones = (w) => w.entities.filter((e) => e.alive && e.contentId === CLONE);
 /** 走進房間、跑完登場演出，直到首領初始化（AI 開始）。 */
-function ready(w) {
-  for (let i = 0; i < 60 * 10; i++) { stepWorld(w, idle({ my: i < 50 ? -1 : 0 })); w.hero.hp = w.hero.maxHp; const b = boss(w); if (b?.ai.init) return b; }
-  throw new Error("首領沒有開始");
-}
+const ready = (w) => bossReady(w, BOSS, { keepAlive: true });
 const steps = (w, n, keepAlive = true, cmd = idle()) => { for (let i = 0; i < n; i++) { stepWorld(w, cmd); if (keepAlive) { w.hero.hp = w.hero.maxHp; } } };
 /** 讓首領從乾淨狀態直接放招：清動作、解除出生定身、凍住 AI（全部冷卻無限、不週期換位、不連鎖）。 */
 function fresh(w, b) {

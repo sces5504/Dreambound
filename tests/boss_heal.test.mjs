@@ -1,21 +1,17 @@
 // 打倒首領後回滿血（src/sim/boss_heal.js，使用者指示；規格沒有＝假設）：花在 3 秒內慢慢補滿，換新的英雄（提交重建）也接著補、清房存檔是滿血。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { newRun } from "../src/run/run.js";
 import { killEntity } from "../src/sim/combat.js";
 import { BOSS_HEAL_SECONDS } from "../src/sim/boss_heal.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage } from "../src/run/save.js";
+import { sharedContent, idle, bossArena, bossReady } from "./arena.mjs";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
+const content = sharedContent();
 
 function bossWorld() {
-  const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
-  const w = createWorld({ content, roomId: "room.riftcrown_clearing", roomSeed: 1234, nodeType: "boss", depth: 1,
-    encounter: { kind: "boss", boss: "enemy.riftcrown", scale: { hp: 1, damage: 0 } }, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null } });
-  w.eventLog = [];
-  for (let i = 0; i < 60 * 6 && !w.entities.some((e) => e.boss && e.alive && !e.spawning); i++) stepWorld(w, idle({ my: i < 60 ? -1 : 0 }));
+  const w = bossArena("enemy.riftcrown", { room: "room.riftcrown_clearing", seed: 1234, scale: { hp: 1, damage: 0 }, initialDelay: null, log: true });
+  bossReady(w, "enemy.riftcrown", { walk: 60, until: (b) => !b.spawning });
   return w;
 }
 

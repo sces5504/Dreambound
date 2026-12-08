@@ -1,22 +1,17 @@
 // 靛痕庭（第二區，docs/spec/INK_ZONE.md）：區域順序、每種敵人能打一陣子不出錯、首領相位、雙首領條件、靛痕庭修飾器。
-import { createContent } from "../src/content/index.js";
 import { newRun, advanceZone, roomSetup, prayAnitya, planZones } from "../src/run/run.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { autopilot } from "../src/bot/autopilot.js";
+import { sharedContent, idle, enemyArena, bossArena } from "./arena.mjs";
 
-const content = createContent();
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
+const content = sharedContent();
 
 /** 英雄站在靛痕庭房間裡，對上指定敵人（不死）。 */
 function arena(enemyId, { boss = false, mods = [], hard = false } = {}) {
-  const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
-  const encounter = boss
-    ? { kind: "boss", boss: enemyId, scale: { hp: 1, damage: 0.5, hardBoss: hard }, initialDelay: 0.1 }
-    : { kind: "waves", scale: { hp: 1, damage: 0.3 }, initialDelay: 0.1, waves: [{ enemies: [{ id: enemyId }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] };
-  const w = createWorld({ content, roomId: boss ? "room.ink_throne" : "room.ink_cloister", roomSeed: 7, nodeType: boss ? "boss" : "combat", depth: 1, encounter, mods, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null } });
-  w.eventLog = [];
-  return w;
+  return boss
+    ? bossArena(enemyId, { room: "room.ink_throne", seed: 7, scale: { hp: 1, damage: 0.5, hardBoss: hard }, world: { mods }, log: true })
+    : enemyArena(enemyId, { room: "room.ink_cloister", seed: 7, world: { mods }, log: true });
 }
 
 /** 測試用：路線固定成「暮穗林 → 靛痕庭」（一般局是每個 tier 抽一區）。 */

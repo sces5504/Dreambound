@@ -1,7 +1,6 @@
 // 三誓斷界者的終局流程契約（規格 portable/OATH_*.md，案例移植自 portable/test_oath_flow.mjs）：
 //   五組流程參數、致死轉階、適應球數（向上取整）、適應附加傷害、衰減護盾、拋離武器、結局時間點與完成訊號、整局勝利結算、三相招式可達性。
 // 案例都對遊戲程式跑（世界、AI、dealDamage、session），不是重算參考函式。交接見 docs/zones/special_primus.md。
-import { createContent } from "../src/content/index.js";
 import { newRun } from "../src/run/run.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage } from "../src/run/save.js";
@@ -11,24 +10,17 @@ import { adaptationPlan, guardStep, onFatal } from "../src/sim/batches/zone_spec
 import { usePillar } from "../src/sim/batches/zone_special_primus_ending.js";
 import { curveAt } from "../src/render/zone_packs/zone_special_primus.js";
 import { findEnemyMoves } from "../src/run/codex_preview.js";
+import { sharedContent, idle, bossArena, bossReady } from "./arena.mjs";
 
-const content = createContent();
+const content = sharedContent();
 const P = content.get("enemy.trioath").params;
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
 const near = (a, b, eps = 1e-5) => Math.abs(a - b) < eps * Math.max(1, Math.abs(b));
 
 function ring({ damage = 0.3 } = {}) {
-  const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
-  const encounter = { kind: "boss", boss: "enemy.trioath", scale: { hp: 1, damage, specialSkill: 0.25 }, initialDelay: 0.1, difficulty: "normal" };
-  const w = createWorld({ content, roomId: "room.pivot_ring", roomSeed: 11, nodeType: "boss", depth: 1, encounter, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null } });
-  w.eventLog = [];
-  return w;
+  return bossArena("enemy.trioath", { room: "room.pivot_ring", seed: 11, scale: { hp: 1, damage, specialSkill: 0.25 }, encounterExtra: { difficulty: "normal" }, log: true });
 }
 const bossOf = (w) => w.entities.find((e) => e.contentId === "enemy.trioath");
-function ready(w) {
-  for (let i = 0; i < 60 * 8; i++) { stepWorld(w, idle({ my: i < 50 ? -1 : 0 })); const b = bossOf(w); if (b?.ai.init) return b; }
-  throw new Error("首領沒有開始");
-}
+const ready = (w) => bossReady(w, "enemy.trioath");
 const steps = (w, n, cmd = idle()) => { for (let i = 0; i < n; i++) { stepWorld(w, cmd); if (w.hero.alive) w.hero.hp = w.hero.maxHp; } };
 const shield = (b) => b.shields.reduce((s, x) => s + x.amount, 0);
 const fatal = (w, b) => { b.invulnUntil = 0; dealDamage(w, { source: w.hero, target: b, base: b.hp + shield(b) + 99999, type: "true" }); };

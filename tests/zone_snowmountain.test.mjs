@@ -1,25 +1,20 @@
 // 霜燧峰（區域包，docs/zones/snowmountain.md）：區域資料與抽區、每種敵人在房間裡打 20 秒會出招、規格關鍵數值、
 // 首領凜冬獵王兩個招式池、登場吼叫、空襲後現身、北境鐵誓正面減傷、霜徑獵手慢行、捕捉、繪製器與主題物件不出錯。
-import { createContent } from "../src/content/index.js";
-import { newRun, planZones } from "../src/run/run.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { planZones } from "../src/run/run.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { capture, MOVES, snowSkoll } from "../src/sim/batches/zone_snowmountain_boss.js";
 import pack from "../src/render/zone_packs/zone_snowmountain.js";
+import { sharedContent, idle, enemyArena, bossArena } from "./arena.mjs";
 
-const content = createContent();
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
+const content = sharedContent();
 const ENEMY_IDS = ["enemy.rimedancer", "enemy.driftshard", "enemy.notchaxe", "enemy.rimestalker", "enemy.northoath"];
 
 /** 英雄站在霜燧峰房間裡，對上指定敵人。 */
 function arena(enemyId, { boss = enemyId === "enemy.winterking", hard = false, miniBoss = false } = {}) {
-  const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
-  const encounter = boss
-    ? { kind: "boss", boss: enemyId, scale: { hp: 1, damage: 0.5, hardBoss: hard }, initialDelay: 0.1 }
-    : { kind: "waves", scale: { hp: 1, damage: 0.3 }, initialDelay: 0.1, waves: [{ enemies: [{ id: enemyId, miniBoss }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] };
-  const w = createWorld({ content, roomId: boss ? "room.snow_crown" : "room.snow_ridge", roomSeed: 7, nodeType: boss ? "boss" : "combat", depth: 1, encounter, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null } });
-  w.eventLog = [];
-  return w;
+  return boss
+    ? bossArena(enemyId, { room: "room.snow_crown", seed: 7, scale: { hp: 1, damage: 0.5, hardBoss: hard }, log: true })
+    : enemyArena({ id: enemyId, miniBoss }, { room: "room.snow_ridge", seed: 7, log: true });
 }
 
 /** 跑 seconds 秒（英雄與敵人都不會死）；hook(i, w) 每 tick 呼叫。 */

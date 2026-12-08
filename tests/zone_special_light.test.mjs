@@ -1,38 +1,26 @@
 // 曙核守望者（docs/zones/special_light.md）：曙光囚庭首領房、規格數值、主 AI 順序（召喚優先、主技能間隔與門檻、定向光束）、
 //   四組招式（定向光束、掃射光陣、追跡雷落、環衛召集）、光束判定節奏、召喚冷卻的人口倍率、召喚物不擋勝利、死亡演出、繪製器。
-import { createContent } from "../src/content/index.js";
-import { newRun } from "../src/run/run.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
 import { MOVES, decide, mainDue, canCast } from "../src/sim/batches/zone_special_light.js";
 import { spawnBeam, beamAtkAngles, barrageSchedule, summonCooldownMult, summonCount, resolveSummon, fieldPopulation, easeInQuad } from "../src/sim/batches/zone_special_light_moves.js";
 import { paintLightWarden, paintLightMote, paintLightJailPrism, paintLightShardCluster } from "../src/render/zone_packs/zone_special_light.js";
+import { sharedContent, idle, bossArena, bossReady } from "./arena.mjs";
 
-const content = createContent();
+const content = sharedContent();
 const BOSS = "enemy.light_warden", ROOM = "room.light_jail";
 const ELEMENTALS = ["enemy.rimedancer", "enemy.gloomshard", "enemy.cinderwalker"];
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
 const DEG = Math.PI / 180;
 
 /** 英雄走進曙光囚庭，對上曙核守望者（傷害倍率低，不容易死）。 */
 function jail({ damage = 0.3, seed = 11, special = 0.25 } = {}) {
-  const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
-  const encounter = { kind: "boss", boss: BOSS, scale: { hp: 1, damage, specialSkill: special }, initialDelay: 0.1 };
-  const w = createWorld({ content, roomId: ROOM, roomSeed: seed, nodeType: "boss", depth: 1, encounter, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null } });
-  w.eventLog = [];
-  return w;
+  return bossArena(BOSS, { room: ROOM, seed, scale: { hp: 1, damage, specialSkill: special }, log: true });
 }
 const boss = (w) => w.entities.find((e) => e.alive && e.contentId === BOSS);
 /** 走進房間、跑完登場演出，直到首領 AI 開始。hold：首領一出現就把召喚冷卻鎖住（AI 開始那一刻不會先召喚，給單招測試用）。 */
 function ready(w, hold = false) {
-  for (let i = 0; i < 60 * 10; i++) {
-    stepWorld(w, idle({ my: i < 50 ? -1 : 0 })); w.hero.hp = w.hero.maxHp;
-    const b = boss(w);
-    if (b && hold && !b.ai.held) { b.ai.held = true; b.ai.summonCd = 1e9; }
-    if (b?.ai.started) return b;
-  }
-  throw new Error("首領沒有開始");
+  return bossReady(w, BOSS, { keepAlive: true, until: (b) => b.ai.started, each: (b) => { if (hold && !b.ai.held) { b.ai.held = true; b.ai.summonCd = 1e9; } } });
 }
 const steps = (w, n, keepAlive = true, cmd = idle()) => { for (let i = 0; i < n; i++) { stepWorld(w, cmd); if (keepAlive) { w.hero.hp = w.hero.maxHp; w.hero.invulnUntil = 0; } } };
 /** 讓首領從乾淨狀態直接放招：清動作與實例；freeze＝把所有冷卻鎖住（AI 自己不放招，只剩單一招式的效果）。 */

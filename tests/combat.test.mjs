@@ -1,28 +1,25 @@
 // 驗收 1、2：起始配裝、移動攻擊施放迴避、牆與封門、敵招差異、首領預警、可打斷蓄力、出口條件。
-import { createContent } from "../src/content/index.js";
 import { createWorld, stepWorld, drainEvents } from "../src/sim/world.js";
 import { newRun, enterNode, roomSetup } from "../src/run/run.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { applyStatus } from "../src/sim/statuses.js";
 import { autopilot } from "../src/bot/autopilot.js";
+import { sharedContent, idle, startingGear, emptyRoom, enemyArena, bossArena } from "./arena.mjs";
 
-const content = createContent();
-const idle = (extra = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...extra });
+const content = sharedContent();
 /** 測試用配裝：picks 依角色 slots 候選的索引。 */
 function equipmentOf(hero, i = 0) {
-  const r = newRun(content, { seed: 1, heroId: hero.id, picks: { q: hero.slots.q[i] ?? hero.slots.q[0], r: hero.slots.r[i], identity: hero.slots.identity[i] } });
-  return r.equipment;
+  return startingGear(hero.id, { picks: { q: hero.slots.q[i] ?? hero.slots.q[0], r: hero.slots.r[i], identity: hero.slots.identity[i] } });
 }
 
 function makeWorld({ roomId = "room.grove_crossing", nodeType = "combat", waves = [], loadout = 0, boss = null, difficulty = "normal" } = {}) {
   const hero = content.get("hero.verdedge");
-  const encounter = boss
-    ? { kind: "boss", boss, scale: { hp: 1, damage: 1, hardBoss: difficulty === "hard" }, difficulty } // 困難招式池看 scale.hardBoss（src/run/loop.js 選的困難首領區域）
-    : { kind: "waves", waves: waves.map((w) => ({ nextAtPopulation: 0, timeout: 999, spawnInterval: 0.2, ...w })), scale: { hp: 1, damage: 1 }, difficulty };
-  const w = createWorld({ content, roomId, roomSeed: 1234, nodeType, depth: 1, encounter, heroSetup: { heroId: hero.id, equipment: equipmentOf(hero, loadout), hp: null } });
-  w.eventLog = [];
-  return w;
+  const common = { room: roomId, seed: 1234, nodeType, heroId: hero.id, equipment: equipmentOf(hero, loadout), encounterExtra: { difficulty }, log: true };
+  if (boss) return bossArena(boss, { ...common, scale: { hp: 1, damage: 1, hardBoss: difficulty === "hard" }, initialDelay: null }); // 困難招式池看 scale.hardBoss（src/run/loop.js 選的困難首領區域）
+  if (!waves.length) return emptyRoom(common);
+  const [first, ...later] = waves.map((w) => w.enemies);
+  return enemyArena(first, { ...common, laterWaves: later, scale: { hp: 1, damage: 1 }, initialDelay: null, spawnInterval: 0.2 });
 }
 const run = (w, n, cmd = () => idle()) => { for (let i = 0; i < n; i++) stepWorld(w, typeof cmd === "function" ? cmd(w, i) : cmd); drainEvents(w); };
 const kinds = (w, kind) => w.eventLog.filter((e) => e.kind === kind);

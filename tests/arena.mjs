@@ -98,6 +98,11 @@ export function emptyRoom({ encounter = "empty", scale = { hp: 1, damage: 1 }, i
 /** 技能測試場預設的三隻敵人。 */
 const PRACTICE_FOES = ["enemy.buttonback", "enemy.buttonback", "enemy.slatepincer"];
 
+/** 一波敵人的遭遇設定。enemies＝敵人 id、{ id, miniBoss… }，或它們的陣列（物件原樣交出去，不補欄位）。 */
+function waveOf(enemies, spawnInterval = 0.05) {
+  return { enemies: [].concat(enemies).map((e) => (typeof e === "string" ? { id: e } : e)), nextAtPopulation: 0, timeout: 999, spawnInterval };
+}
+
 /**
  * 技能測試場：英雄帶著要測的記憶／精華／星座，一波敵人已經出來，暖身完成（往前走 40 tick 觸發封門＋站 90 tick）。
  * enemies＝這一波的敵人 id（預設兩隻鈕甲＋一隻板鉗）；scale＝怪物倍率（預設生命 ×20、不會打痛人）；
@@ -105,9 +110,47 @@ const PRACTICE_FOES = ["enemy.buttonback", "enemy.buttonback", "enemy.slatepince
  * log＝true 在暖身前開始記事件。配裝用 startingGear＋equip 準備好再傳 equipment。其餘選項見 build。
  */
 export function skillArena({ enemies = PRACTICE_FOES, scale = { hp: 20, damage: 0 }, warmup = true, line = null, encounterExtra = {}, ...rest } = {}) {
-  const wave = { enemies: enemies.map((id) => ({ id })), nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 };
-  const w = build(rest, { kind: "waves", scale, initialDelay: 0.1, waves: [wave], ...encounterExtra });
+  const w = build(rest, { kind: "waves", scale, initialDelay: 0.1, waves: [waveOf(enemies)], ...encounterExtra });
   if (warmup) { advance(w, 40, idle({ my: -1 })); advance(w, 90); }
   if (line !== null) lineUp(w, line);
   return w;
+}
+
+/**
+ * 區域敵人場：英雄對上指定的敵人，敵人照原本的 AI 打（不暖身：走進去才開戰）。
+ * enemies＝第一波：敵人 id、{ id, miniBoss: true }，或它們的陣列；laterWaves＝後面幾波（每波一份同樣寫法的清單）。
+ * scale＝整份怪物倍率（預設生命 ×1、傷害 ×0.3；困難版另外帶 hardBoss／specialSkill）；
+ * initialDelay＝進場到開戰的秒數（null＝遭遇設定裡不帶）；spawnInterval＝同一波每隻之間隔幾秒；
+ * encounterExtra＝其他遭遇欄位（difficulty…）。房間用 room 指定，其餘選項見 build。
+ */
+export function enemyArena(enemies, { laterWaves = [], scale = { hp: 1, damage: 0.3 }, initialDelay = 0.1, spawnInterval = 0.05, encounterExtra = {}, ...rest } = {}) {
+  const waves = [enemies, ...laterWaves].map((list) => waveOf(list, spawnInterval));
+  return build(rest, { kind: "waves", scale, ...(initialDelay === null ? {} : { initialDelay }), waves, ...encounterExtra });
+}
+
+/**
+ * 首領場：首領房＋指定的首領（還沒開戰；用 bossReady 走到開戰）。
+ * scale＝整份怪物倍率（困難版帶 hardBoss、特殊招式帶 specialSkill）；initialDelay 與 encounterExtra 同 enemyArena。
+ * 房間用 room 指定（每位首領自己的房間），其餘選項見 build。
+ */
+export function bossArena(bossId, { scale = { hp: 1, damage: 0.3 }, initialDelay = 0.1, encounterExtra = {}, ...rest } = {}) {
+  return build({ nodeType: "boss", ...rest }, { kind: "boss", boss: bossId, scale, ...(initialDelay === null ? {} : { initialDelay }), ...encounterExtra });
+}
+
+/**
+ * 首領場走到開戰：往前走 walk 個 tick 再站著，直到首領「準備好了」，回傳首領。
+ * until(首領, world)＝什麼叫準備好了（預設：AI 已初始化 ai.init；要另外等過場結束、出生完成的自己寫）；
+ * keepAlive＝每個 tick 把英雄補滿血；each(首領, world)＝首領在場的每個 tick、檢查之前先做的事。
+ * 每個 tick 的順序：走一步 → 補血 → 找首領 → each → until。10 秒內沒準備好就丟錯。
+ */
+export function bossReady(world, bossId, { walk = 50, keepAlive = false, until = (b) => b.ai.init, each = null } = {}) {
+  for (let i = 0; i < 600; i++) {
+    stepWorld(world, idle({ my: i < walk ? -1 : 0 }));
+    if (keepAlive) world.hero.hp = world.hero.maxHp;
+    const b = world.entities.find((e) => e.alive && e.contentId === bossId);
+    if (!b) continue;
+    each?.(b, world);
+    if (until(b, world)) return b;
+  }
+  throw new Error(`首領 ${bossId} 沒有開始`);
 }

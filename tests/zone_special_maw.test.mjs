@@ -1,32 +1,23 @@
 // 暮顎吞誓者（docs/zones/special_maw.md）：噬誓窟首領房、每場洗牌 8 招的技能表、生命取用數、14 招（含伴獸與兩招不派送的招）、缺血護盾、死亡祭壇需求、繪製器。
-import { createContent } from "../src/content/index.js";
-import { newRun } from "../src/run/run.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { MOVES, shuffleSkills, skillCount, tickShieldConversion, canCast, mawDevourer } from "../src/sim/batches/zone_special_maw.js";
 import { trapCount } from "../src/sim/batches/zone_special_maw_moves_b.js";
 import { roundEven } from "../src/sim/batches/zone_special_maw_kit.js";
 import { createRng } from "../src/sim/rng.js";
 import { paintMawDevourer, paintMawPactBeast } from "../src/render/zone_packs/zone_special_maw.js";
+import { sharedContent, idle, bossArena, bossReady } from "./arena.mjs";
 
-const content = createContent();
+const content = sharedContent();
 const BOSS = "enemy.maw_devourer", BEAST = "enemy.maw_pactbeast";
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
 
 /** 英雄走進噬誓窟，對上暮顎吞誓者（傷害倍率低，不容易死）。 */
 function den({ damage = 0.3, seed = 11, special = 0.25 } = {}) {
-  const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
-  const encounter = { kind: "boss", boss: BOSS, scale: { hp: 1, damage, specialSkill: special }, initialDelay: 0.1 };
-  const w = createWorld({ content, roomId: "room.maw_den", roomSeed: seed, nodeType: "boss", depth: 1, encounter, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null } });
-  w.eventLog = [];
-  return w;
+  return bossArena(BOSS, { room: "room.maw_den", seed, scale: { hp: 1, damage, specialSkill: special }, log: true });
 }
 const boss = (w) => w.entities.find((e) => e.alive && e.contentId === BOSS);
 /** 走進房間、跑完登場演出，直到首領初始化（AI 開始）。 */
-function ready(w) {
-  for (let i = 0; i < 60 * 10; i++) { stepWorld(w, idle({ my: i < 50 ? -1 : 0 })); w.hero.hp = w.hero.maxHp; const b = boss(w); if (b?.ai.init) return b; }
-  throw new Error("首領沒有開始");
-}
+const ready = (w) => bossReady(w, BOSS, { keepAlive: true });
 const steps = (w, n, keepAlive = true, cmd = idle()) => { for (let i = 0; i < n; i++) { stepWorld(w, cmd); if (keepAlive) w.hero.hp = w.hero.maxHp; } };
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
 /** 讓首領從乾淨狀態直接放招：清掉動作；freeze＝鎖住 AI 自己的施放（只剩追擊），測試才看得到單一招式的效果。 */

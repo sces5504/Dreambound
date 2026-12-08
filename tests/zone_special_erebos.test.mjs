@@ -1,32 +1,23 @@
 // 無晝引路者（docs/zones/special_erebos.md）：無晝星庭首領房、凝視獨立擲骰＋招式鏈、九招、雙式浮標、死亡中斷、白渦轉階（電影開場＋八道凝視＋白渦＋六顆星核）、第二階段、繪製器。
-import { createContent } from "../src/content/index.js";
-import { newRun } from "../src/run/run.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { createRng } from "../src/sim/rng.js";
 import { MOVES, decide, canCast, erebosGuide } from "../src/sim/batches/zone_special_erebos.js";
 import { atkPoints, teleportDestination } from "../src/sim/batches/zone_special_erebos_moves.js";
 import { poissonPoints, curve, chargeReady } from "../src/sim/batches/zone_special_erebos_kit.js";
 import { paintErebos, paintErebosSlowBuoy, paintErebosBeamBuoy, paintErebosVortex } from "../src/render/zone_packs/zone_special_erebos.js";
+import { sharedContent, idle, bossArena, bossReady } from "./arena.mjs";
 
-const content = createContent();
+const content = sharedContent();
 const BOSS = "enemy.erebos", ROOM = "room.erebos_starcourt";
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
 
 /** 英雄走進無晝星庭，對上無晝引路者（傷害倍率低，不容易死）。 */
 function court({ damage = 0.3, seed = 11 } = {}) {
-  const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
-  const encounter = { kind: "boss", boss: BOSS, scale: { hp: 1, damage, specialSkill: 0.25 }, initialDelay: 0.1 };
-  const w = createWorld({ content, roomId: ROOM, roomSeed: seed, nodeType: "boss", depth: 1, encounter, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null } });
-  w.eventLog = [];
-  return w;
+  return bossArena(BOSS, { room: ROOM, seed, scale: { hp: 1, damage, specialSkill: 0.25 }, log: true });
 }
 const boss = (w) => w.entities.find((e) => e.alive && e.contentId === BOSS);
 /** 跑完登場演出，直到首領初始化。 */
-function ready(w) {
-  for (let i = 0; i < 60 * 10; i++) { stepWorld(w, idle({ my: i < 50 ? -1 : 0 })); w.hero.hp = w.hero.maxHp; const b = boss(w); if (b?.ai.init && !w.cutscene) return b; }
-  throw new Error("首領沒有開始");
-}
+const ready = (w) => bossReady(w, BOSS, { keepAlive: true, until: (b) => b.ai.init && !w.cutscene });
 const steps = (w, n, cmd = idle()) => { for (let i = 0; i < n; i++) { stepWorld(w, cmd); w.hero.hp = w.hero.maxHp; } };
 /** 讓首領從乾淨狀態直接放招：清動作、停掉自己的決策與普攻。 */
 const fresh = (w, b) => { b.action = null; b.ai.nextDecision = Infinity; b.ai.ch.atk.count = 0; b.ai.ch.atk.readyAt = Infinity; w.eventLog.length = 0; };

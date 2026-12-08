@@ -1,29 +1,21 @@
 // 幻膚（src/sim/mirage_skin.js、src/content/mirage_skins.js）：整局選項與區域池、生成擲骰（同種子同結果）、
 // 共用的護盾／破碎、六種幻膚各自的效果、英雄身上的迷惘（治療減少）與清明之星、舊存檔相容。
-import { createContent } from "../src/content/index.js";
 import { newRun, roomSetup, enterNode } from "../src/run/run.js";
 import { validateRun } from "../src/run/save.js";
 import { isAdjacent } from "../src/run/mapgen.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
 import { dealDamage, heal, addShield } from "../src/sim/combat.js";
 import { recordRun, replayRun } from "./harness.mjs";
 import { mirageZonePool, mirageRoomConfig, applyMirageSkin, tickMirage, addDelusional, mirageDefaultOn } from "../src/sim/mirage_skin.js";
+import { sharedContent, idle, startingGear, emptyRoom, enemyArena } from "./arena.mjs";
 
-const content = createContent();
+const content = sharedContent();
 const SKINS = content.all("mirage").map((d) => d.id);
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
 
 /** 空房間（沒有波次），英雄站在中間；mirage＝房間的幻膚設定。 */
 function room({ heroId = "hero.verdedge", mirage = null, stars = [] } = {}) {
-  const eq = newRun(content, { seed: 1, heroId }).equipment;
-  const w = createWorld({
-    content, roomId: "room.ink_cloister", roomSeed: 11, nodeType: "combat", depth: 1, mirage,
-    encounter: { kind: "waves", scale: { hp: 1, damage: 1 }, initialDelay: 99, waves: [] },
-    heroSetup: { heroId, equipment: eq, hp: null, stars },
-  });
-  w.eventLog = [];
-  return w;
+  return emptyRoom({ room: "room.ink_cloister", seed: 11, initialDelay: 99, heroId, hero: { stars }, world: { mirage }, log: true });
 }
 /** 在英雄旁邊放一隻（已出生完的）敵人，可選擇直接披上幻膚。 */
 function enemyNear(w, skin = null, id = "enemy.bristlefoot", dx = 2) {
@@ -247,14 +239,9 @@ export default {
     }
   },
   "完整房間：開了幻膚的房間跑一段不出錯、敵人照常被打倒"(t) {
-    const eq = newRun(content, { seed: 2, heroId: "hero.verdedge" }).equipment;
-    const w = createWorld({
-      content, roomId: "room.ink_cloister", roomSeed: 3, nodeType: "combat", depth: 1,
-      mirage: { seed: 5, chance: 1, pool: SKINS },
-      encounter: { kind: "waves", scale: { hp: 1, damage: 0.2 }, initialDelay: 0.1, waves: [{ enemies: ["enemy.bristlefoot", "enemy.mossbladder", "enemy.slatepincer", "enemy.rentsleeve", "enemy.hookspear", "enemy.inkeave"].map((id) => ({ id })), nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] },
-      heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null },
+    const w = enemyArena(["enemy.bristlefoot", "enemy.mossbladder", "enemy.slatepincer", "enemy.rentsleeve", "enemy.hookspear", "enemy.inkeave"], {
+      room: "room.ink_cloister", seed: 3, scale: { hp: 1, damage: 0.2 }, equipment: startingGear("hero.verdedge", { seed: 2 }), world: { mirage: { seed: 5, chance: 1, pool: SKINS } }, log: true,
     });
-    w.eventLog = [];
     for (let i = 0; i < 60 * 30; i++) {
       stepWorld(w, idle({ my: i < 40 ? -1 : 0, attack: true, ax: 0, ay: -1 }));
       w.hero.hp = w.hero.maxHp;

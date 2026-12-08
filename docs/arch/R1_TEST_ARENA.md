@@ -13,7 +13,7 @@
 | #3 | 其餘空房間測試搬過去 | #2 | 完成（2026-12-08） |
 | #4 | 技能測試場，搬技能／精華／必做內容的測試 | #2 | 完成（2026-12-08） |
 | #5 | 六個角色星座的測試搬過去 | #4 | 完成（2026-12-08） |
-| #6 | 區域敵人場與首領場，搬區域與首領的測試 | #2 | 還沒開始 |
+| #6 | 區域敵人場與首領場，搬區域與首領的測試 | #2 | 完成（2026-12-08） |
 | #7 | 特例與剩下的不按鍵輸入 | #3、#4、#5、#6 | 還沒開始 |
 | #8 | 收尾（自動檢查＋指南） | #7 | 還沒開始 |
 
@@ -37,11 +37,14 @@
 **工具與「開工前」的紀錄另外備份在 `.claude/r1_trace/`**（沒有進 git，也不要 commit）：`hooks.mjs`／`register.mjs`／`trace_run.mjs`（錄指紋）、`cmp.mjs`（比對）、`before.json`（開工前的指紋）、`names_before.txt`（開工前的測試名單）、`gate.sh`（每張票的關卡）、`check_file.sh <檔名的一部分>`（單跑一個檔並比指紋）。兩個 `.sh` 裡的路徑寫死成當時的暫存資料夾，重開機後暫存資料夾會被清掉：把它們裡面的 `S=` 改成指到 `.claude/r1_trace` 的上一層用法即可（`$S/trace/…` → 備份資料夾裡的同名檔）。
 備份也不見的話：用 `git worktree` 取出 `95f6058`（開工前）的測試，在它上面重錄 `before.json`。
 
-**做到哪（2026-12-08 使用者中途暫停）**：#2–#5 完成。下一張是 #6。#6 的設計已經想好、還沒寫：
-- `enemyArena(enemies, { room, seed = 7, scale = { hp: 1, damage: 0.3 }, miniBoss, log })`：一波、不暖身（跟 `skillArena` 共用產生那一波的程式）。`enemies` 可以是 id、id 陣列或 `{ id, miniBoss }`；注意舊的小工具有的寫 `{ id, miniBoss }`（就算是 false 也帶這個鍵）、有的只寫 `{ id }`，鍵有沒有出現會影響指紋。
-- `bossArena(bossId, { room, seed = 11, scale, initialDelay = 0.1（null＝不帶）, log })`：`nodeType: "boss"`、遭遇 `{ kind: "boss", boss, scale, initialDelay }`；`scale` 由呼叫者整份給（`hardBoss`、`specialSkill` 這些鍵每個檔不一樣）。
-- `bossReady(w, bossId, { walk = 50, keepAlive = false, ready })`：往前走 `walk` 個 tick 再站著，直到首領 `ai.init`（加上 `ready(b, w)` 的額外條件：沒有過場、不在出生中…）；`keepAlive` 每個 tick 把英雄補滿血。各檔的走路 tick 數（40／50／60）與條件不同，照原樣傳。
-- 多英雄直接建的（`oath_flow:246` 的 `heroSetups`）、從一局導出的（`combat:48`）預期是例外。
+**比對工具在 #6 改過一次**：`combat` 的波次設定鍵順序跟別的檔不一樣（`enemies` 排最後），所以 `trace_run.mjs` 改成每一波的鍵也排序後再比，`before.json` 用 `git worktree` 取出 `95f6058` 重錄（1093 個有世界的測試、2783 個世界，跟第一次錄的數字一樣）。備份資料夾裡的兩個檔已經換成新的。
+
+**做到哪（2026-12-08）**：#2–#6 完成。下一張是 #7。#6 做出來的東西（都在 `tests/arena.mjs`）：
+- `enemyArena(enemies, { laterWaves, scale, initialDelay, spawnInterval, encounterExtra, …build 的選項 })`：不暖身。`enemies` 可以是 id、`{ id, miniBoss }` 或陣列；物件原樣交出去（鍵有沒有出現會影響指紋，由各檔的包裝決定帶不帶 `miniBoss`）。`scale` 整份給（`zone_darkcave`／`zone_despair` 的波次倍率也帶 `hardBoss`／`specialSkill`）。`combat` 用到 `laterWaves`（兩波）、`spawnInterval: 0.2`、`initialDelay: null`。
+- `bossArena(bossId, { scale, initialDelay, encounterExtra, … })`：`nodeType` 預設 `"boss"`，房間由呼叫者指定。
+- `bossReady(world, bossId, { walk = 50, keepAlive, until, each })`：每 tick 的順序是走一步 → 補血 → 找首領 → `each` → `until`；`until` 是「取代」預設的 `ai.init`（`zone_special_light` 等 `ai.started`、`boss_heal` 等出生完成）。上限統一 600 tick。
+- 各檔原本的小工具（`arena`／`ring`／`court`／`jail`／`den`／`nest`／`room`／`makeWorld`／`bossWorld`／`specRing`／`ready`）名字與參數都留著，只把內文換成呼叫共用場地，呼叫處沒動。
+- 沒搬的：`zone_despair` 自己的 `bossReady(w)`（固定跑 540 tick，不是「等到準備好」，跟共用的同名但不同事；留在原處）。
 
 ## 設計上已經決定的
 
@@ -113,3 +116,5 @@
 |---|---|---|
 | `gem_effects.test.mjs` | `createWorld(walkTo(run, q.node))`（1 處） | 整份房間設定是從一局流程走到某個節點導出來的（真的房間、遭遇、修飾器），不是任何一種場景 |
 | `stars.test.mjs` | `createWorld(enterNode(…))`（`worldWith`）、`createWorld(roomSetup(content, loaded.run))`（各 1 處） | 房間設定是一局走進地圖節點／讀檔後導出來的；測試檢查的就是「一局與房間裡的英雄一致」 |
+| `combat.test.mjs` | `createWorld(setup)`（`enterNode` 導出，1 處） | 測的是「新局選的起始記憶進到房間裡」：房間設定要從一局走進節點導出來 |
+| `oath_flow.test.mjs` | `createWorld({ …, heroSetups: [兩位英雄] })`（1 處） | 多英雄直接建；共用場地目前只收一位英雄。#7 處理多英雄的特例時一起決定 |

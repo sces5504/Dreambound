@@ -1,25 +1,20 @@
 // 風桅群島（區域包 zone_sky，docs/zones/sky.md）：每種敵人在房間裡打 20 秒會出招、首領兩個招式池與轉相、規格關鍵數值、planZones 抽得到（tier 2）。
-import { createContent } from "../src/content/index.js";
-import { newRun, planZones } from "../src/run/run.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { planZones } from "../src/run/run.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
 import { curve } from "../src/sim/batches/zone_sky_kit.js";
 import { PAINTERS } from "../src/render/draw_world.js";
+import { sharedContent, idle, enemyArena, bossArena } from "./arena.mjs";
 
-const content = createContent();
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
+const content = sharedContent();
 const REGULAR = ["enemy.prismrunner", "enemy.lumenhulk", "enemy.vinehulk", "enemy.gustling", "enemy.starseed"];
 
 /** 英雄站在風桅群島房間裡，對上指定敵人。 */
 function arena(enemyId, { boss = false, hard = false, miniBoss = false } = {}) {
-  const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
-  const encounter = boss
-    ? { kind: "boss", boss: enemyId, scale: { hp: 1, damage: 0.5, hardBoss: hard, specialSkill: 1 }, initialDelay: 0.1 }
-    : { kind: "waves", scale: { hp: 1, damage: 0.3 }, initialDelay: 0.1, waves: [{ enemies: [{ id: enemyId, miniBoss }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] };
-  const w = createWorld({ content, roomId: boss ? "room.sky_mastring" : "room.sky_dock", roomSeed: 7, nodeType: boss ? "boss" : "combat", depth: 1, encounter, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null } });
-  w.eventLog = [];
-  return w;
+  return boss
+    ? bossArena(enemyId, { room: "room.sky_mastring", seed: 7, scale: { hp: 1, damage: 0.5, hardBoss: hard, specialSkill: 1 }, log: true })
+    : enemyArena({ id: enemyId, miniBoss }, { room: "room.sky_dock", seed: 7, log: true });
 }
 const actionsOf = (w, filter = () => true) => new Set(w.eventLog.filter((e) => e.kind === "enemy.action" && filter(e)).map((e) => e.action));
 

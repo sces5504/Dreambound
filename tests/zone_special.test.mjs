@@ -1,31 +1,23 @@
 // 特殊首領與樞光庭（docs/zones/special.md）：樞光庭區域（tier −1、3 節點特殊生成）、三誓斷界者的 18 招、三相轉階、適應、場地片塊、結局。
-import { createContent } from "../src/content/index.js";
-import { newRun, planZones } from "../src/run/run.js";
+import { planZones } from "../src/run/run.js";
 import { generateMap, arriveAt } from "../src/run/mapgen.js";
 import { generateEncounter } from "../src/run/encounters.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { MOVES } from "../src/sim/batches/zone_special_primus_moves.js";
 import { adaptationPlan } from "../src/sim/batches/zone_special_primus.js";
 import { paintTrioath } from "../src/render/zone_packs/zone_special_primus.js";
+import { sharedContent, idle, bossArena, bossReady } from "./arena.mjs";
 
-const content = createContent();
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
+const content = sharedContent();
 
 /** 英雄站進開口環，對上三誓斷界者（傷害倍率低，不容易死）。 */
 function ring({ damage = 0.3 } = {}) {
-  const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
-  const encounter = { kind: "boss", boss: "enemy.trioath", scale: { hp: 1, damage, specialSkill: 0.25 }, initialDelay: 0.1 };
-  const w = createWorld({ content, roomId: "room.pivot_ring", roomSeed: 11, nodeType: "boss", depth: 1, encounter, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null } });
-  w.eventLog = [];
-  return w;
+  return bossArena("enemy.trioath", { room: "room.pivot_ring", seed: 11, scale: { hp: 1, damage, specialSkill: 0.25 }, log: true });
 }
 const boss = (w) => w.entities.find((e) => e.alive && e.contentId === "enemy.trioath");
 /** 走進房間、跑完登場演出，直到首領初始化（AI 開始）。 */
-function ready(w) {
-  for (let i = 0; i < 60 * 8; i++) { stepWorld(w, idle({ my: i < 50 ? -1 : 0 })); const b = boss(w); if (b?.ai.init) return b; }
-  throw new Error("首領沒有開始");
-}
+const ready = (w) => bossReady(w, "enemy.trioath");
 const steps = (w, n, keepAlive = true, cmd = idle()) => { for (let i = 0; i < n; i++) { stepWorld(w, cmd); if (keepAlive) w.hero.hp = w.hero.maxHp; } };
 const fatal = (w, b) => { b.invulnUntil = 0; dealDamage(w, { source: w.hero, target: b, base: b.hp + 99999, type: "true" }); };
 const from = (w, b, kind) => w.eventLog.filter((ev) => ev.kind === kind && (ev.sourceId === undefined || ev.sourceId === b.id));

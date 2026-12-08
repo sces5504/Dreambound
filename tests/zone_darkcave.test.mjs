@@ -1,25 +1,20 @@
 // 礦潮穴（tier 1，docs/zones/darkcave.md）：每種敵人在房間裡打 20 秒會出招、規格關鍵數值、首領招式池（含困難池）與生命門檻、planZones 抽得到。
-import { createContent } from "../src/content/index.js";
-import { newRun, planZones } from "../src/run/run.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { planZones } from "../src/run/run.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { applyElement } from "../src/sim/statuses.js";
 import { roundHalfEven, volleyPerWave, outerRingStrike, forkStrike } from "../src/sim/batches/zone_darkcave_boss.js";
 import { applyStatus } from "../src/sim/statuses.js";
+import { sharedContent, idle, enemyArena, bossArena } from "./arena.mjs";
 
-const content = createContent();
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
+const content = sharedContent();
 
 /** 英雄站在礦潮穴房間裡，對上指定敵人。 */
 function arena(enemyId, { boss = false, hard = false, miniBoss = false, room } = {}) {
-  const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
   const scale = { hp: 1, damage: 0.3, hardBoss: hard, specialSkill: hard ? 0.5 : 0.25 };
-  const encounter = boss
-    ? { kind: "boss", boss: enemyId, scale, initialDelay: 0.1 }
-    : { kind: "waves", scale, initialDelay: 0.1, waves: [{ enemies: [{ id: enemyId, miniBoss }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] };
-  const w = createWorld({ content, roomId: room ?? (boss ? "room.cave_shaft" : "room.cave_vein"), roomSeed: 7, nodeType: boss ? "boss" : "combat", depth: 1, encounter, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null } });
-  w.eventLog = [];
-  return w;
+  return boss
+    ? bossArena(enemyId, { room: room ?? "room.cave_shaft", seed: 7, scale, log: true })
+    : enemyArena({ id: enemyId, miniBoss }, { room: room ?? "room.cave_vein", seed: 7, scale, log: true });
 }
 const actionsOf = (w, id) => new Set(w.eventLog.filter((e) => e.kind === "enemy.action" && (!id || w.entities.find((x) => x.id === e.entityId)?.contentId === id)).map((e) => e.action));
 /** 英雄左右晃動（讓遠程敵人與首領的預測有變化），生命鎖滿。 */

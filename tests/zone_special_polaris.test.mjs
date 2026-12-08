@@ -1,30 +1,22 @@
 // 晝蝕雙相者（docs/zones/special_polaris.md）：規格數值、晝相／獸相各打 20 秒、18 招逐一施放、致死轉形演出 → 獸相回滿、獸相死亡、召喚物不擋勝利、適應公式。
-import { createContent } from "../src/content/index.js";
-import { newRun } from "../src/run/run.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { MOVES, adaptationStats, PHASE_CUTSCENE } from "../src/sim/batches/zone_special_polaris.js";
 import { SPEAR_PATTERNS, purgatoryPoints, cleanseScore } from "../src/sim/batches/zone_special_polaris_holy.js";
 import { secondChance } from "../src/sim/batches/zone_special_polaris_monster.js";
 import { shieldOf } from "../src/sim/batches/zone_special_kit.js";
 import { paintPolaris, paintBeacon } from "../src/render/zone_packs/zone_special_polaris.js";
+import { sharedContent, idle, bossArena, bossReady } from "./arena.mjs";
 
-const content = createContent();
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
+const content = sharedContent();
 
 /** 英雄站進無星之徑，對上晝蝕雙相者（傷害倍率低，不容易死）。 */
 function arena({ damage = 0.2, seed = 11 } = {}) {
-  const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
-  const encounter = { kind: "boss", boss: "enemy.polaris", scale: { hp: 1, damage, specialSkill: 0.25 }, initialDelay: 0.1 };
-  const w = createWorld({ content, roomId: "room.polaris_starless", roomSeed: seed, nodeType: "boss", depth: 1, encounter, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null } });
-  w.eventLog = [];
-  return w;
+  return bossArena("enemy.polaris", { room: "room.polaris_starless", seed, scale: { hp: 1, damage, specialSkill: 0.25 }, log: true });
 }
 const boss = (w) => w.entities.find((e) => e.alive && e.contentId === "enemy.polaris");
-function ready(w) {
-  for (let i = 0; i < 60 * 8; i++) { stepWorld(w, idle({ my: i < 40 ? -1 : 0 })); const b = boss(w); if (b?.ai.init && !b.spawning && !w.cutscene && w.tick >= (w.cutsceneAiResume ?? 0)) return b; }
-  throw new Error("首領沒有開始");
-}
+/** 走進房間，等到首領出生完、登場演出結束、AI 開始。 */
+const ready = (w) => bossReady(w, "enemy.polaris", { walk: 40, until: (b) => b.ai.init && !b.spawning && !w.cutscene && w.tick >= (w.cutsceneAiResume ?? 0) });
 const steps = (w, n, keepAlive = true, cmd = idle()) => { for (let i = 0; i < n; i++) { stepWorld(w, cmd); if (keepAlive) { w.hero.hp = w.hero.maxHp; } } };
 const fatal = (w, b) => { b.invulnUntil = 0; b.shields = []; dealDamage(w, { source: w.hero, target: b, base: b.hp + 99999, type: "true" }); };
 const near = (t, a, b, eps, msg = "") => t.ok(Math.abs(a - b) <= eps, `${msg} ${a} ≈ ${b}`);

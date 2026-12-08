@@ -1,30 +1,25 @@
 // 寂鐘原（Zone_Despair，tier 3，docs/zones/despair.md）：區域路線、規格數值、每種敵人能打 20 秒不出錯且會出招、
 // 敵人的關鍵機制（蛋、後跳、毒、死亡爆炸、殘留圈）、首領每一招（直接呼叫）、招式池（普通／困難）、翻滾結束條件、咆哮安全影、正面格擋。
-import { createContent } from "../src/content/index.js";
 import { newRun, advanceZone, planZones } from "../src/run/run.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { AZURAK_MOVES } from "../src/sim/batches/zone_despair_boss.js";
 import { safeZoneOf } from "../src/sim/batches/zone_despair_boss_hard.js";
 import { pointInPoly, hitsArcDonut } from "../src/sim/batches/zone_despair_kit.js";
 import { PAINTERS } from "../src/render/draw_world.js";
 import despairPack from "../src/render/zone_packs/zone_despair.js";
+import { sharedContent, idle, enemyArena, bossArena } from "./arena.mjs";
 
-const content = createContent();
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
+const content = sharedContent();
 const BOSS = "enemy.despair_azurak";
 const REGULAR = ["enemy.despair_displacer", "enemy.despair_dreadbug", "enemy.despair_fly", "enemy.despair_rat", "enemy.despair_artillery"];
 
 /** 英雄站在寂鐘原房間裡，對上指定敵人。 */
 function arena(enemyId, { boss = false, hard = false, miniBoss = false, specialSkill = 0.25 } = {}) {
-  const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
   const scale = { hp: 1, damage: 0.4, hardBoss: hard, specialSkill };
-  const encounter = boss
-    ? { kind: "boss", boss: enemyId, scale, initialDelay: 0.1 }
-    : { kind: "waves", scale, initialDelay: 0.1, waves: [{ enemies: [{ id: enemyId, miniBoss }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] };
-  const w = createWorld({ content, roomId: boss ? "room.despair_greatbell" : "room.despair_ashfield", roomSeed: 7, nodeType: boss ? "boss" : "combat", depth: 1, encounter, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null } });
-  w.eventLog = [];
-  return w;
+  return boss
+    ? bossArena(enemyId, { room: "room.despair_greatbell", seed: 7, scale, log: true })
+    : enemyArena({ id: enemyId, miniBoss }, { room: "room.despair_ashfield", seed: 7, scale, log: true });
 }
 const heal = (w) => { w.hero.hp = w.hero.maxHp; };
 const actions = (w) => new Set(w.eventLog.filter((e) => e.kind === "enemy.action").map((e) => e.action));

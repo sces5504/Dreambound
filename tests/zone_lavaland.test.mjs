@@ -1,25 +1,19 @@
 // 熔脊（Zone_LavaLand，docs/zones/lavaland.md）：規格數值、每種敵人能打 20 秒不出錯且會出招、狼的連鎖自爆、裂焰行者低血移形、
 // 首領兩個招式池與無敵柱、撞牆擊退、噴發限流、planZones 抽得到（tier 1）、同種子可重現、繪製器與主題可用。
-import { createContent } from "../src/content/index.js";
-import { newRun, planZones } from "../src/run/run.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { planZones } from "../src/run/run.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { ZONE_PAINTERS, ZONE_THEMES } from "../src/render/zone_packs/index.js";
+import { sharedContent, idle, enemyArena, bossArena } from "./arena.mjs";
 
-const content = createContent();
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
+const content = sharedContent();
 const ENEMIES = ["enemy.cinderwalker", "enemy.riftspider", "enemy.forgefist", "enemy.scorchtracker"];
 
 /** 英雄站在熔脊房間裡，對上指定敵人。 */
 function arena(enemies, { boss = false, hard = false, room = null, seed = 7 } = {}) {
-  const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
-  const list = Array.isArray(enemies) ? enemies : [enemies];
-  const encounter = boss
-    ? { kind: "boss", boss: list[0], scale: { hp: 1, damage: 0.5, hardBoss: hard, specialSkill: hard ? 0.5 : 0.25 }, initialDelay: 0.1 }
-    : { kind: "waves", scale: { hp: 1, damage: 0.3 }, initialDelay: 0.1, waves: [{ enemies: list.map((id) => ({ id })), nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] };
-  const w = createWorld({ content, roomId: room ?? (boss ? "room.lava_broken_forge" : "room.lava_basalt_steps"), roomSeed: seed, nodeType: boss ? "boss" : "combat", depth: 1, encounter, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null } });
-  w.eventLog = [];
-  return w;
+  return boss
+    ? bossArena([].concat(enemies)[0], { room: room ?? "room.lava_broken_forge", seed, scale: { hp: 1, damage: 0.5, hardBoss: hard, specialSkill: hard ? 0.5 : 0.25 }, log: true })
+    : enemyArena(enemies, { room: room ?? "room.lava_basalt_steps", seed, log: true });
 }
 const run = (w, seconds, { keepHp = true, move = true, each } = {}) => {
   const start = w.tick;
@@ -188,10 +182,7 @@ const tests = {
 
   "小頭目：四種敵人都能以小頭目出場打 15 秒（三發熔彈、不自爆的行者、加速的狼）"(t) {
     for (const id of ENEMIES) {
-      const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
-      const w = createWorld({ content, roomId: "room.lava_slag_fork", roomSeed: 3, nodeType: "combat", depth: 1, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null },
-        encounter: { kind: "waves", scale: { hp: 1, damage: 0.3 }, initialDelay: 0.1, waves: [{ enemies: [{ id, miniBoss: true }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] } });
-      w.eventLog = [];
+      const w = enemyArena({ id, miniBoss: true }, { room: "room.lava_slag_fork", seed: 3, log: true });
       let mb = null;
       run(w, 15, { each: (w2, k) => { mb = mb ?? w2.entities.find((e) => e.contentId === id); for (const e of w2.entities) if (e.type === "enemy" && e.alive && k % 300 === 0) e.hp = e.maxHp * 0.3; } });
       t.ok(mb.miniBoss && actions(w).size > 0, `${id} 小頭目出招：${[...actions(w)].join("、")}`);
@@ -203,10 +194,7 @@ const tests = {
 
   "幻膚開啟、出招被打斷：不會卡成隱形／浮空／不可選取"(t) {
     const SKINS = content.all("mirage").map((d) => d.id);
-    const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
-    const w = createWorld({ content, roomId: "room.lava_cinder_flats", roomSeed: 5, nodeType: "combat", depth: 1, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null }, mirage: { seed: 5, chance: 1, pool: SKINS },
-      encounter: { kind: "waves", scale: { hp: 1, damage: 0.3 }, initialDelay: 0.1, waves: [{ enemies: ENEMIES.map((id) => ({ id })), nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] } });
-    w.eventLog = [];
+    const w = enemyArena(ENEMIES, { room: "room.lava_cinder_flats", seed: 5, world: { mirage: { seed: 5, chance: 1, pool: SKINS } }, log: true });
     run(w, 20, { each: (w2, k) => {
       for (const e of w2.entities) {
         if (e.type !== "enemy" || !e.alive) continue;

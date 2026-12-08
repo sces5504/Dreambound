@@ -1,18 +1,17 @@
 // 樞光庭的原版房間與正常入口（docs/zones/special_primus.md「房間與入口」、docs/ROOM_LAYOUTS.md「樞光庭」）：
 // 佈局資料（room.0057 起點、room.0055 門廊、room.0054 首領房＋平移過來的終局區）、片塊角度、終局位置在可走格上、
 // 寂鐘原（tier 3）首領清房 → 出口旁的「初始之夢」裂隙 → 樞光庭；不走裂隙從出口離開＝下一週目（src/run/loop.js）。
-import { createContent } from "../src/content/index.js";
 import { newRun, dreamZoneFor } from "../src/run/run.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage } from "../src/run/save.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { killEntity } from "../src/sim/combat.js";
 import { makeGrid, isWalkable, cellIndex } from "../src/sim/room_grid.js";
 import { layoutOf } from "../src/content/room_layouts/index.js";
 import { nearExit } from "../src/sim/room_sections.js";
+import { sharedContent, idle, bossArena } from "./arena.mjs";
 
-const content = createContent();
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
+const content = sharedContent();
 
 /** 可走格上從 a 走得到的格（4 方向）。 */
 function reach(grid, a) {
@@ -27,9 +26,7 @@ function reach(grid, a) {
 
 /** 原版首領房裡的三誓斷界者（傷害低）。 */
 function specRing() {
-  const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
-  const encounter = { kind: "boss", boss: "enemy.trioath", scale: { hp: 1, damage: 0.05, specialSkill: 0.25 }, initialDelay: 0.1 };
-  return createWorld({ content, roomId: "room.spec_0054", roomSeed: 11, nodeType: "boss", depth: 1, encounter, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null } });
+  return bossArena("enemy.trioath", { room: "room.spec_0054", seed: 11, scale: { hp: 1, damage: 0.05, specialSkill: 0.25 } });
 }
 
 export default {
