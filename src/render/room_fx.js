@@ -2,7 +2,8 @@
 //   區段房門關上時沿門線長出荊棘（nature/thorns）並一直亮著符文圈（arcane/rune-circle），打開時冒煙（spawn/poof）；
 //   出口開啟後的傳送門（arcane/portal）；傳送祭壇（arcane/rune-circle）與傳送瞬間（blink-out／blink-in）。
 // 狀態驅動：每幀比對 world 的房門／出口狀態，有變化才生成或停止特效（不靠事件，重新整理也正確）。
-// 呼叫者：renderer.js（setWorld → reset；每幀 → update）。doorLine／pointsAlong：HD-2D 的房門（hd2d/room_objects.js）也用。
+// 呼叫者：renderer.js（setWorld → reset；每幀 → update）、hd2d/view.js（同一份，接到新畫面的特效層 fx_layer.js 的 rc）。
+// propFireFx（營火、火盆）、altarBeamFx（祭壇光柱）：兩套畫面共用；doorLine／pointsAlong：HD-2D 的房門荊棘（hd2d/room_objects.js）也用。
 
 import { PX } from "./ground.js";
 
@@ -21,6 +22,25 @@ export function pointsAlong(corners, spacing) {
   const [p, q] = doorLine(corners), len = Math.hypot(q[0] - p[0], q[1] - p[1]);
   const n = Math.max(1, Math.round(len / spacing));
   return Array.from({ length: n }, (_, i) => { const t = (i + 0.5) / n; return { x: p[0] + (q[0] - p[0]) * t, y: p[1] + (q[1] - p[1]) * t }; });
+}
+
+/** 場景物件的持續火焰（營火、火盆；1.10 renderer.setWorld）。rc＝共用畫面狀態（fx、asset、looping）；p＝{ kind, x, y }。兩套畫面共用。 */
+export function propFireFx(rc, world, p) {
+  if (p.kind === "campfire") rc.looping.set(`fire${p.x}`, rc.fx.spawn(rc.asset(world.roomId, "fire")?.effect ?? "fire/campfire", p.x * PX, p.y * PX + 2, { light: 0.35 }, { layer: "front" }));
+  if (p.kind === "brazier") rc.looping.set(`fire${p.x}`, rc.fx.spawn("fire/brazier", p.x * PX, p.y * PX + 4, { light: 0.4 }, { layer: "front" }));
+}
+
+/** 祭壇的光柱（記憶祭壇金光、精華祭壇青光、首領之魂琥珀魂火）：亮著的祭壇沒有光柱就生成一個（每幀；1.10 draw_world.js 的更新步驟）。兩套畫面共用。 */
+export function altarBeamFx(rc, world) {
+  const shrine = world.loot.shrine;
+  if (!shrine || !world.flags.altarReady) return;
+  const a = shrine;
+  const key = `altar${world.loot.node}`;
+  if (!rc.looping.get(key) || rc.looping.get(key).fx.done()) { // 播完（用過）後同一個節點又出現祭壇（教學房的第二座）也會再亮
+    const effect = rc.asset("*", "altar");
+    const palette = shrine.type === "skill" ? ["#2a1a06", "#7a4e12", "#d49a3a", "#ffd27a", "#fff4d0"] : shrine.type === "bossSoul" ? ["#2a0e06", "#7a3010", "#e07a2a", "#ffc070", "#fff0d0"] : effect?.palette; // 首領之魂：琥珀魂火
+    rc.looping.set(key, rc.fx.spawn(effect?.effect ?? "pickups/loot-beam", a.x * PX, a.y * PX - 6, { light: 0.45, ...(palette ? { palette } : {}) }, { until: () => !world.flags.altarReady || world.loot.node !== Number(key.slice(5)) }));
+  }
 }
 
 export function createRoomFx(rc) {

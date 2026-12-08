@@ -1,8 +1,9 @@
-// HD-2D 的「地面記號」（純函式）：貼在地面上的細環、圓片、線（獵人與幻膚腳下的環、靈薄獄首領的虛線環、心錨的圈、出口與傳送祭壇的光圈、關著的房門光線）
+// HD-2D 的「地面記號」（純函式）：貼在地面上的細環、圓片、線（獵人與幻膚腳下的環、靈薄獄首領的圓片與虛線環、心錨的圈）
 // → 三角形（x, 高度, y）＋每個頂點的顏色。形狀是地面上真的圓（鏡頭產生遠近），不是 1.10 假斜視壓扁的橢圓。
-// 呼叫者：room_objects.js、marks_enemy.js 產生記號（場景描述的 groundMarks）；three_scene.js 每幀轉成兩個網格（一般混色、加亮混色）；tests/hd2d_room_objects.test.mjs。不用 three.js。
+// 呼叫者：marks_special.js 產生記號（場景描述的 groundMarks）；three_scene.js 每幀轉成兩個網格（一般混色、加亮混色）；tests/hd2d_room_objects.test.mjs。不用 three.js。
 // 記號：{ shape: "ring"|"disc"|"line", x, y, r（半徑，世界單位）, w（線寬，世界單位）, color: [r, g, b, a]（0–255、a 0–1）, glow?（true＝加亮混色：舊畫面發光層的東西）,
 //         dash?: [實線長, 空白長, 起點偏移]（世界單位，只給 ring）, x1, y1（line 的另一端） }。
+// 房門、出口、傳送祭壇的光不是地面記號：它們是 pixelfx（room_fx.js），畫在特效層。
 
 const SEGS = 48;
 const LIFT = 0.025; // 比預警（0.02）高一點點

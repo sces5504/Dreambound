@@ -13,6 +13,7 @@ import { paintMerchant, paintMerchantCat } from "./sprites/merchant_styled.js";
 import { paintTrunk, paintCanopy, paintRock, paintPillar, paintCampfireBase, paintShrine, paintBrazier, paintBrokenBough, paintAltar, paintGroundItem, paintShrineCore, RARITY_COLOR } from "./sprites/props.js";
 import { drawHunterMark } from "./hunter_fx.js";
 import { paintModLookArt, paintRoomPropArt, paintTreeFireArt } from "./room_object_art.js"; // 房間物件的畫法（HD-2D 也用）
+import { altarBeamFx } from "./room_fx.js"; // 祭壇光柱的特效（HD-2D 也用）
 import { PAINTERS, STYLED } from "./sprite_registry.js"; // 繪製器登錄表（HD-2D 也用；從這裡搬出去，原樣 re-export）
 import { enemyPose as sharedEnemyPose, poseFrameKey } from "./enemy_pose.js"; // 敵人姿勢（兩套畫面同一份）
 import { WEAPONS, weaponPose } from "./hero_weapon.js"; // 出手時的武器（兩套畫面同一份）
@@ -677,18 +678,8 @@ export function createWorldDrawer(rc) {
     for (let i = ghosts.length - 1; i >= 0; i--) if (juice.time - ghosts[i].born > 0.25) ghosts.splice(i, 1);
   }
 
-  /** 祭壇的光柱（記憶祭壇金光、精華祭壇青光、首領之魂琥珀魂火）：亮著的祭壇沒有光柱就生成一個。 */
-  function altarBeam(world) {
-    const shrine = world.loot.shrine;
-    if (!shrine || !world.flags.altarReady) return;
-    const a = shrine;
-    const key = `altar${world.loot.node}`;
-    if (!looping.get(key) || looping.get(key).fx.done()) { // 播完（用過）後同一個節點又出現祭壇（教學房的第二座）也會再亮
-      const effect = asset("*", "altar");
-      const palette = shrine.type === "skill" ? ["#2a1a06", "#7a4e12", "#d49a3a", "#ffd27a", "#fff4d0"] : shrine.type === "bossSoul" ? ["#2a0e06", "#7a3010", "#e07a2a", "#ffc070", "#fff0d0"] : effect?.palette; // 首領之魂：琥珀魂火
-      looping.set(key, fx.spawn(effect?.effect ?? "pickups/loot-beam", a.x * PX, a.y * PX - 6, { light: 0.45, ...(palette ? { palette } : {}) }, { until: () => !world.flags.altarReady || world.loot.node !== Number(key.slice(5)) }));
-    }
-  }
+  /** 祭壇的光柱（記憶祭壇金光、精華祭壇青光、首領之魂琥珀魂火）：room_fx.js altarBeamFx（HD-2D 也用）。 */
+  const altarBeam = (world) => altarBeamFx(rc, world);
 
   /** 樹冠：英雄或敵人在樹冠下就慢慢淡出（保留輪廓），離開再慢慢回來。畫面外的樹冠不動（跟原本一樣）。 */
   function fadeCanopies(world, c) {

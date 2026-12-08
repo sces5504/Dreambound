@@ -2,7 +2,7 @@
 // 呼叫者：view.js（每幀）、tests/hd2d_scene.mjs（快照）。不碰 three.js、不碰畫布，node 裡可以跑；規則（位置、前後順序、淡出、位移）都寫在這一層。
 // 這一版（#31）：英雄、出手中的武器、敵人、召喚物、投射物（暫代的光球）、地上物品、回復球、手上的物品都是立牌（貼圖集的格）；
 // 地上的影子。還沒有的：特效（#34）、光影（#36）。
-// 房間物件（#38，room_objects.js）：礦石、祭壇、商人、房門／出口／傳送祭壇、修飾器的道具…也是立牌；groundMarks＝地面記號（ground_marks.js；沒有＝沒有這個鍵）；
+// 房間物件（#38，room_objects.js）：礦石、祭壇、商人、出口／傳送祭壇的石環、修飾器的道具…也是立牌（房門、出口、營火、光柱的 pixelfx 在 effects）；groundMarks＝地面記號（ground_marks.js；沒有＝沒有這個鍵）；
 // 敵人身上的記號（幻膚、獵人、靈薄獄，marks_enemy.js）：疊在敵人立牌上的剪影／外框立牌＋腳下的地面記號。
 // 預警（#33）：telegraphs＝貼地的判定形狀（telegraphs.js 的 describe；形狀照模擬原樣，不壓扁）。
 // 景物（#32）：scenery（地形＋樹，scenery.js 進房時建一次）原樣放進描述——每一幀都是同一個物件，後端看到換了才重建網格。
@@ -50,7 +50,7 @@ export function describeScene(world, { time, pose, atlas, spriteAsset, poses = n
   }
   const shadow = (x, y, rx, ry, a) => shadows.push({ x, y, rx: r3(rx), ry: r3(ry * SHADOW_DEPTH), a });
   const offset = (px, py) => (px || py ? { x: px / PX, y: -py / PX } : undefined); // 像素（y 往下）→ 世界單位沿立牌（y 往上）
-  const groundMarks = []; // 貼在地面上的記號（ground_marks.js）：房間物件、敵人腳下的環
+  const groundMarks = []; // 貼在地面上的記號（ground_marks.js）：敵人腳下的環、靈薄獄首領的光環、心錨的圈
   const env = { time, atlas, card, shadow, offset, spriteAsset, poses, ground: groundMarks };
 
   for (const e of world.entities) {
@@ -104,7 +104,7 @@ export function describeScene(world, { time, pose, atlas, spriteAsset, poses = n
     shadow(item.x, item.y + 1 / PX, 5 / PX, 2 / PX, 0.3);
   }
   specialGround(world, env); // 心錨腳下的圈：marks_special.js
-  roomObjects(world, env); // 房門、出口、傳送祭壇、祭壇、商人、營火、房間道具、漩渦、燃燒的樹、靈薄獄結晶：room_objects.js
+  roomObjects(world, env); // 出口與傳送祭壇的石環、祭壇、商人、營火、房間道具、漩渦、燃燒的樹、靈薄獄結晶：room_objects.js
 
   billboards.sort((a, b) => a.sortY - b.sortY || order(a.id) - order(b.id) || (a.layer ?? 0) - (b.layer ?? 0));
   return {

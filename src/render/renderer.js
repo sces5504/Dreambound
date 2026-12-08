@@ -24,7 +24,7 @@ import { createWorldDrawer } from "./draw_world.js";
 import { createLighting } from "./lighting.js";
 import { createOverlay } from "./overlay.js";
 import { ZONE_DRAWS } from "./zone_packs/index.js";
-import { createRoomFx } from "./room_fx.js";
+import { createRoomFx, propFireFx } from "./room_fx.js";
 import { shopFire } from "./light_sources.js"; // 商人房的裝飾營火位置（光源也用）
 
 // 鏡頭遠近：畫面橫向固定看到 TARGET_W 個低解析度像素（1 格＝16 像素 → 約 36 格寬）。數字越大＝鏡頭越遠、角色看起來越小。
@@ -145,10 +145,7 @@ export function createRenderer(canvas, { assets, content = null, box = false, po
     const fire = shopFire(world);
     if (fire) props.push({ kind: "campfire", x: fire.x, y: fire.y, r: 0.6, variant: 0, decor: true });
     // 持續特效：營火、火盆
-    for (const p of props) {
-      if (p.kind === "campfire") looping.set(`fire${p.x}`, fx.spawn(asset(world.roomId, "fire")?.effect ?? "fire/campfire", p.x * PX, p.y * PX + 2, { light: 0.35 }, { layer: "front" }));
-      if (p.kind === "brazier") looping.set(`fire${p.x}`, fx.spawn("fire/brazier", p.x * PX, p.y * PX + 4, { light: 0.4 }, { layer: "front" }));
-    }
+    for (const p of props) propFireFx(rc, world, p); // room_fx.js（HD-2D 也用）
     const h = world.hero;
     cam.x = cam.tx = h.x * PX - W / 2;
     cam.y = cam.ty = h.y * PX - H / 2;

@@ -14,16 +14,20 @@ import { interactables, stones } from "../src/render/interact_marks.js";
 import { sharedContent, runRoom, markedRoom, emptyRoom, advance, idle } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 import { forceClearRoom } from "../src/sim/encounter.js";
-import { doorLine } from "../src/render/room_fx.js";
+import { pointsAlong, ROOM_FX_NAMES } from "../src/render/room_fx.js";
+import { loadFxModule } from "../src/render/pixelfx_cores.js";
+import { loadFxModules } from "../tools/fx_compare/recorder.mjs";
 import { curseAnchors } from "../src/sim/curses.js";
 
 const content = sharedContent();
+const modules = await loadFxModules(content); // 特效模組（房門、出口、營火、祭壇光柱是 pixelfx：新畫面的特效層要真的載好才播得出來）
+for (const n of ROOM_FX_NAMES) if (!modules.has(n)) modules.set(n, await loadFxModule(n)); // 房門特效：瀏覽器裡是 room_fx.js 自己 preload（不在共用的預載名單）
 
 /** 新畫面接上 world；frame() 畫一幀回傳場景描述（step＝true 時模擬先走一步）。 */
-function stage(world) {
+function stage(world, { fx = false } = {}) {
   const fake = installFakeWindow({ innerWidth: 1280, innerHeight: 720 });
   const backend = fakeBackend();
-  const view = createHd2dView(new FakeCanvas({ width: 1280, height: 720 }), { assets: ASSETS_DEFAULT, content, backend });
+  const view = createHd2dView(new FakeCanvas({ width: 1280, height: 720 }), { assets: ASSETS_DEFAULT, content, backend, ...(fx ? { fxModules: modules } : {}) });
   view.setWorld(world);
   const frame = ({ step = false, input = idle() } = {}) => {
     if (step) advance(world, 1, input);
@@ -109,49 +113,66 @@ export default {
     } finally { s.done(); }
   },
 
-  "房門：走進戰鬥區段關門 → 門線上有荊棘立牌與光線；清房開門 → 都收掉；出口開了 → 出口有光圈、石環變亮；傳送祭壇有石環與光圈"(t) {
+  "房門、出口、傳送祭壇的特效（跟舊畫面同一份 room_fx.js，畫在特效層）：關門 → 門線上的符文圈；開門 → 收掉、冒煙；出口開了 → 傳送門；傳送祭壇的符文圈；石環是立牌"(t) {
     const world = emptyRoom({ room: content.get("zone.duskhusk").params.roomPools.combat[0], seed: 4104 });
     const sec = world.room.sections.find((x) => x.combat && x.doors.length);
     world.hero.x = sec.pivot.x; world.hero.y = sec.pivot.y;
-    const s = stage(world);
+    const s = stage(world, { fx: true });
+    const fxAt = (desc, name) => desc.effects.filter((f) => f.fx === name);
+    const want = sec.doors.flatMap((d) => pointsAlong(d.corners, 3.2)); // 門線上每 3.2 格一個符文圈（同 1.10）
+    const onDoor = (f) => want.some((p) => Math.abs(f.foot.x - p.x) < 1e-3 && Math.abs(f.foot.y - p.y) < 1e-3);
     try {
       let desc = s.frame();
-      t.eq(cards(desc, "doorThorn").length, 0, "還沒關門：沒有荊棘");
+      t.eq(fxAt(desc, "arcane/rune-circle").filter(onDoor).length, 0, "還沒關門：門線上沒有符文圈");
       for (let i = 0; i < 10 && world.room.activeSection !== sec; i++) desc = s.frame({ step: true });
       t.ok(world.room.activeSection === sec, "走進區段、門關上（模擬）");
       desc = s.frame();
-      const thorns = cards(desc, "doorThorn");
-      t.ok(thorns.length >= sec.doors.length, "關門：門線上有荊棘");
-      const lines = (desc.groundMarks ?? []).filter((m) => m.shape === "line");
-      t.eq(lines.length, sec.doors.length, "每一扇門一條光線");
-      sec.doors.forEach((d, i) => {
-        const [p0, p1] = doorLine(d.corners);
-        t.ok(Math.abs(lines[i].x - p0[0]) < 1e-9 && Math.abs(lines[i].y1 - p1[1]) < 1e-9, "光線就在門線上");
-        for (const b of thorns.filter((c) => c.id.startsWith(`door${sec.index}:${i}:`))) {
-          const cross = (p1[0] - p0[0]) * (b.foot.y - p0[1]) - (p1[1] - p0[1]) * (b.foot.x - p0[0]);
-          t.ok(Math.abs(cross) < 1e-6, "荊棘站在門線上");
-        }
-      });
+      const runes = fxAt(desc, "arcane/rune-circle").filter(onDoor);
+      t.eq(runes.length, want.length, "門線上每 3.2 格一個符文圈（同 1.10）");
+      for (const p of want) t.ok(runes.some((f) => Math.abs(f.foot.x - p.x) < 1e-3 && Math.abs(f.foot.y - p.y) < 1e-3), "符文圈在門線上");
+      t.ok(runes.every((f) => f.place === "ground"), "符文圈貼地（特效事實的擺法）");
+      let thorns = 0;
+      for (let i = 0; i < 40; i++) thorns = Math.max(thorns, fxAt(s.frame(), "nature/thorns").length);
+      t.ok(thorns > 0, "剛關門：荊棘長出來");
       const stone0 = cards(desc, "exitStone")[0].frame;
-      t.ok(!(desc.groundMarks ?? []).some((m) => m.fx === "arcane/portal"), "出口還沒開：沒有傳送門");
+      t.eq(fxAt(desc, "arcane/portal").length, 0, "出口還沒開：沒有傳送門");
       forceClearRoom(world);
-      for (let i = 0; i < 900 && !world.flags.exitOpen; i++) desc = s.frame({ step: true });
+      let poofed = false;
+      for (let i = 0; i < 900 && !world.flags.exitOpen; i++) { desc = s.frame({ step: true }); poofed ||= fxAt(desc, "spawn/poof").length > 0; }
       t.ok(world.flags.exitOpen, "清房後出口開了（模擬）");
       desc = s.frame();
-      t.eq(cards(desc, "doorThorn").length, 0, "門開了：荊棘收掉");
-      t.ok(!(desc.groundMarks ?? []).some((m) => m.shape === "line"), "門開了：光線收掉");
-      const portal = (desc.groundMarks ?? []).find((m) => m.fx === "arcane/portal");
-      t.ok(portal && Math.abs(portal.x - world.room.exitAt.x) < 1e-9 && Math.abs(portal.y - world.room.exitAt.y) < 1e-9, "出口的傳送門光圈在出口");
+      t.ok(poofed, "門打開時冒煙");
+      t.eq(fxAt(desc, "arcane/rune-circle").filter(onDoor).length, 0, "門開了：門線上的符文圈收掉");
+      const portal = fxAt(desc, "arcane/portal");
+      t.ok(portal.length === 1 && Math.abs(portal[0].foot.x - world.room.exitAt.x) < 1e-3 && Math.abs(portal[0].foot.y - world.room.exitAt.y) < 1e-3, "出口的傳送門在出口");
       t.ok(cards(desc, "exitStone")[0].frame !== stone0, "出口開了，石環換成亮的顏色（同 1.10）");
     } finally { s.done(); }
     const hush = emptyRoom({ room: "room.spec_0133", seed: 4105, encounter: "none" });
-    const s2 = stage(hush);
+    for (const l of hush.room.links) { hush.hero.x = l.from.x; hush.hero.y = l.from.y + 1.5; } // 站到傳送祭壇旁邊（畫面外的特效不畫）
+    const s2 = stage(hush, { fx: true });
     try {
       const desc = s2.frame();
-      for (const l of hush.room.links) {
+      for (const l of hush.room.links.slice(-1)) {
         t.eq(cards(desc, "linkStone").filter((b) => Math.abs(Math.hypot(b.foot.x - l.from.x, b.foot.y - l.from.y) - 0.8) < 1e-6).length, 8, "傳送祭壇的石環 8 顆、半徑 0.8");
-        t.ok((desc.groundMarks ?? []).some((m) => m.fx === "arcane/rune-circle" && m.x === l.from.x && m.y === l.from.y), "傳送祭壇的符文光圈");
+        t.ok(fxAt(desc, "arcane/rune-circle").some((f) => Math.abs(f.foot.x - l.from.x) < 1e-3 && Math.abs(f.foot.y - l.from.y) < 1e-3), "傳送祭壇的符文圈");
       }
+    } finally { s2.done(); }
+  },
+
+  "營火的火焰、祭壇的光柱是特效（同 1.10）：商人房的營火在攤位中間燒、甦醒的祭壇有光柱"(t) {
+    const { world } = runRoom("merchant");
+    const s = stage(world, { fx: true });
+    try {
+      const desc = s.frame();
+      const base = cards(desc, "campfire")[0];
+      t.ok(desc.effects.some((f) => f.fx.startsWith("fire/") && Math.abs(f.foot.x - base.foot.x) < 1e-3), "營火的火焰在營火上");
+    } finally { s.done(); }
+    const { world: w2 } = spawnedRoom();
+    const s2 = stage(w2, { fx: true });
+    try {
+      const desc = s2.frame();
+      const sh = w2.loot.shrine;
+      t.ok(w2.flags.altarReady && desc.effects.some((f) => Math.abs(f.foot.x - sh.x) < 1e-3 && f.fx === (ASSETS_DEFAULT.bindings.find((b) => b.contentId === "*" && b.event === "altar")?.asset.effect ?? "pickups/loot-beam")), "甦醒的祭壇有光柱");
     } finally { s2.done(); }
   },
 
