@@ -104,7 +104,7 @@
 | 輪 | 內容 | 狀態 |
 |---|---|---|
 | 0 | 記錄檢視結果、開分支、修夢塵石破碎特效 | 完成（2026-12-08） |
-| 1 | C3 測試共用一個「場地」module | 票 #2–#8 全部完成（2026-12-08，在 `arch/refactor`）：共用場地 `tests/arena.mjs`＋自動檢查 `tests/arena_guard.mjs`＋指南。剩整輪程式審查，看完關規格 #1（施工筆記 docs/arch/R1_TEST_ARENA.md） |
+| 1 | C3 測試共用一個「場地」module | 票 #2–#8 全部完成（2026-12-08，在 `arch/refactor`）：共用場地 `tests/arena.mjs`＋自動檢查 `tests/arena_guard.mjs`＋指南。整輪程式審查也做完、問題已修；規格 #1 等使用者決定要不要把誤 commit 的圖從歷史拿掉再關（施工筆記 docs/arch/R1_TEST_ARENA.md） |
 | 2 | C1 每個特效的事實與大小（併入 FX_AUDIT_2026-12-04 還沒修的清單） | 還沒開始 |
 | 3 | C2 事件目錄 | 還沒開始 |
 | 4 | C5 英雄的限時加成只留一套做法（先補 hero_rimeforge_darkcave 基準少的一間房；要記 ADR） | 還沒開始 |

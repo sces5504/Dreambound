@@ -39,7 +39,7 @@
 
 **比對工具在 #6 改過一次**：`combat` 的波次設定鍵順序跟別的檔不一樣（`enemies` 排最後），所以 `trace_run.mjs` 改成每一波的鍵也排序後再比，`before.json` 用 `git worktree` 取出 `95f6058` 重錄（1093 個有世界的測試、2783 個世界，跟第一次錄的數字一樣）。備份資料夾裡的兩個檔已經換成新的。
 
-**做到哪（2026-12-08）**：#2–#7 完成。剩 #8（收尾：自動檢查＋指南）與整輪的程式審查——使用者說這兩件交給別人做。#6 做出來的東西（都在 `tests/arena.mjs`）：
+**做到哪（2026-12-08）**：#2–#8 與整輪的程式審查都做完了（#8 與審查的結果在最後兩節）。下面是 #6、#7 當時的紀錄。#6 做出來的東西（都在 `tests/arena.mjs`）：
 - `enemyArena(enemies, { laterWaves, scale, initialDelay, spawnInterval, encounterExtra, …build 的選項 })`：不暖身。`enemies` 可以是 id、`{ id, miniBoss }` 或陣列；物件原樣交出去（鍵有沒有出現會影響指紋，由各檔的包裝決定帶不帶 `miniBoss`）。`scale` 整份給（`zone_darkcave`／`zone_despair` 的波次倍率也帶 `hardBoss`／`specialSkill`）。`combat` 用到 `laterWaves`（兩波）、`spawnInterval: 0.2`、`initialDelay: null`。
 - `bossArena(bossId, { scale, initialDelay, encounterExtra, … })`：`nodeType` 預設 `"boss"`，房間由呼叫者指定。
 - `bossReady(world, bossId, { walk = 50, keepAlive, until, each })`：每 tick 的順序是走一步 → 補血 → 找首領 → `each` → `until`；`until` 是「取代」預設的 `ai.init`（`zone_special_light` 等 `ai.started`、`boss_heal` 等出生完成）。上限統一 600 tick。
@@ -54,8 +54,7 @@
 
 現在 `tests/*.test.mjs` 裡還直接呼叫 `createWorld` 的只剩例外清單那三個檔（`combat`、`gem_effects`、`stars`）。
 
-給做 #8 的人：
-- `CLAUDE.md` 的檔案地圖還沒寫 `tests/arena.mjs`／`tests/arena.test.mjs`，留給 #8 的「指南」一起補。
+要再跑一次關卡的人：
 - `.claude/r1_trace/` 的 `gate.sh`、`check_file.sh` 裡的 `S=` 還是舊的暫存資料夾，用之前先改成現在的暫存資料夾，並把 `hooks.mjs`／`register.mjs`／`trace_run.mjs`／`cmp.mjs`／`before.json` 複製到 `$S/trace/`、`names_before.txt` 複製到 `$S/`。
 - `before.json` 是 #6 重錄的那一份（每一波的鍵排序後再比）；第一次錄的舊基準留在 `.claude/r1_trace/before_v1_unsorted_waves.json`，要配舊的 `trace_run.mjs`（`git` 裡沒有，只差那一行排序）才比得起來。
 - 搬移前就沒用到的 import（`hunted_rooms` 的 `newRun`、`coop_rules` 的 `createContent`）沒動，不在這一輪的範圍。
@@ -126,7 +125,7 @@
 
 - **自動檢查**：`tests/arena_guard.mjs`（規則 `arenaViolations(檔名, 原始碼, 例外清單)`＋例外清單 `ARENA_EXCEPTIONS`），掛在 `tests/arena.test.mjs` 最後兩個測試（放在這裡，測試名單只多出 `arena ›`）。掃 `tests/*.mjs` 的原始碼（不只 `*.test.mjs`，新的小工具檔也掃；`arena.mjs` 自己不掃）：
   - 規則 1：建房間那個函式的名字出現就算一次（import 與呼叫各算一次，改名 import 也抓得到）。
-  - 規則 2：`mx: 0, my: 0, ax: 0, ay: 0` 開頭的字面輸入就算一次（某一步自己瞄準的輸入，例 `ax: foe.x`，不算）。
+  - 規則 2：一行裡出現又一份「什麼都不按」就算一次——移動與瞄準四個欄位都是 0（順序、引號不管），或把 `attack`、`dodge` 都寫成 `false`（審查後加寬）。某一步自己瞄準的四欄位輸入（`ax: foe.x`）不算。
   - 例外是「檔名 → 准許次數＋原因」，次數要剛好：多了＝又自己建了一份；少了＝已經搬走，要把例外拿掉。
   - 紅燈看過兩次：純函式餵會違規的字串；暫時在 `dodge_direction.test.mjs` 加一份自己建的房間與自己的 `idle` → 檢查失敗、訊息指到 `tests/arena.mjs`（看完已還原）。
 - **指南**：`docs/BATCH_GUIDE.md`「測試怎麼寫」（四種場景＋多位英雄的範例）、`docs/ZONE_PACK_GUIDE.md`「測試怎麼搭場地」（敵人場、首領場）、`docs/CONTENT_RULES.md`「新增後要做」。範例都用一次性的腳本實際跑過。首領的「準備好了」預設看 `ai.init`；裂冠不設這個旗標，要給 `until: (b) => !b.spawning`（範例有寫）。
@@ -143,3 +142,22 @@
 | `combat.test.mjs` | `createWorld(setup)`（`enterNode` 導出，1 處） | 測的是「新局選的起始記憶進到房間裡」：房間設定要從一局走進節點導出來 |
 | `run_save_fixes.test.mjs` | `const idle = { mx: 0, my: 0, ax: 0, ay: 0 }` | 不是一模一樣的輸入：只有四個欄位（其他鍵是「沒給」而不是 false），走 session；換成共用的會改變送進去的命令 |
 | `stars_aurbis.test.mjs`（2 處 `still`）、`assets`／`flow`／`run_events` 裡寫在單一步驟上的輸入 | 各自的字面輸入 | 都是某一步專用的命令（欄位不同或帶瞄準座標），不是重複的「什麼都不按」 |
+
+## 整輪的程式審查（2026-12-08，範圍 `ec12fc8..HEAD`）
+
+兩個子代理分頭看（照規範、照規格）。照規格那一邊自己另外做了一套比對工具重跑：1319 個測試、2783 個世界，建好時、每一步、結束時的指紋跟開工前 0 差異；斷言行與測試名單沒變；`npm test` 1339 過。
+
+**修掉的**
+- `docs/img/moon_werewolf_2026-12-03.png` 在 `aa5b3d9` 被 commit 了（ARCH_REVIEW 寫明不能 commit）→ 從版本控制拿掉（檔案留在本機）。**它還在 `aa5b3d9` 的歷史裡**；分支還沒推送，要不要改寫歷史把它徹底拿掉由使用者決定。
+- `tests/arena.mjs` 檔頭說「createWorld 只在這裡呼叫」不是事實（例外清單的檔也呼叫）→ 改寫，並補上漏列的小工具。
+- 搬完後沒用到的 `const content = sharedContent()`（`audit_sim_fixes`、`required_b`）→ 刪掉。
+- 自動檢查的規則 2 太窄（欄位順序一換就抓不到；`ay: 0.5` 會誤判）→ 改成看一行裡的欄位，不管順序與引號；另外抓「把 attack、dodge 都寫成 false」的寫法。`flow.test.mjs` 那一步專用的命令因此進了例外清單。
+- 這份筆記裡過期的句子（「剩 #8」「檔案地圖還沒寫」）。
+
+**看過、決定不動的（有紀錄的決定，或動了會改變世界指紋）**
+- 約 44 個檔還留著自己的小工具名字（`arena`／`ready`／`pin`／`full`／`foes`…），內文是呼叫共用場地：票的做法是「名字與參數留著、呼叫處不動」，這樣斷言行才完全不用碰。六個角色星座檔的 `arena(heroId, {q,r}, stars, dist)` 與五個區域檔的 `boss ? bossArena : enemyArena` 彼此很像，之後有人要動這些檔時可以再收。
+- `zone_despair` 自己的 `bossReady(w)`（固定跑 540 tick）、`zone_special_light` 的 `ready`：跟共用的不是同一件事，照舊留著；同名容易看錯，改名會動到呼叫處，這一輪不改。
+- 只有一個檔在用的選項：`emptyRoom({ scale: null })`（`stars_lacmist`）、`enemyArena` 的 `laterWaves`（`combat`）。拿掉就得改那兩個檔的起始狀態，所以留著。
+- `build` 的 `world`、`heroSetup`、`encounterExtra` 是原樣轉手：一局導出的設定（詛咒、清醒夢、靈薄獄、幻膚）要靠它們進房間。
+- 新測試才會用的小工具（`placeEnemy`、`emptyRoom({ enemies })`、`advance` 的函式輸入）目前只有 `arena.test.mjs` 在用：設計時就決定提供，指南也有示範。
+- 自動檢查擋不住存心繞過的寫法（整個模組 import、把輸入拆成好幾行、用 `makeEnemyPreviewWorld`）；註解裡提到建房間的函式名字會被算進去。

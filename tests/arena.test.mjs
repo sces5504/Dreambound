@@ -174,12 +174,13 @@ export default {
     t.eq(own.length, 1);
     t.ok(/new\.test\.mjs/.test(own[0]) && /tests\/arena\.mjs/.test(own[0]) && /擴充/.test(own[0]), own[0]);
     const keys = "mx: 0, my: 0, " + "ax: 0, ay: 0";
-    for (const src of [`const idle = (o = {}) => ({ ${keys}, attack: false, ...o });`, `const still = { ${keys} };`, `s.step({${keys.replaceAll(" ", "")}});`]) {
+    for (const src of [`const idle = (o = {}) => ({ ${keys}, attack: false, ...o });`, `const still = { ${keys} };`, `s.step({${keys.replaceAll(" ", "")}});`, `const still = { ay: 0, "ax": 0, my: 0, mx: 0 };`, `const none = { mx: 0, my: 0, ax: 20, ay: 10, ` + `attack: false, q: false, dodge: false };`]) {
       const v = arenaViolations("new.test.mjs", src, {});
       t.eq(v.length, 1, src);
       t.ok(/tests\/arena\.mjs/.test(v[0]) && /idle/.test(v[0]), v[0]);
     }
     t.eq(arenaViolations("ok.test.mjs", "import { idle as idleKeys, emptyRoom } from \"./arena.mjs\";\nconst idle = idleKeys();\ns.step({ mx: 0, my: 0, ax: foe.x, ay: foe.y });", {}), [], "用共用場地、某一步自己瞄準的輸入＝沒事");
+    t.eq(arenaViolations("ok.test.mjs", "s.step({ mx: 0, my: 0, ax: 0.5, ay: 0 });", {}), [], "瞄準 0.5 不是 0");
     const allow = { "old.test.mjs": { rooms: 2, reason: "x" } };
     t.eq(arenaViolations("old.test.mjs", build, allow), [], "例外清單裡的次數剛好＝通過");
     t.eq(arenaViolations("old.test.mjs", build + build, allow).length, 1, "例外的檔再多建一個＝失敗");

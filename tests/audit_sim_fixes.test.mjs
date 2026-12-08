@@ -8,9 +8,8 @@ import { rebuildHero } from "../src/sim/hero.js";
 import { grantUnstoppable } from "../src/sim/skills/skill_kit.js";
 import { wallDistance } from "../src/sim/batches/memories_rare_b_kit.js";
 import { multiWorld } from "./multi_harness.mjs";
-import { sharedContent, idle, advance, startingGear, skillArena } from "./arena.mjs";
+import { idle, advance, startingGear, skillArena } from "./arena.mjs";
 
-const content = sharedContent();
 const foes = (w) => w.entities.filter((e) => e.type === "enemy" && e.alive);
 
 /** 英雄帶指定的 Q／W 記憶站在林間房，旁邊一隻不會打人的怪。 */

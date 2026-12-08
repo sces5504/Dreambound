@@ -1,5 +1,6 @@
 // 共用的「測試場地」：把房間、英雄、敵人擺好、準備開打。測試只說要哪一種場景、有什麼不同。
-// 負責：建房間（createWorld 只在這裡呼叫）、「什麼都不按」的輸入 idle、推進 N 個 tick 的 advance。
+// 負責：建房間（四種場景：emptyRoom／skillArena／enemyArena／bossArena＋bossReady）、「什麼都不按」的輸入 idle、推進 N 個 tick 的 advance、
+// 配裝與擺敵人的小工具（startingGear／equip／fullStars／foesOf／lineUp／placeEnemy）。別的測試檔不直接呼叫 createWorld（例外清單在 tests/arena_guard.mjs）。
 // 呼叫者：tests/*.test.mjs。整局流程的測試走 tests/harness.mjs／multi_harness.mjs，不經過這裡。
 // 缺場景或缺選項就擴充這個檔，不要在測試檔裡另外建房間（tests/arena.test.mjs 是它自己的測試）。
 

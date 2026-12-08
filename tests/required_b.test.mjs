@@ -8,9 +8,8 @@ import { notifyBenefit, heroHeal } from "../src/sim/batches/heroes_more_common.j
 import { summonsOf } from "../src/sim/batches/heroes_more_summons.js";
 import { clawLowHp } from "../src/sim/batches/heroes_more_aurena.js";
 import { ringStamp } from "../src/sim/batches/heroes_more_bismuth.js";
-import { sharedContent, idle, startingGear, skillArena } from "./arena.mjs";
+import { idle, startingGear, skillArena } from "./arena.mjs";
 
-const content = sharedContent();
 
 /** 英雄（指定 q／r／被動）站在三隻敵人前 d 格（敵人不動、不打人）。 */
 function arena(heroId, { q, r, identity } = {}, d = 3) {
