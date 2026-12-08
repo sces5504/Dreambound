@@ -66,7 +66,7 @@ void main() {
         vec4 tc = terr(c);
         float b = blurAt(tc);
         if (b < best) { best = b; foot = c; ft = tc; }
-        if (uMarch.w < 0.5 || best <= 0.0) break; // 景深關著：第一個就夠（只拿來取光）；已經最清楚了
+        if (best <= 0.0) break; // 已經最清楚了（景深關著也照同一個規則找腳底：光與影子才跟景深開著時一樣）
       }
       prevQ = q; prevD = dq;
     }
