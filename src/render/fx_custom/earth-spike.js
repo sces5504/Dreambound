@@ -4,6 +4,8 @@
 // 做法：落地的粒子照 vendor 的側視物理算（x＝飛出去多遠、y＝離地多高），畫的時候才把「飛出去多遠」轉到它自己的方位角上、前後壓成橢圓。
 // 選項：palette（石頭 8 色）、glow（熱光 5 色）、height（主刺高度，像素；刺的大小只看它）、seed、radius（碎石與塵土散多遠，像素）。
 // 使用者：血棘（fx_recipes.js miniboss.hit.blood_thorn）、碎骨衝撞 skill.bone_crusher、遁地 skill.burrow（src/content/batches/）。
+// HD-2D 拆成兩層（票 #35，docs/hd2d/S12_FX_COMPARE.md）：新畫面畫的時候暫時加 part（"ground"＝地上的裂縫與熱光（照 sq 重新壓，1＝真的圓）、"back"＝岩刺後面的東西、"front"＝岩刺與前面的東西）；
+// 沒有 part（舊畫面）一切照舊。不是 meta 的選項。
 import { Particles, Bits, Lights, P, PF, B, Rng, fit, sparkle, clamp, smooth, ease, lerp, TAU, WHITE, hex, mix } from "../../vendor/pixelfx/core/index.js";
 import { stoneShape, drawRock, drawSpike, spikeLook, spikeCrack, floorCrack } from "../../vendor/pixelfx/fx/nature/_lib.js";
 
@@ -231,19 +233,22 @@ export function create(o) {
       front.update(dt);
       lights.update(dt);
     },
-    drawBack(p) {
+    drawBack(p, _t, opt) {
+      const part = opt?.part;
       // the cracks in the floor: glowing seams that cool to dark scars, then fade
       const L = open(), hk = heat(), fade = 1 - smooth(meta.duration - 1.1, meta.duration - 0.3, t);
-      for (const c of cracks) {
+      const ky = part === "ground" ? (opt.sq ?? SQUASH) / SQUASH : 1; // 拆兩層的地上那一層：裂縫照 sq（1＝真的圓）重新壓
+      if (!part || part === "ground") for (const c of cracks) {
         const m = Math.max(2, Math.ceil(c.length * L));
         for (let k = 1; k < m; k++) {
-          const [x0, y0] = c[k - 1], [x1, y1] = c[k];
+          const [x0, y0] = ky === 1 ? c[k - 1] : [c[k - 1][0], c[k - 1][1] * ky], [x1, y1] = ky === 1 ? c[k] : [c[k][0], c[k][1] * ky];
           p.line(x0, y0 + 1, x1, y1 + 1, S[0], fade);
           p.line(x0, y0, x1, y1, hk > 0.65 ? G[4] : hk > 0.35 ? G[3] : hk > 0.12 ? G[2] : hk > 0.03 ? G[1] : S[1], fade);
           if (k % 2 === 0) p.glow(x1, y1, 6, G[2], 0.3 * hk);
         }
       }
-      if (hk > 0) p.glow(0, -3, 26, G[2], 0.35 * hk);
+      if (hk > 0 && (!part || part === "ground")) p.glow(0, part ? 0 : -3, 26, G[2], 0.35 * hk);
+      if (part === "ground" || part === "front") return;
       // 岩刺後面的東西：塵土、碎石、沙礫，再來是後面那塊地板石與後面的小刺
       drawSys(p, back, "back");
       drawRocks(p, true);
@@ -251,7 +256,8 @@ export function create(o) {
       drawSlabs(p, true);
       for (const s of spikes) if (s.back) drawShard(p, s);
     },
-    draw(p) {
+    draw(p, _t, opt) {
+      if (opt?.part === "ground" || opt?.part === "back") return;
       // before it breaks through, the floor heaves into a trembling mound
       if (t < UP + 0.02) {
         const k = smooth(0.06, UP, t), hm = 8 * k, jx = Math.sin(t * 95) * 0.8 * k;

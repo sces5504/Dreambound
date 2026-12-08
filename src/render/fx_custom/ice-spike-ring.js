@@ -3,7 +3,7 @@
 // vendor 的 ice/ice-spikes 是一條往右竄的側視冰刺線，不跟方向、蓋不到圓形範圍（使用者 2026-12-04：「冰刺改成身體為中心的圓形範圍冰刺」）。
 // 選項：radius（像素）、seed。使用者：寒潮俯衝 skill.winter_dive（src/content/batches/memories_epic_legendary.js）。
 // HD-2D 拆成兩層（票 #35，docs/hd2d/S12_FX_COMPARE.md）：新畫面畫的時候暫時加 part（"ground"＝地上的霜光、"back"＝原點北邊的冰刺、"front"＝南邊的冰刺與冰屑）
-// 與 sq（立起來時地上位置的壓扁，取代 SQ）；沒有 part（舊畫面）一切照舊。這兩個不是 meta 的選項（量測工具、配方都不用）。
+// 與 sq（地上位置的壓扁，取代 SQ：地上那一層給 1＝真的圓，立起來那兩層給鏡頭看到的比例）；沒有 part（舊畫面）一切照舊。這兩個不是 meta 的選項（量測工具、配方都不用）。
 import { Lights, Rng, fit, clamp, ease, TAU, WHITE } from "../../vendor/pixelfx/core/index.js";
 import { blade } from "../../vendor/pixelfx/fx/ice/_lib.js";
 
@@ -67,7 +67,7 @@ export function create(o) {
         blade(p, s.x + shake, s.y, s.x + shake + s.lean * g, s.y - s.h * g, s.w, C, { white, jag: s.jag, dim: s.small ? 1 : 0 });
         if (t - s.t0 < 0.12 && !s.small) p.glow(s.x, s.y - 2, 10, WHITE, 0.4 * (1 - (t - s.t0) / 0.12));
       }
-      if (ground && t >= FLASH && t < SHATTER + 0.1) p.glow(0, -6, RAD + 14, C[6], 0.5 * (1 - (t - FLASH) / 0.22));
+      if (ground && t >= FLASH && t < SHATTER + 0.1) p.glow(0, part ? 0 : -6, RAD + 14, C[6], 0.5 * (1 - (t - FLASH) / 0.22));
       if (rise) for (const c of chips) {
         const u = c.age / c.life;
         if (u >= 1 || (part && (part === "back") !== c.back)) continue;

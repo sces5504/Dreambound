@@ -142,7 +142,7 @@ export function createFxLayer({ assets, content = null, atlas, spriteAsset, pose
         const s = slots.get(ly.key);
         if (!s) continue;
         const at = footOf(inst, ly.place);
-        const e = { id: ly.key, fx: inst.name, place: ly.place, foot: { x: r3(at.x), y: r3(at.y) }, size: { w: s.w / PX, h: (s.h / PX) * groundStretch(inst, ly.place) }, anchor: { x: s.ox / s.w, y: s.oy / s.h }, layer: ly.layer === "back" ? -1 : 1, sortY: r3(at.y) };
+        const e = { id: ly.key, fx: inst.name, place: ly.place, foot: { x: r3(at.x), y: r3(at.y) }, size: { w: s.w / PX, h: (s.h / PX) * (ly.stretch ?? groundStretch(inst, ly.place)) }, anchor: { x: s.ox / s.w, y: s.oy / s.h }, layer: ly.layer === "back" ? -1 : 1, sortY: r3(at.y) };
         if (ly.part) e.part = ly.part;
         if (ly.place === "ground") { if (at.height) e.height = r3(at.height); }
         else if (at.up) e.offset = { x: 0, y: r3(at.up) };

@@ -63,15 +63,14 @@ const MIXED = {
 /**
  * 拆成兩層（票 #35 的代表作）：混合型裡已經做出「貼地的部分貼地、往上長的部分立起來」的。只有新畫面的特效頁讀（src/render/hd2d/fx_paint.js）；
  * 播放器記的擺法（MIXED 的暫時值）不變，所以特效解析快照不動。沒拆的混合型照暫時的擺法整張擺。
- *   how: "band"＝特效庫的特效（不能改檔）：畫兩次——地上那一層（原點上下、特效事實 flat 算出來的厚度）前後拉成真的圓貼地，比它高的部分立起來。要有特效事實 flat。
+ *   how: "band"＝特效庫的特效（不能改檔）：畫兩次——地上那一層（原點上下、特效事實 flat 算出來的厚度）前後拉成真的圓貼地，比它高的部分與半透明的煙塵立起來。要有特效事實 flat；地上那一層只能有很扁的圓環（試過砸地、重落地：立在地上的衝擊波、地上的石子會被拉成直條）。
  *   how: "part"＝自製模組：模組自己的選項 part 分開畫（"ground" 地上、"back" 身後的往上長、"front" 身前的往上長）；立起來的那兩層把地上的位置壓成鏡頭看到的比例（選項 sq）。
  */
 const SPLIT = {
-  "impacts/ground-slam": { how: "band" }, // 新月衝擊波、裂縫、坑貼地；塵土雲、石塊立起來
   "lightning/thunderclap": { how: "band" }, // 衝擊波環、焦痕貼地；閃電、空中的環立起來
-  "impacts/heavy-landing": { how: "band" }, // 兩圈往外滾的塵環貼地；跳起來的小石子、揚起的塵立起來
   "custom/ice-spike-ring": { how: "part" }, // 地上的霜光貼地；冰刺（身後、身前兩層）立起來
   "custom/guard-wall": { how: "part" }, // 牆腳的亮線貼地；盾牆（身後、身前兩層）立起來
+  "custom/earth-spike": { how: "part" }, // 地上發光的裂縫貼地；岩刺、碎石、塵土（後面、前面兩層）立起來
 };
 
 export const FX_PLACEMENT = { ground: GROUND, stand: STAND };

@@ -176,24 +176,25 @@ export default {
   },
 
   // ---- 拆成兩層（票 #35，docs/hd2d/S12_FX_COMPARE.md）----
-  "拆兩層（特效庫、band）：砸地的地上那一層貼地成真的圓、塵土與石塊那一層立起來；兩層都有像素"(t) {
+  "拆兩層（特效庫、band）：雷鳴爆的衝擊波環貼地成真的圓、閃電那一層立起來；兩層都有像素"(t) {
     const world = skillArena({ heroId: "hero.verdedge" });
     const h = world.hero, r = 3, cx = h.x + 1, cy = h.y - 2;
     const v = hd2d(world);
     try {
       let desc = null;
-      withFixedRandom(() => { v.view.effects.rc.fxp.play([{ fx: "impacts/ground-slam", fit: true }], { x: cx, y: cy, r }, world); for (let i = 0; i < 24; i++) desc = v.frame([]); });
-      const mine = desc.effects.filter((x) => x.fx === "impacts/ground-slam");
+      withFixedRandom(() => { v.view.effects.rc.fxp.play([{ fx: "lightning/thunderclap", fit: true }], { x: cx, y: cy, r }, world); for (let i = 0; i < 24; i++) desc = v.frame([]); });
+      const mine = desc.effects.filter((x) => x.fx === "lightning/thunderclap");
       t.eq(mine.map((e) => `${e.part}:${e.place}`).sort(), ["ground:ground", "rise:stand"], `兩筆、各擺各的：${mine.map((e) => `${e.id}:${e.part}:${e.place}`)}`);
       const g = mine.find((e) => e.place === "ground"), up = mine.find((e) => e.place === "stand");
       t.ok(g.id !== up.id && v.view.effects.page.slots.has(g.id) && v.view.effects.page.slots.has(up.id), "兩層各自一塊特效頁");
       for (const e of mine) t.eq([e.foot.x, e.foot.y], [Math.round(cx * 1000) / 1000, Math.round(cy * 1000) / 1000], `${e.part} 的腳底＝特效的原點`);
       const gp = litPoints(v.view, g), X = ext(gp, (p) => p.x - cx), Y = ext(gp, (p) => p.y - cy);
       t.ok(gp.length > 50, `地上那一層有像素（${gp.length}）`);
-      t.ok(Y.span / X.span > 0.6, `地上那一層前後 ÷ 左右＝${(Y.span / X.span).toFixed(2)}（特效庫畫成 0.16 的扁環；貼地要拉回接近真的圓）`);
+      t.ok(Y.span / X.span > 0.6, `地上那一層前後 ÷ 左右＝${(Y.span / X.span).toFixed(2)}（特效庫畫成 0.18 的扁環；貼地要拉回接近真的圓）`);
       t.ok(X.hi < r * 2.2 && -X.lo < r * 2.2, `地上那一層在判定附近：左右 ${X.lo.toFixed(2)}…${X.hi.toFixed(2)}，判定 ${r}`);
       const upPts = litPoints(v.view, up, { light: false }), U = ext(upPts, (p) => p.up);
-      t.ok(upPts.length > 20 && U.lo > 0, `立起來那一層都在地上那一層之上（最低 ${U.lo.toFixed(2)} 格、最高 ${U.hi.toFixed(2)} 格）`);
+      const above = upPts.filter((p) => p.up > 0).length / upPts.length;
+      t.ok(upPts.length > 20 && above > 0.9 && U.lo > -0.75, `立起來那一層幾乎都在地面之上（${(above * 100).toFixed(0)}%；最低 ${U.lo.toFixed(2)} 格＝貼著地的煙，半透明的煙塵一律立起來）`);
     } finally { v.done(); }
   },
 
@@ -215,14 +216,14 @@ export default {
     } finally { v.done(); }
   },
 
-  "沒拆的混合型照暫時的擺法整張擺（石刺立起來、一筆）"(t) {
+  "沒拆的混合型照暫時的擺法整張擺（冰錐落下立起來、一筆）"(t) {
     const world = skillArena({ heroId: "hero.verdedge" });
     const h = world.hero;
     const v = hd2d(world);
     try {
       let desc = null;
-      withFixedRandom(() => { v.view.effects.rc.fxp.play([{ fx: "custom/earth-spike", fit: true }], { x: h.x, y: h.y - 2, r: 2 }, world); for (let i = 0; i < 10; i++) desc = v.frame([]); });
-      const mine = desc.effects.filter((x) => x.fx === "custom/earth-spike");
+      withFixedRandom(() => { v.view.effects.rc.fxp.play([{ fx: "custom/icicle-drop", fit: true }], { x: h.x, y: h.y - 2, r: 2 }, world); for (let i = 0; i < 30; i++) desc = v.frame([]); });
+      const mine = desc.effects.filter((x) => x.fx === "custom/icicle-drop");
       t.eq(mine.map((e) => e.place), ["stand"]);
       t.eq(mine[0].part, undefined, "沒拆的沒有 part");
     } finally { v.done(); }
@@ -246,7 +247,8 @@ export default {
         t.eq([...seen.keys()].sort(), want, `${name}：每一層都出現`);
         t.ok(seen.get("ground").e.place === "ground", `${name}：地上那一層貼地`);
         const top = how === "band" ? seen.get("rise") : seen.get("back");
-        t.ok(top.pts.length > 0 && ext(top.pts, (p) => p.up).lo > -0.2, `${name}：${top.e.part} 那一層在腳底之上（最低 ${ext(top.pts, (p) => p.up).lo.toFixed(2)}）`);
+        const floor = how === "band" ? -0.75 : -0.3; // band：半透明的煙塵一律在立起來那一層，可以貼著地面一點；part：身後的碎石落在腳底附近，粒子有一兩像素大
+        t.ok(top.pts.length > 0 && ext(top.pts, (p) => p.up).lo > floor, `${name}：${top.e.part} 那一層在腳底之上（最低 ${ext(top.pts, (p) => p.up).lo.toFixed(2)}）`);
       } finally { v.done(); }
     }
   },

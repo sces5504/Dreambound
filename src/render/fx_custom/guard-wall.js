@@ -7,7 +7,7 @@
 // 取代手寫的青銅弧線（draw_world.js）與幾何光片的 custom/guard-arc（使用者 2026-12-08：手寫畫面裡只有格擋要換；票 #15）。
 // 使用者：格擋飛刃 skill.riposte、震退屏障 skill.repulsive_shield、截刃步 skill.parry_guard。
 // HD-2D 拆成兩層（票 #35，docs/hd2d/S12_FX_COMPARE.md）：新畫面畫的時候暫時加 part（"ground"＝牆腳那一排亮線、"back"／"front"＝施放者後面／前面那一段牆）
-// 與 sq（立起來時地上的弧壓多扁，取代 SQUASH）；沒有 part（舊畫面）一切照舊。這兩個不是 meta 的選項。
+// 與 sq（地上的弧壓多扁，取代 SQUASH：地上那一層給 1＝真的圓，立起來那兩層給鏡頭看到的比例）；沒有 part（舊畫面）一切照舊。這兩個不是 meta 的選項。
 import { Particles, P, Rng, fit, clamp, rand, TAU, WHITE } from "../../vendor/pixelfx/core/index.js";
 
 export const meta = {
@@ -80,12 +80,12 @@ export function create(o) {
     drawBack(p, _t, opt) {
       const part = opt?.part;
       if (!part) wall(p, true);
-      else if (part === "ground") wall(p, true, { z1: 0 });
+      else if (part === "ground") wall(p, true, { z1: 0, sq: opt.sq ?? SQUASH });
       else if (part === "back") wall(p, true, { z0: 1, sq: opt.sq ?? SQUASH });
     },
     draw(p, _t, opt) {
       const part = opt?.part;
-      if (part === "ground") { wall(p, false, { z1: 0 }); return; }
+      if (part === "ground") { wall(p, false, { z1: 0, sq: opt.sq ?? SQUASH }); return; }
       if (part === "back") return;
       const sq = part ? opt.sq ?? SQUASH : SQUASH;
       wall(p, false, part ? { z0: 1, sq } : undefined);
