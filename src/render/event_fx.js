@@ -8,9 +8,10 @@ import { EVENT_FX, HERO_FX, ENEMY_FX } from "../content/fx_recipes.js";
 import { hexToRgb } from "./fx_player.js";
 import { createSkillFx } from "./skill_fx.js";
 import { playAreaHit } from "./area_hit_fx.js";
+import { ZONE_TELEGRAPH_STYLE } from "./vfx.js";
 
 // 持續區域（ink.zone 的 style）→ 外框顏色（vfx 的預警色；zone: true＝不填滿、不閃白，只標出範圍）
-const ZONE_STYLE = { ink: "ink", rain: "ink", hole: null, light: "holy", fire: "heavy", frost: "frost" }; // null＝模擬自己有持續範圍（lasting 區域），不重複畫
+const ZONE_STYLE = ZONE_TELEGRAPH_STYLE; // 持續區域 → 外框的預警顏色（src/render/vfx.js；HD-2D 的預警也用同一份）
 let zoneSeq = 0;
 
 // 女武神被動（守鋒的破綻追擊、先鋒權的進度與終結）造成的震動倍率。使用者指示（2026-11-30）：「女武神被動造成的震動，小一點（不要影響別的招式）」。
