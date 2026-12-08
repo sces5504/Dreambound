@@ -5,7 +5,7 @@ import { stepWorld } from "../src/sim/world.js";
 import { createFxPlayer, heroBuffActive } from "../src/render/fx_player.js";
 import { orbitAura, onState, onBuff, ON_SECONDS } from "../src/content/buff_fx.js";
 import { withHero } from "../src/sim/heroes.js";
-import { drawsDummy } from "../src/content/content_rules.js";
+import { drawsDummy } from "../src/content/fx_facts.js";
 import * as RECIPES from "../src/content/fx_recipes.js";
 import { multiWorld } from "./multi_harness.mjs";
 import { sharedContent, idle, startingGear, skillArena } from "./arena.mjs";

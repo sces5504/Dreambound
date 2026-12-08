@@ -5,20 +5,9 @@
 //   精華：必填 icon、nameKey、descKey；{g.x}/{gpct.x} 必須對到 params 裡的 {base, m} 或數字。
 // 呼叫者：src/content/registry.js。
 
+import { fxKnown, fxBanned, drawsDummy, fxFacts } from "./fx_facts.js"; // 特效的事實：有沒有這個特效、能不能當技能特效、會不會畫身體
+
 export const FX_STYLES = ["fire", "frost", "shadow", "light", "bullet", "steel"];
-/** 不能當技能特效的 pixelfx：光柱類（擋視野）、側視人物動作、天氣、轉場、介面（使用者回饋 2026-11-27）。 */
-export const BANNED_PFX = ["holy/holy-pillar", "arcane/magic-circle-cast", "spawn/respawn-beam", "pickups/loot-beam", "holy/blessing", "holy/resurrection", "moves/", "weather/", "transitions/", "ui/", "explosions/nuke", "ice/ice-shatter", "pickups/",
-  // 2026-11-27 夜間檢查：高聳／漏斗擋視野、畫的是道具或把角色變成石頭冰塊、側視槍口
-  "fire/torch", "lightning/plasma-ball", "scifi/energy-core", "explosions/barrel-explosion", "arcane/portal", "water/rain-splash", "scifi/tractor-beam", "projectiles/flare", "status/petrified", "spawn/shatter-death", "explosions/firework-burst", "nature/tornado", "fire/fire-tornado", "ice/blizzard-vortex", "shadow/soul-drain", "water/bubbles", "explosions/smoke-bomb", "projectiles/muzzle-shotgun", "fire/campfire", "fire/brazier", "fire/candle", "lightning/tesla-coil", "lightning/spark-arc", "water/fountain", "water/waterfall", "water/geyser", "water/drip", "projectiles/muzzle-pistol", "projectiles/muzzle-smg", "nature/spore-burst", "impacts/impact-frame"]; // impact-frame：整個畫面閃白（亮度檢查最高） // ice-shatter／pickups 畫的是物件（冰磚、寶石），不是特效
-/**
- * 會畫出「身體」的 pixelfx（它們把角色藏起來、自己畫一個會抖動／燃燒／消散的身體）。配方一定要寫 actor（用誰的精靈當身體：
- * "required"／"target"＝敵人自己的精靈、"hero"＝施放英雄的精靈），不然 pixelfx 會畫它自己的灰色替身人形（使用者 2026-12-03）。
- * 英雄身上的持續增益不要用這些，用 src/content/buff_fx.js 的零件。
- */
-export const BODY_PFX = ["status/rage", "status/burning", "status/haste", "status/frozen", "status/poisoned", "status/petrified", "status/slowed", "lightning/electrified",
-  "arcane/blink-in", "arcane/blink-out", "scifi/warp-in", "scifi/warp-out", "scifi/glitch", "spawn/disintegrate", "spawn/soul-rise", "spawn/dissolve-burn", "spawn/shatter-death"];
-/** 這個配方項目會不會畫出替身人形。 */
-export const drawsDummy = (it) => BODY_PFX.includes(it?.fx) && !it.actor;
 export const DAMAGE_TYPES = ["physical", "magic", "true"];
 export const ELEMENTS = ["fire", "cold", "light", "dark"];
 /** 觸發時機（規格 Gem_*.cs 用到的事件歸納，docs/DAMAGE_RULES.md §8）。 */
@@ -49,8 +38,10 @@ export function checkContentRules(def, strings) {
     if (!["basic", "movement"].includes(def.slot) && (!def.fx?.pfx || typeof def.fx.pfx !== "object")) problems.push("缺少特效配方（在 skill_fx_recipes.js 的 SKILL_FX 加一筆，依名稱與說明挑特效）");
     for (const [phase, list] of Object.entries(def.fx?.pfx ?? {})) for (const it of list) {
       if (typeof it?.fx !== "string" || !it.fx.includes("/")) problems.push(`特效配方 ${phase}：fx 必須是 pixelfx 名稱（分類/名稱）`);
-      else if (BANNED_PFX.some((b) => it.fx.startsWith(b))) problems.push(`特效配方 ${phase}：${it.fx} 遮擋視野或是側視人物動作，不能用`);
+      else if (!fxKnown(it.fx)) problems.push(`特效配方 ${phase}：沒有 ${it.fx} 這個特效（名稱打錯？新的自製模組要先跑 node tools/fx_measure.mjs）`);
+      else if (fxBanned(it.fx)) problems.push(`特效配方 ${phase}：${it.fx} 遮擋視野或是側視人物動作，不能用`);
       else if (drawsDummy(it)) problems.push(`特效配方 ${phase}：${it.fx} 會畫出身體，要寫 actor（"hero"／"target"／"required"）或換成 buff_fx.js 的零件，不然會出現灰色替身人形`);
+      if (it?.fitScale !== undefined && !(it.fitScale === true && fxFacts(it.fx).raw > 0)) problems.push(`特效配方 ${phase}：${it.fx} 的 fitScale 只能寫 true，而且特效事實（fx_facts.js）要登記它的原始半徑 raw`);
     }
     for (const [name, spec] of Object.entries(p.dmg ?? {})) {
       if (!spec || typeof spec !== "object" || !(spec.ad || spec.ap || spec.bonusHp)) problems.push(`params.dmg.${name} 必須有 ad／ap／bonusHp 係數`);

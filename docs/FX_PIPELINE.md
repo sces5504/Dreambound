@@ -39,7 +39,7 @@
     `hold`："stance"／"seconds"／"charge"／"alive"／"event"／秒數；`actor`："required" 用該敵人自己的精靈當 pixelfx 的身體（死亡、閃現、狀態），沒有精靈就不播（不會畫出 pixelfx 的假人）。
   - 顏色：`native` 原色 → `pal` → `color` → 呼叫者給的顏色（事件、元素、技能顏色、幻膚顏色）。
 - **`src/render/fx_player.js`（播放器）**：`play(list, ev, world, col, key)`、`anchor`、`ensureProjectile`／`projectileSpawn`／`projectileEnd`、`enemyRecipe`（敵人 → 區域）、
-  `actorOf`（敵人精靈 → pixelfx actor）、`fxRamp`、`hexToRgb`、`FX_ADJUST`（各特效的大小鍵、角度偏移、亮度上限）。
+  `actorOf`（敵人精靈 → pixelfx actor）、`fxRamp`、`hexToRgb`。每個特效自己的事（大小選項、角度偏移、亮度上限…）不在播放器裡，在特效事實（下一節）。
   pixelfx 的碎石預設紫灰，播放器統一換成土色。
 - **`src/render/fx_custom/`**：`ground-zone`（依半徑縮放的持續危險地面：持續區域、奔燧身前、反芒環）、`bolt-link`（兩點間閃電：連鎖閃電、熔脊連鎖點燃、痛連）、`energy-beam`（可調長寬的光束：首領光束、刻輪光掃、逐光巨軀、定星射）、`crescent-wave`（飛行月牙斬波）、`sword-wave`（大片的飛行劍氣波，`radius`＝打擊半徑、`side`＝厚邊在哪一側：斷潮架式的暗潮波；crescent-wave 放大會被畫布切掉）、`claw-rake`（俯視爪擊，`length`×`width`＝矩形判定的長與寬，播放器 `fitWidth`：月契躍狼人的普攻；pixelfx 的 claw-swipe 是側視固定大小）、`spark-pop`（依半徑縮放的小爆點：逐風幼影的連環爆點；固定大小的命中特效放在半徑 0.35 格的爆點上會蓋住角色）、
   `ice-hammer`（俯視的冰槌砸下：影子變大、槌頭在 `fall` 秒落地 → 白閃、衝擊環、地裂、碎冰；`size`（槌頭寬的一半，像素）、`aim`、`fall`；冰川巨槌的起手 cast 配方，fall＝施放＋延遲，正好在判定那一刻落地）、
@@ -50,11 +50,31 @@
   `buff-aura`（英雄身上的持續型增益，只畫身體周圍、不畫身體：`kind` orbit 繞身光點（`half` back／front 兩項，光點真的繞過身體）／rise 往上飄的光點／ring 腳下虛線環／glint 頭上小星；配方用 `src/content/buff_fx.js` 的零件，規則見 CONTENT_RULES「持續型增益期間身上要有特效」）。
 - **事件入口不變**：模擬照樣發事件；畫面不改模擬。
 
-## 手上偏移的補正（2026-11-30 稽核 C0，`fx_player.handShift`）
+## 特效事實（`src/content/fx_facts.js`，2026-12-08 架構整理第 2 輪）
+
+**每個特效「自己的事」只寫在這一個檔**（跟哪個記憶用它無關的才算；哪一招播什麼還是寫在配方）。新增或換一個特效，只看這裡：
+
+| 事實 | 欄位／函式 | 誰讀 |
+|---|---|---|
+| 照判定縮放時設定哪個選項、預設倍率 | `size`、`k` | 播放器（配方 `fit: true`） |
+| 沒有大小選項時的原始半徑（像素） | `raw` | 播放器（配方 `fitScale: true`：整個特效照「判定大小 ÷ raw」縮放） |
+| 原圖方向偏移、手的位置與抬高、只在旋轉時補 | `angleOffset`、`hand`、`lift`、`turnOnly`；`handShift()` | 播放器 |
+| 亮度上限、漂浮高度（當投射物本體時往下補） | `maxLight`、`float` | 播放器 |
+| 聲音家族（命中震動的輕重也看它） | `family`，沒寫的看分類；`fxFamily()` | `src/audio/fx_sounds.js`、`src/render/skill_fx.js` |
+| 會畫出身體（配方要寫 `actor`） | `body`；`drawsDummy()` | 內容規約 |
+| 不能當技能特效 | 檔內的禁用清單；`fxBanned()` | 內容規約、測試 |
+| 不經配方直接用（要預載） | `direct`；`directFx()` | `fx_bridge.js` |
+| 有哪些特效、大小選項的預設值、實際畫到的範圍 | `fxKnown()`、`fxMeasured()` | 內容規約（打錯名稱載入就失敗）、測試 |
+
+- 最後一列的資料在 `src/content/fx_measured.js`，由 `node tools/fx_measure.mjs` 產生（每個特效用預設選項離線播一次；`--check` 只比對）。**新增自製模組或更新特效庫之後要重跑**，不然 `fx_facts.js` 與內容規約會說「沒有這個特效」。
+- 這個檔只有資料與純函式（不碰畫面、不載入特效模組），放在 `src/content/` 是因為內容規約、音效、畫面三邊都要讀它。模擬不讀它。
+- 測試：`tests/fx_facts.test.mjs`。
+
+## 手上偏移的補正（2026-11-30 稽核 C0，`fx_facts.handShift`）
 
 - pixelfx 很多特效是側視人物「手上」的：發射點在原點右 HX、上 HY 像素。painter 先鏡像再旋轉（`toX = tx + x·fx·cos − y·sin`），
   所以這段偏移會跟著方向轉：朝左掛到腳下、朝上下偏到側邊，刺擊、鞭擊整條偏出判定區 1.25 格。
-- 播放器的補正：`FX_ADJUST[名稱].hand = [hx, hy]`。產生時把 (±hx, hy)（鏡像時 hx 取負）轉到**最後的角度**（含 angleOffset、rot、鏡像的 +π）後扣掉，
+- 播放器的補正：特效事實的 `hand: [hx, hy]`。產生時把 (±hx, hy)（鏡像時 hx 取負）轉到**最後的角度**（含 angleOffset、rot、鏡像的 +π）後扣掉，
   發射點就落在配方的錨點上（判定形狀的起點／中心），再往上抬 `lift` 像素（配方有 `dy` 就用 `dy`）。`follow` 的每幀位置與投射物本體也一樣補。
   `turnOnly: true`＝只有旋轉（`turn`）時才補（不旋轉的用法本來就是側視的手高）。
 - 目前有補的：
@@ -69,7 +89,7 @@
   - `arcane/arcane-beam`（長 168 px 固定）→ `custom/energy-beam`（`fit: "length"`）：曙線、裂界巨震。
   - `arcane/arcane-missiles`（永遠往右飛 137 px）、`shadow/life-steal`（血球從右邊 104 px 飛回）→ 不帶方向的特效（法力爆發、光環、內爆、連線）。
   - `impacts/shield-block`（立起來的半圓頂，轉成俯視會橫躺）、`melee/hammer-smash`（砸在地面線上、碎石往下掉，旋轉後重力也跟著轉）→ 配方 `face: true`：不旋轉、只依左右面向鏡像。
-- 新增手上特效時：讀 vendor 程式裡的 `HX/HY`（或 `CX/CY`），加進 `FX_ADJUST`，再用瀏覽器看 0、π/2、π、−π/2 四個方向是否落在判定形狀上。
+- 新增手上特效時：讀 vendor 程式裡的 `HX/HY`（或 `CX/CY`），登記在特效事實（`fx_facts.js` 的 `hand`／`lift`），再用瀏覽器看 0、π/2、π、−π/2 四個方向是否落在判定形狀上。
 
 ## 持續型攻擊與時機（2026-11-30 稽核 A／B）
 
@@ -97,7 +117,7 @@
 
 ## 方向的坑
 
-- pixelfx 刀光是側視「面向右」、弧形偏上：`FX_ADJUST` 的 `angleOffset`（sword-slash 0.75、double-slash 0.4）。
+- pixelfx 刀光是側視「面向右」、弧形偏上：特效事實的 `angleOffset`（sword-slash 0.75、double-slash 0.4）。
 - 鏡像（第二段、交替揮擊 `ev.mirror`／`ev.stage === 1`）：pixelfx **先鏡像再旋轉** → 角度 = `dir + π − offset`（播放器自動處理，2026-11-30 修正舊的反向問題）。
 - 不用：柱狀光（holy-pillar、respawn-beam、loot-beam、magic-circle-cast）、側視人物動作（moves/*）、側視「從頭頂劈到地上」類（heavy-cleave、earth-spike、ice-spikes、spear-sweep 在俯視角看起來不對）、帶英文字的 ui/*。
 

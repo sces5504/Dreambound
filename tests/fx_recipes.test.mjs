@@ -2,7 +2,7 @@
 // （vendor/pixelfx 或專案自製的 src/render/fx_custom/）、沒有遮擋視野的特效、畫面程式裡沒有手畫特效的舊 vfx 呼叫。
 import fs from "node:fs";
 import { allFxNames, EVENT_FX, PROJECTILE_FX, AREA_FX, ZONE_FX, ENEMY_FX, HERO_FX, MIRAGE_FX } from "../src/content/fx_recipes.js";
-import { BANNED_PFX } from "../src/content/content_rules.js";
+import { fxBanned } from "../src/content/fx_facts.js";
 import { createContent } from "../src/content/index.js";
 
 const vendor = new URL("../src/vendor/pixelfx/fx/", import.meta.url);
@@ -22,7 +22,7 @@ export default {
   "場景事件的配方沒有遮擋視野或側視人物動作的特效"(t) {
     walk([EVENT_FX, PROJECTILE_FX, AREA_FX, ZONE_FX, ENEMY_FX, HERO_FX, MIRAGE_FX], (it) => {
       if (WORLD_OK.includes(it.fx)) return;
-      t.ok(!BANNED_PFX.some((b) => it.fx.startsWith(b)), `${it.fx} 被禁止（docs/FX_PIPELINE.md）`);
+      t.ok(!fxBanned(it.fx), `${it.fx} 被禁止（docs/FX_PIPELINE.md）`);
     });
   },
   "用 pixelfx 人物身體的死亡／閃現特效都指定敵人自己的精靈（不畫出假人）"(t) {

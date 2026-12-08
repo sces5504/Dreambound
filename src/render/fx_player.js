@@ -6,6 +6,7 @@
 import { PX } from "./ground.js";
 import { PROJECTILE_FX, ENEMY_FX, ZONE_FX } from "../content/fx_recipes.js";
 import { heroById, isActiveHero } from "../sim/heroes.js";
+import { fxFacts, handShift } from "../content/fx_facts.js"; // 每個特效自己的事（縮放選項、倍率、方向偏移、手的位置、亮度上限、原始半徑）
 
 /** "#rrggbb" → [r, g, b]。 */
 export const hexToRgb = (hex) => { const n = parseInt((hex ?? "#ffffff").slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -17,53 +18,6 @@ export function fxRamp(col, n = 6) {
     const k = i / Math.max(1, n - 1);
     return k < 0.6 ? hex(col.map((v) => v * (0.15 + (k / 0.6) * 0.85))) : hex(col.map((v) => v + (255 - v) * ((k - 0.6) / 0.4)));
   });
-}
-
-/**
- * 特效本身的調整（跟內容無關）：size＝fit: true 時依判定範圍設定的選項鍵、k＝倍率、
- * angleOffset＝原圖方向偏移（pixelfx 刀光是側視「面向右」、弧形偏上，轉一點才對準）、maxLight＝亮度上限。
- */
-export const FX_ADJUST = {
-  "melee/sword-slash": { size: "radius", k: 0.85, angleOffset: 0.75, hand: [6, -26], lift: -6 },
-  // float＝「漂浮型」特效的本體畫在原點（地面）上方幾像素；拿來當投射物本體時往下補回來，本體才會對準真正的投射物（使用者 2026-12-04：淨泡的水球位置不對）。只影響投射物本體（ensureProjectile）。
-  "water/water-orb": { float: 52 }, "arcane/arcane-orb": { float: 52 }, "shadow/void-orb": { float: 62 }, "lightning/ball-lightning": { float: 42 },
-  // 交叉斬、爪擊、連刺：只補「垂直於方向」的那段高度（交叉點／爪痕／大斬在原點前方 24–39 像素：配方把這段當成往前的打擊距離，保留）。
-  //   turnOnly＝只在旋轉時補（不旋轉的用法本來就是側視的手高，例：燼角伏獸抓住）。
-  //   槌擊（hammer-smash）不補：它砸在地面線上、碎石往下掉，旋轉後重力方向也跟著轉，偏移補不回來 → 配方改用 face（只左右鏡像）。
-  "melee/double-slash": { angleOffset: 0.4, hand: [0, -23], lift: -6, turnOnly: true },
-  "melee/claw-swipe": { hand: [0, -21], lift: -6, turnOnly: true },
-  "melee/dagger-flurry": { hand: [0, -26], lift: -6, turnOnly: true },
-  "melee/spin-slash": { size: "radius", k: 0.9 },
-  // hand＝側視人物「手上」的發射點（pixelfx 程式裡的 HX/HY，相對原點的像素）；lift＝補正後往上抬幾像素（沒寫 dy 時用）。見 handShift。
-  "melee/thrust": { size: "reach", k: 1, hand: [9, -20], lift: -6 },
-  "melee/whip-crack": { size: "length", k: 1, hand: [11, -21], lift: -6 },
-  "arcane/spell-charge": { hand: [15, -22], lift: -10 },
-  "lightning/charge-up": { hand: [15, -21], lift: -10 },
-  "fire/fire-ring": { size: "reach", k: 1 },
-  "lightning/thunderclap": { size: "reach", k: 1 },
-  "impacts/ground-slam": { size: "reach", k: 1 },
-  "nature/quake": { size: "reach", k: 1 },
-  "holy/heal-aoe": { size: "reach", k: 1 },
-  "ice/frost-nova": { size: "reach", k: 1 },
-  "holy/divine-shield": { size: "radius", k: 1, maxLight: 0.1 }, // 護盾泡泡：太亮會變成白團蓋住英雄
-  "scifi/force-field": { size: "radius", k: 1, maxLight: 0.15 },
-  "custom/energy-beam": { size: "length", k: 1 },
-  "custom/bolt-link": { size: "length", k: 1 },
-  "custom/blade-cyclone": { size: "radius", k: 1 },
-  "custom/ground-zone": { size: "radius", k: 1 },
-  "custom/guard-arc": { size: "radius", k: 1 },
-};
-
-/**
- * 側視「手上」特效的位置補正（2026-11-30 稽核 C0）：pixelfx 把手放在原點右 hx、上 hy 像素，painter 先鏡像再旋轉，
- * 所以這段偏移會跟著角度轉（朝左時掛到腳下、朝上下時偏到側邊）。回傳要加到產生位置的像素位移：
- * 把手轉到同樣的角度後扣掉 → 發射點正好落在錨點（判定形狀的起點／中心），再由 lift／dy 統一往上抬到手的高度。
- */
-export function handShift(name, angle = 0, flip = false, turned = true) {
-  const adj = FX_ADJUST[name], h = adj?.hand;
-  if (!h || (adj.turnOnly && !turned)) return { x: 0, y: 0 };
-  const hx = (flip ? -1 : 1) * h[0], c = Math.cos(angle), s = Math.sin(angle);
-  return { x: -(hx * c - h[1] * s), y: -(hx * s + h[1] * c) };
 }
 
 /** 一份配方（或 { 變體: 配方 } 表）用到的所有特效名稱（預先載入用）。 */
@@ -239,7 +193,7 @@ export function createFxPlayer(rc) {
         const cur = looping.get(heldKey);
         if (cur && !cur.fx.done() && !cur.ending) { if (watched) return; cur.fx.stop(); }
       }
-      const adj = FX_ADJUST[it.fx] ?? {};
+      const adj = fxFacts(it.fx);
       const palette = paletteFor(it, col);
       const opts = { light: Math.min(adj.maxLight ?? 0.45, it.light ?? 0.3), ...(palette ? { palette, ...sparksOf(it.fx, palette) } : {}), ...groundTone(it.fx), ...(it.opts ?? {}) };
       if (it.turn) {
@@ -273,8 +227,8 @@ export function createFxPlayer(rc) {
         }
       }
       const extra = { speed: it.speed ?? 1, skip: it.skip ?? 0, layer: it.layer ?? "front" };
-      // scale：固定倍率；fitScale：特效原本的半徑（像素）→ 依判定大小（a.reach × k）換算倍率（沒有大小選項的 vendor 特效，src/render/pixelfx_scale.js）
-      if (it.fitScale) extra.scale = Math.max(0.25, Math.min(2.5, (a.reach * PX * (it.k ?? 1)) / it.fitScale));
+      // scale：固定倍率；fitScale: true：依判定大小（a.reach × k）÷ 特效原本的半徑（特效事實的 raw，像素）換算倍率（整個特效一起縮放，src/render/pixelfx_scale.js）
+      if (it.fitScale) extra.scale = Math.max(0.25, Math.min(2.5, (a.reach * PX * (it.k ?? 1)) / adj.raw));
       else if (it.scale) extra.scale = it.scale;
       if (it.stretchY) extra.scaleY = (extra.scale ?? 1) * (typeof it.stretchY === "string" ? ev[it.stretchY] ?? 1 : it.stretchY); // 上下另外拉伸（數字，或事件欄位名）
       // 持續多久：once／hold 指定；循環特效（loop）沒指定就用 life（預設 0.6 秒）自動結束，一次性特效可用 life 提早淡出
@@ -333,7 +287,7 @@ export function createFxPlayer(rc) {
     if (b.full) return;
     list.forEach((it, i) => {
       if (b.insts[i]) return;
-      const adj = FX_ADJUST[it.fx] ?? {};
+      const adj = fxFacts(it.fx);
       const palette = paletteFor(it, b.info.col);
       const dy = (it.dy ?? -6) + (it.turn ? 0 : adj.float ?? 0); // 漂浮型本體（float）：往下補，球心對準投射物
       const ang = () => (it.turn ? p.dir + (adj.angleOffset ?? 0) + (it.rot ?? 0) : 0);

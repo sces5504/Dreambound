@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import { createContent } from "../src/content/index.js";
 import { fxNamesIn } from "../src/render/skill_fx.js";
-import { BANNED_PFX } from "../src/content/content_rules.js";
+import { fxBanned } from "../src/content/fx_facts.js";
 import { ESSENCE_FX } from "../src/content/skill_fx_recipes.js";
 import { t as t_ } from "../src/content/locale.js";
 
@@ -17,7 +17,7 @@ export default {
     for (const name of fxNamesIn(content)) t.ok(fs.existsSync(name.startsWith("custom/") ? new URL(`../src/render/fx_custom/${name.slice(7)}.js`, import.meta.url) : new URL(`${name}.js`, root)), `${name} 不存在`); // custom/＝專案自製（src/render/fx_custom/）
   },
   "沒有被禁止的特效（光柱、側視動作）"(t) {
-    for (const name of fxNamesIn(content)) t.ok(!BANNED_PFX.some((b) => name.startsWith(b)), `${name} 被禁止`);
+    for (const name of fxNamesIn(content)) t.ok(!fxBanned(name), `${name} 被禁止`);
   },
   // 「同一個 pixelfx 當主特效最多 4 個技能」的限制已拿掉（使用者 2026-12-04：「不要管 5 招主特效太多的限制」）
 

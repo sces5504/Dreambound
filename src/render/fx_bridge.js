@@ -9,12 +9,12 @@ import "./pixelfx_guard.js"; // 擋下 vendor Painter.line 遇到 NaN 座標時�
 import { setPaintScale } from "./pixelfx_scale.js"; // 通用縮放（配方 scale／fitScale → extra.scale）
 import { makeCanvas } from "./pixel.js";
 import { allFxNames } from "../content/fx_recipes.js";
+import { directFx } from "../content/fx_facts.js";
 
 // 預先載入的特效：所有配方表（src/content/fx_recipes.js、skill_fx_recipes.js）用到的名稱，由 fx_recipes.allFxNames() 自動列出。
 // 名稱 "custom/<名>" 是專案自製、介面同 pixelfx 的模組（src/render/fx_custom/，規則見 docs/FX_PIPELINE.md）。
-// 另外幾個不經配方、直接用名稱產生的環境／介面特效（營火、火盆、祭壇光柱、幻膚狀態圖示），以及素材清單（assets.js）的特效由 renderer 預載。
-const DIRECT_FX = ["fire/campfire", "fire/brazier", "pickups/loot-beam", "status/confused", "status/cursed", "status/burning", "status/stunned"];
-const FX_NAMES = [...new Set([...allFxNames(), ...DIRECT_FX])];
+// 另外幾個不經配方、直接用名稱產生的環境／介面特效（營火、火盆、祭壇光柱、幻膚狀態圖示；特效事實標 direct 的），以及素材清單（assets.js）的特效由 renderer 預載。
+const FX_NAMES = [...new Set([...allFxNames(), ...directFx()])];
 /** 特效名稱 → 模組路徑。 */
 export const fxModulePath = (name) => (name.startsWith("custom/") ? `./fx_custom/${name.slice(7)}.js` : `../vendor/pixelfx/fx/${name}.js`);
 

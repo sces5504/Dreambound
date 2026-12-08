@@ -13,9 +13,8 @@ import { createCurseFx } from "../../src/render/curse_fx.js";
 import { allFxNames } from "../../src/content/fx_recipes.js";
 import { fxNamesIn } from "../../src/render/skill_fx.js";
 import { ASSETS_DEFAULT } from "../../src/content/assets.js";
+import { directFx } from "../../src/content/fx_facts.js";
 
-/** 不經配方、直接用名稱產生的特效（同 src/render/fx_bridge.js 的 DIRECT_FX；#11 會收進特效事實）。 */
-const DIRECT_FX = ["fire/campfire", "fire/brazier", "pickups/loot-beam", "status/confused", "status/cursed", "status/burning", "status/stunned"];
 
 /** 特效名稱 → 模組網址（custom/＝專案自製，其餘是特效庫）。 */
 export const fxModuleUrl = (name) => new URL(name.startsWith("custom/") ? `../../src/render/fx_custom/${name.slice(7)}.js` : `../../src/vendor/pixelfx/fx/${name}.js`, import.meta.url);
@@ -23,7 +22,7 @@ export const fxModuleUrl = (name) => new URL(name.startsWith("custom/") ? `../..
 /** 載入內容用到的全部特效模組（名稱 → 模組）。素材清單綁的特效（燃燒、暈眩的狀態圖示…）也算。 */
 export async function loadFxModules(content) {
   const bound = ASSETS_DEFAULT.bindings.map((b) => b.asset?.effect).filter((n) => typeof n === "string");
-  const names = [...new Set([...allFxNames(), ...fxNamesIn(content), ...DIRECT_FX, ...bound])].sort();
+  const names = [...new Set([...allFxNames(), ...fxNamesIn(content), ...directFx(), ...bound])].sort();
   const modules = new Map();
   for (const name of names) modules.set(name, await import(fxModuleUrl(name).href));
   return modules;

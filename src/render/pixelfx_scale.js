@@ -1,7 +1,7 @@
 // pixelfx 的通用縮放（不改 vendor 檔案，只在載入時包一層；做法同 pixelfx_guard.js）：
 // 大部分 vendor 特效沒有大小選項（dark-explosion、implosion、heavy-cleave…），原始大小常常比打擊範圍大一兩倍。
 // 這裡讓 Painter 的「特效座標 ↔ 畫面座標」多乘一個倍率：填色、多邊形、線、遞色都照新大小重新點像素（不是把圖拉伸），
-// 光暈（glow）半徑不縮（光層本來就柔和）。配方寫 scale（固定倍率）或 fitScale（特效原本的半徑像素，依判定大小換算倍率），stretchY（上下再乘，
+// 光暈（glow）半徑不縮（光層本來就柔和）。配方寫 scale（固定倍率）或 fitScale: true（依判定大小 ÷ 特效事實登記的原始半徑 raw 換算倍率），stretchY（上下再乘，
 // 例：飛刃圓舞的扁橢圓拉成迴刃的橢圓判定），
 // 播放器（fx_player.js）算好交給 fx_bridge.spawn 的 extra.scale；畫的時候 fx_bridge 先 setPaintScale(倍率) 再 draw。
 // 呼叫者：fx_bridge.js（import 一次就生效）。

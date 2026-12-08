@@ -3,29 +3,7 @@
 // 斬波配斬擊聲、砸地配重擊、雷配雷、花配自然…，不用每個技能各寫一次，新增的技能自動有聲音。
 // 呼叫者：src/audio/event_sounds.js（skill.fx、essence.proc 兩列）；tests/audio_events.test.mjs。
 
-/** 特效名稱（"分類/名字"）→ 聲音家族。先查完整名稱，再查分類。 */
-const BY_NAME = {
-  "impacts/ground-slam": "slam", "impacts/heavy-landing": "slam", "nature/quake": "slam", "nature/earth-spike": "slam", "explosions/dirt-explosion": "slam",
-  "impacts/hit-spark": "blunt", "impacts/blunt-hit": "blunt", "impacts/crit-hit": "blunt", "impacts/bullet-impact": "blunt", "impacts/ricochet": "blunt",
-  "impacts/hit-flash": "blunt", "impacts/parry": "blunt", "melee/uppercut": "blunt",
-  "explosions/implosion": "implosion", "shadow/black-hole": "implosion", "shadow/void-orb": "implosion", "shadow/eclipse": "implosion", "water/whirlpool": "implosion",
-  "holy/heal": "heal", "holy/heal-aoe": "heal", "nature/healing-bloom": "heal", "holy/divine-shield": "holy",
-  "custom/energy-beam": "beam", "projectiles/laser-bolt": "beam", "scifi/emp-blast": "lightning",
-  "custom/crescent-wave": "blade", "custom/sword-wave": "blade", "custom/arc-sweep": "blade", "custom/claw-rake": "blade", "custom/blade-cyclone": "blade",
-  "custom/crescent-slash": "blade", "custom/cleave-crack": "slam", "custom/jaw-chomp": "blunt", "custom/ice-spike-ring": "ice",
-  "custom/bolt-link": "lightning", "custom/spark-pop": "blunt", "custom/frost-cone": "ice", "custom/ground-zone": "arcane", "custom/guard-arc": "holy", "custom/cone-wave": "shadow",
-  "nature/toxic-puddle": "nature", "status/bleeding": "blunt",
-};
-const BY_CATEGORY = {
-  melee: "blade", impacts: "blunt", explosions: "explosion", fire: "fire", ice: "ice", lightning: "lightning", holy: "holy",
-  shadow: "shadow", arcane: "arcane", nature: "nature", water: "water", scifi: "beam", critters: "nature", spawn: "arcane",
-};
-
-/** 一個特效名稱的聲音家族（不認得＝null）。custom/buff-aura 等「身上的光」不算（另有增益聲）。 */
-export function fxFamily(name) {
-  if (typeof name !== "string") return null;
-  return BY_NAME[name] ?? BY_CATEGORY[name.split("/")[0]] ?? null;
-}
+import { fxFamily } from "../content/fx_facts.js"; // 特效名稱 → 聲音家族（每個特效的事實都在那裡）
 
 /** 配方清單（[{ fx }...]）裡第一個認得的家族。 */
 export function familyOf(list) {

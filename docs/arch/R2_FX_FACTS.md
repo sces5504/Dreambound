@@ -10,7 +10,7 @@
 | 票 | 內容 | 要等誰 | 狀態 |
 |---|---|---|---|
 | #10 | 安全網（解析結果快照）＋「改之前」的畫面＋對照頁骨架 | 無 | **做完（2026-12-08）** |
-| #11 | 特效事實 module（只搬事實，畫面不變） | #10 | 還沒開始 |
+| #11 | 特效事實 module（只搬事實，畫面不變） | #10 | **做完（2026-12-08）** |
 | #12 | 判定形狀 → 特效大小；配方不再寫特效庫的選項名稱（修 12 筆無效設定） | #11 | 還沒開始 |
 | #13 | 修稽核清單的圓形、區域與精華（A2、A4） | #12 | 還沒開始 |
 | #14 | 修稽核清單的扇形與長方形（A1、A3） | #13 | 還沒開始 |
@@ -76,7 +76,7 @@
 
 **算大小的地方有三條路**，都要經過新的換算：`fx_player.js` 約 255 行（`fit` → 選項＝`a.reach × 16 × k`，下限 4）與 277 行（`fitScale` → 倍率，夾在 0.25–2.5）；`fx_player.js` 約 341 行（投射物本體：`fit` 只認 `"radius"`／`"size"`，用投射物半徑，下限 2）；`src/render/area_hit_fx.js`（敵人範圍攻擊）。另外 `src/content/buff_fx.js` 的零件、`src/render/pixelfx_scale.js`（通用縮放）、`evOpts`（把事件欄位原樣交給特效，例 `halfArc`）、`fitWidth`（長方形的寬）。
 
-分層要注意：`content_rules.js` 在 `src/content/`、`fx_sounds.js` 在 `src/audio/`、播放器在 `src/render/`。事實 module 要放在三邊都能 import 的地方，而且**載入時不能碰 DOM、不能 import 特效庫的模組**（node 測試與內容檢查都會載入它）。原始大小因此要是寫在事實裡的資料（量測工具產生），不是執行時去讀 `meta`。放哪一層由 #11 決定並記在這裡；`src/content/` 已經放了配方表，是最自然的位置。
+（#11 已決定：`src/content/fx_facts.js`。）分層要注意：`content_rules.js` 在 `src/content/`、`fx_sounds.js` 在 `src/audio/`、播放器在 `src/render/`。事實 module 要放在三邊都能 import 的地方，而且**載入時不能碰 DOM、不能 import 特效庫的模組**（node 測試與內容檢查都會載入它）。原始大小因此要是寫在事實裡的資料（量測工具產生），不是執行時去讀 `meta`。放哪一層由 #11 決定並記在這裡；`src/content/` 已經放了配方表，是最自然的位置。
 
 ## 設計上已經決定的
 
@@ -152,6 +152,25 @@
   | `hand_mark_reticle` | 追影飛釘 `skill.ink_nail` | `state.markId` 有值，再走 3 tick（圈很細，要放大看） |
 
 - `tools/fx_compare/render.mjs` 的 `footprint()`（一批特效整段時間畫到的範圍）是給 #11 量原始大小用的起點，還沒有人呼叫。
+
+## #11 做完留下的東西（2026-12-08）
+
+- **特效事實 module＝`src/content/fx_facts.js`**（放 `src/content/`：內容規約、音效、畫面都要讀；只有資料與純函式，唯一的 import 是量測資料）。說明表在 `docs/FX_PIPELINE.md`「特效事實」。
+  - 一張表 `FACTS`（82 個特效有登記）：`size`、`k`、`raw`、`angleOffset`、`hand`、`lift`、`turnOnly`、`maxLight`、`float`、`family`、`body`、`direct`。兩條規則留在檔內：分類 → 聲音家族、禁用清單（開頭符合就算）。
+  - 函式：`fxFacts`、`fxKnown`／`unknownFx`、`fxMeasured`、`allKnownFx`、`fxFamily`、`fxBanned`、`drawsDummy`、`directFx`、`handShift`。
+  - 載入時自我檢查：登記了不存在的特效就丟錯。
+- **量測**：`tools/fx_measure.mjs` → `src/content/fx_measured.js`（263 個特效：特效庫 244＋自製 19；約 18 秒，兩次結果一樣）。每個特效記 `opts`（大小選項預設值）、`box`（[左, 右, 上, 下] 實際畫到的像素範圍；循環特效量前 3 秒）、`loop`。用的是 `tools/fx_compare/render.mjs` 的 `footprint()`（640×640 的畫面，全螢幕型的天氣／轉場會頂到 320）。
+  - 特效庫的模組有兩種寫法（export `create`，或 export `draw`／`drawBack`），都有 `meta`；量測只看有沒有 `meta`（`_lib.js` 沒有）。
+- **五處舊表都刪了**：`fx_player.js` 的 `FX_ADJUST`／`handShift`、`fx_sounds.js` 的 `BY_NAME`／`BY_CATEGORY`／`fxFamily`、`content_rules.js` 的 `BANNED_PFX`／`BODY_PFX`／`drawsDummy`、`fx_bridge.js` 與 `recorder.mjs` 的 `DIRECT_FX`、4 筆配方的 `fitScale: 數字`（改成 `fitScale: true`，數字搬到事實的 `raw`：內爆 85、暗爆 105、砸地 60）。`familyOf`／`recipeFamily`（走配方的邏輯）留在 `fx_sounds.js`。
+  - 刪之前逐一比對過：263 個特效＋幾個假名稱，舊表與新 module 的家族、調整項、手的位移、禁用、畫身體、直接用，全部一樣。
+- **不存在的名稱會報錯**：記憶的配方在內容規約（載入就失敗）；其他配方表、素材清單在 `tests/fx_facts.test.mjs`。播放時（`fxFacts`）不丟錯，回空物件。
+- 內容規約多一條：`fitScale` 只能寫 `true`，而且那個特效要登記 `raw`。
+- 解析結果快照完全一樣；`npm test` 1349 過（多 8 個）。瀏覽器看過：遊戲載入沒有錯誤、營火模組有預載、圖鑑預覽能放招。
+- **給 #12 的盤點**（跑過一次性腳本，走內容＋全部配方表＋已移除內容留下的配方，共 969 筆項目）：
+  - 大小設定無效的正好是那 12 筆＋已移除的 `skill.great_frost_sword`，沒有別的（其他配方表裡沒有）。
+  - **沒有任何特效被兩種「都有效」的選項名稱縮放**，所以每個特效登記一個 `size` 就夠。還沒登記、但配方用字串寫著的：`custom/crescent-slash`／`ice-spike-ring`／`frost-cone`／`sword-wave`／`arc-sweep`／`spark-pop`／`jaw-chomp`／`cone-wave`＝radius、`custom/cleave-crack`／`claw-rake`＝length、`custom/flame-trail`＝distance、`nature/toxic-puddle`＝width、`water/water-orb`／`scifi/emp-blast`＝radius、`projectiles/plasma-shot`＝size、`projectiles/laser-bolt`＝length、`fire/flamethrower`＝reach。**登記時只加 `size`、不要加 `k`**（`it.k ?? 事實的 k ?? 1` 對字串寫法也生效，加了會變）。
+  - `impacts/ground-slam` 同時有 `size: "reach"` 與 `raw: 60`：屠場重斬故意用整體縮放（`fitScale`）而不是選項，#12 的寫法要能表達「用整體縮放」。
+- 沒動的重複：`tests/fx_recipes.test.mjs` 自己列了一份「死亡／閃現要寫 `actor: "required"`」的名單（要求比 `body` 嚴，範圍比較小），是測試的規則，不是事實。
 
 ## 會出事的地方
 

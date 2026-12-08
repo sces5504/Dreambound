@@ -12,7 +12,7 @@
 // 每個項目：{ fx: 特效名, at, turn, fit, k, speed, skip, light, layer, follow, hold, native, opts }
 //   at：origin（預設：判定形狀中心／事件位置）、hero（英雄）、start（長條起點）、tip（判定最遠端）、mid（長條中段）、end（衝刺／瞬移終點）
 //   turn：朝技能方向旋轉；fit：依判定範圍設定特效大小（radius／reach／length，k 為倍率）；沒有大小選項的特效用 scale（固定倍率）或
-//   fitScale（特效原本的半徑像素 → 照判定大小縮放，src/render/pixelfx_scale.js）
+//   fitScale: true（整個特效照判定大小縮放；原始半徑登記在 src/content/fx_facts.js 的 raw）
 //   speed：播放加速；skip：略過開頭幾秒（讓命中瞬間對上傷害）；light：發光強度；layer："back" 畫在角色後
 //   follow：跟著英雄；hold：持續到 "stance"（架式結束）或秒數；native：保留特效原色（否則用技能顏色重新上色）
 // life：秒數後淡出（循環特效沒寫 hold／life 時預設 0.6 秒）；once：持續區域只產生一次、持續幾秒（perSpot：同一個位置才算同一個）

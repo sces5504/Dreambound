@@ -12,7 +12,7 @@ import { loadFxModules, createFxStage, withFixedRandom, plain } from "./recorder
 import { renderStrip, writePng } from "./render.mjs";
 import { castWorld, castTick } from "../../tests/fx_snapshot.mjs";
 import { sharedContent } from "../../tests/arena.mjs";
-import { fxFamily } from "../../src/audio/fx_sounds.js";
+import { fxFamily } from "../../src/content/fx_facts.js";
 import { t } from "../../src/content/locale.js";
 
 const [, , which, ...rest] = process.argv;
