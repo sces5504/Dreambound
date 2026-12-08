@@ -6,11 +6,13 @@
 // 上傳：新的一頁整頁傳一次；之後只把新格那一小塊用 copyTextureToTexture（texSubImage2D）傳上去。穩定狀態下一次都不傳（uploads 計數；量測頁顯示）。
 // 影子：地上的實例化平面。
 // 預警（#33）：每幀把場景描述的 telegraphs 換成貼地的三角形（telegraph_mesh.js），兩個網格：底色＋內層一般混色、外框＋閃白加亮。
+// 景物（#32）：有景物（地形＋樹，three_scenery.js）時用地形取代平的地面；景物換了才重建。擋住角色的樹變淡（#46）：每幀只更新淡出值。
 // 特效（#34）：fx_mesh.js（特效頁一張貼圖，貼地／立起來各兩個實例化網格；重畫過才上傳）。
 
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { buildGround } from "../ground.js";
 import { telegraphMesh } from "./telegraph_mesh.js";
+import { createSceneryLayer } from "./three_scenery.js";
 import { createFxMeshes } from "./fx_mesh.js";
 
 /** 把鏡頭姿態（camera.js）交給 three.js 的透視鏡頭。 */
@@ -114,11 +116,14 @@ export function createThreeBackend(canvas) {
   const now = () => performance.now();
 
   // 地面
-  let ground = null, groundKey = null;
+  let ground = null, groundKey = null, groundCanvas = null, room = null;
+  const scenery = createSceneryLayer(scene, renderer);
   function setWorld(world) {
+    scenery.clear(); groundCanvas = null; room = world?.room ?? null;
     if (ground) { scene.remove(ground); ground.geometry.dispose(); ground.material.map.dispose(); ground.material.dispose(); ground = null; groundKey = null; }
     if (!world?.room) return;
     const g = buildGround(world);
+    groundCanvas = g.canvas;
     const tex = new THREE.CanvasTexture(g.canvas);
     tex.magFilter = THREE.NearestFilter;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -286,8 +291,11 @@ export function createThreeBackend(canvas) {
       standIns.count = 0;
       fxMeshes.hide();
       if (ground) ground.visible = false;
+      scenery.clear(); // 沒有房間：景物也收掉
     } else {
-      if (ground) { ground.visible = true; if (groundKey !== desc.ground.key) placeGround(desc); }
+      scenery.sync(desc.scenery, { groundCanvas, room, atlas });
+      scenery.setFades(desc.sceneryFade); // 擋住角色而變淡的樹（#46）
+      if (ground) { ground.visible = !scenery.active; if (groundKey !== desc.ground.key) placeGround(desc); }
       applyPose(camera, desc.camera);
       fillBillboards(desc, atlas);
       fillGround(desc);

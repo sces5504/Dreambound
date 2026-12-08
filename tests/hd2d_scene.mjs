@@ -2,6 +2,7 @@
 // （鏡頭姿態、地面、立牌清單、替身），跟凍結的基準 tests/hd2d_scene/scenes.json 比。之後每張 HD-2D 的票：沒被點名的部分必須完全一樣。
 // 場景：暮穗林原版戰鬥房（走進戰鬥區段、走四個方向、普攻）、裂冠首領房（登場運鏡）、敵人多的熔脊戰鬥房（跟量測頁 demos/perf/scenes.js 的 crowd 同一間、同樣的設定；自動駕駛）。
 // 房間一律從 tests/arena.mjs 搭。#31 起立牌都在貼圖集裡；快照記格的鍵與大小，不記格在頁裡的位置（那是擺放順序的結果）。
+// 景物（#32：地形＋樹）每一幀都是同一份：不記在每一幀裡，整份（樹的立牌、地形的摘要）在「scenery:場景」記一次（同一份的檢查在 tests/hd2d_terrain.test.mjs）。
 // 呼叫者：tests/hd2d_scene.test.mjs（比對）；重寫基準：node tests/hd2d_scene.mjs --write（畫面本來就該變的票才重寫，並在票上列出差異）。
 
 import fs from "node:fs";
@@ -53,6 +54,19 @@ const SCENES = {
 };
 
 const r4 = (n) => Math.round(n * 1e4) / 1e4;
+
+/** 景物的摘要：樹的立牌整份照記；地形是一大張高度圖，記大小、範圍與雜湊（高度取到 0.001）。 */
+function scenerySummary(sc) {
+  const t = sc.terrain;
+  let hash = 2166136261, min = 0, max = 0;
+  for (const h of t.heights) { hash = Math.imul(hash ^ Math.round(h * 1000), 16777619) >>> 0; min = Math.min(min, h); max = Math.max(max, h); }
+  return {
+    key: sc.key,
+    terrain: { cell: t.cell, x0: t.x0, y0: t.y0, cols: t.cols, rows: t.rows, min, max, hash },
+    frames: Object.fromEntries(sc.frames),
+    trees: sc.trees,
+  };
+}
 const plain = (v) => JSON.parse(JSON.stringify(v, (k, x) => (typeof x === "number" ? r4(x) : x)));
 
 /** 跑全部場景，回傳 { entries: Map<鍵, 摘要>, counts }。鍵：「場景@tick」＝那一幀的場景描述；「frame:格的鍵」＝那一格的大小與腳底錨點。 */
@@ -72,8 +86,9 @@ export function buildSceneSnapshot() {
         view.handleEvents(drainEvents(world), world);
         view.render(world, DT, "game");
         if (i % s.every !== s.every - 1) continue;
-        const desc = backend.last;
+        const { scenery, ...desc } = backend.last; // 景物每一幀都是同一份（view.js 進房時建好）：不記在每一幀裡，整份記一次（scenery:場景）
         entries.set(`${name}@${String(i + 1).padStart(4, "0")}`, plain(desc));
+        if (scenery && !entries.has(`scenery:${name}`)) entries.set(`scenery:${name}`, plain(scenerySummary(scenery)));
         counts.frames++; counts.billboards += desc.billboards.length; counts.shadows += desc.shadows.length; counts.telegraphs += desc.telegraphs.length; counts.standIns += desc.standIns.length;
         for (const b of desc.billboards) {
           const f = backend.lastFrames.peek(b.frame);

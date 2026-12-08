@@ -31,6 +31,16 @@ export const ZONE_TELEGRAPH_STYLE = { ink: "ink", rain: "ink", hole: null, light
 let groundSquash = 0.8;
 export function setGroundSquash(k) { groundSquash = k; }
 
+/** 一筆傷害數字（opts＝{ crit, color }；r＝0..1 的亂數，決定往旁邊飄的速度）。兩套畫面共用：舊畫面用 Math.random，HD-2D 的覆蓋層用自己的固定亂數（快照每次一樣）。 */
+export function numberRecord(x, y, amount, opts, r) {
+  return { x, y, text: String(amount) + (opts.crit ? "!" : ""), t: 0, life: opts.crit ? 0.95 : 0.7, crit: !!opts.crit, color: opts.color ?? (opts.crit ? "#ffd75a" : "#ffffff"), vx: (r - 0.5) * 1.5, scale: opts.crit ? 2 : 1 };
+}
+/** 傷害數字往前走 dt 秒：到期的拿掉、往旁邊飄。 */
+export function stepNumbers(numbers, dt) {
+  for (let i = numbers.length - 1; i >= 0; i--) { numbers[i].t += dt; if (numbers[i].t >= numbers[i].life) numbers.splice(i, 1); }
+  for (const n of numbers) n.x += n.vx * dt;
+}
+
 export function createVfx() {
   const numbers = [];
   const telegraphs = new Map();
@@ -63,13 +73,10 @@ export function createVfx() {
     syncTelegraph(id, shape) { const t = telegraphs.get(id); if (t) t.shape = { ...shape }; },
 
     number(x, y, amount, opts = {}) {
-      numbers.push({ x, y, text: String(amount) + (opts.crit ? "!" : ""), t: 0, life: opts.crit ? 0.95 : 0.7, crit: !!opts.crit, color: opts.color ?? (opts.crit ? "#ffd75a" : "#ffffff"), vx: (Math.random() - 0.5) * 1.5, scale: opts.crit ? 2 : 1 });
+      numbers.push(numberRecord(x, y, amount, opts, Math.random()));
     },
 
-    update(dt) {
-      for (let i = numbers.length - 1; i >= 0; i--) { numbers[i].t += dt; if (numbers[i].t >= numbers[i].life) numbers.splice(i, 1); }
-      for (const n of numbers) n.x += n.vx * dt;
-    },
+    update(dt) { stepNumbers(numbers, dt); },
 
     /** 地面層：預警（在角色下面）。progressOf(tele) 回傳 0..1。 */
     drawGround(ctx, em, cam, progressOf) {
@@ -80,20 +87,25 @@ export function createVfx() {
 
     /** 不受光照影響的覆蓋層：傷害數字。 */
     drawOverlay(octx, cam) {
-      for (const n of numbers) {
-        const k = n.t / n.life;
-        const rise = (1 - Math.pow(1 - Math.min(1, k * 2.2), 3)) * 14 + (n.crit ? 4 : 0);
-        const pop = n.crit && k < 0.12 ? 1.5 : 1;
-        const sx = Math.round(n.x * PX - cam.x), sy = Math.round(n.y * PX - cam.y - 22 - rise);
-        octx.globalAlpha = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
-        drawNumber(octx, n.text, sx, sy, Math.round(n.scale * pop), n.color);
-      }
+      for (const n of numbers) paintFloatingNumber(octx, n, Math.round(n.x * PX - cam.x), n.y * PX - cam.y);
       octx.globalAlpha = 1;
     },
 
     clear() { numbers.length = 0; telegraphs.clear(); },
   };
   return api;
+}
+
+/**
+ * 一個傷害數字（n＝{ text, t, life, crit, color, scale }）：(sx, gy)＝打中那一點在畫面上的位置（gy 不取整數）；往上浮、暴擊先彈一下、最後三成淡出。
+ * 兩套畫面共用：舊畫面 drawOverlay、HD-2D 的覆蓋層（hd2d/overlay_marks.js，位置是投影過的）。會改 globalAlpha，畫完一批由呼叫者設回 1。
+ */
+export function paintFloatingNumber(octx, n, sx, gy) {
+  const k = n.t / n.life;
+  const rise = (1 - Math.pow(1 - Math.min(1, k * 2.2), 3)) * 14 + (n.crit ? 4 : 0);
+  const pop = n.crit && k < 0.12 ? 1.5 : 1;
+  octx.globalAlpha = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
+  drawNumber(octx, n.text, sx, Math.round(gy - 22 - rise), Math.round(n.scale * pop), n.color);
 }
 
 export function drawNumber(ctx, text, cx, cy, scale, color) {
