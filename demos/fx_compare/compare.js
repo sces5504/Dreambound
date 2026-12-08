@@ -81,7 +81,7 @@ for (const g of GROUPS) {
 // 「其他同類」：票 #18 列的、同樣畫成一條水平線的地面特效（flat.json，tools/fx_compare/flat_list.mjs 產生）。只列出來等使用者點名，還沒改。
 const flat = (await load("flat")).items ?? [];
 if (flat.length) {
-  main.append(el("h2", { innerHTML: `其他同樣畫成一條水平線的地面特效（砸地、雷鳴已改；其餘等你點名）<small>票 #18・${flat.length} 個特效</small>` }));
+  main.append(el("h2", { id: "flat", innerHTML: `其他同樣畫成一條水平線的地面特效（砸地、雷鳴已改；其餘等你點名）<small>票 #18・${flat.length} 個特效</small>` }));
   main.append(el("p", { className: "lead", textContent: "冰殼爆裂、寒冰衝刺、碎骨衝撞已經換成俯視的樣子（在最上面那一區）。下面這些是同一類：圖樣沿一條水平線排開，看不出前後打到哪。白圈＝同樣寬度的圓形判定。同一個特效很多招共用，所以沒有自己全改：告訴我要改哪幾個（或哪幾招）。" }));
   main.append(el("div", { className: "cards" }, flat.map((it) => {
     const c = el("div", { className: "card" });
@@ -94,6 +94,7 @@ if (flat.length) {
   })));
 }
 
+if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); // 網址帶 #flat＝直接跳到「其他同類」那一區
 document.getElementById("count").textContent = `共 ${(before.items ?? []).length + (before.screenshots ?? []).length} 項，已有改之後 ${afterOf.size} 項`;
 
 for (const b of document.querySelectorAll("button[data-mode]")) b.onclick = () => { mode = b.dataset.mode; document.querySelectorAll("button[data-mode]").forEach((x) => x.classList.toggle("on", x === b)); };
