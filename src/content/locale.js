@@ -344,7 +344,7 @@ export const LOCALE = {
     "ui.results.win": "裂冠倒下，暮穗林的夢醒了", "ui.results.lose": "夢在林間碎裂……",
     "ui.results.time": "戰鬥時間", "ui.results.rooms": "通過房間", "ui.results.kills": "擊倒敵人",
     "ui.results.dealt": "造成傷害", "ui.results.taken": "承受傷害",
-    "ui.pause": "暫停", "ui.resume": "繼續", "ui.toTitle": "回到標題（進度已存）", "ui.volume": "音效音量", "ui.settings": "設定", "ui.settings.shake": "鏡頭震動", "ui.settings.shake.light": "輕", "ui.settings.shake.normal": "正常", "ui.settings.shake.heavy": "重", "ui.settings.cursor": "游標", "ui.settings.cursor.gold": "金色十字", "ui.settings.cursor.ring": "青色準星", "ui.settings.cursor.red": "紅色圓圈", "ui.settings.cursor.white": "白色十字", "ui.settings.cursor.arrow": "大箭頭", "ui.settings.cursor.system": "系統十字（細）",
+    "ui.pause": "暫停", "ui.resume": "繼續", "ui.toTitle": "回到標題（進度已存）", "ui.volume": "音效音量", "ui.settings": "設定", "ui.settings.shake": "鏡頭震動", "ui.settings.shake.light": "輕", "ui.settings.shake.normal": "正常", "ui.settings.shake.heavy": "重", "ui.settings.cursor": "游標", "ui.settings.dof": "景深", "ui.settings.shadows": "影子", "ui.settings.on": "開", "ui.settings.off": "關", "ui.settings.cursor.gold": "金色十字", "ui.settings.cursor.ring": "青色準星", "ui.settings.cursor.red": "紅色圓圈", "ui.settings.cursor.white": "白色十字", "ui.settings.cursor.arrow": "大箭頭", "ui.settings.cursor.system": "系統十字（細）",
     "ui.musicVolume": "音樂音量",
     // ---- 大廳（src/ui/screen_lobby.js）----
     "ui.lobby": "大廳", "ui.lobby.sub": "夢的前庭。準備好就出發。",

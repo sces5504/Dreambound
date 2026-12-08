@@ -10,6 +10,27 @@
 
 下一步：C 段其餘的票（#36、#38、#47）。
 
+## 2026-12-09 HD-2D #47：過場運鏡、鏡頭震動與縮放
+
+- 分支 `hd2d`（`?view=hd2d`）。事件 → 震動、隊友只留一點點、暴擊推近的接法用 #36 的（`fx_layer.js` 的 rc → `view.js` 交給鏡頭；`mate_feedback.js` 的 `dispatchWithMates`）；#47 同時做的那一份在合併時刪掉，整個新畫面只有一份事件對應。
+- #47 留下的：震動換算跟 1.10 一樣大（`camera_rig.js`：1.10 最多 5 像素／620 寬 → 左右 ÷ 16、上下 ÷ 16 ÷ sin 70° 世界單位；測試直接拿 5 像素比）；瞄準不含震動與推近、含運鏡縮放（#30 的決定，有測試）；運鏡導演多 `letterbox` getter、`view.director`。
+- 黑邊與首領字卡沿用運鏡導演的 DOM 疊層（z-index 40，在兩張畫布之上、不經後製），沒有改成 `SCREEN_MARKS`。
+- 新測試 `tests/hd2d_camera_fx.test.mjs`（6 個）；`tests/boss_intro_camera.test.mjs` 多新畫面的登場（裂冠、幕星織者）與略過；`tests/mate_feedback.test.mjs` 多 `dispatchWithMates` 的測試。場景描述快照合併後重新產生（只有震動中幾幀的鏡頭與跟著它的投影）。
+- 非正式量測見 `docs/hd2d/S11_CAMERA_FX.md`（換算不影響效能）。施工筆記 `docs/hd2d/S11_CAMERA_FX.md`。
+
+下一步：協調者合併；之後 #48（多人客端、小框預覽、標題）。
+
+## 2026-12-09 HD-2D #36：光影、景深、泛光、霧＋設定開關
+
+- 分支 `hd2d`，網址 `?view=hd2d`。新畫面先畫到有深度的貼圖，再做光影與後製：光照圖（`desc.lights`：英雄、營火、投射物、首領、祭壇、出口、房門、預警、事件的暫時光源＋地面圖的陽光光池）、景物的影子（進房算一次）、景深（照「腳底離戰鬥範圍多遠」：地板上不糊，土坡深處的樹與斷崖下面糊）、泛光、霧、暈影、調色、白閃、色差、衝擊波、褪色（常數照 1.10 的後製）。
+- 新檔：`src/render/light_sources.js`（兩套畫面共用的光源清單、環境光、暗場；從 `lighting.js` 原樣搬出）、`src/render/hd2d/lights.js`、`shadows.js`、`post_desc.js`、`three_lights.js`、`three_post.js`；`mate_feedback.js` 多 `dispatchWithMates`（從 `renderer.js` 搬出）。掛點：`view.js`（`quality`／`setQuality`、描述多 `lights`／`post`／`sceneShadow`、`handleEvents(events, world, who)`）、`camera_rig.js`（推近、`camHero`）、`three_scene.js`（交給後製、預警不受光）。
+- 玩家設定：「景深」「影子」開關（`src/ui/settings.js` 的 `dof`／`shadows`，預設開，只有存成 false 才是關；Esc → 設定；`main.js` 立刻套用）。量測頁 `&dof=0&shadows=0`。
+- 測試：`tests/hd2d_light_post.test.mjs`（回饋跟 1.10 逐 tick 一樣、光源清單、影子、景深焦點與戰鬥範圍不糊）、`tests/hd2d_settings.test.mjs`。場景描述快照重寫（多 `lights`、`post`、`shade:*`；原本的欄位只有 5 幀的 `camera` 因為推近／震動接上而變）。舊畫面改之前／改之後逐幀對照相同；其他基準沒動；模擬、一局流程、多人連線、事件沒動。`npm test` 全過（合併 #37／#46 後 1471）。另有 `tests/hd2d_feedback_sweep.test.mjs`（假橋接走過全部記憶、精華、事件樣本不出錯）。
+- 非正式量測（預覽窗格藏起來、dpr 1）：預設 2.31／2.18／2.05 ms、兩個都關 1.99／2.02／1.83 ms（1.10：8.7／6.4／9.4）。決定已記在 `docs/HD2D.md`「C 段收尾要回報的決定」。施工筆記 `docs/hd2d/S8_LIGHT_POST.md`。
+- 發現（沒動）：高的立牌站在北邊地板邊上時上半身被後面的土坡蓋掉（立牌用腳底的深度，跟光影無關）；影子讓樹牆整片比 1.10 暗。細節在施工筆記「發現」。
+- 合併 #34 之後：回饋讀 `fx_layer.js` 的 rc（#36 的假橋接 `feedback.js` 與它的掃描測試拿掉）、`fx_layer` 補上 1.10 的褪色加深、特效網格改成不受光（`markUnlit`）；隊友回饋調輕已經接上（`dispatchWithMates`）。
+- 交給之後：#37 的覆蓋層畫在後製之後；#47 的震動已經接上（只剩確認）；螢火蟲還沒有。
+
 ## 2026-12-09 HD-2D #34：特效的擺法（貼地／立起來）
 
 - 分支 `hd2d`（`?view=hd2d`）。每個用到的特效（143 個）在特效事實有擺法：`src/content/fx_placement.js`（貼地 40、立起來 75、混合型 28 先用一種，#35 拆兩層）；`fx_facts.js` 多 `fxPlace`／`placeOf`／`fxMixed`／`placementProblems`／`fxTilt`（新事實 `tilt`：自製模組自己畫的 0.6／0.8 壓扁）。配方可用 `place` 蓋掉（`ringAura` → 貼地）；內容規約擋寫錯的值。

@@ -39,10 +39,10 @@ const assets = ASSET_SETS[params.get("assets") ?? "default"] ?? ASSET_SETS.defau
 const content = createContent({ assets });
 const canvas = document.getElementById("game");
 await loadView(params.get("view")); // HD-2D 要先載 three.js（舊畫面什麼都不用載）
-const renderer = createView(canvas, { assets, content, view: params.get("view") });
+const settings = loadSettings(); // 玩家設定（Esc → 設定）：鏡頭震動、音效音量、HD-2D 的景深與影子
+const renderer = createView(canvas, { assets, content, view: params.get("view"), quality: { dof: settings.dof, shadows: settings.shadows } });
 const input = createInput(canvas, (x, y) => renderer.screenToWorld(x, y));
 const audio = createAudio();
-const settings = loadSettings(); // 玩家設定（Esc → 設定）：鏡頭震動、音效音量
 renderer.setShakeScale(SHAKE_LEVELS[settings.shake]);
 applyCursor(settings.cursor);
 const muted = params.get("mute") === "1"; // ?mute=1：靜音（Claude 的預覽分頁用，不打擾使用者）；音效與音樂都關，改設定也不會打開
@@ -293,6 +293,7 @@ const actions = {
     settings[key] = value;
     if (key === "shake") renderer.setShakeScale(SHAKE_LEVELS[value] ?? 1);
     if (key === "cursor") applyCursor(value);
+    if (key === "dof" || key === "shadows") renderer.setQuality?.({ [key]: value }); // HD-2D 的景深、影子：下一幀就生效（舊畫面沒有這兩項）
     if (key === "volume" && !muted) audio.setVolume(value);
     if (key === "music" && !muted) audio.setMusicVolume(value);
     saveSettings(settings);

@@ -3,6 +3,7 @@
 // 呼叫者：view.js（handleEvents、update、setWorld、describe）。不碰 three.js；畫成網格在 fx_mesh.js。做法：docs/hd2d/S6_FX_PLACEMENT.md。
 // 共用畫面狀態 rc 跟舊畫面 renderer.js 的同一個形狀；這一版只有特效真的會畫出來。震動、閃光、標記、傷害數字、光源先記在 rc 裡照時間收掉，
 // 之後的票（#36 光影、#37 覆蓋層、#47 震動）從這裡讀——不要另外再建一份事件對應（同一個事件會播兩次特效）。
+// #36：view.js 把 rc 的 juice（白閃、色差、推近、衝擊波、褪色）交給後製參數、transientLights 交給光源清單、cam.shake 與 juice.zoomKick 交給鏡頭；多人的隊友調輕在 view.js（mate_feedback.js）。
 
 import { PX } from "../ground.js";
 import { createFxPlayer } from "../fx_player.js";
@@ -113,6 +114,7 @@ export function createFxLayer({ assets, content = null, atlas, spriteAsset, pose
       juice.flash = Math.max(0, juice.flash - dt * 3.5);
       juice.aberration = Math.max(0, juice.aberration - dt * 4);
       juice.zoomKick = Math.max(0, juice.zoomKick - dt * 0.25);
+      if (juice.desat > 0 && juice.desat < 0.85) juice.desat = Math.min(0.85, juice.desat + dt * 0.6); // 英雄倒下的褪色慢慢加深（同 renderer.update；#36 的後製讀它）
       if (juice.wave) { juice.wave.t += dt; if (juice.wave.t > 0.6) juice.wave = null; }
       cam.shake = Math.max(0, cam.shake - dt * 2.2);
       if (!world) return;
