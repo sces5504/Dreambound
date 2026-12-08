@@ -6,7 +6,7 @@
 // 上傳：新的一頁整頁傳一次；之後只把新格那一小塊用 copyTextureToTexture（texSubImage2D）傳上去。穩定狀態下一次都不傳（uploads 計數；量測頁顯示）。
 // 影子：地上的實例化平面。
 // 預警（#33）：每幀把場景描述的 telegraphs 換成貼地的三角形（telegraph_mesh.js），兩個網格：底色＋內層一般混色、外框＋閃白加亮。
-// 景物（#32）：有景物（地形＋樹，three_scenery.js）時用地形取代平的地面；景物換了才重建。
+// 景物（#32）：有景物（地形＋樹，three_scenery.js）時用地形取代平的地面；景物換了才重建。擋住角色的樹變淡（#46）：每幀只更新淡出值。
 // 光影與後製（#36）：不直接畫到螢幕，交給 three_post.js（先畫到有深度的貼圖 → 光、影子、霧、景深、泛光、白閃…）；預警是「不受光」的（markUnlit）。
 
 import * as THREE from "../../vendor/three/three.module.min.js";
@@ -294,6 +294,7 @@ export function createThreeBackend(canvas) {
       scenery.clear(); // 沒有房間：景物也收掉
     } else {
       scenery.sync(desc.scenery, { groundCanvas, room, atlas });
+      scenery.setFades(desc.sceneryFade); // 擋住角色而變淡的樹（#46）
       if (ground) { ground.visible = !scenery.active; if (groundKey !== desc.ground.key) placeGround(desc); }
       applyPose(camera, desc.camera);
       fillBillboards(desc, atlas);

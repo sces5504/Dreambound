@@ -1,5 +1,6 @@
 // HD-2D 的鏡頭換算（純函式，不用 three.js）：由焦點、俯角、視野、縮放、震動算出鏡頭姿態，以及「螢幕點 ↔ 地面點」的互換。
-// 呼叫者：camera_rig.js（每幀的姿態、滑鼠瞄準、隊友名牌）、three_scene.js（把姿態交給 three.js 的鏡頭）、tests/hd2d_camera.test.mjs。
+// 呼叫者：camera_rig.js（每幀的姿態、滑鼠瞄準、隊友名牌）、three_scene.js（把姿態交給 three.js 的鏡頭）、overlay.js（覆蓋層：空中的點、立牌上的點 → 畫面）、occlusion.js（景物蓋不蓋到角色）、
+//   tests/hd2d_camera.test.mjs、tests/hd2d_overlay.test.mjs。
 // 座標：世界 (x, y) ＝三維 (x, 0, y)，地面是 y＝0 的平面、高度往上；鏡頭在南邊（世界 y 大的那一側）往北、往下看。
 // 螢幕點用 0–1 的比例 { nx, ny }（左上 0、右下 1），跟畫布的實際大小無關。
 
@@ -32,12 +33,29 @@ export function cameraPose({ focus, aspect, pitch = PITCH, fov = FOV, viewW = VI
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-/** 地面點（世界 x, y）→ 螢幕比例 { nx, ny }。 */
-export function groundToScreen(pose, x, y) {
-  const v = [x - pose.eye[0], -pose.eye[1], y - pose.eye[2]];
+/**
+ * 空中的點（世界 x、高度 h、世界 y）→ 螢幕比例 { nx, ny } 與 depth（沿鏡頭正前方的距離，越小越靠近鏡頭）。
+ * 覆蓋層（hd2d/overlay.js）用它把 3D 的點放到畫面上；景物淡出（occlusion.js）用 depth 比前後。
+ */
+export function pointToScreen(pose, x, h, y) {
+  const v = [x - pose.eye[0], h - pose.eye[1], y - pose.eye[2]];
   const z = dot(v, pose.forward);
   const ndcX = dot(v, pose.right) / (z * pose.tanX), ndcY = dot(v, pose.up) / (z * pose.tanY);
-  return { nx: (ndcX + 1) / 2, ny: (1 - ndcY) / 2 };
+  return { nx: (ndcX + 1) / 2, ny: (1 - ndcY) / 2, depth: z };
+}
+
+/** 地面點（世界 x, y）→ 螢幕比例 { nx, ny }。 */
+export function groundToScreen(pose, x, y) {
+  return pointToScreen(pose, x, 0, y);
+}
+
+/**
+ * 立牌上的點：腳底在地面 (x, y)，沿著立牌往上 up 個世界單位 → 螢幕比例。
+ * 立牌後仰的角度＝俯角（面向鏡頭；three_scene.js 的立牌著色器：腳底 + (0, up·cos, −up·sin)），所以這一點跟腳底同一個深度、同一直排。
+ */
+export function liftToScreen(pose, x, y, up) {
+  const a = pose.pitch * RAD;
+  return pointToScreen(pose, x, up * Math.cos(a), y - up * Math.sin(a));
 }
 
 /** 螢幕比例 { nx, ny } → 那條視線碰到地面的點（世界 x, y）。70° 俯角下整個畫面都看得到地面。 */

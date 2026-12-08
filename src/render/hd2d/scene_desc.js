@@ -4,6 +4,7 @@
 // 地上的影子。還沒有的：特效（#34）、房間物件（#38；先用圓點替身）、光影（#36）。
 // 預警（#33）：telegraphs＝貼地的判定形狀（telegraphs.js 的 describe；形狀照模擬原樣，不壓扁）。
 // 景物（#32）：scenery（地形＋樹，scenery.js 進房時建一次）原樣放進描述——每一幀都是同一個物件，後端看到換了才重建網格。
+// 景物淡出（#46）：sceneryFade＝擋住角色而變淡的樹 [{ tree（scenery.trees 的序號）, fade }]（occlusion.js 在更新步驟算好）；全部是 1 時沒有這個鍵。
 
 import { BORDER, PX } from "../ground.js";
 import { heroFrame, weaponFrame, enemyFrame, itemFrame, pickupFrame, projectileFrame } from "./frames.js";
@@ -23,14 +24,14 @@ const r3 = (n) => Math.round(n * 1000) / 1000;
  * world＝房間（單人或多人客端的觀看世界，只讀）；time＝畫面時間（秒）；pose＝這一幀畫出來的鏡頭（camera.js cameraPose）；
  * atlas＝貼圖集（atlas.js）；spriteAsset(contentId)＝素材清單裡這個東西的精靈 { painter, look, palette }；
  * poses＝更新步驟算好的敵人姿勢（實體 id → 姿勢，enemy_pose.js）；telegraphs＝預警的狀態（telegraphs.js，不給＝沒有預警）；
- * scenery＝這間房的景物（scenery.js；不給＝null）。
- * 回傳 { room, camera, ground, billboards, shadows, telegraphs, standIns, scenery }；沒有房間＝null。
+ * scenery＝這間房的景物（scenery.js；不給＝null）；sceneryFade＝變淡的樹（occlusion.js 的 faded()；null＝全部 1）。
+ * 回傳 { room, camera, ground, billboards, shadows, telegraphs, standIns, scenery, sceneryFade? }；沒有房間＝null。
  *
  * 立牌：{ id, kind, frame（格的鍵）, foot（腳底的世界位置）, size（世界單位）, anchor（腳底在格裡的比例，從左上）, flipX, lean, fade, sortY,
  *         offset?（世界單位：x 往右、y 往上，沿著立牌平面；浮動、跳躍、武器握的位置）, white?（0–1 變白：冰凍、無敵閃爍）, clip?（從腳往上只露出幾成：出生）, layer?（同一個腳底時的前後：武器 −1 在身體後、+1 在前） }
  * 沒有的欄位＝預設（offset 0、white 0、clip 1、layer 0），快照才不會每個立牌都多一堆零。
  */
-export function describeScene(world, { time, pose, atlas, spriteAsset, poses = new Map(), telegraphs = null, scenery = null }) {
+export function describeScene(world, { time, pose, atlas, spriteAsset, poses = new Map(), telegraphs = null, scenery = null, sceneryFade = null }) {
   if (!world?.room) return null;
   const room = world.room;
   const billboards = [], shadows = [], standIns = [];
@@ -105,6 +106,7 @@ export function describeScene(world, { time, pose, atlas, spriteAsset, poses = n
     telegraphs: telegraphs ? telegraphs.describe(world, time) : [], // 貼地的預警（畫的順序：持續區域 → 一般預警 → 自己的蓄力範圍）
     standIns,
     scenery, // 不會動的景物：地形與樹（同一間房每一幀同一個物件）
+    ...(sceneryFade ? { sceneryFade } : {}), // 擋住角色而變淡的樹（沒有＝全部 1，快照才不會每一幀多一個鍵）
   };
 }
 

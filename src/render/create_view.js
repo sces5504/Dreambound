@@ -5,6 +5,7 @@
 
 import { createRenderer } from "./renderer.js";
 import { createHd2dView } from "./hd2d/view.js";
+import { createOverlayCanvas } from "./hd2d/overlay_canvas.js";
 
 /** 要用哪一套畫面。param＝網址的 view 參數；box＝小框預覽（圖鑑、大廳）：到 #48 之前一律用舊畫面。 */
 export const viewKind = (param, { box = false } = {}) => (!box && param === "hd2d" ? "hd2d" : "2d");
@@ -24,7 +25,7 @@ export async function loadView(param) {
 export function createView(canvas, { assets, content = null, box = false, view = null, renderW, quality }) {
   if (viewKind(view, { box }) === "hd2d") {
     if (!three) throw new Error("HD-2D 畫面要先 await loadView(\"hd2d\")");
-    return createHd2dView(canvas, { assets, backend: three.createThreeBackend(canvas), ...(renderW ? { renderW } : {}), ...(quality ? { quality } : {}) });
+    return createHd2dView(canvas, { assets, backend: three.createThreeBackend(canvas), overlayLayer: createOverlayCanvas(canvas), /* 覆蓋層：疊在 #game 上面的 2D 畫布（後製之後） */ ...(renderW ? { renderW } : {}), ...(quality ? { quality } : {}) });
   }
   return createRenderer(canvas, { assets, content, box });
 }
