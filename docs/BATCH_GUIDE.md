@@ -11,7 +11,7 @@
 | `src/sim/batches/<批次>.js` | `export default { skills, essences }`：技能處理器、精華處理器 |
 | `src/sim/batches/<批次>_*.js`（可選） | 處理器太多時拆出去的輔助檔，從上面的檔案 import |
 
-**不要改**共用檔（skills.js、essences.js、locale.js、behaviors.js、skill_fx_recipes.js、sim/skills/index.js、sim/essences.js…）。需要共用工具就在自己的批次檔裡寫一份；真的需要改共用檔，在回報裡說明要改什麼。
+**不要改**共用檔（skills.js、essences.js、locale.js、behaviors.js、skill_fx_recipes.js、sim/skills/index.js、sim/essences.js、其他人的測試檔…）。需要共用工具就在自己的批次檔裡寫一份；真的需要改共用檔，在回報裡說明要改什麼。
 **測試是例外**：測試一律用共用的測試場地 `tests/arena.mjs`，缺場景或缺選項就擴充它（見下面「測試怎麼寫」）。
 批次檔已登記在 `src/content/batches/index.js` 與 `src/sim/batches/index.js`，載入時自動合併。
 注意循環 import（2026-11-27 修正：essences.js／skills/index.js／stars.js／room_mods.js 改成在檔尾合併批次處理器，循環時延到微任務，所以批次檔 import 它們已經安全）：sim 批次檔可以 import `src/sim/skills/skill_kit.js`、`skill_common.js`、`../world.js`、`../combat.js`、`../statuses.js`、`../essences.js` 的 `addBuff`／`gemValue`…，但**不要在模組頂層使用** SKILL_HANDLERS／ESSENCE_HANDLERS。
