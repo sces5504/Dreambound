@@ -46,7 +46,7 @@ export default {
   },
 
   "快照真的涵蓋到：三個場景（敵人多的跟量測頁同一間）、首領登場的拉近、英雄四個方向（含左右翻）、出手中的姿勢與武器、敵人立牌、預警": (t) => {
-    const entries = [...snapshot().entries].filter(([k]) => !k.startsWith("frame:") && !k.startsWith("scenery:"));
+    const entries = [...snapshot().entries].filter(([k]) => !k.startsWith("frame:") && !k.startsWith("scenery:") && !k.startsWith("shade:"));
     const descs = entries.map(([, v]) => v);
     const rooms = (name) => [...new Set(entries.filter(([k]) => k.startsWith(`${name}@`)).map(([, v]) => v.room))];
     t.eq(rooms("combat"), ["room.spec_0156"]); t.eq(rooms("boss"), ["room.spec_0155"]); t.eq(rooms("crowd"), ["room.spec_0027"], "敵人多＝量測頁的熔脊戰鬥房");

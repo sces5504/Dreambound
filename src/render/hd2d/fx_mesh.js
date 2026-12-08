@@ -5,6 +5,7 @@
 // 用「那條視線碰到地面的點」當深度，才不會被地面蓋掉。
 
 import * as THREE from "../../vendor/three/three.module.min.js";
+import { markUnlit } from "./three_post.js";
 
 // 每個實例：aFoot＝(腳底 x, 腳底 z, 貼地：離地高度／立起來：往上抬, 前後 layer)；aSize＝(寬, 高, 原點在那一塊的 x 比例, y 比例（從上算）)；aUv＝(那一塊在頁裡的 u, v, 寬, 高)
 const ATTRS = [["aFoot", 4], ["aSize", 4], ["aUv", 4]];
@@ -56,10 +57,10 @@ export function createFxMeshes({ renderer, scene }) {
   function layer(geo, vert, frag, blending, order) {
     const g = new THREE.InstancedBufferGeometry();
     g.index = geo.index; g.setAttribute("position", geo.attributes.position); g.setAttribute("uv", geo.attributes.uv);
-    const mat = new THREE.ShaderMaterial({
+    const mat = markUnlit(new THREE.ShaderMaterial({ // 不受光（#36）：特效跟 1.10 一樣不被環境光壓暗、會泛光
       vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, blending, side: THREE.DoubleSide,
       uniforms: { uMap, uHalf: { value: frag === LIGHT_FRAG ? 0.5 : 0 }, uLean: { value: 0 } },
-    });
+    }));
     const mesh = new THREE.Mesh(g, mat);
     mesh.frustumCulled = false; mesh.renderOrder = order; mesh.visible = false;
     scene.add(mesh);
