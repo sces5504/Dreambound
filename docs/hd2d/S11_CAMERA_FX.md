@@ -4,23 +4,22 @@
 
 ## 做了什麼
 
-- **鏡頭震動有來源了**：新畫面的事件跟舊畫面走**同一份事件對應**（`src/render/event_fx.js` 和它的子模組：幻膚、小頭目、詛咒、技能特效、範圍命中；新畫面裡就是 #34 的 `fx_layer.js` 那一份），所以「哪個事件震多少」只有一份，1.10 怎麼震新畫面就怎麼震。同一局、同一段操作，新舊畫面量到的最大震動值一樣（瀏覽器裡裂冠戰 700 tick：兩邊都是 0.8113；#34 合併前後各量一次都一樣）。
+- **鏡頭震動的來源**：新畫面的事件跟舊畫面走**同一份事件對應**（`src/render/event_fx.js` 和它的子模組；新畫面裡是 #34 的 `fx_layer.js` 那一份），所以「哪個事件震多少」只有一份。同一局、同一段操作，新舊畫面量到的最大震動值一樣（瀏覽器裡裂冠戰 700 tick：兩邊都是 0.8113）。
+- **跟 #36 重疊的部分以 #36 為準**：#47 跟 #36 同時做、各自做了「事件震動接到鏡頭」與「隊友只留一點點的共用函式」。合併時留 #36 的接法（`view.js` 每幀把 `fx_layer.js` 的 `rc.cam.shake` 抄給鏡頭 `rig.shake`、`rc.juice.zoomKick` 抄給 `rig.kick`；隊友規則 `mate_feedback.js` 的 `dispatchWithMates`，兩套畫面共用），#47 自己那一份刪掉。#47 留下的是：震動換算、運鏡導演的 `letterbox`、新畫面下的運鏡與震動測試。
 - **玩家設定（輕 0.4／正常 1／重 1.6）**：沿用 `setShakeScale`（`main.js` 本來就會呼叫）。
-- **隊友造成的只留一點點**：舊畫面 `renderer.js` 裡「跑完事件只留增加量的 12%」那一段搬到 `src/render/mate_feedback.js` 的 `dispatchWithMateFeedback`，**兩套畫面共用**（舊畫面行為不變）。`view.handleEvents` 現在收 `who`（多人才給）交給 `fx_layer.js`。
 - **暴擊的畫面推近（zoomKick）**：跟 1.10 一樣乘在縮放上：畫出來的鏡頭 zoom ＝ 運鏡導演的 zoom × (1 + zoomKick)。
 - **首領登場運鏡、推鏡、略過**：#30 起運鏡導演（`camera_director.js`）就決定新鏡頭的目標與縮放；這張票補了新畫面下的測試（對到首領、照腳本拉近、黑邊、演完／略過回到英雄）。
 - **電影黑邊與首領名稱字卡**：沿用運鏡導演的 **DOM 疊層**（`.cinema`，z-index 40，疊在 `#game` 與覆蓋層畫布之上），不經過 three.js 與後製，所以不會被景深、泛光弄糊；兩套畫面同一份。沒有改成覆蓋層的 `SCREEN_MARKS`（票上寫「SCREEN_MARKS 或覆蓋層畫布」二選一）——DOM 已經滿足「不糊」，再畫一份就是重複；如果之後要讓字卡跟著畫面縮放或吃後製再搬。運鏡導演多一個 `letterbox`（黑邊 0..1）給測試與除錯看。
 
-## 結構
+## 結構（#47 動到的）
 
 | 檔案 | 負責 |
 |---|---|
-| `src/render/hd2d/fx_layer.js`（#34 建的，新畫面**唯一一份**事件對應） | 多一個 `cam` 選項：`rc.shake` 加在 `cam.shake`（view.js 給鏡頭 rig）；`handleEvents(events, world, who)` 經過 `dispatchWithMateFeedback`（隊友規則）；不再自己衰減震動（衰減在 `rig.update`）。閃光、色差、推近、波紋的數值在 `rc.juice`（衰減同 1.10） |
-| `src/render/hd2d/camera_rig.js` | 震動位移的換算（下面）；`drawPose` 乘上 `zoomKick()`（view.js 給 `effects.rc.juice.zoomKick`）；`aimPose` 不含震動與推近 |
-| `src/render/hd2d/view.js` | `createFxLayer({ …, cam: rig })`、`createCameraRig({ director, zoomKick })`；`handleEvents(events, w, who)` 把 `who` 交給特效那一層；對外多 `director`（測試與除錯） |
-| `src/render/mate_feedback.js` | 新增 `dispatchWithMateFeedback`（兩套畫面共用） |
-| `src/render/renderer.js` | 改用 `dispatchWithMateFeedback`（純搬移，輸出不變） |
-| `src/render/camera_director.js` | 多一個 `letterbox` getter |
+| `src/render/hd2d/camera_rig.js` | 震動位移的換算（下面）；`aimPose` 不含震動與推近（註解寫清楚） |
+| `src/render/camera_director.js` | 多一個 `letterbox` getter（黑邊 0..1） |
+| `src/render/hd2d/view.js` | 對外多 `director`（測試與除錯） |
+
+事件 → 震動、隊友規則、推近的接法在 #36（`docs/hd2d/S8_LIGHT_POST.md`）：`fx_layer.js` 的 rc 記著，`view.js` 交給鏡頭。
 
 ## 震動的大小換算（打擊感跟 1.10 一樣）
 
@@ -45,18 +44,17 @@
 
 - `tests/hd2d_camera_fx.test.mjs`（新，6 個）：事件讓鏡頭震、瞄準不動；5 像素的換算；設定倍率；隊友只留一點點、首領照常、自己的照常；推近只進畫出來的鏡頭、推鏡縮放進瞄準；事件樣本 `tests/event_snapshots/samples.json` 每一種事件交給新畫面都不出錯（合併後跑的是 #34 的特效那一層）。
 - `tests/boss_intro_camera.test.mjs` 多兩個新畫面的測試：裂冠（暮穗林首領房）與幕星織者的登場——每個看首領的鏡頭最後一刻，首領（加上腳本的偏移）在畫面正中（偏 < 0.03）、縮放照腳本、黑邊拉滿；演完黑邊收掉、縮放回 1、鏡頭回到英雄。略過（演出第 70 tick 按閃避）：提早結束、黑邊收掉、縮放回 1、回到英雄。
-- 場景描述快照重寫一次：差異只有 5 個畫面的 `camera` 與跟著它投影的 `overlay`（戰鬥房普攻、熔脊自動駕駛打到東西時鏡頭在震）；立牌、預警、景物都沒變。
-- 舊畫面：`renderer.js` 只把那一段搬去 `mate_feedback.js`；事件快照、特效解析快照、單人與回放基準都沒重寫，全過。
+- 場景描述快照：合併後重新產生，差異只有震動中的幾幀 `camera` 與跟著它投影的 `overlay`（上下震動多除了 sin 70°）。
+- 舊畫面：#47 最後沒有動 `renderer.js`；事件快照、特效解析快照、單人與回放基準都沒重寫，全過。
 
-## 跟 #34 合併（已做）
+## 合併紀錄
 
-#47 一開始跟 #34 同時做，自己建了一份「什麼都不畫」的事件對應（`screen_feedback.js`）。合併 `hd2d`（#34 已進）時刪掉它，改接 #34 的 `fx_layer.js`：整個新畫面只有一份事件對應，震動不會加兩次。`tests/hd2d_camera_fx.test.mjs`「首領吼叫之後震動值剛好 0.6」這一條會抓到加兩次（變 1.2）。
-
-#36（光影、後製）要的閃光、色差、波紋、褪色：讀 `view.effects.rc.juice`（欄位、衰減跟 1.10 的 `juice` 一樣；1.10 的褪色 desat 會慢慢加深到 0.85，`fx_layer.js` 還沒有這一行，#36 接的時候補）。
+- #47 一開始跟 #34、#36 同時做，先自己建了一份「什麼都不畫」的事件對應（`screen_feedback.js`），合併 #34 時改接 `fx_layer.js`，合併 #36 時再改用 #36 的接法（上面）。整個新畫面只有一份事件對應，震動不會加兩次：`tests/hd2d_camera_fx.test.mjs`「首領吼叫之後震動值剛好 0.6」這一條會抓到（加兩次＝1.2）。
+- `tests/mate_feedback.test.mjs` 多一條 `dispatchWithMates` 本身的測試（單人整批、隊友的震動／閃光／色差／推近只留 12%、閃光顏色與波紋、褪色還原、首領照常）。
 
 ## 量測（非正式）
 
-Claude 預覽分頁藏著、1197×907、dpr 1、M3 Pro（不是正式量法）。合併 #34 之後兩次：3.71／3.16／4.96 ms（同時在跑 npm test）與 5.61／4.73／5.32 ms——數字很亂；拆解裡特效 2–3.4 ms 占大半（#34 的特效頁），#47 只多了隊友規則與震動換算。#34 合併之前（沒有特效）0.96／0.72／0.63。1.10：8.7／6.4／9.4。正式數字交給協調者。
+Claude 預覽分頁藏著、1197×907、dpr 1、M3 Pro（不是正式量法）。合併 #34 之後（#36 之前）兩次：3.71／3.16／4.96 ms（同時在跑 npm test）與 5.61／4.73／5.32 ms——數字很亂；拆解裡特效 2–3.4 ms 占大半（#34 的特效頁）。#47 最後只改了震動換算（每幀幾個乘除），不影響效能；合併 #36 之後沒有重量。1.10：8.7／6.4／9.4。正式數字交給協調者。
 
 ## 踩過的坑
 

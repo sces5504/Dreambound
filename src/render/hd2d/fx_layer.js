@@ -2,8 +2,8 @@
 // → 這裡的特效橋接（fx_store.js）；每幀把看得到的特效畫進特效頁（fx_paint.js），產生場景描述的 effects（純資料：擺法、腳底、大小、錨點）。
 // 呼叫者：view.js（handleEvents、update、setWorld、describe）。不碰 three.js；畫成網格在 fx_mesh.js。做法：docs/hd2d/S6_FX_PLACEMENT.md。
 // 共用畫面狀態 rc 跟舊畫面 renderer.js 的同一個形狀；這一版只有特效真的會畫出來。震動、閃光、標記、傷害數字、光源先記在 rc 裡照時間收掉，
-// 之後的票（#36 光影、#37 覆蓋層）從這裡讀——不要另外再建一份事件對應（同一個事件會播兩次特效、震兩次）。
-// #47：震動加在 cam（view.js 給鏡頭 rig：rig.shake，衰減與換算在 camera_rig.js）；暴擊推近 juice.zoomKick 鏡頭讀；多人隊友的事件經過 dispatchWithMateFeedback（同舊畫面）。
+// 之後的票（#36 光影、#37 覆蓋層、#47 震動）從這裡讀——不要另外再建一份事件對應（同一個事件會播兩次特效）。
+// #36：view.js 把 rc 的 juice（白閃、色差、推近、衝擊波、褪色）交給後製參數、transientLights 交給光源清單、cam.shake 與 juice.zoomKick 交給鏡頭；多人的隊友調輕在 view.js（mate_feedback.js）。
 
 import { PX } from "../ground.js";
 import { createFxPlayer } from "../fx_player.js";
@@ -17,7 +17,6 @@ import { directFx } from "../../content/fx_facts.js";
 import { fxNamesIn } from "../skill_fx.js";
 import { ZONE_PROJECTILES } from "../zone_packs/index.js";
 import { groundToScreen } from "./camera.js";
-import { dispatchWithMateFeedback } from "../mate_feedback.js";
 import { createFxStore } from "./fx_store.js";
 import { createFxPage, groundStretch } from "./fx_paint.js";
 import { heroFrame, enemyFrame } from "./frames.js";
@@ -29,13 +28,13 @@ const r3 = (n) => Math.round(n * 1000) / 1000;
 /**
  * assets＝素材清單（綁在事件上的特效）；content＝內容（技能配方的特效名稱，預載用）；atlas＝立牌的貼圖集（配方寫 actor 的特效拿角色自己的圖當身體）；
  * spriteAsset(contentId)、poseOf(e)＝立牌用的精靈與姿勢（view.js 給）；modules＝已載入的特效模組（node 測試給；不給＝瀏覽器，用到才載入）。
- * cam＝震動加在哪裡（有 shake 欄位的物件；view.js 給鏡頭 rig，衰減在 rig.update）。不給＝自己的（沒人衰減，只給單獨測特效用）。
  */
-export function createFxLayer({ assets, content = null, atlas, spriteAsset, poseOf = () => null, time = () => 0, modules = null, cam = { x: 0, y: 0, shake: 0, zoom: 1 } }) {
+export function createFxLayer({ assets, content = null, atlas, spriteAsset, poseOf = () => null, time = () => 0, modules = null }) {
   const store = createFxStore({ modules: modules ?? new Map(), autoLoad: !modules });
   const page = createFxPage();
   const juice = { flash: 0, flashColor: [1, 1, 1], aberration: 0, wave: null, desat: 0, zoomKick: 0, time: 0 };
   const vfx = createVfx(); // event_fx 自己的預警表（挑範圍命中的特效要看預警在不在；畫預警的是 telegraphs.js，不共用，不然持續區域的外框會畫兩次）
+  const cam = { x: 0, y: 0, shake: 0, zoom: 1 };
   const markers = [], transientLights = [], afterimages = [], ghosts = [], corpses = [], sustains = [];
   const flashUntil = new Map(), recoil = new Map(), looping = new Map();
   const bindings = new Map();
@@ -78,7 +77,6 @@ export function createFxLayer({ assets, content = null, atlas, spriteAsset, pose
   rc.miniboss = createMiniBossFx(rc);
   rc.curseFx = createCurseFx(rc);
   const { handleEvents: eventFx } = createEventFx(rc);
-  const feedbackState = { get shake() { return cam.shake; }, set shake(v) { cam.shake = v; }, juice }; // 隊友規則改的震動與 juice
 
   const preloadNames = () => [...new Set([...allFxNames(), ...directFx(), ...(content ? fxNamesIn(content) : []), ...assets.bindings.filter((b) => b.asset?.type === "effect").map((b) => b.asset.effect)])];
 
@@ -92,10 +90,8 @@ export function createFxLayer({ assets, content = null, atlas, spriteAsset, pose
       return Promise.all(names.map((n) => store.preload([n]).then(() => onEach(++done, names.length))));
     },
     setAssets,
-    /** 事件 → 特效與畫面回饋（同舊畫面 event_fx.js）。who＝多人才給（{ localId, mate }）：隊友的事件只留一點點震動、閃光（mate_feedback.js，同舊畫面）。 */
-    handleEvents(events, world, who = null) {
-      dispatchWithMateFeedback(events, world, who, { run: (list) => eventFx(list, world), state: feedbackState, areaSourceOf: (areaId) => vfx.telegraphs.get(areaId)?.sourceId });
-    },
+    /** 事件 → 特效（同舊畫面 event_fx.js）。 */
+    handleEvents(events, world) { eventFx(events, world); },
     /** 換房間：還沒播完的全部收掉（同 renderer.setWorld）。 */
     clear() {
       vfx.clear(); store.clear(); rc.fxp.clear(); looping.clear(); cellCanvas.clear();
@@ -118,7 +114,9 @@ export function createFxLayer({ assets, content = null, atlas, spriteAsset, pose
       juice.flash = Math.max(0, juice.flash - dt * 3.5);
       juice.aberration = Math.max(0, juice.aberration - dt * 4);
       juice.zoomKick = Math.max(0, juice.zoomKick - dt * 0.25);
+      if (juice.desat > 0 && juice.desat < 0.85) juice.desat = Math.min(0.85, juice.desat + dt * 0.6); // 英雄倒下的褪色慢慢加深（同 renderer.update；#36 的後製讀它）
       if (juice.wave) { juice.wave.t += dt; if (juice.wave.t > 0.6) juice.wave = null; }
+      cam.shake = Math.max(0, cam.shake - dt * 2.2);
       if (!world) return;
       for (const e of world.entities) if (e.type === "projectile" && e.alive !== false && !ZONE_PROJECTILES[e.style]) rc.fxp.ensureProjectile(e, world); // 投射物本體（同 draw_world.update）
     },

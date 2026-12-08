@@ -51,6 +51,14 @@ function shakeSweep(view, { shake = 1, scale = 1 } = {}) {
   return { mx, my, offsets };
 }
 
+/** 震動歸零 → 事件交給畫面 → 畫一幀（不推進時間、不衰減）→ 鏡頭上的震動值。事件的震動先記在特效那一層（fx_layer.js 的 rc），更新步驟抄給鏡頭。 */
+function eventShake(view, world, events, who = null) {
+  view.camera.shake = 0; view.feedback.cam.shake = 0;
+  view.handleEvents(events, world, who);
+  view.render(world, 0, "game");
+  return view.camera.shake;
+}
+
 const roar = (world) => ({ kind: "boss.roar", x: world.hero.x, y: world.hero.y - 3, entityId: 999 });
 
 export default {
@@ -59,8 +67,8 @@ export default {
     try {
       const aim0 = view.screenToWorld(500, 300);
       t.eq(view.camera.shake, 0, "沒有事件時不震");
-      view.handleEvents([roar(world)], world);
-      t.ok(Math.abs(view.camera.shake - 0.6) < 1e-9, `吼叫之後震動值 0.6，實際 ${view.camera.shake}`);
+      const v = eventShake(view, world, [roar(world)]);
+      t.ok(Math.abs(v - 0.6) < 1e-9, `吼叫之後震動值 0.6（只有一份事件對應：加兩次會變 1.2），實際 ${v}`);
       view.render(world, 1 / 60, "game");
       const p = focusPx(view, backend.last.camera);
       t.ok(Math.hypot(p.x - 310, p.y - 620 / ASPECT / 2) > 0.05, `畫出來的鏡頭應該在震：${JSON.stringify(p)}`);
@@ -98,15 +106,13 @@ export default {
     const { world, view, fake } = setup();
     try {
       const me = world.hero.id, mates = { localId: me, mate: true };
-      view.camera.shake = 0;
-      view.handleEvents([{ kind: "enemy.roarPulse", x: 3, y: 3, entityId: 999 }], world, mates);
-      t.ok(Math.abs(view.camera.shake - 0.3 * MATE_FEEDBACK) < 1e-9, `隊友那邊小怪的吼叫：只留 ${MATE_FEEDBACK}，實際 ${view.camera.shake}`);
-      view.camera.shake = 0;
-      view.handleEvents([roar(world)], world, mates);
-      t.ok(Math.abs(view.camera.shake - 0.6) < 1e-9, `首領的吼叫照常，實際 ${view.camera.shake}`);
-      view.camera.shake = 0;
-      view.handleEvents([{ kind: "enemy.roarPulse", x: 3, y: 3, entityId: 999 }], world, { localId: me, mate: false });
-      t.ok(Math.abs(view.camera.shake - 0.3) < 1e-9, `自己這一段的事件照常，實際 ${view.camera.shake}`);
+      const pulse = [{ kind: "enemy.roarPulse", x: 3, y: 3, entityId: 999 }];
+      let v = eventShake(view, world, pulse, mates);
+      t.ok(Math.abs(v - 0.3 * MATE_FEEDBACK) < 1e-9, `隊友那邊小怪的吼叫：只留 ${MATE_FEEDBACK}，實際 ${v}`);
+      v = eventShake(view, world, [roar(world)], mates);
+      t.ok(Math.abs(v - 0.6) < 1e-9, `首領的吼叫照常，實際 ${v}`);
+      v = eventShake(view, world, pulse, { localId: me, mate: false });
+      t.ok(Math.abs(v - 0.3) < 1e-9, `自己這一段的事件照常，實際 ${v}`);
     } finally { fake.restore(); }
   },
 
@@ -117,7 +123,7 @@ export default {
       const aim0 = view.screenToWorld(sx, sy);
       view.render(world, 0, "game");
       const w0 = backend.last.camera.tanX;
-      view.effects.rc.juice.zoomKick = 0.035; // 暴擊（event_fx.js：最多 0.035）
+      view.feedback.juice.zoomKick = 0.035; // 暴擊（event_fx.js：最多 0.035）；更新步驟抄給鏡頭的 kick
       view.camera.shake = 1.2;
       view.render(world, 0, "game");
       t.ok(Math.abs(backend.last.camera.zoom - 1.035) < 1e-9, `畫出來的鏡頭推近 1.035，實際 ${backend.last.camera.zoom}`);

@@ -20,11 +20,12 @@ export async function loadView(param) {
 /**
  * 建立畫面。view＝網址的 view 參數（"hd2d"＝新畫面）；其餘選項照 renderer.js 的 createRenderer。
  * renderW＝HD-2D 的內部解析度寬（不給＝hd2d/view.js 的 RENDER_W；Infinity＝裝置的全解析度，量測頁 &res=full 比較用）。
+ * quality＝HD-2D 的畫面品質 { dof, shadows }（玩家設定的景深、影子；不給＝都開；之後用 renderer.setQuality 改）。舊畫面沒有這兩項。
  */
-export function createView(canvas, { assets, content = null, box = false, view = null, renderW }) {
+export function createView(canvas, { assets, content = null, box = false, view = null, renderW, quality }) {
   if (viewKind(view, { box }) === "hd2d") {
     if (!three) throw new Error("HD-2D 畫面要先 await loadView(\"hd2d\")");
-    return createHd2dView(canvas, { assets, content, backend: three.createThreeBackend(canvas), overlayLayer: createOverlayCanvas(canvas), /* 覆蓋層：疊在 #game 上面的 2D 畫布（後製之後） */ ...(renderW ? { renderW } : {}) });
+    return createHd2dView(canvas, { assets, content, backend: three.createThreeBackend(canvas), overlayLayer: createOverlayCanvas(canvas), /* 覆蓋層：疊在 #game 上面的 2D 畫布（後製之後） */ ...(renderW ? { renderW } : {}), ...(quality ? { quality } : {}) });
   }
   return createRenderer(canvas, { assets, content, box });
 }

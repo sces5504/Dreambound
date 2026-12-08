@@ -5,8 +5,11 @@
 // stats＝這一幀每一段花了多久（量測頁拆解用）。
 // 覆蓋層（#37，overlay.js）：血條、傷害數字、互動提示、頭上的記號；資料放進場景描述的 overlay，畫在 three.js 之後的另一張 2D 畫布（overlayLayer）。
 // #32：進房時建這間房的景物（scenery.js：地形＋樹，樹的格也在貼圖集裡），之後每幀的場景描述帶同一份。
+// #36：光影與後製——畫面回饋（fx_layer.js 的 rc：白閃、色差、震動、暫時光源，數字同 1.10；震動與推近交給鏡頭）、光源清單（lights.js → 描述的 lights）、
+//   後製參數（post_desc.js → 描述的 post：景深、影子、霧、泛光…）、景物的影子（shadows.js，進房算一次 → 描述的 sceneShadow）；
+//   畫面品質（玩家設定的景深、影子開關）：quality 選項＋setQuality，立刻生效。docs/hd2d/S8_LIGHT_POST.md。
 // #46：景物擋住角色時淡出（occlusion.js）：更新步驟算每棵樹的淡出值，場景描述多一個 sceneryFade（只列不是 1 的樹）。
-// #47：鏡頭震動、暴擊推近來自特效那一份事件對應（fx_layer.js 的 rc.shake 加在鏡頭 rig.shake、rc.juice.zoomKick 進畫出來的縮放；多人隊友的只留一點點）；過場的黑邊與首領名稱字卡是運鏡導演的 DOM 疊層（不受後製影響）。
+// #47：震動換算跟 1.10 的像素一樣大（camera_rig.js）；首領登場、推鏡、略過照運鏡導演；過場的黑邊與首領名稱字卡是運鏡導演的 DOM 疊層（不受後製影響）。docs/hd2d/S11_CAMERA_FX.md。
 
 import { createCameraDirector } from "../camera_director.js";
 import { enemyPose } from "../enemy_pose.js";
@@ -15,7 +18,12 @@ import { createAtlas } from "./atlas.js";
 import { describeScene } from "./scene_desc.js";
 import { buildScenery } from "./scenery.js";
 import { createTelegraphs } from "./telegraphs.js";
+import { describeLights, roomLightProps } from "./lights.js";
+import { describePost } from "./post_desc.js";
+import { bakeShadows } from "./shadows.js";
+import { nextDarkness } from "../light_sources.js";
 import { createFxLayer } from "./fx_layer.js";
+import { dispatchWithMates } from "../mate_feedback.js";
 import { createOverlay, headTopOf } from "./overlay.js";
 import { createSceneryFade } from "./occlusion.js";
 
@@ -27,18 +35,27 @@ const now = () => (typeof performance !== "undefined" ? performance.now() : 0);
 /**
  * canvas＝#game；assets＝素材清單；backend＝繪製後端（不給＝three.js，src/render/hd2d/three_scene.js；node 的測試給假的，tests/hd2d_rig.mjs）。
  * renderW＝內部解析度的寬（預設 RENDER_W；Infinity＝照裝置像素，量測頁比較用）；atlas＝貼圖集（測試可以給一份暖好的）。
+ * quality＝畫面品質 { dof, shadows }（玩家設定的景深、影子；不給＝都開）。
  * overlayLayer＝覆蓋層的畫布（hd2d/overlay_canvas.js；疊在 #game 上面、畫在後製之後）；不給＝不畫（node 的測試），覆蓋層的資料照樣進場景描述。
  * three.js 的後端要先載入：用 create_view.js 的 createView（會先 import three_scene.js 再交給這裡）。
  */
-export function createHd2dView(canvas, { assets, content = null, backend, renderW = RENDER_W, atlas = createAtlas(), overlayLayer = null, fxModules = null }) {
+export function createHd2dView(canvas, { assets, content = null, backend, renderW = RENDER_W, atlas = createAtlas(), quality: q0 = {}, overlayLayer = null, fxModules = null }) {
   if (!backend) throw new Error("createHd2dView 要給 backend（瀏覽器裡用 create_view.js 的 createView）");
   const director = createCameraDirector({ dom: true }); // 過場的電影黑邊、首領名稱字卡（DOM 疊層）
-  const rig = createCameraRig({ director, zoomKick: () => effects.rc.juice.zoomKick }); // 暴擊推近：特效那一份事件對應寫的 juice（fx_layer.js）
+  const rig = createCameraRig({ director });
   const telegraphs = createTelegraphs(); // 預警（敵人招式、持續區域、蓄力範圍）：出現與收掉的時機、跟著模擬的範圍移動，src/render/hd2d/telegraphs.js
   const overlay = createOverlay(); // 覆蓋層：血條、傷害數字、互動提示、頭上的記號（hd2d/overlay.js）
   const sceneryFade = createSceneryFade({ atlas }); // 每棵樹這一刻的淡出值（景物擋住角色時淡出；不改景物本身），src/render/hd2d/occlusion.js
   const poses = new Map(); // 實體 id → 這一幀的姿勢（敵人、召喚物；更新步驟算，會記「最後一次出手」所以不在畫的時候算）
   let bindings = indexBindings(assets);
+  const quality = { dof: q0.dof !== false, shadows: q0.shadows !== false };
+  let lightProps = [], darkness = 0; // 這間房會發光的場景物件（營火…）、暗場的程度
+  let shadowBake = null; // 這間房的景物影子（shadows.js）：照景物的鍵記住；影子關著不算
+  const shadowOf = (sc) => {
+    if (!quality.shadows || !sc) return null;
+    if (shadowBake?.key !== sc.key) shadowBake = bakeShadows(sc);
+    return shadowBake;
+  };
   let world = null;
   let scenery = null; // 這間房的景物（地形＋樹）：進房時建一次，照「房間＋種子」記住
   const sceneryKey = (w) => `${w.roomId}|${w.roomSeed >>> 0}`;
@@ -48,7 +65,7 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
     return scenery;
   }
   // 戰鬥特效（#34，fx_layer.js）：事件 → 配方 → 播放器 → 特效頁。fxModules＝已載入的特效模組（node 測試給；不給＝用到才載入，讀取畫面 preloadAllFx 先載好）
-  const effects = createFxLayer({ assets, content, atlas, spriteAsset: (id) => spriteAsset(id), poseOf: (e) => poses.get(e.id) ?? null, time: () => rig.time, modules: fxModules, cam: rig }); // cam：事件的震動加在鏡頭上（rig.shake；衰減在 rig.update）
+  const effects = createFxLayer({ assets, content, atlas, spriteAsset: (id) => spriteAsset(id), poseOf: (e) => poses.get(e.id) ?? null, time: () => rig.time, modules: fxModules });
   let size = { W: 0, H: 0, scale: 1 };
   const stats = { update: 0, describe: 0, paint: 0, uploads: 0, uploadBytes: 0, upload: 0, billboards: 0, submit: 0, cards: 0, overlay: 0, fx: 0, fxPaint: 0, fxPixels: 0 };
 
@@ -77,6 +94,9 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
     world = w ?? null;
     poses.clear();
     sceneryOf(world); // 進房就建好（不在戰鬥中的某一幀才建）
+    shadowOf(world ? sceneryOf(world) : null); // 景物的影子也是進房算
+    lightProps = roomLightProps(world);
+    darkness = 0;
     rig.setWorld(world);
     telegraphs.clear();
     overlay.clear();
@@ -97,8 +117,11 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
       }
     }
     telegraphs.update(w && w === world ? w : null, rig.time);
+    if (w && w === world) darkness = nextDarkness(w, darkness);
     overlay.update(dt, view);
     effects.update(w && w === world ? w : null, dt);
+    rig.shake = Math.max(rig.shake, effects.rc.cam.shake); // 事件的震動（fx_layer.js 的 rc 照 1.10 衰減）→ 畫出來的鏡頭；兩邊衰減一樣，取大的＝外面直接設的震動（view.camera.shake）也不會被蓋掉
+    rig.kick = effects.rc.juice.zoomKick; // 打擊的推近：乘進鏡頭縮放（瞄準不受影響）
     if (w && w === world) sceneryFade.update(w, sceneryOf(w), rig.aimPose(), dt); // 用不含震動的鏡頭：震動不會讓淡出閃
     else sceneryFade.clear();
     stats.update = now() - t0;
@@ -109,6 +132,11 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
     const fxPainted = effects.page.version;
     const desc = w && w === world ? describeScene(w, { time: rig.time, pose: rig.drawPose(), atlas, spriteAsset, poses, telegraphs, effects, scenery: sceneryOf(w), sceneryFade: sceneryFade.faded() }) : null;
     if (desc) desc.overlay = overlay.describe(w, { pose: desc.camera, headTop: (e) => headTopOf(atlas, e, spriteAsset(e.contentId)) }); // 覆蓋層：同一個鏡頭（含震動、縮放）
+    if (desc) { // #36：光源、後製參數、景物的影子（同一間房每一幀同一份）
+      desc.lights = describeLights(w, { time: rig.time, darkness, props: lightProps, telegraphs: desc.telegraphs, transient: effects.rc.transientLights });
+      desc.post = describePost(w, { pose: desc.camera, focus: rig.camHero(w), juice: effects.rc.juice, quality, darkness });
+      desc.sceneShadow = shadowOf(desc.scenery);
+    }
     stats.describe = now() - t0;
     stats.paint = atlas.stats.paintMs - paint0;
     stats.cards = desc?.billboards.length ?? 0;
@@ -127,13 +155,18 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
     setWorld, update, drawFrame,
     /** 每幀：更新＋畫。view（"game"／"title"…）這一版用不到。 */
     render(w, dt, view) { update(w, dt, view); drawFrame(w); },
-    /** 事件：運鏡（過場、推鏡）、預警（telegraphs.js）、覆蓋層（傷害數字、浮空字、準星、橫幅）、特效與畫面回饋（fx_layer.js：特效、震動、暴擊推近、閃光…）。who＝多人才給（隊友造成的畫面回饋只留一點點）。 */
+    /** 事件：運鏡（過場、推鏡）、預警（telegraphs.js）、覆蓋層（傷害數字、浮空字、準星、橫幅）、特效與畫面回饋（fx_layer.js：白閃、色差、震動、暫時光源，數字同 1.10）。who＝多人才給：隊友造成的回饋只留一點點（mate_feedback.js）。 */
     handleEvents(events, w = world, who = null) {
       for (const ev of events) if (ev.kind.startsWith("cutscene.") || ev.kind === "camera.cue") director.handle(ev);
       telegraphs.handleEvents(events);
       if (w) overlay.handleEvents(events, w);
-      if (w && w === world) effects.handleEvents(events, w, who);
+      if (w && w === world) dispatchWithMates(events, w, who, { run: effects.handleEvents, juice: effects.rc.juice, cam: effects.rc.cam, areaSourceOf: (areaId) => effects.rc.vfx.telegraphs.get(areaId)?.sourceId });
     },
+    /** 畫面品質（玩家設定的景深、影子）：下一幀就生效。q＝{ dof?, shadows? }（沒給的不變）。 */
+    setQuality(q) { for (const k of ["dof", "shadows"]) if (k in q) quality[k] = q[k] !== false; },
+    get quality() { return { ...quality }; },
+    /** 畫面回饋（白閃、色差、暫時光源…＝fx_layer.js 的 rc；測試用）。 */
+    get feedback() { return effects.rc; },
     tickCamera(w) { if (w && w === world) rig.tick(w); },
     screenToWorld: (sx, sy) => rig.screenToWorld(canvas.getBoundingClientRect(), sx, sy),
     worldToScreen: (x, y) => rig.worldToScreen(canvas.getBoundingClientRect(), x, y),
@@ -141,12 +174,12 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
     setShakeScale(k) { rig.shakeScale = k; },
     setHoldMarker(m) { overlay.setHold(m); }, // 按住分解的進度圈（覆蓋層畫）
     get holdMarker() { return overlay.hold; },
-    setAssets(manifest) { bindings = indexBindings(manifest); atlas.clear(); scenery = null; effects.setAssets(manifest); }, // 貼圖集清掉了：景物下一幀重建（樹的格也在貼圖集裡）
+    setAssets(manifest) { bindings = indexBindings(manifest); atlas.clear(); scenery = null; shadowBake = null; effects.setAssets(manifest); }, // 貼圖集清掉了：景物下一幀重建（樹的格也在貼圖集裡）
     get size() { return size; },
     fxReady: Promise.resolve(),
     /** 讀取畫面：載入所有會用到的 pixelfx 模組（每載完一個呼叫 onEach(done, total)）。 */
     preloadAllFx(onEach = () => {}) { return effects.preloadAll(onEach); },
-    /** 戰鬥特效（fx_layer.js：共用畫面狀態 rc、特效頁 page；震動加在鏡頭 rig、閃光等數值在 rc.juice）。 */
+    /** 戰鬥特效（fx_layer.js：共用畫面狀態 rc、特效頁 page；#47 從 rc 讀震動、閃光）。 */
     effects,
     /** 鏡頭（除錯；shake 跟舊畫面的 camera.shake 一樣可以直接設）。 */
     camera: rig,

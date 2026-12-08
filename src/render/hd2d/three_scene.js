@@ -7,12 +7,14 @@
 // 影子：地上的實例化平面。
 // 預警（#33）：每幀把場景描述的 telegraphs 換成貼地的三角形（telegraph_mesh.js），兩個網格：底色＋內層一般混色、外框＋閃白加亮。
 // 景物（#32）：有景物（地形＋樹，three_scenery.js）時用地形取代平的地面；景物換了才重建。擋住角色的樹變淡（#46）：每幀只更新淡出值。
+// 光影與後製（#36）：不直接畫到螢幕，交給 three_post.js（先畫到有深度的貼圖 → 光、影子、霧、景深、泛光、白閃…）；預警是「不受光」的（markUnlit）。
 // 特效（#34）：fx_mesh.js（特效頁一張貼圖，貼地／立起來各兩個實例化網格；重畫過才上傳）。
 
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { buildGround } from "../ground.js";
 import { telegraphMesh } from "./telegraph_mesh.js";
 import { createSceneryLayer } from "./three_scenery.js";
+import { createPost, markUnlit } from "./three_post.js";
 import { createFxMeshes } from "./fx_mesh.js";
 
 /** 把鏡頭姿態（camera.js）交給 three.js 的透視鏡頭。 */
@@ -114,16 +116,19 @@ export function createThreeBackend(canvas) {
   const camera = new THREE.PerspectiveCamera();
   const quad = new THREE.PlaneGeometry(1, 1).translate(0.5, 0.5, 0); // uv 跟位置都是 0..1
   const now = () => performance.now();
+  const post = createPost(renderer); // 光影與後製（three_post.js）
 
   // 地面
   let ground = null, groundKey = null, groundCanvas = null, room = null;
+  let groundLights = []; // 地面圖自己的光（陽光光池、發光菇；ground.js 畫地面時一起決定的）：光照圖跟場景描述的 lights 一起畫
   const scenery = createSceneryLayer(scene, renderer);
   function setWorld(world) {
-    scenery.clear(); groundCanvas = null; room = world?.room ?? null;
+    scenery.clear(); groundCanvas = null; groundLights = []; room = world?.room ?? null;
     if (ground) { scene.remove(ground); ground.geometry.dispose(); ground.material.map.dispose(); ground.material.dispose(); ground = null; groundKey = null; }
     if (!world?.room) return;
     const g = buildGround(world);
     groundCanvas = g.canvas;
+    groundLights = g.lights ?? [];
     const tex = new THREE.CanvasTexture(g.canvas);
     tex.magFilter = THREE.NearestFilter;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -228,7 +233,7 @@ export function createThreeBackend(canvas) {
   // 預警（#33）：兩個網格、每幀換頂點（容量不夠才重新配置）；畫在地面之後、影子與立牌之前，不寫深度
   function meshLayer(blending, order) {
     const geo = new THREE.BufferGeometry();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending, side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(geo, markUnlit(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending, side: THREE.DoubleSide }))); // 預警不受光（1.10 也畫進自發光）
     mesh.frustumCulled = false;
     mesh.renderOrder = order;
     scene.add(mesh);
@@ -304,7 +309,7 @@ export function createThreeBackend(canvas) {
     }
     const billboards = now() - t;
     t = now();
-    renderer.render(scene, camera);
+    post.render(scene, camera, desc, groundLights); // 有房間：畫到貼圖再做光影與後製；沒有：直接畫
     const submit = now() - t;
     return { upload, billboards, submit, uploads: uploads.calls - calls0, uploadBytes: uploads.bytes - bytes0 };
   }

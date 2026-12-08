@@ -1,6 +1,6 @@
 // 多人：隊友造成的畫面回饋（鏡頭震動等）調輕的規則（src/render/mate_feedback.js），以及預警的後援清理（src/render/vfx.js reconcile）。
 
-import { feedbackScale, MATE_FEEDBACK, dispatchWithMateFeedback } from "../src/render/mate_feedback.js";
+import { feedbackScale, MATE_FEEDBACK, dispatchWithMates } from "../src/render/mate_feedback.js";
 import { createVfx } from "../src/render/vfx.js";
 
 const world = {
@@ -11,24 +11,24 @@ const mine = { localId: 1, mate: false }, mates = { localId: 1, mate: true };
 
 export default {
   "照規則交出事件（兩套畫面共用）：單人整批照常；隊友的事件跑完只留增加量的一小部分，閃光顏色、波紋、褪色還原"(t) {
-    const fresh = () => ({ shake: 0.1, juice: { flash: 0.2, flashColor: [1, 1, 1], aberration: 0, zoomKick: 0, wave: "舊的波紋", desat: 0 } });
+    const fresh = () => ({ cam: { shake: 0.1 }, juice: { flash: 0.2, flashColor: [1, 1, 1], aberration: 0, zoomKick: 0, wave: "舊的波紋", desat: 0 } });
     // 假的事件處理：每個事件都震 0.5、閃 0.6 紅、色差 1、推近 0.03、新波紋、褪色
-    const hitAll = (state, seen) => (list) => { for (const ev of list) { seen.push(list.length); state.shake += 0.5; Object.assign(state.juice, { flash: 0.6, flashColor: [1, 0, 0], aberration: 1, zoomKick: 0.03, wave: "新的", desat: 0.01 }); } };
+    const hitAll = (state, seen) => (list) => { for (const ev of list) { seen.push(list.length); state.cam.shake += 0.5; Object.assign(state.juice, { flash: 0.6, flashColor: [1, 0, 0], aberration: 1, zoomKick: 0.03, wave: "新的", desat: 0.01 }); } };
     const solo = fresh(), seenSolo = [];
-    dispatchWithMateFeedback([{ kind: "a" }, { kind: "b" }], world, null, { run: hitAll(solo, seenSolo), state: solo });
+    dispatchWithMates([{ kind: "a" }, { kind: "b" }], world, null, { run: hitAll(solo, seenSolo), juice: solo.juice, cam: solo.cam });
     t.eq(seenSolo, [2, 2], "單人：整批一次交出去");
-    t.ok(Math.abs(solo.shake - 1.1) < 1e-9 && solo.juice.wave === "新的", "單人：照常");
+    t.ok(Math.abs(solo.cam.shake - 1.1) < 1e-9 && solo.juice.wave === "新的", "單人：照常");
     const mate = fresh(), seen = [];
-    dispatchWithMateFeedback([{ kind: "skill.fx", skillId: "x" }], world, mates, { run: hitAll(mate, seen), state: mate });
+    dispatchWithMates([{ kind: "skill.fx", skillId: "x" }], world, mates, { run: hitAll(mate, seen), juice: mate.juice, cam: mate.cam });
     const k = MATE_FEEDBACK, near = (a, b) => Math.abs(a - b) < 1e-9;
-    t.ok(near(mate.shake, 0.1 + 0.5 * k), `震動只留 ${k}：${mate.shake}`);
+    t.ok(near(mate.cam.shake, 0.1 + 0.5 * k), `震動只留 ${k}：${mate.cam.shake}`);
     t.ok(near(mate.juice.flash, 0.2 + 0.4 * k), `閃光只留增加量的 ${k}：${mate.juice.flash}`);
     t.eq(mate.juice.flashColor, [1, 1, 1], "原本就在閃：顏色還原");
     t.ok(near(mate.juice.aberration, k) && near(mate.juice.zoomKick, 0.03 * k), "色差、推近只留一點點");
     t.eq([mate.juice.wave, mate.juice.desat], ["舊的波紋", 0], "波紋、褪色還原");
     const boss = fresh();
-    dispatchWithMateFeedback([{ kind: "boss.roar", entityId: 11 }], world, mates, { run: hitAll(boss, []), state: boss });
-    t.ok(near(boss.shake, 0.6) && boss.juice.wave === "新的", "首領的招式：照常");
+    dispatchWithMates([{ kind: "boss.roar", entityId: 11 }], world, mates, { run: hitAll(boss, []), juice: boss.juice, cam: boss.cam });
+    t.ok(near(boss.cam.shake, 0.6) && boss.juice.wave === "新的", "首領的招式：照常");
   },
   "隊友的事件只留一點點畫面回饋；自己的、打到自己的、首領的招式照常"(t) {
     t.ok(MATE_FEEDBACK > 0 && MATE_FEEDBACK <= 0.15, "隊友的比例很低");

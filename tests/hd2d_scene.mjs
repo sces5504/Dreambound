@@ -3,6 +3,7 @@
 // 場景：暮穗林原版戰鬥房（走進戰鬥區段、走四個方向、普攻）、裂冠首領房（登場運鏡）、敵人多的熔脊戰鬥房（跟量測頁 demos/perf/scenes.js 的 crowd 同一間、同樣的設定；自動駕駛）。
 // 房間一律從 tests/arena.mjs 搭。#31 起立牌都在貼圖集裡；快照記格的鍵與大小，不記格在頁裡的位置（那是擺放順序的結果）。
 // 景物（#32：地形＋樹）每一幀都是同一份：不記在每一幀裡，整份（樹的立牌、地形的摘要）在「scenery:場景」記一次（同一份的檢查在 tests/hd2d_terrain.test.mjs）。
+// #36：每一幀多了 lights（光源）與 post（後製參數）；景物的影子 sceneShadow 跟景物一樣每一幀同一份，整份的摘要在「shade:場景」記一次。
 // 呼叫者：tests/hd2d_scene.test.mjs（比對）；重寫基準：node tests/hd2d_scene.mjs --write（畫面本來就該變的票才重寫，並在票上列出差異）。
 
 import fs from "node:fs";
@@ -67,6 +68,12 @@ function scenerySummary(sc) {
     trees: sc.trees,
   };
 }
+/** 景物影子的摘要：每個頂點照得到太陽幾成（取到 0.001）的雜湊、在影子裡（< 0.6）的頂點數。 */
+function shadeSummary(sh) {
+  let hash = 2166136261, shaded = 0;
+  for (const v of sh.lit) { hash = Math.imul(hash ^ Math.round(v * 1000), 16777619) >>> 0; if (v < 0.6) shaded++; }
+  return { key: sh.key, n: sh.lit.length, shaded, hash, sun: sh.sun };
+}
 const plain = (v) => JSON.parse(JSON.stringify(v, (k, x) => (typeof x === "number" ? r4(x) : x)));
 
 /** 跑全部場景，回傳 { entries: Map<鍵, 摘要>, counts }。鍵：「場景@tick」＝那一幀的場景描述；「frame:格的鍵」＝那一格的大小與腳底錨點。 */
@@ -86,9 +93,10 @@ export function buildSceneSnapshot() {
         view.handleEvents(drainEvents(world), world);
         view.render(world, DT, "game");
         if (i % s.every !== s.every - 1) continue;
-        const { scenery, ...desc } = backend.last; // 景物每一幀都是同一份（view.js 進房時建好）：不記在每一幀裡，整份記一次（scenery:場景）
+        const { scenery, sceneShadow, ...desc } = backend.last; // 景物（與它的影子）每一幀都是同一份（view.js 進房時建好）：不記在每一幀裡，整份記一次（scenery:場景、shade:場景）
         entries.set(`${name}@${String(i + 1).padStart(4, "0")}`, plain(desc));
         if (scenery && !entries.has(`scenery:${name}`)) entries.set(`scenery:${name}`, plain(scenerySummary(scenery)));
+        if (sceneShadow && !entries.has(`shade:${name}`)) entries.set(`shade:${name}`, plain(shadeSummary(sceneShadow)));
         counts.frames++; counts.billboards += desc.billboards.length; counts.shadows += desc.shadows.length; counts.telegraphs += desc.telegraphs.length; counts.standIns += desc.standIns.length;
         for (const b of desc.billboards) {
           const f = backend.lastFrames.peek(b.frame);
