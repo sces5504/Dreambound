@@ -1,3 +1,13 @@
+## 2026-12-09 HD-2D #37：覆蓋層（血條、傷害數字、互動提示、頭上的記號）
+
+- 分支 `hd2d`（`?view=hd2d`）。新畫面多一層覆蓋層，畫在三維場景（與之後的後製）之後的**另一張 2D 畫布**（`src/render/hd2d/overlay_canvas.js`，疊在 `#game` 上、`#hud` 下）：敵人血條、守鋒破綻、先鋒權、傷害數字、浮空字／準星／橫幅、腳下光圈與頭上小菱形、按住分解的進度圈。位置用鏡頭的純函式（`camera.js` 新的 `pointToScreen`、`liftToScreen`）以**畫出來的鏡頭**（含震動、縮放）投影，所以跟立牌一起動。
+- 新檔：`src/render/hd2d/overlay.js`（狀態、場景描述的 `overlay`、畫）、`overlay_marks.js`（**記號表＝接口**：頭上記號 `HEAD_MARKS` 自動往上疊、`WORLD_MARKS`、`SCREEN_MARKS`；#38、#47 加一筆就好）、`overlay_events.js`（事件 → 數字與標記；只接了命中、治療、格擋、破勢、首領標記與轉階、幻象現身點、清房）、`overlay_canvas.js`。`view.js`、`create_view.js` 各幾行掛點；CSS `.hd2d-overlay`。
+- 畫法從舊畫面原樣抽出、兩套共用（`overlay.js` 的 paint*、`vfx.js` 的 `paintFloatingNumber`／`numberRecord`／`stepNumbers`、`interact_marks.js` 的 `paintDiamond`／`paintHoldRing`／`interactables`…）；舊畫面 600 幀 × 兩個場景每一筆畫布呼叫都相同。
+- 新測試 `tests/hd2d_overlay.test.mjs`（9 個）：空中的點投影＝three.js、血條錨點＝舊畫面量的頭頂高度投影（移動、推鏡、震動）、數字的壽命與顏色、每次一樣、互動提示、接口、畫到畫布。場景描述快照重寫：只多了 `overlay` 鍵。其他基準與快照沒動；`src/sim`、`src/run`、`src/net`、事件、`src/vendor` 沒動。
+- 量測只在預覽分頁試跑（0.53／0.56／0.59 ms，拿掉覆蓋層 0.59／0.62／0.59，差別在誤差內），正式數字交給協調者。決定記在 `docs/HD2D.md`「C 段收尾要回報的決定」。施工筆記 `docs/hd2d/S7_OVERLAY.md`。
+
+下一步：照 `docs/HD2D.md`「目前的目標」做 C 段其餘的票（#36、#38、#46、#47）；#38 的幻膚、獵人、小頭目、靈薄獄記號用記號表接。
+
 ## 2026-12-09（二十四）HD-2D 第 3 階段 #31：精靈貼圖集（全部會動的東西變成立牌）＋效能拆解
 
 - 分支 `hd2d`。`?view=hd2d` 裡英雄、出手中的武器（角度 48 格）、敵人、首領、召喚物、投射物（暫代光球，#34 換特效）、地上物品、回復球、手上的物品都是立牌；腳下有影子；敵人招式的預警照判定形狀平貼在地上（最簡單的畫法，#33 重做）。特效還不畫（#34）；礦石、祭壇等房間物件還是圓點替身（#38）。
