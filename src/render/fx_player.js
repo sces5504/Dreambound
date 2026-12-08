@@ -211,7 +211,7 @@ export function createFxPlayer(rc) {
       // actor：特效要畫「身體」時用誰的精靈——"target"＝事件的目標、"hero"＝施放的英雄、其他（"required"…）＝事件的實體。沒給的話 pixelfx 會畫自己的替身人形。
       if (it.actor) { const act = actorOf(it.actor === "hero" ? hero : it.actor === "target" ? entity(world, ev.targetId) : entity(world, ev.entityId ?? ev.targetId), world); if (act) opts.actor = act; else if (it.actor === "required") return; }
       const handOn = adj.hand && (!adj.turnOnly || it.turn);
-      const dy = it.dy ?? (handOn ? adj.lift : 0) ?? 0;
+      const dy = (it.dy ?? (handOn ? adj.lift : 0) ?? 0) + (fitted?.dy ?? 0); // fitted.dy：浮在原點上方的圖樣照判定縮放後，往下補到判定的中心
       const shift = handShift(it.fx, opts.angle ?? 0, !!opts.flip, !!it.turn);
       // sustain：事件一直來（引導光束每次判定）就延長同一個實例、更新長度與角度，停了 life 秒後才淡出（不會每次重播起手）
       if (it.sustain) {
@@ -291,11 +291,12 @@ export function createFxPlayer(rc) {
       const dy = (it.dy ?? -6) + (it.turn ? 0 : adj.float ?? 0); // 漂浮型本體（float）：往下補，球心對準投射物
       const ang = () => (it.turn ? p.dir + (adj.angleOffset ?? 0) + (it.rot ?? 0) : 0);
       const opts = { light: it.light ?? 0.5, ...(palette ? { palette } : {}), ...(it.opts ?? {}), angle: ang() };
-      Object.assign(opts, fxFit(it, { reach: p.r ?? 0.3 }, PX, 2)?.opts); // fit：本體大小跟著投射物半徑（只設大小選項；下限 2 像素）
+      const fitted = fxFit(it, { reach: p.r ?? 0.3 }, PX, 2); // fit：本體大小跟著投射物半徑（大小選項的下限 2 像素；沒有選項的整體縮放）
+      Object.assign(opts, fitted?.opts);
       if (p.waveSide !== undefined) opts.side = p.waveSide; // 左右交替的斬波（斷潮架式；只有 custom/sword-wave 讀）
       const sh = () => handShift(it.fx, opts.angle ?? 0, false, !!it.turn); // 手上特效當本體：發射點對到投射物位置（C0）
       const inst = fx.spawn(it.fx, p.x * PX + sh().x, p.y * PX + dy + sh().y, opts, {
-        speed: it.speed ?? 1, layer: it.layer ?? "front",
+        speed: it.speed ?? 1, layer: it.layer ?? "front", ...(fitted?.scale ? { scale: fitted.scale } : {}),
         follow: () => (p.alive === false || !world.entities.includes(p) ? null : { x: p.x * PX + sh().x, y: p.y * PX + dy + sh().y, angle: it.turn ? ang() : undefined }),
       });
       b.insts[i] = inst ?? undefined;

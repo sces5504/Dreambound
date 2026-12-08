@@ -12,6 +12,7 @@ import { FX_MEASURED } from "./fx_measured.js"; // 量測工具產生的：有�
  *   size＝照判定縮放時設定的選項（特效自己有大小選項的）；width＝長方形判定的寬另外交給哪個選項；k＝預設倍率（配方的 k 優先）；
  *   raw＝原始半徑（像素）：沒有大小選項的特效，整個照「判定大小 ÷ raw」縮放（src/render/pixelfx_scale.js）。
  *     數字來自量測（fx_measured.js 的 box 左右較大的那邊）或看圖調過的（有註明）。size 與 raw 都沒有＝這個特效不能照判定縮放；
+ *     rise＝圖樣的中心浮在原點上方幾像素（只給「整體縮放」用）：照判定縮放時往下補 rise × 倍率，圖樣的中心才會落在判定的中心；
  *   配方只寫 fit: true（怎麼縮放由這裡決定）；換算在最下面的 fxFit。
  *   angleOffset＝原圖方向偏移（特效庫的刀光是側視「面向右」、弧形偏上，轉一點才對準）；
  *   hand＝側視人物「手上」的發射點（特效庫程式裡的 HX/HY，相對原點的像素）；lift＝補正後往上抬幾像素（配方沒寫 dy 時用）；
@@ -56,7 +57,7 @@ const FACTS = {
   "scifi/emp-blast": { size: "radius", family: "lightning" },
   "nature/toxic-puddle": { size: "width", family: "nature" }, // width＝水窪的半寬
   "holy/sunburst": { raw: 47 }, "arcane/rune-circle": { raw: 50 }, "nature/leaf-storm": { raw: 50 },
-  "shadow/hex-sigil": { raw: 28 }, // 符環的半徑（特效庫程式的 RO；量到的 56 含往內收的光線）。符環浮在原點上方 50 像素：要貼地的配方自己用 dy 補
+  "shadow/hex-sigil": { raw: 28, rise: 50 }, // 符環的半徑與圓心高度（特效庫程式的 RO、CY；量到的 56 含往內收的光線）
   "shadow/shadow-flames": { raw: 20 }, "ice/snowflake-burst": { raw: 51 },
   // ---- 投射物 ----
   "projectiles/plasma-shot": { size: "size" },
@@ -155,7 +156,8 @@ export function handShift(name, angle = 0, flip = false, turned = true) {
 const SCALE_MIN = 0.25, SCALE_MAX = 2.5;
 
 /**
- * 這次判定「多大」（單位：格）。reach＝代表大小：圓形、扇形、環形＝（外）半徑；長方形＝長；沒有形狀就看事件的 r、length，最後才是配方的 size。
+ * 這次判定「多大」（單位：格）。reach＝代表大小：圓形、扇形＝半徑；橢圓＝橫向的半徑（形狀的 r；上下比較扁的部分由配方的 stretchY 處理）；
+ * 長方形＝長；沒有形狀就看事件的 r、length，最後才是配方的 size。模擬的判定形狀只有這四種（circle／arc／rect／ellipse），沒有環形。
  * 配方寫 fitTo: "欄位" 時改看事件的那個欄位（例：衝刺的 distance）。width＝長方形的寬（其他形狀沒有）。
  * 扇形的張角不在這裡：需要的特效由配方的 evOpts: ["halfArc"] 從事件或形狀原樣拿。
  */
@@ -173,7 +175,8 @@ export function fxFittable(it) {
 
 /**
  * 配方項目寫了 fit 時，這個特效該畫多大。hit＝hitSize 的結果（格），px＝一格幾像素，min＝選項的下限（像素）。
- * 回傳 { opts, scale }：opts＝要設定的特效選項（有大小選項的特效）；scale＝整體縮放倍率（沒有大小選項的，或配方寫 fit: "scale" 指定用整體縮放）。
+ * 回傳 { opts, scale, dy }：opts＝要設定的特效選項（有大小選項的特效）；scale＝整體縮放倍率（沒有大小選項的，或配方寫 fit: "scale" 指定用整體縮放）；
+ *   dy＝整體縮放時要往下補的像素（圖樣浮在原點上方的特效，事實的 rise）。
  * 沒寫 fit，或這個特效不能縮放＝null。倍率：配方的 k → 事實的 k → 1。
  */
 export function fxFit(it, hit, px, min = 4) {
@@ -184,8 +187,9 @@ export function fxFit(it, hit, px, min = 4) {
     if (f.width && hit.width) opts[f.width] = hit.width * px; // 長方形判定的寬也交給特效（斬擊的寬度）
     return { opts };
   }
-  if (f.raw > 0) return { opts: {}, scale: Math.max(SCALE_MIN, Math.min(SCALE_MAX, size / f.raw)) };
-  return null;
+  if (!(f.raw > 0)) return null;
+  const scale = Math.max(SCALE_MIN, Math.min(SCALE_MAX, size / f.raw));
+  return { opts: {}, scale, ...(f.rise ? { dy: f.rise * scale } : {}) };
 }
 
 // 載入時自我檢查：登記了不存在的特效（打錯字、特效庫改名）就直接失敗。

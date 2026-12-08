@@ -20,7 +20,7 @@ export const ITEMS = [
   { key: "bone_crusher_final", ticket: 12, audit: "A2", skillId: "skill.bone_crusher", pick: strike("skill.bone_crusher", (ev) => ev.shape.r >= 2.5), note: "最後的爆炸：地震的大小設定沒作用", fixed: "地震改成照爆炸的判定畫" },
   { key: "anvil_sanctum_zone", ticket: 12, audit: "A2", skillId: "skill.anvil_sanctum", pick: zone("skill.anvil_sanctum"), note: "治療圈的大小設定沒作用", fixed: "治療圈改成照聖域的半徑畫" },
   { key: "her_world", ticket: 12, audit: "A2", skillId: "skill.her_world", total: 700, pick: strike("skill.her_world"), note: "這個爆炸沒有大小選項，設定沒作用（約 1.5 倍）", fixed: "暗爆沒有大小選項：整個照判定縮小（約 0.69 倍）" },
-  { key: "dusk_rain_zone", ticket: 12, audit: "A2", skillId: "skill.dusk_rain", pick: zone("skill.dusk_rain"), note: "咒印沒有大小選項，設定沒作用（約 2 倍）", fixed: "咒印整個照落點的判定縮小（約 0.57 倍），並往下補：原本浮在落點上方 3 格，現在圓心在落點上" },
+  { key: "dusk_rain_zone", ticket: 12, audit: "A2", skillId: "skill.dusk_rain", pick: zone("skill.dusk_rain"), note: "咒印沒有大小選項，設定沒作用（約 2 倍）", fixed: "咒印整個照落點的判定縮小（約 0.57 倍），並往下補：原本浮在落點上方約 3 格，現在圓心在落點上" },
   { key: "warm_rift", ticket: 12, audit: "A2", skillId: "skill.warm_rift", pick: strike("skill.warm_rift"), note: "光芒的大小設定沒作用（這個記憶目前拿不到）", fixed: "光芒整個照判定放大（約 1.29 倍；配方原本就寫只佔扇形的六成）" },
   { key: "echo_ring_zone", ticket: 12, audit: "A2", skillId: "skill.echo_ring", pick: zone("skill.echo_ring"), note: "法陣的大小設定沒作用（這個記憶目前拿不到）", fixed: "法陣整個照判定放大（1.76 倍）" },
   { key: "corrosive_trail_zone", ticket: 12, audit: "A2", skillId: "skill.corrosive_trail", pick: zone("skill.corrosive_trail"), note: "毒池的大小設定沒作用（選項叫寬度）", fixed: "毒池改成照判定的寬度畫" },

@@ -281,7 +281,7 @@ const fx = {
   "skill.falling_pages": { cast: [], proj: [e("projectiles/energy-disc", { light: 0.45, opts: { size: 6, teeth: 4 } })], strike: [e("holy/feather-burst", { speed: 1.4, light: 0.35, opts: { glow: "#ffe6a8" } }), e("impacts/hit-spark", { speed: 1.4, light: 0.3, opts: { height: 14 } })] },
   "skill.ember_ring": { zone: [e("fire/fire-ring", { at: "hero", follow: true, fit: true, k: 0.95, skip: 0.5, speed: 1.1, life: 0.85, light: 0.3 })], strike: [] }, // 燼環：繞身火環——每 0.5 秒（zone 事件）重播一次、跳過擴張的開頭，前後疊著覆蓋整段 3 秒（使用者 2026-12-04）
   "skill.open_slash": { cast: [], strike: [e("custom/crescent-slash", { at: "start", aim: true, fit: true, k: 0.95, light: 0.4, color: "#f2e2b8", opts: { halfArc: 0.5, width: 14 } }), e("impacts/hit-spark", { at: "tip", speed: 1.5, light: 0.3, color: "#fff0c8", opts: { height: 14 } })] }, // 開卷斬：從書本往前掃出一道書頁色的新月刀光（長度＝矩形 4.5 格，前緣寬約 4 格；原本 spear-sweep 沒縮放、一段畫在身後，使用者 2026-12-04）
-  "skill.dusk_rain": { charge: [e("arcane/spell-charge", { at: "hero", follow: true, life: 1.2 })], release: [], zone: [e("shadow/hex-sigil", { fit: true, dy: 29, once: 0.2, perSpot: true, layer: "back" })] /* dy：符環原本浮在原點上方，照判定（半徑 1 格）縮小後往下補，圓心才會在落點上 */, strike: [e("water/ripples", { speed: 1.5 })] }, // 暮雨：墨點落下（落點預兆）＋地面墨圈
+  "skill.dusk_rain": { charge: [e("arcane/spell-charge", { at: "hero", follow: true, life: 1.2 })], release: [], zone: [e("shadow/hex-sigil", { fit: true, once: 0.2, perSpot: true, layer: "back" })], strike: [e("water/ripples", { speed: 1.5 })] }, // 暮雨：墨點落下（落點預兆）＋地面墨圈
   // 輕語
   "skill.pack_heart": { stack: [], mark: [], strike: [e("explosions/plasma-explosion", { speed: 1.6, light: 0.3 })] }, // 群心：暖白爆發圈
   "skill.life_circle": {}, // 生息環：只有治療事件（由舊事件處理）

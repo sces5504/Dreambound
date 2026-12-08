@@ -46,13 +46,14 @@ export default {
     for (const name of allKnownFx()) {
       const f = fxFacts(name);
       if (f.size) t.ok(typeof fxMeasured(name).opts?.[f.size] === "number", `${name} 沒有 ${f.size} 這個大小選項`);
+      if (f.width) t.ok(typeof fxMeasured(name).opts?.[f.width] === "number", `${name} 沒有 ${f.width} 這個寬度選項`);
       if (f.raw !== undefined) t.ok(f.raw > 0, `${name} 的 raw`);
     }
   },
-  "判定多大（hitSize）：圓、扇形、環＝半徑；長方形＝長＋寬；沒有形狀看事件；fitTo 看指定的欄位"(t) {
+  "判定多大（hitSize）：圓、扇形、橢圓＝半徑；長方形＝長＋寬；沒有形狀看事件；fitTo 看指定的欄位"(t) {
     t.eq(hitSize({}, { shape: { kind: "circle", r: 3.5 } }), { reach: 3.5, width: undefined });
     t.eq(hitSize({}, { shape: { kind: "arc", r: 5, halfArc: 1 } }).reach, 5);
-    t.eq(hitSize({}, { shape: { kind: "ring", r: 6, inner: 2 } }).reach, 6);
+    t.eq(hitSize({}, { shape: { kind: "ellipse", r: 4, rx: 4, ry: 2 } }).reach, 4, "橢圓＝橫向的半徑");
     t.eq(hitSize({}, { shape: { kind: "rect", length: 6, width: 2, r: 9 } }), { reach: 6, width: 2 });
     t.eq(hitSize({}, { r: 2 }).reach, 2);
     t.eq(hitSize({}, { length: 7 }).reach, 7);
@@ -76,6 +77,9 @@ export default {
     t.eq(fxFit({ fx: "shadow/dark-explosion", fit: true }, { reach: 0.2 }, PX).scale, 0.25, "倍率下限");
     t.eq(fxFit({ fx: "impacts/ground-slam", fit: "scale", k: 0.35 }, { reach: 6 }, PX), { opts: {}, scale: (96 * 0.35) / 60 }, 'fit: "scale"＝有大小選項也用整體縮放');
     t.eq(fxFit({ fx: "melee/heavy-cleave", fit: true }, circle, PX), null, "不能縮放的特效");
+    const sigil = fxFit({ fx: "shadow/hex-sigil", fit: true }, { reach: 1 }, PX);
+    t.ok(Math.abs(sigil.scale - 16 / 28) < 1e-9 && Math.abs(sigil.dy - 50 * (16 / 28)) < 1e-9, "浮在原點上方的圖樣：縮放後往下補，圓心落在判定中心");
+    t.eq(fxFit({ fx: "shadow/hex-sigil", fit: true }, { reach: 2 }, PX).dy, 50 * (32 / 28), "判定變大，補的距離跟著變");
   },
   "不能縮放的特效寫了 fit、寫特效庫的選項名稱、舊寫法：內容規約擋下來並說明"(t) {
     t.ok(fxFittable({ fx: "ice/frost-nova", fit: true }) && fxFittable({ fx: "shadow/dark-explosion", fit: true }) && fxFittable({ fx: "impacts/ground-slam", fit: "scale" }));
@@ -103,6 +107,7 @@ export default {
     walk(SKILL_FX, "SKILL_FX"); walk(ESSENCE_FX, "ESSENCE_FX");
     for (const def of [...content.all("skill"), ...content.all("essence")]) walk(def.fx ?? {}, def.id);
     t.ok(n >= 170, `檢查了 ${n} 筆寫 fit 的項目`);
+    if (process.env.FX_FACTS_COUNT) console.log(`寫 fit 的項目：${n} 筆`);
   },
   "聲音家族：先看個別登記，再看分類；身上的光與狀態圖示沒有家族"(t) {
     t.eq(fxFamily("nature/quake"), "slam");
