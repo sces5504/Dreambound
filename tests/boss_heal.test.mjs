@@ -1,6 +1,5 @@
 // 打倒首領後回滿血（src/sim/boss_heal.js，使用者指示；規格沒有＝假設）：花在 3 秒內慢慢補滿，換新的英雄（提交重建）也接著補、清房存檔是滿血。
 import { stepWorld } from "../src/sim/world.js";
-import { newRun } from "../src/run/run.js";
 import { killEntity } from "../src/sim/combat.js";
 import { BOSS_HEAL_SECONDS } from "../src/sim/boss_heal.js";
 import { createSession } from "../src/run/session.js";

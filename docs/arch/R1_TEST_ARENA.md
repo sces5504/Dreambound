@@ -54,6 +54,12 @@
 
 現在 `tests/*.test.mjs` 裡還直接呼叫 `createWorld` 的只剩例外清單那三個檔（`combat`、`gem_effects`、`stars`）。
 
+給做 #8 的人：
+- `CLAUDE.md` 的檔案地圖還沒寫 `tests/arena.mjs`／`tests/arena.test.mjs`，留給 #8 的「指南」一起補。
+- `.claude/r1_trace/` 的 `gate.sh`、`check_file.sh` 裡的 `S=` 還是舊的暫存資料夾，用之前先改成現在的暫存資料夾，並把 `hooks.mjs`／`register.mjs`／`trace_run.mjs`／`cmp.mjs`／`before.json` 複製到 `$S/trace/`、`names_before.txt` 複製到 `$S/`。
+- `before.json` 是 #6 重錄的那一份（每一波的鍵排序後再比）；第一次錄的舊基準留在 `.claude/r1_trace/before_v1_unsorted_waves.json`，要配舊的 `trace_run.mjs`（`git` 裡沒有，只差那一行排序）才比得起來。
+- 搬移前就沒用到的 import（`hunted_rooms` 的 `newRun`、`coop_rules` 的 `createContent`）沒動，不在這一輪的範圍。
+
 ## 設計上已經決定的
 
 - interface 以「場景」為單位：空房間、技能測試場、區域敵人場、首領場。每種只收真的會變的東西。不要做成把 `createWorld` 每個參數原樣轉手的薄殼。

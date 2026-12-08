@@ -1,7 +1,7 @@
 // 樞光庭的原版房間與正常入口（docs/zones/special_primus.md「房間與入口」、docs/ROOM_LAYOUTS.md「樞光庭」）：
 // 佈局資料（room.0057 起點、room.0055 門廊、room.0054 首領房＋平移過來的終局區）、片塊角度、終局位置在可走格上、
 // 寂鐘原（tier 3）首領清房 → 出口旁的「初始之夢」裂隙 → 樞光庭；不走裂隙從出口離開＝下一週目（src/run/loop.js）。
-import { newRun, dreamZoneFor } from "../src/run/run.js";
+import { dreamZoneFor } from "../src/run/run.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage } from "../src/run/save.js";
 import { stepWorld } from "../src/sim/world.js";

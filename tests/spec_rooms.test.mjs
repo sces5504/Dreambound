@@ -8,7 +8,6 @@ import { createRng } from "../src/sim/rng.js";
 import { cellIndex, openCell, isWalkable, cellCenter } from "../src/sim/room_grid.js";
 import { lineOfSight, pathSteps, reachableSpot } from "../src/sim/room_path.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
-import { newRun } from "../src/run/run.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage } from "../src/run/save.js";
 import { autopilot } from "../src/bot/autopilot.js";
