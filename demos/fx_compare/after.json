@@ -2292,6 +2292,280 @@
     }
    ],
    "family": "slam"
+  },
+  {
+   "key": "spare_frost_guard_min",
+   "ticket": null,
+   "audit": "A1（已修）",
+   "id": "skill.frost_guard",
+   "name": "霜盾橫掃",
+   "note": "2026-12-05 已修（寒霜錐照半徑與張角）；最小蓄力",
+   "event": "skill.fx strike",
+   "tick": 11,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 20,
+     "y": 23.333,
+     "r": 2.833,
+     "dir": -2.019,
+     "halfArc": 1.159
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/spare_frost_guard_min.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.228,
+    0.416,
+    0.604,
+    0.792,
+    0.98
+   ],
+   "span": 1,
+   "spawns": [
+    {
+     "fx": "custom/frost-cone",
+     "family": "ice",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "aim": -2.019,
+      "halfArc": 1.159,
+      "radius": 45.333
+     }
+    }
+   ],
+   "family": "ice"
+  },
+  {
+   "key": "spare_frost_guard_full",
+   "ticket": null,
+   "audit": "A1（已修）",
+   "id": "skill.frost_guard",
+   "name": "霜盾橫掃",
+   "note": "2026-12-05 已修；滿蓄",
+   "event": "skill.fx strike",
+   "tick": 73,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 19.263,
+     "y": 23.864,
+     "r": 5,
+     "dir": -1.809,
+     "halfArc": 1.885
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/spare_frost_guard_full.png",
+   "cell": {
+    "w": 288,
+    "h": 250
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.228,
+    0.416,
+    0.604,
+    0.792,
+    0.98
+   ],
+   "span": 1,
+   "spawns": [
+    {
+     "fx": "custom/frost-cone",
+     "family": "ice",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "aim": -1.809,
+      "halfArc": 1.885,
+      "radius": 80
+     }
+    }
+   ],
+   "family": "ice"
+  },
+  {
+   "key": "spare_glacial_hammer",
+   "ticket": null,
+   "audit": "A1／B2",
+   "id": "skill.glacial_hammer",
+   "name": "冰川巨槌",
+   "note": "大小對；畫法是平塗扇形",
+   "event": "skill.fx strike",
+   "tick": 27,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 20,
+     "y": 23.133,
+     "r": 7,
+     "dir": -2.018,
+     "halfArc": 0.436
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/spare_glacial_hammer.png",
+   "cell": {
+    "w": 256,
+    "h": 240
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.184,
+    0.328,
+    0.473,
+    0.617,
+    0.761
+   ],
+   "span": 0.781,
+   "spawns": [
+    {
+     "fx": "custom/ice-spike-ring",
+     "family": "ice",
+     "dx": -1.779,
+     "dy": -3.705,
+     "speed": 1.6,
+     "opts": {
+      "radius": 35
+     }
+    },
+    {
+     "fx": "custom/arc-sweep",
+     "family": "blade",
+     "dx": 0,
+     "dy": 0,
+     "speed": 0.9,
+     "opts": {
+      "aim": -2.018,
+      "halfArc": 0.436,
+      "radius": 112
+     }
+    }
+   ],
+   "family": "ice"
+  },
+  {
+   "key": "spare_slice_throat",
+   "ticket": null,
+   "audit": "A1／B1（已修）",
+   "id": "skill.slice_throat",
+   "name": "割喉暗刃",
+   "note": "2026-12-05 已換成月牙斬",
+   "event": "skill.fx strike",
+   "tick": 30,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 20,
+     "y": 23.133,
+     "r": 5,
+     "dir": -2.018,
+     "halfArc": 1.047
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/spare_slice_throat.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.208,
+    0.376,
+    0.544,
+    0.712,
+    0.88
+   ],
+   "span": 0.9,
+   "spawns": [
+    {
+     "fx": "custom/crescent-slash",
+     "family": "blade",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "aim": -2.018,
+      "halfArc": 1.047,
+      "radius": 76,
+      "width": 14
+     }
+    },
+    {
+     "fx": "impacts/crit-hit",
+     "family": "blunt",
+     "dx": -1.731,
+     "dy": -3.606,
+     "speed": 1,
+     "opts": {}
+    }
+   ],
+   "family": "blade"
+  },
+  {
+   "key": "spare_shout_of_oblivion",
+   "ticket": null,
+   "audit": "A1／B2",
+   "id": "skill.shout_of_oblivion",
+   "name": "湮滅戰吼",
+   "note": "大小對；畫法是平塗扇形",
+   "event": "skill.fx strike",
+   "tick": 63,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 19.349,
+     "y": 23.662,
+     "r": 20,
+     "dir": -2.018,
+     "halfArc": 0.524
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/spare_shout_of_oblivion.png",
+   "cell": {
+    "w": 417,
+    "h": 462
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.188,
+    0.336,
+    0.484,
+    0.632,
+    0.78
+   ],
+   "span": 0.8,
+   "spawns": [
+    {
+     "fx": "custom/cone-wave",
+     "family": "shadow",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "aim": -2.018,
+      "halfArc": 0.524,
+      "radius": 320
+     }
+    }
+   ],
+   "family": "shadow"
   }
  ],
  "screenshots": [
