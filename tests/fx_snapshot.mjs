@@ -12,12 +12,11 @@
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { stepWorld } from "../src/sim/world.js";
 import * as TABLES from "../src/content/fx_recipes.js";
 import { hexToRgb } from "../src/render/fx_player.js";
 import { makeEnemyPreviewWorld, stepEnemyPreviewWorld, scenariosFor } from "../src/run/codex_preview.js";
 import { loadFxModules, createFxStage, withFixedRandom } from "../tools/fx_compare/recorder.mjs";
-import { sharedContent, idle, startingGear, skillArena } from "./arena.mjs";
+import { sharedContent, skillArena, castWorld, castTick, castScript } from "./arena.mjs";
 
 export const BASELINE_URL = new URL("./fx_snapshot/resolved.json", import.meta.url);
 
@@ -151,35 +150,7 @@ function summarize(records) {
   return { n: records.length, hash: createHash("sha1").update(JSON.stringify(records.map(({ place, ...r }) => r))).digest("hex").slice(0, 16), kinds: Object.fromEntries(Object.entries(kinds).sort(([a], [b]) => (a < b ? -1 : 1))) };
 }
 
-const ownerOf = (skillId) => content.all("hero").find((h) => Object.values(h.slots).some((list) => list.includes(skillId))) ?? content.get("hero.verdedge");
-
-/** 技能測試場：記憶裝在它的槽（可替換的裝 Q），W 放一把秘法匕首（「施放記憶後」的被動、回溯刻度要先放別的記憶）。 */
-export function castWorld(skillId, gems = []) {
-  const def = content.get(skillId), hero = ownerOf(skillId);
-  const eq = startingGear(hero.id);
-  eq.gems.q = [0, 1, 2].map((i) => (gems[i] ? { uid: 800 + i, id: gems[i], quality: 50 } : null));
-  if (def.slot === "identity") eq.identity = skillId; else if (def.slot === "movement") eq.movement = skillId; else if (def.slot === "basic") eq.basic = skillId; else eq.slots.q = { uid: 99, id: skillId, level: 1 };
-  if (skillId !== "skill.mystic_dagger") eq.slots.w = { uid: 98, id: "skill.mystic_dagger", level: 1 };
-  return skillArena({ heroId: hero.id, equipment: eq, scale: { hp: 4, damage: 1 }, line: 2.5, log: true });
-}
-
-/** 每種槽位的按鍵腳本：[第幾 tick 起, 按什麼]…（共 total 個 tick）。 */
-function castScript(def) {
-  if (def.slot === "basic") return { total: 200, keys: (i) => ({ attack: i < 150 }) }; // 普攻按住 2.5 秒（連段、第四下的被動）
-  if (def.slot === "movement") return { total: 160, keys: (i) => ({ dodge: i === 0 || i === 80, mx: 1 }) };
-  if (def.slot === "identity") return { total: 260, keys: (i) => ({ attack: i < 200, w: i === 30 }) }; // 被動：一直普攻＋放一次別的記憶
-  return { total: 240, keys: (i) => ({ q: i === 0 || i === 70 }) }; // 按一下 → 70 tick 後再按（再按／蓄力放開）
-}
-
-/** 英雄與敵人都不會死（每 tick 補血），瞄準第一隻敵人。回傳這一 tick 新發的事件。 */
-export function castTick(w, cmd) {
-  const n0 = w.eventLog.length;
-  const target = w.entities.find((e) => e.type === "enemy" && e.alive);
-  stepWorld(w, idle({ ax: target?.x ?? w.hero.x, ay: target?.y ?? w.hero.y - 3, ...cmd }));
-  for (const e of w.entities) if (e.type === "enemy" && e.alive) e.hp = Math.max(e.hp, e.maxHp * 0.5);
-  w.hero.hp = Math.max(w.hero.hp, w.hero.maxHp * 0.6);
-  return w.eventLog.slice(n0);
-}
+export { castWorld, castTick } from "./arena.mjs"; // 施放場搬到共用場地（HD-2D 的技能對照頁在瀏覽器裡也要用）
 
 /**
  * 把一個 tick 的事件交給畫面：事件對應 → 每個活著的投射物補本體 → 推進特效時間。
@@ -218,7 +189,7 @@ function gemEntries(modules, entries, counts, collector) {
   for (const def of content.all("essence")) {
     const { records } = castSkill(modules, "skill.mystic_dagger", {
       gems: [def.id], tap: collector?.scenario(`gem:${def.id}`),
-      script: { total: 260, keys: (i) => ({ attack: i < 200, q: i === 0 || i === 70 || i === 140 }) },
+      script: castScript(def, { gem: true }),
     });
     entries.set(`gem:${def.id}`, summarize(records));
     counts["精華（真的事件）"] = (counts["精華（真的事件）"] ?? 0) + records.length;
