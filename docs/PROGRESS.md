@@ -1,3 +1,14 @@
+## 2026-12-09（二十三）HD-2D 第 2 階段 #30：新畫面的骨架（70° 鏡頭、地面、英雄立牌、滑鼠瞄準）
+
+- 分支 `hd2d`。網址加 **`?view=hd2d`** 才是新畫面；不加還是舊畫面，玩家看不出差別。
+- 建立畫面的唯一入口 `src/render/create_view.js`（`loadView`、`createView`；小框預覽到 #48 之前一律舊畫面）；`src/main.js` 與量測頁都改用它。新畫面 `src/render/hd2d/`：鏡頭純函式 `camera.js`、鏡頭狀態 `camera_rig.js`、立牌的格 `frames.js`、場景描述 `scene_desc.js`、本體 `view.js`、three.js 後端 `three_scene.js`。英雄的朝向與姿勢抽成 `src/render/hero_pose.js`（舊畫面逐幀對照不變）。不碰舊畫面的內部狀態。
+- 決定：滑鼠瞄準與名牌用不含震動的鏡頭（同 1.10），但算運鏡的縮放（1.10 沒算）。
+- 新測試：`tests/hd2d_camera.test.mjs`（來回換算）、`tests/hd2d_view.test.mjs`（滑鼠指的地面點＝送進模擬的瞄準點，經過真的輸入與模擬）、`tests/hd2d_scene.test.mjs`＋快照 `tests/hd2d_scene/scenes.json`（暮穗林戰鬥房、裂冠首領房）。`npm test` 1411 全過；舊的基準與快照都沒重寫。
+- 敵人等先畫成地上的圓點替身；特效、預警、光影、鏡頭震動的來源都還沒有。施工筆記 `docs/hd2d/S2_SKELETON.md`。
+- 還沒做（交給協調者）：瀏覽器實際操作驗收、量測頁三個場景的正式數字（`/demos/perf/?view=hd2d`）。
+
+下一步：#31（貼圖集＋效能拆解）。
+
 ## 2026-12-09（二十二）HD-2D 第 1 階段 #29：舊畫面的「更新狀態」跟「畫一幀」分開
 
 - 分支 `hd2d`。玩家看不出任何差別。

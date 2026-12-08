@@ -1,0 +1,105 @@
+// HD-2D 的「場景描述快照」（docs/hd2d/S2_SKELETON.md）：真的畫面（src/render/hd2d/view.js）＋假的繪製後端，記下每隔幾個 tick 交給 three.js 的場景描述
+// （鏡頭姿態、地面、立牌清單、替身），跟凍結的基準 tests/hd2d_scene/scenes.json 比。之後每張 HD-2D 的票：沒被點名的部分必須完全一樣。
+// 場景：暮穗林原版戰鬥房（走進戰鬥區段、走四個方向、普攻）、裂冠首領房（登場運鏡）。房間一律從 tests/arena.mjs 搭。
+// 呼叫者：tests/hd2d_scene.test.mjs（比對）；重寫基準：node tests/hd2d_scene.mjs --write（畫面本來就該變的票才重寫，並在票上列出差異）。
+
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import { DT, drainEvents } from "../src/sim/world.js";
+import { ASSETS_DEFAULT } from "../src/content/assets.js";
+import { createHd2dView } from "../src/render/hd2d/view.js";
+import { sharedContent, skillArena, bossArena, advance, idle, foesOf } from "./arena.mjs";
+import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
+
+export const BASELINE_URL = new URL("./hd2d_scene/scenes.json", import.meta.url);
+
+const content = sharedContent();
+const zone = content.get("zone.duskhusk");
+
+/** 每個場景：怎麼搭房間、每個 tick 按什麼、走幾個 tick、每幾個 tick 記一次。 */
+const SCENES = {
+  combat: {
+    build: () => skillArena({ room: zone.params.roomPools.combat[0], seed: 4101, heroId: "hero.verdedge" }),
+    ticks: 320, every: 16,
+    // 先走到第一個戰鬥區段的中心（進區段才開戰、關門），再往右、往上、往左、往下各走 25 tick，對著第一隻敵人普攻 60 tick，最後站著
+    input: (w, i) => {
+      const h = w.hero;
+      if (i < 100) {
+        const p = w.room.sections.find((x) => x.combat).pivot, d = Math.hypot(p.x - h.x, p.y - h.y);
+        return d < 0.5 ? idle({ ax: p.x, ay: p.y - 2 }) : idle({ mx: (p.x - h.x) / d, my: (p.y - h.y) / d, ax: p.x, ay: p.y });
+      }
+      const dirs = [[1, 0], [0, -1], [-1, 0], [0, 1]];
+      if (i < 200) { const [mx, my] = dirs[Math.floor((i - 100) / 25)]; return idle({ mx, my, ax: h.x + mx * 3, ay: h.y + my * 3 }); }
+      const foe = foesOf(w)[0];
+      if (i < 260 && foe) return idle({ ax: foe.x, ay: foe.y, attack: true });
+      return idle({ ax: h.x, ay: h.y + 2 });
+    },
+  },
+  boss: {
+    build: () => bossArena("enemy.riftcrown", { room: zone.params.roomPools.boss[0], seed: 4102, heroId: "hero.flinttrail", scale: { hp: 1, damage: 0 } }),
+    ticks: 360, every: 20,
+    // 往前走到觸發登場（約第 112 tick 開始、演 3.2 秒：鏡頭推到首領、拉近），之後站著
+    input: (w, i) => idle({ my: i < 130 ? -1 : 0, ax: w.hero.x + 1, ay: w.hero.y - 3 }),
+  },
+};
+
+const r4 = (n) => Math.round(n * 1e4) / 1e4;
+const plain = (v) => JSON.parse(JSON.stringify(v, (k, x) => (typeof x === "number" ? r4(x) : x)));
+
+/** 跑全部場景，回傳 { entries: Map<鍵, 摘要>, counts }。鍵：「場景@tick」＝那一幀的場景描述；「frame:格的鍵」＝那一格的大小與腳底錨點。 */
+export function buildSceneSnapshot() {
+  const fake = installFakeWindow({ innerWidth: 1280, innerHeight: 720 });
+  const entries = new Map(), counts = { frames: 0, billboards: 0, standIns: 0 };
+  try {
+    for (const [name, s] of Object.entries(SCENES)) {
+      const world = s.build();
+      const backend = fakeBackend();
+      const view = createHd2dView(new FakeCanvas({ width: 1280, height: 720 }), { assets: ASSETS_DEFAULT, content, backend });
+      view.setWorld(world);
+      for (let i = 0; i < s.ticks; i++) {
+        advance(world, 1, s.input(world, i));
+        world.hero.hp = world.hero.maxHp;
+        view.tickCamera(world);
+        view.handleEvents(drainEvents(world), world);
+        view.render(world, DT, "game");
+        if (i % s.every !== s.every - 1) continue;
+        const desc = backend.last;
+        entries.set(`${name}@${String(i + 1).padStart(4, "0")}`, plain(desc));
+        counts.frames++; counts.billboards += desc.billboards.length; counts.standIns += desc.standIns.length;
+        for (const b of desc.billboards) {
+          const f = backend.lastFrames.peek(b.frame);
+          entries.set(`frame:${b.frame}`, { w: f.w, h: f.h, ax: f.ax, ay: f.ay });
+        }
+      }
+    }
+  } finally { fake.restore(); }
+  return { entries, counts };
+}
+
+/** 快照 → 基準檔的文字（一行一個鍵，照字母排）。 */
+export function snapshotText({ entries, counts }) {
+  const lines = [...entries.keys()].sort().map((k) => `${JSON.stringify(k)}: ${JSON.stringify(entries.get(k))}`);
+  return `{\n"#counts": ${JSON.stringify(counts)},\n${lines.join(",\n")}\n}\n`;
+}
+
+/** 跟基準比：回傳差異的訊息陣列（空的＝完全一樣）。 */
+export function diffSnapshot(baseline, { entries, counts }) {
+  const out = [];
+  const now = Object.fromEntries([...entries].map(([k, v]) => [k, JSON.stringify(v)]));
+  for (const k of Object.keys(baseline)) if (k !== "#counts" && !(k in now)) out.push(`少了：${k}`);
+  for (const [k, v] of Object.entries(now)) {
+    if (!(k in baseline)) { out.push(`多了：${k}`); continue; }
+    const was = JSON.stringify(baseline[k]);
+    if (was !== v) out.push(`變了：${k}\n      基準：${was.slice(0, 600)}\n      現在：${v.slice(0, 600)}`);
+  }
+  if (!out.length && JSON.stringify(baseline["#counts"]) !== JSON.stringify(counts)) out.push(`涵蓋數量變了：${JSON.stringify(baseline["#counts"])} → ${JSON.stringify(counts)}`);
+  return out;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const snap = buildSceneSnapshot();
+  const text = snapshotText(snap);
+  if (process.argv.includes("--write")) { fs.mkdirSync(new URL("./", BASELINE_URL), { recursive: true }); fs.writeFileSync(BASELINE_URL, text); console.log(`已寫入基準 ${fileURLToPath(BASELINE_URL)}`); }
+  else { const diff = fs.existsSync(BASELINE_URL) ? diffSnapshot(JSON.parse(fs.readFileSync(BASELINE_URL, "utf8")), snap) : ["還沒有基準檔（加 --write 建立）"]; console.log(diff.length ? diff.join("\n") : "跟基準完全一樣"); }
+  console.log(`共 ${snap.entries.size} 個鍵、${(text.length / 1024).toFixed(0)} KB；涵蓋：${JSON.stringify(snap.counts)}`);
+}

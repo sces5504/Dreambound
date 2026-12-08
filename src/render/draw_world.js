@@ -9,6 +9,7 @@ import { STYLED_HEROES, paintStyledHero } from "./sprites/hero_styled.js";
 import { paintHero } from "./sprites/characters.js";
 import { FOREST_PAINTERS, FOREST_MOVE_KINDS } from "./sprites/forest.js";
 import { enemyAnim, summonAnim } from "./enemy_anim.js";
+import { heroFacing, styledHeroPose } from "./hero_pose.js"; // 英雄的朝向與姿勢（HD-2D 的場景描述也用同一份）
 import { ZONE_PAINTERS, ZONE_THEMES, ZONE_PROJECTILES, ZONE_STYLED } from "./zone_packs/index.js";
 import { INK_PAINTERS, INK_STYLED } from "./sprites/ink.js";
 import { paintLittleBaam, paintMoltenWhelp } from "./sprites/summons.js";
@@ -138,11 +139,10 @@ export function createWorldDrawer(rc) {
 
   function heroSpriteFor(h, world) {
     const a = asset(h.contentId, "sprite");
-    const deg = (h.dir * 180) / Math.PI;
-    const facing = deg > -135 && deg < -45 ? "up" : deg > 45 && deg < 135 ? "down" : "side";
+    const facing = heroFacing(h.dir);
     const painter = PAINTERS[a?.painter];
     if (!painter) return { s: sprite(`fallback-hero`, () => fallbackSprite(h.r, "#6ad0c8")), facing, left: false };
-    if (a.painter === "heroStyled") return styledHeroSprite(h, a, facing);
+    if (a.painter === "heroStyled") return styledHeroSprite(h, a);
     const left = Math.cos(h.dir) < -0.01;
     const walk = Math.floor(juice.time * 10) % 4;
     const action = h.action?.kind === "swing" || h.action?.kind === "shoot" ? "attack" : h.action?.kind ?? "idle";
@@ -157,11 +157,10 @@ export function createWorldDrawer(rc) {
    * 正面與背面不左右翻轉（造型不對稱：持武器的手、披風偏一側；瞄準稍微偏左偏右就整個人鏡射會很閃），只有側面才翻。
    * 走路 4 格、待機 16 格（頭髮與披風輕擺），每秒 8 格（樣板 A）。
    */
-  function styledHeroSprite(h, a, facing) {
-    const armed = !h.action, moving = !!h.moving;
-    const cycle = Math.floor(juice.time * 8) % (moving ? 4 : 16);
+  function styledHeroSprite(h, a) {
+    const { facing, moving, cycle, armed, left } = styledHeroPose(h, juice.time); // src/render/hero_pose.js
     const s = sprite(`heroStyled|${a.look}|${facing}|${moving ? 1 : 0}|${cycle}|${armed ? 1 : 0}`, () => paintStyledHero({ look: a.look, facing, moving, cycle, armed }));
-    return { s, facing, left: facing === "side" && Math.cos(h.dir) < -0.01, armed, styled: true };
+    return { s, facing, left, armed, styled: true };
   }
 
   function drawHero(ctx, em, h, c, world) {
