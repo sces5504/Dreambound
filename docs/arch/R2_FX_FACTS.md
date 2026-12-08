@@ -9,7 +9,7 @@
 
 | 票 | 內容 | 要等誰 | 狀態 |
 |---|---|---|---|
-| #10 | 安全網（解析結果快照）＋「改之前」的畫面＋對照頁骨架 | 無 | 還沒開始 |
+| #10 | 安全網（解析結果快照）＋「改之前」的畫面＋對照頁骨架 | 無 | **做完（2026-12-08）** |
 | #11 | 特效事實 module（只搬事實，畫面不變） | #10 | 還沒開始 |
 | #12 | 判定形狀 → 特效大小；配方不再寫特效庫的選項名稱（修 12 筆無效設定） | #11 | 還沒開始 |
 | #13 | 修稽核清單的圓形、區域與精華（A2、A4） | #12 | 還沒開始 |
@@ -103,13 +103,54 @@
 
 不在這一輪：`overlay.js` 的守鋒破綻小刀與先鋒權斷環、`src/render/curse_fx.js` 的心錨、稽核 B4 列為允許的項目。
 
-## 「改之前」的圖與對照頁（#10）
+## #10 做完留下的東西（2026-12-08）
 
-- 對照頁放 `demos/`（跟 `demos/visual_styles/`、`demos/audio_preview/` 一樣，`npm start` 後開）；圖放 `docs/img/` 底下自己的資料夾（`docs/img/hitfx/` 是上次稽核的證據圖，可以當版面參考）。
-- 配方類（12 筆＋A1–A4）：可以離線或在頁面上直接用特效庫畫（同一份配方解析結果＋判定框線）。「改之前」要存成圖，因為改完之後舊的解析結果就沒了。
-- 手寫畫面類：只能從真的遊戲畫面截（預覽分頁 `?mute=1`、測試控制台 `cton` 後用 `give` 拿到對應的記憶、`__db.freeze(true)`／`__db.advance(n)` 停在那一幀）。
-- 蓄力類放最小與滿蓄兩組。
-- 清單（哪一項 → 哪張圖 → 怎麼截的）#10 做完寫在這裡。
+### 解析結果快照
+
+- 工具 `tests/fx_snapshot.mjs`、基準 `tests/fx_snapshot/resolved.json`（約 2.4 MB，一行一個鍵）、測試 `tests/fx_snapshot.test.mjs`（約 8 秒）。假的特效橋接在 `tools/fx_compare/recorder.mjs`：`meta` 用特效庫模組自己的，播放器、`event_fx`、`skill_fx`、`area_hit_fx`、幻膚／小頭目／詛咒的畫面模組都是真的。
+- 五個部分（鍵的開頭）：
+  - `recipe:<表或 id>/<階段>#<第幾項>:<特效>`——每一筆配方項目各自交給播放器，配 8 種固定的事件（沒有形狀、小圓 r1.5、大圓 r4、窄扇、寬扇、長方形、鏡像的第二下、受益者是自己）；結果一樣的形狀併成一筆（鍵像 `"circleS|circleB"`）。**906 筆**（記憶與精華 428＋其他表 478）。
+  - `body:`——投射物本體（`ensureProjectile`）：27 個記憶的 `proj`、`PROJECTILE_FX` 12 種樣式＋兩種預設＋左右交替的斬波、`ENEMY_FX` 6 隻敵人自己的樣式。46 筆本體項目都播到（906＋46＝952，跟盤點的 456＋496 對得上）。
+  - `cast:<記憶 id>`——158 個記憶各真的放一次（Q 槽按一下、70 tick 後再按；普攻按住；被動＝一直普攻＋放一次別的記憶），事件經過真正的 `handleEvents`。存摘要：次數、整段的雜湊（含位置與角度）、去掉位置角度後每種各幾次。6,423 次播放。
+  - `gem:<精華 id>`——101 個精華插在秘法匕首上打一段。7,991 次。
+  - `enemy:<敵人 id>`——60 隻敵人／首領在圖鑑預覽世界的每種情境各跑 30／60 秒，併成一筆。92,470 次。
+- 亂數：錄的時候把 `Math.random` 換成固定的（`recipe`／`body` 一律回 0，所以寫 `chance` 的項目一定播；其他用固定種子）。色盤記成「幾色:雜湊」。等於預設值的欄位（倍率 1、速度 1、前景…）不寫。
+- 兩個行程各跑一次結果一樣。紅燈看過：把冰殼爆裂的 `fit: "radius"` 改成 `"reach"` → 測試列出 `recipe:skill.ice_block/strike#1:ice/frost-nova` 與 `cast:skill.ice_block` 兩個鍵（前後內容都印出來），還原後變綠。
+- **之後的票怎麼用**：`node tests/fx_snapshot.mjs` 印出跟基準的差異；差異正好是這張票點名的項目時 `node tests/fx_snapshot.mjs --write` 重寫基準，`git diff tests/fx_snapshot/resolved.json` 就是要貼在票上的清單。`npm run goldens` 不會動到這個檔。
+- 沒涵蓋的：`event_fx` 裡隨時間播的東西（`rc.sustains`，例如墨區的落點）不跑，只有它們的配方在 `recipe:`；配方用的 `actor` 是假精靈（只記「有身體」）；`room_fx.js`、首領終局、營火這些不經配方直接 `fx.spawn` 的不在裡面（#11 的 `DIRECT_FX` 那一類）。
+- 順帶看到的（沒動）：冰拳架式的拳衝每打到一個敵人，事件帶 `quiet: true`，但記憶自己有 `strike` 配方，所以還是整套重拳特效（稽核 A2 最後一項還在，圖 `ice_fist_touch`）。
+
+### 「改之前」的圖與對照頁
+
+- 對照頁 `demos/fx_compare/`（`npm start` 後開 `/demos/fx_compare/`）：`index.html`＋`compare.js` 只排版，讀 `before.json`／`after.json`。照票分組，每格有名稱、id、判定大小、哪裡不對、交給特效庫的東西、聲音家族；「改之後」還沒有的顯示「還沒改」。
+- 項目清單 `tools/fx_compare/items.mjs`（`ITEMS` 45 項＋`SCREENSHOTS` 6 項）。**之後的票要多改一項：先在這裡加一筆、跑 `before` 補截，再改。**
+- 配方類 45 張：`node tools/fx_compare/capture.mjs before` → `docs/img/fx_compare/before/<key>.png`＋`demos/fx_compare/before.json`。做法＝真的在技能測試場把那一項做出來，錄下那個事件交給特效庫的東西，用特效庫離線畫成橫向 7 格（6 個時間點＋最後一格整段疊起來），疊上模擬事件的判定框線（白）與英雄位置（青色菱形）。已經有的「改之前」不會被覆蓋（要重截加 `--force`，而且要在還沒改的 commit 上跑）。
+  - 改完之後：`node tools/fx_compare/capture.mjs after [key…]` → `docs/img/fx_compare/after/`＋`after.json`，對照頁右欄就會出現，聲音家族有變會標橘色。
+  - 跟遊戲畫面的差別：沒有地面、角色、光暈後製；配方用角色精靈當身體的地方畫的是特效庫的灰色替身。
+  - 判定大小都取自模擬事件的形狀；只有猩紅爆裂、暗爆精華的事件沒帶半徑，用資料的 `params.radius`（清單裡有標）。
+
+  | 票 | 項目（key） |
+  |---|---|
+  | #12 | `ice_block`、`ice_dash`、`bone_crusher_touch`／`_final`、`anvil_sanctum_zone`、`her_world`、`dusk_rain_zone`、`warm_rift`、`echo_ring_zone`、`corrosive_trail_zone`、`purgatory_zone`、`leaf_hound_call_zone`、`forge_throw_min`／`_full`（12 筆設定、14 張） |
+  | #13 A2 | `mist_veil`、`phase_shift`、`clutches_of_malice`、`anti_gravity_zone`、`anti_gravity`、`nova_burst_min`／`_full`、`ether_loop`、`ice_fist_touch`（跟 #12 重疊的不重複截） |
+  | #13 A4 | `gem_crimson_bloom_core`、`gem_fever_seed`（插在火舌長鞭上才觸發）、`gem_ember_step_mine`、`gem_dusk_core`、`gem_stillflash_seal`、`gem_sealed_arcanum` |
+  | #14 A1 | `frost_fan`、`ember_muzzle`（近區＋遠區兩個框）、`searing_charge`、`mercy_hammer`、`steadfast_anvil`、`flaming_whip` |
+  | #14 A3 | `wall_breaker`、`scorch_slam_min`／`_full`、`burning_fist`、`justice_guillotine` |
+  | 備用 | `spare_frost_guard_min`／`_full`、`spare_slice_throat`（這兩招 12-05 已修）、`spare_glacial_hammer`、`spare_shout_of_oblivion`（大小對、畫法是平塗扇形；#14 有動到才需要） |
+
+  鐵砧之心（`steadfast_anvil`）現在的配方是 `strike: []`（使用者 2026-12-05 拿掉盾牌），所以「改之前」只有框線、沒有特效。
+- 手寫畫面 6 張（#15）：從遊戲畫面截，步驟寫在 `items.mjs` 的 `SCREENSHOTS`（每張用哪個記憶、等什麼條件、多走幾個 tick）。用圖鑑的全畫面預覽（`__db.actions.previewSkill(id)`），不開新局，不會動到存檔。這次用 Playwright 的截圖工具存檔（它直接寫檔；內建預覽分頁的截圖不會存成檔），截完以畫面中心裁成 300×220（`sips -c 220 300 --cropOffset 105 210`，視窗 720×450）。
+
+  | key | 記憶 | 條件 |
+  |---|---|---|
+  | `hand_guard_arc` | 格擋飛刃 `skill.riposte` | `hero.guard.until > tick`，再走 6 tick |
+  | `hand_resolve_glow` | 爆裂架式 `skill.resolve` | `state.activeUntil > tick`，再走 20 tick |
+  | `hand_shield_ring` | 冰霜扇擊 `skill.frost_fan` | `hero.shields.length > 0`，再走 40 tick（冰殼爆裂的冰殼會把圈蓋住，不用它） |
+  | `hand_afterimage` | 追風步 `skill.quickstep` | `hero.action.kind === "dash"` 而且 `t >= 4` |
+  | `hand_charge_glow` | 巨冰投擲 `skill.forge_throw` | `hero.action.kind === "charge"` 而且 `t >= 35` |
+  | `hand_mark_reticle` | 追影飛釘 `skill.ink_nail` | `state.markId` 有值，再走 3 tick（圈很細，要放大看） |
+
+- `tools/fx_compare/render.mjs` 的 `footprint()`（一批特效整段時間畫到的範圍）是給 #11 量原始大小用的起點，還沒有人呼叫。
 
 ## 會出事的地方
 

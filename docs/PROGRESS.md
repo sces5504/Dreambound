@@ -1,3 +1,16 @@
+## 2026-12-08（三）架構整理第 2 輪 #10：特效的安全網（解析結果快照）＋「改之前」的圖＋對照頁骨架
+
+分支 `arch/refactor`。這張票不改任何畫面、配方、遊戲程式（`git diff 4981d31 -- src tests/baseline tests/goldens tests/cases` 是空的）。
+
+- **解析結果快照**：`tests/fx_snapshot.mjs`（工具）＋`tests/fx_snapshot/resolved.json`（基準）＋`tests/fx_snapshot.test.mjs`。假的特效橋接（`tools/fx_compare/recorder.mjs`）跑真正的播放器與事件對應，記下最後交給特效庫的名稱、位置、選項、倍率、角度。
+  涵蓋：906 筆配方項目 × 8 種固定形狀、46 筆投射物本體、158 個記憶真的各放一次、101 個精華、60 隻敵人／首領（每種情境）。約 8 秒。紅燈看過（改一筆 `fit` → 測試點名那一項）。
+- **「改之前」的圖**：45 張配方類（12 筆無效設定、稽核 A1–A4、5 張備用）用特效庫離線畫（`tools/fx_compare/capture.mjs before`，疊判定框線），6 張手寫畫面從遊戲畫面截。圖在 `docs/img/fx_compare/before/`。
+- **對照頁骨架**：`demos/fx_compare/`（`npm start` 後開 `/demos/fx_compare/`）；右欄「改之後」等之後的票用 `capture.mjs after` 補上。
+- 清單、截法、之後的票怎麼用：`docs/arch/R2_FX_FACTS.md`「#10 做完留下的東西」。
+- `npm test` 1341 過、0 失敗（多 2 個測試，全部約 49 秒）。
+
+下一步：票 #11（特效事實 module，只搬事實、快照完全一樣）。
+
 ## 2026-12-08（一）架構整理第 0 輪：檢視結果落地、開分支 `arch/refactor`、修夢塵石破碎特效
 
 **目前在分支 `arch/refactor`**（從 main 的 `eef2b12` 開出來）。使用者：「這次算是很大的重構，先不碰 main，等穩定之後再一次合併到 main。」架構整理的 commit 都進這個分支；不要合併或推送 main。

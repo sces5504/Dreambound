@@ -1,0 +1,2581 @@
+{
+ "note": "由 tools/fx_compare/capture.mjs 產生，不要手改",
+ "pixelsPerCell": 16,
+ "items": [
+  {
+   "key": "ice_block",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.ice_block",
+   "name": "冰殼爆裂",
+   "note": "冰環的大小設定沒作用，用預設大小（比判定大將近一倍）",
+   "event": "skill.fx strike",
+   "tick": 67,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 19.345,
+     "y": 23.662,
+     "r": 3.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/ice_block.png",
+   "cell": {
+    "w": 256,
+    "h": 240
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "ice/snowflake-burst",
+     "family": "ice",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.6,
+     "opts": {}
+    },
+    {
+     "fx": "ice/frost-nova",
+     "family": "ice",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.6,
+     "opts": {
+      "radius": 56
+     }
+    }
+   ],
+   "family": "ice"
+  },
+  {
+   "key": "ice_dash",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.ice_dash",
+   "name": "寒冰衝刺",
+   "note": "冰環的大小設定沒作用",
+   "event": "skill.fx strike",
+   "tick": 28,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 28,
+     "y": 23.133,
+     "r": 5.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/ice_dash.png",
+   "cell": {
+    "w": 304,
+    "h": 304
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "ice/frost-nova",
+     "family": "ice",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.4,
+     "opts": {
+      "radius": 88
+     }
+    }
+   ],
+   "family": "ice"
+  },
+  {
+   "key": "bone_crusher_touch",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.bone_crusher",
+   "name": "碎骨衝撞",
+   "note": "拖行中每次接觸：地震的大小設定沒作用，每一下都是整個大地震",
+   "event": "skill.fx strike",
+   "tick": 1,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 19.668,
+     "y": 22.441,
+     "r": 1.75
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/bone_crusher_touch.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "nature/quake",
+     "family": "slam",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.5,
+     "opts": {
+      "radius": 28
+     }
+    }
+   ],
+   "family": "slam"
+  },
+  {
+   "key": "bone_crusher_final",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.bone_crusher",
+   "name": "碎骨衝撞",
+   "note": "最後的爆炸：地震的大小設定沒作用",
+   "event": "skill.fx strike",
+   "tick": 47,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 15.06,
+     "y": 18.673,
+     "r": 3.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/bone_crusher_final.png",
+   "cell": {
+    "w": 256,
+    "h": 240
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "nature/quake",
+     "family": "slam",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.5,
+     "opts": {
+      "radius": 56
+     }
+    }
+   ],
+   "family": "slam"
+  },
+  {
+   "key": "anvil_sanctum_zone",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.anvil_sanctum",
+   "name": "聖土庇護",
+   "note": "治療圈的大小設定沒作用",
+   "event": "skill.fx zone",
+   "tick": 1,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 20,
+     "y": 23.333,
+     "r": 4.95
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/anvil_sanctum_zone.png",
+   "cell": {
+    "w": 287,
+    "h": 287
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.291,
+    0.543,
+    0.794,
+    1.045,
+    1.297
+   ],
+   "span": 1.317,
+   "spawns": [
+    {
+     "fx": "holy/heal-aoe",
+     "family": "heal",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "stopAfter": 1.0166666666666666,
+     "opts": {
+      "radius": 79.2
+     }
+    }
+   ],
+   "family": "heal"
+  },
+  {
+   "key": "her_world",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.her_world",
+   "name": "化身黑洞",
+   "note": "這個爆炸沒有大小選項，設定沒作用（約 1.5 倍）",
+   "event": "skill.fx strike",
+   "tick": 493,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 16.365,
+     "y": 21.55,
+     "r": 4.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/her_world.png",
+   "cell": {
+    "w": 272,
+    "h": 272
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "shadow/dark-explosion",
+     "family": "shadow",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.3,
+     "opts": {
+      "reach": 72
+     }
+    },
+    {
+     "fx": "impacts/ground-slam",
+     "family": "slam",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.5,
+     "opts": {
+      "reach": 72
+     }
+    }
+   ],
+   "family": "shadow"
+  },
+  {
+   "key": "dusk_rain_zone",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.dusk_rain",
+   "name": "蓄力墨雨",
+   "note": "咒印沒有大小選項，設定沒作用（約 2 倍）",
+   "event": "skill.fx zone",
+   "tick": 85,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 19.573,
+     "y": 23.682,
+     "r": 1
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/dusk_rain_zone.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.131,
+    0.223,
+    0.314,
+    0.405,
+    0.497
+   ],
+   "span": 0.517,
+   "spawns": [
+    {
+     "fx": "shadow/hex-sigil",
+     "family": "shadow",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "stopAfter": 0.21666666666666667,
+     "opts": {
+      "radius": 16
+     }
+    }
+   ],
+   "family": "shadow"
+  },
+  {
+   "key": "warm_rift",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.warm_rift",
+   "name": "燃血暖光",
+   "note": "光芒的大小設定沒作用（這個記憶目前拿不到）",
+   "event": "skill.fx strike",
+   "tick": 1,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 20,
+     "y": 23.267,
+     "r": 6.336,
+     "dir": -2.018,
+     "halfArc": 0.567
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/warm_rift.png",
+   "cell": {
+    "w": 256,
+    "h": 230
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.211,
+    0.383,
+    0.554,
+    0.725,
+    0.897
+   ],
+   "span": 0.917,
+   "spawns": [
+    {
+     "fx": "holy/sunburst",
+     "family": "holy",
+     "dx": -1.371,
+     "dy": -2.856,
+     "speed": 1.8,
+     "stopAfter": 0.6166666666666667,
+     "opts": {
+      "radius": 60.826
+     }
+    }
+   ],
+   "family": "holy"
+  },
+  {
+   "key": "echo_ring_zone",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.echo_ring",
+   "name": "迴響法陣",
+   "note": "法陣的大小設定沒作用（這個記憶目前拿不到）",
+   "event": "skill.fx zone",
+   "tick": 16,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.8,
+     "y": 20.767,
+     "r": 5.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/echo_ring_zone.png",
+   "cell": {
+    "w": 304,
+    "h": 304
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "arcane/rune-circle",
+     "family": "arcane",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "radius": 88
+     }
+    }
+   ],
+   "family": "arcane"
+  },
+  {
+   "key": "corrosive_trail_zone",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.corrosive_trail",
+   "name": "毒霧足跡",
+   "note": "毒池的大小設定沒作用（選項叫寬度）",
+   "event": "skill.fx zone",
+   "tick": 1,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 20,
+     "y": 23.133,
+     "r": 2.35
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/corrosive_trail_zone.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "nature/toxic-puddle",
+     "family": "nature",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "radius": 37.6
+     }
+    }
+   ],
+   "family": "nature"
+  },
+  {
+   "key": "purgatory_zone",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.purgatory",
+   "name": "煉獄烈焰",
+   "note": "預警的暗焰大小設定沒作用",
+   "event": "skill.fx zone",
+   "tick": 3,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.8,
+     "y": 20.633,
+     "r": 3.1
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/purgatory_zone.png",
+   "cell": {
+    "w": 256,
+    "h": 228
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.221,
+    0.403,
+    0.584,
+    0.765,
+    0.947
+   ],
+   "span": 0.967,
+   "spawns": [
+    {
+     "fx": "shadow/shadow-flames",
+     "family": "shadow",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "stopAfter": 0.6666666666666666,
+     "opts": {
+      "radius": 49.6
+     }
+    }
+   ],
+   "family": "shadow"
+  },
+  {
+   "key": "leaf_hound_call_zone",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.leaf_hound_call",
+   "name": "召喚葉犬",
+   "note": "葉旋的大小設定沒作用",
+   "event": "skill.fx zone",
+   "tick": 6,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.8,
+     "y": 20.767,
+     "r": 2
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/leaf_hound_call_zone.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.191,
+    0.343,
+    0.494,
+    0.645,
+    0.797
+   ],
+   "span": 0.817,
+   "spawns": [
+    {
+     "fx": "nature/leaf-storm",
+     "family": "nature",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "stopAfter": 0.5166666666666667,
+     "opts": {
+      "radius": 32
+     }
+    }
+   ],
+   "family": "nature"
+  },
+  {
+   "key": "forge_throw_min",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.forge_throw",
+   "name": "巨冰投擲",
+   "note": "落地的雪花大小設定沒作用（最小蓄力）",
+   "event": "skill.fx strike",
+   "tick": 21,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 19.052,
+     "y": 21.362,
+     "r": 1.538
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/forge_throw_min.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "ice/snowflake-burst",
+     "family": "ice",
+     "dx": 0,
+     "dy": 0,
+     "speed": 2,
+     "opts": {
+      "radius": 24.604
+     }
+    },
+    {
+     "fx": "impacts/ground-slam",
+     "family": "slam",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.6,
+     "opts": {
+      "reach": 24.604
+     }
+    }
+   ],
+   "family": "ice"
+  },
+  {
+   "key": "forge_throw_full",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.forge_throw",
+   "name": "巨冰投擲",
+   "note": "落地的雪花大小設定沒作用（滿蓄）",
+   "event": "skill.fx strike",
+   "tick": 159,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.84,
+     "y": 22.702,
+     "r": 2.161
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/forge_throw_full.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "ice/snowflake-burst",
+     "family": "ice",
+     "dx": 0,
+     "dy": 0,
+     "speed": 2,
+     "opts": {
+      "radius": 34.578
+     }
+    },
+    {
+     "fx": "impacts/ground-slam",
+     "family": "slam",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.6,
+     "opts": {
+      "reach": 34.578
+     }
+    }
+   ],
+   "family": "ice"
+  },
+  {
+   "key": "mist_veil",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.mist_veil",
+   "name": "迷霧隱身",
+   "note": "爆炸固定大小，比判定大",
+   "event": "skill.fx strike",
+   "tick": 104,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 16.993,
+     "y": 20.633,
+     "r": 3.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/mist_veil.png",
+   "cell": {
+    "w": 256,
+    "h": 240
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "shadow/dark-explosion",
+     "family": "shadow",
+     "dx": 0,
+     "dy": 0,
+     "speed": 2.2,
+     "opts": {}
+    }
+   ],
+   "family": "shadow"
+  },
+  {
+   "key": "phase_shift",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.phase_shift",
+   "name": "移形換位",
+   "note": "衝擊波固定大小，比判定小",
+   "event": "skill.fx strike",
+   "tick": 36,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.99,
+     "y": 21.03,
+     "r": 4.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/phase_shift.png",
+   "cell": {
+    "w": 272,
+    "h": 272
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.271,
+    0.503,
+    0.734,
+    0.965,
+    1.197
+   ],
+   "span": 1.217,
+   "spawns": [
+    {
+     "fx": "scifi/emp-blast",
+     "family": "lightning",
+     "dx": 0,
+     "dy": 0,
+     "speed": 2.4,
+     "stopAfter": 0.9166666666666666,
+     "opts": {}
+    }
+   ],
+   "family": "lightning"
+  },
+  {
+   "key": "clutches_of_malice",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.clutches_of_malice",
+   "name": "血色觸手",
+   "note": "觸手固定大小，不跟著判定",
+   "event": "skill.fx strike",
+   "tick": 6,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.8,
+     "y": 20.633,
+     "r": 4.36
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/clutches_of_malice.png",
+   "cell": {
+    "w": 268,
+    "h": 268
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "shadow/grasping-hands",
+     "family": "shadow",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.3,
+     "opts": {}
+    },
+    {
+     "fx": "shadow/shadow-tendrils",
+     "family": "shadow",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.3,
+     "opts": {}
+    }
+   ],
+   "family": "shadow"
+  },
+  {
+   "key": "anti_gravity_zone",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.anti_gravity",
+   "name": "反重力",
+   "note": "浮空區域固定大小",
+   "event": "skill.fx zone",
+   "tick": 6,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.8,
+     "y": 20.633,
+     "r": 4.2
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/anti_gravity_zone.png",
+   "cell": {
+    "w": 263,
+    "h": 263
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "shadow/black-hole",
+     "family": "implosion",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "stopAfter": 1.7166666666666666,
+     "opts": {}
+    },
+    {
+     "fx": "arcane/rune-circle",
+     "family": "arcane",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "stopAfter": 1.7166666666666666,
+     "opts": {}
+    }
+   ],
+   "family": "implosion"
+  },
+  {
+   "key": "anti_gravity",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.anti_gravity",
+   "name": "反重力",
+   "note": "落地的爆炸固定大小",
+   "event": "skill.fx strike",
+   "tick": 110,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.8,
+     "y": 20.633,
+     "r": 4.2
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/anti_gravity.png",
+   "cell": {
+    "w": 263,
+    "h": 263
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "explosions/dirt-explosion",
+     "family": "slam",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.3,
+     "opts": {}
+    },
+    {
+     "fx": "impacts/heavy-landing",
+     "family": "slam",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.3,
+     "opts": {}
+    }
+   ],
+   "family": "slam"
+  },
+  {
+   "key": "nova_burst_min",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.nova_burst",
+   "name": "新星爆發",
+   "note": "爆發固定大小：最小蓄力時大很多倍",
+   "event": "skill.fx strike",
+   "tick": 8,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.8,
+     "y": 20.7,
+     "r": 1.284
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/nova_burst_min.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.255,
+    0.469,
+    0.684,
+    0.899,
+    1.113
+   ],
+   "span": 1.133,
+   "spawns": [
+    {
+     "fx": "explosions/plasma-explosion",
+     "family": "explosion",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.5,
+     "opts": {}
+    },
+    {
+     "fx": "arcane/mana-burst",
+     "family": "arcane",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.8,
+     "opts": {}
+    }
+   ],
+   "family": "explosion"
+  },
+  {
+   "key": "nova_burst_full",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.nova_burst",
+   "name": "新星爆發",
+   "note": "爆發固定大小：滿蓄才接近",
+   "event": "skill.fx strike",
+   "tick": 70,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.8,
+     "y": 20.7,
+     "r": 2.953
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/nova_burst_full.png",
+   "cell": {
+    "w": 256,
+    "h": 225
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.255,
+    0.469,
+    0.684,
+    0.899,
+    1.113
+   ],
+   "span": 1.133,
+   "spawns": [
+    {
+     "fx": "explosions/plasma-explosion",
+     "family": "explosion",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.5,
+     "opts": {}
+    },
+    {
+     "fx": "arcane/mana-burst",
+     "family": "arcane",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.8,
+     "opts": {}
+    }
+   ],
+   "family": "explosion"
+  },
+  {
+   "key": "ether_loop",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.ether_loop",
+   "name": "迴旋光梭",
+   "note": "爆炸固定大小，偏大",
+   "event": "skill.fx strike",
+   "tick": 70,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 16.175,
+     "y": 15.5,
+     "r": 2.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/ether_loop.png",
+   "cell": {
+    "w": 256,
+    "h": 301
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "explosions/plasma-explosion",
+     "family": "explosion",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.4,
+     "opts": {}
+    },
+    {
+     "fx": "nature/root-snare",
+     "family": "nature",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.4,
+     "opts": {}
+    }
+   ],
+   "family": "explosion"
+  },
+  {
+   "key": "ice_fist_touch",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.ice_fist",
+   "name": "冰拳架式",
+   "note": "拳衝每打到一個敵人，都重播一次整套重拳特效",
+   "event": "skill.fx strike",
+   "tick": 75,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.172,
+     "y": 21.136,
+     "r": 0.55
+    },
+    {
+     "kind": "circle",
+     "x": 19.176,
+     "y": 21.159,
+     "r": 0.55
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/ice_fist_touch.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "melee/thrust",
+     "family": "blade",
+     "dx": 1.429,
+     "dy": -0.168,
+     "speed": 1.6,
+     "opts": {
+      "angle": -1.951,
+      "reach": 14.08
+     }
+    },
+    {
+     "fx": "impacts/ground-slam",
+     "family": "slam",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.6,
+     "opts": {
+      "reach": 9.24
+     }
+    },
+    {
+     "fx": "impacts/crit-hit",
+     "family": "blunt",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.4,
+     "opts": {
+      "height": 18
+     }
+    },
+    {
+     "fx": "ice/snowflake-burst",
+     "family": "ice",
+     "dx": 0,
+     "dy": 0,
+     "speed": 2.2,
+     "opts": {
+      "count": 10
+     }
+    },
+    {
+     "fx": "melee/thrust",
+     "family": "blade",
+     "dx": 1.429,
+     "dy": -0.168,
+     "speed": 1.6,
+     "opts": {
+      "angle": -1.951,
+      "reach": 14.08
+     }
+    },
+    {
+     "fx": "impacts/ground-slam",
+     "family": "slam",
+     "dx": 1.004,
+     "dy": 0.023,
+     "speed": 1.6,
+     "opts": {
+      "reach": 9.24
+     }
+    },
+    {
+     "fx": "impacts/crit-hit",
+     "family": "blunt",
+     "dx": 1.004,
+     "dy": 0.023,
+     "speed": 1.4,
+     "opts": {
+      "height": 18
+     }
+    },
+    {
+     "fx": "ice/snowflake-burst",
+     "family": "ice",
+     "dx": 1.004,
+     "dy": 0.023,
+     "speed": 2.2,
+     "opts": {
+      "count": 10
+     }
+    }
+   ],
+   "family": "blade"
+  },
+  {
+   "key": "gem_crimson_bloom_core",
+   "ticket": 13,
+   "audit": "A4",
+   "id": "essence.crimson_bloom_core",
+   "name": "猩紅爆裂",
+   "note": "爆炸固定大小（事件沒帶半徑：判定大小取自資料的 radius）",
+   "event": "essence.proc（elCrimsonBurst）",
+   "tick": 144,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 20.653,
+     "y": 22.335,
+     "r": 2
+    }
+   ],
+   "shapeFrom": "資料的 params.radius（事件沒帶半徑）",
+   "image": "docs/img/fx_compare/before/gem_crimson_bloom_core.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "shadow/dark-explosion",
+     "family": "shadow",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.8,
+     "opts": {}
+    }
+   ],
+   "family": "shadow"
+  },
+  {
+   "key": "gem_fever_seed",
+   "ticket": 13,
+   "audit": "A4",
+   "id": "essence.fever_seed",
+   "name": "熱疫種子",
+   "note": "爆炸固定大小",
+   "event": "essence.proc（elFeverBurst）",
+   "tick": 129,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 19.941,
+     "y": 23.507,
+     "r": 1.95
+    },
+    {
+     "kind": "circle",
+     "x": 19.581,
+     "y": 22.644,
+     "r": 2.4
+    },
+    {
+     "kind": "circle",
+     "x": 20.824,
+     "y": 22.608,
+     "r": 2.85
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/gem_fever_seed.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "explosions/small-explosion",
+     "family": "explosion",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.6,
+     "stopAfter": 2.216666666666667,
+     "opts": {}
+    },
+    {
+     "fx": "explosions/small-explosion",
+     "family": "explosion",
+     "dx": -0.36,
+     "dy": -0.863,
+     "speed": 1.6,
+     "stopAfter": 2.216666666666667,
+     "opts": {}
+    },
+    {
+     "fx": "explosions/small-explosion",
+     "family": "explosion",
+     "dx": 0.883,
+     "dy": -0.899,
+     "speed": 1.6,
+     "stopAfter": 2.216666666666667,
+     "opts": {}
+    }
+   ],
+   "family": "explosion"
+  },
+  {
+   "key": "gem_ember_step_mine",
+   "ticket": 13,
+   "audit": "A4",
+   "id": "essence.ember_step_mine",
+   "name": "步步為雷",
+   "note": "爆炸固定大小",
+   "event": "essence.proc（elEmberMine）",
+   "tick": 136,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 20.145,
+     "y": 24.939,
+     "r": 2.8
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/gem_ember_step_mine.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.331,
+    0.623,
+    0.914,
+    1.205,
+    1.497
+   ],
+   "span": 1.517,
+   "spawns": [
+    {
+     "fx": "explosions/small-explosion",
+     "family": "explosion",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.6,
+     "stopAfter": 1.2166666666666666,
+     "opts": {
+      "size": 1.3
+     }
+    }
+   ],
+   "family": "explosion"
+  },
+  {
+   "key": "gem_dusk_core",
+   "ticket": 13,
+   "audit": "A4",
+   "id": "essence.dusk_core",
+   "name": "暗爆精華",
+   "note": "內爆固定大小（事件沒帶半徑：判定大小取自資料的 radius）",
+   "event": "essence.proc（void）",
+   "tick": 6,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 19.022,
+     "y": 21.096,
+     "r": 2
+    }
+   ],
+   "shapeFrom": "資料的 params.radius（事件沒帶半徑）",
+   "image": "docs/img/fx_compare/before/gem_dusk_core.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "explosions/implosion",
+     "family": "implosion",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {}
+    }
+   ],
+   "family": "implosion"
+  },
+  {
+   "key": "gem_stillflash_seal",
+   "ticket": 13,
+   "audit": "A4",
+   "id": "essence.stillflash_seal",
+   "name": "閃光精華",
+   "note": "光芒固定大小，比判定小",
+   "event": "essence.proc（ecr_stillflash）",
+   "tick": 21,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 20,
+     "y": 23.133,
+     "r": 4.112
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/gem_stillflash_seal.png",
+   "cell": {
+    "w": 260,
+    "h": 260
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.211,
+    0.383,
+    0.554,
+    0.725,
+    0.897
+   ],
+   "span": 0.917,
+   "spawns": [
+    {
+     "fx": "holy/sunburst",
+     "family": "holy",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.5,
+     "stopAfter": 0.6166666666666667,
+     "opts": {}
+    }
+   ],
+   "family": "holy"
+  },
+  {
+   "key": "gem_sealed_arcanum",
+   "ticket": 13,
+   "audit": "A4",
+   "id": "essence.sealed_arcanum",
+   "name": "金光爆裂",
+   "note": "光芒固定大小，比判定小",
+   "event": "essence.proc（elArcanumBlast）",
+   "tick": 18,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 20,
+     "y": 23.133,
+     "r": 4.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/gem_sealed_arcanum.png",
+   "cell": {
+    "w": 272,
+    "h": 272
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.211,
+    0.383,
+    0.554,
+    0.725,
+    0.897
+   ],
+   "span": 0.917,
+   "spawns": [
+    {
+     "fx": "holy/sunburst",
+     "family": "holy",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.6,
+     "stopAfter": 0.6166666666666667,
+     "opts": {}
+    }
+   ],
+   "family": "holy"
+  },
+  {
+   "key": "frost_fan",
+   "ticket": 14,
+   "audit": "A1",
+   "id": "skill.frost_fan",
+   "name": "冰霜扇擊",
+   "note": "寒風的錐比判定窄，大小固定",
+   "event": "skill.fx strike",
+   "tick": 12,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 20,
+     "y": 23.133,
+     "r": 6.5,
+     "dir": -2.018,
+     "halfArc": 0.698
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/frost_fan.png",
+   "cell": {
+    "w": 256,
+    "h": 232
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.201,
+    0.363,
+    0.524,
+    0.685,
+    0.847
+   ],
+   "span": 0.867,
+   "spawns": [
+    {
+     "fx": "ice/frost-breath",
+     "family": "ice",
+     "dx": -0.26,
+     "dy": -0.791,
+     "speed": 1,
+     "stopAfter": 0.5666666666666667,
+     "opts": {
+      "angle": -2.018,
+      "power": 1.3,
+      "spread": 0.5
+     }
+    }
+   ],
+   "family": "ice"
+  },
+  {
+   "key": "ember_muzzle",
+   "ticket": 14,
+   "audit": "A1",
+   "id": "skill.ember_muzzle",
+   "name": "烈焰霰彈",
+   "note": "火舌只有判定一半寬；近區（內圈）看不出來",
+   "event": "skill.fx strike（含次要判定）",
+   "tick": 5,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 20,
+     "y": 23.133,
+     "r": 2.9,
+     "dir": -2.018,
+     "halfArc": 0.53
+    },
+    {
+     "kind": "arc",
+     "x": 20,
+     "y": 23.133,
+     "r": 6.35,
+     "dir": -2.018,
+     "halfArc": 0.528
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/ember_muzzle.png",
+   "cell": {
+    "w": 256,
+    "h": 233
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.201,
+    0.363,
+    0.524,
+    0.685,
+    0.847
+   ],
+   "span": 0.867,
+   "spawns": [
+    {
+     "fx": "fire/fire-breath",
+     "family": "fire",
+     "dx": -0.247,
+     "dy": -0.764,
+     "speed": 1,
+     "stopAfter": 0.5666666666666667,
+     "opts": {
+      "angle": -2.018
+     }
+    }
+   ],
+   "family": "fire"
+  },
+  {
+   "key": "searing_charge",
+   "ticket": 14,
+   "audit": "A1",
+   "id": "skill.searing_charge",
+   "name": "烈焰突斬",
+   "note": "側視的刀光轉向後偏到一邊，蓋不到身前的半圓",
+   "event": "skill.fx strike",
+   "tick": 15,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 19.319,
+     "y": 21.714,
+     "r": 2,
+     "dir": -2.018,
+     "halfArc": 1.571
+    },
+    {
+     "kind": "arc",
+     "x": 19.319,
+     "y": 21.714,
+     "r": 2,
+     "dir": -2.018,
+     "halfArc": 1.571
+    },
+    {
+     "kind": "arc",
+     "x": 19.319,
+     "y": 21.714,
+     "r": 2,
+     "dir": -2.018,
+     "halfArc": 1.571
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/searing_charge.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.171,
+    0.303,
+    0.434,
+    0.565,
+    0.697
+   ],
+   "span": 0.717,
+   "spawns": [
+    {
+     "fx": "melee/sword-slash",
+     "family": "blade",
+     "dx": 1.439,
+     "dy": 0.467,
+     "speed": 1.4,
+     "opts": {
+      "angle": -1.268
+     }
+    },
+    {
+     "fx": "fire/fire-ring",
+     "family": "fire",
+     "dx": 0,
+     "dy": 0,
+     "speed": 2,
+     "stopAfter": 0.4166666666666667,
+     "opts": {
+      "reach": 32
+     }
+    },
+    {
+     "fx": "melee/sword-slash",
+     "family": "blade",
+     "dx": 1.439,
+     "dy": 0.467,
+     "speed": 1.4,
+     "opts": {
+      "angle": -1.268
+     }
+    },
+    {
+     "fx": "fire/fire-ring",
+     "family": "fire",
+     "dx": 0,
+     "dy": 0,
+     "speed": 2,
+     "stopAfter": 0.4166666666666667,
+     "opts": {
+      "reach": 32
+     }
+    },
+    {
+     "fx": "melee/sword-slash",
+     "family": "blade",
+     "dx": 1.439,
+     "dy": 0.467,
+     "speed": 1.4,
+     "opts": {
+      "angle": -1.268
+     }
+    },
+    {
+     "fx": "fire/fire-ring",
+     "family": "fire",
+     "dx": 0,
+     "dy": 0,
+     "speed": 2,
+     "stopAfter": 0.4166666666666667,
+     "opts": {
+      "reach": 32
+     }
+    }
+   ],
+   "family": "blade"
+  },
+  {
+   "key": "mercy_hammer",
+   "ticket": 14,
+   "audit": "A1",
+   "id": "skill.mercy_hammer",
+   "name": "光弧重錘",
+   "note": "被動第四下：側視橫掃，約一半畫在身後",
+   "event": "skill.fx strike",
+   "tick": 175,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 19.506,
+     "y": 24.261,
+     "r": 5.818,
+     "dir": -1.988,
+     "halfArc": 1.771
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/mercy_hammer.png",
+   "cell": {
+    "w": 312,
+    "h": 275
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "melee/spear-sweep",
+     "family": "blade",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.4,
+     "opts": {
+      "angle": -1.988
+     }
+    },
+    {
+     "fx": "holy/feather-burst",
+     "family": "holy",
+     "dx": -1.888,
+     "dy": -4.255,
+     "speed": 1.6,
+     "opts": {}
+    }
+   ],
+   "family": "blade"
+  },
+  {
+   "key": "steadfast_anvil",
+   "ticket": 14,
+   "audit": "A1",
+   "id": "skill.steadfast_anvil",
+   "name": "鐵砧之心",
+   "note": "被動第四下：只有一面小盾，推開的範圍沒有表示",
+   "event": "skill.fx strike",
+   "tick": 195,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 19.506,
+     "y": 24.261,
+     "r": 5.818,
+     "dir": -2.002,
+     "halfArc": 1.771
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/steadfast_anvil.png",
+   "cell": {
+    "w": 312,
+    "h": 277
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.088,
+    0.136,
+    0.184,
+    0.232,
+    0.28
+   ],
+   "span": 0.3,
+   "spawns": [],
+   "family": null
+  },
+  {
+   "key": "flaming_whip",
+   "ticket": 14,
+   "audit": "A1",
+   "id": "skill.flaming_whip",
+   "name": "火舌長鞭",
+   "note": "長度對了，但只有一條鞭線，扇形兩側沒有東西（低優先）",
+   "event": "skill.fx strike",
+   "tick": 9,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 20,
+     "y": 23.133,
+     "r": 5,
+     "dir": -2.018,
+     "halfArc": 1.047
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/flaming_whip.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.211,
+    0.383,
+    0.554,
+    0.725,
+    0.897
+   ],
+   "span": 0.917,
+   "spawns": [
+    {
+     "fx": "impacts/hit-flash",
+     "family": "blunt",
+     "dx": -1.731,
+     "dy": -3.606,
+     "speed": 1.4,
+     "opts": {}
+    },
+    {
+     "fx": "explosions/small-explosion",
+     "family": "explosion",
+     "dx": -1.731,
+     "dy": -3.606,
+     "speed": 2,
+     "stopAfter": 0.6166666666666667,
+     "opts": {
+      "size": 0.35
+     }
+    }
+   ],
+   "family": "blunt"
+  },
+  {
+   "key": "wall_breaker",
+   "ticket": 14,
+   "audit": "A3",
+   "id": "skill.wall_breaker",
+   "name": "破牆重掌",
+   "note": "判定的後段約四成沒有特效",
+   "event": "skill.fx strike",
+   "tick": 6,
+   "shapes": [
+    {
+     "kind": "rect",
+     "x": 20,
+     "y": 23.133,
+     "dir": -2.018,
+     "offset": 4.5,
+     "length": 6,
+     "width": 5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/wall_breaker.png",
+   "cell": {
+    "w": 256,
+    "h": 254
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "impacts/blunt-hit",
+     "family": "blunt",
+     "dx": -1.168,
+     "dy": -2.434,
+     "speed": 1,
+     "opts": {
+      "angle": -2.018
+     }
+    },
+    {
+     "fx": "impacts/ground-slam",
+     "family": "slam",
+     "dx": -1.168,
+     "dy": -2.434,
+     "speed": 2,
+     "opts": {
+      "reach": 40
+     }
+    }
+   ],
+   "family": "blunt"
+  },
+  {
+   "key": "scorch_slam_min",
+   "ticket": 14,
+   "audit": "A3",
+   "id": "skill.scorch_slam",
+   "name": "烈陽重錘",
+   "note": "只蓋到中間一小段（最小蓄力）",
+   "event": "skill.fx strike",
+   "tick": 16,
+   "shapes": [
+    {
+     "kind": "rect",
+     "x": 20,
+     "y": 23.333,
+     "dir": -2.019,
+     "offset": 1.205,
+     "length": 4.018,
+     "width": 1.857
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/scorch_slam_min.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "impacts/heavy-landing",
+     "family": "slam",
+     "dx": -0.522,
+     "dy": -1.086,
+     "speed": 1.4,
+     "opts": {}
+    },
+    {
+     "fx": "fire/fire-ring",
+     "family": "fire",
+     "dx": -0.522,
+     "dy": -1.086,
+     "speed": 1.6,
+     "opts": {
+      "reach": 40
+     }
+    }
+   ],
+   "family": "slam"
+  },
+  {
+   "key": "scorch_slam_full",
+   "ticket": 14,
+   "audit": "A3",
+   "id": "skill.scorch_slam",
+   "name": "烈陽重錘",
+   "note": "只蓋到中間一小段（滿蓄）",
+   "event": "skill.fx strike",
+   "tick": 78,
+   "shapes": [
+    {
+     "kind": "rect",
+     "x": 19.263,
+     "y": 23.864,
+     "dir": -1.809,
+     "offset": 2.742,
+     "length": 9.141,
+     "width": 3.375
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/scorch_slam_full.png",
+   "cell": {
+    "w": 256,
+    "h": 283
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "impacts/heavy-landing",
+     "family": "slam",
+     "dx": -0.646,
+     "dy": -2.665,
+     "speed": 1.4,
+     "opts": {}
+    },
+    {
+     "fx": "fire/fire-ring",
+     "family": "fire",
+     "dx": -0.646,
+     "dy": -2.665,
+     "speed": 1.6,
+     "opts": {
+      "reach": 40
+     }
+    }
+   ],
+   "family": "slam"
+  },
+  {
+   "key": "burning_fist",
+   "ticket": 14,
+   "audit": "A3",
+   "id": "skill.burning_fist",
+   "name": "燃燒之拳",
+   "note": "被動：特效只到判定的一半長",
+   "event": "skill.fx strike",
+   "tick": 53,
+   "shapes": [
+    {
+     "kind": "rect",
+     "x": 20.065,
+     "y": 22.841,
+     "dir": -1.353,
+     "offset": 3.5,
+     "length": 9.5,
+     "width": 4.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/burning_fist.png",
+   "cell": {
+    "w": 256,
+    "h": 292
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.251,
+    0.463,
+    0.674,
+    0.885,
+    1.097
+   ],
+   "span": 1.117,
+   "spawns": [
+    {
+     "fx": "impacts/blunt-hit",
+     "family": "blunt",
+     "dx": 0.757,
+     "dy": -3.417,
+     "speed": 1,
+     "opts": {}
+    },
+    {
+     "fx": "fire/spirit-flame",
+     "family": "fire",
+     "dx": 0.757,
+     "dy": -3.417,
+     "speed": 1.6,
+     "stopAfter": 0.8166666666666667,
+     "opts": {}
+    },
+    {
+     "fx": "melee/uppercut",
+     "family": "blunt",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.4,
+     "opts": {
+      "angle": -1.353
+     }
+    }
+   ],
+   "family": "blunt"
+  },
+  {
+   "key": "justice_guillotine",
+   "ticket": 14,
+   "audit": "A3",
+   "id": "skill.justice_guillotine",
+   "name": "審判巨劍",
+   "note": "側視的巨劍刀光往前偏，不在判定上",
+   "event": "skill.fx strike",
+   "tick": 41,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 19.271,
+     "y": 21.979,
+     "r": 3.2,
+     "dir": -2.018
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/justice_guillotine.png",
+   "cell": {
+    "w": 256,
+    "h": 231
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "melee/heavy-cleave",
+     "family": "blade",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.2,
+     "opts": {
+      "angle": -2.018
+     }
+    },
+    {
+     "fx": "impacts/ground-slam",
+     "family": "slam",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.4,
+     "opts": {
+      "reach": 51.2
+     }
+    }
+   ],
+   "family": "blade"
+  },
+  {
+   "key": "spare_frost_guard_min",
+   "ticket": null,
+   "audit": "A1（已修）",
+   "id": "skill.frost_guard",
+   "name": "霜盾橫掃",
+   "note": "2026-12-05 已修（寒霜錐照半徑與張角）；最小蓄力",
+   "event": "skill.fx strike",
+   "tick": 11,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 20,
+     "y": 23.333,
+     "r": 2.833,
+     "dir": -2.019,
+     "halfArc": 1.159
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/spare_frost_guard_min.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.228,
+    0.416,
+    0.604,
+    0.792,
+    0.98
+   ],
+   "span": 1,
+   "spawns": [
+    {
+     "fx": "custom/frost-cone",
+     "family": "ice",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "aim": -2.019,
+      "halfArc": 1.159,
+      "radius": 45.333
+     }
+    }
+   ],
+   "family": "ice"
+  },
+  {
+   "key": "spare_frost_guard_full",
+   "ticket": null,
+   "audit": "A1（已修）",
+   "id": "skill.frost_guard",
+   "name": "霜盾橫掃",
+   "note": "2026-12-05 已修；滿蓄",
+   "event": "skill.fx strike",
+   "tick": 73,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 19.263,
+     "y": 23.864,
+     "r": 5,
+     "dir": -1.809,
+     "halfArc": 1.885
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/spare_frost_guard_full.png",
+   "cell": {
+    "w": 288,
+    "h": 250
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.228,
+    0.416,
+    0.604,
+    0.792,
+    0.98
+   ],
+   "span": 1,
+   "spawns": [
+    {
+     "fx": "custom/frost-cone",
+     "family": "ice",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "aim": -1.809,
+      "halfArc": 1.885,
+      "radius": 80
+     }
+    }
+   ],
+   "family": "ice"
+  },
+  {
+   "key": "spare_glacial_hammer",
+   "ticket": null,
+   "audit": "A1／B2",
+   "id": "skill.glacial_hammer",
+   "name": "冰川巨槌",
+   "note": "大小對；畫法是平塗扇形",
+   "event": "skill.fx strike",
+   "tick": 27,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 20,
+     "y": 23.133,
+     "r": 7,
+     "dir": -2.018,
+     "halfArc": 0.436
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/spare_glacial_hammer.png",
+   "cell": {
+    "w": 256,
+    "h": 240
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "ice/frost-nova",
+     "family": "ice",
+     "dx": -1.779,
+     "dy": -3.705,
+     "speed": 1.6,
+     "opts": {
+      "reach": 35
+     }
+    },
+    {
+     "fx": "custom/arc-sweep",
+     "family": "blade",
+     "dx": 0,
+     "dy": 0,
+     "speed": 0.9,
+     "opts": {
+      "aim": -2.018,
+      "halfArc": 0.436,
+      "radius": 112
+     }
+    }
+   ],
+   "family": "ice"
+  },
+  {
+   "key": "spare_slice_throat",
+   "ticket": null,
+   "audit": "A1／B1（已修）",
+   "id": "skill.slice_throat",
+   "name": "割喉暗刃",
+   "note": "2026-12-05 已換成月牙斬",
+   "event": "skill.fx strike",
+   "tick": 30,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 20,
+     "y": 23.133,
+     "r": 5,
+     "dir": -2.018,
+     "halfArc": 1.047
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/spare_slice_throat.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.208,
+    0.376,
+    0.544,
+    0.712,
+    0.88
+   ],
+   "span": 0.9,
+   "spawns": [
+    {
+     "fx": "custom/crescent-slash",
+     "family": "blade",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "aim": -2.018,
+      "halfArc": 1.047,
+      "radius": 76,
+      "width": 14
+     }
+    },
+    {
+     "fx": "impacts/crit-hit",
+     "family": "blunt",
+     "dx": -1.731,
+     "dy": -3.606,
+     "speed": 1,
+     "opts": {}
+    }
+   ],
+   "family": "blade"
+  },
+  {
+   "key": "spare_shout_of_oblivion",
+   "ticket": null,
+   "audit": "A1／B2",
+   "id": "skill.shout_of_oblivion",
+   "name": "湮滅戰吼",
+   "note": "大小對；畫法是平塗扇形",
+   "event": "skill.fx strike",
+   "tick": 63,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 19.349,
+     "y": 23.662,
+     "r": 20,
+     "dir": -2.018,
+     "halfArc": 0.524
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/before/spare_shout_of_oblivion.png",
+   "cell": {
+    "w": 417,
+    "h": 462
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.188,
+    0.336,
+    0.484,
+    0.632,
+    0.78
+   ],
+   "span": 0.8,
+   "spawns": [
+    {
+     "fx": "custom/cone-wave",
+     "family": "shadow",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "aim": -2.018,
+      "halfArc": 0.524,
+      "radius": 320
+     }
+    }
+   ],
+   "family": "shadow"
+  }
+ ],
+ "screenshots": [
+  {
+   "key": "hand_guard_arc",
+   "ticket": 15,
+   "name": "格擋時面前的青銅弧",
+   "where": "src/render/draw_world.js drawHeroBody（hero.guard）",
+   "skill": "skill.riposte",
+   "when": "hero.guard.until > tick",
+   "extra": 6,
+   "note": "同時還有配方播的格擋範圍（custom/guard-arc）；手寫的是貼著英雄的那道弧線",
+   "skillName": "格擋飛刃",
+   "image": "docs/img/fx_compare/before/hand_guard_arc.png"
+  },
+  {
+   "key": "hand_resolve_glow",
+   "ticket": 15,
+   "name": "架式的腳下青光",
+   "where": "src/render/draw_world.js drawHeroBody（resolve 的 activeUntil）",
+   "skill": "skill.resolve",
+   "when": "這個記憶的 state.activeUntil > tick",
+   "extra": 20,
+   "note": "同時還有配方播的符文圈（cast.resolve）；手寫的是腳下的青色橢圓",
+   "skillName": "爆裂架式",
+   "image": "docs/img/fx_compare/before/hand_resolve_glow.png"
+  },
+  {
+   "key": "hand_shield_ring",
+   "ticket": 15,
+   "name": "護盾的橢圓圈",
+   "where": "src/render/draw_world.js drawHeroBody（hero.shields）",
+   "skill": "skill.frost_fan",
+   "when": "hero.shields.length > 0",
+   "extra": 40,
+   "note": "英雄身上的白色橢圓圈",
+   "skillName": "冰霜扇擊",
+   "image": "docs/img/fx_compare/before/hand_shield_ring.png"
+  },
+  {
+   "key": "hand_afterimage",
+   "ticket": 15,
+   "name": "迴避與位移的殘影",
+   "where": "src/render/draw_world.js（ghosts／afterimages）",
+   "skill": "skill.quickstep",
+   "when": "hero.action.kind === \"dash\" 而且 action.t >= 4",
+   "extra": 0,
+   "note": "英雄身後青綠色的剪影",
+   "skillName": "追風步",
+   "image": "docs/img/fx_compare/before/hand_afterimage.png"
+  },
+  {
+   "key": "hand_charge_glow",
+   "ticket": 15,
+   "name": "蓄力時武器上的光線",
+   "where": "src/render/draw_world.js drawSword 的 glow",
+   "skill": "skill.forge_throw",
+   "when": "hero.action.kind === \"charge\" 而且 action.t >= 35",
+   "extra": 0,
+   "note": "武器上的亮線（外面的圈是蓄力範圍預覽，不在這次更換的範圍）",
+   "skillName": "巨冰投擲",
+   "image": "docs/img/fx_compare/before/hand_charge_glow.png"
+  },
+  {
+   "key": "hand_mark_reticle",
+   "ticket": 15,
+   "name": "標記的準星圈",
+   "where": "src/render/overlay.js（markers 的 reticle）",
+   "skill": "skill.ink_nail",
+   "when": "這個記憶的 state.markId 有值而且 recastUntil > tick",
+   "extra": 3,
+   "note": "被標記的敵人身上橘色的細圈與中心小方塊",
+   "skillName": "追影飛釘",
+   "image": "docs/img/fx_compare/before/hand_mark_reticle.png"
+  }
+ ]
+}

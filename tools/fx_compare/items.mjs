@@ -1,0 +1,84 @@
+// 對照頁的項目清單（架構整理第 2 輪，docs/arch/R2_FX_FACTS.md）：這一輪預定會改到畫面的每一項——哪個記憶／精華、哪一個事件、怎麼讓它發生。
+// 呼叫者：tools/fx_compare/capture.mjs（照這份清單錄下解析結果、畫成圖）。之後的票要多改一項，先在這裡加一筆並補截「改之前」。
+// 欄位：key＝圖檔名；ticket＝哪張票會改它（null＝備用：這一輪不一定動，先留底）；audit＝稽核文件的哪一節；skillId／gem＝對象；
+//       pick(ev)＝要截的事件；nth＝第幾次發生（0＝第一次）；release＝蓄力類第幾個 tick 放開；script／total＝自訂按鍵、總 tick 數；eachTick(i, world)＝每個 tick 先動的手腳（例：把敵人排到衝刺的路上）；
+//       note＝這一項哪裡不對（給對照頁看的人）。
+
+import { lineUp } from "../../tests/arena.mjs";
+
+const fxOf = (id, phase, test = () => true) => (ev) => ev.kind === "skill.fx" && ev.skillId === id && ev.phase === phase && !!ev.shape && test(ev);
+const strike = (id, test) => fxOf(id, "strike", test);
+const zone = (id, test) => fxOf(id, "zone", test);
+const proc = (subKind) => (ev) => ev.kind === "essence.proc" && ev.subKind === subKind;
+const MIN = 8, FULL = 150; // 蓄力：按下後第幾個 tick 放開（最小／滿蓄）
+
+export const ITEMS = [
+  // ---- 票 #12：大小設定無效的 12 筆（fit 指到這個特效沒有的選項）----
+  { key: "ice_block", ticket: 12, audit: "A2", skillId: "skill.ice_block", pick: strike("skill.ice_block"), note: "冰環的大小設定沒作用，用預設大小（比判定大將近一倍）" },
+  { key: "ice_dash", ticket: 12, audit: "A2", skillId: "skill.ice_dash", pick: strike("skill.ice_dash"), note: "冰環的大小設定沒作用" },
+  { key: "bone_crusher_touch", ticket: 12, audit: "A2", skillId: "skill.bone_crusher", pick: strike("skill.bone_crusher", (ev) => ev.shape.r < 2.5), note: "拖行中每次接觸：地震的大小設定沒作用，每一下都是整個大地震" },
+  { key: "bone_crusher_final", ticket: 12, audit: "A2", skillId: "skill.bone_crusher", pick: strike("skill.bone_crusher", (ev) => ev.shape.r >= 2.5), note: "最後的爆炸：地震的大小設定沒作用" },
+  { key: "anvil_sanctum_zone", ticket: 12, audit: "A2", skillId: "skill.anvil_sanctum", pick: zone("skill.anvil_sanctum"), note: "治療圈的大小設定沒作用" },
+  { key: "her_world", ticket: 12, audit: "A2", skillId: "skill.her_world", total: 700, pick: strike("skill.her_world"), note: "這個爆炸沒有大小選項，設定沒作用（約 1.5 倍）" },
+  { key: "dusk_rain_zone", ticket: 12, audit: "A2", skillId: "skill.dusk_rain", pick: zone("skill.dusk_rain"), note: "咒印沒有大小選項，設定沒作用（約 2 倍）" },
+  { key: "warm_rift", ticket: 12, audit: "A2", skillId: "skill.warm_rift", pick: strike("skill.warm_rift"), note: "光芒的大小設定沒作用（這個記憶目前拿不到）" },
+  { key: "echo_ring_zone", ticket: 12, audit: "A2", skillId: "skill.echo_ring", pick: zone("skill.echo_ring"), note: "法陣的大小設定沒作用（這個記憶目前拿不到）" },
+  { key: "corrosive_trail_zone", ticket: 12, audit: "A2", skillId: "skill.corrosive_trail", pick: zone("skill.corrosive_trail"), note: "毒池的大小設定沒作用（選項叫寬度）" },
+  { key: "purgatory_zone", ticket: 12, audit: "A2", skillId: "skill.purgatory", pick: zone("skill.purgatory"), note: "預警的暗焰大小設定沒作用" },
+  { key: "leaf_hound_call_zone", ticket: 12, audit: "A2", skillId: "skill.leaf_hound_call", pick: zone("skill.leaf_hound_call"), note: "葉旋的大小設定沒作用" },
+  { key: "forge_throw_min", ticket: 12, audit: "A2", skillId: "skill.forge_throw", release: MIN, pick: strike("skill.forge_throw"), note: "落地的雪花大小設定沒作用（最小蓄力）" },
+  { key: "forge_throw_full", ticket: 12, audit: "A2", skillId: "skill.forge_throw", release: FULL, pick: strike("skill.forge_throw"), note: "落地的雪花大小設定沒作用（滿蓄）" },
+
+  // ---- 票 #13：稽核 A2（圓形與區域，固定大小）----
+  { key: "mist_veil", ticket: 13, audit: "A2", skillId: "skill.mist_veil", pick: strike("skill.mist_veil"), note: "爆炸固定大小，比判定大" },
+  { key: "phase_shift", ticket: 13, audit: "A2", skillId: "skill.phase_shift", pick: strike("skill.phase_shift", (ev) => !ev.secondary), note: "衝擊波固定大小，比判定小" },
+  { key: "clutches_of_malice", ticket: 13, audit: "A2", skillId: "skill.clutches_of_malice", pick: strike("skill.clutches_of_malice", (ev) => !ev.secondary), note: "觸手固定大小，不跟著判定" },
+  { key: "anti_gravity_zone", ticket: 13, audit: "A2", skillId: "skill.anti_gravity", pick: zone("skill.anti_gravity"), note: "浮空區域固定大小" },
+  { key: "anti_gravity", ticket: 13, audit: "A2", skillId: "skill.anti_gravity", pick: strike("skill.anti_gravity"), note: "落地的爆炸固定大小" },
+  { key: "nova_burst_min", ticket: 13, audit: "A2", skillId: "skill.nova_burst", release: MIN, pick: strike("skill.nova_burst"), note: "爆發固定大小：最小蓄力時大很多倍" },
+  { key: "nova_burst_full", ticket: 13, audit: "A2", skillId: "skill.nova_burst", release: 70, pick: strike("skill.nova_burst"), note: "爆發固定大小：滿蓄才接近" },
+  { key: "ether_loop", ticket: 13, audit: "A2", skillId: "skill.ether_loop", pick: strike("skill.ether_loop"), note: "爆炸固定大小，偏大" },
+  { key: "ice_fist_touch", ticket: 13, audit: "A2", skillId: "skill.ice_fist", eachTick: (i, world) => { if (i === 69) lineUp(world, 3, { hold: true }); }, pick: strike("skill.ice_fist", (ev) => ev.shape.kind === "circle"), note: "拳衝每打到一個敵人，都重播一次整套重拳特效" },
+  // ---- 票 #13：稽核 A4（精華，固定大小）----
+  { key: "gem_crimson_bloom_core", ticket: 13, audit: "A4", gem: "essence.crimson_bloom_core", pick: proc("elCrimsonBurst"), note: "爆炸固定大小（事件沒帶半徑：判定大小取自資料的 radius）" },
+  { key: "gem_fever_seed", ticket: 13, audit: "A4", gem: "essence.fever_seed", host: "skill.flaming_whip", pick: proc("elFeverBurst"), note: "爆炸固定大小" },
+  { key: "gem_ember_step_mine", ticket: 13, audit: "A4", gem: "essence.ember_step_mine", pick: proc("elEmberMine"), note: "爆炸固定大小" },
+  { key: "gem_dusk_core", ticket: 13, audit: "A4", gem: "essence.dusk_core", pick: proc("void"), note: "內爆固定大小（事件沒帶半徑：判定大小取自資料的 radius）" },
+  { key: "gem_stillflash_seal", ticket: 13, audit: "A4", gem: "essence.stillflash_seal", pick: proc("ecr_stillflash"), note: "光芒固定大小，比判定小" },
+  { key: "gem_sealed_arcanum", ticket: 13, audit: "A4", gem: "essence.sealed_arcanum", pick: proc("elArcanumBlast"), note: "光芒固定大小，比判定小" },
+
+  // ---- 票 #14：稽核 A1（扇形）----
+  { key: "frost_fan", ticket: 14, audit: "A1", skillId: "skill.frost_fan", pick: strike("skill.frost_fan"), note: "寒風的錐比判定窄，大小固定" },
+  { key: "ember_muzzle", ticket: 14, audit: "A1", skillId: "skill.ember_muzzle", pick: strike("skill.ember_muzzle"), note: "火舌只有判定一半寬；近區（內圈）看不出來" },
+  { key: "searing_charge", ticket: 14, audit: "A1", skillId: "skill.searing_charge", pick: strike("skill.searing_charge", (ev) => ev.shape.kind === "arc"), note: "側視的刀光轉向後偏到一邊，蓋不到身前的半圓" },
+  { key: "mercy_hammer", ticket: 14, audit: "A1", skillId: "skill.mercy_hammer", pick: strike("skill.mercy_hammer"), note: "被動第四下：側視橫掃，約一半畫在身後" },
+  { key: "steadfast_anvil", ticket: 14, audit: "A1", skillId: "skill.steadfast_anvil", pick: strike("skill.steadfast_anvil"), note: "被動第四下：只有一面小盾，推開的範圍沒有表示" },
+  { key: "flaming_whip", ticket: 14, audit: "A1", skillId: "skill.flaming_whip", pick: strike("skill.flaming_whip"), note: "長度對了，但只有一條鞭線，扇形兩側沒有東西（低優先）" },
+  // ---- 票 #14：稽核 A3（長方形）----
+  { key: "wall_breaker", ticket: 14, audit: "A3", skillId: "skill.wall_breaker", pick: strike("skill.wall_breaker"), note: "判定的後段約四成沒有特效" },
+  { key: "scorch_slam_min", ticket: 14, audit: "A3", skillId: "skill.scorch_slam", release: MIN, pick: strike("skill.scorch_slam"), note: "只蓋到中間一小段（最小蓄力）" },
+  { key: "scorch_slam_full", ticket: 14, audit: "A3", skillId: "skill.scorch_slam", release: 70, pick: strike("skill.scorch_slam"), note: "只蓋到中間一小段（滿蓄）" },
+  { key: "burning_fist", ticket: 14, audit: "A3", skillId: "skill.burning_fist", pick: strike("skill.burning_fist"), note: "被動：特效只到判定的一半長" },
+  { key: "justice_guillotine", ticket: 14, audit: "A3", skillId: "skill.justice_guillotine", pick: strike("skill.justice_guillotine"), note: "側視的巨劍刀光往前偏，不在判定上" },
+
+  // ---- 備用（稽核說大小對、問題在畫法；這一輪不一定動，先留底）----
+  { key: "spare_frost_guard_min", ticket: null, audit: "A1（已修）", skillId: "skill.frost_guard", release: MIN, pick: strike("skill.frost_guard"), note: "2026-12-05 已修（寒霜錐照半徑與張角）；最小蓄力" },
+  { key: "spare_frost_guard_full", ticket: null, audit: "A1（已修）", skillId: "skill.frost_guard", release: 70, pick: strike("skill.frost_guard"), note: "2026-12-05 已修；滿蓄" },
+  { key: "spare_glacial_hammer", ticket: null, audit: "A1／B2", skillId: "skill.glacial_hammer", total: 400, pick: strike("skill.glacial_hammer"), note: "大小對；畫法是平塗扇形" },
+  { key: "spare_slice_throat", ticket: null, audit: "A1／B1（已修）", skillId: "skill.slice_throat", pick: strike("skill.slice_throat", (ev) => !ev.secondary), note: "2026-12-05 已換成月牙斬" },
+  { key: "spare_shout_of_oblivion", ticket: null, audit: "A1／B2", skillId: "skill.shout_of_oblivion", total: 400, pick: strike("skill.shout_of_oblivion"), note: "大小對；畫法是平塗扇形" },
+];
+
+/**
+ * 六種手寫的技能畫面（票 #15）：不在特效配方裡，只能從真的遊戲畫面截（docs/img/fx_compare/before/<key>.png，裁成英雄周圍 300×220）。
+ * 截法（2026-12-08）：預覽分頁開 /?mute=1 → __db.freeze(true) → __db.actions.previewSkill(skill)（圖鑑的全畫面預覽：英雄對著木樁反覆施放，不會動到存檔）
+ * → 一次 __db.advance(1) 直到 when 成立、再多走 extra 個 tick → 截 #game 畫布 → 以畫面中心裁切。改之後的圖用同一套步驟截到 after/。
+ */
+export const SCREENSHOTS = [
+  { key: "hand_guard_arc", ticket: 15, name: "格擋時面前的青銅弧", where: "src/render/draw_world.js drawHeroBody（hero.guard）", skill: "skill.riposte", when: "hero.guard.until > tick", extra: 6, note: "同時還有配方播的格擋範圍（custom/guard-arc）；手寫的是貼著英雄的那道弧線" },
+  { key: "hand_resolve_glow", ticket: 15, name: "架式的腳下青光", where: "src/render/draw_world.js drawHeroBody（resolve 的 activeUntil）", skill: "skill.resolve", when: "這個記憶的 state.activeUntil > tick", extra: 20, note: "同時還有配方播的符文圈（cast.resolve）；手寫的是腳下的青色橢圓" },
+  { key: "hand_shield_ring", ticket: 15, name: "護盾的橢圓圈", where: "src/render/draw_world.js drawHeroBody（hero.shields）", skill: "skill.frost_fan", when: "hero.shields.length > 0", extra: 40, note: "英雄身上的白色橢圓圈" },
+  { key: "hand_afterimage", ticket: 15, name: "迴避與位移的殘影", where: "src/render/draw_world.js（ghosts／afterimages）", skill: "skill.quickstep", when: "hero.action.kind === \"dash\" 而且 action.t >= 4", extra: 0, note: "英雄身後青綠色的剪影" },
+  { key: "hand_charge_glow", ticket: 15, name: "蓄力時武器上的光線", where: "src/render/draw_world.js drawSword 的 glow", skill: "skill.forge_throw", when: "hero.action.kind === \"charge\" 而且 action.t >= 35", extra: 0, note: "武器上的亮線（外面的圈是蓄力範圍預覽，不在這次更換的範圍）" },
+  { key: "hand_mark_reticle", ticket: 15, name: "標記的準星圈", where: "src/render/overlay.js（markers 的 reticle）", skill: "skill.ink_nail", when: "這個記憶的 state.markId 有值而且 recastUntil > tick", extra: 3, note: "被標記的敵人身上橘色的細圈與中心小方塊" },
+];
