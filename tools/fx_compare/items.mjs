@@ -23,7 +23,7 @@ export const ITEMS = [
   { key: "dusk_rain_zone", ticket: 12, audit: "A2", skillId: "skill.dusk_rain", pick: zone("skill.dusk_rain"), note: "咒印沒有大小選項，設定沒作用（約 2 倍）", fixed: "咒印整個照落點的判定縮小（約 0.57 倍），並往下補：原本浮在落點上方約 3 格，現在圓心在落點上" },
   { key: "warm_rift", ticket: 12, audit: "A2", skillId: "skill.warm_rift", pick: strike("skill.warm_rift"), note: "光芒的大小設定沒作用（這個記憶目前拿不到）", fixed: "光芒整個照判定放大（約 1.29 倍；配方原本就寫只佔扇形的六成）" },
   { key: "echo_ring_zone", ticket: 12, audit: "A2", skillId: "skill.echo_ring", pick: zone("skill.echo_ring"), note: "法陣的大小設定沒作用（這個記憶目前拿不到）", fixed: "法陣整個照判定放大（1.76 倍）" },
-  { key: "corrosive_trail_zone", ticket: 12, audit: "A2", skillId: "skill.corrosive_trail", pick: zone("skill.corrosive_trail"), note: "毒池的大小設定沒作用（選項叫寬度）", fixed: "#12：毒池改成照判定的寬度畫。#20：毒池原本是側視的一條，換成俯視的 custom/toxic-pool（橢圓的池面，左右＝判定的半徑、前後 0.6）" },
+  { key: "corrosive_trail_zone", ticket: 12, audit: "A2", skillId: "skill.corrosive_trail", pick: zone("skill.corrosive_trail"), note: "毒池的大小設定沒作用（選項叫寬度）；原本的足跡是側視的毒池", fixed: "#12：毒池改成照判定的寬度畫。#20：留下的足跡改成跟腳下一樣的毒霧（俯視的 custom/poison-fog：一片攤在橢圓上的低矮毒氣，左右＝判定的半徑、前後 0.6；使用者指定用毒霧，不用毒池）" },
   { key: "purgatory_zone", ticket: 12, audit: "A2", skillId: "skill.purgatory", pick: zone("skill.purgatory"), note: "預警的暗焰大小設定沒作用", fixed: "暗焰整個放大到判定寬度的七成（1.74 倍）。火焰是瘦高的，放到一樣寬會高出畫面；放大後火焰變成點狀，不好看的話要換別的特效" },
   { key: "leaf_hound_call_zone", ticket: 12, audit: "A2", skillId: "skill.leaf_hound_call", pick: zone("skill.leaf_hound_call"), note: "葉旋的大小設定沒作用", fixed: "葉旋整個照判定縮小（0.64 倍）" },
   { key: "forge_throw_min", ticket: 12, audit: "A2", skillId: "skill.forge_throw", release: MIN, pick: strike("skill.forge_throw"), note: "落地的雪花大小設定沒作用（最小蓄力）", fixed: "雪花整個照判定縮小（約 0.48 倍）" },

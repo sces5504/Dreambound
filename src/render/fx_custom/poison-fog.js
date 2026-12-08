@@ -5,6 +5,7 @@
 // vendor 的是側視的：整片毒氣排在一條水平線上，看不出前後蓋到哪（使用者 2026-12-08：地面特效要看得出前後範圍）。
 // 選項：radius（像素，12–180）、palette（毒氣 8 色，暗 → 亮，同 vendor）、spread（範圍倍率，同 vendor）、seed。使用者：配方裡的 custom/poison-fog。
 import { cycle, fit, rng, smooth, clamp, TAU, tileNoise } from "../../vendor/pixelfx/core/index.js";
+import { Tape, loopFrame } from "./_loop_cache.js";
 
 export const meta = {
   name: "Poison fog",
@@ -155,7 +156,7 @@ function specks(p, C, d, t, seed) {
   });
 }
 
-export function drawBack(p, t, o) {
+function paintBack(p, t, o) {
   const C = fit(o.palette, 8), d = dims(o), pulse = 0.85 + 0.15 * Math.sin((TAU * t * 2) / D);
   // 裡面透出來的光，貼著地：vendor 是地上一條光，這裡攤成整片橢圓
   const gs = clamp(d.E * 0.24, 9, 24), gr = gs * 1.4;
@@ -174,10 +175,16 @@ export function drawBack(p, t, o) {
   for (const sh of rows(o, d)) if (sh.back) sheet(p, C, sh, d, t, o.seed);
 }
 
-export function draw(p, t, o) {
+function paintFront(p, t, o) {
   const C = fit(o.palette, 8), d = dims(o);
   plumes(p, C, d, t, o.seed * 7 + 2);
   for (const sh of rows(o, d)) if (!sh.back) sheet(p, C, sh, d, t, o.seed);
   specks(p, C, d, t, o.seed * 11 + 5);
   for (const s of [-0.5, 0, 0.5]) p.glow(s * d.E, -3, d.EY * 1.25, C[5], 0.07);
 }
+
+// 每一排氣幕、地上的漬都要逐像素算雜訊，很重：畫面只看時間與選項，所以錄成帶子快取
+// （每秒 10 格；同樣大小與顏色的霧共用，整個循環算過一次就不再算，_loop_cache.js）。
+const frame = (t, o) => loopFrame("poison-fog", o, t, D, (tq, q) => { const back = new Tape(), front = new Tape(); paintBack(back, tq, q); paintFront(front, tq, q); return [back, front]; }, dims(o).E > 64 ? 5 : 10); // 大片的霧一格要記的東西多：每秒 5 格
+export function drawBack(p, t, o) { frame(t, o)[0].play(p); }
+export function draw(p, t, o) { frame(t, o)[1].play(p); }

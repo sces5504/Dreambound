@@ -473,7 +473,7 @@
    "where": [
     {
      "where": "反重力 skill.anti_gravity",
-     "fit": false
+     "fit": true
     },
     {
      "where": "月狼飛撲 skill.moon_pact_leap",
@@ -504,7 +504,7 @@
    "where": [
     {
      "where": "血色觸手 skill.clutches_of_malice",
-     "fit": false
+     "fit": true
     },
     {
      "where": "暗影連射 skill.shadow_volley",
@@ -654,7 +654,7 @@
    "where": [
     {
      "where": "毒霧足跡 skill.corrosive_trail",
-     "fit": false
+     "fit": true
     },
     {
      "where": "AREA_FX circle.big",
@@ -687,10 +687,6 @@
    },
    "frames": 6,
    "where": [
-    {
-     "where": "毒霧足跡 skill.corrosive_trail",
-     "fit": true
-    },
     {
      "where": "熔岩精華 essence.meltmark_seal",
      "fit": false

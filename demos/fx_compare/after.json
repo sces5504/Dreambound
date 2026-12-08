@@ -459,8 +459,8 @@
    "audit": "A2",
    "id": "skill.corrosive_trail",
    "name": "毒霧足跡",
-   "note": "毒池的大小設定沒作用（選項叫寬度）",
-   "fixed": "#12：毒池改成照判定的寬度畫。#20：毒池原本是側視的一條，換成俯視的 custom/toxic-pool（橢圓的池面，左右＝判定的半徑、前後 0.6）",
+   "note": "毒池的大小設定沒作用（選項叫寬度）；原本的足跡是側視的毒池",
+   "fixed": "#12：毒池改成照判定的寬度畫。#20：留下的足跡改成跟腳下一樣的毒霧（俯視的 custom/poison-fog：一片攤在橢圓上的低矮毒氣，左右＝判定的半徑、前後 0.6；使用者指定用毒霧，不用毒池）",
    "event": "skill.fx zone",
    "tick": 1,
    "shapes": [
@@ -489,7 +489,7 @@
    "span": 1.6,
    "spawns": [
     {
-     "fx": "custom/toxic-pool",
+     "fx": "custom/poison-fog",
      "family": "nature",
      "dx": 0,
      "dy": 0,

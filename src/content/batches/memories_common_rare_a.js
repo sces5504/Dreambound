@@ -174,7 +174,7 @@ const fx = {
   // 曙線：每次判定延長同一道光束（sustain：從英雄射到目標、長度＝距離、跟著目標轉），停止引導 0.25 秒後消失＋命中光點。
   //   原本 arcane/arcane-beam 是側視「手上」的特效（長度固定 168 px、從腳底偏 24 px，稽核 C0／C3）。
   "skill.beam_of_light": { cast: [], release: [], strike: [e("custom/energy-beam", { at: "hero", dy: -8, turn: true, fit: true, fitTo: "length", sustain: true, life: 0.25, light: 0.35, opts: { width: 7 } }), e("impacts/bullet-impact", { speed: 1.6, light: 0.25 })], end: [] },
-  "skill.corrosive_trail": { cast: [], buff: [e("custom/poison-fog", { at: "hero", speed: 1.4, life: 1 })], zone: [e("custom/toxic-pool", { fit: true, once: 4, perSpot: true, layer: "back", light: 0.15 })] }, // 蝕霧行：腳下毒氣
+  "skill.corrosive_trail": { cast: [], buff: [e("custom/poison-fog", { at: "hero", speed: 1.4, life: 1 })], zone: [e("custom/poison-fog", { fit: true, once: 4, perSpot: true, layer: "back", light: 0.15 })] }, // 蝕霧行：腳下毒氣；留下的足跡也是毒霧（使用者 2026-12-08；原本是毒池）
   "skill.ice_block": { cast: [e("ice/freeze", { at: "hero", follow: true, hold: 3, light: 0.25 })], strike: [e("ice/snowflake-burst", { at: "hero", speed: 1.6 }), e("custom/ice-spike-ring", { fit: true, speed: 1.6, light: 0.35 })] }, // 冰殼：冰殼＋碎裂寒爆（俯視的圓形冰刺：看得出前後的範圍；原本的 ice/frost-nova 是一條水平線，2026-12-08）
   "skill.mass_protection": { cast: [], buff: [e("holy/divine-shield", { at: "hero", follow: true, life: 1.5 }), e("holy/feather-burst", { at: "hero", speed: 1.6, life: 0.8, light: 0.12 })] }, // 連環壁：石化般的護壁＋羽光
   "skill.pew": { charge: [e("arcane/spell-charge", { at: "hero", follow: true, hold: "charge", light: 0.3 })], release: [], proj: [e("fire/fireball", { turn: true })], hit: [] }, // 熾弦：手上蓄火＋火彈

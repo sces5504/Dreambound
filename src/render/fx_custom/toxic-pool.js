@@ -5,6 +5,7 @@
 // 整灘排在一條水平線上，看不出前後打到哪）。後面（y 小）的先畫。
 // 選項：palette（8 色，順序同 vendor：黑 → 暗 → 亮邊）、sheen（油膜 4 色）、radius（像素，8–160）、seed。使用者：蝕霧行的毒池 skill.corrosive_trail、熔岩池 lava.ground 與熔印的地上熔岩（src/content/fx_recipes.js、batches/）。
 import { cycle, fit, fly, rand, smooth, ease, clamp, mix, hex, tileNoise, TAU, WHITE } from "../../vendor/pixelfx/core/index.js";
+import { Tape, loopFrame } from "./_loop_cache.js";
 
 export const meta = {
   name: "Toxic pool",
@@ -191,8 +192,10 @@ function ribbon(p, C, x0, y0, age, life, R, k, S) {
   }
 }
 
+// 池面每個像素要算好幾層雜訊，很重：畫面只看時間與選項，所以錄成帶子快取（每秒 10 格；同樣大小與顏色的池子共用，_loop_cache.js）。
+// 泡泡與蒸氣很少、動得快，照舊每幀現畫。
 export function drawBack(p, t, o) {
-  pool(p, fit(o.palette, 8), fit(o.sheen, 4), radiusOf(o), t, o.seed);
+  loopFrame("toxic-pool", o, t, D, (tq, q) => { const tape = new Tape(); pool(tape, fit(q.palette, 8), fit(q.sheen, 4), radiusOf(q), tq, q.seed); return [tape]; }, radiusOf(o) > 64 ? 5 : 10)[0].play(p); // 大池子一格要記的東西多：每秒 5 格
 }
 
 export function draw(p, t, o) {
