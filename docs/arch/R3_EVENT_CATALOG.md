@@ -12,7 +12,7 @@
 |---|---|---|---|
 | #22 | 安全網（畫面回饋與音效輸出的快照）＋盤點工具 | 無 | 做完（2026-12-08） |
 | #23 | 目錄 module（名稱）＋執行時檢查 | #22 | 做完（2026-12-08） |
-| #24 | 欄位＋執行時檢查欄位 | #23 | 還沒做 |
+| #24 | 欄位＋執行時檢查欄位 | #23 | 做完（2026-12-08） |
 | #25 | 消費者對上目錄、收掉現有缺口 | #24 | 還沒做 |
 | #26 | 畫面的純轉發分支改成預設查表 | #25 | 還沒做 |
 | #27 | 收尾（指南＋自動檢查＋清單＋程式審查） | #26 | 還沒做 |
@@ -135,6 +135,17 @@
 - `checkEvent` 加欄位檢查後，執行時檢查自動升級（`run_all.mjs` 不用改）。先用觀察結果寫，再跑 `npm test` 看紅的是目錄漏寫還是發出處漏帶（後者不修，記在下面的清單）。
 - 手寫樣本 `tests/event_snapshots/samples.json` 的 `synthetic` 也要符合欄位（它們經過 `emit` 但不經過執行時檢查，可以在 `event_catalog.test.mjs` 加一條用 `checkEvent` 檢查它們）。
 
+### #24 做完之後（2026-12-08）：欄位
+
+- **目錄的列**多一格 `{ must: "一定有的欄位", may: "有時有的欄位" }`（空白分開；沒有就省略）。共通欄位只寫在 `COMMON_FIELDS`：must＝`kind seq tick`，may＝`heroId`（多人 emit 自動加；發出處自己一定帶的事件把 `heroId` 寫進 must，例 `cast`、`dodge`、`swing`、`hero.*`）。資料裡的 `kind` 發出後在 `subKind`，目錄寫 `subKind`（寫 `kind` 是目錄的錯誤）。
+- 欄位怎麼來的：觀察（整套測試 100% 出現＝must）＋逐一解析每個發出位置的資料（`tools/event_scan.mjs` 的 `scanEmitFields`：括號配對、註解跳過；`emitFx` 算成 `skill.fx`、資料是第 4 個參數）。資料全是字面的發出位置以原始碼為準（例：`hit` 觀察裡有一筆只有 `targetId`，是舊的 `event_catalog.test.mjs` 自己發的，不算）。展開／整包的 6 處逐一看過：`telegraph` 的 `zone`、`item.drop` 的 `claim`、`camera.cue`（`cameraCue` 的 cue：`focus zoom seconds`＋`shape`）、`exit.open`（`room.exitAt`＝`{ x, y }`）、`skill.fx`（`strike` 的 `opts.fx` 與 `heroes_more_nachia.js` 的 `landStrike`：`variant entityId seconds squash`；`heroes_more_b_extra.js` 的 `fx`：`x y dir distance`）、`src/run/session.js` 的 `...r`（見下）。
+- **`COMPUTED` 的兩處 `r.event` 分開了**：`r.event`（編輯配裝 → 升級類祭壇 `useEditShrine`）只會是 `EDIT_SHRINE_EVENTS`＝`rmm.ascend`、`rmm.destinyReroll`、`rmm.mawUpgrade`、`rmm.devoured`，資料整包展開（`ok cost event`＋`destroyed`／`from to`／`offer`）；`r.event ?? "rmm.use"`（房間道具互動）是其餘的 DATA_EVENTS＋`rmm.use`，固定帶 12 個欄位。`item.drop` 兩處都不發（掉出來的每件另外字面發出）。目錄自己檢查：DATA_EVENTS 每個名稱（`item.drop` 除外）都要被某一處 COMPUTED 收到。
+- **執行時檢查**（`checkEvent`）：名稱不在、少了 must（含共通的）、多了目錄沒寫的欄位（`subKind` 另外提示）。`run_all.mjs` 不用改（訊息改成「事件目錄的檢查沒過」）。
+- **靜態檢查**（`tests/event_catalog.test.mjs` 新的一條）：原始碼每個發出位置字面寫出的欄位都要在目錄；資料全是字面的位置要帶齊 must。這條涵蓋整套測試沒跑到的發出處（那 18 個沒發出過的事件靠它）。`tools/event_inventory.mjs` 的欄位也改用 `scanEmitFields`（少一份正規表示式）。
+- 手寫樣本 `samples.json` 的 `rmm.devoured` 原本照房間道具那一處寫（錯的：它走編輯配裝那一處），改成 `ok cost destroyed event`；三份快照沒變。新測試：手寫樣本都要通過 `checkEvent`。
+- 紅燈看過：`bomb.throw` 拿掉 `seconds`、`bomb.explode` 多帶 `colour` → `buff_fx` 那個測試紅，訊息列出事件與欄位；`cat.pet`（整套測試沒發出過）多帶 `purr` → 靜態檢查紅。改回全綠。
+- 整套測試 1382 通過，56.6 秒（#23 之後 58.1 秒；誤差範圍）。
+
 ## 會出事的地方
 
 - **凍結基準**：`emit` 是每個事件都會經過的地方。掛點裡不能做任何會影響模擬的事（不能用模擬的亂數、不能改 `world`、不能丟例外到模擬裡——檢查失敗要記下來、由測試執行器在測試結束時報，還是直接丟例外讓那個測試失敗，#23 決定；丟例外的話要確定不會讓一個測試的失敗變成半個世界的狀態留給下一個測試）。
@@ -150,4 +161,10 @@
 ## 要給使用者的「發現了但沒改」清單（#27 整理，邊做邊加）
 
 - 19 個事件之前沒有聲音（上表第一列：房間道具互動 17 個＋詛咒扣金幣／夢塵 2 個）。要不要加聲音由他決定。
+- （#24）欄位照實寫、沒有改發出處的：
+  - `shield` 有兩種形狀：一般是 `targetId amount`（誰得到多少護盾），風桅群島的首領（`zone_sky_boss.js`、`zone_sky_boss_hard.js`）發 `x y`。所以這四個欄位都是「有時有」。
+  - `hit` 有兩處沒帶 `targetType`（`essences_epic_legendary_kit.js` 的精華代價與自傷），其他發出處都帶。
+  - 升級類祭壇的 4 個事件（`rmm.ascend`、`rmm.destinyReroll`、`rmm.mawUpgrade`、`rmm.devoured`）因為整包展開結果，多帶了沒用的 `ok`、`event`（`event` 跟事件名稱一樣）。
+  - 房間道具互動的 13 個事件不管是哪一種，都帶同樣 12 個欄位（用不到的是 0 或 null）。
+  - `skill.fx` 有 32 個「有時有」的欄位（看 `phase` 決定），`essence.proc` 只有 `subKind x y` 一定有、`door.seal`／`door.open` 沒有一定有的欄位：同一個名稱好幾種形狀，目錄約束力弱。
 - （之後每張票發現的加在這裡）

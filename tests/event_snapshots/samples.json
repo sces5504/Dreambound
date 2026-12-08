@@ -1,6 +1,6 @@
 {
 "#說明": "每個事件名稱一筆整套測試裡觀察到的真的事件（tools/event_inventory.mjs --observe --write-samples 產生）。tests/event_snapshots.mjs 用它補「其他部分都沒出現過的名稱」。",
-"#synthetic": "整套測試發不出來的事件（tools/event_inventory.mjs 的「沒發出過」清單），照原始碼發出處的欄位手寫（seq、tick 由 emit 重新加）；房間道具互動那幾個照 src/run/session.js 的 r.event 那一處。",
+"#synthetic": "整套測試發不出來的事件（tools/event_inventory.mjs 的「沒發出過」清單），照原始碼發出處的欄位手寫（seq、tick 由 emit 重新加）；房間道具互動那幾個照 src/run/session.js 的 r.event 那兩處（末日之口吞掉 rmm.devoured 走編輯配裝那一處：帶 ok、cost、destroyed、event）。",
 "samples": {
   "area.hit": {"areaId":8,"shape":{"kind":"rect","x":24.4999,"y":9.5001,"dir":-2.918283347079316,"offset":1.35,"length":3.3,"width":0.8},"style":"danger","team":"enemy","tag":"melee","element":null,"seq":55,"tick":286,"kind":"area.hit"},
   "beast.bite": {"entityId":2,"x":34.48280003902509,"y":25.26438904469721,"dir":1.7998987294924813,"big":false,"seq":25,"tick":1131,"kind":"beast.bite"},
@@ -202,7 +202,7 @@
   "boss.partnerDown": {"x":6,"y":5,"survivorId":0},
   "cat.pet": {"x":6,"y":5,"gained":1},
   "gold.spend": {"x":6,"y":5,"amount":20},
-  "rmm.devoured": {"x":6,"y":5,"subKind":"maw","gold":0,"dust":0,"hpCost":0,"option":null,"strength":null,"curse":null,"jackpot":false,"node":null,"id":null},
+  "rmm.devoured": {"x":6,"y":5,"ok":true,"cost":0,"destroyed":true,"event":"rmm.devoured"},
   "rmm.dust": {"x":6,"y":5,"subKind":"hatred","gold":0,"dust":12,"hpCost":0,"option":null,"strength":null,"curse":null,"jackpot":false,"node":null,"id":null},
   "rmm.dustLoss": {"x":6,"y":5,"amount":5},
   "rmm.gold": {"x":6,"y":5,"subKind":"hatred","gold":30,"dust":0,"hpCost":0,"option":null,"strength":null,"curse":null,"jackpot":false,"node":null,"id":null},

@@ -1,7 +1,7 @@
 // 測試執行器：node tests/run_all.mjs [--update-goldens] [--observe-events=<檔案>] [過濾字串]
 // 依序執行 tests/*.test.mjs。每個測試檔 export default 一個 { name: async (t) => {} } 物件。
 // t.eq / t.ok / t.notEq 是簡單斷言；t.updateGoldens 表示要重寫基準檔。
-// 每個發出的事件都要在事件目錄（src/sim/event_catalog.js）裡，不在就讓那個測試失敗。
+// 每個發出的事件都要對得上事件目錄（src/sim/event_catalog.js：名稱、一定有的欄位、沒有多出來的欄位），不對就讓那個測試失敗。
 // --observe-events：改成觀察每個發出的事件（tests/event_observer.mjs，只記錄不檢查），結束時把結果寫成 JSON（tools/event_inventory.mjs --observe 用）。
 
 import { readdir, writeFile } from "node:fs/promises";
@@ -64,7 +64,7 @@ for (const file of files) {
     eventProblems.clear();
     try {
       await fn(makeT());
-      if (eventProblems.size) throw new AssertionError(`發出了事件目錄沒有登記的事件：\n      ${[...eventProblems].map(([p, n]) => `${p}（${n} 次）`).join("\n      ")}`);
+      if (eventProblems.size) throw new AssertionError(`事件目錄的檢查沒過（src/sim/event_catalog.js）：\n      ${[...eventProblems].map(([p, n]) => `${p}（${n} 次）`).join("\n      ")}`);
       passed++;
       console.log(`  ✔ ${label} (${Date.now() - t0}ms)`);
     } catch (err) {

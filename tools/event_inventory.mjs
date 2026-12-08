@@ -9,16 +9,15 @@
 //                                             （事件輸出快照的 sample: 部分；只有要補新樣本時才重寫，寫了要重跑 node tests/event_snapshots.mjs 看差異）。
 // 靜態掃描用正規表示式：名稱是變數的看不到（所以另外列出「算出來的」那幾處與它們的來源）。
 
-import { readFileSync, readdirSync, statSync, writeFileSync, existsSync, mkdtempSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdtempSync } from "node:fs";
 import { join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { scanEmitSites } from "./event_scan.mjs";
+import { scanEmitSites, scanEmitFields } from "./event_scan.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const args = process.argv.slice(2);
-const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : p.endsWith(".js") ? [p] : []; });
 
 // ── 發出的位置：emit(world, 名稱, 資料)（tools/event_scan.mjs；事件目錄的測試用同一個掃描）──
 /** { calls, byDir, sites: 名稱 → Set(檔案), computed: [{ at, expr, names }], fromData: 名稱 → Set(檔案) }；r.event 那兩處補上資料裡寫的名稱。 */
@@ -53,14 +52,14 @@ const say = (s = "") => { lines.push(s); console.log(s); };
 say(`發出位置 ${scan.calls} 處（${Object.entries(scan.byDir).map(([d, n]) => `${d} ${n}`).join("、")}）；字面名稱 ${literal.length} 個；名稱是算出來的 ${scan.computed.length} 處（可能產生 ${computedNames.length} 個名稱，其中 ${computedNames.filter((n) => !scan.sites[n]).length} 個只從那裡來）`);
 say(`音效對照表 ${sound.size} 列（刻意安靜 ${EVENT_SOUNDS.filter((r) => r.silent).length}）；event_fx 的 case ${cases.length} 個（純轉發 ${forwarding.length} 個）；EVENT_FX 配方鍵 ${fxKeys.length} 個`);
 
-// ── 欄位（只看字面寫出的物件；展開與變數看不到）──
+// ── 欄位（tools/event_scan.mjs 的 scanEmitFields：字面寫出的物件；展開的標 ...）──
 const fields = {};
-for (const f of [...walk(join(ROOT, "src/sim")), ...walk(join(ROOT, "src/run"))]) {
-  for (const m of readFileSync(f, "utf8").matchAll(/\bemit\(\s*[\w.]+\s*,\s*"([\w.]+)"\s*(?:,\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\})?/g)) {
-    const s = (fields[m[1]] ??= { n: 0, keys: new Set() });
-    s.n++;
-    for (const k of (m[2] ?? "").replace(/\{[^{}]*\}/g, "0").split(",")) { const key = k.trim().match(/^(\.\.\.)?(\w+)/); if (key) s.keys.add((key[1] ?? "") + key[2]); }
-  }
+for (const site of scanEmitFields()) {
+  if (!site.name) continue;
+  const s = (fields[site.name] ??= { n: 0, keys: new Set() });
+  s.n++;
+  for (const k of site.keys) s.keys.add(k);
+  for (const k of site.spreads) s.keys.add(`...${k}`);
 }
 
 if (!args.includes("--observe") && !args.some((a) => a.startsWith("--observed="))) {
