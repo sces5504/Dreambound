@@ -1,14 +1,14 @@
 // HD-2D 畫面（網址 ?view=hd2d）：對外的介面跟舊畫面 renderer.js 一樣（設定世界、更新、畫一幀、處理事件、螢幕 ↔ 世界、改大小、鏡頭跟隨），
 // 呼叫端（main.js、量測頁）不用知道是哪一套。建立的地方：src/render/create_view.js。
-// 每幀：update（畫面時間、震動衰減、敵人姿勢、預警的形狀）→ drawFrame（scene_desc.js 產生場景描述 → 後端畫出來）。後端預設是 three.js（three_scene.js），測試給假的。
-// 不碰舊畫面的任何內部狀態。這一版（#31）：立牌都在貼圖集（atlas.js）裡；特效、光影在之後的票。stats＝這一幀每一段花了多久（量測頁拆解用）。
+// 每幀：update（畫面時間、震動衰減、敵人姿勢、預警）→ drawFrame（scene_desc.js 產生場景描述 → 後端畫出來）。後端預設是 three.js（three_scene.js），測試給假的。
+// 不碰舊畫面的任何內部狀態。這一版（#31）：立牌都在貼圖集（atlas.js）裡；預警（#33，telegraphs.js）；特效、光影在之後的票。stats＝這一幀每一段花了多久（量測頁拆解用）。
 
 import { createCameraDirector } from "../camera_director.js";
-import { createVfx } from "../vfx.js";
 import { enemyPose } from "../enemy_pose.js";
 import { createCameraRig } from "./camera_rig.js";
 import { createAtlas } from "./atlas.js";
 import { describeScene } from "./scene_desc.js";
+import { createTelegraphs } from "./telegraphs.js";
 
 /** 內部解析度的寬（像素）：像素圖的 1 格像素＝畫面上 2×2（620 的兩倍）。螢幕比這個窄就照螢幕。量測頁可以用 renderW: Infinity 量裝置的全解析度。 */
 export const RENDER_W = 1240;
@@ -24,7 +24,7 @@ export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, at
   if (!backend) throw new Error("createHd2dView 要給 backend（瀏覽器裡用 create_view.js 的 createView）");
   const director = createCameraDirector({ dom: true }); // 過場的電影黑邊、首領名稱字卡（DOM 疊層）
   const rig = createCameraRig({ director });
-  const vfx = createVfx(); // 預警的狀態（事件建立與收掉，跟舊畫面同一份規則）；這一版不用它的傷害數字
+  const telegraphs = createTelegraphs(); // 預警（敵人招式、持續區域、蓄力範圍）：出現與收掉的時機、跟著模擬的範圍移動，src/render/hd2d/telegraphs.js
   const poses = new Map(); // 實體 id → 這一幀的姿勢（敵人、召喚物；更新步驟算，會記「最後一次出手」所以不在畫的時候算）
   let bindings = indexBindings(assets);
   let world = null, holdMarker = null;
@@ -54,12 +54,12 @@ export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, at
   function setWorld(w) {
     world = w ?? null;
     poses.clear();
-    vfx.telegraphs.clear();
     rig.setWorld(world);
+    telegraphs.clear();
     backend.setWorld(world);
   }
 
-  /** 更新步驟：畫面時間、震動衰減、敵人姿勢、預警跟著模擬的範圍移動。不畫。 */
+  /** 更新步驟：畫面時間、震動衰減、敵人姿勢、預警（跟著模擬的範圍移動、後援收掉）。不畫。 */
   function update(w, dt) {
     const t0 = now();
     if (lastWin !== sizeKey()) resize();
@@ -70,19 +70,14 @@ export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, at
         if (!e.alive || (e.type !== "enemy" && e.type !== "summon") || e.hidden || e.look) continue;
         poses.set(e.id, enemyPose(e, w, spriteAsset(e.contentId)?.painter, rig.time));
       }
-      for (const tele of vfx.telegraphs.values()) { // 會移動的預警（追蹤踩踏…）形狀跟著模擬實體（同舊畫面）
-        if (tele.zone) continue;
-        const area = w.entities.find((e) => e.id === tele.areaId);
-        if (area?.alive) tele.shape = area.shape;
-      }
-      vfx.reconcile(w, rig.time);
     }
+    telegraphs.update(w && w === world ? w : null, rig.time);
     stats.update = now() - t0;
   }
   /** 畫一幀：產生場景描述交給後端。只讀（貼圖集是快取：第一次用到的姿勢在這裡畫進去）。 */
   function drawFrame(w) {
     const t0 = now(), paint0 = atlas.stats.paintMs;
-    const desc = w && w === world ? describeScene(w, { time: rig.time, pose: rig.drawPose(), atlas, spriteAsset, poses, telegraphs: vfx.telegraphs }) : null;
+    const desc = w && w === world ? describeScene(w, { time: rig.time, pose: rig.drawPose(), atlas, spriteAsset, poses, telegraphs }) : null;
     stats.describe = now() - t0;
     stats.paint = atlas.stats.paintMs - paint0;
     stats.cards = desc?.billboards.length ?? 0;
@@ -95,14 +90,10 @@ export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, at
     setWorld, update, drawFrame,
     /** 每幀：更新＋畫。view（"game"／"title"…）這一版用不到。 */
     render(w, dt) { update(w, dt); drawFrame(w); },
-    /** 事件：運鏡（過場、推鏡）與預警的建立、移動、收掉；特效、震動、閃光在之後的票（#34、#47）。who＝多人才給。 */
+    /** 事件：運鏡（過場、推鏡）、預警（telegraphs.js）；特效、震動、閃光在之後的票（#34、#47）。who＝多人才給。 */
     handleEvents(events) {
-      for (const ev of events) {
-        if (ev.kind.startsWith("cutscene.") || ev.kind === "camera.cue") director.handle(ev);
-        else if (ev.kind === "telegraph") vfx.addTelegraph(ev);
-        else if (ev.kind === "telegraph.move") { const tele = vfx.telegraphs.get(ev.areaId); if (tele) vfx.syncTelegraph(ev.areaId, { ...tele.shape, x: ev.x, y: ev.y }); }
-        else if (ev.kind === "telegraph.cancel" || ev.kind === "area.hit") vfx.removeTelegraph(ev.areaId);
-      }
+      for (const ev of events) if (ev.kind.startsWith("cutscene.") || ev.kind === "camera.cue") director.handle(ev);
+      telegraphs.handleEvents(events);
     },
     tickCamera(w) { if (w && w === world) rig.tick(w); },
     screenToWorld: (sx, sy) => rig.screenToWorld(canvas.getBoundingClientRect(), sx, sy),

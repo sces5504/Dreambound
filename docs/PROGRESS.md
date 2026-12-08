@@ -5,9 +5,18 @@
 - 共用模組（從 `draw_world.js` 原樣搬出，舊畫面逐幀對照不變）：`src/render/sprite_registry.js`（繪製器登錄表）、`src/render/enemy_pose.js`（敵人姿勢）、`src/render/hero_weapon.js`（出手的武器）。
 - 量測頁 `/demos/perf/?view=hd2d`：多「拆解」（貼圖／立牌／場景／其他）與「貼圖上傳」兩行；`&res=full` 用裝置全解析度（`RENDER_W` 還是唯一的常數）。非正式試跑（dpr 1、分頁沒在畫面上）：0.47／0.59／0.48 ms，同時段舊畫面 10.3／5.6／8.2；上傳次數＝新格數。正式數字等協調者量。
 - 測試：`tests/hd2d_atlas.test.mjs`（新）；`tests/hd2d_scene.test.mjs` 加腳底排序（混種類）、武器前後、每種會動的東西都是立牌、暖好的貼圖集再跑一次 0 上傳；快照加「敵人多」（熔脊 `room.spec_0027`，設定直接讀量測頁的 `SCENES`）並重寫（原本兩個場景的鏡頭、地面、英雄立牌逐字相同）；共用場地多 `zoneArena`。`npm test` 全過；其他基準沒重寫。
+- 合併 `hd2d`（#33）時：預警改用 #33 的 `src/render/hd2d/telegraphs.js`＋`telegraph_mesh.js`（#31 先放的著色器平面預警與 `describeTelegraphs` 拿掉；「會移動的預警跟著模擬範圍」只留 telegraphs.js 那一份）；場景描述快照用 `--write` 重寫＝兩邊的聯集。
 - 施工筆記 `docs/hd2d/S3_ATLAS.md`（什麼整格快取、什麼不是、上傳怎麼證明、拆解的定義、踩過的坑）。
 
 下一步：協調者量正式數字（兩種解析度）；效能方向沒問題就照 `docs/HD2D.md`「目前的目標」直接做 B 段 #32（地形），不用停。這一票的決定已記在「C 段收尾要回報的決定」。
+
+## 2026-12-09 HD-2D #33：預警畫真正的判定形狀
+
+- 分支 `hd2d`（`?view=hd2d`）。新畫面的預警（敵人招式的範圍、持續區域的外框、蓄力記憶的放出範圍）貼在地面上，形狀＝模擬真正的判定（圓、扇、矩形、橢圓），不壓扁；進度、閃白、出現與收掉的時機跟舊畫面一樣。舊畫面不變。
+- 新檔：`src/render/hd2d/telegraphs.js`（狀態＋場景描述的 `telegraphs`；存放用舊畫面的 `createVfx()` 預警表）、`src/render/hd2d/telegraph_mesh.js`（預警 → 貼地三角形的純函式）；`three_scene.js` 多兩個網格；`vfx.js` 多 export `ZONE_TELEGRAPH_STYLE`（從 `event_fx.js` 搬過來共用）。
+- 新測試 `tests/hd2d_telegraphs.test.mjs`（7 個）：形狀原樣、網格外框在判定的邊上（壓扁或鏡像會紅）、進度、跟舊畫面逐 tick 對照（曙核守望者 900 tick）、蓄力範圍＝放開的判定、環形、後援收掉。場景描述快照重寫：只多了 `telegraphs` 鍵。其他基準與快照沒動；`src/sim`、`src/run`、`src/net`、事件沒動。
+- **沒解決**：絕望首領的扇環預警在模擬裡就照 0.8 壓扁擺（`zone_despair_kit.js` arcDonutTelegraph），新畫面照原樣畫會跟判定對不上；要改模擬，等使用者決定。
+- 量測只在預覽分頁試跑（0.46／0.46／0.51 ms，不是正式量法），正式數字交給協調者。施工筆記 `docs/hd2d/S5_TELEGRAPHS.md`。
 
 ## 2026-12-09（二十三）HD-2D 第 2 階段 #30：新畫面的骨架（70° 鏡頭、地面、英雄立牌、滑鼠瞄準）
 

@@ -4,10 +4,12 @@
 // 立牌：貼圖集（atlas.js）的每一頁一張貼圖、一個實例化網格（一頁一次繪製呼叫）；每個立牌是一個實例（腳底、大小、錨點、格的 UV、翻轉、淡出、變白、位移、裁切）。
 //   著色器裡面向鏡頭後仰、深度一律用腳底那一點的深度（前後順序照腳底）。
 // 上傳：新的一頁整頁傳一次；之後只把新格那一小塊用 copyTextureToTexture（texSubImage2D）傳上去。穩定狀態下一次都不傳（uploads 計數；量測頁顯示）。
-// 影子、預警：地上的實例化平面（預警照判定形狀在著色器裡畫，最簡單的版本，#33 重做）。
+// 影子：地上的實例化平面。
+// 預警（#33）：每幀把場景描述的 telegraphs 換成貼地的三角形（telegraph_mesh.js），兩個網格：底色＋內層一般混色、外框＋閃白加亮。
 
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { buildGround } from "../ground.js";
+import { telegraphMesh } from "./telegraph_mesh.js";
 
 /** 把鏡頭姿態（camera.js）交給 three.js 的透視鏡頭。 */
 export function applyPose(cam, pose) {
@@ -71,50 +73,6 @@ const SHADOW_FRAG = /* glsl */ `
 varying vec2 vP; varying float vA;
 void main() { if (dot(vP, vP) > 1.0) discard; gl_FragColor = vec4(0.016, 0.024, 0.031, vA); }`;
 
-// 預警：地上的一塊（aBox＝中心 x, z, 半寬, 半高（形狀自己的座標）；aRot＝轉角；aShape＝(種類 0 圓 1 扇 2 矩形 3 橢圓, a, b, c)；
-// aFill＝(底色, 進度 k)；aEdge＝(外框色, 持續區域)）。畫法照 1.10：淡底＋往外填滿＋外框，快命中時外框閃白。
-const TELE_VERT = /* glsl */ `
-attribute vec4 aBox; attribute float aRot; attribute vec4 aShape; attribute vec4 aFill; attribute vec4 aEdge;
-varying vec2 vP; varying vec4 vShape; varying vec4 vFill; varying vec4 vEdge;
-void main() {
-  vP = (uv * 2.0 - 1.0) * aBox.zw;
-  vec2 d = vec2(cos(aRot), sin(aRot));
-  vec2 w = aBox.xy + d * vP.x + vec2(-d.y, d.x) * vP.y;
-  vShape = aShape; vFill = aFill; vEdge = aEdge;
-  gl_Position = projectionMatrix * viewMatrix * vec4(w.x, 0.015, w.y, 1.0);
-}`;
-const TELE_FRAG = /* glsl */ `
-varying vec2 vP; varying vec4 vShape; varying vec4 vFill; varying vec4 vEdge;
-const float EW = 0.08;
-void main() {
-  float kind = vShape.x, k = vFill.w;
-  bool inside, edge, inner;
-  if (kind < 0.5) { float r = vShape.y, d = length(vP); inside = d <= r; edge = d > r - EW; inner = d <= r * k; }
-  else if (kind < 1.5) {
-    float r = vShape.y, d = length(vP), a = atan(vP.y, vP.x) - vShape.z;
-    a = abs(mod(a + 3.14159265, 6.2831853) - 3.14159265);
-    inside = d <= r && a <= vShape.w; edge = d > r - EW || (vShape.w - a) * d < EW; inner = d <= r * k;
-  } else if (kind < 2.5) {
-    vec2 h = vec2(vShape.y, vShape.z) * 0.5;
-    inside = abs(vP.x) <= h.x && abs(vP.y) <= h.y; edge = abs(vP.x) > h.x - EW || abs(vP.y) > h.y - EW; inner = vP.x + h.x <= vShape.y * k;
-  } else {
-    vec2 q = vP / vec2(vShape.y, vShape.z); float d = length(q);
-    inside = d <= 1.0; edge = d > 1.0 - EW / min(vShape.y, vShape.z); inner = d <= k;
-  }
-  if (!inside) discard;
-  bool zone = vEdge.w > 0.5;
-  float fillA = (0.16 + k * 0.22) * 0.6;
-  if (inner && !zone) fillA = 1.0 - (1.0 - fillA) * (1.0 - 0.32);
-  vec4 col = vec4(vFill.rgb, fillA);
-  if (edge) {
-    vec3 e = vEdge.rgb;
-    if (k > 0.82 && !zone) e = mix(e, vec3(1.0), (k - 0.82) * 4.0);
-    col = vec4(e, (0.55 + k * 0.45) * 0.85);
-  }
-  gl_FragColor = col;
-}`;
-
-const KIND = { circle: 0, arc: 1, rect: 2, ellipse: 3 };
 
 /** 實例化的屬性：照需要的數量長大（翻倍）。 */
 function growAttrs(geo, defs, cap) {
@@ -238,7 +196,7 @@ export function createThreeBackend(canvas) {
     }
   }
 
-  // 影子與預警（地上的實例化平面）
+  // 影子（地上的實例化平面）
   function groundLayer(vert, frag, defs, order) {
     const geo = new THREE.InstancedBufferGeometry();
     geo.index = quad.index; geo.setAttribute("position", quad.attributes.position); geo.setAttribute("uv", quad.attributes.uv);
@@ -255,22 +213,40 @@ export function createThreeBackend(canvas) {
     return layer;
   }
   const shadows = groundLayer(SHADOW_VERT, SHADOW_FRAG, [["aShadow", 4], ["aAlpha", 1]], -8);
-  const teles = groundLayer(TELE_VERT, TELE_FRAG, [["aBox", 4], ["aRot", 1], ["aShape", 4], ["aFill", 4], ["aEdge", 4]], -9);
   function fillGround(desc) {
     shadows.fill(desc.shadows.length, (i, g) => { const s = desc.shadows[i]; g.aShadow.setXYZW(i, s.x, s.y, s.rx, s.ry); g.aAlpha.setX(i, s.a); });
-    teles.fill(desc.telegraphs.length, (i, g) => {
-      const t = desc.telegraphs[i], s = t.shape, kind = KIND[s.kind];
-      if (kind === 2) { // 矩形：中心在 offset 處、沿 dir 轉
-        const cx = s.x + Math.cos(s.dir) * (s.offset ?? 0), cy = s.y + Math.sin(s.dir) * (s.offset ?? 0);
-        g.aBox.setXYZW(i, cx, cy, s.length / 2, s.width / 2); g.aRot.setX(i, s.dir); g.aShape.setXYZW(i, 2, s.length, s.width, 0);
-      } else {
-        const rx = kind === 3 ? s.rx ?? s.r : s.r, ry = kind === 3 ? s.ry ?? s.r : s.r;
-        g.aBox.setXYZW(i, s.x, s.y, rx, ry); g.aRot.setX(i, 0);
-        g.aShape.setXYZW(i, kind, kind === 3 ? rx : s.r, kind === 1 ? s.dir : ry, kind === 1 ? s.halfArc : 0);
+    drawTelegraphs(desc.telegraphs);
+  }
+
+  // 預警（#33）：兩個網格、每幀換頂點（容量不夠才重新配置）；畫在地面之後、影子與立牌之前，不寫深度
+  function meshLayer(blending, order) {
+    const geo = new THREE.BufferGeometry();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending, side: THREE.DoubleSide }));
+    mesh.frustumCulled = false;
+    mesh.renderOrder = order;
+    scene.add(mesh);
+    let cap = 0;
+    const fill = (data) => {
+      const n = data.positions.length / 3;
+      if (n > cap) {
+        cap = Math.max(n, cap * 2, 1024);
+        geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage));
+        geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage));
       }
-      g.aFill.setXYZW(i, t.fill[0] / 255, t.fill[1] / 255, t.fill[2] / 255, t.k);
-      g.aEdge.setXYZW(i, t.edge[0] / 255, t.edge[1] / 255, t.edge[2] / 255, t.zone ? 1 : 0);
-    });
+      if (n) {
+        geo.attributes.position.array.set(data.positions); geo.attributes.position.needsUpdate = true;
+        geo.attributes.color.array.set(data.colors); geo.attributes.color.needsUpdate = true;
+      }
+      geo.setDrawRange(0, n);
+      mesh.visible = n > 0;
+    };
+    return { mesh, fill };
+  }
+  const teleFill = meshLayer(THREE.NormalBlending, -9.5), teleEdge = meshLayer(THREE.AdditiveBlending, -9);
+  const NO_TELEGRAPHS = { fill: { positions: new Float32Array(0), colors: new Float32Array(0) }, edge: { positions: new Float32Array(0), colors: new Float32Array(0) } };
+  function drawTelegraphs(list) {
+    const m = list?.length ? telegraphMesh(list) : NO_TELEGRAPHS;
+    teleFill.fill(m.fill); teleEdge.fill(m.edge);
   }
 
   // 圓點替身（礦石、祭壇…房間物件；#38 換成立牌）
@@ -301,7 +277,8 @@ export function createThreeBackend(canvas) {
     t = now();
     if (!desc) {
       for (const p of pages) p.mesh.visible = false;
-      shadows.mesh.visible = teles.mesh.visible = false;
+      shadows.mesh.visible = false;
+      drawTelegraphs(null);
       standIns.count = 0;
       if (ground) ground.visible = false;
     } else {
