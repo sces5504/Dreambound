@@ -63,10 +63,13 @@ const keyOf = (o, seed) => JSON.stringify(o, (name, v) => (name === "light" ? un
  * 取這一格的畫面：make(tq, q) 回傳一個陣列的帶子（例：[後層, 前層]），tq＝這一格的時間（格子的正中間）、q＝選項（seed 已收成 3 種之一，要用它畫）。
  * name＝模組名稱、o＝選項、t＝特效的時間、duration＝循環秒數、fps＝一秒幾格（預設 10）。
  */
+export const loopStats = { hits: 0, misses: 0 }; // 重播了幾次、重新算了幾次（測試與除錯看快取有沒有用）
+
 export function loopFrame(name, o, t, duration, make, fps = FPS) {
   const n = Math.round(duration * fps), i = ((Math.floor(t * fps) % n) + n) % n, seed = Math.abs(o.seed | 0) % SEEDS, key = `${name}|${i}|${keyOf(o, seed)}`;
   let f = frames.get(key);
-  if (f) { frames.delete(key); frames.set(key, f); return f.value; }
+  if (f) { loopStats.hits++; frames.delete(key); frames.set(key, f); return f.value; }
+  loopStats.misses++;
   const value = make((i + 0.5) / fps, { ...o, seed }).map((tape) => tape.seal()), slots = value.reduce((s, tape) => s + tape.ops.length, 0);
   frames.set(key, (f = { value, slots }));
   total += slots;
