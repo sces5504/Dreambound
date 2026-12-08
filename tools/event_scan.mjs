@@ -3,7 +3,9 @@
 //   算出來的名稱：名稱不是字串（三元運算、r.event…）的位置，附上運算式裡寫出的名稱；
 //   資料裡寫的名稱：房間道具互動、編輯操作的結果 { event: "…" }（src/run/session.js 用 r.event 發出）。
 //   每個發出位置字面寫出的欄位（scanEmitFields）：資料是物件字面時的頂層欄位名稱、展開（...x）與整包變數另外標出來。
-// 呼叫者：tools/event_inventory.mjs（盤點）、tests/event_catalog.test.mjs（原始碼的名稱都在事件目錄、目錄的名稱都找得到發出處、字面欄位都在目錄）。
+//   消費者提到的事件名稱（scanConsumerRefs）：畫面、介面、連線、聲音引擎、圖鑑、星座。
+// 呼叫者：tools/event_inventory.mjs（盤點）、tools/audio/event_sites.mjs（事件發出位置）、tests/event_catalog.test.mjs（原始碼的名稱都在事件目錄、目錄的名稱都找得到發出處、字面欄位都在目錄）、
+//   tests/event_consumers.test.mjs、tests/event_fx.test.mjs（消費者）。
 // 用正規表示式：emit 的第二個參數是字串就算字面名稱（可以跨行）；變數名稱一律列進「算出來的」，由事件目錄的 COMPUTED 說明它會產生哪些名稱。
 
 import { readFileSync, readdirSync, statSync } from "node:fs";

@@ -106,6 +106,7 @@ export default {
     const bad = [];
     for (const site of scanEmitFields()) {
       const names = site.name ? [site.name] : COMPUTED.find((c) => site.at.startsWith(c.at + ":") && c.expr === site.expr)?.names ?? [];
+      if (!names.length) { bad.push(`${site.at}：名稱是算出來的（${site.expr}），在 COMPUTED 查不到它會產生哪些名稱，欄位沒辦法檢查`); continue; }
       const keys = site.keys.map((k) => (k === "kind" ? "subKind" : k)); // 資料裡的 kind 發出後在 subKind
       if (site.via === "emitFx") keys.push("skillId", "phase"); // emitFx 自己帶的
       const literalOnly = !site.spreads.length && !site.whole;

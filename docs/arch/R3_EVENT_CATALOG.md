@@ -144,6 +144,7 @@
 - **靜態檢查**（`tests/event_catalog.test.mjs` 新的一條）：原始碼每個發出位置字面寫出的欄位都要在目錄；資料全是字面的位置要帶齊 must。這條涵蓋整套測試沒跑到的發出處（那 18 個沒發出過的事件靠它）。`tools/event_inventory.mjs` 的欄位也改用 `scanEmitFields`（少一份正規表示式）。
 - 手寫樣本 `samples.json` 的 `rmm.devoured` 原本照房間道具那一處寫（錯的：它走編輯配裝那一處），改成 `ok cost destroyed event`；三份快照沒變。新測試：手寫樣本都要通過 `checkEvent`。
 - 紅燈看過：`bomb.throw` 拿掉 `seconds`、`bomb.explode` 多帶 `colour` → `buff_fx` 那個測試紅，訊息列出事件與欄位；`cat.pet`（整套測試沒發出過）多帶 `purr` → 靜態檢查紅。改回全綠。
+- （#26 之後補）靜態欄位檢查原本遇到「名稱是算出來、但在 COMPUTED 查不到」的發出位置會安靜略過——那是 11 個整套測試沒發出過的算出來的事件唯一的欄位檢查。改成直接失敗；紅燈看過：`curses.js` 的扣錢事件多帶 `coins` → 兩個名稱都紅；把名稱改成 `rmm.dustLost` → 「查不到」紅。
 - 整套測試 1382 通過，56.6 秒（#23 之後 58.1 秒；誤差範圍）。
 
 ### #25 做完之後（2026-12-08）：消費者與缺口
@@ -180,6 +181,8 @@
 - 指南要寫「新增一個事件」的三步（目錄登記名稱＋欄位 → 只要播特效就在 `EVENT_FX` 加同名配方、要震動／標記才寫分支 → 音效表一列），範例可以用 `gold.gain`（沒有分支、靠預設查表）。欄位的樣子：`kind`／`subKind`、`COMMON_FIELDS`、多人才有的 `heroId`。
 - 程式審查的起點：`git log --oneline --grep "Round 3 notes:" | tail -1`（`4cb4fd8`）。範圍是 #22–#27 全部。
 - 「發現了但沒改」的清單已經邊做邊寫在最後一節；#27 再加：整套測試沒發出過的 18 個（`run_all.mjs` 的報告）、#26 的子模組純轉發。
+- `docs/arch/R3_EVENT_INVENTORY.md` 是 #24 之前產生的（裡面 `hit`／`prop.break` 的比例被舊測試自己發的事件拉低）：#27 重跑 `node tools/event_inventory.mjs --observe`。
+- 預覽分頁（`localhost:5173`）的續玩存檔被這次驗證的 `actions.newRun` 蓋掉了（只是開發用的瀏覽器，不是使用者在玩的）。
 - 進度：`docs/PROGRESS.md` 有（十八）一節；`docs/ARCH_REVIEW_2026-12-08.md` 的進度表第 3 輪寫到「#22–#26 做完」。CLAUDE.md 的檔案地圖已補 `event_consumers.test.mjs`、`event_scan.mjs` 的新函式、`event_catalog.js` 的欄位。
 
 ## 會出事的地方
