@@ -13,7 +13,7 @@
 | #22 | 安全網（畫面回饋與音效輸出的快照）＋盤點工具 | 無 | 做完（2026-12-08） |
 | #23 | 目錄 module（名稱）＋執行時檢查 | #22 | 做完（2026-12-08） |
 | #24 | 欄位＋執行時檢查欄位 | #23 | 做完（2026-12-08） |
-| #25 | 消費者對上目錄、收掉現有缺口 | #24 | 還沒做 |
+| #25 | 消費者對上目錄、收掉現有缺口 | #24 | 做完（2026-12-08） |
 | #26 | 畫面的純轉發分支改成預設查表 | #25 | 還沒做 |
 | #27 | 收尾（指南＋自動檢查＋清單＋程式審查） | #26 | 還沒做 |
 
@@ -146,6 +146,20 @@
 - 紅燈看過：`bomb.throw` 拿掉 `seconds`、`bomb.explode` 多帶 `colour` → `buff_fx` 那個測試紅，訊息列出事件與欄位；`cat.pet`（整套測試沒發出過）多帶 `purr` → 靜態檢查紅。改回全綠。
 - 整套測試 1382 通過，56.6 秒（#23 之後 58.1 秒；誤差範圍）。
 
+### #25 做完之後（2026-12-08）：消費者與缺口
+
+- **消費者檢查** `tests/event_consumers.test.mjs`，掃描在 `tools/event_scan.mjs` 的 `scanConsumerRefs`（`CONSUMER_FILES`＝`src/render`、`src/ui`、`src/net` 整個資料夾＋`src/audio/sfx.js`、`src/main.js`、`src/run/codex_preview.js`、`src/sim/batches/stars_more.js`）。認得的寫法：`ev|e|event.kind === "…"`、`.kind.startsWith("…")`（前綴要對到至少一個事件）、`switch (ev.kind)` 的 case（巢狀的 switch 不算）、連線預測本機先做的 `localEvents／expecting.push({ kind: "…" })`、預演名單 `COSMETIC`。`e.kind === "…"` 比的是實體種類的 7 個列在 `NOT_EVENTS`（`leafHound fenrir merchantBody goldStone dreamStone phantom soul`，各附理由；過期會紅）。另一條檢查：15 個消費者檔案每個都要掃到東西（掃描壞了不會安靜地通過）。`mp_session.js` 只看 `heroId`、`skill_fx.js`／`fx_player.js` 不認事件名稱，所以掃不到東西是對的。
+- **音效表 ↔ 目錄**（同一個測試檔）：每一列都是目錄的事件、目錄每個事件都有一列、刻意安靜要有理由。`tests/audio_events.test.mjs` 的「每個事件都在對照表」改成讀目錄。
+- **找不到發出處的七項**，全部確認 `src`、`tests`、`tools`、`demos` 都沒有發出處：
+  - 畫面分支 `phantom`、`empower`、`skill.strike`、`campfire.rest`：刪掉（`draw_world.js` 的 `e.kind === "phantom"` 是實體，跟這個無關）。
+  - 音效列 `skill.strike`、`campfire.rest`、`perfectDodge`：刪掉（它們用的聲音鍵 `magic_hit`、`campfire` 還有別的列在用）。
+  - 因此沒人用的特效配方 8 個（`phantom`、`empower`、`campfire.rest`、`skill.strike.arc／rect／circle／small／cold`）**沒有刪**：刪了特效解析快照會少 9 筆（`recipe:EVENT_FX/…`），這一輪快照不能變。列在 `tests/event_consumers.test.mjs` 的 `UNUSED_RECIPES`（又有人用、或被刪了都會紅），等使用者決定。文字 `fx.rest`（locale.js）也一起沒人用。
+- **EVENT_FX 每個鍵都有人用**：字面引用（扣掉 `.kind === "…"` 那種比對）、`EVENT_FX.鍵`、或樣板字串的前綴（`skill.strike.`、`ink.zone.`、`miniboss.`…）。除了上面 8 個，其他都有人用（`heroBurn` 是 `EVENT_FX.heroBurn`）。
+- **音效表補了 19 列刻意安靜**（理由：之前沒有聲音，這一輪不改）：`rmm.use`、`rmm.open`、`rmm.chaos`、`rmm.pot`、`rmm.stash`、`rmm.gold`、`rmm.dust`、`rmm.hatredChoose`、`rmm.identity`、`rmm.strayMemory`、`rmm.disintegrate`、`rmm.artifact`、`rmm.ascend`、`rmm.destinyReroll`、`rmm.mawUpgrade`、`rmm.devoured`、`lucid.marsh`、`rmm.goldLoss`、`rmm.dustLoss`。
+- **事件發出位置的工具** `tools/audio/event_sites.mjs` 的 `scanEmits` 改成以目錄為準：字面名稱用 `scanEmitSites`（可以跨行），算出來的名稱用目錄的 `COMPUTED`；原始碼有目錄沒有的名稱、或算出來的位置沒登記就丟錯。重新產生 `src/audio/event_sites.js` 與 `docs/AUDIO.md`：212 種事件（以前 193 種），「對照表沒列」0 個。
+- 紅燈看過：`event_fx.js` 加 `case "hit.typo"`、音效表加 `boss.typo` 一列 → 消費者檢查各紅；`bomb.throw` 改成 `bomb.thrown` → 工具丟錯並指出位置。改回全綠。
+- 三份快照跟基準一樣（刪掉的分支與列本來就不會執行）。整套測試 1389 通過，53.8 秒。
+
 ## 會出事的地方
 
 - **凍結基準**：`emit` 是每個事件都會經過的地方。掛點裡不能做任何會影響模擬的事（不能用模擬的亂數、不能改 `world`、不能丟例外到模擬裡——檢查失敗要記下來、由測試執行器在測試結束時報，還是直接丟例外讓那個測試失敗，#23 決定；丟例外的話要確定不會讓一個測試的失敗變成半個世界的狀態留給下一個測試）。
@@ -161,6 +175,7 @@
 ## 要給使用者的「發現了但沒改」清單（#27 整理，邊做邊加）
 
 - 19 個事件之前沒有聲音（上表第一列：房間道具互動 17 個＋詛咒扣金幣／夢塵 2 個）。要不要加聲音由他決定。
+- （#25）沒人用的特效配方 8 個（`phantom`、`empower`、`campfire.rest`、`skill.strike.arc／rect／circle／small／cold`）與文字 `fx.rest`：它們的畫面分支沒有發出處、已刪；配方留著，因為刪了特效解析快照會少 9 筆。要不要刪由他決定（`tests/event_consumers.test.mjs` 的 `UNUSED_RECIPES`）。
 - （#24）欄位照實寫、沒有改發出處的：
   - `shield` 有兩種形狀：一般是 `targetId amount`（誰得到多少護盾），風桅群島的首領（`zone_sky_boss.js`、`zone_sky_boss_hard.js`）發 `x y`。所以這四個欄位都是「有時有」。
   - `hit` 有兩處沒帶 `targetType`（`essences_epic_legendary_kit.js` 的精華代價與自傷），其他發出處都帶。

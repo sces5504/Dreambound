@@ -101,3 +101,36 @@ export function scanEmitFields() {
   }
   return out;
 }
+
+// ── 消費者：顯示端（畫面、介面、連線、聲音的引擎）與少數讀事件的模擬／一局流程，在哪裡提到哪個事件名稱 ──
+/** 拿到事件的檔案（從 drainEvents／client.frame 追下去的；多的資料夾整個掃）。 */
+export const CONSUMER_FILES = ["src/render", "src/ui", "src/net", "src/audio/sfx.js", "src/main.js", "src/run/codex_preview.js", "src/sim/batches/stars_more.js"];
+
+/**
+ * 消費者提到的事件名稱：[{ at: "檔案:行", name, how }]。how：
+ *   compare＝ev.kind === "…"（變數叫 ev／e／event；e 也常是實體，實體的種類由測試的 NOT_EVENTS 排除）；
+ *   prefix＝ev.kind.startsWith("…")（name 是前綴）；case＝switch (ev.kind) 的 case（巢狀的 switch 不算）；
+ *   local＝連線預測在本機先做出來的事件（localEvents／expecting.push({ kind: "…" })）；set＝連線預演的事件名單（COSMETIC）。
+ */
+export function scanConsumerRefs() {
+  const out = [];
+  const files = CONSUMER_FILES.flatMap((p) => (p.endsWith(".js") ? [join(ROOT, p)] : walk(join(ROOT, p)))).filter((f) => !f.includes("/vendor/"));
+  for (const f of files) {
+    const src = readFileSync(f, "utf8"), rel = relative(ROOT, f);
+    const add = (index, name, how) => out.push({ at: `${rel}:${lineOf(src, index)}`, name, how });
+    for (const m of src.matchAll(/\b(?:ev|e|event)\.kind\s*[!=]==?\s*"([\w.]+)"/g)) add(m.index, m[1], "compare");
+    for (const m of src.matchAll(/\b(?:ev|e|event)\.kind\.startsWith\(\s*"([\w.]+)"\s*\)/g)) add(m.index, m[1], "prefix");
+    for (const m of src.matchAll(/\b(?:localEvents|expecting)\.push\(\{\s*kind:\s*"([\w.]+)"/g)) add(m.index, m[1], "local");
+    for (const m of src.matchAll(/\bCOSMETIC\s*=\s*new Set\(\[([^\]]*)\]/g)) for (const q of m[1].matchAll(/"([\w.]+)"/g)) add(m.index, q[1], "set");
+    for (const m of src.matchAll(/\bswitch\s*\(\s*(?:ev|e|event)\.kind\s*\)\s*\{/g)) {
+      const open = m.index + m[0].length - 1, end = closing(src, open);
+      let body = src.slice(open + 1, end);
+      for (const n of [...body.matchAll(/\bswitch\s*\([^)]*\)\s*\{/g)].reverse()) {
+        const s0 = n.index + n[0].length - 1, s1 = closing(body, s0);
+        body = body.slice(0, n.index) + body.slice(n.index, s1 + 1).replace(/[^\n]/g, " ") + body.slice(s1 + 1);
+      }
+      for (const c of body.matchAll(/\bcase\s+"([\w.]+)"\s*:/g)) add(open + 1 + c.index, c[1], "case");
+    }
+  }
+  return out;
+}

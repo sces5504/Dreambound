@@ -14,7 +14,7 @@
   | `audio.playMusic(slot)` | `src/main.js` 每幀（`pickMusicSlot`） | 背景音樂（`assets/audio/music.json`），同一首不重頭、換曲淡入淡出 |
   | `audio.prepare()`／`unlock()` | 讀取畫面結束／第一次點擊或按鍵 | 瀏覽器規定點過才能發聲：讀取畫面停在「點一下或按任意鍵進入」 |
   
-  ## 模擬事件 → 聲音（196 個事件）
+  ## 模擬事件 → 聲音（212 個事件）
   
   | 事件 | 播什麼（sounds.json 的鍵） | 條件／節流 | 發出位置 |
   |---|---|---|---|
@@ -25,7 +25,6 @@
 | `thrust` | `thrust` | 突刺出手 | src/sim/skills/common_skills.js:344<br>src/sim/skills/fleche.js:100<br>src/sim/skills/lunge.js:88 |
 | `cast` | `thrust` `ice_cast` `dark_cast` `dodge` `buff` `magic_cast` | 技能起手（和 skill.fx 的 cast 共用節流，不會一招響兩次） | src/sim/batches/memories_common_rare_a_common.js:32<br>src/sim/batches/memories_common_rare_a_common.js:82<br>src/sim/batches/memories_common_rare_a_common.js:132<br>src/sim/batches/memories_common_rare_a_common.js:303<br>src/sim/batches/memories_common_rare_a_common.js:335<br>src/sim/batches/memories_common_rare_a_rare.js:99<br>…共 43 處 |
 | `skill.fx` | `fire_cast` `ice_cast` `lightning_cast` `light_cast` `dark_cast` `nature_cast` `water_cast` `magic_cast` `skill_blade` `skill_slam` `skill_blunt` `explosion` `skill_implosion` `fire_hit` `ice_hit` `skill_lightning` `light_hit` `dark_hit` `skill_arcane` `skill_nature` `skill_water` `skill_beam` `proc_fire` `proc_impact` `proc_ice` `proc_holy` `proc_lightning` `proc_shadow` `proc_arcane` `proc_nature` `proc` `magic_hit` `buff` `blink` `dodge` | 所有技能的統一事件；聲音照技能的特效配方挑（src/audio/fx_sounds.js：斬波＝斬擊、砸地＝重擊、雷＝雷…，認不出來才看元素）。cast／release＝施放聲；strike／hit＝命中聲（quiet 不響，同技能 60ms 一次，大範圍大聲一點）；buff＝增益；blink＝瞬移；dash＝衝刺；charge＝低量蓄力；proc＝記憶的被動觸發（小聲，150ms 一次） | src/sim/batches/stars_more_skill.js:187<br>src/sim/skills/skill_kit.js:26 |
-| `skill.strike` | `magic_hit` | 舊技能的範圍命中（同 skill.fx strike） | （目前沒有 emit） |
 | `chain` | `chain` | 連鎖閃電 | src/sim/essences.js:321 |
 | `spin.tick` | `spin` | 旋轉斬每一圈（150ms 一次） | src/sim/skills/common_skills.js:386 |
 | `spin.end` | （刻意安靜） | 旋轉結束（沒有循環聲要停） | src/sim/skills/common_skills.js:399 |
@@ -82,8 +81,8 @@
 | `beast.grab` | `enemy_dash` | 野獸抓人 | src/sim/batches/zone_special_primus_moves.js:96<br>src/sim/enemies/ink_enemies.js:377<br>src/sim/enemies/ink_enemies.js:389 |
 | `enemy.jump` | `enemy_jump` | 敵人跳起 | src/sim/batches/zone_darkcave.js:182<br>src/sim/batches/zone_lavaland_enemies.js:190<br>src/sim/enemies/basic_enemies.js:222 |
 | `boss.jump` | `enemy_jump` | 首領跳起 | src/sim/batches/zone_despair_boss.js:80<br>src/sim/batches/zone_despair_kit.js:71<br>src/sim/batches/zone_lavaland_boss.js:181<br>src/sim/batches/zone_snowmountain_boss.js:153<br>src/sim/batches/zone_special_erebos_moves.js:229<br>src/sim/batches/zone_special_maw_moves_b.js:303<br>…共 9 處 |
-| `enemy.land` | `enemy_land` | 敵人落地（和範圍命中共用節流） | src/sim/batches/zone_darkcave.js:188<br>src/sim/batches/zone_despair_boss.js:80<br>src/sim/batches/zone_despair_boss.js:247<br>src/sim/batches/zone_despair_boss.js:384<br>src/sim/batches/zone_despair_kit.js:78<br>src/sim/batches/zone_lavaland_enemies.js:196<br>…共 12 處 |
-| `boss.land` | `boss_land` | 首領落地（和範圍命中共用節流，只留一個主撞擊） | src/sim/batches/zone_despair_boss.js:88<br>src/sim/batches/zone_despair_boss.js:128<br>src/sim/batches/zone_despair_boss.js:227<br>src/sim/batches/zone_despair_boss.js:273<br>src/sim/batches/zone_despair_boss.js:380<br>src/sim/batches/zone_despair_boss_hard.js:49<br>…共 27 處 |
+| `enemy.land` | `enemy_land` | 敵人落地（和範圍命中共用節流） | src/sim/batches/zone_darkcave.js:188<br>src/sim/batches/zone_despair_boss.js:80<br>src/sim/batches/zone_despair_boss.js:247<br>src/sim/batches/zone_despair_boss.js:384<br>src/sim/batches/zone_despair_kit.js:78<br>src/sim/batches/zone_lavaland_enemies.js:196<br>…共 13 處 |
+| `boss.land` | `boss_land` | 首領落地（和範圍命中共用節流，只留一個主撞擊） | src/sim/batches/zone_despair_boss.js:88<br>src/sim/batches/zone_despair_boss.js:128<br>src/sim/batches/zone_despair_boss.js:227<br>src/sim/batches/zone_despair_boss.js:273<br>src/sim/batches/zone_despair_boss.js:380<br>src/sim/batches/zone_despair_boss_hard.js:49<br>…共 28 處 |
 | `enemy.blink` | `enemy_blink` | 敵人瞬移 | src/sim/batches/zone_darkcave.js:301<br>src/sim/batches/zone_darkcave_boss.js:197<br>src/sim/batches/zone_darkcave_boss.js:344<br>src/sim/batches/zone_despair_enemies.js:133<br>src/sim/batches/zone_lavaland_enemies.js:395<br>src/sim/batches/zone_sky_boss.js:221<br>…共 24 處 |
 | `boss.blink` | `enemy_blink` | 首領瞬移 | src/sim/batches/zone_despair_boss.js:351<br>src/sim/enemies/riftcrown.js:113 |
 | `enemy.summon` | `enemy_summon` | 敵人召喚（一群 1.2 秒只響一次） | src/sim/batches/zone_despair_boss.js:144<br>src/sim/batches/zone_despair_boss_hard.js:93<br>src/sim/batches/zone_despair_enemies.js:50<br>src/sim/batches/zone_despair_enemies.js:451<br>src/sim/batches/zone_sky_boss.js:317<br>src/sim/batches/zone_sky_enemies.js:284<br>…共 15 處 |
@@ -125,8 +124,8 @@
 | `boss.sealStrike` | `boss_impact_dark` | 封印崩解落下 | src/sim/batches/zone_special_erebos.js:115<br>src/sim/batches/zone_special_light_moves.js:259<br>src/sim/batches/zone_special_maw_moves_b.js:275<br>src/sim/batches/zone_special_polaris.js:202<br>src/sim/batches/zone_special_polaris.js:259<br>src/sim/batches/zone_special_polaris_holy.js:194<br>…共 12 處 |
 | `enemy.beamGrow` | （刻意安靜） | 光束變長：只是更新 | src/sim/batches/zone_special_erebos_moves_b.js:174 |
 | `enemy.camo` | （刻意安靜） | 敵人隱身：刻意安靜（不洩露位置） | src/sim/batches/zone_darkcave.js:361 |
-| `door.seal` | `door_seal` | 封門（進戰鬥） | src/sim/encounter.js:32<br>src/sim/room_sections.js:53 |
-| `door.open` | `exit_open` | 門打開 | src/sim/encounter.js:197<br>src/sim/room_sections.js:88 |
+| `door.seal` | `door_seal` | 封門（進戰鬥） | src/sim/encounter.js:32<br>src/sim/room_sections.js:53<br>src/sim/tutorial.js:55 |
+| `door.open` | `exit_open` | 門打開 | src/sim/encounter.js:197<br>src/sim/room_sections.js:88<br>src/sim/tutorial.js:55 |
 | `exit.open` | `exit_open` | 出口打開 | src/sim/encounter.js:122<br>src/sim/tutorial.js:121 |
 | `room.clear` | `room_clear` | 清房（一次） | src/sim/encounter.js:196 |
 | `section.clear` | （刻意安靜） | 區段清完：清房另有 room.clear | src/sim/room_sections.js:87 |
@@ -140,7 +139,6 @@
 | `prop.break` | `prop_break` | 打碎礦石／道具 | src/sim/room_mods.js:173 |
 | `rmm.stoneBroken` | `prop_break` | 打碎石頭 | src/sim/batches/roommods_more.js:240 |
 | `rmm.spawnerBroken` | `prop_break` | 打碎孵化器 | src/sim/batches/roommods_more.js:284 |
-| `campfire.rest` | `campfire` | 營火休息 | （目前沒有 emit） |
 | `cat.pet` | `campfire` | 摸貓 | src/run/session.js:606 |
 | `primusDoor.knock` | `shrine_use` | 敲樞光庭的門 | src/sim/batches/zone_special_primus_door.js:20 |
 | `shrine.appear` | `shrine_appear` | 祭壇出現 | src/run/session.js:894<br>src/run/tutorial_lessons.js:147<br>src/run/tutorial_lessons.js:167 |
@@ -156,9 +154,9 @@
 | `bossSoul.take` | `pickup` | 拿首領之魂 | src/run/session.js:486 |
 | `item.drop` | `item_drop` | 物品掉到地上（100ms 一次） | src/run/session.js:471<br>src/run/session.js:500<br>src/run/session.js:716<br>src/run/session.js:734<br>src/run/session.js:870<br>src/run/session.js:882<br>…共 8 處 |
 | `item.pickup` | `pickup` | 撿起物品（自己的才響） | src/run/session.js:567 |
-| `item.dismantle` | `dismantle_break` | 分解成功（一次） | src/run/session.js:637 |
+| `item.dismantle` | `dismantle_break` | 分解成功（一次） | src/run/session.js:637<br>src/run/session.js:176 |
 | `item.buy` | `sell` | 商店選單買到東西（自己的才響） | src/run/session.js:736 |
-| `item.sell` | `sell` | 賣出成功 | src/run/session.js:621 |
+| `item.sell` | `sell` | 賣出成功 | src/run/session.js:621<br>src/run/session.js:176 |
 | `shop.refresh` | `shop_refresh` | 刷新商店 | src/run/session.js:747 |
 | `gold.gain` | `gold` | 得到金幣（自己的；90ms 內合併成一聲） | src/sim/batches/essences_common_rare_a.js:142<br>src/sim/batches/essences_common_rare_b.js:283<br>src/sim/batches/memories_epic_legendary_a.js:485<br>src/sim/batches/stars_more.js:228<br>src/sim/batches/stars_more.js:281<br>src/sim/batches/stars_more_skill.js:233<br>…共 7 處 |
 | `dust.gain` | `dust` | 得到夢塵（自己的；90ms 內合併） | src/sim/batches/memories_rare_b_legendary.js:563<br>src/sim/batches/roommods_more.js:64<br>src/sim/batches/stars_more.js:236<br>src/sim/batches/zone_special_primus_ending.js:46<br>src/sim/lucid_dreams.js:238<br>src/sim/progression.js:69 |
@@ -213,7 +211,25 @@
 | `well.hint` | （刻意安靜） | 升級之井提示 | src/run/session.js:572<br>src/run/session.js:616<br>src/run/session.js:617 |
 | `windTrail` | （刻意安靜） | 風痕（純畫面） | src/sim/batches/zone_sky_boss.js:264<br>src/sim/batches/zone_sky_enemies.js:199 |
 | `projectile.end` | （刻意安靜） | 投射物結束（沒有循環聲） | src/sim/batches/heroes_more_b_yubar.js:32<br>src/sim/batches/zone_darkcave_boss.js:538<br>src/sim/batches/zone_special_maw_kit.js:120<br>src/sim/miniboss_effects.js:63<br>src/sim/projectiles.js:44 |
-| `perfectDodge` | （刻意安靜） | 已移除的見切（不會再發出） | （目前沒有 emit） |
+| `rmm.use` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/run/session.js:1011 |
+| `rmm.open` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/run/session.js:1011 |
+| `rmm.chaos` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/run/session.js:1011 |
+| `rmm.pot` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/run/session.js:1011 |
+| `rmm.stash` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/run/session.js:1011 |
+| `rmm.gold` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/run/session.js:1011 |
+| `rmm.dust` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/run/session.js:1011 |
+| `rmm.hatredChoose` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/run/session.js:1011 |
+| `rmm.identity` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/run/session.js:1011 |
+| `rmm.strayMemory` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/run/session.js:1011 |
+| `rmm.disintegrate` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/run/session.js:1011 |
+| `rmm.artifact` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/run/session.js:1011 |
+| `rmm.ascend` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/run/session.js:177 |
+| `rmm.destinyReroll` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/run/session.js:177 |
+| `rmm.mawUpgrade` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/run/session.js:177 |
+| `rmm.devoured` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/run/session.js:177 |
+| `lucid.marsh` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/run/session.js:1011 |
+| `rmm.goldLoss` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/sim/curses.js:100 |
+| `rmm.dustLoss` | （刻意安靜） | 之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音） | src/sim/curses.js:100 |
   
   所有 emit 的事件都在對照表裡（有聲音或刻意安靜）。
 

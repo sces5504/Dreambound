@@ -112,7 +112,6 @@ export const EVENT_SOUNDS = [
       if (ev.phase === "proc") { const k = PROC_KEY[fam("proc")] ?? "proc"; return [P(k, 0.35 * g, 25, [`sproc${ev.skillId}`, 150])]; } // 記憶的被動觸發：小聲
       return [];
     } },
-  { event: "skill.strike", keys: ["magic_hit"], when: "舊技能的範圍命中（同 skill.fx strike）", play: (ev, q) => [P("magic_hit", mate(q, ev, 0.6), 55, ["skstrike", 60])] },
   { event: "chain", keys: ["chain"], when: "連鎖閃電", play: () => [P("chain", 0.55, 50, ["chain", 80])] },
   { event: "spin.tick", keys: ["spin"], when: "旋轉斬每一圈（150ms 一次）", play: (ev, q) => [P("spin", mate(q, ev, 0.4), 45, [`spin${ev.heroId}`, 150])] },
   { event: "spin.end", silent: "旋轉結束（沒有循環聲要停）" },
@@ -317,7 +316,6 @@ export const EVENT_SOUNDS = [
   { event: "prop.break", keys: ["prop_break"], when: "打碎礦石／道具", play: () => [P("prop_break", 0.6, 45, ["prop", 80])] },
   { event: "rmm.stoneBroken", keys: ["prop_break"], when: "打碎石頭", play: () => [P("prop_break", 0.6, 45, ["prop", 80])] },
   { event: "rmm.spawnerBroken", keys: ["prop_break"], when: "打碎孵化器", play: () => [P("prop_break", 0.7, 55, ["prop", 80])] },
-  { event: "campfire.rest", keys: ["campfire"], when: "營火休息", play: () => [P("campfire", 0.6, 60, ["rest", 2000], null)] },
   { event: "cat.pet", keys: ["campfire"], when: "摸貓", play: () => [P("campfire", 0.4, 40, ["rest", 2000], null)] },
   { event: "primusDoor.knock", keys: ["shrine_use"], when: "敲樞光庭的門", play: () => [P("shrine_use", 0.6, 60, ["knock", 500])] },
 
@@ -374,8 +372,13 @@ export const EVENT_SOUNDS = [
     ["gold.lose", "失去金幣（付款不是獎勵）"], ["gold.spend", "花金幣"], ["orb.drop", "回復球掉落"], ["orb.expire", "回復球消失"],
     ["lucid.whispers", "低語"], ["mirage.delusionIgnored", "迷惘忽略"], ["mirage.delusional", "迷惘"], ["mirage.healReduced", "治療減少"], ["mirage.missile", "幻膚飛彈（命中另有聲音）"],
     ["tutorial.step", "教學步驟切換"], ["well.hint", "升級之井提示"], ["windTrail", "風痕（純畫面）"], ["projectile.end", "投射物結束（沒有循環聲）"],
-    ["perfectDodge", "已移除的見切（不會再發出）"],
   ].map(([event, why]) => ({ event, silent: why })),
+
+  // ── 刻意安靜：之前就沒有聲音、也沒有人決定過（名稱是從資料算出來的，舊的掃描工具看不到）。架構整理第 3 輪只補列、不加聲音；要不要加聲音由專案擁有者決定 ──
+  ...[
+    "rmm.use", "rmm.open", "rmm.chaos", "rmm.pot", "rmm.stash", "rmm.gold", "rmm.dust", "rmm.hatredChoose", "rmm.identity", "rmm.strayMemory",
+    "rmm.disintegrate", "rmm.artifact", "rmm.ascend", "rmm.destinyReroll", "rmm.mawUpgrade", "rmm.devoured", "lucid.marsh", "rmm.goldLoss", "rmm.dustLoss",
+  ].map((event) => ({ event, silent: "之前沒有聲音，這一輪不改（房間道具互動、詛咒扣錢；等決定要不要加聲音）" })),
 ];
 
 const BY_EVENT = new Map(EVENT_SOUNDS.map((r) => [r.event, r]));

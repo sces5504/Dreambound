@@ -7,20 +7,30 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { EVENT_SOUNDS } from "../../src/audio/event_sounds.js";
 import { MATERIALS, ENEMY_MATERIAL } from "../../src/audio/materials.js";
+import { eventInfo, COMPUTED } from "../../src/sim/event_catalog.js";
+import { scanEmitSites } from "../event_scan.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const walk = (dir) => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? walk(p) : p.endsWith(".js") ? [p] : []; });
 
-/** 事件名稱 → ["檔案:行", …]（src/sim、src/run 裡的 emit(...)）。 */
+/**
+ * 事件名稱 → ["檔案:行", …]（src/sim、src/run 裡的 emit(...)；以事件目錄 src/sim/event_catalog.js 為準）。
+ * 字面名稱照原始碼掃位置（tools/event_scan.mjs，可以跨行）；名稱是算出來的位置，用目錄的 COMPUTED 登記它會產生哪些名稱。
+ * 原始碼裡有目錄沒有的名稱、或算出來的位置沒登記：丟錯（先到目錄登記）。
+ */
 export function scanEmits() {
-  const sites = {};
-  for (const file of [...walk(join(ROOT, "src/sim")), ...walk(join(ROOT, "src/run"))]) {
-    const lines = readFileSync(file, "utf8").split("\n");
-    lines.forEach((line, i) => {
-      for (const m of line.matchAll(/\bemit\(\s*[\w.]+\s*,\s*"([a-zA-Z][\w.]*)"/g)) (sites[m[1]] ??= []).push(`${relative(ROOT, file)}:${i + 1}`);
-    });
+  const scan = scanEmitSites(), sites = {}, problems = [];
+  for (const [name, at] of Object.entries(scan.sites)) {
+    if (!eventInfo(name)) problems.push(`「${name}」（${at[0]}）不在事件目錄`);
+    sites[name] = [...at];
   }
-  return sites;
+  for (const c of scan.computed) {
+    const entry = COMPUTED.find((x) => x.at === c.file && x.expr === c.expr);
+    if (!entry) { problems.push(`${c.file}:${c.line} 的名稱是算出來的（${c.expr}），事件目錄的 COMPUTED 沒有登記`); continue; }
+    for (const name of entry.names) (sites[name] ??= []).push(`${c.file}:${c.line}`);
+  }
+  if (problems.length) throw new Error(`事件發出位置對不上事件目錄（src/sim/event_catalog.js）：\n  ${problems.join("\n  ")}`);
+  return Object.fromEntries(Object.entries(sites).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
 /** 介面音 kind → ["檔案:行", …]（audio.ui("…") 的呼叫）。 */

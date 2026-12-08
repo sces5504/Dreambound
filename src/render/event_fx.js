@@ -142,7 +142,6 @@ export function createEventFx(rc) {
           markers.push({ kind: "text", text: t("fx.stagger"), x: ev.x, y: ev.y - 1, t: 0, life: 1.0, color: "#ffd27a" });
           break;
         case "vanguard.finish": run("vanguard.finish", ev, world); wave(ev.x, ev.y, 1.3); shake(0.5 * PASSIVE_SHAKE.vanguard); flash(0.15, [1, 0.9, 0.6]); break;
-        case "phantom": run("phantom", { ...ev, length: 3.4 }, world); break;
         case "windTrail": run("windTrail", ev, world); break;
         case "chain":
           for (let i = 0; i < ev.points.length - 1; i++) {
@@ -151,7 +150,6 @@ export function createEventFx(rc) {
             addLight(b.x, b.y, 3, [0.6, 0.8, 1], 0.9, 0.2);
           }
           break;
-        case "empower": run("empower", ev, world); flash(0.12, [1, 0.85, 0.5]); break;
         case "heal": {
           vfx.number(ev.x, ev.y, ev.amount, { color: "#8dff9a" });
           const noBloom = ev.reason === "starHealOnAttack"; // 汲取之星（普攻命中回血）：使用者指示不要花的特效，只留數字
@@ -442,17 +440,6 @@ export function createEventFx(rc) {
         case "orb.pickup": run("orb.pickup", ev, world); break;
 
         // ---- 常見技能與精華 ----
-        case "skill.strike": {
-          const sh = ev.shape;
-          const cold = ["frostFan", "frostFang", "glacierStomp"].includes(ev.subKind);
-          const color = cold ? [150, 220, 255] : ev.subKind === "duskStake" ? [190, 140, 255] : ev.subKind === "twinBalance" ? (ev.physical ? [255, 220, 150] : [200, 160, 255]) : [255, 210, 150];
-          const variant = sh.kind === "circle" ? (sh.r >= 2.5 ? "circle" : "small") : sh.kind;
-          run(`skill.strike.${variant}`, { shape: sh, stage: ev.stage }, world, color);
-          if (cold) run("skill.strike.cold", { shape: sh }, world);
-          if (sh.kind === "circle") { shake(0.3); wave(sh.x, sh.y, 0.8); } else if (ev.subKind === "wallBreaker") shake(0.35);
-          addLight(sh.x, sh.y, 4, color.map((v) => v / 255), 0.8, 0.3);
-          break;
-        }
         case "bomb.throw": run("bomb.throw", ev, world); break;
         case "bomb.explode": run("bomb.explode", ev, world); addLight(ev.x, ev.y, 3.5, [1, 0.75, 0.4], 1, 0.25); shake(0.2); break;
         case "spin.tick": run("spin.tick", ev, world); addLight(ev.x, ev.y, 2.5, [0.7, 1, 0.95], 0.5, 0.15); break;
@@ -496,11 +483,6 @@ export function createEventFx(rc) {
           addLight(h.x, h.y, 3, [0.6, 1, 0.95], 0.8, 0.4);
           break;
         }
-        case "campfire.rest":
-          run("campfire.rest", ev, world);
-          addLight(ev.x, ev.y, 8, [1, 0.7, 0.4], 1.2, 1.2);
-          markers.push({ kind: "banner", text: t("fx.rest"), t: 0, life: 1.4, color: "#ffb070" });
-          break;
         case "door.seal": shake(0.2); markers.push({ kind: "banner", text: t("fx.sealed"), t: 0, life: 1.0, color: "#ff9a7a" }); break;
         // 投射物：本體由 draw_world.drawProjectile 每幀交給 fx_player.ensureProjectile（跟著飛），這裡記來源與播命中
         case "projectile.spawn": fxp.projectileSpawn(ev, world); break;

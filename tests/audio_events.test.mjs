@@ -7,6 +7,7 @@ import { EVENT_SOUNDS, soundsFor, makeQuery } from "../src/audio/event_sounds.js
 import { ENEMY_MATERIAL, MATERIALS, materialOf } from "../src/audio/materials.js";
 import { EVENT_SITES, UI_SITES } from "../src/audio/event_sites.js";
 import { scanEmits, scanUi } from "../tools/audio/event_sites.mjs";
+import { allEvents } from "../src/sim/event_catalog.js";
 
 const content = createContent();
 const enemies = content.all("enemy");
@@ -30,10 +31,10 @@ const baseTests = {
     t.eq(materialOf("enemy.not_a_thing"), "flesh", "沒列到＝肉");
   },
 
-  "模擬裡每個 emit 的事件都在對照表（有聲音或刻意安靜）；對照表沒有重複的事件"(t) {
+  "事件目錄的每個事件都在對照表（有聲音或刻意安靜）；對照表沒有重複的事件"(t) {
     const known = new Set(EVENT_SOUNDS.map((r) => r.event));
     t.eq(known.size, EVENT_SOUNDS.length, "重複的事件列");
-    const missing = Object.keys(scanEmits()).filter((k) => !known.has(k));
+    const missing = allEvents().map((e) => e.name).filter((k) => !known.has(k)); // 目錄 src/sim/event_catalog.js 涵蓋名稱是算出來的事件（反方向在 tests/event_consumers.test.mjs）
     t.eq(missing, [], "新事件要加進 src/audio/event_sounds.js");
     for (const r of EVENT_SOUNDS) t.ok(r.silent || (r.play && r.keys?.length && r.when), `${r.event}：要嘛 silent，要嘛 keys＋when＋play`);
   },
