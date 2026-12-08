@@ -17,15 +17,15 @@ import { createAmbient } from "./ambient.js";
 import { createEventFx } from "./event_fx.js";
 import { createMirageFx } from "./mirage_fx.js";
 import { createMiniBossFx } from "./miniboss_fx.js";
-import { feedbackScale } from "./mate_feedback.js";
+import { dispatchWithMates } from "./mate_feedback.js";
 import { createLimboFx } from "./limbo_fx.js"; // 靈薄獄：房間外圍裝飾、首領光環
 import { createCurseFx } from "./curse_fx.js"; // 詛咒與清醒夢（心錨、事件特效）
-import { shopFire } from "./shop_fire.js"; // 商人房攤位中間的裝飾營火（HD-2D 也用）
 import { createWorldDrawer } from "./draw_world.js";
 import { createLighting } from "./lighting.js";
 import { createOverlay } from "./overlay.js";
 import { ZONE_DRAWS } from "./zone_packs/index.js";
 import { createRoomFx } from "./room_fx.js";
+import { shopFire } from "./light_sources.js"; // 商人房的裝飾營火位置（光源也用）
 
 // 鏡頭遠近：畫面橫向固定看到 TARGET_W 個低解析度像素（1 格＝16 像素 → 約 36 格寬）。數字越大＝鏡頭越遠、角色看起來越小。
 // 使用者 2026-12-03「視角稍微遠一點」：原本是 480 取整數倍（實際 455–600 不等，看螢幕），改成固定 580（遠約 15–20%）；同日「再稍微拉遠一點點」→ 620。只影響畫面，不影響模擬。
@@ -188,19 +188,7 @@ export function createRenderer(canvas, { assets, content = null, box = false, po
   /** who：多人才給（src/net/mp_session.js drawEvents：{ localId, mate }）；單人不給＝全部照常。隊友造成的畫面回饋調輕（src/render/mate_feedback.js）。 */
   function handleEvents(events, world, who = null) {
     for (const ev of events) if (ev.kind.startsWith("cutscene.") || ev.kind === "camera.cue") director.handle(ev);
-    if (!who) { eventFx(events, world); return; }
-    for (const ev of events) {
-      const k = feedbackScale(ev, world, who, (areaId) => vfx.telegraphs.get(areaId)?.sourceId);
-      if (k >= 1) { eventFx([ev], world); continue; }
-      // 記下處理前的畫面回饋，處理完只留增加量的一小部分
-      const b = { shake: cam.shake, flash: juice.flash, color: juice.flashColor, ab: juice.aberration, zoom: juice.zoomKick, wave: juice.wave, desat: juice.desat };
-      eventFx([ev], world);
-      cam.shake = b.shake + Math.max(0, cam.shake - b.shake) * k;
-      if (juice.flash > b.flash) { juice.flash = b.flash + (juice.flash - b.flash) * k; if (b.flash > 0) juice.flashColor = b.color; }
-      if (juice.aberration > b.ab) juice.aberration = b.ab + (juice.aberration - b.ab) * k;
-      if (juice.zoomKick > b.zoom) juice.zoomKick = b.zoom + (juice.zoomKick - b.zoom) * k;
-      juice.wave = b.wave; juice.desat = b.desat;
-    }
+    dispatchWithMates(events, world, who, { run: eventFx, juice, cam, areaSourceOf: (areaId) => vfx.telegraphs.get(areaId)?.sourceId });
   }
   const draw = createWorldDrawer(rc);
   rc.headTopOf = draw.headTopOf; // 敵人頭頂的高度：血條、護盾條、頭上的記號共用

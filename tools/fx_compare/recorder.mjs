@@ -13,7 +13,7 @@ import { createCurseFx } from "../../src/render/curse_fx.js";
 import { allFxNames } from "../../src/content/fx_recipes.js";
 import { fxNamesIn } from "../../src/render/skill_fx.js";
 import { ASSETS_DEFAULT } from "../../src/content/assets.js";
-import { directFx } from "../../src/content/fx_facts.js";
+import { directFx, fxPlace } from "../../src/content/fx_facts.js";
 import { loadFxModule } from "../../src/render/pixelfx_cores.js";
 
 /** 載入內容用到的全部特效模組（名稱 → 模組）。素材清單綁的特效（燃燒、暈眩的狀態圖示…）也算。 */
@@ -45,7 +45,8 @@ export function plain(v) {
 
 /**
  * 假的畫面＋真的播放器與事件對應。
- * records＝每次 spawn 當下記的純資料：{ fx, x, y, opts, scale, scaleY, speed, skip, layer, follow, until }
+ * records＝每次 spawn 當下記的純資料：{ fx, x, y, opts, scale, scaleY, speed, skip, layer, follow, until, place }
+ *   place：HD-2D 新畫面的擺法（播放器給的 extra.place；直接用名稱產生的看特效事實），票 #34 加的欄位。
  *   follow：有跟隨函式時，當下回傳的位置（已經不在＝"gone"）；until：有沒有結束條件。
  * raw＝同一批 spawn 的原始參數（離線畫圖用：opts 是真正交出去的物件、inst 是交回給播放器的實例）。
  * step(dt)＝照 fx_bridge.update 的流程推進（跟隨對象不在就停、結束條件成立就停、播完就收）。
@@ -72,7 +73,7 @@ export function createFxStage(modules, { feedback = null } = {}) {
       };
       let followed;
       if (extra.follow) { try { followed = plain(extra.follow()) ?? "gone"; } catch (err) { followed = `error: ${err.message}`; } }
-      records.push({ fx: name, x: round(x), y: round(y), opts: plain(opts), scale: round(extra.scale ?? 1), scaleY: round(extra.scaleY ?? extra.scale ?? 1), ...(extra.band ? { band: round(extra.band) } : {}), speed: round(speed), skip: round(extra.skip ?? 0), layer: inst.layer, ...(extra.follow ? { follow: followed } : {}), until: !!extra.until });
+      records.push({ fx: name, x: round(x), y: round(y), opts: plain(opts), scale: round(extra.scale ?? 1), scaleY: round(extra.scaleY ?? extra.scale ?? 1), ...(extra.band ? { band: round(extra.band) } : {}), speed: round(speed), skip: round(extra.skip ?? 0), layer: inst.layer, ...(extra.follow ? { follow: followed } : {}), until: !!extra.until, place: extra.place ?? fxPlace(name) });
       raw.push({ name, x, y, opts, extra, inst });
       live.push(inst);
       return inst;

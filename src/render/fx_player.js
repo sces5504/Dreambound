@@ -6,7 +6,7 @@
 import { PX } from "./ground.js";
 import { PROJECTILE_FX, ENEMY_FX, ZONE_FX } from "../content/fx_recipes.js";
 import { heroById, isActiveHero } from "../sim/heroes.js";
-import { fxFacts, handShift, hitSize, fxFit, fxGround } from "../content/fx_facts.js"; // 每個特效自己的事（方向偏移、手的位置、亮度上限…）與「判定 → 特效大小」的換算
+import { fxFacts, handShift, hitSize, fxFit, fxGround, placeOf } from "../content/fx_facts.js"; // 每個特效自己的事（方向偏移、手的位置、亮度上限…）與「判定 → 特效大小」的換算
 
 /** "#rrggbb" → [r, g, b]。 */
 export const hexToRgb = (hex) => { const n = parseInt((hex ?? "#ffffff").slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -225,7 +225,8 @@ export function createFxPlayer(rc) {
           return;
         }
       }
-      const extra = { speed: it.speed ?? 1, skip: it.skip ?? 0, layer: it.layer ?? "front" };
+      // place＝HD-2D 新畫面的擺法（貼地／立起來；配方的 place 優先，不然看特效事實）；lift＝y 裡面「往上抬」的那一段像素（新畫面當高度，不當成往北移）。舊畫面兩個都不讀
+      const extra = { speed: it.speed ?? 1, skip: it.skip ?? 0, layer: it.layer ?? "front", place: placeOf(it), lift: dy };
       // 整體縮放（src/render/pixelfx_scale.js）：fit 算出來的倍率（沒有大小選項的特效）優先，不然用配方寫的固定倍率 scale
       if (fitted?.scale) extra.scale = fitted.scale;
       else if (it.scale) extra.scale = it.scale;
@@ -299,7 +300,7 @@ export function createFxPlayer(rc) {
       if (p.waveSide !== undefined) opts.side = p.waveSide; // 左右交替的斬波（斷潮架式；只有 custom/sword-wave 讀）
       const sh = () => handShift(it.fx, opts.angle ?? 0, false, !!it.turn); // 手上特效當本體：發射點對到投射物位置（C0）
       const inst = fx.spawn(it.fx, p.x * PX + sh().x, p.y * PX + dy + sh().y, opts, {
-        speed: it.speed ?? 1, layer: it.layer ?? "front", ...(fitted?.scale ? { scale: fitted.scale } : {}),
+        speed: it.speed ?? 1, layer: it.layer ?? "front", place: placeOf(it), lift: dy, projectileId: p.id, ...(fitted?.scale ? { scale: fitted.scale } : {}), // projectileId：HD-2D 認得這是哪個投射物的本體
         follow: () => (p.alive === false || !world.entities.includes(p) ? null : { x: p.x * PX + sh().x, y: p.y * PX + dy + sh().y, angle: it.turn ? ang() : undefined }),
       });
       b.insts[i] = inst ?? undefined;

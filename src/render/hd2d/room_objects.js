@@ -16,7 +16,7 @@ import { paintModLookArt, paintRoomPropArt, paintTreeFireArt } from "../room_obj
 import { drawOre, drawChaosVortex, chaosVortices } from "../interact_marks.js";
 import { createLimboFx } from "../limbo_fx.js";
 import { doorLine, pointsAlong } from "../room_fx.js";
-import { shopFire } from "../shop_fire.js";
+import { shopFire } from "../light_sources.js"; // 商人房攤位中間的裝飾營火位置（光源也用同一份）
 import { enemyFrame } from "./frames.js";
 
 /** 用舊畫面畫布畫法的格，畫布多大、腳底在哪（畫完會裁掉透明的邊）。 */
@@ -157,7 +157,7 @@ export function roomObjects(world, env) {
     card("altarCore", "altarCore", atlas.cell(`room:shrineCore|${shrine.type}`, () => paintShrineCore(shrine.type)), shrine.x, shrine.y, { offset: offset(0, -12 + bob), fade: live ? 1 : 0.35, layer: 1 });
   }
 
-  // 商人（同 1.10 drawMerchant：16 格的循環，提燈燒進格）＋攤位中間的裝飾營火（shop_fire.js）
+  // 商人（同 1.10 drawMerchant：16 格的循環，提燈燒進格）＋攤位中間的裝飾營火（位置：light_sources.js 的 shopFire）
   if (loot.merchant && !loot.merchantHidden) {
     const m = loot.merchant, cycle = Math.floor(time * 8) % 16;
     card("merchant", "merchant", atlas.cell(`room:merchant|${cycle}`, () => bakeLights(paintMerchant({ cycle }), 0.7)), m.x, m.y);

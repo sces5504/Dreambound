@@ -147,7 +147,8 @@ function summarize(records) {
     const key = JSON.stringify(lean({ ...rest, opts: o, turned: angle !== undefined, follows: follow !== undefined }));
     kinds[key] = (kinds[key] ?? 0) + 1;
   }
-  return { n: records.length, hash: createHash("sha1").update(JSON.stringify(records)).digest("hex").slice(0, 16), kinds: Object.fromEntries(Object.entries(kinds).sort(([a], [b]) => (a < b ? -1 : 1))) };
+  // 雜湊不含擺法（place，票 #34 加的欄位）：擺法只出現在 kinds 的鍵裡，位置、角度那些照舊由雜湊把關
+  return { n: records.length, hash: createHash("sha1").update(JSON.stringify(records.map(({ place, ...r }) => r))).digest("hex").slice(0, 16), kinds: Object.fromEntries(Object.entries(kinds).sort(([a], [b]) => (a < b ? -1 : 1))) };
 }
 
 const ownerOf = (skillId) => content.all("hero").find((h) => Object.values(h.slots).some((list) => list.includes(skillId))) ?? content.get("hero.verdedge");
