@@ -5,11 +5,10 @@
 
 import { createContent } from "../../src/content/index.js";
 import { ASSET_SETS } from "../../src/content/assets_alt.js";
-import { createWorld, stepWorld, drainEvents, DT } from "../../src/sim/world.js";
+import { stepWorld, drainEvents, DT } from "../../src/sim/world.js";
 import { createRenderer } from "../../src/render/renderer.js";
 import { autopilot } from "../../src/bot/autopilot.js";
-import { newRun } from "../../src/run/run.js";
-import { generateEncounter, withSectionWaves } from "../../src/run/encounters.js";
+import { SCENES, buildWorld, stat } from "./scenes.js"; // 固定場景（HD-2D 試作也用同一份）
 
 const TICKS = 900, WARMUP = 120; // 前 120 個 tick 不算（第一次用到的精靈與特效在建快取）
 const content = createContent({ assets: ASSET_SETS.default });
@@ -21,37 +20,8 @@ const px = new Uint8Array(4);
 /** 等顯示卡把這一幀真的畫完（不然只量到「把指令排進去」的時間）。 */
 const settle = () => { if (gl) { gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } };
 
-/** 三個固定場景：一般戰鬥、首領戰、敵人多的戰鬥（區域索引高 → 波數與人口多）。 */
-const SCENES = [
-  { key: "combat", label: "一般戰鬥（暮穗林）", zone: "zone.duskhusk", boss: false, seed: 4101, cleared: 3, zoneIndex: 0 },
-  { key: "boss", label: "首領戰（裂冠）", zone: "zone.duskhusk", boss: true, seed: 4102, cleared: 6, zoneIndex: 0 },
-  { key: "crowd", label: "敵人多的戰鬥（熔脊）", zone: "zone.kilnridge", boss: false, seed: 4103, cleared: 8, zoneIndex: 5, tough: 12 },
-];
-
-function buildWorld(s) {
-  const zone = content.get(s.zone), pools = zone.params.roomPools;
-  const roomId = s.boss ? pools.boss[0] : pools.combat[0];
-  const opts = { nodeType: s.boss ? "boss" : "combat", roomSeed: s.seed, clearedCount: s.cleared, difficulty: "normal", zoneIndex: s.zoneIndex };
-  let encounter = generateEncounter(content, zone, opts);
-  encounter = withSectionWaves(content, zone, encounter, opts, content.get(roomId).params.combatSections ?? 0);
-  if (s.boss) encounter = { ...encounter, initialDelay: 0.2, scale: { ...encounter.scale, bossHp: (encounter.scale.bossHp ?? 1) * 6 } }; // 首領 6 倍血：15 秒內打不完
-  if (s.tough) encounter = { ...encounter, scale: { ...encounter.scale, hp: (encounter.scale.hp ?? 1) * s.tough } }; // 敵人變耐打：場上才會累積很多隻
-  const equipment = newRun(content, { seed: s.seed, heroId: "hero.verdedge" }).equipment;
-  const w = createWorld({ content, roomId, roomSeed: s.seed, nodeType: opts.nodeType, depth: 3, encounter, heroSetup: { heroId: "hero.verdedge", equipment, hp: null, level: 5 } });
-  const sec = w.room.sections?.find((x) => x.combat);
-  if (sec?.pivot && !s.boss) { w.hero.x = sec.pivot.x; w.hero.y = sec.pivot.y; }
-  w.devGod = true;
-  return w;
-}
-
-const stat = (list) => {
-  const a = [...list].sort((x, y) => x - y), n = a.length;
-  const r = (v) => Math.round(v * 100) / 100;
-  return { mean: r(a.reduce((x, y) => x + y, 0) / n), p50: r(a[n >> 1]), p95: r(a[Math.floor(n * 0.95)]), max: r(a[n - 1]) };
-};
-
 function runScene(s) {
-  const w = buildWorld(s);
+  const w = buildWorld(content, s);
   let t0 = performance.now();
   renderer.setWorld(w);
   renderer.render(w, DT, "game");

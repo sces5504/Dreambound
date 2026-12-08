@@ -24,6 +24,10 @@ export const TELEGRAPH_COLORS = {
   frost: { fill: [110, 180, 255], edge: [190, 230, 255] }, // 冰地（持續區域）
 };
 
+// 預警圓在畫面上前後壓扁的比例（舊的 2D 畫面假裝斜視＝0.8）。HD-2D 的畫面有真的鏡頭，預警畫在地面上要是真的形狀＝1（docs/HD2D.md）。
+let groundSquash = 0.8;
+export function setGroundSquash(k) { groundSquash = k; }
+
 export function createVfx() {
   const numbers = [];
   const telegraphs = new Map();
@@ -132,13 +136,13 @@ function drawTelegraph(ctx, em, cam, tele, p) {
   em.save();
   const paths = (c) => {
     c.beginPath();
-    if (s.kind === "circle") c.ellipse(x, y, s.r * PX, s.r * PX * 0.8, 0, 0, Math.PI * 2);
+    if (s.kind === "circle") c.ellipse(x, y, s.r * PX, s.r * PX * groundSquash, 0, 0, Math.PI * 2);
     else if (s.kind === "rect") {
       c.translate(x, y); c.rotate(s.dir);
       c.rect((s.offset - s.length / 2) * PX, (-s.width / 2) * PX, s.length * PX, s.width * PX);
     } else if (s.kind === "arc") {
       c.moveTo(x, y);
-      c.ellipse(x, y, s.r * PX, s.r * PX * 0.8, 0, s.dir - s.halfArc, s.dir + s.halfArc);
+      c.ellipse(x, y, s.r * PX, s.r * PX * groundSquash, 0, s.dir - s.halfArc, s.dir + s.halfArc);
       c.closePath();
     }
   };
@@ -150,14 +154,14 @@ function drawTelegraph(ctx, em, cam, tele, p) {
   // 逐漸填滿的內層（持續區域沒有）
   if (tele.zone) ctx.globalAlpha = 0;
   ctx.beginPath();
-  if (s.kind === "circle") ctx.ellipse(x, y, s.r * PX * p, s.r * PX * 0.8 * p, 0, 0, Math.PI * 2);
+  if (s.kind === "circle") ctx.ellipse(x, y, s.r * PX * p, s.r * PX * groundSquash * p, 0, 0, Math.PI * 2);
   else if (s.kind === "rect") {
     ctx.translate(x, y); ctx.rotate(s.dir);
     ctx.rect((s.offset - s.length / 2) * PX, (-s.width / 2) * PX, s.length * PX * p, s.width * PX);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   } else if (s.kind === "arc") {
     ctx.moveTo(x, y);
-    ctx.ellipse(x, y, s.r * PX * p, s.r * PX * 0.8 * p, 0, s.dir - s.halfArc, s.dir + s.halfArc);
+    ctx.ellipse(x, y, s.r * PX * p, s.r * PX * groundSquash * p, 0, s.dir - s.halfArc, s.dir + s.halfArc);
     ctx.closePath();
   }
   ctx.fillStyle = rgba(col.fill, tele.style === "aim" ? 0.1 : 0.32);

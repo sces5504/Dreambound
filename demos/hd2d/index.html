@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- HD-2D 試作頁（docs/HD2D.md）：一間真的能玩的房間，切換三種鏡頭俯角、精靈直立／後仰、特效貼地／立起、景深。
+     開法：npm start 後開 /demos/hd2d/。丟棄式的試作，選定方向後正式版重寫。排版在這裡，程式在 proto.js、scene.js、post.js。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Dreambound HD-2D 試作</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #070d0f; color: #e6e2d4; font: 13px/1.6 "Noto Sans TC", "PingFang TC", system-ui, sans-serif; overflow: hidden; }
+  #game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: crosshair; }
+  #panel { position: fixed; left: 12px; top: 12px; background: rgba(10, 14, 15, 0.82); border: 1px solid #2a3435; border-radius: 6px; padding: 10px 12px; max-width: 470px; }
+  #panel .row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; align-items: center; }
+  #panel .row span { color: #9aa39c; font-size: 12px; min-width: 2.5em; }
+  button { font: inherit; color: #e6e2d4; background: #161c1d; border: 1px solid #2a3435; padding: 3px 10px; border-radius: 4px; cursor: pointer; }
+  button:hover { border-color: #4a5a5a; }
+  button.on { background: #3a2f1c; border-color: #e8b46a; color: #ffe2b0; }
+  #stats { white-space: pre-wrap; font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #b9c2ba; margin: 4px 0 0; }
+  #help { color: #9aa39c; font-size: 12px; margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="panel">
+  <div class="row"><span>俯角</span>
+    <button data-pitch="60">60°（原作的角度）</button><button data-pitch="45">45°</button><button data-pitch="35">35°（接近八方旅人）</button></div>
+  <div class="row"><span>房間</span>
+    <button data-scene="combat">暮穗林 戰鬥</button><button data-scene="boss">暮穗林 首領</button><button data-scene="crowd">熔脊 戰鬥（岩石多）</button></div>
+  <div class="row"><span>選項</span>
+    <button id="lean"></button><button id="slash"></button><button id="dof"></button><button id="auto"></button></div>
+  <pre id="stats">載入中…</pre>
+  <p id="help">WASD 移動、滑鼠瞄準、左鍵普攻、右鍵／Q／E／R 技能、空白鍵迴避。英雄不會倒下；清完房間會重來。</p>
+</div>
+<script type="module" src="proto.js"></script>
+</body>
+</html>

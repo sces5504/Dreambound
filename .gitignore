@@ -3,3 +3,6 @@ node_modules/
 .claude/settings.local.json
 assets/audio/_raw/
 assets/audio/takes/
+
+# HD-2D 試作：大的場景網格不進版本控制（node tools/hd2d/export_room_scene.mjs room.0156 room.0027 重新產生）
+demos/hd2d/scenes/0027.*

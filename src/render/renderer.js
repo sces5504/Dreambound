@@ -388,6 +388,8 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
   return {
     setWorld, render, handleEvents, screenToWorld, worldToScreen, resize, tickCamera,
     setShakeScale(k) { shakeScale = k; },
+    /** HD-2D 試作（demos/hd2d/）借用現有的精靈與特效畫法：共用畫面狀態 rc 與各種「畫一個東西」的函式 draw。正式版會改成正式的介面。 */
+    internals: { rc, draw },
     /** 按住分解的進度圈（main.js 每幀設；null＝不畫）。 */
     setHoldMarker(m) { holdMarker = m; },
     setAssets(manifest) { bindings = indexBindings(manifest); spriteCache.clear(); fx.preload(manifest.bindings.filter((b) => b.asset?.type === "effect").map((b) => b.asset.effect)); },
