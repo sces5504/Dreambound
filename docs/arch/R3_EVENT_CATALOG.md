@@ -179,6 +179,8 @@
   3. 畫面分派裡新寫純轉發分支：`tests/event_fx.test.mjs` 最後一條。
   - 還沒擋的：子模組（`miniboss_fx.js`、`curse_fx.js`）裡也有「同名配方原樣播」的 case（它們不經過 `event_fx.js` 的預設查表）；要不要也收成預設查表，#27 決定（收的話快照照樣要一樣）。
 - 指南要寫「新增一個事件」的三步（目錄登記名稱＋欄位 → 只要播特效就在 `EVENT_FX` 加同名配方、要震動／標記才寫分支 → 音效表一列），範例可以用 `gold.gain`（沒有分支、靠預設查表）。欄位的樣子：`kind`／`subKind`、`COMMON_FIELDS`、多人才有的 `heroId`。
+- **使用者的決定（2026-12-08）**：沒人用的 8 個特效配方（`phantom`、`empower`、`campfire.rest`、`skill.strike.arc／rect／circle／small／cold`）與文字 `fx.rest`——「對遊戲有影響嗎？之後有機會用到嗎？都不會的話就刪除吧」。查過：沒有任何東西發出它們的事件，所以從來沒播過；`skill.strike.*` 跟現在記憶命中用的 `SKILL_FALLBACK_FX` 的 `strike.*` 是同樣的特效，另外三個是已經拿掉的舊功能。**#27 刪掉**，同時拿掉 `tests/event_consumers.test.mjs` 的 `UNUSED_RECIPES`；特效解析快照會少這 9 筆（`recipe:EVENT_FX/…`），這是使用者同意的變動：用 `node tests/fx_snapshot.mjs --write` 重寫，確認差異只有這 9 筆刪除，在票上列出。
+- 使用者 2026-12-08：19 個沒有聲音的事件「要記得，我之後可能會補音效」——給使用者的清單裡照樣列，標「之後可能補」。
 - 程式審查的起點：`git log --oneline --grep "Round 3 notes:" | tail -1`（`4cb4fd8`）。範圍是 #22–#27 全部。
 - 「發現了但沒改」的清單已經邊做邊寫在最後一節；#27 再加：整套測試沒發出過的 18 個（`run_all.mjs` 的報告）、#26 的子模組純轉發。
 - `docs/arch/R3_EVENT_INVENTORY.md` 是 #24 之前產生的（裡面 `hit`／`prop.break` 的比例被舊測試自己發的事件拉低）：#27 重跑 `node tools/event_inventory.mjs --observe`。
