@@ -381,7 +381,7 @@ export function createEventFx(rc) {
         case "item.buy": markers.push({ kind: "text", text: `-${ev.price}`, x: ev.x, y: ev.y - 1.5, t: 0, life: 1.0, color: "#ffd070" }); break;
         case "item.sell": markers.push({ kind: "text", text: `+${ev.gained}`, x: ev.x, y: ev.y - 1.5, t: 0, life: 1.0, color: "#ffe08a" }); break;
         case "prop.break": {
-          run(ev.kind === "dreamStone" ? "prop.break.dust" : "prop.break", ev, world);
+          run(ev.subKind === "dreamStone" ? "prop.break.dust" : "prop.break", ev, world); // 道具種類在 subKind（emit 把資料裡的 kind 改放到這裡）
           if (ev.gold) markers.push({ kind: "text", text: `+${ev.gold}`, x: ev.x, y: ev.y - 1.4, t: 0, life: 1.0, color: "#ffe08a" });
           if (ev.dust) markers.push({ kind: "text", text: `+${ev.dust}`, x: ev.x, y: ev.y - (ev.gold ? 2.2 : 1.4), t: 0, life: 1.0, color: "#b8a8ff" });
           shake(0.2);

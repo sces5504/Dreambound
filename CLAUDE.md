@@ -11,7 +11,7 @@
 
 ## 新對話／壓縮後的接手順序（必做）
 
-0. **外觀翻新（角色／敵人／首領的造型與動作）的工作先看 `docs/VISUAL_STYLE.md`**；**多人合作的工作先看 `docs/MULTIPLAYER_STATUS.md`**（現況總覽：做到哪、怎麼運作、不能破壞的東西、踩過的坑、進行中的項目）。
+0. **架構整理（重構、把共用做法收成一套）的工作先看 `docs/ARCH_REVIEW_2026-12-08.md`**（在分支 `arch/refactor` 上做，不碰 main）；**外觀翻新（角色／敵人／首領的造型與動作）的工作先看 `docs/VISUAL_STYLE.md`**；**多人合作的工作先看 `docs/MULTIPLAYER_STATUS.md`**（現況總覽：做到哪、怎麼運作、不能破壞的東西、踩過的坑、進行中的項目）。
 1. **`docs/PROGRESS.md`** 最上面的「目前狀態」與「接手清單」——現在做到哪、哪些寫了還沒接通、下一步。
 2. **`docs/PLAN.md`** 第二版的階段表與待辦（使用者回饋、優先順序）。
 3. 需要數值或行為時看 `docs/spec/*.md`；需要架構時看 `docs/ARCHITECTURE.md`；驗收看 `docs/ACCEPTANCE.md`。
@@ -33,7 +33,7 @@
 ## 檔案地圖
 
 ```
-AGENTS.md                  給 Codex 等其他 AI 代理的規範（黃金準則；音效任務只能改聲音的範圍）
+AGENTS.md                  舊案，不再適用：原本給 Codex 做音效用的規範（使用者 2026-12-08：音效已經由 Claude 做好並接手，Codex 的是廢案；`src/audio` 照 CLAUDE.md 的規則改）
 index.html                 進入點（載入 src/main.js）
 package.json               npm start / npm test / npm run goldens
 demos/visual_styles/       新風格（樣板 A）的預覽頁與檢查工具（npm start 後開 /demos/visual_styles/）：demo.js 上半的舞台（八位角色＋棘足、裂冠）、roster.js 下半「全部敵人與首領」60 張自動輪播的小卡、sheet.mjs 檢查工具（放大圖、邊緣檢查）、real_poses.mjs（用圖鑑預覽世界真的跑每個單位、每一刻的姿勢都畫）；做法紀錄 docs/VISUAL_STYLE.md
@@ -209,9 +209,9 @@ src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
 src/vendor/peerjs/         第三方 MIT WebRTC 函式庫 PeerJS 1.5.5（不要直接改；只有多人用 WebRTC 時載入）
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
                            單人逐 tick 基準（多人改造的安全網）：sp_scenarios.mjs（29 個情境）、sp_trace.mjs（錄製＋逐 tick 雜湊）、sp_baseline.test.mjs、baseline/（凍結的腳本與摘要）；
-                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；敵人的動作狀態（外觀翻新；含多人客端的姿勢）：enemy_anim.test.mjs；稽核修正的回歸測試：run_save_fixes.test.mjs（清房後存檔、迎接波、商人、拆解數字）、audit_sim_fixes.test.mjs（再按、暫時護甲、不可阻擋重疊、換配裝）、enemy_interrupt.test.mjs（敵人招式被打斷的善後、轉相）；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；首領登場鏡頭對到首領：boss_intro_camera.test.mjs；合作規則：coop_rules.test.mjs；敵人的範圍攻擊打到範圍裡的每一位英雄：coop_enemy_hits.test.mjs；房間之間的星座／精華效果算在對的玩家身上：coop_player_effects.test.mjs；給隊友的記憶效果（護爐境、伊芮的治療、葉旋步、蛇紋祝禱、淨域、勵嘯、淨泡、綻芽接、分光、嘲諷）與魂燈各自消耗：coop_ally_effects.test.mjs；持續型增益的身上特效（配方看的模擬狀態真的存在、不疊加、用掉／倒下就收）：buff_fx.test.mjs；單次致命傷害保護：one_shot_protection.test.mjs；指引祭壇的回復圈：guidance_burst.test.mjs；個人檔案數字、再按的等待、scout、穹頂半徑：profile_recast_scout.test.mjs；迴避＝不可碰撞：uncollidable.test.mjs；星座照補充規格包（2026-12-04）：stars_generic.test.mjs（通用星）＋ stars_aurbis／stars_cethusk／stars_lacmist／stars_nacves／stars_yub.test.mjs（各角色星）；被動升級：identity_level.test.mjs；所有角色迴避＝移動方向：dodge_direction.test.mjs；蓄力記憶的放出範圍（預覽＝真正的判定、不改模擬）：charge_preview.test.mjs；隊友震動與預警後援：mate_feedback.test.mjs；同步：net_snapshot.test.mjs（含「每個記憶施放後狀態裡沒有實體物件」）、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）；聲音：audio_slots.test.mjs（清單與檔案、選曲）、audio_events.test.mjs（每個事件都有對照、每隻敵人有肉質、自己／隊友分開、event_sites 沒過期、首領招式、技能特效聲）、audio_mixer.test.mjs（同時發聲上限）
-docs/                      PROGRESS、PLAN、FX_AUDIT_2026-12-04（特效跟判定大小不符、非 pixelfx 畫法的第二輪稽核：只回報）、RENAMES_2026-12-04（記憶／精華改名對照）（含「多人合作」階段 M0–M7 與延後清單）、VISUAL_STYLE（外觀翻新：風格樣板、做法紀錄、使用者的決定；外觀工作先看）、VISUAL_UNITS（外觀翻新逐項紀錄：60 個敵人／首領的舊圖尺寸、招式、動作樣式、狀態；最後一節＝V4 驗收紀錄）、MULTIPLAYER_STATUS（多人現況總覽，接手先看）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、HITBOX_FX_AUDIT（打擊判定 vs 特效稽核，2026-12-04，證據圖 docs/img/hitfx/）、GAME_AUDIT（全遊戲稽核；最後一節＝2026-12-03 第二輪：已修的、還沒修的 bug、規格不符、視覺問題）、ENEMY_MOVES_AUDIT（小頭目與小怪的招式對照規格：小頭目已做完、小怪的差異清單待修）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
-                           ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要、LOOPS.md 週目與難度成長、LIMBO.md 靈薄獄、COOP.md 合作模式規格摘要）、AUDIO_REQUESTS（需要音效工作配合的事項）、AUDIO（自動產生：每個聲音在哪裡觸發）
+                           多英雄：multi_harness.mjs（建多位英雄的房間、嚴格模式）、multi_hero.test.mjs；敵人的動作狀態（外觀翻新；含多人客端的姿勢）：enemy_anim.test.mjs；稽核修正的回歸測試：run_save_fixes.test.mjs（清房後存檔、迎接波、商人、拆解數字）、audit_sim_fixes.test.mjs（再按、暫時護甲、不可阻擋重疊、換配裝）、enemy_interrupt.test.mjs（敵人招式被打斷的善後、轉相）；小頭目特技：miniboss_effects.test.mjs（每種特技＋全部候選怪 × 5 種特技的實戰）；多人的一局：coop_run.test.mjs；首領登場鏡頭對到首領：boss_intro_camera.test.mjs；合作規則：coop_rules.test.mjs；敵人的範圍攻擊打到範圍裡的每一位英雄：coop_enemy_hits.test.mjs；房間之間的星座／精華效果算在對的玩家身上：coop_player_effects.test.mjs；給隊友的記憶效果（護爐境、伊芮的治療、葉旋步、蛇紋祝禱、淨域、勵嘯、淨泡、綻芽接、分光、嘲諷）與魂燈各自消耗：coop_ally_effects.test.mjs；持續型增益的身上特效（配方看的模擬狀態真的存在、不疊加、用掉／倒下就收）：buff_fx.test.mjs；單次致命傷害保護：one_shot_protection.test.mjs；指引祭壇的回復圈：guidance_burst.test.mjs；個人檔案數字、再按的等待、scout、穹頂半徑：profile_recast_scout.test.mjs；迴避＝不可碰撞：uncollidable.test.mjs；星座照補充規格包（2026-12-04）：stars_generic.test.mjs（通用星）＋ stars_aurbis／stars_cethusk／stars_lacmist／stars_nacves／stars_yub.test.mjs（各角色星）；被動升級：identity_level.test.mjs；所有角色迴避＝移動方向：dodge_direction.test.mjs；蓄力記憶的放出範圍（預覽＝真正的判定、不改模擬）：charge_preview.test.mjs；事件挑哪條特效配方（夢塵石／金礦石破碎）：event_fx.test.mjs；隊友震動與預警後援：mate_feedback.test.mjs；同步：net_snapshot.test.mjs（含「每個記憶施放後狀態裡沒有實體物件」）、net_core.test.mjs（共用 net_harness.mjs）、net_lobby.test.mjs、net_predict.test.mjs（逐技能量測預演準不準＋預演的連線流程）；聲音：audio_slots.test.mjs（清單與檔案、選曲）、audio_events.test.mjs（每個事件都有對照、每隻敵人有肉質、自己／隊友分開、event_sites 沒過期、首領招式、技能特效聲）、audio_mixer.test.mjs（同時發聲上限）
+docs/                      PROGRESS、PLAN、ARCH_REVIEW_2026-12-08（架構整理：八個候選、一輪一個的做法、順序與進度、每份規格的固定條件；架構工作先看）、FX_AUDIT_2026-12-04（特效跟判定大小不符、非 pixelfx 畫法的第二輪稽核：只回報）、RENAMES_2026-12-04（記憶／精華改名對照）（含「多人合作」階段 M0–M7 與延後清單）、VISUAL_STYLE（外觀翻新：風格樣板、做法紀錄、使用者的決定；外觀工作先看）、VISUAL_UNITS（外觀翻新逐項紀錄：60 個敵人／首領的舊圖尺寸、招式、動作樣式、狀態；最後一節＝V4 驗收紀錄）、MULTIPLAYER_STATUS（多人現況總覽，接手先看）、MULTIPLAYER_HANDOFF（多人開工指引；第 6 節＝2026-12-01 逐題確認的決策、現況調查、網路查證）、HITBOX_FX_AUDIT（打擊判定 vs 特效稽核，2026-12-04，證據圖 docs/img/hitfx/）、GAME_AUDIT（全遊戲稽核；最後一節＝2026-12-03 第二輪：已修的、還沒修的 bug、規格不符、視覺問題）、ENEMY_MOVES_AUDIT（小頭目與小怪的招式對照規格：小頭目已做完、小怪的差異清單待修）、ARCHITECTURE、ACCEPTANCE、NUMBERS_REFERENCE、CONTENT_RULES（新增內容規約）、DAMAGE_RULES（傷害規格）、BATCH_GUIDE（批次補齊規則）、batches/（各批次交接）、
+                           ZONE_PACK_GUIDE（區域包規則）、ROOM_LAYOUTS（原版房間佈局）、zones/（各區域包交接）、spec/（含 INK_ZONE.md 靛痕庭規格摘要、LOOPS.md 週目與難度成長、LIMBO.md 靈薄獄、COOP.md 合作模式規格摘要）、AUDIO_REQUESTS（需要音效工作配合的事項）、AUDIO（自動產生：每個聲音在哪裡觸發）、agents/（給工程技能讀的設定：issue-tracker.md＝issue 放 GitHub、triage-labels.md＝triage 標籤、domain.md＝GLOSSARY／ADR 的閱讀規則；見最後的「Agent skills」）
 assets/img/heroes/         角色形象圖（8 位，600×900 JPEG；原圖在使用者的下載資料夾；個人檔案用）
 assets/audio/              音檔（ElevenLabs 生成）：sounds.json＋sfx/（音效）、music.json＋music/（背景音樂；.ogg＋.m4a）；README 有全部鍵、槽位、製作步驟與來源
 ```
@@ -227,7 +227,21 @@ assets/audio/              音檔（ElevenLabs 生成）：sounds.json＋sfx/（
 ## 指令
 
 - 啟動：`npm start` → 用 Chrome 開印出的網址（預設 http://localhost:5173）
-- 線上版：<https://sces5504.github.io/Dreambound/>（GitHub Pages，來源＝`main` 分支；repo <https://github.com/sces5504/Dreambound>）。推送 `main`＝重新部署，**推送前先問使用者**。平常在 `main` 上工作（2026-12-03 起；`mp/framework` 是多人合作開發時的舊分支，已合併進 main）
+- 線上版：<https://sces5504.github.io/Dreambound/>（GitHub Pages，來源＝`main` 分支；repo <https://github.com/sces5504/Dreambound>）。推送 `main`＝重新部署，**推送前先問使用者**。平常在 `main` 上工作（2026-12-03 起；`mp/framework` 是多人合作開發時的舊分支，已合併進 main）。**架構整理在分支 `arch/refactor`（2026-12-08 起）：重構的 commit 只進這個分支，使用者說穩定了才合併到 main**
 - 測試控制台：遊戲中按 `~`（先輸入 `cton` 開放完整功能；help 看指令；debug 叫出浮動選單）
 - 測試：`npm test`；重生回放基準：`npm run goldens`
 - Claude 預覽：`.claude/launch.json` 的 `dreambound`；**一律開 `?mute=1`（使用者要求：預覽分頁要靜音）**；截圖前 `__db.freeze(true)` 再 `__db.advance(n)`
+
+## Agent skills
+
+### Issue tracker
+
+Issue 與規格放在 GitHub Issues（`sces5504/Dreambound`，公開 repo；用 `gh`）。見 `docs/agents/issue-tracker.md`。
+
+### Triage labels
+
+沿用預設的五個標籤（`needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human`、`wontfix`）。見 `docs/agents/triage-labels.md`。
+
+### Domain docs
+
+單一情境（single-context）：根目錄 `GLOSSARY.md` ＋ `docs/adr/`（用到才建立）。見 `docs/agents/domain.md`。

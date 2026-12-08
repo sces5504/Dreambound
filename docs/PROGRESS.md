@@ -1,3 +1,21 @@
+## 2026-12-08（一）架構整理第 0 輪：檢視結果落地、開分支 `arch/refactor`、修夢塵石破碎特效
+
+**目前在分支 `arch/refactor`**（從 main 的 `eef2b12` 開出來）。使用者：「這次算是很大的重構，先不碰 main，等穩定之後再一次合併到 main。」架構整理的 commit 都進這個分支；不要合併或推送 main。
+
+- **架構檢視**（`/improve-codebase-architecture`）：三個子代理分頭走讀（一局流程與 session、模擬與內容批次、畫面／音效／介面／連線），整理出八個可以加深的候選（C1–C8）。使用者：「這些都滿有道理的，可以做。」
+  目的是之後新增敵人、技能、角色、房間、區域、招式都照同一套寫。全部內容在新文件 **`docs/ARCH_REVIEW_2026-12-08.md`**：目的、做法（一個候選一輪）、順序與進度表、每份規格的固定條件、八個候選的證據與顧慮、走讀時發現的問題、已經夠好不用動的清單。
+- **工程技能的設定**（`/setup-matt-pocock-skills`）：issue 與規格放 GitHub Issues（公開 repo）、沿用預設五個 triage 標籤（GitHub 上已新建 4 個）、單一情境的 `GLOSSARY.md`＋`docs/adr/`（用到才建立）。設定在 `docs/agents/`，CLAUDE.md 最後多了「Agent skills」一段。
+- **修 bug：夢塵石破碎的專屬特效從來沒播過**。`emit` 會把資料裡的 `kind` 改放到 `subKind`，`event_fx.js` 的 `prop.break` 還在比 `ev.kind === "dreamStone"`，所以夢塵石一直播金礦石的金幣特效。改成比 `ev.subKind`。純畫面，不影響模擬與基準。
+  新測試 `tests/event_fx.test.mjs`：真的用 `breakProp` 發事件、交給 `handleEvents`、看它查了哪條配方（畫面用假的替身，node 裡就能跑）。這也是第一個直接測 `event_fx.js` 的測試。
+- **還沒修、已記在 ARCH_REVIEW**：`event_fx.js` 有四個 case 沒有任何地方發出；`session.js` 動態發出的 15 個事件名稱沒有音效對照；兩個「可能」的多人問題（客端編輯祭壇費用、清房後夢塵的星座加成）。
+
+- **音效歸屬**：使用者 2026-12-08「音效現在已經是 Claude 在管的（而且已經做好），Codex 的是廢案」→ `AGENTS.md` 的音效範圍限制不再適用（檔案沒刪，CLAUDE.md 檔案地圖已標成舊案）。
+- 瀏覽器（預覽分頁）看過：放一顆夢塵石、打碎 → 事件 `subKind: "dreamStone"`，播出收集光圈＋紫色「+16」，沒有金幣。測試用的存檔看完已還原。`npm test` 1319 過、0 失敗；基準與 goldens 沒動。
+
+接手清單：
+- 下一步＝第 1 輪（C3 測試場地）：開一段新對話，輸入 `/grill-with-docs 測試場地`。之後照 ARCH_REVIEW 的「做法」。
+- 每一輪結束更新 ARCH_REVIEW 的進度表與 PLAN「架構整理」的狀態。
+
 ## 2026-12-05（三）scout、鐵砧之心不播盾、冰霜穹頂半徑 4、冰拳再按 1 秒＋再按倒數、蓄力改按住、個人檔案、商店刷新按鈕、商人前的營火、刪除護盾之心
 
 使用者 2026-12-05 的 6 項：
