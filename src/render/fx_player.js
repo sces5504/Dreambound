@@ -206,7 +206,7 @@ export function createFxPlayer(rc) {
       else if (it.flip) opts.flip = true;
       if (it.aim) opts.aim = a.dir;
       for (const k of it.evOpts ?? []) { const v = ev[k] ?? ev.shape?.[k]; if (v !== undefined) opts[k] = v; } // evOpts：把事件欄位（沒有就看判定形狀 shape）原樣交給特效選項（例：格擋範圍、扇形判定的 halfArc）
-      const fitted = fxFit(it, { reach: a.reach, width: ev.shape?.width }, PX); // fit：大小跟著判定（設特效的大小選項，或整體縮放；哪一種由特效事實決定）
+      const fitted = fxFit(it, { ...hitSize(it, ev), reach: a.reach }, PX); // fit：大小跟著判定（設特效的大小選項，或整體縮放；哪一種由特效事實決定）
       if (fitted) Object.assign(opts, fitted.opts);
       // actor：特效要畫「身體」時用誰的精靈——"target"＝事件的目標、"hero"＝施放的英雄、其他（"required"…）＝事件的實體。沒給的話 pixelfx 會畫自己的替身人形。
       if (it.actor) { const act = actorOf(it.actor === "hero" ? hero : it.actor === "target" ? entity(world, ev.targetId) : entity(world, ev.entityId ?? ev.targetId), world); if (act) opts.actor = act; else if (it.actor === "required") return; }

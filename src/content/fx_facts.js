@@ -10,7 +10,7 @@ import { FX_MEASURED } from "./fx_measured.js"; // 量測工具產生的：有�
 
 /**
  * 每個特效的事實（沒列的特效＝全部用預設）。欄位：
- *   size＝照判定縮放時設定的選項（特效自己有大小選項的）；width＝長方形判定的寬另外交給哪個選項；k＝預設倍率（配方的 k 優先）；
+ *   size＝照判定縮放時設定的選項（特效自己有大小選項的）；width＝長方形判定的寬另外交給哪個選項；arc＝扇形判定的半角另外交給哪個選項（配方 opts 寫死的優先）；k＝預設倍率（配方的 k 優先）；
  *   raw＝原始半徑（像素）：沒有大小選項的特效，整個照「判定大小 ÷ raw」縮放（src/render/pixelfx_scale.js）。
  *     數字來自量測（fx_measured.js 的 box 左右較大的那邊）或看圖調過的（有註明）。size 與 raw 都沒有＝這個特效不能照判定縮放；
  *     rise＝圖樣的中心浮在原點上方幾像素（只給「整體縮放」用）：照判定縮放時往下補 rise × 倍率，圖樣的中心才會落在判定的中心；
@@ -94,14 +94,15 @@ const FACTS = {
   "custom/ground-zone": { size: "radius", k: 1, family: "arcane" },
   "custom/guard-arc": { size: "radius", k: 1, family: "holy" },
   "custom/crescent-wave": { family: "blade" },
-  "custom/sword-wave": { size: "radius", family: "blade" }, "custom/arc-sweep": { size: "radius", family: "blade" }, "custom/crescent-slash": { size: "radius", family: "blade" },
+  "custom/sword-wave": { size: "radius", family: "blade" }, "custom/arc-sweep": { size: "radius", arc: "halfArc", family: "blade" }, "custom/crescent-slash": { size: "radius", arc: "halfArc", family: "blade" },
   "custom/claw-rake": { size: "length", width: "width", family: "blade" }, "custom/cleave-crack": { size: "length", width: "width", family: "slam" },
   // 俯視的地面特效（照特效庫同名的側視特效改寫，票 #20）：地上的東西攤在一個橢圓上，radius＝左右的半寬；家族跟原本的一樣
   "custom/toxic-pool": { size: "radius", family: "nature" }, "custom/poison-fog": { size: "radius", family: "nature" }, "custom/thorn-ring": { size: "radius", family: "nature" },
   "custom/earth-spike": { size: "radius", family: "slam" }, "custom/icicle-drop": { size: "radius", family: "ice" }, "custom/dirt-burst": { size: "radius", family: "slam" }, // radius＝碎石／碎冰散多遠（石刺、冰錐本身的大小不跟著變）
   "custom/quake-ring": { size: "radius", family: "slam" }, // 俯視的地裂（照 nature/quake 改寫）：家族跟它一樣
   "custom/jaw-chomp": { size: "radius", family: "blunt" }, "custom/spark-pop": { size: "radius", family: "blunt" },
-  "custom/ice-spike-ring": { size: "radius", family: "ice" }, "custom/frost-cone": { size: "radius", family: "ice" }, "custom/cone-wave": { size: "radius", family: "shadow" },
+  "custom/ice-spike-ring": { size: "radius", family: "ice" }, "custom/frost-cone": { size: "radius", arc: "halfArc", family: "ice" }, "custom/cone-wave": { size: "radius", arc: "halfArc", family: "shadow" },
+  "custom/fire-cone": { size: "radius", arc: "halfArc", family: "fire" }, // 火焰錐（烈焰霰彈；照 fire/fire-breath 改寫，票 #14）
   "custom/flame-trail": { size: "distance" },
   // ---- 擴充特效庫（src/vendor/pixelfx_ext/，名稱開頭 ext/）：分類的家族不對的個別寫 ----
   "ext/ninjutsu/chidori-rush": { family: "lightning" }, "ext/ninjutsu/kirin": { family: "lightning" }, "ext/ninjutsu/lightning-blade": { family: "lightning" },
@@ -193,12 +194,12 @@ const SCALE_MIN = 0.25, SCALE_MAX = 2.5;
  * 這次判定「多大」（單位：格）。reach＝代表大小：圓形、扇形＝半徑；橢圓＝橫向的半徑（形狀的 r；上下比較扁的部分由配方的 stretchY 處理）；
  * 長方形＝長；沒有形狀就看事件的 r、length，最後才是配方的 size。模擬的判定形狀只有這四種（circle／arc／rect／ellipse），沒有環形。
  * 配方寫 fitTo: "欄位" 時改看事件的那個欄位（例：衝刺的 distance）。width＝長方形的寬（其他形狀沒有）。
- * 扇形的張角不在這裡：需要的特效由配方的 evOpts: ["halfArc"] 從事件或形狀原樣拿。
+ * halfArc＝扇形的半角（弧度；先看事件自己帶的，再看判定形狀；沒有＝不是扇形）：登記了張角選項的特效（事實的 arc）寫 fit 就一起帶。
  */
 export function hitSize(it, ev) {
   const s = ev.shape;
   const reach = it.fitTo ? ev[it.fitTo] ?? 1 : s?.kind === "rect" ? s.length : s?.r ?? ev.r ?? ev.length ?? it.size ?? 1;
-  return { reach, width: s?.width };
+  return { reach, width: s?.width, halfArc: ev.halfArc ?? s?.halfArc };
 }
 
 /** 這個配方項目要求的縮放做不做得到（fit: true＝有大小選項或原始半徑；fit: "scale"＝一定要有原始半徑）。內容規約與測試用。 */
@@ -219,6 +220,7 @@ export function fxFit(it, hit, px, min = 4) {
   if (f.size && it.fit !== "scale") {
     const opts = { [f.size]: Math.max(min, size) };
     if (f.width && hit.width) opts[f.width] = hit.width * px; // 長方形判定的寬也交給特效（斬擊的寬度）
+    if (f.arc && hit.halfArc !== undefined && it.opts?.[f.arc] === undefined) opts[f.arc] = hit.halfArc; // 扇形判定的張角也交給特效；配方 opts 寫死的優先（巨顎吞噬、開卷斬）
     return { opts };
   }
   if (!(f.raw > 0)) return null;

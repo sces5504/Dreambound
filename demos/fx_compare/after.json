@@ -1522,6 +1522,776 @@
     }
    ],
    "family": "holy"
+  },
+  {
+   "key": "frost_fan",
+   "ticket": 14,
+   "audit": "A1",
+   "id": "skill.frost_fan",
+   "name": "冰霜扇擊",
+   "note": "寒風的錐比判定窄，大小固定",
+   "fixed": "換成寒霜錐（custom/frost-cone，跟霜盾橫掃同一個）：半徑 104 像素、半角 40° 都照判定，從英雄腳下噴滿整個扇形",
+   "event": "skill.fx strike",
+   "tick": 12,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 20,
+     "y": 23.133,
+     "r": 6.5,
+     "dir": -2.018,
+     "halfArc": 0.698
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/frost_fan.png",
+   "cell": {
+    "w": 256,
+    "h": 232
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.228,
+    0.416,
+    0.604,
+    0.792,
+    0.98
+   ],
+   "span": 1,
+   "spawns": [
+    {
+     "fx": "custom/frost-cone",
+     "family": "ice",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "aim": -2.018,
+      "halfArc": 0.698,
+      "radius": 104
+     }
+    }
+   ],
+   "family": "ice"
+  },
+  {
+   "key": "ember_muzzle",
+   "ticket": 14,
+   "audit": "A1",
+   "id": "skill.ember_muzzle",
+   "name": "烈焰霰彈",
+   "note": "火舌只有判定一半寬；近區（內圈）看不出來",
+   "fixed": "換成新的火焰錐（custom/fire-cone，照特效庫 fire-breath 改寫）：遠區的錐照判定的半徑與張角噴滿；近區＝同一個錐裡白熱的那一下（半徑 46 像素）",
+   "event": "skill.fx strike（含次要判定）",
+   "tick": 5,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 20,
+     "y": 23.133,
+     "r": 2.9,
+     "dir": -2.018,
+     "halfArc": 0.53
+    },
+    {
+     "kind": "arc",
+     "x": 20,
+     "y": 23.133,
+     "r": 6.35,
+     "dir": -2.018,
+     "halfArc": 0.528
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/ember_muzzle.png",
+   "cell": {
+    "w": 256,
+    "h": 233
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.218,
+    0.396,
+    0.574,
+    0.752,
+    0.93
+   ],
+   "span": 0.95,
+   "spawns": [
+    {
+     "fx": "custom/fire-cone",
+     "family": "fire",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "aim": -2.018,
+      "halfArc": 0.53,
+      "hot": true,
+      "radius": 46.4
+     }
+    },
+    {
+     "fx": "custom/fire-cone",
+     "family": "fire",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "aim": -2.018,
+      "halfArc": 0.528,
+      "radius": 101.6
+     }
+    }
+   ],
+   "family": "fire"
+  },
+  {
+   "key": "searing_charge",
+   "ticket": 14,
+   "audit": "A1",
+   "id": "skill.searing_charge",
+   "name": "烈焰突斬",
+   "note": "側視的刀光轉向後偏到一邊，蓋不到身前的半圓",
+   "fixed": "刀光換成俯視的月牙斬（custom/crescent-slash）：圓心在英雄身上、半徑 32 像素、張角 180° 照判定；火環照舊",
+   "event": "skill.fx strike",
+   "tick": 15,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 19.319,
+     "y": 21.714,
+     "r": 2,
+     "dir": -2.018,
+     "halfArc": 1.571
+    },
+    {
+     "kind": "arc",
+     "x": 19.319,
+     "y": 21.714,
+     "r": 2,
+     "dir": -2.018,
+     "halfArc": 1.571
+    },
+    {
+     "kind": "arc",
+     "x": 19.319,
+     "y": 21.714,
+     "r": 2,
+     "dir": -2.018,
+     "halfArc": 1.571
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/searing_charge.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.178,
+    0.316,
+    0.454,
+    0.592,
+    0.73
+   ],
+   "span": 0.75,
+   "spawns": [
+    {
+     "fx": "custom/crescent-slash",
+     "family": "blade",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "aim": -2.018,
+      "halfArc": 1.571,
+      "radius": 32
+     }
+    },
+    {
+     "fx": "fire/fire-ring",
+     "family": "fire",
+     "dx": 0,
+     "dy": 0,
+     "speed": 2,
+     "stopAfter": 0.4166666666666667,
+     "opts": {
+      "reach": 32
+     }
+    },
+    {
+     "fx": "custom/crescent-slash",
+     "family": "blade",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "aim": -2.018,
+      "halfArc": 1.571,
+      "radius": 32
+     }
+    },
+    {
+     "fx": "fire/fire-ring",
+     "family": "fire",
+     "dx": 0,
+     "dy": 0,
+     "speed": 2,
+     "stopAfter": 0.4166666666666667,
+     "opts": {
+      "reach": 32
+     }
+    },
+    {
+     "fx": "custom/crescent-slash",
+     "family": "blade",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "aim": -2.018,
+      "halfArc": 1.571,
+      "radius": 32
+     }
+    },
+    {
+     "fx": "fire/fire-ring",
+     "family": "fire",
+     "dx": 0,
+     "dy": 0,
+     "speed": 2,
+     "stopAfter": 0.4166666666666667,
+     "opts": {
+      "reach": 32
+     }
+    }
+   ],
+   "family": "blade"
+  },
+  {
+   "key": "mercy_hammer",
+   "ticket": 14,
+   "audit": "A1",
+   "id": "skill.mercy_hammer",
+   "name": "光弧重錘",
+   "note": "被動第四下：側視橫掃，約一半畫在身後",
+   "fixed": "橫掃換成俯視的月牙斬：圓心在英雄身上、半徑 93 像素、半角 101° 照判定；羽毛照舊",
+   "event": "skill.fx strike",
+   "tick": 175,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 19.506,
+     "y": 24.261,
+     "r": 5.818,
+     "dir": -1.988,
+     "halfArc": 1.771
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/mercy_hammer.png",
+   "cell": {
+    "w": 312,
+    "h": 275
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "custom/crescent-slash",
+     "family": "blade",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "aim": -1.988,
+      "halfArc": 1.771,
+      "radius": 93.096
+     }
+    },
+    {
+     "fx": "holy/feather-burst",
+     "family": "holy",
+     "dx": -1.888,
+     "dy": -4.255,
+     "speed": 1.6,
+     "opts": {}
+    }
+   ],
+   "family": "blade"
+  },
+  {
+   "key": "steadfast_anvil",
+   "ticket": 14,
+   "audit": "A1",
+   "id": "skill.steadfast_anvil",
+   "name": "鐵砧之心",
+   "note": "被動第四下：只有一面小盾，推開的範圍沒有表示",
+   "fixed": "不修：使用者 2026-12-05 拿掉了這一下的盾牌特效（「1/4 盾特效移除」），所以不加東西",
+   "event": "skill.fx strike",
+   "tick": 195,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 19.506,
+     "y": 24.261,
+     "r": 5.818,
+     "dir": -2.002,
+     "halfArc": 1.771
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/steadfast_anvil.png",
+   "cell": {
+    "w": 312,
+    "h": 277
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.088,
+    0.136,
+    0.184,
+    0.232,
+    0.28
+   ],
+   "span": 0.3,
+   "spawns": [],
+   "family": null
+  },
+  {
+   "key": "flaming_whip",
+   "ticket": 14,
+   "audit": "A1",
+   "id": "skill.flaming_whip",
+   "name": "火舌長鞭",
+   "note": "長度對了，但只有一條鞭線，扇形兩側沒有東西（低優先）",
+   "fixed": "鞭線與鞭梢的小火爆照舊，多一道細的火色月牙斬掃過整個扇形（半徑 76 像素、半角 60°）",
+   "event": "skill.fx strike",
+   "tick": 9,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 20,
+     "y": 23.133,
+     "r": 5,
+     "dir": -2.018,
+     "halfArc": 1.047
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/flaming_whip.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.211,
+    0.383,
+    0.554,
+    0.725,
+    0.897
+   ],
+   "span": 0.917,
+   "spawns": [
+    {
+     "fx": "impacts/hit-flash",
+     "family": "blunt",
+     "dx": -1.731,
+     "dy": -3.606,
+     "speed": 1.4,
+     "opts": {}
+    },
+    {
+     "fx": "explosions/small-explosion",
+     "family": "explosion",
+     "dx": -1.731,
+     "dy": -3.606,
+     "speed": 2,
+     "stopAfter": 0.6166666666666667,
+     "opts": {
+      "size": 0.35
+     }
+    },
+    {
+     "fx": "custom/crescent-slash",
+     "family": "blade",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "aim": -2.018,
+      "halfArc": 1.047,
+      "radius": 76,
+      "width": 6
+     }
+    }
+   ],
+   "family": "blunt"
+  },
+  {
+   "key": "wall_breaker",
+   "ticket": 14,
+   "audit": "A3",
+   "id": "skill.wall_breaker",
+   "name": "破牆重掌",
+   "note": "判定的後段約四成沒有特效",
+   "fixed": "砸地從近端搬到判定正中間，半徑＝判定長的一半（48 像素；原本固定 40 像素放在近端）；掌擊照舊",
+   "event": "skill.fx strike",
+   "tick": 6,
+   "shapes": [
+    {
+     "kind": "rect",
+     "x": 20,
+     "y": 23.133,
+     "dir": -2.018,
+     "offset": 4.5,
+     "length": 6,
+     "width": 5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/wall_breaker.png",
+   "cell": {
+    "w": 256,
+    "h": 254
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "impacts/blunt-hit",
+     "family": "blunt",
+     "dx": -1.168,
+     "dy": -2.434,
+     "speed": 1,
+     "opts": {
+      "angle": -2.018
+     }
+    },
+    {
+     "fx": "impacts/ground-slam",
+     "family": "slam",
+     "dx": -1.947,
+     "dy": -4.057,
+     "scaleY": 1.875,
+     "speed": 2,
+     "opts": {
+      "reach": 48
+     }
+    }
+   ],
+   "family": "blunt"
+  },
+  {
+   "key": "scorch_slam_min",
+   "ticket": 14,
+   "audit": "A3",
+   "id": "skill.scorch_slam",
+   "name": "烈陽重錘",
+   "note": "只蓋到中間一小段（最小蓄力）",
+   "fixed": "多一道沿著整段判定的火色地裂（custom/cleave-crack：長 64、寬 30 像素＝判定）；火環的半徑改成跟著判定（13 像素）；落地塵土照舊",
+   "event": "skill.fx strike",
+   "tick": 16,
+   "shapes": [
+    {
+     "kind": "rect",
+     "x": 20,
+     "y": 23.333,
+     "dir": -2.019,
+     "offset": 1.205,
+     "length": 4.018,
+     "width": 1.857
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/scorch_slam_min.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "impacts/heavy-landing",
+     "family": "slam",
+     "dx": -0.522,
+     "dy": -1.086,
+     "scaleY": 1.6666666666666667,
+     "speed": 1.4,
+     "opts": {}
+    },
+    {
+     "fx": "custom/cleave-crack",
+     "family": "slam",
+     "dx": 0.348,
+     "dy": 0.725,
+     "speed": 1,
+     "opts": {
+      "angle": -2.019,
+      "length": 64.286,
+      "width": 29.714
+     }
+    },
+    {
+     "fx": "fire/fire-ring",
+     "family": "fire",
+     "dx": -0.522,
+     "dy": -1.086,
+     "speed": 1.6,
+     "opts": {
+      "reach": 12.857
+     }
+    }
+   ],
+   "family": "slam"
+  },
+  {
+   "key": "scorch_slam_full",
+   "ticket": 14,
+   "audit": "A3",
+   "id": "skill.scorch_slam",
+   "name": "烈陽重錘",
+   "note": "只蓋到中間一小段（滿蓄）",
+   "fixed": "同上，滿蓄：地裂長 146、寬 54 像素＝判定；火環半徑 29 像素",
+   "event": "skill.fx strike",
+   "tick": 78,
+   "shapes": [
+    {
+     "kind": "rect",
+     "x": 19.263,
+     "y": 23.864,
+     "dir": -1.809,
+     "offset": 2.742,
+     "length": 9.141,
+     "width": 3.375
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/scorch_slam_full.png",
+   "cell": {
+    "w": 256,
+    "h": 283
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "impacts/heavy-landing",
+     "family": "slam",
+     "dx": -0.646,
+     "dy": -2.665,
+     "scaleY": 1.6666666666666667,
+     "speed": 1.4,
+     "opts": {}
+    },
+    {
+     "fx": "custom/cleave-crack",
+     "family": "slam",
+     "dx": 0.43,
+     "dy": 1.776,
+     "speed": 1,
+     "opts": {
+      "angle": -1.809,
+      "length": 146.25,
+      "width": 54
+     }
+    },
+    {
+     "fx": "fire/fire-ring",
+     "family": "fire",
+     "dx": -0.646,
+     "dy": -2.665,
+     "speed": 1.6,
+     "opts": {
+      "reach": 29.25
+     }
+    }
+   ],
+   "family": "slam"
+  },
+  {
+   "key": "burning_fist",
+   "ticket": 14,
+   "audit": "A3",
+   "id": "skill.burning_fist",
+   "name": "燃燒之拳",
+   "note": "被動：特效只到判定的一半長",
+   "fixed": "原本只到一半長的上勾拳換成：拳勁（melee/thrust）＋一股窄的火焰錐，都從判定的近端衝到遠端（長 152 像素＝判定；火在遠端跟判定一樣寬）；鈍擊與火苗照舊",
+   "event": "skill.fx strike",
+   "tick": 53,
+   "shapes": [
+    {
+     "kind": "rect",
+     "x": 20.065,
+     "y": 22.841,
+     "dir": -1.353,
+     "offset": 3.5,
+     "length": 9.5,
+     "width": 4.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/burning_fist.png",
+   "cell": {
+    "w": 256,
+    "h": 292
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.251,
+    0.463,
+    0.674,
+    0.885,
+    1.097
+   ],
+   "span": 1.117,
+   "spawns": [
+    {
+     "fx": "impacts/blunt-hit",
+     "family": "blunt",
+     "dx": 0.757,
+     "dy": -3.417,
+     "speed": 1,
+     "opts": {}
+    },
+    {
+     "fx": "fire/spirit-flame",
+     "family": "fire",
+     "dx": 0.757,
+     "dy": -3.417,
+     "speed": 1.6,
+     "stopAfter": 0.8166666666666667,
+     "opts": {}
+    },
+    {
+     "fx": "melee/thrust",
+     "family": "blade",
+     "dx": 0.828,
+     "dy": 1.665,
+     "speed": 1.4,
+     "opts": {
+      "angle": -1.353,
+      "reach": 152
+     }
+    },
+    {
+     "fx": "custom/fire-cone",
+     "family": "fire",
+     "dx": -0.271,
+     "dy": 1.22,
+     "speed": 1,
+     "opts": {
+      "aim": -1.353,
+      "halfArc": 0.3,
+      "radius": 152
+     }
+    }
+   ],
+   "family": "blunt"
+  },
+  {
+   "key": "justice_guillotine",
+   "ticket": 14,
+   "audit": "A3",
+   "id": "skill.justice_guillotine",
+   "name": "審判巨劍",
+   "note": "側視的巨劍刀光往前偏，不在判定上",
+   "fixed": "側視的巨劍刀光換成俯視的重斬裂地（custom/cleave-crack）：從圓形判定的近緣砍到遠緣（長 102 像素＝直徑）；砸地照舊",
+   "event": "skill.fx strike",
+   "tick": 41,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 19.271,
+     "y": 21.979,
+     "r": 3.2,
+     "dir": -2.018
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/justice_guillotine.png",
+   "cell": {
+    "w": 256,
+    "h": 231
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "custom/cleave-crack",
+     "family": "slam",
+     "dx": 1.385,
+     "dy": 2.885,
+     "speed": 1,
+     "opts": {
+      "angle": -2.018,
+      "length": 102.4,
+      "width": 30
+     }
+    },
+    {
+     "fx": "impacts/ground-slam",
+     "family": "slam",
+     "dx": 0,
+     "dy": 0,
+     "scaleY": 1.875,
+     "speed": 1.4,
+     "opts": {
+      "reach": 51.2
+     }
+    }
+   ],
+   "family": "slam"
   }
  ],
  "screenshots": []

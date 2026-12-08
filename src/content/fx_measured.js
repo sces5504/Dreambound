@@ -258,6 +258,7 @@ export const FX_MEASURED = {
   "custom/dirt-burst": {"opts":{"radius":110},"box":[112,105,185,66]},
   "custom/earth-spike": {"opts":{"radius":90,"height":62},"box":[90,96,139,49]},
   "custom/energy-beam": {"opts":{"length":120,"width":8},"box":[11,142,8,36],"loop":true},
+  "custom/fire-cone": {"opts":{"radius":80},"box":[4,93,47,54]},
   "custom/flame-trail": {"opts":{"width":10,"distance":80},"box":[2,81,20,4]},
   "custom/frost-cone": {"opts":{"radius":80},"box":[1,90,65,70]},
   "custom/ground-zone": {"opts":{"radius":48},"box":[48,47,44,37],"loop":true},

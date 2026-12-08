@@ -48,18 +48,18 @@ export const ITEMS = [
   { key: "gem_sealed_arcanum", ticket: 13, audit: "A4", gem: "essence.sealed_arcanum", pick: proc("elArcanumBlast"), note: "光芒固定大小，比判定小", fixed: "光芒整個照判定放大（1.53 倍）" },
 
   // ---- 票 #14：稽核 A1（扇形）----
-  { key: "frost_fan", ticket: 14, audit: "A1", skillId: "skill.frost_fan", pick: strike("skill.frost_fan"), note: "寒風的錐比判定窄，大小固定" },
-  { key: "ember_muzzle", ticket: 14, audit: "A1", skillId: "skill.ember_muzzle", pick: strike("skill.ember_muzzle"), note: "火舌只有判定一半寬；近區（內圈）看不出來" },
-  { key: "searing_charge", ticket: 14, audit: "A1", skillId: "skill.searing_charge", pick: strike("skill.searing_charge", (ev) => ev.shape.kind === "arc"), note: "側視的刀光轉向後偏到一邊，蓋不到身前的半圓" },
-  { key: "mercy_hammer", ticket: 14, audit: "A1", skillId: "skill.mercy_hammer", pick: strike("skill.mercy_hammer"), note: "被動第四下：側視橫掃，約一半畫在身後" },
-  { key: "steadfast_anvil", ticket: 14, audit: "A1", skillId: "skill.steadfast_anvil", pick: strike("skill.steadfast_anvil"), note: "被動第四下：只有一面小盾，推開的範圍沒有表示" },
-  { key: "flaming_whip", ticket: 14, audit: "A1", skillId: "skill.flaming_whip", pick: strike("skill.flaming_whip"), note: "長度對了，但只有一條鞭線，扇形兩側沒有東西（低優先）" },
+  { key: "frost_fan", ticket: 14, audit: "A1", skillId: "skill.frost_fan", pick: strike("skill.frost_fan"), note: "寒風的錐比判定窄，大小固定", fixed: "換成寒霜錐（custom/frost-cone，跟霜盾橫掃同一個）：半徑 104 像素、半角 40° 都照判定，從英雄腳下噴滿整個扇形" },
+  { key: "ember_muzzle", ticket: 14, audit: "A1", skillId: "skill.ember_muzzle", pick: strike("skill.ember_muzzle"), note: "火舌只有判定一半寬；近區（內圈）看不出來", fixed: "換成新的火焰錐（custom/fire-cone，照特效庫 fire-breath 改寫）：遠區的錐照判定的半徑與張角噴滿；近區＝同一個錐裡白熱的那一下（半徑 46 像素）" },
+  { key: "searing_charge", ticket: 14, audit: "A1", skillId: "skill.searing_charge", pick: strike("skill.searing_charge", (ev) => ev.shape.kind === "arc"), note: "側視的刀光轉向後偏到一邊，蓋不到身前的半圓", fixed: "刀光換成俯視的月牙斬（custom/crescent-slash）：圓心在英雄身上、半徑 32 像素、張角 180° 照判定；火環照舊" },
+  { key: "mercy_hammer", ticket: 14, audit: "A1", skillId: "skill.mercy_hammer", pick: strike("skill.mercy_hammer"), note: "被動第四下：側視橫掃，約一半畫在身後", fixed: "橫掃換成俯視的月牙斬：圓心在英雄身上、半徑 93 像素、半角 101° 照判定；羽毛照舊" },
+  { key: "steadfast_anvil", ticket: 14, audit: "A1", skillId: "skill.steadfast_anvil", pick: strike("skill.steadfast_anvil"), note: "被動第四下：只有一面小盾，推開的範圍沒有表示", fixed: "不修：使用者 2026-12-05 拿掉了這一下的盾牌特效（「1/4 盾特效移除」），所以不加東西" },
+  { key: "flaming_whip", ticket: 14, audit: "A1", skillId: "skill.flaming_whip", pick: strike("skill.flaming_whip"), note: "長度對了，但只有一條鞭線，扇形兩側沒有東西（低優先）", fixed: "鞭線與鞭梢的小火爆照舊，多一道細的火色月牙斬掃過整個扇形（半徑 76 像素、半角 60°）" },
   // ---- 票 #14：稽核 A3（長方形）----
-  { key: "wall_breaker", ticket: 14, audit: "A3", skillId: "skill.wall_breaker", pick: strike("skill.wall_breaker"), note: "判定的後段約四成沒有特效" },
-  { key: "scorch_slam_min", ticket: 14, audit: "A3", skillId: "skill.scorch_slam", release: MIN, pick: strike("skill.scorch_slam"), note: "只蓋到中間一小段（最小蓄力）" },
-  { key: "scorch_slam_full", ticket: 14, audit: "A3", skillId: "skill.scorch_slam", release: 70, pick: strike("skill.scorch_slam"), note: "只蓋到中間一小段（滿蓄）" },
-  { key: "burning_fist", ticket: 14, audit: "A3", skillId: "skill.burning_fist", pick: strike("skill.burning_fist"), note: "被動：特效只到判定的一半長" },
-  { key: "justice_guillotine", ticket: 14, audit: "A3", skillId: "skill.justice_guillotine", pick: strike("skill.justice_guillotine"), note: "側視的巨劍刀光往前偏，不在判定上" },
+  { key: "wall_breaker", ticket: 14, audit: "A3", skillId: "skill.wall_breaker", pick: strike("skill.wall_breaker"), note: "判定的後段約四成沒有特效", fixed: "砸地從近端搬到判定正中間，半徑＝判定長的一半（48 像素；原本固定 40 像素放在近端）；掌擊照舊" },
+  { key: "scorch_slam_min", ticket: 14, audit: "A3", skillId: "skill.scorch_slam", release: MIN, pick: strike("skill.scorch_slam"), note: "只蓋到中間一小段（最小蓄力）", fixed: "多一道沿著整段判定的火色地裂（custom/cleave-crack：長 64、寬 30 像素＝判定）；火環的半徑改成跟著判定（13 像素）；落地塵土照舊" },
+  { key: "scorch_slam_full", ticket: 14, audit: "A3", skillId: "skill.scorch_slam", release: 70, pick: strike("skill.scorch_slam"), note: "只蓋到中間一小段（滿蓄）", fixed: "同上，滿蓄：地裂長 146、寬 54 像素＝判定；火環半徑 29 像素" },
+  { key: "burning_fist", ticket: 14, audit: "A3", skillId: "skill.burning_fist", pick: strike("skill.burning_fist"), note: "被動：特效只到判定的一半長", fixed: "原本只到一半長的上勾拳換成：拳勁（melee/thrust）＋一股窄的火焰錐，都從判定的近端衝到遠端（長 152 像素＝判定；火在遠端跟判定一樣寬）；鈍擊與火苗照舊" },
+  { key: "justice_guillotine", ticket: 14, audit: "A3", skillId: "skill.justice_guillotine", pick: strike("skill.justice_guillotine"), note: "側視的巨劍刀光往前偏，不在判定上", fixed: "側視的巨劍刀光換成俯視的重斬裂地（custom/cleave-crack）：從圓形判定的近緣砍到遠緣（長 102 像素＝直徑）；砸地照舊" },
 
   // ---- 備用（稽核說大小對、問題在畫法；這一輪不一定動，先留底）----
   { key: "spare_frost_guard_min", ticket: null, audit: "A1（已修）", skillId: "skill.frost_guard", release: MIN, pick: strike("skill.frost_guard"), note: "2026-12-05 已修（寒霜錐照半徑與張角）；最小蓄力" },

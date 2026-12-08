@@ -47,6 +47,7 @@
   `ice-hammer`（俯視的冰槌砸下：影子變大、槌頭在 `fall` 秒落地 → 白閃、衝擊環、地裂、碎冰；`size`（槌頭寬的一半，像素）、`aim`、`fall`；冰川巨槌的起手 cast 配方，fall＝施放＋延遲，正好在判定那一刻落地）、
   `cone-wave`（俯視的扇形衝擊波：幾道弧形波前從原點推到判定半徑、掃過的扇形閃遞色光；`radius`（配方 `fit: true`）、`halfArc`（配方 `evOpts: ["halfArc"]`，事件沒有就讀判定形狀）、`aim`：湮滅戰吼的 20 格 60° 扇形）、
   `blade-cyclone`（俯視的繞身旋斬，radius＝打擊半徑：交鋒旋轉型、凜冬獵王旋風的每次判定；pixelfx 的 spin-slash 是側視扁環）、
+  `fire-cone`（俯視的火焰錐：火團從原點沿扇形衝到邊緣、越外越冷，撕成火舌、冒煙、甩火星；照 vendor `fire/fire-breath` 改寫，做法同 `frost-cone`；`radius`＋`halfArc` 都由 `fit: true` 帶，`hot: true`＝近距離白熱的那一下、沒有煙；烈焰霰彈、燃燒之拳），
   `guard-arc`（格擋範圍：朝 `aim` 張開 2×`halfArc` 的扇形光盾，兩條邊線＝擋得到的分界、邊線外點線＝不看距離；`halfArc` ≥ π 畫整圈。不用 painter 旋轉，邊線落在真正的螢幕角度）、
   `arc-sweep`（俯視的扇形掃斬：刀緣貼地從扇形一邊掃到另一邊、掃過的整片扇形閃遞色光＝真正的打擊範圍；`radius`（配方 `fit: true`）、`halfArc`、`aim`、`physical`（暖白／冷青）。雙衡劍：模擬在 strike 事件帶 `halfArc`，配方 `evOpts: ["halfArc", "physical"]`）、
   `buff-aura`（英雄身上的持續型增益，只畫身體周圍、不畫身體：`kind` orbit 繞身光點（`half` back／front 兩項，光點真的繞過身體）／rise 往上飄的光點／ring 腳下虛線環／glint 頭上小星；配方用 `src/content/buff_fx.js` 的零件，規則見 CONTENT_RULES「持續型增益期間身上要有特效」）。
@@ -99,7 +100,7 @@
 | 判定 | 代表大小 | 另外對上的 |
 |---|---|---|
 | 圓形、橢圓 | 半徑（橢圓＝橫向的；上下比較扁的部分用配方的 `stretchY`） | — |
-| 扇形 | 半徑 | 張角：需要的特效由配方 `evOpts: ["halfArc"]` 從事件或形狀拿 |
+| 扇形 | 半徑 | 張角：特效事實登記了 `arc`（張角選項的名稱）的特效，寫 `fit: true` 就一起帶（先看事件自己的 `halfArc`，再看判定形狀）；配方 `opts` 寫死的張角優先。登記的：`custom/crescent-slash`、`frost-cone`、`fire-cone`、`cone-wave`、`arc-sweep` |
 | 長方形 | 長 | 寬：特效事實有登記 `width` 的自動帶 |
 | 沒有形狀 | 事件的 `r` → `length` → 配方的 `size`（格） | — |
 | 配方寫 `fitTo: "欄位"` | 事件的那個欄位（例：衝刺的 `distance`） | — |

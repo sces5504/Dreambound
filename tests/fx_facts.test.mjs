@@ -12,6 +12,7 @@ import * as RECIPES from "../src/content/fx_recipes.js";
 import { fxFromExt, fxFile, fxFacts, fxKnown, unknownFx, fxMeasured, allKnownFx, fxFamily, fxBanned, drawsDummy, directFx, handShift, hitSize, fxFit, fxFittable, fxGround } from "../src/content/fx_facts.js";
 
 const content = createContent();
+const PX = 16; // 一格幾像素（同 src/render/ground.js）
 const bound = ASSETS_DEFAULT.bindings.map((b) => b.asset?.effect).filter((n) => typeof n === "string");
 /** 全遊戲會用到的特效名稱：配方表（含已移除內容留下的配方）、內容、素材清單、直接用的。 */
 const usedNames = () => [...new Set([...allFxNames(), ...fxNamesOf(SKILL_FX), ...fxNamesOf(ESSENCE_FX), ...fxNamesIn(content), ...bound, ...directFx()])];
@@ -92,7 +93,7 @@ export default {
     t.eq(fxFit({ fx: "ice/frost-nova", fit: true }, circle, PX), { opts: { reach: 56 } }, "圓：半徑 3.5 格 → reach 56 像素");
     t.eq(fxFit({ fx: "melee/spin-slash", fit: true }, circle, PX).opts.radius, 56 * 0.9, "事實的預設倍率");
     t.eq(fxFit({ fx: "melee/spin-slash", fit: true, k: 1.2 }, circle, PX).opts.radius, 56 * 1.2, "配方的倍率優先");
-    t.eq(fxFit({ fx: "custom/crescent-slash", fit: true }, { reach: 5 }, PX), { opts: { radius: 80 } }, "扇形：半徑交給大小選項（張角由配方的 evOpts 另外帶）");
+    t.eq(fxFit({ fx: "custom/crescent-slash", fit: true }, { reach: 5 }, PX), { opts: { radius: 80 } }, "沒有張角的判定：只設半徑");
     t.eq(fxFit({ fx: "custom/claw-rake", fit: true }, { reach: 6, width: 2 }, PX), { opts: { length: 96, width: 32 } }, "長方形：長與寬都交給特效");
     t.eq(fxFit({ fx: "melee/thrust", fit: true }, { reach: 6, width: 2 }, PX), { opts: { reach: 96 } }, "沒有寬度選項的特效只對長");
     t.eq(fxFit({ fx: "ice/frost-nova", fit: true }, { reach: 0.1 }, PX).opts.reach, 4, "選項下限 4 像素");
@@ -105,6 +106,53 @@ export default {
     const sigil = fxFit({ fx: "shadow/hex-sigil", fit: true }, { reach: 1 }, PX);
     t.ok(Math.abs(sigil.scale - 16 / 28) < 1e-9 && Math.abs(sigil.dy - 50 * (16 / 28)) < 1e-9, "浮在原點上方的圖樣：縮放後往下補，圓心落在判定中心");
     t.eq(fxFit({ fx: "shadow/hex-sigil", fit: true }, { reach: 2 }, PX).dy, 50 * (32 / 28), "判定變大，補的距離跟著變");
+  },
+  "扇形的張角跟著判定（fxFit）：登記了張角選項的特效自動帶半角；配方 opts 寫死的優先；事件自己帶的先於形狀"(t) {
+    t.eq(hitSize({}, { shape: { kind: "arc", r: 5, halfArc: 1 } }).halfArc, 1);
+    t.eq(hitSize({}, { halfArc: 0.8 }).halfArc, 0.8, "沒有形狀：看事件自己帶的（格擋範圍）");
+    t.eq(hitSize({}, { shape: { kind: "circle", r: 3 } }).halfArc, undefined);
+    const fan = hitSize({}, { shape: { kind: "arc", r: 5, halfArc: 1.2 } });
+    for (const fx of ["custom/crescent-slash", "custom/frost-cone", "custom/fire-cone", "custom/cone-wave", "custom/arc-sweep"]) t.eq(fxFit({ fx, fit: true }, fan, PX).opts, { radius: 80, halfArc: 1.2 }, fx);
+    t.eq(fxFit({ fx: "custom/crescent-slash", fit: true, opts: { halfArc: 0.5 } }, fan, PX).opts, { radius: 80 }, "配方寫死的張角不被蓋掉");
+    t.eq(fxFit({ fx: "custom/crescent-slash", fit: true }, hitSize({}, { shape: { kind: "circle", r: 5 } }), PX).opts, { radius: 80 }, "不是扇形就不帶");
+    t.eq(fxFit({ fx: "melee/spin-slash", fit: true }, fan, PX).opts.halfArc, undefined, "沒有張角選項的特效不帶");
+  },
+  "稽核 A1、A3 的十項（票 #14）：交給特效的半徑／張角／長／寬等於判定；蓄力的最小與滿蓄都對"(t) {
+    const item = (id, phase, fx) => content.get(id).fx.pfx[phase].find((it) => it.fx === fx) ?? t.fail(`${id} ${phase} 沒有 ${fx}`);
+    const sized = (id, phase, fx, shape) => { const it = item(id, phase, fx); return { ...fxFit(it, hitSize(it, { shape }), PX).opts, ...(it.opts ?? {}) }; };
+    const near = (a, b, msg) => t.ok(Math.abs(a - b) < 1e-6, `${msg}：${a} ≠ ${b}`);
+    // 扇形：半徑與半角
+    const fans = [
+      ["skill.frost_fan", "strike", "custom/frost-cone", 6.5, 0.698, 1],
+      ["skill.ember_muzzle", "strike", "custom/fire-cone", 2.9, 0.53, 1],
+      ["skill.ember_muzzle", "strike.secondary", "custom/fire-cone", 6.35, 0.528, 1],
+      ["skill.searing_charge", "strike", "custom/crescent-slash", 2, Math.PI / 2, 1],
+      ["skill.mercy_hammer", "strike", "custom/crescent-slash", 5.818, 1.771, 1],
+      ["skill.flaming_whip", "strike", "custom/crescent-slash", 5, 1.047, 0.95],
+      ["skill.frost_guard", "strike", "custom/frost-cone", 2.5, Math.PI / 3, 1], // 霜盾橫掃：最小蓄力
+      ["skill.frost_guard", "strike", "custom/frost-cone", 5, Math.PI * 0.6, 1], // 滿蓄
+    ];
+    for (const [id, phase, fx, r, halfArc, k] of fans) {
+      const o = sized(id, phase, fx, { kind: "arc", r, halfArc });
+      near(o.radius, r * PX * k, `${id} ${phase} 半徑`);
+      near(o.halfArc, halfArc, `${id} ${phase} 半角`);
+    }
+    // 長方形：長與寬（烈陽重錘＝最小蓄力與滿蓄）
+    for (const [length, width] of [[4.018, 1.857], [9.141, 3.375]]) {
+      const o = sized("skill.scorch_slam", "strike", "custom/cleave-crack", { kind: "rect", length, width, offset: length * 0.3 });
+      near(o.length, length * PX, "烈陽重錘 長"); near(o.width, width * PX, "烈陽重錘 寬");
+    }
+    near(sized("skill.wall_breaker", "strike", "impacts/ground-slam", { kind: "rect", length: 6, width: 5, offset: 4.5 }).reach, 3 * PX, "破牆重掌：砸地的半徑＝判定長的一半");
+    const fist = { kind: "rect", length: 9.5, width: 4.5, offset: 3.5 };
+    near(sized("skill.burning_fist", "strike", "melee/thrust", fist).reach, 9.5 * PX, "燃燒之拳：拳勁的長");
+    const blast = sized("skill.burning_fist", "strike", "custom/fire-cone", fist);
+    near(blast.radius, 9.5 * PX, "燃燒之拳：火的長");
+    t.ok(Math.abs(Math.tan(blast.halfArc) * 9.5 - 4.5 / 2) < 0.7, "燃燒之拳：火在遠端的半寬接近判定的半寬");
+    // 審判巨劍：圓形判定，巨劍從近緣砍到遠緣（長＝直徑，起點往後退一個半徑）
+    const r = content.get("skill.justice_guillotine").params.radius, chop = item("skill.justice_guillotine", "strike", "custom/cleave-crack");
+    near(sized("skill.justice_guillotine", "strike", "custom/cleave-crack", { kind: "circle", r }).length, 2 * r * PX, "審判巨劍：刀痕的長＝直徑");
+    t.eq(chop.ahead, -r, "審判巨劍：起點＝判定的近緣（資料的半徑改了這裡要跟著改）");
+    t.eq(content.get("skill.steadfast_anvil").fx.pfx.strike, [], "鐵砧之心：不加特效（使用者 2026-12-05 拿掉盾牌）");
   },
   "不能縮放的特效寫了 fit、寫特效庫的選項名稱、舊寫法：內容規約擋下來並說明"(t) {
     t.ok(fxFittable({ fx: "ice/frost-nova", fit: true }) && fxFittable({ fx: "shadow/dark-explosion", fit: true }) && fxFittable({ fx: "impacts/ground-slam", fit: "scale" }));
