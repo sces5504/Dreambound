@@ -6,10 +6,12 @@
 // - 頁寬 2048：左半是顏色（不透明像素、半透明的煙），右半同一個位置是光（加亮的光層），一個實例一塊、兩半同一個 y。
 // - 特效的時間沒前進、實例沒增減、看得到的那幾個沒變 → 不重畫（version 不變，後端就不上傳）。
 // - 尺寸：一格 16 像素，跟舊畫面一樣；貼地的特效不套用假斜視：腳下圓環的前後拉開（band）拿掉，自製模組自己畫進去的壓扁（特效事實 tilt）由貼地的那一塊前後拉長拉回來。
+// - 拆成兩層（票 #35，特效事實 FX_SPLIT，docs/hd2d/S12_FX_COMPARE.md）：一個實例畫成好幾塊（layersOf），每塊各有擺法；
+//   band＝畫兩次，地上那一層前後拉成真的圓、只留原點附近那幾排，立起來那一層照原樣、只留比它高的那幾排；part＝自製模組的選項 part 每次只畫一部分。
 
 import { createFrame, painterFor, Painter } from "../../vendor/pixelfx/core/index.js";
 import { setPaintScale } from "../pixelfx_scale.js";
-import { fxGround, fxTilt } from "../../content/fx_facts.js";
+import { fxGround, fxTilt, fxFacts, fxSplit } from "../../content/fx_facts.js";
 
 /** 草稿的大小（像素）：原點在正中間，特效能畫到原點外 ±512 像素（32 格；最大的扇形 20 格、光束也在裡面）。 */
 export const SCRATCH = 1024;
@@ -29,8 +31,30 @@ export function paintScaleOf(inst) {
   return { k: inst.scale, ky };
 }
 
-/** 貼地的那一塊前後要拉長幾倍：特效自己畫成前後壓扁的橢圓（特效事實 tilt）＝1 ÷ tilt，地上的圓才是真的圓；立起來的＝1。 */
-export const groundStretch = (inst) => (inst.place === "ground" ? 1 / fxTilt(inst.name) : 1);
+/** 貼地的那一塊前後要拉長幾倍：特效自己畫成前後壓扁的橢圓（特效事實 tilt）＝1 ÷ tilt，地上的圓才是真的圓；立起來的＝1。place＝這一塊的擺法（拆兩層時各塊不同）。 */
+export const groundStretch = (inst, place = inst.place) => (place === "ground" ? 1 / fxTilt(inst.name) : 1);
+
+/**
+ * 一個實例要畫成哪幾塊：[{ key, place, part?, layer, paint? }]。key＝特效頁裡那一塊的鍵（沒拆＝實例 id）；layer＝"back"／"front"。
+ * 拆兩層（fxSplit）：band＝[地上 ground、往上 rise]，part＝[地上 ground、身後 back、身前 front]。sq＝立起來那幾層把地上的位置壓成多扁（＝sin 俯角：立牌面向鏡頭，地上往北 1 格在畫面上是 sin 俯角 格）。
+ * 有旋轉的實例（angle）不拆：band 照「原點上下幾排」切，轉過的圖樣切不準，照暫時的擺法整張擺。
+ */
+export function layersOf(inst, sq = 1) {
+  const sp = fxSplit(inst.name);
+  if (!sp || (sp.how === "band" && inst.fx.options.angle)) return [{ key: inst.id, place: inst.place, layer: inst.layer }];
+  if (sp.how === "part") return [
+    { key: `${inst.id}:ground`, place: "ground", part: "ground", layer: inst.layer, paint: { opts: { part: "ground" } } },
+    { key: `${inst.id}:back`, place: "stand", part: "back", layer: "back", paint: { opts: { part: "back", sq } } },
+    { key: `${inst.id}:front`, place: "stand", part: "front", layer: "front", paint: { opts: { part: "front", sq } } },
+  ];
+  // band：地上那一層的厚度（特效自己的像素）＝fxGround 的 band（圓環最大的時候剛好在裡面）；前後拉 1 ÷ flat 成真的圓
+  const flat = fxFacts(inst.name).flat, band = fxGround(inst.name, inst.fx.options)?.band ?? 0;
+  const { k, ky } = paintScaleOf(inst);
+  return [
+    { key: `${inst.id}:ground`, place: "ground", part: "ground", layer: inst.layer, paint: { k, ky: ky / flat, band, rows: [-band * (ky / flat), Infinity] } },
+    { key: `${inst.id}:rise`, place: "stand", part: "rise", layer: inst.layer, paint: { k, ky, band: 0, rows: [-Infinity, -band * ky] } },
+  ];
+}
 
 export function createFxPage() {
   let H = PAGE_H0;
@@ -55,6 +79,7 @@ export function createFxPage() {
     for (let i = 0; i < C.length; i++) if (C[i] || L[i]) { const x = i % SCRATCH, y = (i / SCRATCH) | 0; if (x < box.x0) box.x0 = x; if (x > box.x1) box.x1 = x; if (y < box.y0) box.y0 = y; if (y > box.y1) box.y1 = y; }
   };
 
+  const clearRows = (ya, yb, xa, xb) => { const C = scratch.color, L = scratch.light; for (let y = ya; y <= yb; y++) { const s = y * SCRATCH + xa; C.fill(0, s, s + xb - xa + 1); L.fill(0, s, s + xb - xa + 1); } };
   const stats = { painted: 0, pixels: 0, dropped: 0, ms: 0 };
   let version = 0, usedH = 0, usedW = 0, paintedKey = null;
   let shelves = [], bottom = 0;
@@ -75,22 +100,32 @@ export function createFxPage() {
     return at;
   }
 
-  /** 畫一個實例進草稿、抄進頁、清掉草稿；回傳那一塊（沒畫到任何像素＝null）。 */
-  function paintOne(inst) {
+  /**
+   * 畫一個實例（的一塊）進草稿、抄進頁、清掉草稿；回傳那一塊（沒畫到任何像素＝null）。
+   * how（拆兩層的那一塊，layersOf 的 paint）：k、ky、band＝畫的倍率（不給＝paintScaleOf）；rows＝只留原點上下這個範圍的幾排（草稿像素，往上是負的）；opts＝畫的時候暫時加的特效選項（自製模組的 part、sq）。
+   */
+  function paintOne(inst, how = null) {
     box.x0 = SCRATCH; box.y0 = SCRATCH; box.x1 = -1; box.y1 = -1;
     const o = inst.fx.options, ox0 = o.x, oy0 = o.y;
     o.x = C0; o.y = C0;
-    const { k, ky } = paintScaleOf(inst);
-    const scaled = k !== 1 || ky !== 1;
-    if (scaled) setPaintScale(k, ky, 0);
+    const extra = how?.opts ?? null;
+    if (extra) Object.assign(o, extra);
+    const base = how?.k !== undefined ? how : paintScaleOf(inst), k = base.k, ky = base.ky, band = how?.band ?? 0;
+    const scaled = k !== 1 || ky !== 1 || band > 0;
+    if (scaled) setPaintScale(k, ky, band);
     const p = painterFor(scratch);
     const ownPainter = p instanceof Painter; // 原本特效庫的畫筆＝包住的那一支；擴充特效庫用它自己的畫筆
     inst.fx.draw(scratch);
     if (scaled) setPaintScale(1);
     o.x = ox0; o.y = oy0;
+    if (extra) for (const key of Object.keys(extra)) delete o[key];
     if (!ownPainter || inst.name.startsWith("ext/")) fullScan();
     if (box.x1 < box.x0) return null;
-    const x0 = Math.max(0, box.x0), y0 = Math.max(0, box.y0), x1 = Math.min(SCRATCH - 1, box.x1), y1 = Math.min(SCRATCH - 1, box.y1);
+    const x0 = Math.max(0, box.x0), x1 = Math.min(SCRATCH - 1, box.x1);
+    let y0 = Math.max(0, box.y0), y1 = Math.min(SCRATCH - 1, box.y1);
+    const drawn0 = y0, drawn1 = y1; // 草稿上真的畫到的幾排（清的時候整塊清）
+    if (how?.rows) { y0 = Math.max(y0, Math.ceil(C0 + how.rows[0])); y1 = Math.min(y1, Math.ceil(C0 + how.rows[1]) - 1); }
+    if (y1 < y0) { clearRows(drawn0, drawn1, x0, x1); return null; }
     const w = x1 - x0 + 1, h = y1 - y0 + 1;
     const at = place(w, h);
     const C = scratch.color, L = scratch.light;
@@ -101,7 +136,7 @@ export function createFxPage() {
         for (let i = 0; i < w; i++) { const l = L[src + i]; words[dst + HALF + i] = l & 0xffffff ? (l | 0xff000000) >>> 0 : 0; }
       }
     }
-    for (let row = 0; row < h; row++) { const s = (y0 + row) * SCRATCH + x0; C.fill(0, s, s + w); L.fill(0, s, s + w); }
+    clearRows(drawn0, drawn1, x0, x1);
     if (!at) { stats.dropped++; return null; }
     stats.pixels += w * h;
     return { x: at.x, y: at.y, w, h, ox: C0 - x0, oy: C0 - y0 };
@@ -110,15 +145,15 @@ export function createFxPage() {
   return {
     /**
      * 把這些實例畫進頁（list＝要畫的，順序＝擺放順序）。key＝「特效的時間與實例的組合」：跟上一次一樣就不重畫（version 不變）。
-     * 回傳這一幀每個實例那一塊（slots；沒畫到的不在裡面）。
+     * 回傳這一幀每一塊（slots，鍵＝layersOf 的 key：沒拆的＝實例 id；沒畫到的不在裡面）。sq＝立起來的那幾層地上位置的壓扁（layersOf）。
      */
-    paint(list, key) {
+    paint(list, key, sq = 1) {
       if (key === paintedKey) return slots;
       paintedKey = key;
       const t0 = typeof performance !== "undefined" ? performance.now() : 0;
       slots.clear(); shelves = []; bottom = 0;
       stats.painted = 0; stats.pixels = 0; stats.dropped = 0;
-      for (const inst of list) { const s = paintOne(inst); if (s) { slots.set(inst.id, s); stats.painted++; } }
+      for (const inst of list) for (const ly of layersOf(inst, sq)) { const s = paintOne(inst, ly.paint ?? null); if (s) { slots.set(ly.key, s); stats.painted++; } }
       // 用過的那幾排之下、上一次畫過的部分不用清：沒有任何一塊指向那裡
       usedH = bottom;
       usedW = shelves.reduce((m, sh) => Math.max(m, sh.x), 0);

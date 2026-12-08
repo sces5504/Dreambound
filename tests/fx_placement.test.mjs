@@ -12,7 +12,7 @@ import { fxNamesIn } from "../src/render/skill_fx.js";
 import { fxNamesOf } from "../src/render/fx_player.js";
 import { checkContentRules, placeRuleProblem } from "../src/content/content_rules.js";
 import { allRecipeLists } from "./fx_snapshot.mjs";
-import { fxKnown, directFx, fxPlace, placeOf, fxMixed, PLACES, placementProblems } from "../src/content/fx_facts.js";
+import { fxKnown, directFx, fxPlace, placeOf, fxMixed, fxSplit, PLACES, placementProblems } from "../src/content/fx_facts.js";
 
 const content = createContent();
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -86,5 +86,17 @@ export default {
     const def = content.get("skill.ice_block");
     const broken = { ...def, fx: { ...def.fx, pfx: { strike: [{ fx: "ice/snowflake-burst", place: "upright" }] } } };
     t.ok(checkContentRules(broken, {}).some((p) => p.includes("upright")), `內容規約要擋下寫錯的 place：${checkContentRules(broken, {})}`);
+  },
+  "拆成兩層（票 #35）：代表作登記在拆兩層的表，做法是兩種之一；寫錯的要指出是哪一個"(t) {
+    for (const n of ["impacts/ground-slam", "lightning/thunderclap", "custom/ice-spike-ring", "custom/guard-wall"]) t.ok(fxSplit(n), `${n} 要拆兩層`);
+    t.eq(fxSplit("impacts/ground-slam").how, "band", "特效庫的特效：照地上那一層的厚度切");
+    t.eq(fxSplit("custom/ice-spike-ring").how, "part", "自製模組：模組自己分開畫");
+    t.eq(fxSplit("melee/sword-slash"), null);
+    const probs = placementProblems(undefined, undefined, null, { "melee/sword-slash": { how: "band" }, "holy/heal": { how: "cut" }, "holy/smite": { how: "band" }, "nature/thorns": { how: "part" } });
+    const has = (name, frag) => probs.some((p) => p.includes(name) && p.includes(frag));
+    t.ok(has("melee/sword-slash", "混合型"), `不是混合型的要報：${probs}`);
+    t.ok(has("holy/heal", "cut"), `不認得的做法要報：${probs}`);
+    t.ok(has("holy/smite", "flat"), `band 要有特效事實 flat：${probs}`);
+    t.ok(has("nature/thorns", "custom/"), `part 只給自製模組：${probs}`);
   },
 };
