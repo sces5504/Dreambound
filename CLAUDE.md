@@ -178,7 +178,7 @@ src/render/                ── 畫面（只讀模擬）──
   limbo_fx.js              靈薄獄的畫面：首領／小頭目的暗紅光環、房間外圍結晶（首領房除外）、關螢火蟲
   mirage_fx.js             幻膚的畫面：怪物染色與記號、護盾條、聖庇連線、mirage.* 事件（配方 MIRAGE_FX）、迷惘畫面邊緣
   miniboss_fx.js           小頭目隨機特技的畫面：miniboss.* 事件與命中（配方在 fx_recipes.js EVENT_FX）、頭上的特技名稱
-  mate_feedback.js         多人：隊友造成的畫面回饋（鏡頭震動、閃光、色差）只留一點點的規則（feedbackScale；dispatchWithMates＝事件交給畫面時套用，舊畫面 renderer.js 與 HD-2D hd2d/feedback.js 共用）
+  mate_feedback.js         多人：隊友造成的畫面回饋（鏡頭震動、閃光、色差）只留一點點的規則（feedbackScale；dispatchWithMates＝事件交給畫面時套用，舊畫面 renderer.js 與 HD-2D hd2d/view.js 共用）
   hunter_fx.js             獵人增益怪物的紅色外框、光環、頭上三角（標記）
   skill_fx.js              技能特效：先播配方（skill_fx_recipes.js），沒有才用 fx_recipes.js 的 SKILL_FALLBACK_FX；精華觸發
   draw_world.js            草、道具、英雄、敵人、投射物、祭壇、門、樹冠
