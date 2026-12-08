@@ -43,7 +43,7 @@
   `actorOf`（敵人精靈 → pixelfx actor）、`fxRamp`、`hexToRgb`。每個特效自己的事（大小選項、角度偏移、亮度上限…）不在播放器裡，在特效事實（下一節）。
   pixelfx 的碎石預設紫灰，播放器統一換成土色。
 - **`src/render/fx_custom/_loop_cache.js`**（不是特效、沒有 `meta`）：循環特效的畫面快取。「沒有狀態、畫面只看時間與選項」又很花時間的地面特效（毒池的池面、毒霧）用 `loopFrame(名稱, o, t, 循環秒數, 畫法)` 把一格畫面錄起來重播（每秒 10 格、隨機種子收成 3 種）；新的同類特效變慢時照 `poison-fog.js` 包一層。
-- **`src/render/fx_custom/`**：俯視的地面特效六個（照特效庫同名的側視特效改寫；地上的東西攤在一個橢圓上，前後 ÷ 左右 0.6，`radius`＝左右的半寬）：`toxic-pool`（毒池／熔岩池，照 `nature/toxic-puddle`）、`poison-fog`（貼地的毒霧，照 `nature/poison-cloud`）、`thorn-ring`（一圈荊棘，照 `nature/thorns`：荊棘精華）、`earth-spike`（石刺＋散在四周的碎石，照 `nature/earth-spike`；`height`＝石刺高度）、`icicle-drop`（冰錐落下＋散在四周的碎冰，照 `ice/icicle-fall`；落地時間跟原本一樣）、`dirt-burst`（土石爆炸，照 `explosions/dirt-explosion`）；`quake-ring`（俯視的地裂，`radius`＝判定半徑：裂縫從中心裂到邊緣、外圈弧形裂縫、石塊震起；照 `nature/quake` 改寫，碎骨衝撞）、`ground-zone`（依半徑縮放的持續危險地面：持續區域、奔燧身前、反芒環）、`bolt-link`（兩點間閃電：連鎖閃電、熔脊連鎖點燃、痛連）、`energy-beam`（可調長寬的光束：首領光束、刻輪光掃、逐光巨軀、定星射）、`crescent-wave`（飛行月牙斬波）、`sword-wave`（大片的飛行劍氣波，`radius`＝打擊半徑、`side`＝厚邊在哪一側：斷潮架式的暗潮波；crescent-wave 放大會被畫布切掉）、`claw-rake`（俯視爪擊，`length`×`width`＝矩形判定的長與寬，播放器 `fitWidth`：月契躍狼人的普攻；pixelfx 的 claw-swipe 是側視固定大小）、`spark-pop`（依半徑縮放的小爆點：逐風幼影的連環爆點；固定大小的命中特效放在半徑 0.35 格的爆點上會蓋住角色）、
+- **`src/render/fx_custom/`**：俯視的地面特效六個（照特效庫同名的側視特效改寫；地上的東西攤在一個橢圓上，前後 ÷ 左右 0.6，`radius`＝左右的半寬）：`toxic-pool`（毒池／熔岩池，照 `nature/toxic-puddle`）、`poison-fog`（貼地的毒霧，照 `nature/poison-cloud`）、`thorn-ring`（一圈荊棘，照 `nature/thorns`：荊棘精華）、`earth-spike`（石刺＋散在四周的碎石，照 `nature/earth-spike`；`height`＝石刺高度）、`icicle-drop`（冰錐落下＋散在四周的碎冰，照 `ice/icicle-fall`；落地時間跟原本一樣）、`dirt-burst`（土石爆炸，照 `explosions/dirt-explosion`）；`quake-ring`（俯視的地裂，`radius`＝判定半徑：裂縫從中心裂到邊緣、外圈弧形裂縫、石塊震起；照 `nature/quake` 改寫，碎骨衝撞）、`ground-zone`（依半徑縮放的持續危險地面：持續區域、奔燧身前、反芒環）、`bolt-link`（兩點間閃電：連鎖閃電、熔脊連鎖點燃、痛連）、`energy-beam`（可調長寬的光束：首領光束、刻輪光掃、逐光巨軀、定星射）、`crescent-wave`（飛行月牙斬波）、`sword-wave`（大片的飛行劍氣波，`radius`＝打擊半徑、`side`＝厚邊在哪一側：斷潮架式的暗潮波；crescent-wave 放大會被畫布切掉）、`claw-rake`（俯視爪擊，`length`×`width`＝矩形判定的長與寬，寬度選項登記在特效事實的 `width`：月契躍狼人的普攻；pixelfx 的 claw-swipe 是側視固定大小）、`spark-pop`（依半徑縮放的小爆點：逐風幼影的連環爆點；固定大小的命中特效放在半徑 0.35 格的爆點上會蓋住角色）、
   `ice-hammer`（俯視的冰槌砸下：影子變大、槌頭在 `fall` 秒落地 → 白閃、衝擊環、地裂、碎冰；`size`（槌頭寬的一半，像素）、`aim`、`fall`；冰川巨槌的起手 cast 配方，fall＝施放＋延遲，正好在判定那一刻落地）、
   `cone-wave`（俯視的扇形衝擊波：幾道弧形波前從原點推到判定半徑、掃過的扇形閃遞色光；`radius`（配方 `fit: true`）、`halfArc`（配方 `evOpts: ["halfArc"]`，事件沒有就讀判定形狀）、`aim`：湮滅戰吼的 20 格 60° 扇形）、
   `blade-cyclone`（俯視的繞身旋斬，radius＝打擊半徑：交鋒旋轉型、凜冬獵王旋風的每次判定；pixelfx 的 spin-slash 是側視扁環）、
@@ -115,6 +115,7 @@
 - **不能寫**：特效庫的選項名稱（`fit: "radius"`）、原始像素半徑（`fitScale: 105`）、`fitWidth`。內容規約與 `tests/fx_facts.test.mjs` 會擋。
 - 讓一個新特效能跟著判定：在 `fx_facts.js` 登記 `size`（它 `meta.options` 裡的大小選項，預設值可在 `fx_measured.js` 的 `opts` 查）；沒有選項就登記 `raw`（`fx_measured.js` 的 `box` 左右較大的那邊，或看圖調）。
 - 改了大小要看圖：`node tools/fx_compare/capture.mjs after <key>`（對照頁 `demos/fx_compare/`）。
+- **自動檢查**（票 #16）：`tests/fx_size.test.mjs`＋量法 `tests/fx_size.mjs`——每個記憶真的放一次（蓄力類多一輪馬上放開）、每個精華插在秘法匕首上打一段，帶判定形狀的事件播出來的特效裡最大的那一個 ÷ 判定，圓與扇形要在 0.6–1.6、長方形 0.4–1.6（圓形特效放在長方形上，半徑約等於長的一半）。這一輪之前就對不上、還沒修的 28 筆在豁免清單 `tests/fx_size_exempt.json`（每筆有量到的比例、最大的特效、原因）；清單以外嚴格，修好一筆要把它從清單刪掉（過期的項目也會讓測試失敗）。`node tests/fx_size.mjs` 印現況。**沒涵蓋**：敵人與首領的招式、要特定條件才觸發的精華、事件沒帶形狀的階段。
 
 ## 手上偏移的補正（2026-11-30 稽核 C0，`fx_facts.handShift`）
 

@@ -72,6 +72,7 @@
 - `themes: { <主題名>: { floor, dirt（5 階色碼，暗→亮）, litter, grass, flowers（色碼陣列）, tiles（布林，石板縫）, canopy（6 階樹冠色）或 paintCanopy(size, variant) → { buf, ax, ay }, ambient: "rgb(r,g,b)", ambientBoss, props: { <地標 type>: (p) => { buf, ax, ay } } } }`。缺的欄位用森林值。色盤照 zone_briefs.json。
 - 外觀照 `<區>_ENEMY_ART.md` 的剪影與色盤；像素風、俯視 3/4、敵人 24–40 px、首領 48–80 px；不同敵人剪影要一眼分得出來。
 - 特效：命中用 strike／dealDamage 會有通用特效；敵人招式的預警靠 areas（自動畫預警圈）。
+- 敵人自己的招式特效寫在 `src/content/fx_recipes.js` 的 `ENEMY_FX`：範圍類的寫 `fit: true`（大小、張角、長寬跟著那一招的判定，不要寫死像素）；地上的範圍特效用俯視的 `custom/…` 版本（看得出前後，不要一條水平線）；特效庫有兩個來源（`<分類>/<名>` 與 `ext/<分類>/<名>`）。寫法、範例、新特效在哪裡登記：`docs/CONTENT_RULES.md`「特效大小跟著判定、新特效在哪裡登記」。（敵人的招式目前不在 `fx_size` 的自動量測裡，要自己在圖鑑預覽看。）
 
 ## 完成條件
 

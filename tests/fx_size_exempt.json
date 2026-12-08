@@ -1,0 +1,145 @@
+{
+ "note": "「特效大小接近判定」的豁免清單（tests/fx_size.test.mjs）。ratio＝最大的特效 ÷ 判定（量到的）；why＝為什麼先不修。修好一項就刪掉那一行；node tests/fx_size.mjs --write 會照現況重寫（保留 why）。",
+ "items": {
+  "essence.cinderrain_seed|proc:ecr_cinderrain|circle": {
+   "ratio": "5.17",
+   "fx": "fire/meteor",
+   "why": "判定很小（單一目標或很窄的一段），播的是一般大小的命中特效；架構整理第 2 輪沒修（範圍只含稽核清單）"
+  },
+  "essence.frostspread|proc:ecr_frostspread|circle": {
+   "ratio": "1.62",
+   "fx": "custom/ice-spike-ring",
+   "why": "架構整理第 2 輪沒修（範圍只含稽核清單）：有設大小"
+  },
+  "skill.annoying_banner|zone|circle": {
+   "ratio": "0.26",
+   "fx": "status/confused",
+   "why": "架構整理第 2 輪沒修（範圍只含稽核清單）：不能縮放的特效（原始大小）"
+  },
+  "skill.beam_of_light|strike|circle": {
+   "ratio": "20.63",
+   "fx": "impacts/bullet-impact",
+   "why": "判定很小（單一目標或很窄的一段），播的是一般大小的命中特效；架構整理第 2 輪沒修（範圍只含稽核清單）"
+  },
+  "skill.big_chomp|strike|arc": {
+   "ratio": "1.75",
+   "fx": "impacts/crit-hit",
+   "why": "架構整理第 2 輪沒修（範圍只含稽核清單）：不能縮放的特效（原始大小）"
+  },
+  "skill.chain_lightning|strike.secondary|rect": {
+   "ratio": "4.77–12.92",
+   "fx": "lightning/chain-lightning",
+   "why": "判定很小（單一目標或很窄的一段），播的是一般大小的命中特效；架構整理第 2 輪沒修（範圍只含稽核清單）"
+  },
+  "skill.chain_lightning|strike|rect": {
+   "ratio": "5.86",
+   "fx": "lightning/chain-lightning",
+   "why": "判定很小（單一目標或很窄的一段），播的是一般大小的命中特效；架構整理第 2 輪沒修（範圍只含稽核清單）"
+  },
+  "skill.chomp|strike|circle": {
+   "ratio": "17.5",
+   "fx": "impacts/crit-hit",
+   "why": "判定很小（單一目標或很窄的一段），播的是一般大小的命中特效；架構整理第 2 輪沒修（範圍只含稽核清單）"
+  },
+  "skill.coin_explosion|strike|circle": {
+   "ratio": "2.23",
+   "fx": "impacts/hit-spark",
+   "why": "架構整理第 2 輪沒修（範圍只含稽核清單）：不能縮放的特效（原始大小）"
+  },
+  "skill.cross_edge|strike.quiet|circle": {
+   "ratio": "10.11",
+   "fx": "impacts/hit-spark",
+   "why": "判定很小（單一目標或很窄的一段），播的是一般大小的命中特效；架構整理第 2 輪沒修（範圍只含稽核清單）"
+  },
+  "skill.dusk_rain|strike|circle": {
+   "ratio": "3.94",
+   "fx": "water/ripples",
+   "why": "架構整理第 2 輪沒修（範圍只含稽核清單）：不能縮放的特效（原始大小）"
+  },
+  "skill.exotic_core|strike|circle": {
+   "ratio": "2.75",
+   "fx": "shadow/black-hole",
+   "why": "架構整理第 2 輪沒修（範圍只含稽核清單）：不能縮放的特效（原始大小）"
+  },
+  "skill.falling_pages|strike|circle": {
+   "ratio": "2.23",
+   "fx": "impacts/hit-spark",
+   "why": "架構整理第 2 輪沒修（範圍只含稽核清單）：不能縮放的特效（原始大小）"
+  },
+  "skill.fleche|strike|rect": {
+   "ratio": "2.32",
+   "fx": "impacts/hit-spark",
+   "why": "架構整理第 2 輪沒修（範圍只含稽核清單）：不能縮放的特效（原始大小）"
+  },
+  "skill.ice_fist|strike.quiet|circle": {
+   "ratio": "4.66",
+   "fx": "impacts/blunt-hit",
+   "why": "判定很小（單一目標或很窄的一段），播的是一般大小的命中特效；架構整理第 2 輪沒修（範圍只含稽核清單）"
+  },
+  "skill.ignite|strike|circle": {
+   "ratio": "0.86–13.91",
+   "fx": "impacts/hit-spark",
+   "why": "判定很小（單一目標或很窄的一段），播的是一般大小的命中特效；架構整理第 2 輪沒修（範圍只含稽核清單）"
+  },
+  "skill.inspire|buff|circle": {
+   "ratio": "0.49",
+   "fx": "holy/sunburst",
+   "why": "架構整理第 2 輪沒修（範圍只含稽核清單）：原始大小（沒有縮放）"
+  },
+  "skill.justice_guillotine|strike|circle": {
+   "ratio": "2",
+   "fx": "custom/cleave-crack",
+   "why": "不是沒對上：巨劍的刀痕從圓形判定的近緣砍到遠緣，長＝直徑（票 #14）"
+  },
+  "skill.leaf_hound_call|strike|rect": {
+   "ratio": "2.25",
+   "fx": "melee/uppercut",
+   "why": "架構整理第 2 輪沒修（範圍只含稽核清單）：不能縮放的特效（原始大小）"
+  },
+  "skill.lightning_dance|strike|circle": {
+   "ratio": "5.67",
+   "fx": "lightning/zap-hit",
+   "why": "判定很小（單一目標或很窄的一段），播的是一般大小的命中特效；架構整理第 2 輪沒修（範圍只含稽核清單）"
+  },
+  "skill.little_baam|strike.secondary|rect": {
+   "ratio": "2.09–7.35",
+   "fx": "lightning/zap-hit",
+   "why": "判定很小（單一目標或很窄的一段），播的是一般大小的命中特效；架構整理第 2 輪沒修（範圍只含稽核清單）"
+  },
+  "skill.little_baam|zone|circle": {
+   "ratio": "3.52",
+   "fx": "critters/wisp",
+   "why": "架構整理第 2 輪沒修（範圍只含稽核清單）：不能縮放的特效（原始大小）"
+  },
+  "skill.moon_pact_leap|strike|circle": {
+   "ratio": "2.08",
+   "fx": "custom/dirt-burst",
+   "why": "架構整理第 2 輪沒修（範圍只含稽核清單）：大小選項用預設值"
+  },
+  "skill.pillar_of_flame|strike|circle": {
+   "ratio": "1.84",
+   "fx": "fire/fire-ring",
+   "why": "架構整理第 2 輪沒修（範圍只含稽核清單）：大小選項用預設值"
+  },
+  "skill.rending_claw|strike|circle": {
+   "ratio": "3.33–6",
+   "fx": "melee/claw-swipe",
+   "why": "判定很小（單一目標或很窄的一段），播的是一般大小的命中特效；架構整理第 2 輪沒修（範圍只含稽核清單）"
+  },
+  "skill.searing_charge|strike.secondary|circle": {
+   "ratio": "4.54–6.45",
+   "fx": "fire/fireball",
+   "why": "判定很小（單一目標或很窄的一段），播的是一般大小的命中特效；架構整理第 2 輪沒修（範圍只含稽核清單）"
+  },
+  "skill.smite|mark|circle": {
+   "ratio": "2.25",
+   "fx": "holy/smite",
+   "why": "架構整理第 2 輪沒修（範圍只含稽核清單）：不能縮放的特效（原始大小）"
+  },
+  "skill.vow_leap|strike|circle": {
+   "ratio": "2.68",
+   "fx": "holy/smite",
+   "why": "架構整理第 2 輪沒修（範圍只含稽核清單）：不能縮放的特效（原始大小）"
+  }
+ }
+}

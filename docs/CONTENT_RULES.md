@@ -61,6 +61,24 @@
 - 新敵人：在 `ENEMY_FX` 依圖鑑說明寫 `area`（依形狀）或 `<招式名>`、需要時 `proj`／`death`；沒寫就用區域預設與通用表。新投射物 style 要在 `PROJECTILE_FX` 加本體與命中。
 - 特效庫有兩個來源：原本的 `<分類>/<名>` 與擴充版 `ext/<分類>/<名>`（`docs/FX_PIPELINE.md`「特效庫的兩個來源」）；兩邊都沒有合適的：在 `src/render/fx_custom/` 寫 pixelfx 介面的模組（同像素格、`fit` 色盤、遞色），配方用 `custom/<名>`。
 
+### 特效大小跟著判定、新特效在哪裡登記（2026-12-08，架構整理第 2 輪）
+
+- **配方只寫 `fit: true`**（可加 `k` 微調倍率）。半徑、扇形的張角、長方形的長與寬都由播放器照這次判定算，蓄力變大的招也自動對上。不要寫特效庫的選項名稱（`fit: "radius"`）、不要在 `opts` 寫死像素大小。完整規則：`docs/FX_PIPELINE.md`「特效大小跟著判定」。
+
+  ```js
+  // 扇形：寒霜錐噴滿整個判定（半徑與張角都跟著判定）
+  "skill.frost_fan": { cast: [], strike: [e("custom/frost-cone", { aim: true, fit: true, light: 0.3 })] },
+  // 長方形：重斬沿整段判定（長與寬都跟著判定），放在判定的近端、朝判定方向
+  "skill.butchers_strike": { "strike.rect": [e("custom/cleave-crack", { at: "start", turn: true, fit: true })] },
+  // 圓形：沒有大小選項的特效也可以（整個縮放），前提是特效事實登記了原始半徑 raw
+  "skill.mist_veil": { strike: [e("shadow/dark-explosion", { fit: true, k: 1.25 })] },
+  ```
+- **每個特效自己的事只寫在 `src/content/fx_facts.js`**（大小選項 `size`、張角選項 `arc`、寬度選項 `width`、原始半徑 `raw`、聲音家族 `family`、腳下圓環的比例 `flat`…）。配方用到一個還沒登記的特效而且要它跟著判定：在那裡加一行。寫了 `fit` 卻不能縮放的特效，載入時就會報錯並告訴你怎麼辦。
+- **新增自製模組**（`src/render/fx_custom/<名>.js`）：照特效庫既有的圖樣改寫（不要做純幾何的光片）；在 `fx_facts.js` 登記；跑 `node tools/fx_measure.mjs` 更新量測資料；`CLAUDE.md` 的檔案地圖與 `docs/FX_PIPELINE.md` 的自製模組清單各加一句。
+- **地上的範圍特效要看得出前後**：斜視角，地上的圓畫成橢圓（前後 ÷ 左右約 0.6），不要畫成一條水平線。特效庫裡側視的地面特效（冰環、地震、毒池、石刺…）已經有俯視的自製版本（`custom/ice-spike-ring`、`quake-ring`、`toxic-pool`、`poison-fog`、`earth-spike`、`icicle-drop`、`thorn-ring`、`dirt-burst`）；腳下本來就有圓環只是太扁的，在特效事實登記 `flat` 就會自動前後拉開。
+- **自動檢查**（`npm test`）：`tests/fx_size.test.mjs` 用真的模擬事件量每個記憶與精華「最大的特效 ÷ 判定」，圓與扇形要在 0.6–1.6、長方形 0.4–1.6。新內容超出範圍就會失敗——改配方，不要往豁免清單 `tests/fx_size_exempt.json` 加（那份清單只放這一輪之前就對不上、還沒修的舊項目）。`tests/fx_round2.test.mjs` 擋在畫面程式裡手寫技能畫面。
+- 改了看得到的東西要給使用者前後對照：先在 `tools/fx_compare/items.mjs` 加一筆、`node tools/fx_compare/capture.mjs before <key>` 截改之前，改完再 `after <key>`（對照頁 `/demos/fx_compare/`）。
+
 ## 說明模板（介面自動填數值）
 
 | 佔位 | 顯示 |

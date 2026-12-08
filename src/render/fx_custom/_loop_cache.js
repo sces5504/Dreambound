@@ -56,8 +56,13 @@ const frames = new Map(); // 鍵 → { value, slots }（Map 的順序＝最近�
 let total = 0;
 const SEEDS = 3; // 遊戲每次播放給的 seed 都不一樣：收成 3 種花紋，快取才共用得到
 
-// 選項 → 鍵（每格重算：選項可能在播放中被改，例如跟著判定變大）。light 是播放器調亮度用的，不影響畫面。
-const keyOf = (o, seed) => JSON.stringify(o, (name, v) => (name === "light" ? undefined : name === "seed" ? seed : v));
+// 選項 → 鍵（每格重算：選項可能在播放中被改，例如跟著判定變大）。不影響畫面的不算進去：light 是播放器調亮度用的；
+// x、y 是橋接每幀寫進來的螢幕位置（fx_bridge.js；算進去的話鏡頭一動、或兩個池子在不同位置，每格都重算，快取等於沒有）；
+// angle 是播放器給的方向（用快取的都是俯視的圓形地面特效，不看方向）。
+const NOT_PICTURE = new Set(["light", "x", "y", "angle"]);
+const keyOf = (o, seed) => JSON.stringify(o, (name, v) => (NOT_PICTURE.has(name) ? undefined : name === "seed" ? seed : v));
+/** 遊戲給的 seed → 快取實際用來畫的那一種（模組裡沒進快取、但要跟快取的畫面對齊的部分用它）。 */
+export const loopSeed = (seed) => Math.abs(seed | 0) % SEEDS;
 
 /**
  * 取這一格的畫面：make(tq, q) 回傳一個陣列的帶子（例：[後層, 前層]），tq＝這一格的時間（格子的正中間）、q＝選項（seed 已收成 3 種之一，要用它畫）。
@@ -66,7 +71,7 @@ const keyOf = (o, seed) => JSON.stringify(o, (name, v) => (name === "light" ? un
 export const loopStats = { hits: 0, misses: 0 }; // 重播了幾次、重新算了幾次（測試與除錯看快取有沒有用）
 
 export function loopFrame(name, o, t, duration, make, fps = FPS) {
-  const n = Math.round(duration * fps), i = ((Math.floor(t * fps) % n) + n) % n, seed = Math.abs(o.seed | 0) % SEEDS, key = `${name}|${i}|${keyOf(o, seed)}`;
+  const n = Math.round(duration * fps), i = ((Math.floor(t * fps) % n) + n) % n, seed = loopSeed(o.seed), key = `${name}|${i}|${keyOf(o, seed)}`;
   let f = frames.get(key);
   if (f) { loopStats.hits++; frames.delete(key); frames.set(key, f); return f.value; }
   loopStats.misses++;

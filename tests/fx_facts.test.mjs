@@ -110,6 +110,7 @@ export default {
   "扇形的張角跟著判定（fxFit）：登記了張角選項的特效自動帶半角；配方 opts 寫死的優先；事件自己帶的先於形狀"(t) {
     t.eq(hitSize({}, { shape: { kind: "arc", r: 5, halfArc: 1 } }).halfArc, 1);
     t.eq(hitSize({}, { halfArc: 0.8 }).halfArc, 0.8, "沒有形狀：看事件自己帶的（格擋範圍）");
+    t.eq(hitSize({}, { halfArc: 0.8, shape: { kind: "arc", r: 5, halfArc: 1 } }).halfArc, 0.8, "兩邊都有：事件的優先");
     t.eq(hitSize({}, { shape: { kind: "circle", r: 3 } }).halfArc, undefined);
     const fan = hitSize({}, { shape: { kind: "arc", r: 5, halfArc: 1.2 } });
     for (const fx of ["custom/crescent-slash", "custom/frost-cone", "custom/fire-cone", "custom/cone-wave", "custom/arc-sweep"]) t.eq(fxFit({ fx, fit: true }, fan, PX).opts, { radius: 80, halfArc: 1.2 }, fx);

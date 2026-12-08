@@ -42,6 +42,7 @@
 - 說明：寫清楚數值，用佔位符讓介面自動算出實際數字。
 - 處理器：命中一律用 `strike`／`skillProjectile`（自動有特效事件），其他階段用 `emitFx`。不影響移動（使用者規則：普攻與招式可邊走邊放）。
 - 特效配方：在批次的 `fx`（技能）或 `essenceFx`（精華，procKind 要對到你發的 `essence.proc` 的 kind）寫一筆，依名稱與說明挑 pixelfx（`src/vendor/pixelfx/fx/` 下有 260 種：fire、ice、lightning、holy、shadow、nature、water、melee、impacts、explosions、arcane…）。
+- **特效大小跟著判定**：範圍類的特效在配方寫 `fit: true`（半徑、張角、長寬自動照判定），不要寫死像素；特效庫有兩個來源（`<分類>/<名>` 與擴充版 `ext/<分類>/<名>`）；地上的範圍特效要看得出前後（用俯視的 `custom/…` 版本）。寫法、範例、新特效在哪裡登記：`docs/CONTENT_RULES.md`「特效大小跟著判定、新特效在哪裡登記」。`npm test` 的 `fx_size` 會量你的記憶／精華，超出範圍就失敗（改配方，不要加豁免）。
 - 跑 `npm test`：內容規約、每個主動技能都能施放並打到敵人、特效配方檢查都要過。別的批次同時在改，若失敗來自別人的檔案就忽略並在回報裡提。
 - 規格沒寫清楚、自己決定的地方：資料或程式註解標「本作設計」或「假設」。
 

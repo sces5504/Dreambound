@@ -5,7 +5,7 @@
 // 整灘排在一條水平線上，看不出前後打到哪）。後面（y 小）的先畫。
 // 選項：palette（8 色，順序同 vendor：黑 → 暗 → 亮邊）、sheen（油膜 4 色）、radius（像素，8–160）、seed。使用者：蝕霧行的毒池 skill.corrosive_trail、熔岩池 lava.ground 與熔印的地上熔岩（src/content/fx_recipes.js、batches/）。
 import { cycle, fit, fly, rand, smooth, ease, clamp, mix, hex, tileNoise, TAU, WHITE } from "../../vendor/pixelfx/core/index.js";
-import { Tape, loopFrame } from "./_loop_cache.js";
+import { Tape, loopFrame, loopSeed } from "./_loop_cache.js";
 
 export const meta = {
   name: "Toxic pool",
@@ -199,7 +199,7 @@ export function drawBack(p, t, o) {
 }
 
 export function draw(p, t, o) {
-  const C = fit(o.palette, 8), Sh = fit(o.sheen, 4), RAD = radiusOf(o), E = shore(t, o.seed);
+  const C = fit(o.palette, 8), Sh = fit(o.sheen, 4), RAD = radiusOf(o), E = shore(t, loopSeed(o.seed)); // 岸線用快取畫池面的那個 seed：漣漪才會裁在畫出來的岸邊
   const S = clamp(RAD / 42, 0.5, 1.2), area = (RAD * RAD) / (42 * 42); // 小池子：泡泡與蒸氣小一點、少一點
   const things = []; // 泡泡與蒸氣一起照前後排：後面的先畫
   cycle(t, D, clamp(Math.round(9 * area), 2, 26), o.seed * 7 + 1, (g) => g.range(2.4, 3.2), (age, L, R) => {

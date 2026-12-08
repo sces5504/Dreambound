@@ -47,9 +47,9 @@ function draw({ canvas, img, item }, now) {
   canvas.getContext("2d").drawImage(img, frame * item.cell.w, 0, item.cell.w, item.cell.h, 0, 0, item.cell.w, item.cell.h);
 }
 
-function side(label, item, shot) {
+function side(label, item, shot, kept = false) {
   const box = el("div", { className: "side" }, [el("span", { textContent: label })]);
-  if (!item) box.append(el("div", { className: "empty", textContent: "還沒改" }));
+  if (!item) box.append(el("div", { className: "empty", textContent: kept ? "保留（使用者決定不換）" : "還沒改" }));
   else if (shot) box.append(el("img", { src: ROOT + item.image, alt: label }));
   else box.append(stripView(item));
   return box;
@@ -63,7 +63,7 @@ function card(item, shot = false) {
   else c.append(el("p", { innerHTML: `判定：<b>${item.shapes.map(shapeText).join("；")}</b>${item.shapeFrom === "模擬事件" ? "" : `（${item.shapeFrom}）`}　事件：${item.event}` }));
   c.append(el("p", { textContent: item.note ?? "" }));
   if (aft?.fixed) c.append(el("p", { className: "fixed", textContent: `改了什麼：${aft.fixed}` }));
-  c.append(el("div", { className: "pair" }, [side("改之前", item, shot), side("改之後", aft, shot)]));
+  c.append(el("div", { className: "pair" }, [side("改之前", item, shot), side("改之後", aft, shot, shot && item.ticket === 15)]));
   if (!shot) {
     const fam = aft && aft.family !== item.family ? `<span class="changed">聲音家族：${item.family ?? "無"} → ${aft.family ?? "無"}</span>` : `聲音家族：${item.family ?? "無"}${aft ? "（沒變）" : ""}`;
     c.append(el("div", { className: "fx", innerHTML: `改之前：${item.spawns.map(spawnText).join("　")}${aft ? `<br>改之後：${aft.spawns.map(spawnText).join("　")}` : ""}<br>${fam}` }));
