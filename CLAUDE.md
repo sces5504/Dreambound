@@ -39,7 +39,7 @@ demos/visual_styles/       新風格（樣板 A）的預覽頁與檢查工具（
 tools/serve.mjs            本機靜態伺服器（埠被占用會自動換）
 tools/audio/               音效／音樂製作（2026-12-03 起，ElevenLabs）：prompts.mjs 每個音檔的提示詞與用途、generate.mjs 呼叫 ElevenLabs 生成候選（原始檔在 assets/audio/_raw/，不進 git；金鑰在 ~/.config/elevenlabs/api_key）、process.mjs 切靜音／音量對齊／無縫循環 → assets/audio/takes/（不進 git）、elevenlabs.mjs API 包裝、promote.mjs 把選好的候選放進遊戲（sounds.json／music.json、README 音效表；--marks＝試聽頁匯出的選擇）、event_sites.mjs 掃描事件與介面音的發出位置 → src/audio/event_sites.js＋docs/AUDIO.md
 demos/audio_preview/       音效／音樂試聽頁（npm start 後開 /demos/audio_preview/）：聽每個候選、標記用哪個／重做、匯出給 Claude；「事件對照」分頁列出每個事件播什麼、在哪裡觸發
-tools/fx_compare/           特效「改之前／改之後」對照的工具（架構整理第 2 輪，docs/arch/R2_FX_FACTS.md）：recorder.mjs 假的特效橋接＋真的播放器（記下交給特效庫的東西）、items.mjs 對照頁的項目清單、capture.mjs 照清單錄下來畫成圖（node tools/fx_compare/capture.mjs before｜after）、flat_list.mjs「畫成一條水平線的地面特效」清單與圖（等使用者點名；→ flat.json）、render.mjs 離線畫特效＋判定框線＋寫 PNG
+tools/fx_compare/           特效「改之前／改之後」對照的工具（架構整理第 2 輪，docs/arch/R2_FX_FACTS.md）：recorder.mjs 假的特效橋接＋真的播放器（記下交給特效庫的東西）、items.mjs 對照頁的項目清單、capture.mjs 照清單錄下來畫成圖（node tools/fx_compare/capture.mjs before｜after）、flat_list.mjs「畫成一條水平線的地面特效」12 個的改之前／改之後（→ flat.json）、render.mjs 離線畫特效＋判定框線＋寫 PNG
 demos/fx_compare/           特效前後對照頁（npm start 後開 /demos/fx_compare/）：index.html＋compare.js 排版，before.json／after.json 與 docs/img/fx_compare/ 的圖由 capture.mjs 產生
 tools/fx_measure.mjs        量每個特效的原始大小（特效庫＋擴充特效庫＋自製模組全部離線播一次；listFx＝磁碟上有哪些特效）→ src/content/fx_measured.js；新增自製模組或更新特效庫後重跑（--check 只比對）
 tools/required_content_worklist.mjs  必做記憶／精粹對照工作表（規格 ID → 本作定義、處理器、規格文件）→ docs/required_content_worklist.json
