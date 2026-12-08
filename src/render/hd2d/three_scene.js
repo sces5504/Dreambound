@@ -133,7 +133,7 @@ function countUploads(gl) {
     if (typeof fn !== "function") return;
     gl[name] = function (...args) { count.calls++; count.bytes += bytesOf(args) || 0; return fn.apply(this, args); };
   };
-  wrap("texImage2D", (a) => (typeof a[3] === "number" && typeof a[4] === "number" ? a[3] * a[4] * 4 : (a[5]?.width ?? 0) * (a[5]?.height ?? 0) * 4));
+  wrap("texImage2D", (a) => (a.length >= 9 ? a[3] * a[4] * 4 : (a[5]?.width ?? 0) * (a[5]?.height ?? 0) * 4)); // 9 個參數＝給寬高；6 個＝給圖（畫布）
   wrap("texSubImage2D", (a) => (typeof a[4] === "number" && typeof a[5] === "number" && a.length >= 9 ? a[4] * a[5] * 4 : (a[6]?.width ?? 0) * (a[6]?.height ?? 0) * 4));
   wrap("texStorage2D", () => 0);
   wrap("copyTexSubImage2D", (a) => a[6] * a[7] * 4);
