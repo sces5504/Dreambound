@@ -69,7 +69,7 @@ export function createFxStage(modules) {
       };
       let followed;
       if (extra.follow) { try { followed = plain(extra.follow()) ?? "gone"; } catch (err) { followed = `error: ${err.message}`; } }
-      records.push({ fx: name, x: round(x), y: round(y), opts: plain(opts), scale: round(extra.scale ?? 1), scaleY: round(extra.scaleY ?? extra.scale ?? 1), speed: round(speed), skip: round(extra.skip ?? 0), layer: inst.layer, ...(extra.follow ? { follow: followed } : {}), until: !!extra.until });
+      records.push({ fx: name, x: round(x), y: round(y), opts: plain(opts), scale: round(extra.scale ?? 1), scaleY: round(extra.scaleY ?? extra.scale ?? 1), ...(extra.band ? { band: round(extra.band) } : {}), speed: round(speed), skip: round(extra.skip ?? 0), layer: inst.layer, ...(extra.follow ? { follow: followed } : {}), until: !!extra.until });
       raw.push({ name, x, y, opts, extra, inst });
       live.push(inst);
       return inst;

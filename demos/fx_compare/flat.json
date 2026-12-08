@@ -73,7 +73,7 @@
   },
   {
    "fx": "impacts/ground-slam",
-   "why": "砸地：塵土沿地面線往左右衝、碎石往上噴",
+   "why": "砸地：腳下有一個很扁的衝擊波環，塵土沿地面往左右衝、碎石往上噴",
    "family": "slam",
    "box": [
     120,
@@ -260,11 +260,13 @@
      "where": "MIRAGE_FX area.pulverization",
      "fit": false
     }
-   ]
+   ],
+   "after": "docs/img/fx_compare/flat/impacts_ground-slam_after.png",
+   "fixed": "腳下的圓環前後拉開（前後 ÷ 左右從特效庫的 0.16 變成 0.3）；只拉貼地的那一層，往上噴的部分沒有拉長。所有用到它的招都一起變"
   },
   {
    "fx": "lightning/thunderclap",
-   "why": "雷鳴：衝擊波沿地面線往左右推開",
+   "why": "雷鳴：腳下有一個很扁的衝擊波環往外推開",
    "family": "lightning",
    "box": [
     125,
@@ -335,7 +337,9 @@
      "where": "SKILL_FALLBACK_FX strike.big",
      "fit": true
     }
-   ]
+   ],
+   "after": "docs/img/fx_compare/flat/lightning_thunderclap_after.png",
+   "fixed": "腳下的圓環前後拉開（前後 ÷ 左右從特效庫的 0.18 變成 0.3）；只拉貼地的那一層，往上噴的部分沒有拉長。所有用到它的招都一起變"
   },
   {
    "fx": "impacts/heavy-landing",

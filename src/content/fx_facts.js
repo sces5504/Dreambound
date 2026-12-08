@@ -15,6 +15,8 @@ import { FX_MEASURED } from "./fx_measured.js"; // 量測工具產生的：有�
  *     數字來自量測（fx_measured.js 的 box 左右較大的那邊）或看圖調過的（有註明）。size 與 raw 都沒有＝這個特效不能照判定縮放；
  *     rise＝圖樣的中心浮在原點上方幾像素（只給「整體縮放」用）：照判定縮放時往下補 rise × 倍率，圖樣的中心才會落在判定的中心；
  *   配方只寫 fit: true（怎麼縮放由這裡決定）；換算在最下面的 fxFit。
+ *   flat＝特效腳下那個圓環「前後 ÷ 左右」的比例（特效庫畫得很扁，像一條線；數字抄自特效庫的程式）：播放時把貼地的那一層
+ *     前後拉開到 GROUND_TILT（斜視角看地上的圓；往上噴的煙、石頭、閃電不跟著拉長）。見最下面的 fxGround；
  *   angleOffset＝原圖方向偏移（特效庫的刀光是側視「面向右」、弧形偏上，轉一點才對準）；
  *   hand＝側視人物「手上」的發射點（特效庫程式裡的 HX/HY，相對原點的像素）；lift＝補正後往上抬幾像素（配方沒寫 dy 時用）；
  *   turnOnly＝只在旋轉時補手的位置（不旋轉的用法本來就是側視的手高，例：燼角伏獸抓住）；見 handShift；
@@ -46,8 +48,8 @@ const FACTS = {
   "lightning/ball-lightning": { float: 42 },
   // ---- 以身體或落點為中心的圓 ----
   "fire/fire-ring": { size: "reach", k: 1 },
-  "lightning/thunderclap": { size: "reach", k: 1 },
-  "impacts/ground-slam": { size: "reach", k: 1, raw: 60, family: "slam" }, // raw 是看圖調的（屠場重斬的遠端砸地用整體縮放 fit: "scale"）
+  "lightning/thunderclap": { size: "reach", k: 1, flat: 0.18 }, // flat：地上的衝擊波環（特效庫 band 的 sy）
+  "impacts/ground-slam": { size: "reach", k: 1, raw: 60, flat: 0.16, family: "slam" }, // raw 是看圖調的（屠場重斬的遠端砸地用整體縮放 fit: "scale"）
   "nature/quake": { size: "reach", k: 1, family: "slam" },
   "holy/heal-aoe": { size: "reach", k: 1, family: "heal" },
   "ice/frost-nova": { size: "reach", k: 1 },
@@ -213,6 +215,24 @@ export function fxFit(it, hit, px, min = 4) {
   if (!(f.raw > 0)) return null;
   const scale = Math.max(SCALE_MIN, Math.min(SCALE_MAX, size / f.raw));
   return { opts: {}, scale, ...(f.rise ? { dy: f.rise * scale } : {}) };
+}
+
+// ---------- 腳下的圓環：前後拉開一點（使用者 2026-12-08：「本身就有一個圓而不是一條線的，只要把圓的垂直軸稍微拉大就可以…
+//            可以想像遊戲本身並不是垂直往下看，而是斜視角」） ----------
+
+/** 地上的圓「前後 ÷ 左右」要畫成多少（使用者說好的對照組：聖土庇護的治療圈約 0.21、迴響法陣約 0.31）。 */
+const GROUND_TILT = 0.3;
+
+/**
+ * 這個特效腳下的圓環要不要前後拉開。opts＝最後交給特效的選項（讀它的大小選項，沒設就用預設值）。
+ * 回傳 { ky, band }：ky＝貼地那一層上下要乘的倍率；band＝「貼地那一層」的厚度（特效自己的像素，原點上下各 band）——
+ * 圓環最大的時候剛好在裡面，比它高的部分只是跟著往上移，不拉長（src/render/pixelfx_scale.js 的 setPaintScale）。沒登記 flat＝null。
+ */
+export function fxGround(name, opts = {}) {
+  const f = fxFacts(name);
+  if (!(f.flat > 0) || f.flat >= GROUND_TILT) return null;
+  const reach = (f.size && typeof opts[f.size] === "number" ? opts[f.size] : null) ?? fxMeasured(name)?.opts?.[f.size] ?? Math.max(...(fxMeasured(name)?.box ?? [60]).slice(0, 2));
+  return { ky: GROUND_TILT / f.flat, band: reach * f.flat * 1.2 };
 }
 
 // 載入時自我檢查：登記了不存在的特效（打錯字、特效庫改名）就直接失敗。

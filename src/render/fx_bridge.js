@@ -61,7 +61,7 @@ export function createFxBridge() {
       if (!mod) { loadOne(name); return null; } // 還沒載入：開始載入，這次先不播
       const fx = createFxFor(name, mod, { seed: (Math.random() * 1e6) | 0, ...opts });
       if (extra.skip > 0) fx.update(extra.skip); // 略過開頭（讓有前搖的特效在命中瞬間就到主要畫面）
-      const inst = { fx, x, y, follow: extra.follow ?? null, until: extra.until ?? null, layer: extra.layer ?? "front", scale: extra.scale ?? 1, scaleY: extra.scaleY ?? extra.scale ?? 1, speed: extra.speed ?? 1 };
+      const inst = { fx, x, y, follow: extra.follow ?? null, until: extra.until ?? null, layer: extra.layer ?? "front", scale: extra.scale ?? 1, scaleY: extra.scaleY ?? extra.scale ?? 1, band: extra.band ?? 0, speed: extra.speed ?? 1 };
       live.push(inst);
       return inst;
     },
@@ -95,7 +95,7 @@ export function createFxBridge() {
         inst.fx.options.x = sx;
         inst.fx.options.y = sy;
         const scaled = inst.scale !== 1 || inst.scaleY !== 1;
-        if (scaled) setPaintScale(inst.scale, inst.scaleY);
+        if (scaled) setPaintScale(inst.scale, inst.scaleY, inst.band); // band：只拉開貼地的那一層（腳下的圓環）
         inst.fx.draw(frame);
         if (scaled) setPaintScale(1);
         any = true;

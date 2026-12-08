@@ -6,7 +6,7 @@
 import { PX } from "./ground.js";
 import { PROJECTILE_FX, ENEMY_FX, ZONE_FX } from "../content/fx_recipes.js";
 import { heroById, isActiveHero } from "../sim/heroes.js";
-import { fxFacts, handShift, hitSize, fxFit } from "../content/fx_facts.js"; // 每個特效自己的事（方向偏移、手的位置、亮度上限…）與「判定 → 特效大小」的換算
+import { fxFacts, handShift, hitSize, fxFit, fxGround } from "../content/fx_facts.js"; // 每個特效自己的事（方向偏移、手的位置、亮度上限…）與「判定 → 特效大小」的換算
 
 /** "#rrggbb" → [r, g, b]。 */
 export const hexToRgb = (hex) => { const n = parseInt((hex ?? "#ffffff").slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -230,6 +230,9 @@ export function createFxPlayer(rc) {
       if (fitted?.scale) extra.scale = fitted.scale;
       else if (it.scale) extra.scale = it.scale;
       if (it.stretchY) extra.scaleY = (extra.scale ?? 1) * (typeof it.stretchY === "string" ? ev[it.stretchY] ?? 1 : it.stretchY); // 上下另外拉伸（數字，或事件欄位名）
+      // 腳下的圓環前後拉開一點（特效事實的 flat；斜視角看地上的圓）：只拉貼地的那一層
+      const ground = fxGround(it.fx, opts);
+      if (ground) { extra.scaleY = (extra.scaleY ?? extra.scale ?? 1) * ground.ky; extra.band = ground.band; }
       // 持續多久：once／hold 指定；循環特效（loop）沒指定就用 life（預設 0.6 秒）自動結束，一次性特效可用 life 提早淡出
       const meta = fx.meta(it.fx), loop = !!meta?.loop;
       // 一次性但很長（> 3 秒）的特效沒指定 life 時，2.2 秒後淡出（戰鬥節奏；不讓煙柱、火海殘留遮畫面）

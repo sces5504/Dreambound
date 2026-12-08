@@ -61,6 +61,7 @@
 | 沒有大小選項時的原始半徑（像素）、圖樣中心浮在原點上方多高 | `raw`、`rise` | `fxFit()`（整個特效照「判定大小 ÷ raw」縮放） |
 | 這次判定多大 | `hitSize()` | 播放器 |
 | 原圖方向偏移、手的位置與抬高、只在旋轉時補 | `angleOffset`、`hand`、`lift`、`turnOnly`；`handShift()` | 播放器 |
+| 腳下的圓環太扁（像一條線）：播放時把貼地那一層前後拉開到 0.3（斜視角） | `flat`；`fxGround()` | 播放器 → `pixelfx_scale.js` 的 `band` |
 | 亮度上限、漂浮高度（當投射物本體時往下補） | `maxLight`、`float` | 播放器 |
 | 聲音家族（命中震動的輕重也看它） | `family`，沒寫的看分類；`fxFamily()` | `src/audio/fx_sounds.js`、`src/render/skill_fx.js` |
 | 會畫出身體（配方要寫 `actor`） | `body`；`drawsDummy()` | 內容規約 |

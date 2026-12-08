@@ -146,7 +146,7 @@ src/render/                ── 畫面（只讀模擬）──
   interact_marks.js        「可以互動」的畫面提示：礦石本體、腳下呼吸光圈、頭上小菱形、混沌漩渦（3 選 1 上方）
   pixelfx_guard.js         pixelfx 安全護欄：vendor Painter.line 遇到 NaN 座標不再無限迴圈（影連矢當機）
   pixelfx_cores.js         兩套特效庫核心的入口（原本的＋擴充版 ext/）：照名稱載入特效模組、用對的核心建立實例；fx_bridge.js 與離線工具都經過它
-  pixelfx_scale.js         pixelfx 通用縮放（Painter 座標多乘倍率；配方 scale／fitScale: true／stretchY，fx_bridge 畫之前設定）
+  pixelfx_scale.js         pixelfx 通用縮放（Painter 座標多乘倍率；配方 scale／fit／stretchY，fx_bridge 畫之前設定；band＝只把貼地那一層前後拉開：腳下圓環太扁的特效，特效事實的 flat）
   event_fx.js              事件 → 查配方表（fx_recipes.js）播特效＋震動、閃光、標記（不自己畫）
   fx_player.js             特效配方播放器（全遊戲共用）：位置／方向／大小／顏色、跟隨、敵人精靈當特效身體、投射物本體與命中；英雄身上的持續型增益（hold "state"／"buff"／"override" 讀模擬狀態，heroBuffActive）
   fx_custom/               自製 pixelfx 介面模組（custom/bolt-link 閃電鏈、energy-beam 光束、crescent-wave 斬波、blade-cyclone 俯視繞身旋斬、ground-zone 依半徑縮放的持續危險地面、guard-arc 格擋範圍扇形／整圈、arc-sweep 俯視扇形掃斬（依半徑與角度）、crescent-slash 俯視月牙斬（雙衡劍、開卷斬；claws 爪痕＝狂亂失序／霜牙雙掃／迴斬契，squash 橢圓）、ice-spike-ring 身體為中心的圓形冰刺（寒潮俯衝、冰殼爆裂、寒冰衝刺）、quake-ring 俯視的地裂（裂縫從中心裂到判定邊緣；碎骨衝撞）、cleave-crack 重斬裂地（屠場重斬）、jaw-chomp 巨顎咬合（巨顎吞噬）、flame-trail 衝刺火焰拖影（灼步突進）、frost-cone 照判定半徑與角度噴滿扇形的寒霜錐（霜盾橫掃）、spark-pop 依半徑縮放的小爆點（逐風幼影的連環爆點）、sword-wave 依打擊半徑縮放的大片劍氣波（斷潮架式）、claw-rake 依矩形判定縮放的俯視爪擊（月契躍的狼人）、cone-wave 依半徑與角度縮放的扇形衝擊波（湮滅戰吼）、ice-hammer 俯視的巨大冰槌從高處砸下（冰川巨槌的起手，fall 秒正好落地）、buff-aura 英雄身上的持續型增益（繞身光點、往上飄的光點、腳下虛線環、頭上小星、frenzy 血性狂亂；不畫身體））

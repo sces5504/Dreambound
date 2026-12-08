@@ -44,7 +44,7 @@ function drawAt(modules, spawns, t, frame, view, keep) {
     fx.options.x = Math.round(s.x - view.x);
     fx.options.y = Math.round(s.y - view.y);
     const k = s.extra.scale ?? 1, ky = s.extra.scaleY ?? k;
-    if (k !== 1 || ky !== 1) setPaintScale(k, ky);
+    if (k !== 1 || ky !== 1) setPaintScale(k, ky, s.extra.band ?? 0);
     fx.draw(frame);
     setPaintScale(1);
   }

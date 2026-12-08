@@ -9,7 +9,7 @@ import { fxNamesOf } from "../src/render/fx_player.js";
 import { checkContentRules, fitRuleProblem } from "../src/content/content_rules.js";
 import { listFx } from "../tools/fx_measure.mjs";
 import * as RECIPES from "../src/content/fx_recipes.js";
-import { fxFromExt, fxFile, fxFacts, fxKnown, unknownFx, fxMeasured, allKnownFx, fxFamily, fxBanned, drawsDummy, directFx, handShift, hitSize, fxFit, fxFittable } from "../src/content/fx_facts.js";
+import { fxFromExt, fxFile, fxFacts, fxKnown, unknownFx, fxMeasured, allKnownFx, fxFamily, fxBanned, drawsDummy, directFx, handShift, hitSize, fxFit, fxFittable, fxGround } from "../src/content/fx_facts.js";
 
 const content = createContent();
 const bound = ASSETS_DEFAULT.bindings.map((b) => b.asset?.effect).filter((n) => typeof n === "string");
@@ -58,6 +58,14 @@ export default {
     t.ok(!fxBanned("ext/lightning/storm-sigil") && !fxBanned("ext/melee/katana-draw") && !fxBanned("ext/konosuba/explosion-chant"), "一般的特效可以用");
     const cats = new Set(allKnownFx().filter(fxFromExt).map((n) => n.split("/")[1]));
     for (const c of cats) t.ok(fxFamily(`ext/${c}/x`) || fxBanned(`ext/${c}/x`), `擴充的分類 ${c} 沒有家族也沒有禁用：到 fx_facts.js 登記`);
+  },
+  "腳下的圓環前後拉開（fxGround）：登記 flat 的特效才有；貼地那一層的厚度跟著大小選項走"(t) {
+    t.eq(fxGround("holy/heal-aoe"), null, "沒登記 flat 的不動");
+    const d = fxGround("impacts/ground-slam");
+    t.ok(Math.abs(d.ky - 0.3 / 0.16) < 1e-9 && Math.abs(d.band - 104 * 0.16 * 1.2) < 1e-9, "沒設大小＝用特效的預設 reach");
+    const s = fxGround("impacts/ground-slam", { reach: 52 });
+    t.ok(Math.abs(s.band - d.band / 2) < 1e-9 && s.ky === d.ky, "判定小一半，貼地那一層也薄一半；拉開的比例不變");
+    t.ok(fxGround("lightning/thunderclap").ky > 1);
   },
   "登記的縮放選項（size）是那個特效真的有的選項；原始半徑（raw）是正數"(t) {
     for (const name of allKnownFx()) {
