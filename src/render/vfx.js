@@ -24,6 +24,9 @@ export const TELEGRAPH_COLORS = {
   frost: { fill: [110, 180, 255], edge: [190, 230, 255] }, // 冰地（持續區域）
 };
 
+/** 持續區域（ink.zone 事件的 style）→ 整段時間的外框用哪個預警顏色；null＝模擬自己有持續範圍（lasting 區域），不重複畫。舊畫面 event_fx.js 與 HD-2D 的預警共用。 */
+export const ZONE_TELEGRAPH_STYLE = { ink: "ink", rain: "ink", hole: null, light: "holy", fire: "heavy", frost: "frost" };
+
 // 預警圓在畫面上前後壓扁的比例（舊的 2D 畫面假裝斜視＝0.8）。HD-2D 的畫面有真的鏡頭，預警畫在地面上要是真的形狀＝1（docs/HD2D.md）。
 let groundSquash = 0.8;
 export function setGroundSquash(k) { groundSquash = k; }

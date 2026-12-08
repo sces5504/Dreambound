@@ -2,9 +2,11 @@
 // 呼叫者：view.js（resize、setWorld、draw），由 create_view.js 建立；applyPose 也給 tests/hd2d_view.test.mjs 驗「three.js 的鏡頭＝純函式」。
 // 座標：世界 (x, y) ＝ three (x, 0, y)。地面是一片平面貼整張地面圖（ground.js）；立牌用自己的著色器：面向鏡頭後仰、深度用腳底的深度（前後順序照腳底）。
 // 貼圖：每一格只上傳一次（照格的鍵快取）；#31 換成貼圖集。
+// 預警（#33）：每幀把場景描述的 telegraphs 換成貼地的三角形（telegraph_mesh.js），兩個網格：底色＋內層一般混色、外框＋閃白加亮。
 
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { buildGround } from "../ground.js";
+import { telegraphMesh } from "./telegraph_mesh.js";
 
 /** 把鏡頭姿態（camera.js）交給 three.js 的透視鏡頭。 */
 export function applyPose(cam, pose) {
@@ -114,16 +116,48 @@ export function createThreeBackend(canvas) {
   const STAND_IN_COLOR = { enemy: new THREE.Color(0xd04a3a), summon: new THREE.Color(0x6ad0c8), projectile: new THREE.Color(0xffd27a), pickup: new THREE.Color(0x9be07a) };
   const tmp = new THREE.Matrix4();
 
+  // 預警：兩個網格、每幀換頂點（容量不夠才重新配置）；畫在地面之後、替身與立牌之前，不寫深度
+  function groundLayer(blending, order) {
+    const geo = new THREE.BufferGeometry();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending, side: THREE.DoubleSide }));
+    mesh.frustumCulled = false;
+    mesh.renderOrder = order;
+    scene.add(mesh);
+    let cap = 0;
+    return (data) => {
+      const n = data.positions.length / 3;
+      if (n > cap) {
+        cap = Math.max(n, cap * 2, 1024);
+        geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage));
+        geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage));
+      }
+      if (n) {
+        geo.attributes.position.array.set(data.positions); geo.attributes.position.needsUpdate = true;
+        geo.attributes.color.array.set(data.colors); geo.attributes.color.needsUpdate = true;
+      }
+      geo.setDrawRange(0, n);
+      mesh.visible = n > 0;
+    };
+  }
+  const teleFill = groundLayer(THREE.NormalBlending, -8), teleEdge = groundLayer(THREE.AdditiveBlending, -7);
+  const NO_TELEGRAPHS = { fill: { positions: new Float32Array(0), colors: new Float32Array(0) }, edge: { positions: new Float32Array(0), colors: new Float32Array(0) } };
+  function drawTelegraphs(list) {
+    const m = list?.length ? telegraphMesh(list) : NO_TELEGRAPHS;
+    teleFill(m.fill); teleEdge(m.edge);
+  }
+
   function draw(desc, frames) {
     if (!desc) {
       for (const c of cards) c.visible = false;
       standIns.count = 0;
       if (ground) ground.visible = false;
+      drawTelegraphs(null);
       renderer.render(scene, camera);
       return;
     }
     if (ground) { ground.visible = true; if (groundKey !== desc.ground.key) placeGround(desc); }
     applyPose(camera, desc.camera);
+    drawTelegraphs(desc.telegraphs);
     desc.billboards.forEach((b, i) => {
       const m = card(i), u = m.material.uniforms;
       m.visible = true;

@@ -1,3 +1,11 @@
+## 2026-12-09 HD-2D #33：預警畫真正的判定形狀
+
+- 分支 `hd2d`（`?view=hd2d`）。新畫面的預警（敵人招式的範圍、持續區域的外框、蓄力記憶的放出範圍）貼在地面上，形狀＝模擬真正的判定（圓、扇、矩形、橢圓），不壓扁；進度、閃白、出現與收掉的時機跟舊畫面一樣。舊畫面不變。
+- 新檔：`src/render/hd2d/telegraphs.js`（狀態＋場景描述的 `telegraphs`；存放用舊畫面的 `createVfx()` 預警表）、`src/render/hd2d/telegraph_mesh.js`（預警 → 貼地三角形的純函式）；`three_scene.js` 多兩個網格；`vfx.js` 多 export `ZONE_TELEGRAPH_STYLE`（從 `event_fx.js` 搬過來共用）。
+- 新測試 `tests/hd2d_telegraphs.test.mjs`（6 個）：形狀原樣、網格外框在判定的邊上（壓扁或鏡像會紅）、進度、跟舊畫面逐 tick 對照（曙核守望者 900 tick）、蓄力範圍＝放開的判定、環形。場景描述快照重寫：只多了 `telegraphs` 鍵。其他基準與快照沒動；`src/sim`、`src/run`、`src/net`、事件沒動。
+- **沒解決**：絕望首領的扇環預警在模擬裡就照 0.8 壓扁擺（`zone_despair_kit.js` arcDonutTelegraph），新畫面照原樣畫會跟判定對不上；要改模擬，等使用者決定。
+- 量測只在預覽分頁試跑（0.46／0.46／0.51 ms，不是正式量法），正式數字交給協調者。施工筆記 `docs/hd2d/S5_TELEGRAPHS.md`。
+
 ## 2026-12-09（二十三）HD-2D 第 2 階段 #30：新畫面的骨架（70° 鏡頭、地面、英雄立牌、滑鼠瞄準）
 
 - 分支 `hd2d`。網址加 **`?view=hd2d`** 才是新畫面；不加還是舊畫面，玩家看不出差別。
