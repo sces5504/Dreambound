@@ -9,7 +9,7 @@
    "id": "skill.ice_block",
    "name": "冰殼爆裂",
    "note": "冰環的大小設定沒作用，用預設大小（比判定大將近一倍）",
-   "fixed": "冰環改成照判定半徑畫（原本用預設大小）。雪花沒動",
+   "fixed": "#12：冰環照判定半徑畫。#18：側視的冰環（一條水平線）換成俯視的圓形冰刺（custom/ice-spike-ring，寒潮俯衝在用的那個），冰刺長滿整個判定圓、一起閃白再碎掉。聲音家族沒變（ice）。雪花沒動",
    "event": "skill.fx strike",
    "tick": 67,
    "shapes": [
@@ -46,13 +46,13 @@
      "opts": {}
     },
     {
-     "fx": "ice/frost-nova",
+     "fx": "custom/ice-spike-ring",
      "family": "ice",
      "dx": 0,
      "dy": 0,
      "speed": 1.6,
      "opts": {
-      "reach": 56
+      "radius": 56
      }
     }
    ],
@@ -65,7 +65,7 @@
    "id": "skill.ice_dash",
    "name": "寒冰衝刺",
    "note": "冰環的大小設定沒作用",
-   "fixed": "冰環改成照判定半徑畫",
+   "fixed": "#12：冰環照判定半徑畫。#18：換成俯視的圓形冰刺（custom/ice-spike-ring），看得出前後的範圍。聲音家族沒變（ice）",
    "event": "skill.fx strike",
    "tick": 28,
    "shapes": [
@@ -85,22 +85,22 @@
    "frames": 6,
    "times": [
     0.04,
-    0.348,
-    0.656,
-    0.964,
-    1.272,
-    1.58
+    0.207,
+    0.373,
+    0.54,
+    0.706,
+    0.873
    ],
-   "span": 1.6,
+   "span": 0.893,
    "spawns": [
     {
-     "fx": "ice/frost-nova",
+     "fx": "custom/ice-spike-ring",
      "family": "ice",
      "dx": 0,
      "dy": 0,
      "speed": 1.4,
      "opts": {
-      "reach": 88
+      "radius": 88
      }
     }
    ],
@@ -113,7 +113,7 @@
    "id": "skill.bone_crusher",
    "name": "碎骨衝撞",
    "note": "拖行中每次接觸：地震的大小設定沒作用，每一下都是整個大地震",
-   "fixed": "地震改成照每次接觸的小判定畫",
+   "fixed": "#12：地震照每次接觸的小判定畫。#18：側視的地震（一條水平線）換成俯視的地裂（新的 custom/quake-ring，照特效庫的地震圖樣改寫）：小範圍只畫幾道短裂縫。聲音家族沒變（slam）",
    "event": "skill.fx strike",
    "tick": 1,
    "shapes": [
@@ -133,22 +133,22 @@
    "frames": 6,
    "times": [
     0.04,
-    0.348,
-    0.656,
-    0.964,
-    1.272,
-    1.58
+    0.268,
+    0.496,
+    0.724,
+    0.952,
+    1.18
    ],
-   "span": 1.6,
+   "span": 1.2,
    "spawns": [
     {
-     "fx": "nature/quake",
+     "fx": "custom/quake-ring",
      "family": "slam",
      "dx": 0,
      "dy": 0,
      "speed": 1.5,
      "opts": {
-      "reach": 28
+      "radius": 28
      }
     }
    ],
@@ -161,7 +161,7 @@
    "id": "skill.bone_crusher",
    "name": "碎骨衝撞",
    "note": "最後的爆炸：地震的大小設定沒作用",
-   "fixed": "地震改成照爆炸的判定畫",
+   "fixed": "#12：地震照爆炸的判定畫。#18：換成俯視的地裂（custom/quake-ring）：裂縫從中心往四面八方裂到判定邊緣、外圈有弧形裂縫、石塊震起、邊緣揚塵。聲音家族沒變（slam）",
    "event": "skill.fx strike",
    "tick": 47,
    "shapes": [
@@ -181,22 +181,22 @@
    "frames": 6,
    "times": [
     0.04,
-    0.348,
-    0.656,
-    0.964,
-    1.272,
-    1.58
+    0.268,
+    0.496,
+    0.724,
+    0.952,
+    1.18
    ],
-   "span": 1.6,
+   "span": 1.2,
    "spawns": [
     {
-     "fx": "nature/quake",
+     "fx": "custom/quake-ring",
      "family": "slam",
      "dx": 0,
      "dy": 0,
      "speed": 1.5,
      "opts": {
-      "reach": 56
+      "radius": 56
      }
     }
    ],

@@ -5,7 +5,7 @@
 import { createFx } from "../vendor/pixelfx/core/index.js";
 import { guardPainter } from "./pixelfx_guard.js";
 import { scalePainter } from "./pixelfx_scale.js";
-import { fxFromExt, fxFile } from "../content/fx_facts.js";
+import { fxFromExt, fxFile } from "../content/fx_files.js";
 
 let extCore = null, extLoading = null;
 /** 載入擴充版的核心（只載一次），並給它的 Painter 裝上護欄與通用縮放。 */

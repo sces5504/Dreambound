@@ -1,0 +1,657 @@
+{
+ "note": "node tools/fx_compare/flat_list.mjs 產生",
+ "items": [
+  {
+   "fx": "ice/frost-nova",
+   "why": "冰刺沿水平線往左右爆開（冰殼爆裂、寒冰衝刺原本用的；這兩招已換掉，下面是還在用它的）",
+   "family": "ice",
+   "box": [
+    125,
+    123,
+    90,
+    16
+   ],
+   "image": "docs/img/fx_compare/flat/ice_frost-nova.png",
+   "cell": {
+    "w": 300,
+    "h": 300
+   },
+   "frames": 6,
+   "where": [
+    {
+     "where": "冰川巨槌 skill.glacial_hammer",
+     "fit": false
+    },
+    {
+     "where": "寒氣精華 essence.frostspread",
+     "fit": false
+    },
+    {
+     "where": "寒霜震波 essence.frost_quake_core",
+     "fit": false
+    }
+   ]
+  },
+  {
+   "fx": "nature/quake",
+   "why": "一道水平的裂縫＋震起的石板（碎骨衝撞原本用的；已換掉，下面是還在用它的）",
+   "family": "slam",
+   "box": [
+    128,
+    121,
+    60,
+    6
+   ],
+   "image": "docs/img/fx_compare/flat/nature_quake.png",
+   "cell": {
+    "w": 300,
+    "h": 300
+   },
+   "frames": 6,
+   "where": [
+    {
+     "where": "鑽地突襲 skill.burrow",
+     "fit": false
+    },
+    {
+     "where": "榆槌 enemy.burlmaul",
+     "fit": false
+    },
+    {
+     "where": "裂冠 enemy.riftcrown",
+     "fit": false
+    },
+    {
+     "where": "裂冠地龍 enemy.despair_azurak",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX boss.land",
+     "fit": false
+    }
+   ]
+  },
+  {
+   "fx": "impacts/ground-slam",
+   "why": "砸地：塵土沿地面線往左右衝、碎石往上噴",
+   "family": "slam",
+   "box": [
+    120,
+    117,
+    150,
+    21
+   ],
+   "image": "docs/img/fx_compare/flat/impacts_ground-slam.png",
+   "cell": {
+    "w": 300,
+    "h": 300
+   },
+   "frames": 6,
+   "where": [
+    {
+     "where": "炎柱升騰 skill.pillar_of_flame",
+     "fit": true
+    },
+    {
+     "where": "暴雪降臨 skill.blizzard",
+     "fit": true
+    },
+    {
+     "where": "屠場重斬 skill.butchers_strike",
+     "fit": true
+    },
+    {
+     "where": "連鎖光爆 skill.light_explosion",
+     "fit": true
+    },
+    {
+     "where": "鑽地突襲 skill.burrow",
+     "fit": true
+    },
+    {
+     "where": "化身黑洞 skill.her_world",
+     "fit": true
+    },
+    {
+     "where": "審判巨劍 skill.justice_guillotine",
+     "fit": true
+    },
+    {
+     "where": "月狼飛撲 skill.moon_pact_leap",
+     "fit": true
+    },
+    {
+     "where": "跳躍錘擊 skill.vow_leap",
+     "fit": true
+    },
+    {
+     "where": "寒冰踐踏 skill.glacier_stomp",
+     "fit": true
+    },
+    {
+     "where": "破牆重掌 skill.wall_breaker",
+     "fit": false
+    },
+    {
+     "where": "冰霜穹頂 skill.frost_dome",
+     "fit": true
+    },
+    {
+     "where": "巨冰投擲 skill.forge_throw",
+     "fit": true
+    },
+    {
+     "where": "冰拳架式 skill.ice_fist",
+     "fit": true
+    },
+    {
+     "where": "衝刺旋斬 skill.cross_edge",
+     "fit": true
+    },
+    {
+     "where": "AREA_FX arc.big",
+     "fit": true
+    },
+    {
+     "where": "AREA_FX rect.big",
+     "fit": false
+    },
+    {
+     "where": "AREA_FX circle.big",
+     "fit": true
+    },
+    {
+     "where": "榆槌 enemy.burlmaul",
+     "fit": true
+    },
+    {
+     "where": "裂冠 enemy.riftcrown",
+     "fit": true
+    },
+    {
+     "where": "燼角伏獸 enemy.emberhorn",
+     "fit": true
+    },
+    {
+     "where": "折鋒游衛 enemy.foldedge",
+     "fit": true
+    },
+    {
+     "where": "沉鐘守衛 enemy.bellwarden",
+     "fit": true
+    },
+    {
+     "where": "赤燼泰坦 enemy.cinder_titan",
+     "fit": true
+    },
+    {
+     "where": "冰棱舞者 enemy.rimedancer",
+     "fit": true
+    },
+    {
+     "where": "裂牙斧客 enemy.notchaxe",
+     "fit": true
+    },
+    {
+     "where": "北境鐵誓 enemy.northoath",
+     "fit": true
+    },
+    {
+     "where": "囊砲重獸 enemy.despair_artillery",
+     "fit": true
+    },
+    {
+     "where": "裂冠地龍 enemy.despair_azurak",
+     "fit": true
+    },
+    {
+     "where": "EVENT_FX area.meteor",
+     "fit": true
+    },
+    {
+     "where": "EVENT_FX spin.end",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX wall.slam",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX skill.strike.circle",
+     "fit": true
+    },
+    {
+     "where": "EVENT_FX bomb.explode",
+     "fit": true
+    },
+    {
+     "where": "EVENT_FX enemy.jump.land",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX miniboss.release.blood_thorn",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX boss.land",
+     "fit": true
+    },
+    {
+     "where": "EVENT_FX inkStrike.hit",
+     "fit": true
+    },
+    {
+     "where": "EVENT_FX ink.spear",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX rmm.starfall",
+     "fit": true
+    },
+    {
+     "where": "EVENT_FX curse.smite",
+     "fit": true
+    },
+    {
+     "where": "MIRAGE_FX area.oppression",
+     "fit": true
+    },
+    {
+     "where": "MIRAGE_FX area.pulverization",
+     "fit": false
+    }
+   ]
+  },
+  {
+   "fx": "lightning/thunderclap",
+   "why": "雷鳴：衝擊波沿地面線往左右推開",
+   "family": "lightning",
+   "box": [
+    125,
+    126,
+    97,
+    19
+   ],
+   "image": "docs/img/fx_compare/flat/lightning_thunderclap.png",
+   "cell": {
+    "w": 300,
+    "h": 300
+   },
+   "frames": 6,
+   "where": [
+    {
+     "where": "靜電逸散 skill.static_discharge",
+     "fit": true
+    },
+    {
+     "where": "爆裂架式 skill.resolve",
+     "fit": true
+    },
+    {
+     "where": "AREA_FX circle.big",
+     "fit": true
+    },
+    {
+     "where": "沉鐘守衛 enemy.bellwarden",
+     "fit": true
+    },
+    {
+     "where": "折光奔影 enemy.prismrunner",
+     "fit": true
+    },
+    {
+     "where": "EVENT_FX area.resolve",
+     "fit": true
+    },
+    {
+     "where": "EVENT_FX enemy.roarPulse",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX miniboss.spawn",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX boss.phase",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX boss.roar",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX boss.sealStrike",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX lava.roar",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX hero.levelUp",
+     "fit": false
+    },
+    {
+     "where": "SKILL_FALLBACK_FX strike.big",
+     "fit": true
+    }
+   ]
+  },
+  {
+   "fx": "impacts/heavy-landing",
+   "why": "落地：兩團塵土往左右滾",
+   "family": "slam",
+   "box": [
+    75,
+    64,
+    28,
+    13
+   ],
+   "image": "docs/img/fx_compare/flat/impacts_heavy-landing.png",
+   "cell": {
+    "w": 300,
+    "h": 300
+   },
+   "frames": 6,
+   "where": [
+    {
+     "where": "騰空翻 skill.somersault",
+     "fit": false
+    },
+    {
+     "where": "反重力 skill.anti_gravity",
+     "fit": false
+    },
+    {
+     "where": "寒潮俯衝 skill.winter_dive",
+     "fit": false
+    },
+    {
+     "where": "烈陽重錘 skill.scorch_slam",
+     "fit": false
+    },
+    {
+     "where": "躍進突刺 skill.lunge",
+     "fit": false
+    },
+    {
+     "where": "退步擲雷 skill.backstep",
+     "fit": false
+    },
+    {
+     "where": "磐鉗 enemy.slatepincer",
+     "fit": false
+    },
+    {
+     "where": "裂冠地龍 enemy.despair_azurak",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX cast.lunge",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX enemy.dash",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX enemy.jump",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX enemy.land",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX boss.jump",
+     "fit": false
+    },
+    {
+     "where": "MIRAGE_FX stomp",
+     "fit": false
+    },
+    {
+     "where": "MIRAGE_FX area.pulverization",
+     "fit": false
+    },
+    {
+     "where": "SKILL_FALLBACK_FX dash",
+     "fit": false
+    }
+   ]
+  },
+  {
+   "fx": "explosions/dirt-explosion",
+   "why": "土石爆炸：土柱往上、碎土沿地面線散開",
+   "family": "slam",
+   "box": [
+    124,
+    125,
+    200,
+    14
+   ],
+   "image": "docs/img/fx_compare/flat/explosions_dirt-explosion.png",
+   "cell": {
+    "w": 300,
+    "h": 300
+   },
+   "frames": 6,
+   "where": [
+    {
+     "where": "反重力 skill.anti_gravity",
+     "fit": false
+    },
+    {
+     "where": "月狼飛撲 skill.moon_pact_leap",
+     "fit": false
+    }
+   ]
+  },
+  {
+   "fx": "nature/earth-spike",
+   "why": "一排石刺沿水平線冒出來",
+   "family": "slam",
+   "box": [
+    98,
+    96,
+    124,
+    10
+   ],
+   "image": "docs/img/fx_compare/flat/nature_earth-spike.png",
+   "cell": {
+    "w": 300,
+    "h": 300
+   },
+   "frames": 6,
+   "where": [
+    {
+     "where": "碎骨衝撞 skill.bone_crusher",
+     "fit": false
+    },
+    {
+     "where": "鑽地突襲 skill.burrow",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX miniboss.hit.blood_thorn",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX miniboss.hit.blood_thorn.sub",
+     "fit": false
+    }
+   ]
+  },
+  {
+   "fx": "nature/thorns",
+   "why": "一排荊棘沿水平線長出來",
+   "family": "nature",
+   "box": [
+    23,
+    183,
+    56,
+    3
+   ],
+   "image": "docs/img/fx_compare/flat/nature_thorns.png",
+   "cell": {
+    "w": 300,
+    "h": 300
+   },
+   "frames": 6,
+   "where": [
+    {
+     "where": "荊棘精華 essence.thorn_halo",
+     "fit": false
+    }
+   ]
+  },
+  {
+   "fx": "ice/icicle-fall",
+   "why": "冰錐落在一條水平線上",
+   "family": "ice",
+   "box": [
+    64,
+    68,
+    88,
+    7
+   ],
+   "image": "docs/img/fx_compare/flat/ice_icicle-fall.png",
+   "cell": {
+    "w": 300,
+    "h": 300
+   },
+   "frames": 6,
+   "where": [
+    {
+     "where": "暴雪降臨 skill.blizzard",
+     "fit": false
+    },
+    {
+     "where": "遊離晶簇 enemy.driftshard",
+     "fit": false
+    },
+    {
+     "where": "北境鐵誓 enemy.northoath",
+     "fit": false
+    },
+    {
+     "where": "凜冬獵王 enemy.winterking",
+     "fit": false
+    }
+   ]
+  },
+  {
+   "fx": "nature/poison-cloud",
+   "why": "毒雲貼著一條地面線飄",
+   "family": "nature",
+   "box": [
+    106,
+    105,
+    54,
+    1
+   ],
+   "image": "docs/img/fx_compare/flat/nature_poison-cloud.png",
+   "cell": {
+    "w": 300,
+    "h": 300
+   },
+   "frames": 6,
+   "where": [
+    {
+     "where": "毒霧足跡 skill.corrosive_trail",
+     "fit": false
+    },
+    {
+     "where": "AREA_FX circle.big",
+     "fit": false
+    },
+    {
+     "where": "苔囊 enemy.mossbladder",
+     "fit": false
+    }
+   ]
+  },
+  {
+   "fx": "nature/toxic-puddle",
+   "why": "毒池：扁扁一條，幾乎沒有前後",
+   "family": "nature",
+   "box": [
+    48,
+    48,
+    43,
+    2
+   ],
+   "image": "docs/img/fx_compare/flat/nature_toxic-puddle.png",
+   "cell": {
+    "w": 300,
+    "h": 300
+   },
+   "frames": 6,
+   "where": [
+    {
+     "where": "毒霧足跡 skill.corrosive_trail",
+     "fit": true
+    },
+    {
+     "where": "熔岩精華 essence.meltmark_seal",
+     "fit": false
+    },
+    {
+     "where": "囊砲重獸 enemy.despair_artillery",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX lava.ground",
+     "fit": true
+    },
+    {
+     "where": "SKILL_FALLBACK_FX zone",
+     "fit": true
+    }
+   ]
+  },
+  {
+   "fx": "shadow/shadow-tendrils",
+   "why": "觸手從一條地面線伸出來",
+   "family": "shadow",
+   "box": [
+    56,
+    60,
+    69,
+    8
+   ],
+   "image": "docs/img/fx_compare/flat/shadow_shadow-tendrils.png",
+   "cell": {
+    "w": 300,
+    "h": 300
+   },
+   "frames": 6,
+   "where": [
+    {
+     "where": "血色觸手 skill.clutches_of_malice",
+     "fit": false
+    },
+    {
+     "where": "暗影連射 skill.shadow_volley",
+     "fit": false
+    },
+    {
+     "where": "暮顎吞誓者 enemy.maw_devourer",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX miniboss.charge.blood_thorn",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX ink.spear",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX rmm.devoured",
+     "fit": false
+    }
+   ]
+  }
+ ]
+}

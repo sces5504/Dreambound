@@ -74,11 +74,11 @@
 |---|---|---|---|
 | 原本的 pixelfx | `src/vendor/pixelfx/fx/<分類>/<名>.js` | `<分類>/<名>`（例 `ice/frost-nova`） | 244 |
 | 擴充版 pixelfx-extended | `src/vendor/pixelfx_ext/fx/<分類>/<名>.js` | `ext/<分類>/<名>`（例 `ext/lightning/storm-sigil`） | 172 |
-| 專案自製 | `src/render/fx_custom/<名>.js` | `custom/<名>` | 19 |
+| 專案自製 | `src/render/fx_custom/<名>.js` | `custom/<名>` | 20 |
 
 - 擴充版是原本那個特效庫的延伸版（github.com/hanhandi-git/pixelfx-extended，MIT；授權與來源聲明在資料夾裡的 `LICENSE`、`NOTICE.md`），整份原樣放進來，**有自己的核心程式**（`src/vendor/pixelfx_ext/core/`，比原本的新）。兩邊都不要改。
 - **兩邊都有的特效（244 個）一律用原本的**：`ext/` 只登記原本沒有的 172 個。擴充版資料夾裡同名的檔案留著不用（其中 `fire/fireball`、`ui/combo-counter` 內容跟原本的不同）。
-- 名稱 → 檔案只有一份對應：`fx_facts.js` 的 `fxFile(name)`。兩套核心各畫各的：`src/render/pixelfx_cores.js`（`ext/` 的特效用擴充版的 `createFx`；擴充版的核心第一次用到才下載；護欄與通用縮放兩邊都裝了，所以 `fit: true`、`scale` 對 `ext/` 一樣有效）。
+- 名稱 → 檔案只有一份對應：`fxFile(name)`（寫在 `src/content/fx_files.js`，從 `fx_facts.js` 拿）。兩套核心各畫各的：`src/render/pixelfx_cores.js`（`ext/` 的特效用擴充版的 `createFx`；擴充版的核心第一次用到才下載；護欄與通用縮放兩邊都裝了，所以 `fit: true`、`scale` 對 `ext/` 一樣有效）。
 - **挑特效怎麼找**：先看原本的，再看 `ext/`。`src/content/fx_measured.js` 列出全部 435 個名稱與每個實際畫到的範圍（`box`＝[左, 右, 上, 下]）；想知道樣子：每個特效檔案的 `meta`（或開頭的註解）有一段英文描述；要看圖就用 `tools/fx_compare/render.mjs` 的 `renderStrip` 離線畫成 PNG。
 - 擴充版多的分類與能不能當技能特效（禁用清單在 `fx_facts.js`，規則先去掉 `ext/` 再比）：
   - 可以用：`melee`（12 個新的刀光）、`lightning`（7）、`arcane`、`impacts`、`spawn`、`thrown`（飛行的暗器）、`ninjutsu`、`senjutsu`、`dragonball`、`kami`、`fanren`、`konosuba`、`miku`、`dnf`——個別禁用的除外（畫物件或人物的、整個畫面閃白的）。

@@ -78,6 +78,21 @@ for (const g of GROUPS) {
   main.append(el("h2", { innerHTML: `${g.title}<small>${g.sub}・${items.length + shots.length} 項</small>` }));
   main.append(el("div", { className: "cards" }, [...items.map((it) => card(it)), ...shots.map((it) => card(it, true))]));
 }
+// 「其他同類」：票 #18 列的、同樣畫成一條水平線的地面特效（flat.json，tools/fx_compare/flat_list.mjs 產生）。只列出來等使用者點名，還沒改。
+const flat = (await load("flat")).items ?? [];
+if (flat.length) {
+  main.append(el("h2", { innerHTML: `其他同樣畫成一條水平線的地面特效（還沒改，等你點名）<small>票 #18・${flat.length} 個特效</small>` }));
+  main.append(el("p", { className: "lead", textContent: "冰殼爆裂、寒冰衝刺、碎骨衝撞已經換成俯視的樣子（在最上面那一區）。下面這些是同一類：圖樣沿一條水平線排開，看不出前後打到哪。白圈＝同樣寬度的圓形判定。同一個特效很多招共用，所以沒有自己全改：告訴我要改哪幾個（或哪幾招）。" }));
+  main.append(el("div", { className: "cards" }, flat.map((it) => {
+    const c = el("div", { className: "card" });
+    c.append(el("h3", { innerHTML: `<code>${it.fx}</code>` }));
+    c.append(el("p", { textContent: `${it.why}。量到的範圍：寬 ${it.box[0] + it.box[1]}、原點以上 ${it.box[2]}、以下 ${it.box[3]} 像素；聲音家族：${it.family ?? "無"}` }));
+    c.append(el("div", { className: "pair" }, [side("現在的樣子（預設大小）", it, false)]));
+    c.append(el("div", { className: "fx", innerHTML: `<b>${it.where.length} 處在用</b>（標 ＊ 的有照判定縮放）：${it.where.map((w) => `${w.where}${w.fit ? "＊" : ""}`).join("、")}` }));
+    return c;
+  })));
+}
+
 document.getElementById("count").textContent = `共 ${(before.items ?? []).length + (before.screenshots ?? []).length} 項，已有改之後 ${afterOf.size} 項`;
 
 for (const b of document.querySelectorAll("button[data-mode]")) b.onclick = () => { mode = b.dataset.mode; document.querySelectorAll("button[data-mode]").forEach((x) => x.classList.toggle("on", x === b)); };

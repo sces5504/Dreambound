@@ -14,10 +14,10 @@ const MIN = 8, FULL = 150; // 蓄力：按下後第幾個 tick 放開（最小�
 
 export const ITEMS = [
   // ---- 票 #12：大小設定無效的 12 筆（fit 指到這個特效沒有的選項）----
-  { key: "ice_block", ticket: 12, audit: "A2", skillId: "skill.ice_block", pick: strike("skill.ice_block"), note: "冰環的大小設定沒作用，用預設大小（比判定大將近一倍）", fixed: "冰環改成照判定半徑畫（原本用預設大小）。雪花沒動" },
-  { key: "ice_dash", ticket: 12, audit: "A2", skillId: "skill.ice_dash", pick: strike("skill.ice_dash"), note: "冰環的大小設定沒作用", fixed: "冰環改成照判定半徑畫" },
-  { key: "bone_crusher_touch", ticket: 12, audit: "A2", skillId: "skill.bone_crusher", pick: strike("skill.bone_crusher", (ev) => ev.shape.r < 2.5), note: "拖行中每次接觸：地震的大小設定沒作用，每一下都是整個大地震", fixed: "地震改成照每次接觸的小判定畫" },
-  { key: "bone_crusher_final", ticket: 12, audit: "A2", skillId: "skill.bone_crusher", pick: strike("skill.bone_crusher", (ev) => ev.shape.r >= 2.5), note: "最後的爆炸：地震的大小設定沒作用", fixed: "地震改成照爆炸的判定畫" },
+  { key: "ice_block", ticket: 12, audit: "A2", skillId: "skill.ice_block", pick: strike("skill.ice_block"), note: "冰環的大小設定沒作用，用預設大小（比判定大將近一倍）", fixed: "#12：冰環照判定半徑畫。#18：側視的冰環（一條水平線）換成俯視的圓形冰刺（custom/ice-spike-ring，寒潮俯衝在用的那個），冰刺長滿整個判定圓、一起閃白再碎掉。聲音家族沒變（ice）。雪花沒動" },
+  { key: "ice_dash", ticket: 12, audit: "A2", skillId: "skill.ice_dash", pick: strike("skill.ice_dash"), note: "冰環的大小設定沒作用", fixed: "#12：冰環照判定半徑畫。#18：換成俯視的圓形冰刺（custom/ice-spike-ring），看得出前後的範圍。聲音家族沒變（ice）" },
+  { key: "bone_crusher_touch", ticket: 12, audit: "A2", skillId: "skill.bone_crusher", pick: strike("skill.bone_crusher", (ev) => ev.shape.r < 2.5), note: "拖行中每次接觸：地震的大小設定沒作用，每一下都是整個大地震", fixed: "#12：地震照每次接觸的小判定畫。#18：側視的地震（一條水平線）換成俯視的地裂（新的 custom/quake-ring，照特效庫的地震圖樣改寫）：小範圍只畫幾道短裂縫。聲音家族沒變（slam）" },
+  { key: "bone_crusher_final", ticket: 12, audit: "A2", skillId: "skill.bone_crusher", pick: strike("skill.bone_crusher", (ev) => ev.shape.r >= 2.5), note: "最後的爆炸：地震的大小設定沒作用", fixed: "#12：地震照爆炸的判定畫。#18：換成俯視的地裂（custom/quake-ring）：裂縫從中心往四面八方裂到判定邊緣、外圈有弧形裂縫、石塊震起、邊緣揚塵。聲音家族沒變（slam）" },
   { key: "anvil_sanctum_zone", ticket: 12, audit: "A2", skillId: "skill.anvil_sanctum", pick: zone("skill.anvil_sanctum"), note: "治療圈的大小設定沒作用", fixed: "治療圈改成照聖域的半徑畫" },
   { key: "her_world", ticket: 12, audit: "A2", skillId: "skill.her_world", total: 700, pick: strike("skill.her_world"), note: "這個爆炸沒有大小選項，設定沒作用（約 1.5 倍）", fixed: "暗爆沒有大小選項：整個照判定縮小（約 0.69 倍）" },
   { key: "dusk_rain_zone", ticket: 12, audit: "A2", skillId: "skill.dusk_rain", pick: zone("skill.dusk_rain"), note: "咒印沒有大小選項，設定沒作用（約 2 倍）", fixed: "咒印整個照落點的判定縮小（約 0.57 倍），並往下補：原本浮在落點上方約 3 格，現在圓心在落點上" },

@@ -5,6 +5,7 @@
 //   src/content/content_rules.js（內容規約）、tools/fx_compare/（錄製與對照）、tests/fx_facts.test.mjs。
 // 只有資料與純函式：不碰畫面、不載入特效模組（node 測試與內容檢查都會載入它）。模擬不讀它。
 
+import { fxFromExt, fxFile } from "./fx_files.js";
 import { FX_MEASURED } from "./fx_measured.js"; // 量測工具產生的：有哪些特效、大小選項的預設值、實際畫到的範圍
 
 /**
@@ -87,6 +88,7 @@ const FACTS = {
   "custom/crescent-wave": { family: "blade" },
   "custom/sword-wave": { size: "radius", family: "blade" }, "custom/arc-sweep": { size: "radius", family: "blade" }, "custom/crescent-slash": { size: "radius", family: "blade" },
   "custom/claw-rake": { size: "length", width: "width", family: "blade" }, "custom/cleave-crack": { size: "length", width: "width", family: "slam" },
+  "custom/quake-ring": { size: "radius", family: "slam" }, // 俯視的地裂（照 nature/quake 改寫）：家族跟它一樣
   "custom/jaw-chomp": { size: "radius", family: "blunt" }, "custom/spark-pop": { size: "radius", family: "blunt" },
   "custom/ice-spike-ring": { size: "radius", family: "ice" }, "custom/frost-cone": { size: "radius", family: "ice" }, "custom/cone-wave": { size: "radius", family: "shadow" },
   "custom/flame-trail": { size: "distance" },
@@ -124,11 +126,7 @@ const BANNED = ["holy/holy-pillar", "arcane/magic-circle-cast", "spawn/respawn-b
 
 const NONE = Object.freeze({});
 
-/** 這個特效來自擴充特效庫（src/vendor/pixelfx_ext/；名稱開頭 "ext/"，例："ext/weapons/…"）。 */
-export const fxFromExt = (name) => typeof name === "string" && name.startsWith("ext/");
-
-/** 特效名稱 → 模組檔案（相對於 src/）。三個來源：自製 "custom/…"、擴充特效庫 "ext/…"、其餘是原本的特效庫。全專案只有這一份對應。 */
-export const fxFile = (name) => (name.startsWith("custom/") ? `render/fx_custom/${name.slice(7)}.js` : fxFromExt(name) ? `vendor/pixelfx_ext/fx/${name.slice(4)}.js` : `vendor/pixelfx/fx/${name}.js`);
+export { fxFromExt, fxFile }; // 名稱 → 檔案的對應（src/content/fx_files.js）：從這裡一起拿
 
 /** 去掉來源開頭之後的名稱（"ext/melee/x" → "melee/x"）：分類的規則（聲音家族、禁用）兩個特效庫共用。 */
 const bare = (name) => (fxFromExt(name) ? name.slice(4) : name);

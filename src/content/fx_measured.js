@@ -263,6 +263,7 @@ export const FX_MEASURED = {
   "custom/ice-hammer": {"opts":{"size":28},"box":[63,64,117,64]},
   "custom/ice-spike-ring": {"opts":{"radius":70},"box":[107,103,107,70]},
   "custom/jaw-chomp": {"opts":{"radius":64},"box":[8,88,65,64]},
+  "custom/quake-ring": {"opts":{"radius":70},"box":[83,81,79,75]},
   "custom/spark-pop": {"opts":{"radius":8},"box":[15,18,16,16]},
   "custom/sword-wave": {"opts":{"radius":46},"box":[12,38,48,61],"loop":true},
   "ext/arcane/flow-seal": {"box":[68,51,116,2],"loop":true},

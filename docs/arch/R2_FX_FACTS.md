@@ -13,8 +13,8 @@
 | #11 | 特效事實 module（只搬事實，畫面不變） | #10 | **做完（2026-12-08）** |
 | #12 | 判定形狀 → 特效大小；配方不再寫特效庫的選項名稱（修 12 筆無效設定） | #11 | **做完（2026-12-08）** |
 | **#17** | 擴充特效庫（pixelfx-extended）——2026-12-08 使用者回饋後新增 | #12 | **做完（2026-12-08）** |
-| **#18** | 水平線的圓形特效加上垂直軸（冰殼爆裂、碎骨衝撞這類）——同上新增 | #17 | 還沒開始（**下一張**） |
-| #13 | 修稽核清單的圓形、區域與精華（A2、A4） | #18 | 還沒開始 |
+| **#18** | 水平線的圓形特效加上垂直軸（冰殼爆裂、碎骨衝撞這類）——同上新增 | #17 | **做完（2026-12-08）；「其他同類」12 個特效列在對照頁，等使用者點名** |
+| #13 | 修稽核清單的圓形、區域與精華（A2、A4） | #18 | 還沒開始（**下一張**） |
 | #14 | 修稽核清單的扇形與長方形（A1、A3） | #13 | 還沒開始 |
 | #15 | 手寫的技能畫面換成特效配方——**範圍縮小：只換格擋的弧線**（見下面的回饋） | #14 | 還沒開始 |
 | #16 | 收尾（自動檢查＋指南＋對照頁給使用者看＋程式審查） | #15 | 還沒開始 |
@@ -252,6 +252,26 @@
 - **給 #18 的線索**（本來就畫成橢圓地面、有上下厚度的）：`ext/konosuba/explosion-chant`（紅色法陣，循環）、`ext/konosuba/explosion-crater`（焦黑的坑）、`ext/arcane/flow-seal`、`ext/lightning/storm-sigil`、`ext/lightning/static-cage`、`ext/spawn/talisman-suppression`、`ext/spawn/shanhaijing-summon`（火圈）、`ext/kami/magatama-six`、`ext/miku/vocal-burst`、`ext/dnf/awakening-burst`（腳下的圈）。冰與土的還沒看到現成的；`fx_measured.js` 的 `box` 可以篩（下＝第 4 個數字明顯大於 0 的才有前後厚度）。
 - **字型的事**：擴充版 `core/font-han-data.js` 是 5×5 的中文字點陣，檔頭寫由 `tools/gen-han-glyphs.py` 產生（那支工具從系統字型轉成點陣；沒帶進來）。只有畫文字的介面特效會用到，遊戲目前沒有用。
 - 驗證：`git diff -- src/vendor/pixelfx` 空的；解析結果快照跟基準完全一樣；`fx_measured.js` 只有新增 172 行；`npm test` 1354 過（多 2 個）；模擬與基準沒動。瀏覽器（`?mute=1`）用真正的 `fx_bridge` 播過 4 個 `ext/` 特效＋1 個原本的，倍率 1 與 1.6 都畫得出來、寬度照倍率變。離線也量過 `ext/` 特效縮放 0.5／1.6 的範圍。
+
+## #18 做完留下的東西（2026-12-08）
+
+- **點名的三個記憶（四張對照）換成俯視的樣子**，寬度照舊跟著判定（`fit: true`）：
+
+| 記憶 | 改之前（#12 之後） | 改之後 | 聲音家族 |
+|---|---|---|---|
+| 冰殼爆裂 `skill.ice_block`（strike 第 2 項） | `ice/frost-nova` | `custom/ice-spike-ring`（半徑＝判定 56 像素） | ice → ice |
+| 寒冰衝刺 `skill.ice_dash` | `ice/frost-nova` | `custom/ice-spike-ring`（88 像素） | ice → ice |
+| 碎骨衝撞 `skill.bone_crusher`（拖行接觸 28 像素、最後爆炸 56 像素） | `nature/quake` | `custom/quake-ring`（新） | slam → slam |
+
+- **冰**：兩個特效庫都沒有俯視的冰環，用現成的自製模組 `custom/ice-spike-ring`（寒潮俯衝、冰霜穹頂在用；冰刺用特效庫 `ice/_lib` 的畫法）。沒有另外寫新的。現在有四招用同一個圓形冰刺（速度不同）；使用者覺得太像再做變化。
+- **土**：沒有現成的，新寫 `src/render/fx_custom/quake-ring.js`——照 `nature/quake` 改寫（裂縫的畫法、震起的石板、碎石與塵土；石塊用 `nature/_lib` 的 `stoneShape`／`drawRock`）：裂縫從圓心往四面八方裂到半徑、外圈幾段弧形裂縫、兩次震動、邊緣揚塵、最後合上。選項 `radius`（12–150）、`palette`、`glow`、`seed`；半徑小於 36 像素（拖行中的每次接觸）畫少一點。事實登記 `size: "radius"`、`family: "slam"`。
+- 快照差異正好這三個記憶（3 筆配方項目＋3 個 `cast:` 鍵），基準已重寫。四張「改之後」重截（`docs/img/fx_compare/after/`）；「改之前」沒動，還是最原始那張。`items.mjs` 的 `fixed` 寫了 #12 與 #18 各改了什麼。
+- **其他同類的清單（等使用者點名，沒有改）**：對照頁最下面多一區「其他同樣畫成一條水平線的地面特效」，12 個特效，每個有圖（預設大小，白圈＝同寬的圓形判定）、量到的範圍、誰在用。產生它的工具 `tools/fx_compare/flat_list.mjs` → `demos/fx_compare/flat.json`＋`docs/img/fx_compare/flat/`。
+  - 清單是看圖挑的（寫在工具裡的 `FLAT`）。**量測分不出「橢圓的地面」與「一條線」**：聖土庇護的 `holy/heal-aoe` 原點以下也只有 22 像素（半寬 107），冰環是 16（半寬 124）；差別在一個畫了橢圓的輪廓、一個是沿線排開的冰刺。所以沒有自動的判斷。
+  - 12 個與使用處數量：`ice/frost-nova` 3（冰川巨槌、寒氣精華、寒霜震波）、`nature/quake` 5（鑽地突襲、榆槌、裂冠、裂冠地龍、首領落地）、`impacts/ground-slam` 43、`lightning/thunderclap` 14、`impacts/heavy-landing` 16、`explosions/dirt-explosion` 2、`nature/earth-spike` 4、`nature/thorns` 1、`ice/icicle-fall` 4、`nature/poison-cloud` 3、`nature/toxic-puddle` 5、`shadow/shadow-tendrils` 6。
+  - 使用者點了之後：冰的換 `custom/ice-spike-ring`、土的換 `custom/quake-ring`（敵人的配方原本有寫死 `opts: { reach }` 的要改成 `fit: true` 或對應的 `radius`）；砸地、雷鳴這類要另外找或另外寫。改完重跑 `flat_list.mjs`。
+- **順手改的結構**：名稱 → 檔案的對應搬到 `src/content/fx_files.js`（不 import 任何東西），`fx_facts.js` 轉手 export。原因：量測工具經過 `pixelfx_cores.js` 會載入 `fx_facts.js`，而 `fx_facts.js` 在「登記了還沒量的新模組」時會丟錯——新增自製模組時量測工具自己就跑不起來。現在先登記或先量測都可以。
+- 驗證：`npm test` 1354 過；模擬、基準、兩個特效庫都沒動。瀏覽器：對照頁新區塊 12 張圖都載得到；遊戲載入沒有錯誤、兩個自製模組在真正的橋接裡載入成功。**新的地裂沒有在遊戲畫面上截到**（圖鑑預覽裡沒抓到那一幀），只看過離線畫的圖。
 
 ## 會出事的地方
 
