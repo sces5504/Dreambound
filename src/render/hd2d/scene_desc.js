@@ -24,14 +24,14 @@ const r3 = (n) => Math.round(n * 1000) / 1000;
  * world＝房間（單人或多人客端的觀看世界，只讀）；time＝畫面時間（秒）；pose＝這一幀畫出來的鏡頭（camera.js cameraPose）；
  * atlas＝貼圖集（atlas.js）；spriteAsset(contentId)＝素材清單裡這個東西的精靈 { painter, look, palette }；
  * poses＝更新步驟算好的敵人姿勢（實體 id → 姿勢，enemy_pose.js）；telegraphs＝預警的狀態（telegraphs.js，不給＝沒有預警）；
- * scenery＝這間房的景物（scenery.js；不給＝null）；sceneryFade＝變淡的樹（occlusion.js 的 faded()；null＝全部 1）。
- * 回傳 { room, camera, ground, billboards, shadows, telegraphs, standIns, scenery, sceneryFade? }；沒有房間＝null。
+ * scenery＝這間房的景物（scenery.js；不給＝null）；sceneryFade＝變淡的樹（occlusion.js 的 faded()；null＝全部 1）；effects＝特效（fx_layer.js，不給＝沒有特效）。
+ * 回傳 { room, camera, ground, billboards, shadows, telegraphs, effects, standIns, scenery, sceneryFade? }；沒有房間＝null。
  *
  * 立牌：{ id, kind, frame（格的鍵）, foot（腳底的世界位置）, size（世界單位）, anchor（腳底在格裡的比例，從左上）, flipX, lean, fade, sortY,
  *         offset?（世界單位：x 往右、y 往上，沿著立牌平面；浮動、跳躍、武器握的位置）, white?（0–1 變白：冰凍、無敵閃爍）, clip?（從腳往上只露出幾成：出生）, layer?（同一個腳底時的前後：武器 −1 在身體後、+1 在前） }
  * 沒有的欄位＝預設（offset 0、white 0、clip 1、layer 0），快照才不會每個立牌都多一堆零。
  */
-export function describeScene(world, { time, pose, atlas, spriteAsset, poses = new Map(), telegraphs = null, scenery = null, sceneryFade = null }) {
+export function describeScene(world, { time, pose, atlas, spriteAsset, poses = new Map(), telegraphs = null, effects = null, scenery = null, sceneryFade = null }) {
   if (!world?.room) return null;
   const room = world.room;
   const billboards = [], shadows = [], standIns = [];
@@ -81,7 +81,8 @@ export function describeScene(world, { time, pose, atlas, spriteAsset, poses = n
       const r = e.r ?? 0.5, sk = 1 - lift / 200;
       shadow(e.x, e.y + 1 / PX, r * 1.2 * sk, r * 0.5 * sk, 0.38 * alpha);
     } else if (e.type === "projectile") {
-      card(e.id, "projectile", projectileFrame(atlas, e.team, e.r), e.x, e.y, { offset: { x: 0, y: PROJECTILE_LIFT } });
+      if (!effects?.hasBody(e)) // 有特效本體的投射物（#34）由 effects 畫；區域包自己畫的、特效還沒載好的才用暫代的光球
+        card(e.id, "projectile", projectileFrame(atlas, e.team, e.r), e.x, e.y, { offset: { x: 0, y: PROJECTILE_LIFT } });
       shadow(e.x, e.y, 3 / PX, 1.5 / PX, 0.25);
     } else if (e.type === "pickup") {
       card(e.id, "pickup", pickupFrame(atlas, e.kind), e.x, e.y, { offset: offset(0, pickupBob(e, time)) });
@@ -104,6 +105,7 @@ export function describeScene(world, { time, pose, atlas, spriteAsset, poses = n
     ground: { key: `${world.roomId}|${world.roomSeed >>> 0}`, x: -BORDER, y: -BORDER, w: room.w + BORDER * 2, h: room.h + BORDER * 2 },
     billboards, shadows,
     telegraphs: telegraphs ? telegraphs.describe(world, time) : [], // 貼地的預警（畫的順序：持續區域 → 一般預警 → 自己的蓄力範圍）
+    effects: effects ? effects.describe(world, pose) : [], // 特效（#34，fx_layer.js）：擺法、腳底、大小、錨點；像素在特效頁
     standIns,
     scenery, // 不會動的景物：地形與樹（同一間房每一幀同一個物件）
     ...(sceneryFade ? { sceneryFade } : {}), // 擋住角色而變淡的樹（沒有＝全部 1，快照才不會每一幀多一個鍵）

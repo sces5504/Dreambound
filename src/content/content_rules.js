@@ -5,7 +5,7 @@
 //   精華：必填 icon、nameKey、descKey；{g.x}/{gpct.x} 必須對到 params 裡的 {base, m} 或數字。
 // 呼叫者：src/content/registry.js。
 
-import { fxKnown, fxBanned, drawsDummy, fxFittable } from "./fx_facts.js"; // 特效的事實：有沒有這個特效、能不能當技能特效、會不會畫身體
+import { fxKnown, fxBanned, drawsDummy, fxFittable, PLACES } from "./fx_facts.js"; // 特效的事實：有沒有這個特效、能不能當技能特效、會不會畫身體
 
 export const FX_STYLES = ["fire", "frost", "shadow", "light", "bullet", "steel"];
 export const DAMAGE_TYPES = ["physical", "magic", "true"];
@@ -27,6 +27,12 @@ export function fitRuleProblem(it) {
   if (it.fit !== true && it.fit !== "scale") return `${it.fx}：fit 只能寫 true（或 "scale"），不要寫特效庫的選項名稱 ${JSON.stringify(it.fit)}（選項登記在特效事實 fx_facts.js）`;
   if (!fxFittable(it)) return `${it.fx} 不能照判定縮放（特效事實 fx_facts.js 沒有登記它的 size 或 raw）：換一個特效、登記它，或拿掉 fit`;
   return null;
+}
+
+/** 配方項目的 place（HD-2D 的擺法，蓋掉特效事實的那一種）寫錯了嗎（沒寫＝沒問題）。回傳問題訊息或 null。 */
+export function placeRuleProblem(it) {
+  if (!it || typeof it.fx !== "string" || it.place === undefined) return null;
+  return PLACES.includes(it.place) ? null : `${it.fx}：place 只能寫 ${PLACES.join("／")}（寫的是 ${JSON.stringify(it.place)}）`;
 }
 
 export function checkContentRules(def, strings) {
@@ -55,7 +61,7 @@ export function checkContentRules(def, strings) {
       else if (!fxKnown(it.fx)) problems.push(`特效配方 ${phase}：沒有 ${it.fx} 這個特效（名稱打錯？新的自製模組要先跑 node tools/fx_measure.mjs）`);
       else if (fxBanned(it.fx)) problems.push(`特效配方 ${phase}：${it.fx} 遮擋視野或是側視人物動作，不能用`);
       else if (drawsDummy(it)) problems.push(`特效配方 ${phase}：${it.fx} 會畫出身體，要寫 actor（"hero"／"target"／"required"）或換成 buff_fx.js 的零件，不然會出現灰色替身人形`);
-      const fitProblem = fitRuleProblem(it);
+      const fitProblem = fitRuleProblem(it) ?? placeRuleProblem(it);
       if (fitProblem) problems.push(`特效配方 ${phase}：${fitProblem}`);
     }
     for (const [name, spec] of Object.entries(p.dmg ?? {})) {

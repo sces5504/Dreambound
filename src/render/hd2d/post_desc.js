@@ -4,7 +4,7 @@
 //   從那個像素在世界裡的位置沿著「鏡頭的上方」往下走，第一次碰到地形的地方。立牌（英雄、敵人、首領、樹）的深度一律是腳底的深度，
 //   所以整張立牌找到的都是自己的腳底；地形的像素找到的就是自己。景深＝腳底離戰鬥範圍（可走的地板）多遠＋低於地面多深：
 //   地板上的東西不管多高、離英雄多遠都不糊；土坡深處的樹、斷崖下面才糊。光與影子也照腳底那一點取，一張立牌整張一樣亮。
-// 白閃、色差、褪色、衝擊波：feedback.js 的 juice（數字跟 1.10 一樣），畫法照 1.10 的 src/render/post.js FINAL。
+// 白閃、色差、褪色、衝擊波：fx_layer.js 的 rc.juice（數字跟 1.10 一樣），畫法照 1.10 的 src/render/post.js FINAL。
 
 import { groundToScreen } from "./camera.js";
 import { ambientStyle } from "../light_sources.js";
@@ -23,7 +23,7 @@ const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a
 const rgbOf = (css) => (css.match(/\d+(\.\d+)?/g) ?? [0, 0, 0]).slice(0, 3).map((v) => r4(Number(v) / 255));
 
 /**
- * world＝房間；pose＝這一幀畫出來的鏡頭（camera.js）；focus＝景深的焦點（鏡頭跟的英雄）；juice＝畫面回饋（feedback.js）；
+ * world＝房間；pose＝這一幀畫出來的鏡頭（camera.js）；focus＝景深的焦點（鏡頭跟的英雄）；juice＝畫面回饋（fx_layer.js 的 rc.juice）；
  * quality＝{ dof, shadows }（玩家設定）；darkness＝暗場（0–1）。
  */
 export function describePost(world, { pose, focus, juice, quality, darkness = 0 }) {

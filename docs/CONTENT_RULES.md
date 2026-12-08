@@ -74,6 +74,7 @@
   "skill.mist_veil": { strike: [e("shadow/dark-explosion", { fit: true, k: 1.25 })] },
   ```
 - **每個特效自己的事只寫在 `src/content/fx_facts.js`**（大小選項 `size`、張角選項 `arc`、寬度選項 `width`、原始半徑 `raw`、聲音家族 `family`、腳下圓環的比例 `flat`…）。配方用到一個還沒登記的特效而且要它跟著判定：在那裡加一行。寫了 `fit` 卻不能縮放的特效，載入時就會報錯並告訴你怎麼辦。
+- **每個用到的特效都要有擺法**（HD-2D 新畫面，2026-12-09 票 #34）：在 `src/content/fx_placement.js` 登記 `ground`（形狀在地面上的：刀光、扇形、光束、投射物、地上的池子）或 `stand`（往上長的：爆炸、火柱、狀態圖示、身上的光）；地上一層＋往上長一層的寫進混合型 `FX_MIXED`（值＝暫時的擺法）。漏寫 `tests/fx_placement.test.mjs` 會指出是哪一個。單一配方要不一樣就在配方項目寫 `place`（例：`buff_fx.js` 的 `ringAura` 寫 `place: "ground"`）。自製模組把地上的圓畫成前後壓扁的橢圓時，在特效事實登記 `tilt`（壓扁的比例），新畫面貼地時會拉回真的圓。做法：`docs/hd2d/S6_FX_PLACEMENT.md`。
 - **新增自製模組**（`src/render/fx_custom/<名>.js`）：照特效庫既有的圖樣改寫（不要做純幾何的光片）；在 `fx_facts.js` 登記；跑 `node tools/fx_measure.mjs` 更新量測資料；`CLAUDE.md` 的檔案地圖與 `docs/FX_PIPELINE.md` 的自製模組清單各加一句。
 - **地上的範圍特效要看得出前後**：斜視角，地上的圓畫成橢圓（前後 ÷ 左右約 0.6），不要畫成一條水平線。特效庫裡側視的地面特效（冰環、地震、毒池、石刺…）已經有俯視的自製版本（`custom/ice-spike-ring`、`quake-ring`、`toxic-pool`、`poison-fog`、`earth-spike`、`icicle-drop`、`thorn-ring`、`dirt-burst`）；腳下本來就有圓環只是太扁的，在特效事實登記 `flat` 就會自動前後拉開。
 - **自動檢查**（`npm test`）：`tests/fx_size.test.mjs` 用真的模擬事件量每個記憶與精華「最大的特效 ÷ 判定」，圓與扇形要在 0.6–1.6、長方形 0.4–1.6。新內容超出範圍就會失敗——改配方，不要往豁免清單 `tests/fx_size_exempt.json` 加（那份清單只放這一輪之前就對不上、還沒修的舊項目）。`tests/fx_round2.test.mjs` 擋在畫面程式裡手寫技能畫面。

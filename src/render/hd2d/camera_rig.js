@@ -16,7 +16,7 @@ export function createCameraRig({ director }) {
     focus: { x: 0, y: 0 }, aspect: 16 / 9,
     shake: 0, shakeScale: 1, time: 0,
     follow: null, // 多人：自己倒地後鏡頭改跟的隊友（null＝自己的英雄）
-    kick: 0, // 打擊的畫面推近（feedback.js 的 juice.zoomKick；1.10 在後製放大，這裡乘進畫出來的鏡頭縮放，瞄準不受影響＝同 1.10）
+    kick: 0, // 打擊的畫面推近（fx_layer.js 的 rc.juice.zoomKick；1.10 在後製放大，這裡乘進畫出來的鏡頭縮放，瞄準不受影響＝同 1.10）
   };
   const camHero = (world) => (rig.follow && rig.follow.alive !== false && world.heroes?.includes(rig.follow) ? rig.follow : world.hero);
   /** 鏡頭跟的英雄（景深的焦點也是他；post_desc.js）。 */

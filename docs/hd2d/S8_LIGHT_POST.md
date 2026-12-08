@@ -12,7 +12,6 @@
 |---|---|---|
 | `src/render/light_sources.js` | **兩套畫面共用**：模擬狀態來的光源 `eachWorldLight`（從 `lighting.js` 原樣搬出，順序與數字都沒改）、環境光顏色 `ambientStyle`、暗場 `nextDarkness`、商人房營火位置 `shopFire`（從 `renderer.js` 搬來） | 否 |
 | `src/render/mate_feedback.js` | 多了 `dispatchWithMates`：事件交給畫面、隊友的回饋只留一點點（從 `renderer.js handleEvents` 原樣搬出，兩套畫面共用） | 否 |
-| `hd2d/feedback.js` | 畫面回饋狀態（白閃、色差、推近、衝擊波、褪色、暫時光源；震動寫到鏡頭）。事件 → 數字交給舊畫面同一份 `event_fx.js`（特效庫換成什麼都不播的假橋接，同 `tools/fx_compare/recorder.mjs` 的做法），衰減照 `renderer.update` | 否 |
 | `hd2d/lights.js` | 場景描述的 **`lights`**：`eachWorldLight`＋預警的光＋暫時光源（`source: "world"｜"telegraph"｜"event"`） | 否 |
 | `hd2d/shadows.js` | 景物的影子：地形自己的影子＋樹冠投影，地形每個頂點「照得到太陽幾成」；進房算一次（暮穗林約 10 ms） | 否 |
 | `hd2d/post_desc.js` | 場景描述的 **`post`**（景深、影子強度、環境光、霧、泛光、白閃、色差、褪色、衝擊波）；「腳底」規則 `footOf`、景深 `cocAt`（著色器照同一個算法；測試用它） | 否 |
@@ -59,13 +58,13 @@
 
 ### 回饋（白閃、色差、推近、衝擊波、震動、暫時光源）
 
-`feedback.js` 用舊畫面同一份 `event_fx.js`，所以每個事件的數字跟 1.10 完全一樣；測試（`tests/hd2d_light_post.test.mjs`）把同樣的自動駕駛同時餵給舊畫面與新畫面，每個 tick 比白閃、色差、推近、衝擊波、褪色、鏡頭震動、暫時光源（暮穗林戰鬥 600 tick、裂冠＋打倒首領 700 tick、多人隊友調輕 600 tick）。頓幀在模擬裡（`world.js` 的 hitstop），新畫面自然一起停。
+回饋讀 #34 的 `fx_layer.js` 的共用畫面狀態 rc（新畫面唯一一份 `event_fx.js`＋播放器；合併前 #36 自己有一份「特效庫不播」的假橋接 `feedback.js`，合併時拿掉；`fx_layer` 補上 1.10 的褪色加深）。`view.js` 把事件經 `mate_feedback.js` 的 `dispatchWithMates` 交給它（隊友調輕），每次更新後把 `rc.cam.shake`、`rc.juice.zoomKick` 交給鏡頭，畫的時候把 `rc.juice` 交給後製、`rc.transientLights` 交給光源清單。所以每個事件的數字跟 1.10 完全一樣；測試（`tests/hd2d_light_post.test.mjs`）把同樣的自動駕駛同時餵給舊畫面與新畫面，每個 tick 比白閃、色差、推近、衝擊波、褪色、鏡頭震動、暫時光源（暮穗林戰鬥 600 tick、裂冠＋打倒首領 700 tick、多人隊友調輕 600 tick）。頓幀在模擬裡（`world.js` 的 hitstop），新畫面自然一起停。
 - 推近（zoomKick）乘進畫出來的鏡頭縮放，不在後製放大：覆蓋層（#37）照同一個鏡頭擺，才不會跟場景錯開。
 - 震動寫到 `camera_rig.js` 的 `shake`（它本來就有衰減與玩家設定倍率）。**跟 #47 重疊**：#47 的「震動」票只要確認就好，不用再接一次。
 
-### 給 #34（特效擺法）的交接
+### 跟 #34（特效擺法）合併
 
-新畫面真的播特效時，那一份 rc 要用 `view.feedback` 的 `juice`、`shake`（寫 `view.camera.shake`）、`flash`、`addLight`、`wave`、`transientLights`，然後**拿掉 `feedback.js` 的假橋接**（不然事件會被處理兩次）。特效要「不受光、會泛光」就對材質呼叫 `three_post.js` 的 `markUnlit`。注意：不寫深度的透明網格，在合成時拿到的是它後面那個東西的深度——畫在斷崖上方的特效會照斷崖下面的霧與景深處理（要的話特效另開一層畫在合成之後）。
+已做：回饋改讀 `fx_layer.js` 的 rc（`view.feedback`＝它）、假橋接拿掉（不然事件會被處理兩次）；`fx_mesh.js` 的四個材質呼叫 `three_post.js` 的 `markUnlit`（不受光、會泛光）。注意：不寫深度的透明網格，在合成時拿到的是它後面那個東西的深度——畫在斷崖上方的特效會照斷崖下面的霧與景深處理（要的話特效另開一層畫在合成之後）。
 
 ## 量測（非正式：Claude 預覽窗格藏起來、**dpr 1**、1197×907、M3 Pro；其他工作樹同時在跑，正式量法交給協調者）
 
@@ -85,7 +84,6 @@
 
 - `tests/hd2d_light_post.test.mjs`：回饋跟 1.10 逐 tick 一樣（三個情境）；光源清單跟舊畫面光照圖同一份、事件的暫時光源出現／變暗／消失；景物的影子進房算一次、地板邊上有影子、地板大部分照得到太陽、影子關著不算；景深焦點＝英雄（觀看隊友＝隊友）；地板上每一個可走點高 0／4／13 單位的立牌都清楚、斷崖下與土坡深處的樹會糊。
 - `tests/hd2d_settings.test.mjs`：沒存過＝都開；關掉存起來重讀還是關的；壞掉的值當成開；新畫面建立時給的、畫到一半改的，下一幀就生效。
-- `tests/hd2d_feedback_sweep.test.mjs`：畫面回饋（假橋接）走過全部事件不出錯——施放每個記憶、每個精華、每種事件的樣本（含手寫的）。
 - 場景描述快照（`tests/hd2d_scene/scenes.json`）重寫：每一幀多 `lights`、`post`；多 `shade:combat／boss／crowd`（景物影子的摘要）；原本的欄位只有 5 幀的 `camera` 與 `overlay`（#37 照同一個鏡頭擺）變了——打擊的推近與震動現在真的接上了（**跟 #47 重疊**）。其他基準沒動。
 - 誠實說明：`post.dof.focus`（焦點＝英雄）著色器沒有讀它——景深的規則是「腳底離戰鬥範圍多遠」，英雄永遠在戰鬥範圍裡；真正保證「戰鬥範圍內不糊」的是地板取樣那一個測試（JS 版 `cocAt`，著色器照同一個算法，瀏覽器裡對照過首領與英雄在景深開／關時一樣清楚）。
 

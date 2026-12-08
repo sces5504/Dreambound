@@ -1,0 +1,176 @@
+// HD-2D 的特效擺法（票 #34）：特效照特效事實的擺法放進場景——貼地的平鋪在地上、大小與方向對上判定、沒有假斜視的壓扁；
+// 立起來的腳底在原點；持續型增益跟著英雄；沒在動就不重畫（不上傳）；大特效不會被切掉。
+// 看的是對外的接縫：事件（真的模擬或事件目錄裡的事件）→ 真的新畫面（src/render/hd2d/view.js＋假的後端，特效模組先載好）→
+// 場景描述的 effects＋特效頁的像素（每個亮著的像素換算回世界座標，跟判定形狀比）。施工筆記：docs/hd2d/S6_FX_PLACEMENT.md。
+
+import { DT, drainEvents } from "../src/sim/world.js";
+import { ASSETS_DEFAULT } from "../src/content/assets.js";
+import { createHd2dView } from "../src/render/hd2d/view.js";
+import { paintScaleOf, groundStretch } from "../src/render/hd2d/fx_paint.js";
+import { fxGround } from "../src/content/fx_facts.js";
+import { loadFxModules, withFixedRandom } from "../tools/fx_compare/recorder.mjs";
+import { castWorld, castTick } from "./fx_snapshot.mjs";
+import { sharedContent, skillArena, idle, advance } from "./arena.mjs";
+import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
+
+const content = sharedContent();
+const modules = await loadFxModules(content);
+
+/** 新畫面（特效模組已載好）接上一個世界；frame(events) 把事件交給畫面、更新、畫一幀，回傳場景描述。 */
+function hd2d(world) {
+  const fake = installFakeWindow();
+  const backend = fakeBackend();
+  const view = createHd2dView(new FakeCanvas(), { assets: ASSETS_DEFAULT, content, backend, fxModules: modules });
+  view.setWorld(world);
+  const frame = (events = drainEvents(world), dt = DT) => { view.tickCamera(world); view.handleEvents(events, world); view.render(world, dt, "game"); return backend.last; };
+  return { view, backend, frame, done: () => fake.restore() };
+}
+
+/**
+ * 一個特效在特效頁上亮著的像素 → 世界座標（只看描述的欄位，換算照 three_scene 的做法：貼地＝平鋪，1 格 16 像素）。
+ * 回傳 [{ x, y }]（貼地＝地面上的點）或 [{ x, up }]（立起來＝沿立牌的高度）。light: false＝只看顏色層（光層的柔光會往外暈開一兩格）。
+ */
+function litPoints(view, e, { light = true } = {}) {
+  const page = view.effects.page, s = page.slots.get(e.id), px = [];
+  for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) {
+    const o = ((s.y + j) * page.width + s.x + i) * 4;
+    const lit = page.data[o + 3] > 0 || (light && page.data[o + page.width / 2 * 4 + 3] > 0);
+    if (!lit) continue;
+    const u = ((i + 0.5) / s.w - e.anchor.x) * e.size.w, v = ((j + 0.5) / s.h - e.anchor.y) * e.size.h;
+    px.push(e.place === "ground" ? { x: e.foot.x + u, y: e.foot.y + v } : { x: e.foot.x + u, up: (e.offset?.y ?? 0) - v });
+  }
+  return px;
+}
+const ext = (pts, f) => { let lo = Infinity, hi = -Infinity; for (const p of pts) { const v = f(p); if (v < lo) lo = v; if (v > hi) hi = v; } return { lo, hi, span: hi - lo }; };
+/** 一份有名字的事件（事件目錄裡的欄位；模擬發的事件都長這樣）。 */
+const ev = (kind, fields) => ({ kind, tick: 0, ...fields });
+
+export default {
+  "貼地的特效平鋪在地上：持續區域的地面＝判定的圓（左右與前後一樣大，沒有假斜視的壓扁）"(t) {
+    const world = skillArena({ heroId: "hero.verdedge" });
+    const h = world.hero, r = 3;
+    const v = hd2d(world);
+    try {
+      let desc = null;
+      withFixedRandom(() => { desc = v.frame([ev("ink.zone", { x: h.x + 2, y: h.y - 1, r, seconds: 3, style: "ink" })]); for (let i = 0; i < 40; i++) desc = v.frame([]); });
+      const e = desc.effects.find((x) => x.fx === "custom/ground-zone");
+      t.ok(e, `持續區域的地面要在 effects 裡：${desc.effects.map((x) => x.fx)}`);
+      t.eq(e.place, "ground");
+      t.eq([e.foot.x, e.foot.y], [Math.round((h.x + 2) * 1000) / 1000, Math.round((h.y - 1) * 1000) / 1000], "腳底＝事件的位置");
+      const pts = litPoints(v.view, e), X = ext(pts, (p) => p.x - (h.x + 2)), Y = ext(pts, (p) => p.y - (h.y - 1));
+      t.ok(X.hi > r * 0.85 && X.hi < r * 1.25 && -X.lo > r * 0.85 && -X.lo < r * 1.25, `左右的半徑 ${X.lo.toFixed(2)}…${X.hi.toFixed(2)}，判定 ${r}`);
+      t.ok(Y.span / X.span > 0.88 && Y.span / X.span < 1.12, `前後 ÷ 左右＝${(Y.span / X.span).toFixed(2)}（舊畫面畫成 0.8 的橢圓；新畫面要拉回真的圓）`);
+    } finally { v.done(); }
+  },
+
+  "有方向的特效：首領光束的方向與長度對上（四個方向）"(t) {
+    for (const dir of [0, Math.PI / 2, Math.PI, -Math.PI / 2 + 0.4]) {
+      const world = skillArena({ heroId: "hero.verdedge" });
+      const h = world.hero, L = 8, ox = h.x, oy = h.y;
+      const v = hd2d(world);
+      try {
+        let desc = null;
+        withFixedRandom(() => { desc = v.frame([ev("boss.beam", { x: ox, y: oy, dir, length: L })]); for (let i = 0; i < 8; i++) desc = v.frame([]); });
+        const e = desc.effects.find((x) => x.fx === "custom/energy-beam");
+        t.ok(e, `光束要在 effects 裡（dir ${dir.toFixed(2)}）`);
+        t.eq(e.place, "ground");
+        const pts = litPoints(v.view, e, { light: false }), c = Math.cos(dir), s = Math.sin(dir);
+        const along = ext(pts, (p) => (p.x - ox) * c + (p.y - oy) * s), across = ext(pts, (p) => -(p.x - ox) * s + (p.y - oy) * c);
+        t.ok(along.lo > -0.8 && along.hi > L * 0.85 && along.hi < L * 1.2, `dir ${dir.toFixed(2)}：沿著方向 ${along.lo.toFixed(2)}…${along.hi.toFixed(2)}，判定 0…${L}`);
+        t.ok(across.span < 2, `dir ${dir.toFixed(2)}：橫向寬 ${across.span.toFixed(2)}（光束是細的；方向錯了會很寬）`);
+      } finally { v.done(); }
+    }
+  },
+
+  "投射物：本體是真的特效、貼地、朝飛行的方向，暫代的光球不見了"(t) {
+    const world = skillArena({ heroId: "hero.verdedge" });
+    const h = world.hero, dir = 2.2;
+    const p = { id: 990001, type: "projectile", alive: true, team: "hero", style: "heroDefault", x: h.x + 1, y: h.y - 2, dir, r: 0.3, vx: 0, vy: 0 };
+    world.entities.push(p);
+    const v = hd2d(world);
+    try {
+      let desc = null;
+      withFixedRandom(() => { for (let i = 0; i < 6; i++) desc = v.frame([], DT); });
+      const e = desc.effects.find((x) => x.fx === "projectiles/laser-bolt");
+      t.ok(e, `投射物本體：${desc.effects.map((x) => x.fx)}`);
+      t.eq(e.place, "ground");
+      t.ok(!desc.billboards.some((b) => b.kind === "projectile"), "有特效本體就不畫暫代的光球");
+      t.ok(Math.abs(e.foot.x - p.x) < 0.01 && Math.abs(e.foot.y - p.y) < 0.01, `本體的腳底在投射物上：${JSON.stringify(e.foot)} vs ${p.x},${p.y}`);
+      t.ok(e.height > 0.2 && e.height < 0.6, `飛在離地一點的高度：${e.height}`);
+      const pts = litPoints(v.view, e);
+      // 主軸方向：亮著的像素的共變異
+      let sxx = 0, syy = 0, sxy = 0, mx = 0, my = 0;
+      for (const q of pts) { mx += q.x; my += q.y; } mx /= pts.length; my /= pts.length;
+      for (const q of pts) { sxx += (q.x - mx) ** 2; syy += (q.y - my) ** 2; sxy += (q.x - mx) * (q.y - my); }
+      const axis = 0.5 * Math.atan2(2 * sxy, sxx - syy), diff = Math.abs(((axis - dir) % Math.PI + Math.PI * 1.5) % Math.PI - Math.PI / 2);
+      t.ok(diff < 0.15, `本體的主軸 ${axis.toFixed(2)} 要跟飛行方向 ${dir}（或反方向）一致，差 ${diff.toFixed(2)}`);
+    } finally { v.done(); }
+  },
+
+  "持續型增益的身上特效跟著英雄（立起來、腳底在英雄腳下）"(t) {
+    const world = castWorld("skill.fire_load");
+    const v = hd2d(world);
+    try {
+      let desc = null;
+      withFixedRandom(() => { for (let i = 0; i < 30; i++) desc = v.frame(castTick(world, { q: i === 0 })); });
+      const auras = () => desc.effects.filter((x) => x.fx === "custom/buff-aura");
+      t.ok(auras().length >= 2, `火芯裝填的繞身光點（身後半圈＋身前半圈）：${desc.effects.map((x) => x.fx)}`);
+      for (const e of auras()) { t.eq(e.place, "stand"); t.ok(Math.hypot(e.foot.x - world.hero.x, e.foot.y - world.hero.y) < 0.25, `腳底在英雄腳下：${JSON.stringify(e.foot)}`); }
+      t.eq(auras().map((e) => e.layer).sort(), [-1, 1], "身後半圈排在英雄後面、身前半圈排在前面");
+      world.hero.x += 3; world.hero.y -= 2;
+      withFixedRandom(() => { desc = v.frame(castTick(world, {})); desc = v.frame([]); });
+      for (const e of auras()) t.ok(Math.hypot(e.foot.x - world.hero.x, e.foot.y - world.hero.y) < 0.25, `英雄移動後還在腳下：${JSON.stringify(e.foot)} vs ${world.hero.x},${world.hero.y}`);
+    } finally { v.done(); }
+  },
+
+  "立起來的特效：腳底在事件的位置，圖樣在立牌上往上長"(t) {
+    const world = skillArena({ heroId: "hero.verdedge" });
+    const h = world.hero;
+    const v = hd2d(world);
+    try {
+      let desc = null;
+      withFixedRandom(() => { desc = v.frame([ev("boss.roar", { x: h.x + 1, y: h.y - 1, entityId: h.id })]); for (let i = 0; i < 6; i++) desc = v.frame([]); });
+      const e = desc.effects.find((x) => x.place === "stand");
+      t.ok(e, `要有立起來的特效：${desc.effects.map((x) => `${x.fx}:${x.place}`)}`);
+      const pts = litPoints(v.view, e), up = ext(pts, (p) => p.up);
+      t.ok(up.hi > 0.3, `圖樣往上長（最高 ${up.hi.toFixed(2)} 格）`);
+    } finally { v.done(); }
+  },
+
+  "沒在動就不重畫：暫停（dt＝0）時特效頁不變，時間前進才重畫"(t) {
+    const world = skillArena({ heroId: "hero.verdedge" });
+    const h = world.hero;
+    const v = hd2d(world);
+    try {
+      withFixedRandom(() => { v.frame([ev("ink.zone", { x: h.x, y: h.y - 2, r: 2, seconds: 5, style: "ink" })]); v.frame([]); });
+      const page = v.view.effects.page, v0 = page.version;
+      for (let i = 0; i < 10; i++) v.frame([], 0);
+      t.eq(page.version, v0, "暫停時不重畫（後端看 version 決定要不要上傳）");
+      v.frame([], DT);
+      t.ok(page.version > v0, "時間前進就重畫");
+    } finally { v.done(); }
+  },
+
+  "大特效不會被切掉：20 格的扇形衝擊波整個畫進頁裡"(t) {
+    const world = castWorld("skill.shout_of_oblivion");
+    const v = hd2d(world);
+    try {
+      let desc = null, best = 0;
+      withFixedRandom(() => { for (let i = 0; i < 160; i++) { desc = v.frame(castTick(world, { q: i === 0 })); const e = desc.effects.find((x) => x.fx === "custom/cone-wave"); if (e) best = Math.max(best, e.size.w, e.size.h); } });
+      t.ok(best > 15, `扇形衝擊波畫到 ${best.toFixed(1)} 格寬（判定 20 格的扇形）`);
+      t.ok(best < 64, "沒有超出草稿（被切掉的會剛好等於草稿大小 64 格）");
+    } finally { v.done(); }
+  },
+
+  "貼地不套用舊畫面的假斜視：腳下圓環的前後拉開（band）拿掉、自製模組的壓扁（tilt）拉回來；立起來的照舊"(t) {
+    const fake = { fx: { options: { reach: 40 } } };
+    const g = fxGround("lightning/thunderclap", { reach: 40 });
+    t.ok(g && g.ky > 1, "雷鳴爆的腳下圓環在舊畫面有前後拉開");
+    t.eq(paintScaleOf({ ...fake, name: "lightning/thunderclap", place: "ground", scale: 1, scaleY: g.ky, band: g.band }), { k: 1, ky: 1 });
+    t.eq(paintScaleOf({ ...fake, name: "custom/toxic-pool", place: "ground", scale: 2, scaleY: 2, band: 0 }), { k: 2, ky: 2 }, "壓扁（tilt）不在畫的時候拉（會留空行），由貼地的那一塊拉長");
+    t.eq(groundStretch({ name: "custom/toxic-pool", place: "ground" }), 1 / 0.6);
+    t.eq(groundStretch({ name: "custom/toxic-pool", place: "stand" }), 1);
+    t.eq(groundStretch({ name: "melee/sword-slash", place: "ground" }), 1);
+    t.eq(paintScaleOf({ ...fake, name: "custom/earth-spike", place: "stand", scale: 1, scaleY: 1, band: 0 }), { k: 1, ky: 1 }, "立起來的不拉");
+  },
+};

@@ -33,8 +33,8 @@ export const orbitAura = (hold, o = {}) => [part(hold, o, "orbit", { layer: "bac
 /** 從腳邊往上飄的小光點（傷害、法力、火星）。 */
 export const riseAura = (hold, o = {}) => [part(hold, o, "rise")];
 
-/** 腳下一圈往前爬的虛線光環（架式、護甲、站穩）。 */
-export const ringAura = (hold, o = {}) => [part(hold, { light: 0.25, ...o }, "ring", { layer: "back" })];
+/** 腳下一圈往前爬的虛線光環（架式、護甲、站穩）。HD-2D 的新畫面貼在地上（place；其他零件跟特效事實一樣立起來）。 */
+export const ringAura = (hold, o = {}) => [part(hold, { light: 0.25, ...o }, "ring", { layer: "back", place: "ground" })];
 
 /** 頭上一顆一閃一閃的小十字星（「下一擊已強化」這類等著被用掉的增益）。 */
 export const glintAura = (hold, o = {}) => [part(hold, { light: 0.4, ...o }, "glint")];

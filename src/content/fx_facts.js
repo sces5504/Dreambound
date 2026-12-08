@@ -7,6 +7,7 @@
 
 import { fxFromExt, fxFile } from "./fx_files.js";
 import { FX_MEASURED } from "./fx_measured.js"; // 量測工具產生的：有哪些特效、大小選項的預設值、實際畫到的範圍
+import { FX_PLACEMENT, FX_MIXED } from "./fx_placement.js"; // 擺法（HD-2D 新畫面：貼地／立起來；混合型）
 
 /**
  * 每個特效的事實（沒列的特效＝全部用預設）。欄位：
@@ -24,7 +25,9 @@ import { FX_MEASURED } from "./fx_measured.js"; // 量測工具產生的：有�
  *   maxLight＝亮度上限；float＝「漂浮型」特效的本體畫在原點（地面）上方幾像素：當投射物本體時往下補回來，本體才會對準真正的投射物；
  *   family＝聲音家族（沒寫的看分類 FAMILY_BY_CATEGORY）；命中震動的輕重也看它（src/render/skill_fx.js）；
  *   body＝會畫出「身體」（把角色藏起來、自己畫一個會抖動／燃燒／消散的身體）：配方一定要寫 actor，不然特效庫畫它自己的灰色替身人形；
- *   direct＝不經配方、直接用名稱產生的環境／介面特效（營火、火盆、祭壇光柱、幻膚狀態圖示）：要預先載入。
+ *   direct＝不經配方、直接用名稱產生的環境／介面特效（營火、火盆、祭壇光柱、幻膚狀態圖示）：要預先載入；
+ *   tilt＝特效自己把地上的圓畫成前後壓扁的橢圓（假斜視）的比例「前後 ÷ 左右」（抄自自製模組的 SQ／SQUASH 常數）：HD-2D 的新畫面貼地時前後拉回 1 ÷ tilt，
+ *     地上的圓才是真的圓（舊畫面照舊；見 fxTilt）。擺法（貼地／立起來）在 src/content/fx_placement.js。
  */
 const FACTS = {
   // ---- 近戰（側視的刀光：方向偏移、手的位置） ----
@@ -91,18 +94,18 @@ const FACTS = {
   "custom/energy-beam": { size: "length", k: 1, family: "beam" },
   "custom/bolt-link": { size: "length", k: 1, family: "lightning" },
   "custom/blade-cyclone": { size: "radius", k: 1, family: "blade" },
-  "custom/ground-zone": { size: "radius", k: 1, family: "arcane" },
+  "custom/ground-zone": { tilt: 0.8, size: "radius", k: 1, family: "arcane" },
   "custom/guard-arc": { size: "radius", k: 1, family: "holy" },
-  "custom/guard-wall": { size: "radius", arc: "halfArc", k: 1, family: "holy" }, // 格擋的盾牆（照 impacts/shield-block 的格紋改寫，票 #15；取代 guard-arc 與手寫的弧線）
+  "custom/guard-wall": { tilt: 0.6, size: "radius", arc: "halfArc", k: 1, family: "holy" }, // 格擋的盾牆（照 impacts/shield-block 的格紋改寫，票 #15；取代 guard-arc 與手寫的弧線）
   "custom/crescent-wave": { family: "blade" },
   "custom/sword-wave": { size: "radius", family: "blade" }, "custom/arc-sweep": { size: "radius", arc: "halfArc", family: "blade" }, "custom/crescent-slash": { size: "radius", arc: "halfArc", family: "blade" },
   "custom/claw-rake": { size: "length", width: "width", family: "blade" }, "custom/cleave-crack": { size: "length", width: "width", family: "slam" },
   // 俯視的地面特效（照特效庫同名的側視特效改寫，票 #20）：地上的東西攤在一個橢圓上，radius＝左右的半寬；家族跟原本的一樣
-  "custom/toxic-pool": { size: "radius", family: "nature" }, "custom/poison-fog": { size: "radius", family: "nature" }, "custom/thorn-ring": { size: "radius", family: "nature" },
-  "custom/earth-spike": { size: "radius", family: "slam" }, "custom/icicle-drop": { size: "radius", family: "ice" }, "custom/dirt-burst": { size: "radius", family: "slam" }, // radius＝碎石／碎冰散多遠（石刺、冰錐本身的大小不跟著變）
-  "custom/quake-ring": { size: "radius", family: "slam" }, // 俯視的地裂（照 nature/quake 改寫）：家族跟它一樣
-  "custom/jaw-chomp": { size: "radius", family: "blunt" }, "custom/spark-pop": { size: "radius", family: "blunt" },
-  "custom/ice-spike-ring": { size: "radius", family: "ice" }, "custom/frost-cone": { size: "radius", arc: "halfArc", family: "ice" }, "custom/cone-wave": { size: "radius", arc: "halfArc", family: "shadow" },
+  "custom/toxic-pool": { tilt: 0.6, size: "radius", family: "nature" }, "custom/poison-fog": { tilt: 0.6, size: "radius", family: "nature" }, "custom/thorn-ring": { tilt: 0.6, size: "radius", family: "nature" },
+  "custom/earth-spike": { tilt: 0.6, size: "radius", family: "slam" }, "custom/icicle-drop": { tilt: 0.6, size: "radius", family: "ice" }, "custom/dirt-burst": { tilt: 0.6, size: "radius", family: "slam" }, // radius＝碎石／碎冰散多遠（石刺、冰錐本身的大小不跟著變）
+  "custom/quake-ring": { tilt: 0.6, size: "radius", family: "slam" }, // 俯視的地裂（照 nature/quake 改寫）：家族跟它一樣
+  "custom/jaw-chomp": { size: "radius", family: "blunt" }, "custom/spark-pop": { tilt: 0.8, size: "radius", family: "blunt" },
+  "custom/ice-spike-ring": { tilt: 0.6, size: "radius", family: "ice" }, "custom/frost-cone": { size: "radius", arc: "halfArc", family: "ice" }, "custom/cone-wave": { size: "radius", arc: "halfArc", family: "shadow" },
   "custom/fire-cone": { size: "radius", arc: "halfArc", family: "fire" }, // 火焰錐（烈焰霰彈；照 fire/fire-breath 改寫，票 #14）
   "custom/flame-trail": { size: "distance" },
   // ---- 擴充特效庫（src/vendor/pixelfx_ext/，名稱開頭 ext/）：分類的家族不對的個別寫 ----
@@ -247,8 +250,54 @@ export function fxGround(name, opts = {}) {
   return { ky: GROUND_TILT / f.flat, band: reach * f.flat * 1.2 };
 }
 
+// ---------- 擺法（HD-2D，票 #34）：新畫面裡特效貼在地上，還是立起來（資料在 src/content/fx_placement.js；舊畫面不讀） ----------
+
+/** 擺法的值：ground＝平鋪在地面上；stand＝面向鏡頭的立牌。 */
+export const PLACES = ["ground", "stand"];
+
+const PLACE_OF = new Map();
+for (const place of PLACES) for (const name of FX_PLACEMENT[place] ?? []) PLACE_OF.set(name, place);
+for (const [name, place] of Object.entries(FX_MIXED)) if (!PLACE_OF.has(name)) PLACE_OF.set(name, place);
+
+/** 一個特效的擺法（沒登記＝null）。混合型回傳暫時的那一種。 */
+export const fxPlace = (name) => PLACE_OF.get(name) ?? null;
+
+/** 一個配方項目的擺法：配方寫了 place 就用它（蓋掉單一用法），不然看特效事實。 */
+export const placeOf = (it) => it?.place ?? fxPlace(it?.fx);
+
+/** 特效自己畫進去的假斜視壓扁「前後 ÷ 左右」（沒有＝1）。HD-2D 貼地時前後乘 1 ÷ tilt 拉回真的圓（src/render/hd2d/fx_paint.js）。 */
+export const fxTilt = (name) => fxFacts(name).tilt ?? 1;
+
+/** 這個特效是不是混合型（地上一層＋往上長的一層，要拆兩層：票 #35）。 */
+export const fxMixed = (name) => Object.hasOwn(FX_MIXED, name);
+
+/**
+ * 擺法登記的問題（測試與載入時檢查用；空陣列＝沒問題）。table＝{ 擺法: [名稱…] }、mixed＝{ 名稱: 暫時的擺法 }、used＝會用到的特效名稱（給了才檢查漏寫）。
+ * 每一條訊息都寫出是哪一個特效。
+ */
+export function placementProblems(table = FX_PLACEMENT, mixed = FX_MIXED, used = null) {
+  const out = [], seen = new Map();
+  for (const [place, names] of Object.entries(table)) {
+    if (!PLACES.includes(place)) out.push(`擺法「${place}」不認得（只有 ${PLACES.join("、")}）：${names.join("、")}`);
+    for (const name of names) {
+      if (!fxKnown(name)) out.push(`擺法登記了不存在的特效 ${name}`);
+      if (seen.has(name)) out.push(`${name} 登記了兩種擺法（${seen.get(name)}、${place}）`);
+      seen.set(name, place);
+    }
+  }
+  for (const [name, place] of Object.entries(mixed)) {
+    if (!fxKnown(name)) out.push(`混合型登記了不存在的特效 ${name}`);
+    if (!PLACES.includes(place)) out.push(`混合型 ${name} 的暫時擺法「${place}」不認得（只有 ${PLACES.join("、")}）`);
+    if (seen.has(name)) out.push(`${name} 同時登記在擺法表（${seen.get(name)}）與混合型：只留一處`);
+  }
+  if (used) for (const name of used) if (!seen.has(name) && !Object.hasOwn(mixed, name)) out.push(`${name} 沒有擺法（在 src/content/fx_placement.js 登記）`);
+  return out;
+}
+
 // 載入時自我檢查：登記了不存在的特效（打錯字、特效庫改名）就直接失敗。
 {
   const bad = unknownFx(Object.keys(FACTS));
   if (bad.length) throw new Error(`fx_facts.js 登記了不存在的特效：${bad.join("、")}（新的自製模組要先跑 node tools/fx_measure.mjs）`);
+  const places = placementProblems();
+  if (places.length) throw new Error(`fx_placement.js 的擺法登記有問題：${places.join("；")}`);
 }
