@@ -51,7 +51,7 @@ export function plain(v) {
  * 假的畫面＋真的播放器與事件對應。
  * records＝每次 spawn 當下記的純資料：{ fx, x, y, opts, scale, scaleY, speed, skip, layer, follow, until }
  *   follow：有跟隨函式時，當下回傳的位置（已經不在＝"gone"）；until：有沒有結束條件。
- * raw＝同一批 spawn 的原始參數（離線畫圖用：opts 是真正交出去的物件）。
+ * raw＝同一批 spawn 的原始參數（離線畫圖用：opts 是真正交出去的物件、inst 是交回給播放器的實例）。
  * step(dt)＝照 fx_bridge.update 的流程推進（跟隨對象不在就停、結束條件成立就停、播完就收）。
  */
 export function createFxStage(modules) {
@@ -74,7 +74,7 @@ export function createFxStage(modules) {
       let followed;
       if (extra.follow) { try { followed = plain(extra.follow()) ?? "gone"; } catch (err) { followed = `error: ${err.message}`; } }
       records.push({ fx: name, x: round(x), y: round(y), opts: plain(opts), scale: round(extra.scale ?? 1), scaleY: round(extra.scaleY ?? extra.scale ?? 1), speed: round(speed), skip: round(extra.skip ?? 0), layer: inst.layer, ...(extra.follow ? { follow: followed } : {}), until: !!extra.until });
-      raw.push({ name, x, y, opts, extra });
+      raw.push({ name, x, y, opts, extra, inst });
       live.push(inst);
       return inst;
     },
@@ -105,9 +105,19 @@ export function createFxStage(modules) {
       if (inst.fx.done()) live.splice(i, 1);
     }
   }
+  /**
+   * 播出來之後又被改過的實例（配方寫 sustain：事件一直來就更新同一個實例的大小、角度、位置，不重播）：
+   * 把最後的樣子補記在那一筆紀錄的 final 上（{ x, y, opts }；沒變的不加）。交出紀錄之前呼叫。
+   */
+  function sealFinals(from = 0) {
+    for (let i = from; i < records.length; i++) {
+      const r = records[i], now = { x: round(raw[i].inst.x), y: round(raw[i].inst.y), opts: plain(raw[i].opts) };
+      if (JSON.stringify(now) !== JSON.stringify({ x: r.x, y: r.y, opts: r.opts })) r.final = now; else delete r.final;
+    }
+  }
   /** 清掉還在播的東西（下一筆從乾淨的畫面開始；紀錄不清）。 */
   function reset() { live.length = 0; looping.clear(); rc.fxp.clear(); }
-  return { rc, fxp: rc.fxp, handleEvents, records, raw, step, reset, juice, looping };
+  return { rc, fxp: rc.fxp, handleEvents, records, raw, step, reset, sealFinals, juice, looping };
 }
 
 /** 在 fn 執行期間把顯示層的亂數換成固定的（配方的 chance、特效橋接的 seed）。always＝每次都回傳 0（chance 一定播）；不然用固定種子的序列。 */

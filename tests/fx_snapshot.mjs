@@ -61,6 +61,13 @@ function shapeEvents(h, foe) {
   };
 }
 
+/** 同一個事件、判定大 1.5 倍、方向轉一點（測「事件一直來就更新同一個實例」的配方）。 */
+function bigger(ev) {
+  const s = ev.shape;
+  if (s) return { ...ev, shape: { ...s, ...(s.r ? { r: s.r * 1.5 } : {}), ...(s.length ? { length: s.length * 1.5 } : {}), ...(s.dir !== undefined ? { dir: s.dir + 0.4 } : {}) } };
+  return { ...ev, r: (ev.r ?? 1) * 1.5, length: (ev.length ?? 1) * 1.5, distance: (ev.distance ?? 1) * 1.5, dir: (ev.dir ?? 0) + 0.4 };
+}
+
 function recipeEntries(stage, entries, counts) {
   const world = skillArena({ heroId: "hero.verdedge", line: 2.5 });
   const h = world.hero, foe = world.entities.find((e) => e.type === "enemy" && e.alive);
@@ -77,6 +84,7 @@ function recipeEntries(stage, entries, counts) {
           stage.reset();
           const n0 = stage.records.length;
           stage.fxp.play([it], { ...ev, skillId }, world, col, path);
+          if (it.sustain) { stage.fxp.play([it], { ...bigger(ev), skillId }, world, col, path); stage.sealFinals(n0); } // 持續更新的：同一個事件再來一次、判定變大，記下實例被改成什麼（final）
           const got = JSON.stringify(stage.records.slice(n0).map(lean));
           byResult.set(got, [...(byResult.get(got) ?? []), label]);
         }
@@ -133,8 +141,9 @@ const lean = (r) => Object.fromEntries(Object.entries(r).filter(([k, v]) => DEFA
 function summarize(records) {
   const kinds = {};
   for (const r of records) {
-    const { x, y, follow, opts, ...rest } = r;
+    const { x, y, follow, opts, final, ...rest } = r;
     const { angle, ...o } = opts;
+    if (final) { const { angle: _a, ...fo } = final.opts; if (JSON.stringify(fo) !== JSON.stringify(o)) rest.finalOpts = fo; } // 播出來之後被改過的選項（sustain）
     const key = JSON.stringify(lean({ ...rest, opts: o, turned: angle !== undefined, follows: follow !== undefined }));
     kinds[key] = (kinds[key] ?? 0) + 1;
   }
@@ -188,6 +197,7 @@ export function castSkill(modules, skillId, { script = null, setup = null, gems 
   setup?.(world);
   const events = [];
   withFixedRandom(() => { for (let i = 0; i < total; i++) { const evs = castTick(world, keys(i, world)); events.push(...evs); showTick(stage, world, evs); } });
+  stage.sealFinals();
   return { records: stage.records, raw: stage.raw, events, world };
 }
 
@@ -218,6 +228,7 @@ function enemyEntries(modules, entries, counts) {
       const p = makeEnemyPreviewWorld(content, def, scenario), stage = createFxStage(modules);
       const ticks = Math.round(((def.boss ? 60 : 30) + (scenario.kills ?? 0) * (scenario.wait ?? 12)) * 60);
       withFixedRandom(() => { for (let i = 0; i < ticks; i++) showTick(stage, p.world, stepEnemyPreviewWorld(p)); });
+      stage.sealFinals();
       all.push(...stage.records);
     }
     entries.set(`enemy:${def.id}`, summarize(all));

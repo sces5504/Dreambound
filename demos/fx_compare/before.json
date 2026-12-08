@@ -2558,11 +2558,11 @@
    "ticket": 15,
    "name": "蓄力時武器上的光線",
    "where": "src/render/draw_world.js drawSword 的 glow",
-   "skill": "skill.forge_throw",
-   "when": "hero.action.kind === \"charge\" 而且 action.t >= 35",
+   "skill": "skill.frost_guard",
+   "when": "hero.action.kind === \"charge\" 而且 action.t >= 30",
    "extra": 0,
-   "note": "武器上的亮線（外面的圈是蓄力範圍預覽，不在這次更換的範圍）",
-   "skillName": "巨冰投擲",
+   "note": "英雄頭上那道沿著杖身的亮線（很細）；身上的泡泡與地上的扇形是配方與範圍預覽，不在這次更換的範圍",
+   "skillName": "霜盾橫掃",
    "image": "docs/img/fx_compare/before/hand_charge_glow.png"
   },
   {

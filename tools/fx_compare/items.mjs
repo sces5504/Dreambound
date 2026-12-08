@@ -79,6 +79,6 @@ export const SCREENSHOTS = [
   { key: "hand_resolve_glow", ticket: 15, name: "架式的腳下青光", where: "src/render/draw_world.js drawHeroBody（resolve 的 activeUntil）", skill: "skill.resolve", when: "這個記憶的 state.activeUntil > tick", extra: 20, note: "同時還有配方播的符文圈（cast.resolve）；手寫的是腳下的青色橢圓" },
   { key: "hand_shield_ring", ticket: 15, name: "護盾的橢圓圈", where: "src/render/draw_world.js drawHeroBody（hero.shields）", skill: "skill.frost_fan", when: "hero.shields.length > 0", extra: 40, note: "英雄身上的白色橢圓圈" },
   { key: "hand_afterimage", ticket: 15, name: "迴避與位移的殘影", where: "src/render/draw_world.js（ghosts／afterimages）", skill: "skill.quickstep", when: "hero.action.kind === \"dash\" 而且 action.t >= 4", extra: 0, note: "英雄身後青綠色的剪影" },
-  { key: "hand_charge_glow", ticket: 15, name: "蓄力時武器上的光線", where: "src/render/draw_world.js drawSword 的 glow", skill: "skill.forge_throw", when: "hero.action.kind === \"charge\" 而且 action.t >= 35", extra: 0, note: "武器上的亮線（外面的圈是蓄力範圍預覽，不在這次更換的範圍）" },
+  { key: "hand_charge_glow", ticket: 15, name: "蓄力時武器上的光線", where: "src/render/draw_world.js drawSword 的 glow", skill: "skill.frost_guard", when: "hero.action.kind === \"charge\" 而且 action.t >= 30", extra: 0, note: "英雄頭上那道沿著杖身的亮線（很細）；身上的泡泡與地上的扇形是配方與範圍預覽，不在這次更換的範圍" },
   { key: "hand_mark_reticle", ticket: 15, name: "標記的準星圈", where: "src/render/overlay.js（markers 的 reticle）", skill: "skill.ink_nail", when: "這個記憶的 state.markId 有值而且 recastUntil > tick", extra: 3, note: "被標記的敵人身上橘色的細圈與中心小方塊" },
 ];

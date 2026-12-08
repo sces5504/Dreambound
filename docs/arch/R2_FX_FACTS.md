@@ -117,6 +117,7 @@
 - 亂數：錄的時候把 `Math.random` 換成固定的（`recipe`／`body` 一律回 0，所以寫 `chance` 的項目一定播；其他用固定種子）。色盤記成「幾色:雜湊」。等於預設值的欄位（倍率 1、速度 1、前景…）不寫。
 - 兩個行程各跑一次結果一樣。紅燈看過：把冰殼爆裂的 `fit: "radius"` 改成 `"reach"` → 測試列出 `recipe:skill.ice_block/strike#1:ice/frost-nova` 與 `cast:skill.ice_block` 兩個鍵（前後內容都印出來），還原後變綠。
 - **之後的票怎麼用**：`node tests/fx_snapshot.mjs` 印出跟基準的差異；差異正好是這張票點名的項目時 `node tests/fx_snapshot.mjs --write` 重寫基準，`git diff tests/fx_snapshot/resolved.json` 就是要貼在票上的清單。`npm run goldens` 不會動到這個檔。
+- 寫 `sustain` 的配方（事件一直來就更新同一個實例的大小與角度，不重播；3 筆）：`recipe:` 那一部分會再送一次判定大 1.5 倍的同一個事件，把實例最後的選項記在 `final`；真的事件那幾部分記在 `finalOpts`。
 - 沒涵蓋的：`event_fx` 裡隨時間播的東西（`rc.sustains`，例如墨區的落點）不跑，只有它們的配方在 `recipe:`；配方用的 `actor` 是假精靈（只記「有身體」）；`room_fx.js`、首領終局、營火這些不經配方直接 `fx.spawn` 的不在裡面（#11 的 `DIRECT_FX` 那一類）。
 - 順帶看到的（沒動）：冰拳架式的拳衝每打到一個敵人，事件帶 `quiet: true`，但記憶自己有 `strike` 配方，所以還是整套重拳特效（稽核 A2 最後一項還在，圖 `ice_fist_touch`）。
 
@@ -147,7 +148,7 @@
   | `hand_resolve_glow` | 爆裂架式 `skill.resolve` | `state.activeUntil > tick`，再走 20 tick |
   | `hand_shield_ring` | 冰霜扇擊 `skill.frost_fan` | `hero.shields.length > 0`，再走 40 tick（冰殼爆裂的冰殼會把圈蓋住，不用它） |
   | `hand_afterimage` | 追風步 `skill.quickstep` | `hero.action.kind === "dash"` 而且 `t >= 4` |
-  | `hand_charge_glow` | 巨冰投擲 `skill.forge_throw` | `hero.action.kind === "charge"` 而且 `t >= 35` |
+  | `hand_charge_glow` | 霜盾橫掃 `skill.frost_guard` | `hero.action.kind === "charge"` 而且 `t >= 30`（亮線很細，沿著杖身；巨冰投擲蓄力時的大冰晶會把它蓋住，不用它） |
   | `hand_mark_reticle` | 追影飛釘 `skill.ink_nail` | `state.markId` 有值，再走 3 tick（圈很細，要放大看） |
 
 - `tools/fx_compare/render.mjs` 的 `footprint()`（一批特效整段時間畫到的範圍）是給 #11 量原始大小用的起點，還沒有人呼叫。
