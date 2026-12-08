@@ -16,11 +16,11 @@ export class FakeCanvas extends EventTarget {
 /** 假的繪製後端：介面跟 hd2d/three_scene.js 一樣，只記下收到的東西。 */
 export function fakeBackend() {
   return {
-    descs: [], worlds: [], sizes: [], gl: null, lastFrames: null,
+    descs: [], worlds: [], sizes: [], gl: null, lastFrames: null, uploads: [],
     resize(size) { this.sizes.push(size); },
     setWorld(world) { this.worlds.push(world); },
-    /** desc＝這一幀的場景描述；frames＝立牌的格（hd2d/frames.js）。 */
-    draw(desc, frames) { this.descs.push(desc); this.lastFrames = frames; },
+    /** desc＝這一幀的場景描述；atlas＝貼圖集（hd2d/atlas.js）。跟真的後端一樣每幀拿走新格的上傳清單，uploads 記每幀幾筆。 */
+    draw(desc, atlas) { this.descs.push(desc); this.lastFrames = atlas; this.uploads.push(atlas.takeUploads().length); },
     get last() { return this.descs[this.descs.length - 1]; },
   };
 }

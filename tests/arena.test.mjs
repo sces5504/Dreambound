@@ -6,7 +6,7 @@ import { stepWorld } from "../src/sim/world.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { arenaViolations, ARENA_EXCEPTIONS } from "./arena_guard.mjs";
-import { sharedContent, idle, advance, startingGear, equip, fullStars, foesOf, lineUp, emptyRoom, placeEnemy, skillArena, enemyArena, bossArena, bossReady } from "./arena.mjs";
+import { sharedContent, idle, advance, startingGear, equip, fullStars, foesOf, lineUp, emptyRoom, placeEnemy, skillArena, enemyArena, bossArena, bossReady, zoneArena } from "./arena.mjs";
 
 export default {
   "idle：什麼都不按；給的欄位會蓋過去；每次都是新的物件"(t) {
@@ -133,6 +133,23 @@ export default {
     const many = enemyArena(["enemy.bristlefoot", "enemy.buttonback"]);
     advance(many, 40, idle({ my: -1 })); advance(many, 30);
     t.eq(foesOf(many).map((e) => e.contentId).sort(), ["enemy.bristlefoot", "enemy.buttonback"]);
+  },
+  "區域原版房間：照一局的波次生成（量測頁的固定場景）；英雄站在第一個戰鬥區段的中心、不會倒；敵人變耐打"(t) {
+    const w = zoneArena("zone.kilnridge", { seed: 4103, cleared: 8, zoneIndex: 5, tough: 12 });
+    t.eq(w.roomId, sharedContent().get("zone.kilnridge").params.roomPools.combat[0], "這一區戰鬥房池的第一間");
+    t.eq(w.roomId, "room.spec_0027");
+    const sec = w.room.sections.find((x) => x.combat);
+    t.eq([w.hero.x, w.hero.y], [sec.pivot.x, sec.pivot.y], "英雄在第一個戰鬥區段的中心");
+    t.ok(w.devGod, "英雄不會倒");
+    t.eq(w.hero.level, 5);
+    const plain = zoneArena("zone.kilnridge", { seed: 4103, cleared: 8, zoneIndex: 5 });
+    t.eq(w.encounter.scale.hp, plain.encounter.scale.hp * 12, "tough：敵人生命乘上去");
+    t.ok(w.encounter.waves.length >= 2, "照區域的波次生成（不只一波）");
+    advance(w, 120);
+    t.ok(foesOf(w).length >= 3, `敵人出來了（${foesOf(w).length}）`);
+    const boss = zoneArena("zone.duskhusk", { boss: true, seed: 4102, cleared: 6 });
+    t.eq([boss.roomId, boss.encounter.kind], ["room.spec_0155", "boss"]);
+    t.eq(boss.encounter.initialDelay, 0.2);
   },
   "區域敵人場：倍率整份給、後面幾波、開戰延遲與其他遭遇欄位"(t) {
     const w = enemyArena("enemy.buttonback", { laterWaves: [["enemy.bristlefoot"]], scale: { hp: 2, damage: 0.4, hardBoss: true }, initialDelay: null, spawnInterval: 0.2, encounterExtra: { difficulty: "hard" }, log: true });

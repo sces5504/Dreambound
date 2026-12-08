@@ -4,35 +4,22 @@
 // draw*＝只讀畫面狀態、畫出來（renderer.drawFrame）。畫的函式不能改畫面狀態（docs/hd2d/S1_UPDATE_DRAW_SPLIT.md）。
 import { drawOre } from "./interact_marks.js";
 import { PX } from "./ground.js";
-import { HERO_LOOKS, paintHeroFigure } from "./sprites/heroes.js";
-import { STYLED_HEROES, paintStyledHero } from "./sprites/hero_styled.js";
-import { paintHero } from "./sprites/characters.js";
-import { FOREST_PAINTERS, FOREST_MOVE_KINDS } from "./sprites/forest.js";
-import { enemyAnim, summonAnim } from "./enemy_anim.js";
+import { HERO_LOOKS } from "./sprites/heroes.js";
+import { STYLED_HEROES } from "./sprites/hero_styled.js";
 import { heroFacing, styledHeroPose } from "./hero_pose.js"; // 英雄的朝向與姿勢（HD-2D 的場景描述也用同一份）
-import { ZONE_PAINTERS, ZONE_THEMES, ZONE_PROJECTILES, ZONE_STYLED } from "./zone_packs/index.js";
-import { INK_PAINTERS, INK_STYLED } from "./sprites/ink.js";
-import { paintLittleBaam, paintMoltenWhelp } from "./sprites/summons.js";
-import { paintLeafHound, paintMoonWolf, SUMMON_MOVES } from "./sprites/summons_styled.js";
+import { ZONE_THEMES, ZONE_PROJECTILES } from "./zone_packs/index.js";
+import { paintStyledHero } from "./sprites/hero_styled.js";
 import { paintMerchant, paintMerchantCat } from "./sprites/merchant_styled.js";
 import { paintTrunk, paintCanopy, paintRock, paintPillar, paintCampfireBase, paintShrine, paintBrazier, paintBrokenBough, paintAltar, paintGroundItem, paintShrineCore, RARITY_COLOR } from "./sprites/props.js";
 import { drawHunterMark } from "./hunter_fx.js";
+import { PAINTERS, STYLED } from "./sprite_registry.js"; // 繪製器登錄表（HD-2D 也用；從這裡搬出去，原樣 re-export）
+import { enemyPose as sharedEnemyPose, poseFrameKey } from "./enemy_pose.js"; // 敵人姿勢（兩套畫面同一份）
+import { WEAPONS, weaponPose } from "./hero_weapon.js"; // 出手時的武器（兩套畫面同一份）
+
+export { PAINTERS, STYLED };
 
 /** 靛痕庭樹冠色（墨藍紫，亮部帶淡紫）。 */
 const INK_LEAF = ["#0e1020", "#181a34", "#242650", "#333468", "#4b4886", "#7a70b0"];
-
-export const PAINTERS = { hero: paintHero, heroStyled: paintStyledHero, heroFigure: (pose) => paintHeroFigure(pose, HERO_LOOKS[pose.look] ?? HERO_LOOKS["hero.0006"]),
-  littleBaam: paintLittleBaam, moltenWhelp: paintMoltenWhelp,
-  leafHound: paintLeafHound, moonWolf: paintMoonWolf, // 新風格的召喚物：輕語的葉犬、月契狼（sprites/summons_styled.js）
-  ...ZONE_PAINTERS, // 區域包的敵人繪製器（src/render/zone_packs/）
-  ...FOREST_PAINTERS, ...INK_PAINTERS }; // 新風格（外觀翻新）的繪製器：暮穗林、靛痕庭的敵人與首領
-
-/**
- * 新風格的繪製器（繪製器名稱 → { moves: 招式 → 動作樣式, phases: 自己的階段分類 }）。有列在這裡的會拿到動畫姿勢（src/render/enemy_anim.js）。
- * 暮穗林在 sprites/forest.js、靛痕庭在 sprites/ink.js，其餘各區由區域包登記（zone_packs/index.js 的 ZONE_STYLED）。
- */
-export const STYLED = { ...Object.fromEntries(Object.keys(FOREST_PAINTERS).map((k) => [k, { moves: FOREST_MOVE_KINDS[k] }])), ...INK_STYLED, ...ZONE_STYLED,
-  leafHound: { moves: SUMMON_MOVES }, moonWolf: { moves: SUMMON_MOVES } };
 
 export function createWorldDrawer(rc) {
   const { recoil, fx, juice, markers, flashUntil, afterimages, ghosts, looping, sprite, fallbackSprite, asset } = rc;
@@ -226,54 +213,14 @@ export function createWorldDrawer(rc) {
     } else ctx.drawImage(img, Math.round(x - ax), Math.round(y - ay));
   }
 
-  /** 武器：依角色外觀（HERO_LOOKS 的 weapon）畫軍刀、長槍、叉杖或短刃；揮擊沿弧線轉動，射擊對準瞄準方向並有後座。 */
-  const WEAPONS = {
-    saber: { len: 13, swingLen: 14, critLen: 16, blade: "#c9d6d4", edge: "#eef8f4", grip: "#c49863", glow: "rgba(190,250,240,0.55)" },
-    shortBlade: { len: 9, swingLen: 11, critLen: 12, blade: "#b8b0c8", edge: "#f0e8ff", grip: "#795249", glow: "rgba(200,170,255,0.6)" },
-    // 新風格角色（src/render/sprites/hero_styled.js 的 weapon）：只在出手時畫（平常武器畫在角色的圖裡）；長度、顏色對齊圖裡的武器。
-    //   back＝手後面還有多長（槍托、杖尾）；head＝武器頭的方塊（鍛錘）；float＝不是握在手上，是浮在瞄準方向的東西（書、星晶）
-    longsword: { len: 14, swingLen: 15, critLen: 17, blade: "#d5dde6", edge: "#ffffff", grip: "#e2aa3e", glow: "rgba(200,230,255,0.55)" },
-    slimBlade: { len: 16, swingLen: 17, critLen: 19, blade: "#cfd4da", edge: "#ffffff", grip: "#c9973e", glow: "rgba(255,130,130,0.5)" },
-    rifle: { len: 17, swingLen: 17, critLen: 17, back: 7, blade: "#80502c", edge: "#a2a8b2", grip: "#d0a045", glow: "rgba(255,200,120,0.5)", ranged: true },
-    crystalStaff: { len: 16, swingLen: 16, critLen: 16, back: 12, blade: "#22222a", edge: "#34343e", grip: "#5a4034", glow: "rgba(150,220,255,0.6)", ranged: true, gem: "#6fd0ff" },
-    branchStaff: { len: 15, swingLen: 15, critLen: 15, back: 12, blade: "#6a5034", edge: "#8f6e46", grip: "#f1ccac", glow: "rgba(200,255,180,0.5)", ranged: true, gem: "#f8f4e4" },
-    hammer: { len: 12, swingLen: 13, critLen: 14, back: 3, blade: "#4e3626", edge: "#6e4c36", grip: "#5e4436", glow: "rgba(255,160,80,0.55)", head: "#8f8780" },
-    book: { len: 10, swingLen: 10, critLen: 10, ranged: true, float: "book", glow: "rgba(200,170,255,0.5)" },
-    star: { len: 10, swingLen: 10, critLen: 10, ranged: true, float: "star", glow: "rgba(200,150,255,0.6)" },
-    gun: { len: 14, swingLen: 14, critLen: 14, blade: "#3a3a38", edge: "#8a8478", grip: "#6a4a2a", glow: "rgba(255,200,120,0.5)", ranged: true },
-    forkStaff: { len: 16, swingLen: 16, critLen: 16, blade: "#5a4636", edge: "#a8cdd4", grip: "#3b2e25", glow: "rgba(170,230,255,0.6)", ranged: true, tip: "#e6f9f6" },
-  };
   function drawSword(ctx, em, h, x, y, world, heroLook) {
     if (heroLook?.styled && heroLook.armed) return; // 新風格的角色沒在出手：武器已經畫在圖裡的手上
     const lookId = asset(h.contentId, "sprite")?.look, styled = heroLook?.styled ? STYLED_HEROES[lookId] : null;
     const look = styled ?? HERO_LOOKS[lookId];
     const W = WEAPONS[look?.weapon] ?? WEAPONS.saber;
-    const a = h.action;
-    let angle = h.dir + (Math.cos(h.dir) < 0 ? -0.9 : 0.9); // 待機：斜下
-    let len = W.len;
-    let glow = false, recoil = 0;
-    if (W.ranged) angle = h.dir + (Math.cos(h.dir) < 0 ? -0.35 : 0.35);
-    if (a?.kind === "swing") {
-      const half = ((h.skills.basic.params.arcDeg ?? 180) * Math.PI) / 360 * 0.6; // 只畫弧的 60%，避免看起來甩過頭
-      const flip = a.index % 2 === 1 ? -1 : 1;
-      const k = a.hit ? 1 : a.t / a.windup;
-      angle = W.ranged ? a.dir : a.dir - half * flip + 2 * half * flip * Math.min(1, k);
-      len = a.crit ? W.critLen : W.swingLen;
-      glow = true;
-    } else if (a?.kind === "shoot" || a?.kind === "charge" || a?.kind === "cast") {
-      angle = a.dir ?? h.dir;
-      recoil = a.fired ? Math.max(0, 3 - (a.t - a.windup)) : 0;
-      glow = a.kind === "charge";
-    } else if (a?.kind === "lunge" || a?.kind === "dash") {
-      angle = h.dir; len = W.len + 2; glow = a.kind === "lunge";
-    } else if (a?.kind === "guard") {
-      angle = h.dir + Math.PI / 2; len = 14;
-    }
     // 握武器的位置：新風格用圖裡那隻往前伸的手（繪製器回傳的 hand，相對腳底；面向左要鏡射），舊圖用固定高度
     const grip = styled ? heroLook.s.meta.hand : null;
-    const hx = grip ? x + (heroLook.left ? -grip.x : grip.x) - Math.cos(angle) * recoil : x + Math.cos(h.dir) * (3 - recoil);
-    const hy = grip ? y + grip.y : y - 11;
-    const ex = hx + Math.cos(angle) * len, ey = hy + Math.sin(angle) * len * 0.85;
+    const { glow, hx, hy, ex, ey, angle } = weaponPose(h, W, grip, heroLook?.left, x, y); // src/render/hero_weapon.js
     if (W.float) { // 浮在瞄準方向的書／星晶：輕輕上下浮
       const fx = Math.round(ex), fy = Math.round(ey - 2 + Math.sin(juice.time * 3 + h.id) * 1.2);
       if (W.float === "book") { // 攤開的書：畫法對齊 sprites/hero_leafstitch.js 的 book
@@ -329,19 +276,8 @@ export function createWorldDrawer(rc) {
     }
   }
 
-  /** painterName＝這隻用的繪製器；新風格的才多算動畫姿勢（state／t／cycle／move）。 */
-  function enemyPose(e, world, painterName) {
-    const ph = e.action?.phaseName ?? "";
-    let action = "idle";
-    if (ph === "windup" || ph === "lane" || ph === "mark" || ph.startsWith("track")) action = "windup";
-    if (ph === "charge" || ph === "rise" || ph === "call") action = "charge";
-    if (ph === "dash") action = "dash";
-    // hover：浮空的召喚物（芒童、幼龍）靜止時也輪播影格；armorBroken／drawFlags：模擬給繪製器的外觀狀態（破甲裂殼、區域包自訂旗標）
-    const pose = { action, moving: !!e.moving, hover: !!e.hover, frame: Math.floor(juice.time * 8 + e.id) % 4, facingLeft: Math.cos(e.dir) < 0, armorBroken: !!e.armorBroken, flags: e.drawFlags ?? null };
-    const st = STYLED[painterName];
-    if (!st) return pose;
-    return Object.assign(pose, e.type === "summon" ? summonAnim(e, juice.time) : enemyAnim(e, world, juice.time, st.moves, st.phases)); // 召喚物的動作資料跟敵人不一樣
-  }
+  /** painterName＝這隻用的繪製器；新風格的才多算動畫姿勢（src/render/enemy_pose.js）。 */
+  const enemyPose = (e, world, painterName) => sharedEnemyPose(e, world, painterName, juice.time);
 
   function drawEnemy(ctx, em, e, c, world) {
     const x = e.x * PX - c.x, y = e.y * PX - c.y;
@@ -354,7 +290,7 @@ export function createWorldDrawer(rc) {
     let s;
     if (painter) {
       // 快取鍵要包含姿勢的每個變化：舊繪製器看 action＋走路影格；新風格看 state＋進度＋循環格＋招式樣式（都已切格）
-      const frameKey = pose.state ? `${pose.state}:${pose.t}:${pose.cycle}:${pose.move}` : `${pose.action}|${pose.moving || pose.hover ? pose.frame : 0}`;
+      const frameKey = poseFrameKey(pose);
       const key = `${e.contentId}|${a.painter}|${frameKey}|${pose.facingLeft}|${e.elite}|${pose.armorBroken ? 1 : 0}|${pose.flags ? JSON.stringify(pose.flags) : ""}`;
       s = sprite(key, () => painter(pose, a.palette));
     } else {

@@ -2,6 +2,9 @@
 // 做法：真的模擬＋自動駕駛（固定種子 → 每次跑的內容一樣）；每個 tick 畫一幀，畫完強制等顯示卡做完（gl.finish＋讀一個像素）再計時。
 // 量到的是「模擬一步」「畫一幀」「進房間建畫面」三個數字（毫秒）；結果放在 window.__perf，也印在頁面上。
 // 換畫面：?view=hd2d 量 HD-2D 的新畫面（跟遊戲同一個建立畫面的入口 src/render/create_view.js），場景不動。
+// HD-2D 另外拆開一幀（docs/hd2d/S3_ATLAS.md「效能拆解」）：貼圖（畫新格＋上傳）、立牌（場景描述＋填實例）、場景（three.js render 送指令＋等顯示卡）、其他（更新、事件、鏡頭），
+// 以及 WebGL 層的貼圖上傳次數（每幀、量測期間、最後 300 幀）。&res=full＝內部解析度用裝置的全解析度（不給＝RENDER_W 1240）。
+// 拆解不在中間插 gl.finish：顯示卡的時間全算在「場景」那一段（畫完之後的 settle），各段加起來就是畫一幀的時間。
 
 import { createContent } from "../../src/content/index.js";
 import { ASSET_SETS } from "../../src/content/assets_alt.js";
@@ -14,9 +17,12 @@ const TICKS = 900, WARMUP = 120; // 前 120 個 tick 不算（第一次用到的
 const content = createContent({ assets: ASSET_SETS.default });
 const canvas = document.getElementById("game");
 const out = document.getElementById("out");
-const viewParam = new URLSearchParams(location.search).get("view");
+const params = new URLSearchParams(location.search);
+const viewParam = params.get("view");
+const fullRes = params.get("res") === "full";
 await loadView(viewParam);
-const renderer = createView(canvas, { assets: ASSET_SETS.default, content, view: viewParam });
+const renderer = createView(canvas, { assets: ASSET_SETS.default, content, view: viewParam, ...(fullRes ? { renderW: Infinity } : {}) });
+const parts = !!renderer.stats; // HD-2D 才有每一段的時間
 const gl = renderer.gl ?? canvas.getContext("webgl") ?? canvas.getContext("webgl2"); // 新畫面自己給（three.js 的 WebGL2）；舊畫面拿後製那一個
 const px = new Uint8Array(4);
 /** 等顯示卡把這一幀真的畫完（不然只量到「把指令排進去」的時間）。 */
@@ -30,7 +36,8 @@ function runScene(s) {
   settle();
   const build = performance.now() - t0;
   const sim = [], draw = [];
-  let enemies = 0, shots = 0;
+  const split = { atlas: [], billboards: [], scene: [], other: [] }, ups = [];
+  let enemies = 0, shots = 0, cards = 0, cells0 = 0;
   for (let i = 0; i < TICKS; i++) {
     t0 = performance.now();
     const cmd = autopilot(w);
@@ -42,12 +49,28 @@ function runScene(s) {
     renderer.tickCamera(w);
     renderer.handleEvents(events, w);
     renderer.render(w, DT, "game");
+    const tr = performance.now();
     settle();
     const t2 = performance.now();
+    if (i === WARMUP - 1 && parts) cells0 = renderer.atlas.stats.cells;
+    if (i >= WARMUP && parts) {
+      const st = renderer.stats, total = t2 - t1;
+      const atlas = st.paint + st.upload, bb = st.describe - st.paint + st.billboards, sc = st.submit + (t2 - tr);
+      split.atlas.push(atlas); split.billboards.push(bb); split.scene.push(sc); split.other.push(total - atlas - bb - sc);
+      ups.push(st.uploads); cards += st.cards;
+    }
     if (i >= WARMUP) { sim.push(t1 - t0); draw.push(t2 - t1); enemies += w.entities.filter((e) => e.alive && e.type === "enemy").length; shots += w.entities.filter((e) => e.alive && e.type === "projectile").length; }
   }
   const n = TICKS - WARMUP;
-  return { scene: s.key, label: s.label, room: w.roomId, buildMs: Math.round(build * 10) / 10, draw: stat(draw), sim: stat(sim), avgEnemies: Math.round(enemies / n * 10) / 10, avgProjectiles: Math.round(shots / n * 10) / 10 };
+  const r = { scene: s.key, label: s.label, room: w.roomId, buildMs: Math.round(build * 10) / 10, draw: stat(draw), sim: stat(sim), avgEnemies: Math.round(enemies / n * 10) / 10, avgProjectiles: Math.round(shots / n * 10) / 10 };
+  if (parts) {
+    r.parts = Object.fromEntries(Object.entries(split).map(([k, v]) => [k, stat(v)]));
+    const last = ups.slice(-300);
+    r.uploads = { total: ups.reduce((a, b) => a + b, 0), newCells: renderer.atlas.stats.cells - cells0, framesWithUpload: ups.filter((x) => x > 0).length, last300: last.reduce((a, b) => a + b, 0), frames: ups.length };
+    r.avgCards = Math.round(cards / n * 10) / 10;
+    r.atlas = { cells: renderer.atlas.size, pages: renderer.atlas.pages.length };
+  }
+  return r;
 }
 
 async function run() {
@@ -58,10 +81,12 @@ async function run() {
     await new Promise((r) => setTimeout(r, 30));
     results.push(runScene(s));
   }
-  const info = { view: viewParam ?? "2d", window: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, canvas: `${canvas.width}x${canvas.height}`, gpu: gpuName() };
+  const info = { view: viewParam ?? "2d", res: fullRes ? "full" : "default", window: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, canvas: `${canvas.width}x${canvas.height}`, gpu: gpuName() };
   window.__perf = { info, results };
-  out.textContent = `視窗 ${info.window}（dpr ${info.dpr}）、畫布 ${info.canvas}\n${info.gpu}\n\n` + results.map((r) =>
-    `${r.label}  ${r.room}\n  畫一幀  平均 ${r.draw.mean}  中位 ${r.draw.p50}  95% ${r.draw.p95}  最慢 ${r.draw.max} ms\n  模擬一步 平均 ${r.sim.mean}  最慢 ${r.sim.max} ms   進房建畫面 ${r.buildMs} ms\n  平均敵人 ${r.avgEnemies}、投射物 ${r.avgProjectiles}`).join("\n\n");
+  const partLine = (r) => (r.parts ? `\n  拆解（平均 ms）：貼圖 ${r.parts.atlas.mean}  立牌 ${r.parts.billboards.mean}  場景 ${r.parts.scene.mean}  其他 ${r.parts.other.mean}` +
+    `\n  貼圖上傳（WebGL 呼叫）：量測期間 ${r.uploads.total} 次＝新格 ${r.uploads.newCells} 個（${r.uploads.framesWithUpload}/${r.uploads.frames} 幀有）、最後 300 幀 ${r.uploads.last300} 次；格 ${r.atlas.cells}、頁 ${r.atlas.pages}；平均立牌 ${r.avgCards}` : "");
+  out.textContent = `${info.view}${info.view === "hd2d" ? `（解析度 ${info.res}）` : ""}  視窗 ${info.window}（dpr ${info.dpr}）、畫布 ${info.canvas}\n${info.gpu}\n\n` + results.map((r) =>
+    `${r.label}  ${r.room}\n  畫一幀  平均 ${r.draw.mean}  中位 ${r.draw.p50}  95% ${r.draw.p95}  最慢 ${r.draw.max} ms\n  模擬一步 平均 ${r.sim.mean}  最慢 ${r.sim.max} ms   進房建畫面 ${r.buildMs} ms\n  平均敵人 ${r.avgEnemies}、投射物 ${r.avgProjectiles}${partLine(r)}`).join("\n\n");
   return window.__perf;
 }
 function gpuName() {

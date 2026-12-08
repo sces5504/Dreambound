@@ -16,11 +16,14 @@ export async function loadView(param) {
   if (viewKind(param) === "hd2d") three ??= await import("./hd2d/three_scene.js");
 }
 
-/** 建立畫面。view＝網址的 view 參數（"hd2d"＝新畫面）；其餘選項照 renderer.js 的 createRenderer。 */
-export function createView(canvas, { assets, content = null, box = false, view = null }) {
+/**
+ * 建立畫面。view＝網址的 view 參數（"hd2d"＝新畫面）；其餘選項照 renderer.js 的 createRenderer。
+ * renderW＝HD-2D 的內部解析度寬（不給＝hd2d/view.js 的 RENDER_W；Infinity＝裝置的全解析度，量測頁 &res=full 比較用）。
+ */
+export function createView(canvas, { assets, content = null, box = false, view = null, renderW }) {
   if (viewKind(view, { box }) === "hd2d") {
     if (!three) throw new Error("HD-2D 畫面要先 await loadView(\"hd2d\")");
-    return createHd2dView(canvas, { assets, backend: three.createThreeBackend(canvas) });
+    return createHd2dView(canvas, { assets, backend: three.createThreeBackend(canvas), ...(renderW ? { renderW } : {}) });
   }
   return createRenderer(canvas, { assets, content, box });
 }
