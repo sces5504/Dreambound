@@ -8,10 +8,12 @@
 // - 尺寸：一格 16 像素，跟舊畫面一樣；貼地的特效不套用假斜視：腳下圓環的前後拉開（band）拿掉，自製模組自己畫進去的壓扁（特效事實 tilt）由貼地的那一塊前後拉長拉回來。
 // - 拆成兩層（票 #35，特效事實 FX_SPLIT，docs/hd2d/S12_FX_COMPARE.md）：一個實例畫成好幾塊（layersOf），每塊各有擺法；
 //   band＝畫兩次，地上那一層前後拉成真的圓、只留原點附近那幾排，立起來那一層照原樣、只留比它高的那幾排；part＝自製模組的選項 part 每次只畫一部分。
+// - 循環特效（房門的符文圈、傳送門、營火…）畫好的格記在 fx_loop_cache.js，同一格直接抄回來（時間切成 30 格／秒、花紋收成 2 種；S13 效能優化）。
 
 import { createFrame, painterFor, Painter } from "../../vendor/pixelfx/core/index.js";
 import { setPaintScale } from "../pixelfx_scale.js";
 import { fxGround, fxTilt, fxFacts, fxSplit } from "../../content/fx_facts.js";
+import { createLoopCache, loopFrameOf } from "./fx_loop_cache.js";
 
 /** 草稿的大小（像素）：原點在正中間，特效能畫到原點外 ±512 像素（32 格；最大的扇形 20 格、光束也在裡面）。 */
 export const SCRATCH = 1024;
@@ -97,7 +99,8 @@ export function createFxPage() {
     }
   }
   const clearRows = (ya, yb, xa, xb) => { const C = scratch.color, L = scratch.light; for (let y = ya; y <= yb; y++) { const s = y * SCRATCH + xa; C.fill(0, s, s + xb - xa + 1); L.fill(0, s, s + xb - xa + 1); } };
-  const stats = { painted: 0, pixels: 0, dropped: 0, ms: 0 };
+  const stats = { painted: 0, pixels: 0, dropped: 0, ms: 0, cached: 0 };
+  const loops = createLoopCache(); // 循環特效畫好的格（fx_loop_cache.js）：同一格不再叫 pixelfx 畫
   let version = 0, usedH = 0, usedW = 0, paintedKey = null;
   let shelves = [], bottom = 0;
 
@@ -123,12 +126,25 @@ export function createFxPage() {
    * blend＝半透明的混色（煙、塵）怎麼辦：skip 不畫、all 不管 rows 都畫；fill＝前後拉開畫留下的縫補幾排（fillGaps）；opts＝畫的時候暫時加的特效選項（自製模組的 part、sq）。
    */
   function paintOne(inst, how = null) {
+    const base = how?.k !== undefined ? how : paintScaleOf(inst), k = base.k, ky = base.ky, band = how?.band ?? 0;
+    // 循環特效（沒拆兩層的）：這一格畫過就直接抄回來；沒畫過照「這一格的正中間、收過的種子」畫，畫完記下來（淡出中的照樣畫、不記）
+    const loop = how ? null : loopFrameOf(inst, `${k},${ky},${band}`);
+    if (loop && !inst.stopped) {
+      const hit = loops.get(loop.key);
+      if (hit) {
+        const at = place(hit.w, hit.h);
+        if (!at) { stats.dropped++; return null; }
+        loops.replay(hit, words, PAGE_W, HALF, at);
+        stats.pixels += hit.w * hit.h; stats.cached++;
+        return { x: at.x, y: at.y, w: hit.w, h: hit.h, ox: hit.ox, oy: hit.oy };
+      }
+    }
     box.x0 = SCRATCH; box.y0 = SCRATCH; box.x1 = -1; box.y1 = -1;
-    const o = inst.fx.options, ox0 = o.x, oy0 = o.y;
+    const o = inst.fx.options, ox0 = o.x, oy0 = o.y, seed0 = o.seed;
     o.x = C0; o.y = C0;
+    if (loop) { o.seed = loop.seed; inst.fx.update(loop.shift); } // 循環特效沒有自己的狀態：推時間只是改 t
     const extra = how?.opts ?? null;
     if (extra) Object.assign(o, extra);
-    const base = how?.k !== undefined ? how : paintScaleOf(inst), k = base.k, ky = base.ky, band = how?.band ?? 0;
     const scaled = k !== 1 || ky !== 1 || band > 0;
     if (scaled) setPaintScale(k, ky, band);
     if (how?.rows) { rows.lo = Math.ceil(C0 + how.rows[0]); rows.hi = Math.ceil(C0 + how.rows[1]) - 1; rows.blend = how.blend ?? null; }
@@ -138,6 +154,7 @@ export function createFxPage() {
     rows.lo = -Infinity; rows.hi = Infinity; rows.blend = null;
     if (scaled) setPaintScale(1);
     o.x = ox0; o.y = oy0;
+    if (loop) { o.seed = seed0; inst.fx.update(-loop.shift); }
     if (extra) for (const key of Object.keys(extra)) delete o[key];
     if (!ownPainter || inst.name.startsWith("ext/")) fullScan();
     if (box.x1 < box.x0) return null;
@@ -156,6 +173,7 @@ export function createFxPage() {
     clearRows(drawn0, drawn1, x0, x1);
     if (!at) { stats.dropped++; return null; }
     if (how?.fill > 0) { fillGaps(at.x, at.y, w, h, how.fill); fillGaps(at.x + HALF, at.y, w, h, how.fill); }
+    if (loop && !inst.stopped) loops.put(loop.key, words, PAGE_W, HALF, at, w, h, C0 - x0, C0 - y0);
     stats.pixels += w * h;
     return { x: at.x, y: at.y, w, h, ox: C0 - x0, oy: C0 - y0 };
   }
@@ -170,7 +188,7 @@ export function createFxPage() {
       paintedKey = key;
       const t0 = typeof performance !== "undefined" ? performance.now() : 0;
       slots.clear(); shelves = []; bottom = 0;
-      stats.painted = 0; stats.pixels = 0; stats.dropped = 0;
+      stats.painted = 0; stats.pixels = 0; stats.dropped = 0; stats.cached = 0;
       for (const inst of list) for (const ly of layersOf(inst, sq)) { const s = paintOne(inst, ly.paint ?? null); if (s) { slots.set(ly.key, s); stats.painted++; } }
       // 用過的那幾排之下、上一次畫過的部分不用清：沒有任何一塊指向那裡
       usedH = bottom;
@@ -190,5 +208,7 @@ export function createFxPage() {
     /** 每重畫一次加一：後端看它決定要不要上傳。 */
     get version() { return version; },
     slots, stats,
+    /** 循環特效的畫面快取（測試、量測頁看命中幾次）。 */
+    loops,
   };
 }

@@ -3,10 +3,14 @@
 // 畫（每幀把看得到的特效畫進共用的特效頁、交給場景描述）在 fx_paint.js。呼叫者：fx_layer.js。
 // 跟舊橋接不同的地方：多記擺法（place）與往上抬的像素（lift）；模組要先載好（preload；node 測試直接給 modules），spawn 不會偷偷載入，
 // 所以同樣的輸入在 node 裡一定得到同樣的結果。version＝畫面有沒有變（時間前進、多了或少了實例）：沒變就不用重畫、不用上傳。
+// 循環特效標 pure、停了標 stopped（特效頁的循環畫面快取 fx_loop_cache.js 看）。
 
 import "../pixelfx_guard.js"; // vendor Painter.line 遇到 NaN 座標時不再無限迴圈
 import { loadFxModule, createFxFor } from "../pixelfx_cores.js";
 import { fxPlace } from "../../content/fx_facts.js";
+
+/** 畫面只看「循環裡的時間＋選項」的特效：模組沒有自己的狀態（create／update）、會循環、不是擴充特效庫、沒有身體精靈。 */
+const isPureLoop = (name, mod, o) => !mod.create && !mod.update && !!mod.meta?.loop && !name.startsWith("ext/") && !o.actor;
 
 /**
  * modules＝名稱 → 已載入的特效模組（Map；測試給）；autoLoad＝spawn 遇到還沒載的模組時開始載入、這次先不播（瀏覽器用，同舊橋接；node 測試關掉）。
@@ -42,7 +46,11 @@ export function createFxStore({ modules = new Map(), autoLoad = false } = {}) {
         id: ++seq, name, fx, x, y, follow: extra.follow ?? null, until: extra.until ?? null, layer: extra.layer ?? "front",
         scale: extra.scale ?? 1, scaleY: extra.scaleY ?? extra.scale ?? 1, band: extra.band ?? 0, speed: extra.speed ?? 1,
         place: extra.place ?? fxPlace(name) ?? "stand", lift: extra.lift ?? 0, projectileId: extra.projectileId ?? null,
+        // 循環特效（畫面只看循環裡的時間＋選項）：特效頁可以把畫好的格記下來重用（fx_loop_cache.js）。stopped＝播放器叫了停（開始淡出），淡出的幀不記
+        pure: isPureLoop(name, mod, fx.options), stopped: false,
       };
+      const stop = fx.stop; // 停的地方很多（這裡的 stop、跟隨結束、until、播放器與事件特效直接叫 inst.fx.stop()）：都經過這一個
+      fx.stop = () => { inst.stopped = true; stop.call(fx); };
       live.push(inst);
       version++;
       return inst;
