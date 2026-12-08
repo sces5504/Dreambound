@@ -3,7 +3,7 @@
 // 量到的是「模擬一步」「畫一幀」「進房間建畫面」三個數字（毫秒）；結果放在 window.__perf，也印在頁面上。
 // 換畫面：?view=hd2d 量 HD-2D 的新畫面（跟遊戲同一個建立畫面的入口 src/render/create_view.js），場景不動。
 // HD-2D 另外拆開一幀（docs/hd2d/S3_ATLAS.md「效能拆解」）：貼圖（畫新格＋上傳）、立牌（場景描述＋填實例）、場景（three.js render 送指令＋等顯示卡）、其他（更新、事件、鏡頭），
-// 以及 WebGL 層的貼圖上傳次數（每幀、量測期間、最後 300 幀）。&res=full＝內部解析度用裝置的全解析度（不給＝RENDER_W 1240）。
+// 以及 WebGL 層的貼圖上傳次數（每幀、量測期間、最後 300 幀）。&res=full＝內部解析度用裝置的全解析度（不給＝RENDER_W：全解析度、最寬 2480）；&res=1240＝指定寬度（S13 之前的預設）。
 // &dof=0、&shadows=0＝關掉 HD-2D 的景深、影子（不給＝預設都開；#36）。
 // 拆解不在中間插 gl.finish：顯示卡的時間全算在「場景」那一段（畫完之後的 settle），各段加起來就是畫一幀的時間。
 
@@ -20,10 +20,10 @@ const canvas = document.getElementById("game");
 const out = document.getElementById("out");
 const params = new URLSearchParams(location.search);
 const viewParam = params.get("view");
-const fullRes = params.get("res") === "full";
+const resParam = params.get("res"), fullRes = resParam === "full", resW = Number(resParam) > 0 ? Number(resParam) : null; // &res=full＝裝置全解析度；&res=1240＝指定內部解析度的寬
 const quality = { dof: params.get("dof") !== "0", shadows: params.get("shadows") !== "0" }; // HD-2D 的景深、影子（&dof=0&shadows=0＝都關；不給＝預設都開，過關標準用這個）
 await loadView(viewParam);
-const renderer = createView(canvas, { assets: ASSET_SETS.default, content, view: viewParam, quality, ...(fullRes ? { renderW: Infinity } : {}) });
+const renderer = createView(canvas, { assets: ASSET_SETS.default, content, view: viewParam, quality, ...(fullRes ? { renderW: Infinity } : resW ? { renderW: resW } : {}) });
 const parts = !!renderer.stats; // HD-2D 才有每一段的時間
 const gl = renderer.gl ?? canvas.getContext("webgl") ?? canvas.getContext("webgl2"); // 新畫面自己給（three.js 的 WebGL2）；舊畫面拿後製那一個
 const px = new Uint8Array(4);
@@ -85,7 +85,7 @@ async function run() {
     await new Promise((r) => setTimeout(r, 30));
     results.push(runScene(s));
   }
-  const info = { view: viewParam ?? "2d", res: fullRes ? "full" : "default", dof: quality.dof, shadows: quality.shadows, window: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, canvas: `${canvas.width}x${canvas.height}`, gpu: gpuName() };
+  const info = { view: viewParam ?? "2d", res: fullRes ? "full" : resW ?? "default", dof: quality.dof, shadows: quality.shadows, window: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, canvas: `${canvas.width}x${canvas.height}`, gpu: gpuName() };
   window.__perf = { info, results };
   const partLine = (r) => (r.parts ? `\n  拆解（平均 ms）：貼圖 ${r.parts.atlas.mean}  立牌 ${r.parts.billboards.mean}  特效 ${r.parts.fx.mean}  場景 ${r.parts.scene.mean}  其他 ${r.parts.other.mean}` +
     `\n  貼圖上傳（WebGL 呼叫）：量測期間 ${r.uploads.total} 次（新格 ${r.uploads.newCells} 個，其餘是特效頁；${r.uploads.framesWithUpload}/${r.uploads.frames} 幀有）、最後 300 幀 ${r.uploads.last300} 次、平均每幀 ${r.uploads.kbPerFrame} KB；格 ${r.atlas.cells}、頁 ${r.atlas.pages}；平均立牌 ${r.avgCards}、特效 ${r.avgFx}（${r.avgFxPixels} 像素）` : "");

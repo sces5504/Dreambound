@@ -3,6 +3,7 @@
 //      光＝環境光（影子裡剩 shadowDark）＋光照圖（three_lights.js）→ 1.10 的柔性上限 → 乘上顏色；霧（離鏡頭遠、低於地面）；景深的模糊程度寫在 alpha。
 //   2. 景深：一半解析度的模糊畫面（橫、直各一次），最後照模糊程度混合（玩家設定關掉＝這兩步不做）。
 //   3. 泛光：四分之一解析度取亮部、模糊，再往下一半模糊一次，兩張照 1.10 的比例加回去（1.10 的 620 寬畫面的一半／四分之一＝這裡 1240 寬的四分之一／八分之一）。
+//   2、3 的「一半／四分之一／八分之一」都照參考寬 POST_REF_W（1240）算，畫面再寬也一樣（S13）。
 //   4. 最後（畫到螢幕）：衝擊波扭曲、色差、泛光、調色、褪色、柔和色調映射、暈影、白閃、顆粒——數字照 1.10 的 src/render/post.js FINAL。
 // 「不受光」的東西（預警、之後的特效）：材質用 markUnlit，畫的時候把 alpha 往下壓，合成時那裡不乘光（1.10 是另外畫進自發光那一張）。
 // 覆蓋層（#37：血條、傷害數字…）畫在這一切之後，不會被景深、泛光弄糊。
@@ -23,6 +24,13 @@ export function markUnlit(material) {
   material.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
   return material;
 }
+
+/**
+ * 景深與泛光的模糊畫面照這個寬度算（一半＝620、四分之一＝310、八分之一＝155），不管畫面本身多大（S13 效能優化）：
+ * #36 的模糊大小是在內部解析度 1240 調的；畫面改成高解析度後模糊的畫面照舊大小，在畫面上看起來一樣寬，也不會跟著解析度變貴。
+ * 合成與最後那一步照畫面的全解析度（清楚的部分是高解析度）。
+ */
+export const POST_REF_W = 1240;
 
 const VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
@@ -188,13 +196,15 @@ export function createPost(renderer) {
     flashColor: { value: v3() }, wave: { value: v4() },
   });
 
-  let rt = null, w = 0, h = 0;
+  let rt = null, w = 0, h = 0, rw = 0, rh = 0; // rw×rh＝模糊用的「參考大小」：畫面比 POST_REF_W 寬時照 POST_REF_W 算（S13）
   function ensure(width, height) {
     if (width === w && height === h && rt) return;
     w = width; h = height;
+    const k = Math.min(1, POST_REF_W / w);
+    rw = Math.round(w * k); rh = Math.round(h * k);
     if (rt) for (const t of Object.values(rt)) t.dispose();
     const lin = { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, depthBuffer: false };
-    const hw = Math.max(2, w >> 1), hh = Math.max(2, h >> 1), qw = Math.max(2, w >> 2), qh = Math.max(2, h >> 2), ew = Math.max(2, w >> 3), eh = Math.max(2, h >> 3);
+    const hw = Math.max(2, rw >> 1), hh = Math.max(2, rh >> 1), qw = Math.max(2, rw >> 2), qh = Math.max(2, rh >> 2), ew = Math.max(2, rw >> 3), eh = Math.max(2, rh >> 3);
     rt = {
       scene: new THREE.WebGLRenderTarget(w, h, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) }),
       lit: new THREE.WebGLRenderTarget(w, h, lin),
@@ -204,7 +214,8 @@ export function createPost(renderer) {
     };
   }
   const pass = (material, target) => { quad.material = material; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); };
-  const blurPass = (src, dst, dx, dy) => { blur.uniforms.tMap.value = src.texture; blur.uniforms.dir.value.set(dx / src.width, dy / src.height); pass(blur, dst); };
+  /** 一個方向的模糊；sw×sh＝取樣距離的單位（不給＝來源的大小；來源是全解析度的那張時給參考大小，模糊在畫面上的寬度才不跟著解析度變窄）。 */
+  const blurPass = (src, dst, dx, dy, sw = src.width, sh = src.height) => { blur.uniforms.tMap.value = src.texture; blur.uniforms.dir.value.set(dx / sw, dy / sh); pass(blur, dst); };
 
   // 地形資訊：景物或它的影子換了才重建
   let terrKey = null, terrTex = null;
@@ -247,9 +258,9 @@ export function createPost(renderer) {
       cu.uShadows.value = desc.sceneShadow ? P.shadows : 0; cu.uShadowDark.value = P.shadowDark;
       pass(composite, rt.lit);
       // 景深：一半解析度的模糊畫面
-      if (P.dof.on) { blurPass(rt.lit, rt.halfA, 1.5, 0); blurPass(rt.halfA, rt.halfB, 0, 1.5); }
+      if (P.dof.on) { blurPass(rt.lit, rt.halfA, 1.5, 0, rw, rh); blurPass(rt.halfA, rt.halfB, 0, 1.5); }
       // 泛光：四分之一解析度
-      bright.uniforms.tLit.value = rt.lit.texture; bright.uniforms.tScene.value = rt.scene.texture; bright.uniforms.texel.value.set(1 / w, 1 / h);
+      bright.uniforms.tLit.value = rt.lit.texture; bright.uniforms.tScene.value = rt.scene.texture; bright.uniforms.texel.value.set(1 / rw, 1 / rh);
       pass(bright, rt.qA);
       blurPass(rt.qA, rt.qB, 1, 0); blurPass(rt.qB, rt.qA, 0, 1); // 同 1.10 的 halfA
       blurPass(rt.qA, rt.eA, 1.5, 0); blurPass(rt.eA, rt.eB, 0, 2); blurPass(rt.eB, rt.eA, 2, 0); // 同 1.10 的 quarterA

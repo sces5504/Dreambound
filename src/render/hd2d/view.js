@@ -35,8 +35,12 @@ import { shopFire } from "../light_sources.js";
 /** 遙憶的幻影不跟著房間的時鐘（同 1.10 draw_world.js 的 PHANTOM_WORLD）。 */
 const PHANTOM_WORLD = { tick: 0, enemyClock: Infinity };
 
-/** 內部解析度的寬（像素）：像素圖的 1 格像素＝畫面上 2×2（620 的兩倍）。螢幕比這個窄就照螢幕。量測頁可以用 renderW: Infinity 量裝置的全解析度。 */
-export const RENDER_W = 1240;
+/**
+ * 內部解析度的寬上限（像素）：照裝置的全解析度畫（場景是高解析度的），但最寬到 2480＝1.10 的畫布寬（1024×768、dpr 2 的視窗＝2048，照全解析度）；
+ * 更大的視窗（例：1920 寬、dpr 2）照 2480 畫再由瀏覽器放大，花費不超過 1.10 的畫布。S13 效能優化決定（原本 1240）；景深與泛光的模糊照 three_post.js 的 POST_REF_W。
+ * 量測頁可以用 renderW: Infinity 量裝置的全解析度、&res=1240 量原本的內部解析度。
+ */
+export const RENDER_W = 2480;
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : 0);
 
