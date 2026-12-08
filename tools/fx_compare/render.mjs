@@ -5,7 +5,8 @@
 
 import fs from "node:fs";
 import zlib from "node:zlib";
-import { createFx, createFrame, clearFrame, composite } from "../../src/vendor/pixelfx/core/index.js";
+import { createFrame, clearFrame, composite } from "../../src/vendor/pixelfx/core/index.js";
+import { createFxFor } from "../../src/render/pixelfx_cores.js"; // 擴充特效庫（"ext/…"）用它自己的核心
 import "../../src/render/pixelfx_guard.js";
 import { setPaintScale } from "../../src/render/pixelfx_scale.js";
 
@@ -13,25 +14,32 @@ export const PX = 16; // 1 格＝16 像素（同 src/render/ground.js）
 const BG = (255 << 24) | (0x26 << 16) | (0x22 << 8) | 0x1a; // 背景：暗綠灰（接近森林地面）
 const SEED = 7;
 
-/** 一個 spawn 在時間 t（秒，從事件發生算起）的特效實例；stopAfter＝幾秒後被收掉（沒有＝播到完）。 */
-function fxAt(modules, s, t) {
-  const { actor, ...opts } = s.opts; // 身體精靈：錄製用的是假精靈，這裡不給 → 特效庫畫自己的替身
-  const fx = createFx(modules.get(s.name), { seed: SEED, ...opts });
-  if (s.extra.skip > 0) fx.update(s.extra.skip);
-  const speed = s.extra.speed ?? 1, stop = s.stopAfter ?? Infinity;
-  for (let now = 0; now < t - 1e-9; now += 1 / 60) {
-    if (now >= stop) fx.stop();
-    fx.update((1 / 60) * speed);
+/**
+ * 一個 spawn 在時間 t（秒，從事件發生算起）的特效實例；stopAfter＝幾秒後被收掉（沒有＝播到完）。
+ * keep＝呼叫者給的 Map：時間只會往後走的時候（footprint）把實例留著接著播，不用每個時間點從頭重建（有些擴充特效建立一次要一兩秒）。
+ */
+function fxAt(modules, s, t, keep) {
+  let run = keep?.get(s);
+  if (!run) {
+    const { actor, ...opts } = s.opts; // 身體精靈：錄製用的是假精靈，這裡不給 → 特效庫畫自己的替身
+    run = { fx: createFxFor(s.name, modules.get(s.name), { seed: SEED, ...opts }), now: 0 };
+    if (s.extra.skip > 0) run.fx.update(s.extra.skip);
+    keep?.set(s, run);
   }
-  return fx;
+  const speed = s.extra.speed ?? 1, stop = s.stopAfter ?? Infinity;
+  for (; run.now < t - 1e-9; run.now += 1 / 60) {
+    if (run.now >= stop) run.fx.stop();
+    run.fx.update((1 / 60) * speed);
+  }
+  return run.fx;
 }
 
-/** 把一批 spawn 在時間 t 的樣子畫進 frame（view＝畫面左上角的世界像素座標）。 */
-function drawAt(modules, spawns, t, frame, view) {
+/** 把一批 spawn 在時間 t 的樣子畫進 frame（view＝畫面左上角的世界像素座標）。keep：見 fxAt。 */
+function drawAt(modules, spawns, t, frame, view, keep) {
   clearFrame(frame);
   for (const layer of ["back", "front"]) for (const s of spawns) {
     if ((s.extra.layer ?? "front") !== layer) continue;
-    const fx = fxAt(modules, s, t);
+    const fx = fxAt(modules, s, t, keep);
     if (fx.done()) continue;
     fx.options.x = Math.round(s.x - view.x);
     fx.options.y = Math.round(s.y - view.y);
@@ -146,8 +154,9 @@ export function renderStrip(modules, spawns, { shapes = [], hero, frames = 6, vi
 export function footprint(modules, spawns, origin, size = 640) {
   const view = { x: Math.round(origin.x - size / 2), y: Math.round(origin.y - size / 2), w: size, h: size }, frame = createFrame(size, size);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  const keep = new Map();
   for (let t = 1 / 60; t <= spanOf(modules, spawns, 3) + 1e-9; t += 1 / 30) {
-    drawAt(modules, spawns, t, frame, view);
+    drawAt(modules, spawns, t, frame, view, keep);
     for (let i = 0; i < frame.color.length; i++) if (frame.color[i] >>> 24) { const x = i % size, y = (i / size) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   }
   return x1 < 0 ? null : { left: size / 2 - x0, right: x1 - size / 2, up: size / 2 - y0, down: y1 - size / 2 };

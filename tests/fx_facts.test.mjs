@@ -1,6 +1,5 @@
 // 特效事實（src/content/fx_facts.js）：每個被用到的特效都查得到、量測資料跟檔案對得上、登記的縮放選項真的存在、
 // 聲音家族／禁用／畫身體／手的位置的查法。背景：docs/arch/R2_FX_FACTS.md（架構整理第 2 輪）。
-import fs from "node:fs";
 import { createContent } from "../src/content/index.js";
 import { allFxNames } from "../src/content/fx_recipes.js";
 import { SKILL_FX, ESSENCE_FX } from "../src/content/skill_fx_recipes.js";
@@ -8,19 +7,16 @@ import { ASSETS_DEFAULT } from "../src/content/assets.js";
 import { fxNamesIn } from "../src/render/skill_fx.js";
 import { fxNamesOf } from "../src/render/fx_player.js";
 import { checkContentRules, fitRuleProblem } from "../src/content/content_rules.js";
+import { listFx } from "../tools/fx_measure.mjs";
 import * as RECIPES from "../src/content/fx_recipes.js";
-import { fxFacts, fxKnown, unknownFx, fxMeasured, allKnownFx, fxFamily, fxBanned, drawsDummy, directFx, handShift, hitSize, fxFit, fxFittable } from "../src/content/fx_facts.js";
+import { fxFromExt, fxFile, fxFacts, fxKnown, unknownFx, fxMeasured, allKnownFx, fxFamily, fxBanned, drawsDummy, directFx, handShift, hitSize, fxFit, fxFittable } from "../src/content/fx_facts.js";
 
 const content = createContent();
 const bound = ASSETS_DEFAULT.bindings.map((b) => b.asset?.effect).filter((n) => typeof n === "string");
 /** 全遊戲會用到的特效名稱：配方表（含已移除內容留下的配方）、內容、素材清單、直接用的。 */
 const usedNames = () => [...new Set([...allFxNames(), ...fxNamesOf(SKILL_FX), ...fxNamesOf(ESSENCE_FX), ...fxNamesIn(content), ...bound, ...directFx()])];
-const onDisk = () => {
-  const out = [], vendor = new URL("../src/vendor/pixelfx/fx/", import.meta.url), custom = new URL("../src/render/fx_custom/", import.meta.url);
-  for (const d of fs.readdirSync(vendor, { withFileTypes: true })) if (d.isDirectory()) for (const f of fs.readdirSync(new URL(`${d.name}/`, vendor))) if (f.endsWith(".js") && !f.startsWith("_")) out.push(`${d.name}/${f.slice(0, -3)}`);
-  for (const f of fs.readdirSync(custom)) if (f.endsWith(".js")) out.push(`custom/${f.slice(0, -3)}`);
-  return out.sort();
-};
+/** 磁碟上的特效檔案（三個來源；"_" 開頭的是共用函式檔，不是特效）。擴充特效庫只算原本沒有的名稱。 */
+const onDisk = () => listFx().filter((n) => !n.split("/").pop().startsWith("_")).sort();
 
 export default {
   "每個被用到的特效都查得到事實（配方表、內容、素材清單、直接用的）"(t) {
@@ -41,6 +37,27 @@ export default {
     for (const name of allKnownFx()) { const m = fxMeasured(name); t.ok(Array.isArray(m.box) && m.box.length === 4 && m.box.every(Number.isFinite), `${name} 沒量到範圍`); }
     t.eq(fxMeasured("ice/frost-nova").opts, { reach: 104 }, "有大小選項的讀得到預設值");
     t.eq(fxMeasured("nope/x"), null);
+  },
+  "三個來源：名稱 → 檔案只有一份對應（fxFile）；擴充特效庫的名稱開頭 ext/，同名的以原本的特效庫為準"(t) {
+    t.eq(fxFile("ice/frost-nova"), "vendor/pixelfx/fx/ice/frost-nova.js");
+    t.eq(fxFile("custom/guard-arc"), "render/fx_custom/guard-arc.js");
+    t.eq(fxFile("ext/lightning/storm-sigil"), "vendor/pixelfx_ext/fx/lightning/storm-sigil.js");
+    t.ok(fxFromExt("ext/lightning/storm-sigil") && !fxFromExt("lightning/thunderclap") && !fxFromExt("custom/guard-arc") && !fxFromExt(undefined));
+    const ext = allKnownFx().filter(fxFromExt);
+    t.ok(ext.length >= 170, `擴充特效庫登記了 ${ext.length} 個`);
+    for (const name of ext) t.ok(!fxKnown(name.slice(4)), `${name} 跟原本的特效庫同名：不該登記（同名的用原本的）`);
+    t.ok(fxKnown("fire/fireball") && !fxKnown("ext/fire/fireball"), "兩邊都有的特效只有原本的名稱");
+  },
+  "擴充特效庫照同一套分類規則：聲音家族、禁用（先去掉 ext/ 再看分類）"(t) {
+    t.eq(fxFamily("ext/lightning/storm-sigil"), "lightning", "跟原本的分類同名＝同一個家族");
+    t.eq(fxFamily("ext/konosuba/explosion-chant"), "explosion", "新分類有自己的家族");
+    t.eq(fxFamily("ext/ninjutsu/water-dragon"), "water", "個別寫的優先");
+    t.eq(fxFamily("ext/weapons/katana"), null);
+    t.ok(fxBanned("ext/ui/toast") && fxBanned("ext/pickups/gold-ingot"), "原本就禁用的分類，擴充的也禁用");
+    t.ok(fxBanned("ext/weapons/katana") && fxBanned("ext/world/mossy-ruins") && fxBanned("ext/mobs/goblin-giant") && fxBanned("ext/dnf/hell-cannon"), "物件、地圖、小怪本體");
+    t.ok(!fxBanned("ext/lightning/storm-sigil") && !fxBanned("ext/melee/katana-draw") && !fxBanned("ext/konosuba/explosion-chant"), "一般的特效可以用");
+    const cats = new Set(allKnownFx().filter(fxFromExt).map((n) => n.split("/")[1]));
+    for (const c of cats) t.ok(fxFamily(`ext/${c}/x`) || fxBanned(`ext/${c}/x`), `擴充的分類 ${c} 沒有家族也沒有禁用：到 fx_facts.js 登記`);
   },
   "登記的縮放選項（size）是那個特效真的有的選項；原始半徑（raw）是正數"(t) {
     for (const name of allKnownFx()) {

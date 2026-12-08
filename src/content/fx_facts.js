@@ -1,4 +1,4 @@
-// 特效事實：每個特效（特效庫 pixelfx 與自製模組 custom/）「自己的事」只寫在這裡——怎麼照判定縮放、原始大小、方向偏移、手的位置、
+// 特效事實：每個特效（特效庫 pixelfx、擴充特效庫 ext/ 與自製模組 custom/）「自己的事」只寫在這裡——怎麼照判定縮放、原始大小、方向偏移、手的位置、
 // 亮度上限、聲音家族、會不會畫身體、能不能當技能特效、是不是不經配方直接用的。跟哪個記憶用它無關的才放這裡；配方（哪一招播什麼）在
 // src/content/fx_recipes.js 與 skill_fx_recipes.js。新增或換一個特效：只在這個檔登記（docs/FX_PIPELINE.md「特效事實」）。
 // 呼叫者：src/render/fx_player.js（播放）、src/render/fx_bridge.js（預載）、src/audio/fx_sounds.js（聲音家族）、
@@ -90,23 +90,48 @@ const FACTS = {
   "custom/jaw-chomp": { size: "radius", family: "blunt" }, "custom/spark-pop": { size: "radius", family: "blunt" },
   "custom/ice-spike-ring": { size: "radius", family: "ice" }, "custom/frost-cone": { size: "radius", family: "ice" }, "custom/cone-wave": { size: "radius", family: "shadow" },
   "custom/flame-trail": { size: "distance" },
+  // ---- 擴充特效庫（src/vendor/pixelfx_ext/，名稱開頭 ext/）：分類的家族不對的個別寫 ----
+  "ext/ninjutsu/chidori-rush": { family: "lightning" }, "ext/ninjutsu/kirin": { family: "lightning" }, "ext/ninjutsu/lightning-blade": { family: "lightning" },
+  "ext/ninjutsu/great-fireball": { family: "fire" }, "ext/ninjutsu/phoenix-flower": { family: "fire" }, "ext/ninjutsu/amaterasu": { family: "fire" },
+  "ext/ninjutsu/water-dragon": { family: "water" }, "ext/ninjutsu/water-wall": { family: "water" }, "ext/ninjutsu/earth-wall": { family: "blunt" },
+  "ext/kami/susanoo-thunder": { family: "lightning" }, "ext/fanren/evil-warding-thunder": { family: "lightning" }, "ext/senjutsu/wind-shuriken": { family: "blade" },
+  "ext/miku/leek-smash": { family: "blunt" }, "ext/dnf/launcher-volley": { family: "explosion" },
 };
 
-/** 分類（名稱「/」前面那段）→ 聲音家族。沒列的分類（status、projectiles、custom…）＝沒有家族，除非上面個別寫了。 */
+/**
+ * 分類（名稱「/」前面那段；擴充特效庫先去掉 "ext/"）→ 聲音家族。沒列的分類（status、projectiles、custom…）＝沒有家族，除非上面個別寫了。
+ * 第二行是擴充特效庫才有的分類（2026-12-08 看過每個特效的圖之後定的；分類裡混了別種元素的，個別寫在 FACTS 最後一段）。
+ * weapons（武器擺設）、world（整張地圖）、mobs（小怪本體）沒有家族：它們不能當技能特效。
+ */
 const FAMILY_BY_CATEGORY = {
   melee: "blade", impacts: "blunt", explosions: "explosion", fire: "fire", ice: "ice", lightning: "lightning", holy: "holy",
   shadow: "shadow", arcane: "arcane", nature: "nature", water: "water", scifi: "beam", critters: "nature", spawn: "arcane",
+  dnf: "blade", thrown: "blade", dragonball: "beam", konosuba: "explosion", kami: "holy", fanren: "arcane", miku: "arcane", ninjutsu: "arcane", senjutsu: "arcane",
 };
 
 /**
  * 不能當技能特效的（名稱開頭符合就算，所以可以寫整個分類 "moves/"）：光柱類（擋視野）、側視人物動作、天氣、轉場、介面（使用者回饋 2026-11-27）；
  * 第二行起是 2026-11-27 夜間檢查：高聳／漏斗擋視野、畫的是道具或把角色變成石頭冰塊、側視槍口。
  * ice-shatter／pickups 畫的是物件（冰磚、寶石），不是特效；impact-frame 整個畫面閃白（亮度檢查最高）。
+ * 最後一行是擴充特效庫（2026-12-08；規則先去掉 "ext/" 再比，所以上面的 moves/、ui/、pickups/… 對擴充的同名分類也有效）：
+ *   weapons/＝武器擺設、world/＝整張戰鬥地圖、mobs/＝小怪本體與牠的動作；個別的＝畫物件或人物（武器、火砲、角色、瓶子、分身）、
+ *   整個畫面閃白或蓋滿（爆裂的最後一擊、太陽閃光）、帶數字與舞台燈（安可）。
+ * 禁用只管「不能寫進記憶／精華的配方」：檔案都留在庫裡，場景、介面、過場可以直接用（標 direct 或寫在場景事件的配方）。
  */
 const BANNED = ["holy/holy-pillar", "arcane/magic-circle-cast", "spawn/respawn-beam", "pickups/loot-beam", "holy/blessing", "holy/resurrection", "moves/", "weather/", "transitions/", "ui/", "explosions/nuke", "ice/ice-shatter", "pickups/",
-  "fire/torch", "lightning/plasma-ball", "scifi/energy-core", "explosions/barrel-explosion", "arcane/portal", "water/rain-splash", "scifi/tractor-beam", "projectiles/flare", "status/petrified", "spawn/shatter-death", "explosions/firework-burst", "nature/tornado", "fire/fire-tornado", "ice/blizzard-vortex", "shadow/soul-drain", "water/bubbles", "explosions/smoke-bomb", "projectiles/muzzle-shotgun", "fire/campfire", "fire/brazier", "fire/candle", "lightning/tesla-coil", "lightning/spark-arc", "water/fountain", "water/waterfall", "water/geyser", "water/drip", "projectiles/muzzle-pistol", "projectiles/muzzle-smg", "nature/spore-burst", "impacts/impact-frame"];
+  "fire/torch", "lightning/plasma-ball", "scifi/energy-core", "explosions/barrel-explosion", "arcane/portal", "water/rain-splash", "scifi/tractor-beam", "projectiles/flare", "status/petrified", "spawn/shatter-death", "explosions/firework-burst", "nature/tornado", "fire/fire-tornado", "ice/blizzard-vortex", "shadow/soul-drain", "water/bubbles", "explosions/smoke-bomb", "projectiles/muzzle-shotgun", "fire/campfire", "fire/brazier", "fire/candle", "lightning/tesla-coil", "lightning/spark-arc", "water/fountain", "water/waterfall", "water/geyser", "water/drip", "projectiles/muzzle-pistol", "projectiles/muzzle-smg", "nature/spore-burst", "impacts/impact-frame",
+  "weapons/", "world/", "mobs/", "dnf/blood-cleaver", "dnf/chain-blade", "dnf/hell-cannon", "dnf/dust-gunner", "dnf/ghost-slayer", "fanren/palm-heaven-bottle", "ninjutsu/shadow-clone", "konosuba/explosion-strike", "konosuba/explosion-ritual", "dragonball/solar-flash", "miku/encore"];
 
 const NONE = Object.freeze({});
+
+/** 這個特效來自擴充特效庫（src/vendor/pixelfx_ext/；名稱開頭 "ext/"，例："ext/weapons/…"）。 */
+export const fxFromExt = (name) => typeof name === "string" && name.startsWith("ext/");
+
+/** 特效名稱 → 模組檔案（相對於 src/）。三個來源：自製 "custom/…"、擴充特效庫 "ext/…"、其餘是原本的特效庫。全專案只有這一份對應。 */
+export const fxFile = (name) => (name.startsWith("custom/") ? `render/fx_custom/${name.slice(7)}.js` : fxFromExt(name) ? `vendor/pixelfx_ext/fx/${name.slice(4)}.js` : `vendor/pixelfx/fx/${name}.js`);
+
+/** 去掉來源開頭之後的名稱（"ext/melee/x" → "melee/x"）：分類的規則（聲音家族、禁用）兩個特效庫共用。 */
+const bare = (name) => (fxFromExt(name) ? name.slice(4) : name);
 
 /** 這個名稱是不是真的有這個特效（特效庫或自製模組裡有檔案）。 */
 export const fxKnown = (name) => typeof name === "string" && Object.hasOwn(FX_MEASURED, name);
@@ -126,11 +151,11 @@ export const allKnownFx = () => Object.keys(FX_MEASURED);
 /** 一個特效名稱的聲音家族（不認得＝null）。custom/buff-aura 等「身上的光」不算（另有增益聲）。 */
 export function fxFamily(name) {
   if (typeof name !== "string") return null;
-  return FACTS[name]?.family ?? FAMILY_BY_CATEGORY[name.split("/")[0]] ?? null;
+  return FACTS[name]?.family ?? FAMILY_BY_CATEGORY[bare(name).split("/")[0]] ?? null;
 }
 
 /** 這個特效不能當技能特效（遮擋視野、側視人物動作、畫的是物件…）。 */
-export const fxBanned = (name) => typeof name === "string" && BANNED.some((b) => name.startsWith(b));
+export const fxBanned = (name) => typeof name === "string" && BANNED.some((b) => name.startsWith(b) || bare(name).startsWith(b));
 
 /** 這個配方項目會不會畫出替身人形（會畫身體的特效卻沒寫 actor）。英雄身上的持續增益不要用這些，用 src/content/buff_fx.js 的零件。 */
 export const drawsDummy = (it) => !!fxFacts(it?.fx).body && !it.actor;

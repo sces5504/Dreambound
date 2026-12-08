@@ -3,18 +3,17 @@
 import fs from "node:fs";
 import { createContent } from "../src/content/index.js";
 import { fxNamesIn } from "../src/render/skill_fx.js";
-import { fxBanned } from "../src/content/fx_facts.js";
+import { fxBanned, fxFile } from "../src/content/fx_facts.js";
 import { ESSENCE_FX } from "../src/content/skill_fx_recipes.js";
 import { t as t_ } from "../src/content/locale.js";
 
 const content = createContent();
-const root = new URL("../src/vendor/pixelfx/fx/", import.meta.url);
 const SLASHES = ["melee/sword-slash", "melee/double-slash", "melee/spin-slash", "melee/heavy-cleave", "melee/scythe-reap"];
 const SLASH_WORDS = /斬|劍|刃|鋒|掃/;
 
 export default {
   "配方裡的每個 pixelfx 檔案都存在"(t) {
-    for (const name of fxNamesIn(content)) t.ok(fs.existsSync(name.startsWith("custom/") ? new URL(`../src/render/fx_custom/${name.slice(7)}.js`, import.meta.url) : new URL(`${name}.js`, root)), `${name} 不存在`); // custom/＝專案自製（src/render/fx_custom/）
+    for (const name of fxNamesIn(content)) t.ok(fs.existsSync(new URL(`../src/${fxFile(name)}`, import.meta.url)), `${name} 不存在`); // 名稱 → 檔案：fx_facts.js 的 fxFile
   },
   "沒有被禁止的特效（光柱、側視動作）"(t) {
     for (const name of fxNamesIn(content)) t.ok(!fxBanned(name), `${name} 被禁止`);

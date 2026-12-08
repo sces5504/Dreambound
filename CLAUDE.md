@@ -41,7 +41,7 @@ tools/audio/               音效／音樂製作（2026-12-03 起，ElevenLabs�
 demos/audio_preview/       音效／音樂試聽頁（npm start 後開 /demos/audio_preview/）：聽每個候選、標記用哪個／重做、匯出給 Claude；「事件對照」分頁列出每個事件播什麼、在哪裡觸發
 tools/fx_compare/           特效「改之前／改之後」對照的工具（架構整理第 2 輪，docs/arch/R2_FX_FACTS.md）：recorder.mjs 假的特效橋接＋真的播放器（記下交給特效庫的東西）、items.mjs 對照頁的項目清單、capture.mjs 照清單錄下來畫成圖（node tools/fx_compare/capture.mjs before｜after）、render.mjs 離線畫特效＋判定框線＋寫 PNG
 demos/fx_compare/           特效前後對照頁（npm start 後開 /demos/fx_compare/）：index.html＋compare.js 排版，before.json／after.json 與 docs/img/fx_compare/ 的圖由 capture.mjs 產生
-tools/fx_measure.mjs        量每個特效的原始大小（特效庫＋自製模組全部離線播一次）→ src/content/fx_measured.js；新增自製模組或更新特效庫後重跑（--check 只比對）
+tools/fx_measure.mjs        量每個特效的原始大小（特效庫＋擴充特效庫＋自製模組全部離線播一次；listFx＝磁碟上有哪些特效）→ src/content/fx_measured.js；新增自製模組或更新特效庫後重跑（--check 只比對）
 tools/required_content_worklist.mjs  必做記憶／精粹對照工作表（規格 ID → 本作定義、處理器、規格文件）→ docs/required_content_worklist.json
 tools/stars_coverage.mjs    305 顆星座的覆蓋盤點表（補充規格包 ↔ 本作 id、稽核、狀態、指名的測試）→ docs/batches/stars_coverage.md；稽核報告在 docs/batches/star_audit/
 tools/freeze_sp_baseline.mjs 凍結單人逐 tick 基準（tests/baseline/；已凍結的不覆蓋；多人工作期間不要 --force）
@@ -53,7 +53,7 @@ src/content/               ── 遊戲資料（穩定 ID）──
   skills.js                技能：女武神專屬＋常見技能（任何槽可裝）
   skills_flinttrail.js / skills_rimeforge.js / skills_rivetshade.js  三位規格角色的技能資料
   skill_fx_recipes.js      每個技能／精華的 pixelfx 特效配方（依名稱與說明挑選，可混合；規則見 docs/CONTENT_RULES.md）
-  fx_facts.js              特效事實：每個特效「自己的事」只寫在這裡（照判定縮放的選項與倍率、原始半徑、方向偏移、手的位置、亮度上限、聲音家族、會不會畫身體、能不能當技能特效、不經配方直接用的），以及「判定形狀 → 特效大小」唯一的一份換算（hitSize、fxFit；配方只寫 fit: true）；播放器、音效、內容規約都讀它（docs/FX_PIPELINE.md「特效事實」）；fx_measured.js＝量測工具產生的資料（有哪些特效、大小選項預設值、實際畫到的範圍；不要手改）
+  fx_facts.js              特效事實：每個特效「自己的事」只寫在這裡（照判定縮放的選項與倍率、原始半徑、方向偏移、手的位置、亮度上限、聲音家族、會不會畫身體、能不能當技能特效、不經配方直接用的）、名稱 → 檔案的對應（fxFile：原本的特效庫／擴充版 ext/／自製 custom/），以及「判定形狀 → 特效大小」唯一的一份換算（hitSize、fxFit；配方只寫 fit: true）；播放器、音效、內容規約都讀它（docs/FX_PIPELINE.md「特效事實」）；fx_measured.js＝量測工具產生的資料（有哪些特效、大小選項預設值、實際畫到的範圍；不要手改）
   buff_fx.js               持續型增益「身上特效」的配方零件（orbitAura、riseAura、ringAura、glintAura、heldFx；hold 看模擬狀態 onState／onBuff／ON_OVERRIDE；規則見 docs/CONTENT_RULES.md）
   fx_recipes.js            其他所有戰鬥特效的配方：事件 EVENT_FX、英雄普攻 HERO_FX、投射物 PROJECTILE_FX、敵方範圍 AREA_FX、區域 ZONE_FX、個別敵人 ENEMY_FX、幻膚 MIRAGE_FX（docs/FX_PIPELINE.md）
   content_tags.js          描述標籤（由資料推導：終極、元素、攻擊效果、硬控…）
@@ -145,6 +145,7 @@ src/render/                ── 畫面（只讀模擬）──
   zone_packs/              區域包的畫面（敵人繪製器 painters、新風格登記 styled（招式樣式、階段分類、外觀旗標）、地面／樹冠／場景物件主題 themes；選用 projectiles＝投射物 style 畫法、draws＝每幀 top／overlay），index.js 合併進 draw_world／ground／lighting／renderer；各區敵人的新風格繪製器在 zone_<區>_sprites.js，特殊首領一位一個 zone_special_<首領>_sprites.js（zone_special_<首領>.js 只留主題、場景物件、流程畫面）
   interact_marks.js        「可以互動」的畫面提示：礦石本體、腳下呼吸光圈、頭上小菱形、混沌漩渦（3 選 1 上方）
   pixelfx_guard.js         pixelfx 安全護欄：vendor Painter.line 遇到 NaN 座標不再無限迴圈（影連矢當機）
+  pixelfx_cores.js         兩套特效庫核心的入口（原本的＋擴充版 ext/）：照名稱載入特效模組、用對的核心建立實例；fx_bridge.js 與離線工具都經過它
   pixelfx_scale.js         pixelfx 通用縮放（Painter 座標多乘倍率；配方 scale／fitScale: true／stretchY，fx_bridge 畫之前設定）
   event_fx.js              事件 → 查配方表（fx_recipes.js）播特效＋震動、閃光、標記（不自己畫）
   fx_player.js             特效配方播放器（全遊戲共用）：位置／方向／大小／顏色、跟隨、敵人精靈當特效身體、投射物本體與命中；英雄身上的持續型增益（hold "state"／"buff"／"override" 讀模擬狀態，heroBuffActive）
@@ -209,6 +210,7 @@ src/net/                   ── 多人連線（docs/MULTIPLAYER_HANDOFF.md、d
   mp_boot.js               多人的啟動：大廳控制器（房間碼、邀請連結 ?room=碼、開始後交出 mp 物件）＋開發用入口（?mp=host｜join&room=代號）
 src/bot/autopilot.js       確定性機器人（測試與示範）；route.js 機器人選路（自由地圖）
 src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
+src/vendor/pixelfx_ext/    第三方 MIT 擴充特效庫 pixelfx-extended（整份原樣，有自己的核心；不要直接改）：配方裡的名稱開頭 "ext/"，只用原本沒有的 172 個；docs/FX_PIPELINE.md「特效庫的兩個來源」
 src/vendor/peerjs/         第三方 MIT WebRTC 函式庫 PeerJS 1.5.5（不要直接改；只有多人用 WebRTC 時載入）
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
                            共用的測試場地（測試一律從這裡搭房間，缺場景就擴充它）：arena.mjs（emptyRoom 空房間、skillArena 技能測試場、enemyArena 區域敵人場、bossArena＋bossReady 首領場、heroSetups 多位英雄；idle 不按鍵的輸入、advance 推進 N 個 tick、startingGear／equip 配裝）、arena.test.mjs（它自己的測試）、arena_guard.mjs（自動檢查：測試檔自己建房間或自己再寫一份不按鍵輸入就失敗；例外清單附原因）；用法範例 docs/BATCH_GUIDE.md「測試怎麼寫」；

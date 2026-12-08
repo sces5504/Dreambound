@@ -12,8 +12,8 @@
 | #10 | 安全網（解析結果快照）＋「改之前」的畫面＋對照頁骨架 | 無 | **做完（2026-12-08）** |
 | #11 | 特效事實 module（只搬事實，畫面不變） | #10 | **做完（2026-12-08）** |
 | #12 | 判定形狀 → 特效大小；配方不再寫特效庫的選項名稱（修 12 筆無效設定） | #11 | **做完（2026-12-08）** |
-| **#17** | 擴充特效庫（pixelfx-extended）——2026-12-08 使用者回饋後新增 | #12 | 還沒開始（**下一張**） |
-| **#18** | 水平線的圓形特效加上垂直軸（冰殼爆裂、碎骨衝撞這類）——同上新增 | #17 | 還沒開始 |
+| **#17** | 擴充特效庫（pixelfx-extended）——2026-12-08 使用者回饋後新增 | #12 | **做完（2026-12-08）** |
+| **#18** | 水平線的圓形特效加上垂直軸（冰殼爆裂、碎骨衝撞這類）——同上新增 | #17 | 還沒開始（**下一張**） |
 | #13 | 修稽核清單的圓形、區域與精華（A2、A4） | #18 | 還沒開始 |
 | #14 | 修稽核清單的扇形與長方形（A1、A3） | #13 | 還沒開始 |
 | #15 | 手寫的技能畫面換成特效配方——**範圍縮小：只換格擋的弧線**（見下面的回饋） | #14 | 還沒開始 |
@@ -233,6 +233,25 @@
   - 煉獄烈焰：暗焰是瘦高的，放到跟落點一樣寬（2.48 倍）會高出畫面一大截，配方寫 `k: 0.7`（1.74 倍）。**放大後火焰變成點狀**（整體縮放把粒子的間距也拉開），使用者看對照頁時可能會要換特效。
 - 對照頁：14 張「改之後」在 `docs/img/fx_compare/after/`；`items.mjs` 的項目多一個 `fixed` 欄位（改了什麼、要注意什麼），顯示在卡片上（綠字）。之後的票照樣填。
 - `npm test` 1352 過。瀏覽器看過：對照頁；遊戲載入沒有錯誤；圖鑑預覽放煉獄烈焰，放大的暗焰在真正的畫面上有出現（一樣是點狀）。**蓄力墨雨的咒印沒有在遊戲畫面上截到**（只閃 0.2 秒、半徑 1 格），只看過離線畫的圖。
+
+## #17 做完留下的東西（2026-12-08）
+
+- **放法**：擴充版整份原樣放在 `src/vendor/pixelfx_ext/`（`core/`＋`fx/`＋`LICENSE`＋`NOTICE.md`，4.4 MB）。來源 `github.com/hanhandi-git/pixelfx-extended`，分支 `dev/cocos`，commit **`af58e6b276e5c7fa98277d19fd9cd0e6a5c01d45`**（2026-11-10）。沒帶進來的只有不是特效的東西：`gallery/`（裡面的字型不是 MIT）、`cocos/`、`tools/`、`tests/`、`docs/`、`skills/`、`src/encounters/`。
+- **跟票上寫的不一樣的地方**：票說「先確認新特效在現有核心上畫得出來」。實際上新特效用到新核心才有的東西（`path`、`fields`、`SDF`、武器、角色…），五個分類的共用檔也不同，所以不拿舊核心硬跑：擴充版帶**自己的核心**，兩套核心並存，原本的一個位元都沒動。**沒有因為技術原因加不進來的特效**（172 個全部量得到）。
+- **名稱**：擴充的特效叫 `ext/<分類>/<名>`。兩邊都有的 244 個只用原本的（擴充版的同名檔案留在資料夾裡不登記；其中 `fire/fireball`、`ui/combo-counter` 內容不同，另外 4 個分類共用檔與 `categories.js`、`index.js` 不同）。所以新登記的是 **172 個**：`weapons` 38、`pickups` 13、`ui` 13、`melee` 12、`ninjutsu` 12、`dnf` 11、`mobs` 10、`world` 9、`dragonball` 8、`thrown` 8、`lightning` 7、`fanren` 6、`senjutsu` 6、`miku` 5、`kami` 4、`konosuba` 4、`spawn` 4、`arcane` 1、`impacts` 1。
+- **程式**：
+  - `src/content/fx_facts.js`：`fxFile(name)`（名稱 → 檔案，全專案唯一的一份）、`fxFromExt(name)`；聲音家族與禁用的規則先去掉 `ext/` 再比。
+  - `src/render/pixelfx_cores.js`（新）：`loadFxModule(name)`、`createFxFor(name, mod, opts)`。擴充版的核心第一次用到才載入（沒有配方用到 `ext/` 時遊戲不會下載它）；它的 `Painter` 也裝上護欄（`pixelfx_guard.js` 的 `guardPainter`）與通用縮放（`pixelfx_scale.js` 的 `scalePainter`）。
+  - 原本六處寫死路徑的地方都改成讀 `fxFile`／`loadFxModule`：`fx_bridge.js`、`tools/fx_compare/recorder.mjs`、`render.mjs`、`tools/fx_measure.mjs`、`tests/fx_facts.test.mjs`（磁碟清單改用量測工具 export 的 `listFx()`）、`tests/fx_recipes.test.mjs`、`tests/skill_fx.test.mjs`。
+  - `tools/fx_measure.mjs`：多量擴充版（加在資料檔最後，既有 263 筆一個字都沒變）；`--verbose` 每個特效印一行。`render.mjs` 的 `footprint()` 改成沿用同一個實例往後播（幾張 `world` 地圖建立一次要一兩秒，原本每個時間點重建會跑十幾分鐘）；現在整份量測約 36 秒。
+- **分類**（看過每個不確定的特效離線畫的圖；只看了前 1.6 秒）：
+  - 聲音家族（分類）：`dnf`、`thrown`＝blade；`dragonball`＝beam；`konosuba`＝explosion；`kami`＝holy；`fanren`、`miku`、`ninjutsu`、`senjutsu`＝arcane；跟原本同名的分類沿用。個別改的 14 個寫在 `FACTS` 最後一段（雷、火、水、土、風刃…）。`weapons`／`world`／`mobs` 沒有家族。
+  - 禁用（不能寫進記憶／精華配方；檔案都留著）：整個分類 `weapons/`、`world/`、`mobs/`（＋原本就禁的 `pickups/`、`ui/`）；個別 11 個：`dnf/blood-cleaver`、`chain-blade`、`hell-cannon`（武器擺設）、`dnf/dust-gunner`、`ghost-slayer`（角色）、`fanren/palm-heaven-bottle`（瓶子）、`ninjutsu/shadow-clone`（畫出人）、`konosuba/explosion-strike`、`explosion-ritual`、`dragonball/solar-flash`（整個畫面閃白）、`miku/encore`（數字與舞台燈）。
+  - **`meta.actor` 不能拿來判斷「是不是人物動作」**：`ext/melee` 12 個、`ninjutsu`、`senjutsu`、`dragonball`、`thrown` 都標 `actor: 2`，但畫出來只有刀光／光束／暗器，沒有人（原本的 `melee/sword-slash` 也是這樣）。所以這幾類沒有整類禁用。
+  - 拿不準、沒禁的：`ninjutsu/earth-wall`、`water-wall`（一道牆，可能擋視野）、`spawn/goblin-death`、`impacts/goblin-hit`（帶血）。真的要用時再看。
+- **給 #18 的線索**（本來就畫成橢圓地面、有上下厚度的）：`ext/konosuba/explosion-chant`（紅色法陣，循環）、`ext/konosuba/explosion-crater`（焦黑的坑）、`ext/arcane/flow-seal`、`ext/lightning/storm-sigil`、`ext/lightning/static-cage`、`ext/spawn/talisman-suppression`、`ext/spawn/shanhaijing-summon`（火圈）、`ext/kami/magatama-six`、`ext/miku/vocal-burst`、`ext/dnf/awakening-burst`（腳下的圈）。冰與土的還沒看到現成的；`fx_measured.js` 的 `box` 可以篩（下＝第 4 個數字明顯大於 0 的才有前後厚度）。
+- **字型的事**：擴充版 `core/font-han-data.js` 是 5×5 的中文字點陣，檔頭寫由 `tools/gen-han-glyphs.py` 產生（那支工具從系統字型轉成點陣；沒帶進來）。只有畫文字的介面特效會用到，遊戲目前沒有用。
+- 驗證：`git diff -- src/vendor/pixelfx` 空的；解析結果快照跟基準完全一樣；`fx_measured.js` 只有新增 172 行；`npm test` 1354 過（多 2 個）；模擬與基準沒動。瀏覽器（`?mute=1`）用真正的 `fx_bridge` 播過 4 個 `ext/` 特效＋1 個原本的，倍率 1 與 1.6 都畫得出來、寬度照倍率變。離線也量過 `ext/` 特效縮放 0.5／1.6 的範圍。
 
 ## 會出事的地方
 

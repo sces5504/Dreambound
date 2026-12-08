@@ -4,20 +4,19 @@
 //   color → 貼到 scene 畫布；light → 以加法貼到 emissive 畫布（會被 bloom 放大）。
 // 純顯示層：特效自己的隨機數不影響模擬。呼叫者：renderer.js（rc.fx），播放一律經過 fx_player.js。
 
-import { createFx, createFrame } from "../vendor/pixelfx/core/index.js";
+import { createFrame } from "../vendor/pixelfx/core/index.js";
 import "./pixelfx_guard.js"; // 擋下 vendor Painter.line 遇到 NaN 座標時的無限迴圈
 import { setPaintScale } from "./pixelfx_scale.js"; // 通用縮放（配方的 scale，或 fit 算出來的倍率 → extra.scale）
+import { loadFxModule, createFxFor } from "./pixelfx_cores.js"; // 兩套特效庫（原本的＋擴充版 "ext/…"）各用自己的核心
 import { makeCanvas } from "./pixel.js";
 import { allFxNames } from "../content/fx_recipes.js";
 import { directFx } from "../content/fx_facts.js";
 
 // 預先載入的特效：所有配方表（src/content/fx_recipes.js、skill_fx_recipes.js）用到的名稱，由 fx_recipes.allFxNames() 自動列出。
-// 名稱 "custom/<名>" 是專案自製、介面同 pixelfx 的模組（src/render/fx_custom/，規則見 docs/FX_PIPELINE.md）。
+// 名稱 "custom/<名>" 是專案自製、介面同 pixelfx 的模組（src/render/fx_custom/，規則見 docs/FX_PIPELINE.md）；
+// "ext/<分類>/<名>" 是擴充特效庫（src/vendor/pixelfx_ext/）。名稱 → 檔案的對應在 src/content/fx_facts.js 的 fxFile。
 // 另外幾個不經配方、直接用名稱產生的環境／介面特效（營火、火盆、祭壇光柱、幻膚狀態圖示；特效事實標 direct 的），以及素材清單（assets.js）的特效由 renderer 預載。
 const FX_NAMES = [...new Set([...allFxNames(), ...directFx()])];
-/** 特效名稱 → 模組路徑。 */
-export const fxModulePath = (name) => (name.startsWith("custom/") ? `./fx_custom/${name.slice(7)}.js` : `../vendor/pixelfx/fx/${name}.js`);
-
 export function createFxBridge() {
   const modules = new Map();
   let ready = false;
@@ -27,7 +26,7 @@ export function createFxBridge() {
   const loading = new Map();
   /** 載入特效模組（同名只載一次）。技能配方用到的特效在建立畫面時由 preload 預先載入。 */
   const loadOne = (name) => {
-    if (!loading.has(name)) loading.set(name, import(fxModulePath(name)).then((m) => modules.set(name, m)).catch((err) => console.warn("pixelfx 載入失敗", name, err)));
+    if (!loading.has(name)) loading.set(name, loadFxModule(name).then((m) => modules.set(name, m)).catch((err) => console.warn("pixelfx 載入失敗", name, err)));
     return loading.get(name);
   };
   const load = Promise.all(FX_NAMES.map(loadOne)).then(() => { ready = true; });
@@ -60,7 +59,7 @@ export function createFxBridge() {
     spawn(name, x, y, opts = {}, extra = {}) {
       const mod = modules.get(name);
       if (!mod) { loadOne(name); return null; } // 還沒載入：開始載入，這次先不播
-      const fx = createFx(mod, { seed: (Math.random() * 1e6) | 0, ...opts });
+      const fx = createFxFor(name, mod, { seed: (Math.random() * 1e6) | 0, ...opts });
       if (extra.skip > 0) fx.update(extra.skip); // 略過開頭（讓有前搖的特效在命中瞬間就到主要畫面）
       const inst = { fx, x, y, follow: extra.follow ?? null, until: extra.until ?? null, layer: extra.layer ?? "front", scale: extra.scale ?? 1, scaleY: extra.scaleY ?? extra.scale ?? 1, speed: extra.speed ?? 1 };
       live.push(inst);

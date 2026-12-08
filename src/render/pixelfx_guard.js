@@ -8,12 +8,15 @@ import { Painter } from "../vendor/pixelfx/core/painter.js";
 
 const LIMIT = 1e5; // 畫布像素座標合理範圍（遠超過任何畫面）
 
-const line = Painter.prototype.line;
-if (!line.guarded) {
+/** 給一個 Painter 類別裝上護欄（同一個類別只裝一次）。擴充特效庫有自己的 Painter，由 pixelfx_cores.js 載入時再呼叫一次。 */
+export function guardPainter(PainterClass) {
+  const line = PainterClass.prototype.line;
+  if (line.guarded) return;
   const safe = function (x0, y0, x1, y1, c, a) {
     if (!(Math.abs(x0) < LIMIT && Math.abs(y0) < LIMIT && Math.abs(x1) < LIMIT && Math.abs(y1) < LIMIT)) return; // NaN 也會在這裡被擋下
     return line.call(this, x0, y0, x1, y1, c, a);
   };
   safe.guarded = true;
-  Painter.prototype.line = safe;
+  PainterClass.prototype.line = safe;
 }
+guardPainter(Painter);

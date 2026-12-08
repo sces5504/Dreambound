@@ -4,6 +4,7 @@
 
 1. **範圍（使用者 2026-11-30 補充）**：限制只管**攻擊的特效**——英雄普攻、記憶、精粹、敵人與首領招式、投射物（本體與命中）、受擊、死亡。
    這些一律用 pixelfx（github.com/patch-gg/pixelfx，`src/vendor/pixelfx`，不要改 vendor），透過配方表播放。
+   2026-12-08 起特效庫有**兩個來源**：原本的，加上擴充版（`src/vendor/pixelfx_ext`，名稱開頭 `ext/`）；怎麼找見下面「特效庫的兩個來源」。
    其他（撿取、掉落、升級、祭壇、房間修飾器、門、轉場、畫面淡入淡出、環境、介面）**沒有限制**；這次已經一起改成配方（能用就保留）。
 2. **不要全部長一樣**：依招式／記憶／精粹／事件的**名稱與說明**（`locale.js`、`enemy_codex_text.js`、規格的演出描述）挑特效，
    用換色（`color`／`pal`）、大小（`fit`／`k`／`opts`）、速度（`speed`／`life`）、兩三個特效搭配做出差異；同一個特效不要到處重複。
@@ -66,6 +67,24 @@
 | 不能當技能特效 | 檔內的禁用清單；`fxBanned()` | 內容規約、測試 |
 | 不經配方直接用（要預載） | `direct`；`directFx()` | `fx_bridge.js` |
 | 有哪些特效、大小選項的預設值、實際畫到的範圍 | `fxKnown()`、`fxMeasured()` | 內容規約（打錯名稱載入就失敗）、測試 |
+
+### 特效庫的兩個來源（2026-12-08，票 #17）
+
+| 來源 | 資料夾 | 配方裡的名稱 | 數量 |
+|---|---|---|---|
+| 原本的 pixelfx | `src/vendor/pixelfx/fx/<分類>/<名>.js` | `<分類>/<名>`（例 `ice/frost-nova`） | 244 |
+| 擴充版 pixelfx-extended | `src/vendor/pixelfx_ext/fx/<分類>/<名>.js` | `ext/<分類>/<名>`（例 `ext/lightning/storm-sigil`） | 172 |
+| 專案自製 | `src/render/fx_custom/<名>.js` | `custom/<名>` | 19 |
+
+- 擴充版是原本那個特效庫的延伸版（github.com/hanhandi-git/pixelfx-extended，MIT；授權與來源聲明在資料夾裡的 `LICENSE`、`NOTICE.md`），整份原樣放進來，**有自己的核心程式**（`src/vendor/pixelfx_ext/core/`，比原本的新）。兩邊都不要改。
+- **兩邊都有的特效（244 個）一律用原本的**：`ext/` 只登記原本沒有的 172 個。擴充版資料夾裡同名的檔案留著不用（其中 `fire/fireball`、`ui/combo-counter` 內容跟原本的不同）。
+- 名稱 → 檔案只有一份對應：`fx_facts.js` 的 `fxFile(name)`。兩套核心各畫各的：`src/render/pixelfx_cores.js`（`ext/` 的特效用擴充版的 `createFx`；擴充版的核心第一次用到才下載；護欄與通用縮放兩邊都裝了，所以 `fit: true`、`scale` 對 `ext/` 一樣有效）。
+- **挑特效怎麼找**：先看原本的，再看 `ext/`。`src/content/fx_measured.js` 列出全部 435 個名稱與每個實際畫到的範圍（`box`＝[左, 右, 上, 下]）；想知道樣子：每個特效檔案的 `meta`（或開頭的註解）有一段英文描述；要看圖就用 `tools/fx_compare/render.mjs` 的 `renderStrip` 離線畫成 PNG。
+- 擴充版多的分類與能不能當技能特效（禁用清單在 `fx_facts.js`，規則先去掉 `ext/` 再比）：
+  - 可以用：`melee`（12 個新的刀光）、`lightning`（7）、`arcane`、`impacts`、`spawn`、`thrown`（飛行的暗器）、`ninjutsu`、`senjutsu`、`dragonball`、`kami`、`fanren`、`konosuba`、`miku`、`dnf`——個別禁用的除外（畫物件或人物的、整個畫面閃白的）。
+  - 不能當技能特效：`weapons`（武器擺設）、`world`（整張戰鬥地圖）、`mobs`（小怪本體）、`pickups`、`ui`。這些留在庫裡，場景、介面、過場可以直接用。
+  - 有幾個分類的名字來自現成作品：那只是資料夾名稱，玩家看不到。**玩家看得到的記憶、精華、招式名稱照舊要原創**，配方的註解與說明文字不要拿這些分類名當招式名。
+- 新分類的聲音家族也在 `fx_facts.js`（分類 → 家族；分類裡混了別種元素的個別寫）。用到一個 `ext/` 特效之前先看它的家族對不對。
 
 - 最後一列的資料在 `src/content/fx_measured.js`，由 `node tools/fx_measure.mjs` 產生（每個特效用預設選項離線播一次；`--check` 只比對）。**新增自製模組或更新特效庫之後要重跑**，不然 `fx_facts.js` 與內容規約會說「沒有這個特效」。
 - 這個檔只有資料與純函式（不碰畫面、不載入特效模組），放在 `src/content/` 是因為內容規約、音效、畫面三邊都要讀它。模擬不讀它。
@@ -146,7 +165,7 @@
 
 ## 驗收
 
-- `tests/fx_recipes.test.mjs`：每個名稱都存在（vendor 或 fx_custom）、場景事件不用禁用特效（例外 WORLD_OK：碎裂死亡、收集光點、回復球上的愛心 `pickups/heart-pickup`——回復球本身就是道具，`orb.drop` 跟著球、球沒了就停）、身體類特效都有 `actor: "required"`、記憶與精華配方都存在、`src/render` 沒有舊 vfx 手畫呼叫。
+- `tests/fx_recipes.test.mjs`：每個名稱都存在（兩個特效庫或 fx_custom）、場景事件不用禁用特效（例外 WORLD_OK：碎裂死亡、收集光點、回復球上的愛心 `pickups/heart-pickup`——回復球本身就是道具，`orb.drop` 跟著球、球沒了就停）、身體類特效都有 `actor: "required"`、記憶與精華配方都存在、`src/render` 沒有舊 vfx 手畫呼叫。
 - 瀏覽器（`?mute=1`、`__db.freeze(true)`、直接 `__db.renderer.handleEvents([...], world)` 送事件再 `renderer.render` 推幀）看過：普攻（兩個方向＋鏡像）、記憶投射物、精粹觸發、敵人扇形（榆槌）、首領光束／刻輪光掃／吼叫、連鎖閃電、敵人衝刺與閃現（用自己的精靈）、八種投射物本體與命中、一般與首領死亡（精靈燃盡／瓦解）、受擊、掉落、撿取、升級、熔脊護盾／熔岩池。
 - 效能：25 發首領光彈同時在場約 12 ms／幀（推 1/30 秒、含 pixelfx 120 Hz 子步）；一般場面 < 2 ms。
 

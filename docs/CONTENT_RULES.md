@@ -59,7 +59,7 @@
 - **只寫配方，不寫畫面程式**：記憶／精華在 `skill_fx_recipes.js`；事件、英雄、投射物、敵方範圍攻擊、個別敵人與區域在 `src/content/fx_recipes.js`（`EVENT_FX`、`HERO_FX`、`PROJECTILE_FX`、`AREA_FX`、`ENEMY_FX`、`ZONE_FX`）。播放一律經 `src/render/fx_player.js`。
 - **禁止**在 `src/render` 用 `vfx.slash／thrust／beam／ring／impact／burst／decal`（已刪除）或自己畫粒子、圓環、光束、幾何投射物；測試 `tests/fx_recipes.test.mjs` 會擋。
 - 新敵人：在 `ENEMY_FX` 依圖鑑說明寫 `area`（依形狀）或 `<招式名>`、需要時 `proj`／`death`；沒寫就用區域預設與通用表。新投射物 style 要在 `PROJECTILE_FX` 加本體與命中。
-- pixelfx 沒有合適的：在 `src/render/fx_custom/` 寫 pixelfx 介面的模組（同像素格、`fit` 色盤、遞色），配方用 `custom/<名>`。
+- 特效庫有兩個來源：原本的 `<分類>/<名>` 與擴充版 `ext/<分類>/<名>`（`docs/FX_PIPELINE.md`「特效庫的兩個來源」）；兩邊都沒有合適的：在 `src/render/fx_custom/` 寫 pixelfx 介面的模組（同像素格、`fit` 色盤、遞色），配方用 `custom/<名>`。
 
 ## 說明模板（介面自動填數值）
 

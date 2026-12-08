@@ -11,8 +11,10 @@ let pending = 1, pendingY = 1;
 /** 下一個 draw 用的倍率（fx_bridge 每個實例畫之前設定，畫完設回 1）。ky：上下另外的倍率（特效自己的座標，旋轉之前；例：把側視的扁橢圓拉圓）。 */
 export function setPaintScale(k, ky = k) { pending = k > 0 && Number.isFinite(k) ? k : 1; pendingY = ky > 0 && Number.isFinite(ky) ? ky : pending; }
 
-const P = Painter.prototype;
-if (!P.scaled) {
+/** 給一個 Painter 類別裝上通用縮放（同一個類別只裝一次）。擴充特效庫有自己的 Painter，由 pixelfx_cores.js 載入時再呼叫一次。 */
+export function scalePainter(PainterClass) {
+  const P = PainterClass.prototype;
+  if (P.scaled) return;
   const reset = P.reset, place = P.place;
   P.reset = function () { this.k = 1; this.ky = 1; return reset.call(this); };
   P.place = function (x, y, flip, angle) { this.k = pending; this.ky = pendingY; return place.call(this, x, y, flip, angle); };
@@ -22,3 +24,4 @@ if (!P.scaled) {
   P.fromY = function (sx, sy) { const dx = sx - this.tx, dy = sy - this.ty; return (-dx * this.sn + dy * this.cs) / (this.ky ?? 1); };
   P.scaled = true;
 }
+scalePainter(Painter);

@@ -1,14 +1,12 @@
 // 統一特效管線的規約（docs/FX_PIPELINE.md）：所有配方表（src/content/fx_recipes.js、skill_fx_recipes.js）用到的特效都存在
-// （vendor/pixelfx 或專案自製的 src/render/fx_custom/）、沒有遮擋視野的特效、畫面程式裡沒有手畫特效的舊 vfx 呼叫。
+// （vendor/pixelfx、擴充的 vendor/pixelfx_ext 或專案自製的 src/render/fx_custom/）、沒有遮擋視野的特效、畫面程式裡沒有手畫特效的舊 vfx 呼叫。
 import fs from "node:fs";
 import { allFxNames, EVENT_FX, PROJECTILE_FX, AREA_FX, ZONE_FX, ENEMY_FX, HERO_FX, MIRAGE_FX } from "../src/content/fx_recipes.js";
-import { fxBanned } from "../src/content/fx_facts.js";
+import { fxBanned, fxFile } from "../src/content/fx_facts.js";
 import { createContent } from "../src/content/index.js";
 
-const vendor = new URL("../src/vendor/pixelfx/fx/", import.meta.url);
-const custom = new URL("../src/render/fx_custom/", import.meta.url);
 const render = new URL("../src/render/", import.meta.url);
-const exists = (name) => (name.startsWith("custom/") ? fs.existsSync(new URL(`${name.slice(7)}.js`, custom)) : fs.existsSync(new URL(`${name}.js`, vendor)));
+const exists = (name) => fs.existsSync(new URL(`../src/${fxFile(name)}`, import.meta.url));
 // 記憶的禁用表之外，場景事件可以用的：碎裂死亡（用敵人自己的精靈當身體，不會畫出假人）、收集光點（是爆散，不是道具）、
 // 回復球上的愛心（回復球本身就是地上的道具，orb.drop 跟著球、球被撿就停，2026-11-30）
 const WORLD_OK = ["spawn/shatter-death", "pickups/collect-burst", "pickups/heart-pickup"];
@@ -16,7 +14,7 @@ const walk = (v, fn) => { if (Array.isArray(v)) v.forEach((x) => walk(x, fn)); e
 const files = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? (d.name === "vendor" ? [] : files(new URL(`${d.name}/`, dir))) : d.name.endsWith(".js") ? [new URL(d.name, dir)] : []));
 
 export default {
-  "每個配方表的特效檔案都存在（vendor/pixelfx 或 render/fx_custom）"(t) {
+  "每個配方表的特效檔案都存在（特效庫、擴充特效庫或 render/fx_custom）"(t) {
     for (const name of allFxNames()) t.ok(exists(name), `${name} 不存在`);
   },
   "場景事件的配方沒有遮擋視野或側視人物動作的特效"(t) {
