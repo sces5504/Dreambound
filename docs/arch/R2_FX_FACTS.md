@@ -44,7 +44,7 @@
 - **手寫畫面只換格擋的弧線**。架式的腳下光、護盾圈、殘影、蓄力時武器上的光線、標記的準星圈保留手寫，不要動。#15 只做格擋；#16 的「手寫技能畫面」檢查把這五項列成允許清單。下面「手寫畫面在哪」那張表除了第一列都只是紀錄。
 - **特效庫多一個來源**（票 #17）。「只能用特效庫」的特效庫現在包含擴充版。2026-12-08 查到的（沒下載，只看了 repo 的資料）：
   - 它是現有特效庫上游（`patch-gg/pixelfx`）的 fork，MIT，預設分支 `dev/cocos`，有 `LICENSE` 與 `NOTICE.md`（部分特效改寫自別的 MIT 專案）。
-  - `src/fx/` 約 416 個特效（專案現有 244 個）。多的分類：`weapons` 38、`thrown` 8、`world` 9、`mobs` 10，以及以現成作品命名的 `dnf`、`dragonball`、`fanren`、`konosuba`、`miku`、`ninjutsu`、`senjutsu`、`kami`。**後面這幾個不加**（專案的名稱與素材要原創；我的判斷，票上寫了拿不準的要問使用者）。既有分類的數量也變了（`melee` 24、`lightning` 18、`pickups` 24、`ui` 25…），裡面有新的。
+  - `src/fx/` 約 416 個特效（專案現有 244 個）。多的分類：`weapons` 38、`thrown` 8、`world` 9、`mobs` 10，以及以現成作品命名的 `dnf`、`dragonball`、`fanren`、`konosuba`、`miku`、`ninjutsu`、`senjutsu`、`kami`。**使用者 2026-12-08 決定：「全部都加」**（這幾個分類也加進來；我原本建議不加）。特效模組的名稱玩家看不到；玩家看得到的記憶、精華、招式名稱照舊要原創，配方註解與說明文字不要拿這些分類名當招式名。既有分類的數量也變了（`melee` 24、`lightning` 18、`pickups` 24、`ui` 25…），裡面有新的。
   - 它的 `src/core/` 可能比 `src/vendor/pixelfx/core/` 新：不能換掉現有的核心（會改到現有特效的畫面），先確認新特效在現有核心上畫得出來。
   - 加進來之後要重跑 `node tools/fx_measure.mjs`，`fx_facts.js` 的禁用清單與分類 → 聲音家族要涵蓋新分類；`tools/fx_measure.mjs`、`fx_bridge.js` 的 `fxModulePath`、`recorder.mjs` 的 `fxModuleUrl`、`tests/fx_facts.test.mjs` 的 `onDisk` 都假設「特效庫一個資料夾＋自製一個資料夾」，放法決定後這四處要一起改。
 - **畫成一條水平線的圓形特效要有垂直軸**（票 #18）。#12 只把寬度對上，樣子還是側視的一條線。被點名的：冰殼爆裂、寒冰衝刺（同一個 `ice/frost-nova`）、碎骨衝撞（`nature/quake`）。對照組（他說好的樣子）：聖土庇護的 `holy/heal-aoe`、迴響法陣的 `arcane/rune-circle`。
