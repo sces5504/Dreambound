@@ -89,6 +89,9 @@ function growAttrs(geo, defs, cap) {
     a.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute(name, a);
   }
+  // three.js 第一次畫就把「最多畫幾個實例」記在 geo._maxInstanceCount（＝當時屬性的容量），換了更大的屬性也不會重算：
+  // 不清掉的話，長大以後還是只畫前 64 個（排在後面的立牌整批消失；靈薄獄房間 150 個立牌時看得到，#38 發現）。
+  delete geo._maxInstanceCount;
 }
 
 /** 包住 WebGL 的貼圖上傳函式，數每次呼叫與位元組（證明穩定狀態沒有重傳；量測頁看）。 */

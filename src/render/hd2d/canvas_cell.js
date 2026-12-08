@@ -3,7 +3,7 @@
 // 自己逐像素填進一張 RGBA 緩衝，最後轉成 PixelBuffer（atlas.js 要的格式）。node 裡也能跑（場景描述快照記格的大小，要在 node 算得出來）。
 // 舊畫面分兩層（ctx＝場景、em＝發光）：這裡也是兩層，畫完把發光層疊在場景層上面。沒有反鋸齒（像素圖本來就不要）。
 // 立牌的著色器丟掉不透明度 < 0.5 的像素（three_scene.js）：很淡的光暈（發光層 0.1–0.4）在格裡會消失，留給光影（#36）。
-// 呼叫者：room_objects.js、marks_enemy.js（衍生格：剪影、外框）。
+// 呼叫者：room_objects.js、marks_special.js（衍生格：剪影、外框）。
 
 import { PixelBuffer } from "../pixel.js";
 

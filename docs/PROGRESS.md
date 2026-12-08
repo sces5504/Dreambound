@@ -1,3 +1,16 @@
+## 2026-12-09 HD-2D #38：房間物件與特殊記號
+
+- 分支 `hd2d`（`?view=hd2d`）。房間物件全部看得到：出口與傳送祭壇的石環、祭壇（台座＋晶核）、礦石、商人、商人的貓、營火柴堆、房間修飾器的道具與祭壇、選項珠與漩渦、遺魂、夢魘之石、伏擊召喚陣、遙憶的幻影、燃燒的樹、靈薄獄外圍結晶是立牌（`src/render/hd2d/room_objects.js`；舊畫面直接畫在畫布上的經 `canvas_cell.js` 的假 2D context 畫進貼圖集，會動的切成固定 12–16 格循環）。
+- 房門的荊棘與符文圈、出口傳送門、傳送祭壇、營火火焰、祭壇光柱：舊畫面同一份 `src/render/room_fx.js`（多 export `propFireFx`、`altarBeamFx`），`view.js` 接到 #34 的特效層。
+- 特殊記號 `src/render/hd2d/marks_special.js`：幻膚染色、獵人外框（疊在敵人上的衍生立牌）；腳下的環、靈薄獄首領光環、心錨的圈是地面上真的圓（`ground_marks.js`，`three_scene.js` 兩個網格）；頭上的護盾條／菱形／三角／小頭目特技名稱、庇護光圈、聖庇連線、心錨錨鍊、首領餘燼、迷惘邊緣加進覆蓋層的記號表；幻膚／詛咒浮空字、清醒夢橫幅在 `overlay_events.js`。
+- 舊畫面：房間物件的畫法從 `draw_world.js` 原樣搬到 `src/render/room_object_art.js`（兩套共用）；`mirage_fx.js`、`hunter_fx.js`、`miniboss_fx.js`、`curse_fx.js` export 小函式。`tests/render_rig.mjs` 錄 400 幀，雜湊跟改之前一樣（逐幀不變）。
+- 修了 three.js 的 `_maxInstanceCount`：超過 64 個立牌（特效 32 個）只畫前面那些，靈薄獄房間的英雄與敵人整批消失（`three_scene.js` growAttrs、`fx_mesh.js`；瀏覽器確認）。
+- 測試：`tests/hd2d_room_objects.test.mjs`（7 個）；`tests/arena.mjs` 多 `markedRoom`（幻膚／獵人／小頭目／靈薄獄／心錨的房間）、`runRoom`（從真的一局走進某種節點），`arena.test.mjs` 有它們的測試；場景描述快照多 `merchant`、`marked` 兩個場景與 `groundMarks`（跟 hd2d 比只多出口石環的立牌與新鍵）。
+- 非正式量測：6.69–10.98／3.63–6.34／5.26–8.82 ms（改之前同時段 6.25–7.03／5.88–6.44／8.24–8.70）；一般戰鬥多的是關著的門的符文圈（1.10 也有）。決定記在 `docs/HD2D.md`「C 段收尾要回報的決定」。施工筆記 `docs/hd2d/S10_ROOM_OBJECTS.md`。
+- 沒做：受擊搖晃（recoil）、手做矩形房間的房門、很淡的光暈（< 0.5 進不了格）；浮空字的事件對應跟 `fx_layer` 的 `rc.markers` 重複，之後收成一份。
+
+下一步：協調者合併（`tests/hd2d_scene/scenes.json` 會衝突，重新產生）；C 段收尾。
+
 ## 2026-12-09 HD-2D #47：過場運鏡、鏡頭震動與縮放
 
 - 分支 `hd2d`（`?view=hd2d`）。事件 → 震動、隊友只留一點點、暴擊推近的接法用 #36 的（`fx_layer.js` 的 rc → `view.js` 交給鏡頭；`mate_feedback.js` 的 `dispatchWithMates`）；#47 同時做的那一份在合併時刪掉，整個新畫面只有一份事件對應。

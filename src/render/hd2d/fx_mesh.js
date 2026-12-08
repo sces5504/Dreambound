@@ -79,6 +79,7 @@ export function createFxMeshes({ renderer, scene }) {
     if (n > ly.cap) {
       ly.cap = Math.max(32, 2 ** Math.ceil(Math.log2(n)));
       for (const [name, size] of ATTRS) { const a = new THREE.InstancedBufferAttribute(new Float32Array(ly.cap * size), size); a.setUsage(THREE.DynamicDrawUsage); ly.geo.setAttribute(name, a); }
+      delete ly.geo._maxInstanceCount; // three.js 記住的「最多畫幾個實例」不會跟著屬性長大（同 three_scene.js growAttrs）
     }
     const g = ly.geo.attributes, W = page.width, H = page.height;
     list.forEach((e, i) => {
