@@ -10,7 +10,7 @@
 
 | 票 | 內容 | 要等誰 | 狀態 |
 |---|---|---|---|
-| #22 | 安全網（畫面回饋與音效輸出的快照）＋盤點工具 | 無 | 還沒做 |
+| #22 | 安全網（畫面回饋與音效輸出的快照）＋盤點工具 | 無 | 做完（2026-12-08） |
 | #23 | 目錄 module（名稱）＋執行時檢查 | #22 | 還沒做 |
 | #24 | 欄位＋執行時檢查欄位 | #23 | 還沒做 |
 | #25 | 消費者對上目錄、收掉現有缺口 | #24 | 還沒做 |
@@ -89,6 +89,24 @@
 - `tests/fx_snapshot.mjs`（第 2 輪）：真的事件經過真的 `event_fx.js`／`skill_fx.js`／`area_hit_fx.js`，記下**最後交給特效庫的東西**（名稱、位置、選項、倍率）。涵蓋：每個記憶施放、每個精華、每隻敵人與首領在預覽世界打一段。**不記**震動、閃光、色差、波紋、標記／橫幅、預警的增減、殘影。
 - 聲音：`tests/audio_events.test.mjs` 檢查「每個事件有對照」「發出位置沒過期」，但沒有任何東西記下 `EVENT_SOUNDS` 的 `play` 實際回傳什麼。
 - 所以 #22 要補兩份快照（畫面回饋、音效輸出），可以直接用 `fx_snapshot.mjs` 產生事件的那一段（它已經會產生約 10 萬筆真的事件）。
+
+### #22 做完之後（2026-12-08）：三份快照與盤點工具
+
+- **三份快照**，一次執行建出來（`tests/event_snapshots.mjs` 的 `buildAllSnapshots()`，同一個行程只算一次；`fx_snapshot.test.mjs` 也用它）：
+  1. 特效解析結果 `tests/fx_snapshot/resolved.json`（第 2 輪的，沒變）；
+  2. 畫面輸出 `tests/event_snapshots/feedback.json`：每個事件經過**真的分派**（`event_fx.js` 與它轉交的子模組）後播了哪些特效＋震動、閃光、光源、波紋、色差類、標記與橫幅、受擊閃白、後座、殘影、屍體、持續效果、循環特效、預警增減、傷害數字；
+  3. 聲音輸出 `tests/event_snapshots/sound.json`：`soundsFor` 對每個事件回傳的清單（照 `src/audio/sfx.js` 的做法記敵人肉質與範圍出手者）。
+  - 比對：`node tests/run_all.mjs snapshot`；只看差異：`node tests/event_snapshots.mjs`（重寫基準 `--write`，這一輪不該用）。
+  - 基準的鍵＝情境（`cast:`、`gem:`、`enemy:`、`run:`、`sample:`），內容照事件名稱分（`n`、含位置的 `hash`、去掉位置的 `ops`／`sounds`）。紅燈時先看是哪個情境、哪個事件名稱。
+  - 事件來源與涵蓋：施放／精華／敵人（跟第 2 輪同一次執行）99 個名稱；重播 29 個凍結的單人腳本（`run:`）再多 37 個；其餘 76 個用 `samples.json` 的一筆樣本在技能測試場重新 `emit`（58 個是整套測試觀察到的真的事件，18 個整套測試發不出來、照原始碼欄位手寫在 `synthetic`）。**原始碼找得到的 212 個名稱全部經過分派**；純轉發的 25 個每個都有播出特效（`event_snapshots.test.mjs` 第 3 條檢查）。
+  - 紅燈看過：`boss.land` 的震動 0.6→0.61、`item.drop` 的音效鍵改名，各自紅（2026-12-08）。
+  - 沒涵蓋的（已知的洞，這一輪不補）：鏡頭導演 `camera_director.js`、隊友回饋 `mate_feedback.js`、HUD 的反應（不在 `event_fx.js` 裡）；聲音只記事件對照表，首領招式每幀看 `e.action` 的聲音（`boss_moves.js` 的 watcher）與介面音不在裡面；持續效果（sustains）只記登記，不跑它之後每幀做的事。
+  - 整套測試的時間：51.4 秒 → 55.8 秒（多了兩份快照與重播 29 個腳本）。
+- **發出事件的掛點**：`src/sim/world.js` 的 `setEmitWatcher(fn)`（回傳原本的，用完還原）。平常是 `null`；`tests/emit_watcher.test.mjs` 證明開與關的事件與逐 tick 雜湊完全一樣。
+- **觀察**：`node tests/run_all.mjs --observe-events=<檔案>`（`tests/event_observer.mjs`：每個名稱的次數、欄位與型別、單人／多人分開、第一個發出它的測試、一筆樣本）。觀察開著跑整套測試 52.2 秒（幾乎沒有多花時間）。
+- **盤點工具** `tools/event_inventory.mjs`：不加參數＝靜態掃描（只印）；`--observe`＝跑整套測試觀察並寫 `docs/arch/R3_EVENT_INVENTORY.md`（自動產生）；`--observed=<檔案>` 讀現成的觀察；`--write-samples` 重寫 `samples.json` 的觀察樣本（手寫的 `synthetic` 保留）。
+- **盤點結果跟 2026-12-08 開工前的數字對過**：發出位置 704（`src/sim` 649、`src/run` 55）、字面名稱 193、算出來的 6 處——都一樣。新的數字：算出來的 6 處可能產生 26 個名稱、其中 19 個只從那裡來，合計 **212 個名稱**；整套測試發出過 194 個；沒發出過 18 個（`anitya.pray`、`boss.partnerDown`、`cat.pet`、`gold.spend`、`smallSoul.gain`、`smallSoul.hit`、`wall.slam`，以及 11 個算出來的：`rmm.devoured`、`rmm.dust`、`rmm.dustLoss`、`rmm.gold`、`rmm.goldLoss`、`rmm.hatredChoose`、`rmm.identity`、`rmm.open`、`rmm.stash`、`rmm.strayMemory`、`rmm.use`）；發出過但原始碼掃描找不到的 0 個。
+- 觀察順便看到的（給 #24）：`cast` 在單人也一定有 `heroId`（發出處自己帶）；`hit` 的 16 個欄位幾乎都是一定有（`targetType` 99.8%）；`essence.proc` 只有 `x`、`y`、`subKind` 一定有，其他都是有時有。
 
 ## 設計上已經決定的（規格裡有，這裡寫檔名）
 

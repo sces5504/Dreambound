@@ -180,40 +180,43 @@ export function castTick(w, cmd) {
   return w.eventLog.slice(n0);
 }
 
-/** 把一個 tick 的事件交給畫面：事件對應 → 每個活著的投射物補本體 → 推進特效時間。 */
-function showTick(stage, world, events) {
-  stage.handleEvents(events, world);
+/**
+ * 把一個 tick 的事件交給畫面：事件對應 → 每個活著的投射物補本體 → 推進特效時間。
+ * tap（選用）＝事件輸出快照的接頭（tests/event_snapshots.mjs）：由它一次交一個事件、記下每個事件的輸出。
+ */
+export function showTick(stage, world, events, tap = null) {
+  if (tap) tap.dispatch(stage, world, events); else stage.handleEvents(events, world);
   for (const e of world.entities) if (e.type === "projectile" && e.alive !== false) stage.fxp.ensureProjectile(e, world);
   stage.step();
 }
 
 /**
  * 真的施放一個記憶，回傳 { records, raw, events }（events＝全部模擬事件，含每個 skill.fx 的判定形狀）。
- * script＝自訂按鍵腳本（預設照槽位）；setup(world)＝開始前先動手腳（例：把記憶升級）；gems＝插在 Q 槽的精華 id。
+ * script＝自訂按鍵腳本（預設照槽位）；setup(world)＝開始前先動手腳（例：把記憶升級）；gems＝插在 Q 槽的精華 id；tap＝見 showTick。
  */
-export function castSkill(modules, skillId, { script = null, setup = null, gems = [] } = {}) {
-  const def = content.get(skillId), world = castWorld(skillId, gems), stage = createFxStage(modules);
+export function castSkill(modules, skillId, { script = null, setup = null, gems = [], tap = null } = {}) {
+  const def = content.get(skillId), world = castWorld(skillId, gems), stage = createFxStage(modules, tap ? { feedback: tap.feedback } : {});
   const { total, keys } = script ?? castScript(def);
   setup?.(world);
   const events = [];
-  withFixedRandom(() => { for (let i = 0; i < total; i++) { const evs = castTick(world, keys(i, world)); events.push(...evs); showTick(stage, world, evs); } });
+  withFixedRandom(() => { for (let i = 0; i < total; i++) { const evs = castTick(world, keys(i, world)); events.push(...evs); showTick(stage, world, evs, tap); } });
   stage.sealFinals();
   return { records: stage.records, raw: stage.raw, events, world };
 }
 
-function castEntries(modules, entries, counts) {
+function castEntries(modules, entries, counts, collector) {
   for (const def of content.all("skill")) {
-    const { records } = castSkill(modules, def.id);
+    const { records } = castSkill(modules, def.id, { tap: collector?.scenario(`cast:${def.id}`) });
     entries.set(`cast:${def.id}`, summarize(records));
     counts["施放記憶（真的事件）"] = (counts["施放記憶（真的事件）"] ?? 0) + records.length;
   }
 }
 
 /** 精華：插在 Q 槽的秘法匕首上，一直普攻＋放三次 Q（會觸發的就錄到；要特定條件才觸發的只有 recipe 那一部分）。 */
-function gemEntries(modules, entries, counts) {
+function gemEntries(modules, entries, counts, collector) {
   for (const def of content.all("essence")) {
     const { records } = castSkill(modules, "skill.mystic_dagger", {
-      gems: [def.id],
+      gems: [def.id], tap: collector?.scenario(`gem:${def.id}`),
       script: { total: 260, keys: (i) => ({ attack: i < 200, q: i === 0 || i === 70 || i === 140 }) },
     });
     entries.set(`gem:${def.id}`, summarize(records));
@@ -221,13 +224,14 @@ function gemEntries(modules, entries, counts) {
   }
 }
 
-function enemyEntries(modules, entries, counts) {
+function enemyEntries(modules, entries, counts, collector) {
   for (const def of content.all("enemy")) {
     const all = []; // 這隻敵人每種情境（階段、困難版…）接在一起算一筆
+    const tap = collector?.scenario(`enemy:${def.id}`);
     for (const scenario of scenariosFor(def)) {
-      const p = makeEnemyPreviewWorld(content, def, scenario), stage = createFxStage(modules);
+      const p = makeEnemyPreviewWorld(content, def, scenario), stage = createFxStage(modules, tap ? { feedback: tap.feedback } : {});
       const ticks = Math.round(((def.boss ? 60 : 30) + (scenario.kills ?? 0) * (scenario.wait ?? 12)) * 60);
-      withFixedRandom(() => { for (let i = 0; i < ticks; i++) showTick(stage, p.world, stepEnemyPreviewWorld(p)); });
+      withFixedRandom(() => { for (let i = 0; i < ticks; i++) showTick(stage, p.world, stepEnemyPreviewWorld(p), tap); });
       stage.sealFinals();
       all.push(...stage.records);
     }
@@ -236,16 +240,19 @@ function enemyEntries(modules, entries, counts) {
   }
 }
 
-/** 建立整份快照：{ entries: Map（鍵 → 內容）, counts: 每一部分涵蓋幾筆 }。 */
-export async function buildFxSnapshot() {
+/**
+ * 建立整份快照：{ entries: Map（鍵 → 內容）, counts: 每一部分涵蓋幾筆 }。
+ * collector（選用）＝事件輸出快照的收集器（tests/event_snapshots.mjs）：施放、精華、敵人那三部分的事件同時交給它，不用再跑一次。
+ */
+export async function buildFxSnapshot({ collector = null } = {}) {
   const modules = await loadFxModules(content);
   const entries = new Map(), counts = {};
   const stage = createFxStage(modules);
   recipeEntries(stage, entries, counts);
   bodyEntries(stage, entries, counts);
-  castEntries(modules, entries, counts);
-  gemEntries(modules, entries, counts);
-  enemyEntries(modules, entries, counts);
+  castEntries(modules, entries, counts, collector);
+  gemEntries(modules, entries, counts, collector);
+  enemyEntries(modules, entries, counts, collector);
   return { entries, counts };
 }
 

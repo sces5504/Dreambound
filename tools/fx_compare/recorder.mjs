@@ -49,10 +49,13 @@ export function plain(v) {
  *   follow：有跟隨函式時，當下回傳的位置（已經不在＝"gone"）；until：有沒有結束條件。
  * raw＝同一批 spawn 的原始參數（離線畫圖用：opts 是真正交出去的物件、inst 是交回給播放器的實例）。
  * step(dt)＝照 fx_bridge.update 的流程推進（跟隨對象不在就停、結束條件成立就停、播完就收）。
+ * feedback（選用，一個陣列）：把「特效以外的畫面回饋」一筆一筆記進去（震動、閃光、光源、波紋、色差類、標記、受擊閃白、
+ *   後座、殘影、屍體、持續效果、循環特效的登記、預警的增減、傷害數字）。不給＝跟以前一樣全部不做事。
+ *   架構整理第 3 輪的「事件輸出快照」用它（tests/event_snapshots.mjs）；只記錄，不改任何東西的結果。
  */
-export function createFxStage(modules) {
+export function createFxStage(modules, { feedback = null } = {}) {
   const records = [], raw = [], live = [];
-  const juice = { time: 0, aberration: 0, zoomKick: 0, flash: 0, wave: null, desat: 0 }, looping = new Map();
+  const juice = { time: 0, aberration: 0, zoomKick: 0, flash: 0, wave: null, desat: 0 }, looping = feedback ? loggingMap(feedback, "looping") : new Map();
   const noop = () => {};
   const fx = {
     has: (name) => modules.has(name),
@@ -82,6 +85,7 @@ export function createFxStage(modules) {
   const rc = {
     fx, juice, looping, vfx: createVfx(), cam: { shake: 0 }, markers: [], flashUntil: new Map(), transientLights: [], afterimages: [], ghosts: [], corpses: [], recoil: new Map(), sustains: [],
     shake: noop, flash: noop, addLight: noop, wave: noop, playEffect: () => null,
+    ...(feedback ? feedbackRecorders(feedback, juice) : {}),
     asset: (contentId, event) => bindings.get(`${contentId}|${event}`) ?? bindings.get(`*|${event}`) ?? null,
     entityById: (world, id) => world.entities.find((e) => e.id === id),
     spriteOf: () => sprite, heroSpriteOf: () => sprite,
@@ -114,6 +118,58 @@ export function createFxStage(modules) {
   /** 清掉還在播的東西（下一筆從乾淨的畫面開始；紀錄不清）。 */
   function reset() { live.length = 0; looping.clear(); rc.fxp.clear(); }
   return { rc, fxp: rc.fxp, handleEvents, records, raw, step, reset, sealFinals, juice, looping };
+}
+
+// ---------- 特效以外的畫面回饋（createFxStage 的 feedback 選項）----------
+
+/** 記下 set／delete 的 Map（值不記：多半是特效實例；鍵通常含實體 id）。 */
+function loggingMap(log, name, value = null) {
+  const m = new Map();
+  m.set = function (k, v) { log.push({ op: `${name}+`, key: k, ...(value ? value(v) : {}) }); return Map.prototype.set.call(this, k, v); };
+  m.delete = function (k) { if (this.has(k)) log.push({ op: `${name}-`, key: k }); return Map.prototype.delete.call(this, k); };
+  return m;
+}
+
+/** 記下 push 與 splice 的陣列。 */
+function loggingArray(log, name, item) {
+  const a = [];
+  a.push = function (...xs) { for (const x of xs) log.push({ op: `${name}+`, ...item(x) }); return Array.prototype.push.apply(this, xs); };
+  a.splice = function (start, n, ...xs) { const out = Array.prototype.splice.call(this, start, n, ...xs); for (const x of out) log.push({ op: `${name}-`, ...item(x) }); return out; };
+  return a;
+}
+
+/** 一個物件 → 純資料（時間欄位改成「從現在起幾秒」）。 */
+const since = (juice, t) => round((t ?? 0) - juice.time);
+
+/** renderer.js 那幾個畫面回饋函式與共用陣列的「只記錄」版本。 */
+function feedbackRecorders(log, juice) {
+  const vfx = createVfx();
+  // 照樣交給真的 vfx：預警在不在會決定之後播哪個特效
+  const named = { addTelegraph: (ev) => plain(ev), removeTelegraph: (areaId) => ({ areaId }), syncTelegraph: (areaId, shape) => ({ areaId, shape: plain(shape) }), number: (x, y, amount, opts) => ({ x: round(x), y: round(y), amount: round(amount), opts: plain(opts ?? {}) }) };
+  for (const [name, fields] of Object.entries(named)) {
+    const real = vfx[name].bind(vfx);
+    vfx[name] = (...args) => { log.push({ op: `vfx.${name}`, ...fields(...args) }); return real(...args); };
+  }
+  return {
+    vfx,
+    shake: (v) => log.push({ op: "shake", v: round(v) }),
+    flash: (v, color) => log.push({ op: "flash", v: round(v), color: plain(color) }),
+    addLight: (x, y, r, color, intensity, life) => log.push({ op: "light", x: round(x), y: round(y), r: round(r), color: plain(color), intensity: round(intensity), life: round(life) }),
+    wave: (x, y, strength) => log.push({ op: "wave", x: round(x), y: round(y), strength: round(strength) }),
+    markers: loggingArray(log, "marker", (m) => plain({ ...m, t: undefined })),
+    flashUntil: loggingMap(log, "flashUntil", (v) => ({ for: since(juice, v) })),
+    recoil: loggingMap(log, "recoil", (v) => ({ dir: round(v.dir), heavy: !!v.heavy })),
+    afterimages: loggingArray(log, "afterimage", (a) => ({ for: since(juice, a.until) })),
+    corpses: loggingArray(log, "corpse", (c) => plain({ ...c, born: undefined, life: c.life })),
+    sustains: loggingArray(log, "sustain", (s) => ({ for: since(juice, s.until), end: !!s.end })),
+  };
+}
+
+/** 色差、推近、去色這類「寫一個值、之後慢慢衰減」的畫面回饋：讀出非零的、再歸零（每個事件前後各呼叫一次）。 */
+export function takeJuice(juice) {
+  const out = {};
+  for (const k of ["aberration", "zoomKick", "desat"]) if (juice[k]) { out[k] = round(juice[k]); juice[k] = 0; }
+  return out;
 }
 
 /** 在 fn 執行期間把顯示層的亂數換成固定的（配方的 chance、特效橋接的 seed）。always＝每次都回傳 0（chance 一定播）；不然用固定種子的序列。 */

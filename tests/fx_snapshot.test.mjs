@@ -2,10 +2,11 @@
 // 架構整理第 2 輪（docs/arch/R2_FX_FACTS.md）靠它證明「沒被點名的招式畫面沒變」。
 // 紅燈時：訊息會列出是哪幾個鍵變了。畫面本來就該變的票（修大小）確認差異正好是點名的項目後，用 node tests/fx_snapshot.mjs --write 重寫基準。
 import fs from "node:fs";
-import { buildFxSnapshot, diffSnapshot, allRecipeLists, BASELINE_URL } from "./fx_snapshot.mjs";
+import { diffSnapshot, allRecipeLists, BASELINE_URL } from "./fx_snapshot.mjs";
+import { buildAllSnapshots } from "./event_snapshots.mjs";
 
-let built = null;
-const snapshot = () => (built ??= buildFxSnapshot());
+// 跟事件的輸出快照（tests/event_snapshots.test.mjs）共用同一次執行：施放、精華、敵人那三部分的事件只跑一次
+const snapshot = async () => (await buildAllSnapshots()).fx;
 
 export default {
   async "解析結果跟基準完全一樣（每一筆配方項目、投射物本體、真的施放每個記憶與精華、每隻敵人）"(t) {

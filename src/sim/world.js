@@ -122,6 +122,16 @@ function runTimers(world) {
 
 const EVENT_CAP = 4000; // world.events 沒被取走時的上限（見 emit）
 
+// 測試用的掛點（架構整理第 3 輪：事件目錄，docs/arch/R3_EVENT_CATALOG.md）：平常是 null，遊戲不掛。
+// tests/run_all.mjs 在開頭掛上「觀察」（盤點事件與欄位）或「檢查」（對事件目錄）。掛上去的函式只能讀事件：不能改它、不能改 world、不能丟例外。
+let emitWatcher = null;
+/** 換掉發出事件時的觀察函式（null＝不觀察）；回傳原本的，用完要還原。 */
+export function setEmitWatcher(fn) {
+  const prev = emitWatcher;
+  emitWatcher = fn ?? null;
+  return prev;
+}
+
 /** 發出一個事件（顯示層會依 kind 播放特效／音效）。 */
 export function emit(world, kind, data = {}) {
   // 事件名稱永遠是 kind；資料裡若也有 kind（例：精華觸發的種類、掉落物是技能或精華），改放在 subKind（不覆蓋事件名稱）
@@ -134,6 +144,7 @@ export function emit(world, kind, data = {}) {
   // 模擬裡唯一讀 world.events 的是星座的擊殺金幣（只看同一個 tick 的最後 12 筆），所以截掉舊的不影響玩法；瀏覽器每幀都會取走，碰不到上限。
   if (world.events.length > EVENT_CAP) world.events.splice(0, world.events.length - EVENT_CAP / 2);
   if (world.eventLog) world.eventLog.push(event);
+  if (emitWatcher) emitWatcher(event, world);
   return event;
 }
 
