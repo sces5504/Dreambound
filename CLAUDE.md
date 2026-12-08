@@ -33,7 +33,6 @@
 ## 檔案地圖
 
 ```
-AGENTS.md                  舊案，不再適用：原本給 Codex 做音效用的規範（使用者 2026-12-08：音效已經由 Claude 做好並接手，Codex 的是廢案；`src/audio` 照 CLAUDE.md 的規則改）
 index.html                 進入點（載入 src/main.js）
 package.json               npm start / npm test / npm run goldens
 demos/visual_styles/       新風格（樣板 A）的預覽頁與檢查工具（npm start 後開 /demos/visual_styles/）：demo.js 上半的舞台（八位角色＋棘足、裂冠）、roster.js 下半「全部敵人與首領」60 張自動輪播的小卡、sheet.mjs 檢查工具（放大圖、邊緣檢查）、real_poses.mjs（用圖鑑預覽世界真的跑每個單位、每一刻的姿勢都畫）；做法紀錄 docs/VISUAL_STYLE.md

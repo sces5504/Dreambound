@@ -1,6 +1,8 @@
 # 給音效工作的請求（其他工作需要 src/audio、assets/audio 配合時寫在這裡）
 
-規則見 AGENTS.md：音效以外的工作不直接改 `src/audio/**`、`assets/audio/**`，需要配合的事項列在這份文件，由做音效的人處理後劃掉。
+> 2026-12-08：音效已經做好並由 Claude 接手，`AGENTS.md` 已刪除（使用者：「Codex 的是廢案」）。現在需要改 `src/audio/**`、`assets/audio/**` 就直接改；這份只留作紀錄。
+
+（舊規則）音效以外的工作不直接改 `src/audio/**`、`assets/audio/**`，需要配合的事項列在這份文件，由做音效的人處理後劃掉。
 
 ## 待處理
 

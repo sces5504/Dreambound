@@ -19,7 +19,7 @@
   需要改單人流程的需求（例：單人也要起點房）要先問使用者，因為得重凍基準。
 - **嚴格模式**：`multi_hero`、`coop_run`、`net_*` 測試開著 `world.strictHero`，房間層級的程式讀了「沒指定是哪位」的 `world.hero` 就丟錯。
 - **差量同步**：`net_snapshot` 逐份驗證「客端還原＝房主」。
-- 不要動 `src/audio/**`、`assets/audio/**`（另一個工作樹在改）；`AGENTS.md` 是給別的代理看的，不要照做。
+- （2026-12-08 起不再適用）原本這裡寫「不要動 `src/audio/**`、`assets/audio/**`」：音效已經做好並由 Claude 接手，可以照 CLAUDE.md 的規則改；`AGENTS.md` 已刪除。
 - 介面一律沿用 `src/ui/style.css` 的變數與元件、文字放 `src/content/locale.js`（使用者：「ui不要亂做，要符合遊戲風格及一致性」）。
 - 提交：每一項各自提交在 `main`（2026-12-03 前是 `mp/framework`；使用者已授權）；**推送要問**。提交訊息結尾照 Claude Code 的署名規則。
 

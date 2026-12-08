@@ -35,15 +35,17 @@
 
 一次只跑一輪。那一輪進行中，不要在同一塊加新內容。
 
-**規劃（同一段對話做完，中間不要清空對話）**
+> 使用者 2026-12-08：「我懶得 grill with doc，你能只問我最重要的問題然後開工嗎？我只負責 1. 叫你做 2. 掃一眼沒問題就開工，你自己做 to spec、to ticket 跟 implement。」所以每一輪是這樣：
 
-1. `/grill-with-docs <候選名稱>`：一題一題把這個 module 的形狀談定。用詞寫進 `GLOSSARY.md`；推翻舊規則的決定記成 `docs/adr/` 的 ADR。
-2. `/to-spec`：整理成規格，發到 GitHub Issues（公開 repo）。
-3. `/to-tickets`：切成小票，每張做完測試都是綠的，標好誰擋誰。
+1. **使用者說「做第 N 輪」。**
+2. **Claude 先自己查清楚事實**（走讀、量數字；能查到的不問使用者），只把**真正要使用者決定的事**一次問完，每題附建議的答案；同時給一段很短的計劃讓使用者掃一眼。沒有要決定的事就只給計劃。
+3. **使用者說可以，之後就不用再管**，Claude 自己做完下面全部：
+   - 規格：照 `to-spec` 的格式寫，發到 GitHub Issues（公開 repo）。用詞有新的就寫進 `GLOSSARY.md`；推翻舊規則的決定記成 `docs/adr/` 的 ADR。
+   - 票：照 `to-tickets` 切成小票（每張做完測試都是綠的、標好誰擋誰），發成規格的子 issue。
+   - 施工：一張票一張票做，先寫測試再寫程式（`tdd`），每張 commit 到 `arch/refactor`、關票；全部做完做一次程式審查（`code-review`）。票可以交給子代理做，但一次只做一張（不平行）。
+4. **做完回報**：改了什麼、測試結果、還沒做或沒驗證的。推送或合併一律先問。
 
-**施工（一張票一段新對話）**
-
-4. `/implement <票號>`：先寫測試再寫程式，做完 commit 到 `arch/refactor`，最後做一次程式審查。
+中途只有這幾種情況才停下來問使用者：要重凍基準、要改玩家看得到的行為或數值、發現規格包跟現況衝突、或計劃跟原本說的差很多。
 
 **每一輪的最後一張票固定是「收尾」**（只重構不夠，這張才是讓以後的新內容照架構寫的關鍵）
 
@@ -51,7 +53,7 @@
 - 加一個自動檢查（測試或 `src/content/content_rules.js`），有人另外手寫一套時直接失敗。
 - 更新 `docs/PROGRESS.md`、CLAUDE.md 的檔案地圖、這份文件的「進度」表。
 
-**不用的技能**：`/implement-spec`（平行施工會在配方檔、文字檔上互撞）、`/wayfinder`（每個候選已經夠明確）。`/retro` 沒有安裝，它的作用放進收尾票。
+**不用的**：互動式的 `/grill-with-docs`（使用者不想被一題一題問）、平行施工（會在配方檔、文字檔上互撞）、`/wayfinder`（每個候選已經夠明確）。`/retro` 沒有安裝，它的作用放進收尾票。
 
 ## 每一份規格都要寫進去的固定條件
 
@@ -62,7 +64,7 @@
 - 這個專案沒有型別檢查。單跑一個測試檔：`node tests/run_all.mjs <檔名前綴>`；全部：`npm test`。
 - 不能 commit 的四個路徑：`.claude/launch.json`、`.claude/worktrees/`、`generated_images/`、`docs/img/moon_werewolf_2026-12-03.png`。
 - 模擬裡禁止 `Math.random`／`Date.now`／`performance.now`。特效只能用 pixelfx 配方。玩家看得到的文字放 `src/content/locale.js`。
-- `src/audio/**` 可以照常改。使用者 2026-12-08：「音效現在已經是 Claude 在管的（而且已經做好），Codex 的是廢案。」`AGENTS.md` 裡「音效只能由 Codex 改」那套不再適用。
+- `src/audio/**` 可以照常改。使用者 2026-12-08：「音效現在已經是 Claude 在管的（而且已經做好），Codex 的是廢案。」`AGENTS.md`（原本寫「音效只能由 Codex 改」）已刪除。
 - 規格與票是公開的 GitHub issue，不要寫私人資訊。
 - **票要手動關**：commit 進的是 `arch/refactor` 不是預設分支，GitHub 不會自動關 issue；被擋住的票要等擋它的票關了才算可以做。每張票做完照 `docs/agents/issue-tracker.md` 的「Close」留言並關掉。
 - **程式審查的起點**：`code-review` 要一個固定的起點。用「這張票開始之前的那個 commit」，不要用 `main`（不然會把前面每一輪都重審一次）。
