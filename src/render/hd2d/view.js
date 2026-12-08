@@ -146,7 +146,7 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
     fxReady: Promise.resolve(),
     /** 讀取畫面：載入所有會用到的 pixelfx 模組（每載完一個呼叫 onEach(done, total)）。 */
     preloadAllFx(onEach = () => {}) { return effects.preloadAll(onEach); },
-    /** 戰鬥特效（fx_layer.js：共用畫面狀態 rc、特效頁 page；#47 從 rc 讀震動、閃光）。 */
+    /** 戰鬥特效（fx_layer.js：共用畫面狀態 rc、特效頁 page；震動加在鏡頭 rig、閃光等數值在 rc.juice）。 */
     effects,
     /** 鏡頭（除錯；shake 跟舊畫面的 camera.shake 一樣可以直接設）。 */
     camera: rig,
