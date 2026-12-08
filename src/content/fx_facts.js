@@ -9,8 +9,10 @@ import { FX_MEASURED } from "./fx_measured.js"; // 量測工具產生的：有�
 
 /**
  * 每個特效的事實（沒列的特效＝全部用預設）。欄位：
- *   size＝照判定縮放時設定的選項（配方寫 fit: true）；k＝預設倍率（配方的 k 優先）；
- *   raw＝沒有大小選項時的原始半徑（像素）：配方寫 fitScale: true，整個特效照「判定大小 ÷ raw」縮放（src/render/pixelfx_scale.js）；
+ *   size＝照判定縮放時設定的選項（特效自己有大小選項的）；width＝長方形判定的寬另外交給哪個選項；k＝預設倍率（配方的 k 優先）；
+ *   raw＝原始半徑（像素）：沒有大小選項的特效，整個照「判定大小 ÷ raw」縮放（src/render/pixelfx_scale.js）。
+ *     數字來自量測（fx_measured.js 的 box 左右較大的那邊）或看圖調過的（有註明）。size 與 raw 都沒有＝這個特效不能照判定縮放；
+ *   配方只寫 fit: true（怎麼縮放由這裡決定）；換算在最下面的 fxFit。
  *   angleOffset＝原圖方向偏移（特效庫的刀光是側視「面向右」、弧形偏上，轉一點才對準）；
  *   hand＝側視人物「手上」的發射點（特效庫程式裡的 HX/HY，相對原點的像素）；lift＝補正後往上抬幾像素（配方沒寫 dy 時用）；
  *   turnOnly＝只在旋轉時補手的位置（不旋轉的用法本來就是側視的手高，例：燼角伏獸抓住）；見 handShift；
@@ -31,33 +33,40 @@ const FACTS = {
   "melee/thrust": { size: "reach", k: 1, hand: [9, -20], lift: -6 },
   "melee/whip-crack": { size: "length", k: 1, hand: [11, -21], lift: -6 },
   "melee/uppercut": { family: "blunt" },
+  "fire/flamethrower": { size: "reach" },
   // ---- 手上的蓄力 ----
   "arcane/spell-charge": { hand: [15, -22], lift: -10 },
   "lightning/charge-up": { hand: [15, -21], lift: -10 },
   // ---- 漂浮的球（當投射物本體時往下補） ----
-  "water/water-orb": { float: 52 },
+  "water/water-orb": { size: "radius", float: 52 },
   "arcane/arcane-orb": { float: 52 },
   "shadow/void-orb": { float: 62, family: "implosion" },
   "lightning/ball-lightning": { float: 42 },
   // ---- 以身體或落點為中心的圓 ----
   "fire/fire-ring": { size: "reach", k: 1 },
   "lightning/thunderclap": { size: "reach", k: 1 },
-  "impacts/ground-slam": { size: "reach", k: 1, raw: 60, family: "slam" },
+  "impacts/ground-slam": { size: "reach", k: 1, raw: 60, family: "slam" }, // raw 是看圖調的（屠場重斬的遠端砸地用整體縮放 fit: "scale"）
   "nature/quake": { size: "reach", k: 1, family: "slam" },
   "holy/heal-aoe": { size: "reach", k: 1, family: "heal" },
   "ice/frost-nova": { size: "reach", k: 1 },
   "holy/divine-shield": { size: "radius", k: 1, maxLight: 0.1, family: "holy" }, // 護盾泡泡：太亮會變成白團蓋住英雄
   "scifi/force-field": { size: "radius", k: 1, maxLight: 0.15 },
   "explosions/implosion": { raw: 85, family: "implosion" },
-  "shadow/dark-explosion": { raw: 105 },
+  "shadow/dark-explosion": { raw: 105 }, // 看圖調的（量到的最外緣是 124，外圈很淡）
+  "scifi/emp-blast": { size: "radius", family: "lightning" },
+  "nature/toxic-puddle": { size: "width", family: "nature" }, // width＝水窪的半寬
+  "holy/sunburst": { raw: 47 }, "arcane/rune-circle": { raw: 50 }, "nature/leaf-storm": { raw: 50 },
+  "shadow/hex-sigil": { raw: 28 }, // 符環的半徑（特效庫程式的 RO；量到的 56 含往內收的光線）。符環浮在原點上方 50 像素：要貼地的配方自己用 dy 補
+  "shadow/shadow-flames": { raw: 20 }, "ice/snowflake-burst": { raw: 51 },
+  // ---- 投射物 ----
+  "projectiles/plasma-shot": { size: "size" },
+  "projectiles/laser-bolt": { size: "length", family: "beam" },
   // ---- 只有聲音家族跟分類不同的 ----
   "impacts/heavy-landing": { family: "slam" }, "nature/earth-spike": { family: "slam" }, "explosions/dirt-explosion": { family: "slam" },
   "impacts/hit-spark": { family: "blunt" }, "impacts/blunt-hit": { family: "blunt" }, "impacts/crit-hit": { family: "blunt" }, "impacts/bullet-impact": { family: "blunt" },
   "impacts/ricochet": { family: "blunt" }, "impacts/hit-flash": { family: "blunt" }, "impacts/parry": { family: "blunt" },
   "shadow/black-hole": { family: "implosion" }, "shadow/eclipse": { family: "implosion" }, "water/whirlpool": { family: "implosion" },
   "holy/heal": { family: "heal" }, "nature/healing-bloom": { family: "heal" },
-  "projectiles/laser-bolt": { family: "beam" }, "scifi/emp-blast": { family: "lightning" },
-  "nature/toxic-puddle": { family: "nature" },
   // ---- 會畫身體的（配方要寫 actor） ----
   "status/rage": { body: true }, "status/haste": { body: true }, "status/frozen": { body: true }, "status/poisoned": { body: true },
   "status/petrified": { body: true }, "status/slowed": { body: true }, "lightning/electrified": { body: true },
@@ -74,10 +83,12 @@ const FACTS = {
   "custom/blade-cyclone": { size: "radius", k: 1, family: "blade" },
   "custom/ground-zone": { size: "radius", k: 1, family: "arcane" },
   "custom/guard-arc": { size: "radius", k: 1, family: "holy" },
-  "custom/crescent-wave": { family: "blade" }, "custom/sword-wave": { family: "blade" }, "custom/arc-sweep": { family: "blade" },
-  "custom/claw-rake": { family: "blade" }, "custom/crescent-slash": { family: "blade" },
-  "custom/cleave-crack": { family: "slam" }, "custom/jaw-chomp": { family: "blunt" }, "custom/spark-pop": { family: "blunt" },
-  "custom/ice-spike-ring": { family: "ice" }, "custom/frost-cone": { family: "ice" }, "custom/cone-wave": { family: "shadow" },
+  "custom/crescent-wave": { family: "blade" },
+  "custom/sword-wave": { size: "radius", family: "blade" }, "custom/arc-sweep": { size: "radius", family: "blade" }, "custom/crescent-slash": { size: "radius", family: "blade" },
+  "custom/claw-rake": { size: "length", width: "width", family: "blade" }, "custom/cleave-crack": { size: "length", width: "width", family: "slam" },
+  "custom/jaw-chomp": { size: "radius", family: "blunt" }, "custom/spark-pop": { size: "radius", family: "blunt" },
+  "custom/ice-spike-ring": { size: "radius", family: "ice" }, "custom/frost-cone": { size: "radius", family: "ice" }, "custom/cone-wave": { size: "radius", family: "shadow" },
+  "custom/flame-trail": { size: "distance" },
 };
 
 /** 分類（名稱「/」前面那段）→ 聲音家族。沒列的分類（status、projectiles、custom…）＝沒有家族，除非上面個別寫了。 */
@@ -136,6 +147,45 @@ export function handShift(name, angle = 0, flip = false, turned = true) {
   if (!h || (f.turnOnly && !turned)) return { x: 0, y: 0 };
   const hx = (flip ? -1 : 1) * h[0], c = Math.cos(angle), s = Math.sin(angle);
   return { x: -(hx * c - h[1] * s), y: -(hx * s + h[1] * c) };
+}
+
+// ---------- 判定形狀 → 特效大小（全遊戲只有這一份；記憶、精華、敵人範圍攻擊、投射物本體都經過這裡） ----------
+
+/** 整體縮放的倍率上下限（太小看不見、太大糊成一片）。 */
+const SCALE_MIN = 0.25, SCALE_MAX = 2.5;
+
+/**
+ * 這次判定「多大」（單位：格）。reach＝代表大小：圓形、扇形、環形＝（外）半徑；長方形＝長；沒有形狀就看事件的 r、length，最後才是配方的 size。
+ * 配方寫 fitTo: "欄位" 時改看事件的那個欄位（例：衝刺的 distance）。width＝長方形的寬（其他形狀沒有）。
+ * 扇形的張角不在這裡：需要的特效由配方的 evOpts: ["halfArc"] 從事件或形狀原樣拿。
+ */
+export function hitSize(it, ev) {
+  const s = ev.shape;
+  const reach = it.fitTo ? ev[it.fitTo] ?? 1 : s?.kind === "rect" ? s.length : s?.r ?? ev.r ?? ev.length ?? it.size ?? 1;
+  return { reach, width: s?.width };
+}
+
+/** 這個配方項目要求的縮放做不做得到（fit: true＝有大小選項或原始半徑；fit: "scale"＝一定要有原始半徑）。內容規約與測試用。 */
+export function fxFittable(it) {
+  const f = fxFacts(it?.fx);
+  return it?.fit === "scale" ? f.raw > 0 : it?.fit === true ? !!f.size || f.raw > 0 : false;
+}
+
+/**
+ * 配方項目寫了 fit 時，這個特效該畫多大。hit＝hitSize 的結果（格），px＝一格幾像素，min＝選項的下限（像素）。
+ * 回傳 { opts, scale }：opts＝要設定的特效選項（有大小選項的特效）；scale＝整體縮放倍率（沒有大小選項的，或配方寫 fit: "scale" 指定用整體縮放）。
+ * 沒寫 fit，或這個特效不能縮放＝null。倍率：配方的 k → 事實的 k → 1。
+ */
+export function fxFit(it, hit, px, min = 4) {
+  if (!it.fit) return null;
+  const f = fxFacts(it.fx), size = hit.reach * px * (it.k ?? f.k ?? 1);
+  if (f.size && it.fit !== "scale") {
+    const opts = { [f.size]: Math.max(min, size) };
+    if (f.width && hit.width) opts[f.width] = hit.width * px; // 長方形判定的寬也交給特效（斬擊的寬度）
+    return { opts };
+  }
+  if (f.raw > 0) return { opts: {}, scale: Math.max(SCALE_MIN, Math.min(SCALE_MAX, size / f.raw)) };
+  return null;
 }
 
 // 載入時自我檢查：登記了不存在的特效（打錯字、特效庫改名）就直接失敗。

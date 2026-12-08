@@ -53,7 +53,7 @@ src/content/               ── 遊戲資料（穩定 ID）──
   skills.js                技能：女武神專屬＋常見技能（任何槽可裝）
   skills_flinttrail.js / skills_rimeforge.js / skills_rivetshade.js  三位規格角色的技能資料
   skill_fx_recipes.js      每個技能／精華的 pixelfx 特效配方（依名稱與說明挑選，可混合；規則見 docs/CONTENT_RULES.md）
-  fx_facts.js              特效事實：每個特效「自己的事」只寫在這裡（照判定縮放的選項與倍率、原始半徑、方向偏移、手的位置、亮度上限、聲音家族、會不會畫身體、能不能當技能特效、不經配方直接用的）；播放器、音效、內容規約都讀它（docs/FX_PIPELINE.md「特效事實」）；fx_measured.js＝量測工具產生的資料（有哪些特效、大小選項預設值、實際畫到的範圍；不要手改）
+  fx_facts.js              特效事實：每個特效「自己的事」只寫在這裡（照判定縮放的選項與倍率、原始半徑、方向偏移、手的位置、亮度上限、聲音家族、會不會畫身體、能不能當技能特效、不經配方直接用的），以及「判定形狀 → 特效大小」唯一的一份換算（hitSize、fxFit；配方只寫 fit: true）；播放器、音效、內容規約都讀它（docs/FX_PIPELINE.md「特效事實」）；fx_measured.js＝量測工具產生的資料（有哪些特效、大小選項預設值、實際畫到的範圍；不要手改）
   buff_fx.js               持續型增益「身上特效」的配方零件（orbitAura、riseAura、ringAura、glintAura、heldFx；hold 看模擬狀態 onState／onBuff／ON_OVERRIDE；規則見 docs/CONTENT_RULES.md）
   fx_recipes.js            其他所有戰鬥特效的配方：事件 EVENT_FX、英雄普攻 HERO_FX、投射物 PROJECTILE_FX、敵方範圍 AREA_FX、區域 ZONE_FX、個別敵人 ENEMY_FX、幻膚 MIRAGE_FX（docs/FX_PIPELINE.md）
   content_tags.js          描述標籤（由資料推導：終極、元素、攻擊效果、硬控…）

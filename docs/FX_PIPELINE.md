@@ -43,10 +43,10 @@
   pixelfx 的碎石預設紫灰，播放器統一換成土色。
 - **`src/render/fx_custom/`**：`ground-zone`（依半徑縮放的持續危險地面：持續區域、奔燧身前、反芒環）、`bolt-link`（兩點間閃電：連鎖閃電、熔脊連鎖點燃、痛連）、`energy-beam`（可調長寬的光束：首領光束、刻輪光掃、逐光巨軀、定星射）、`crescent-wave`（飛行月牙斬波）、`sword-wave`（大片的飛行劍氣波，`radius`＝打擊半徑、`side`＝厚邊在哪一側：斷潮架式的暗潮波；crescent-wave 放大會被畫布切掉）、`claw-rake`（俯視爪擊，`length`×`width`＝矩形判定的長與寬，播放器 `fitWidth`：月契躍狼人的普攻；pixelfx 的 claw-swipe 是側視固定大小）、`spark-pop`（依半徑縮放的小爆點：逐風幼影的連環爆點；固定大小的命中特效放在半徑 0.35 格的爆點上會蓋住角色）、
   `ice-hammer`（俯視的冰槌砸下：影子變大、槌頭在 `fall` 秒落地 → 白閃、衝擊環、地裂、碎冰；`size`（槌頭寬的一半，像素）、`aim`、`fall`；冰川巨槌的起手 cast 配方，fall＝施放＋延遲，正好在判定那一刻落地）、
-  `cone-wave`（俯視的扇形衝擊波：幾道弧形波前從原點推到判定半徑、掃過的扇形閃遞色光；`radius`（fit: "radius"）、`halfArc`（配方 `evOpts: ["halfArc"]`，事件沒有就讀判定形狀）、`aim`：湮滅戰吼的 20 格 60° 扇形）、
+  `cone-wave`（俯視的扇形衝擊波：幾道弧形波前從原點推到判定半徑、掃過的扇形閃遞色光；`radius`（配方 `fit: true`）、`halfArc`（配方 `evOpts: ["halfArc"]`，事件沒有就讀判定形狀）、`aim`：湮滅戰吼的 20 格 60° 扇形）、
   `blade-cyclone`（俯視的繞身旋斬，radius＝打擊半徑：交鋒旋轉型、凜冬獵王旋風的每次判定；pixelfx 的 spin-slash 是側視扁環）、
   `guard-arc`（格擋範圍：朝 `aim` 張開 2×`halfArc` 的扇形光盾，兩條邊線＝擋得到的分界、邊線外點線＝不看距離；`halfArc` ≥ π 畫整圈。不用 painter 旋轉，邊線落在真正的螢幕角度）、
-  `arc-sweep`（俯視的扇形掃斬：刀緣貼地從扇形一邊掃到另一邊、掃過的整片扇形閃遞色光＝真正的打擊範圍；`radius`（fit: "radius"）、`halfArc`、`aim`、`physical`（暖白／冷青）。雙衡劍：模擬在 strike 事件帶 `halfArc`，配方 `evOpts: ["halfArc", "physical"]`）、
+  `arc-sweep`（俯視的扇形掃斬：刀緣貼地從扇形一邊掃到另一邊、掃過的整片扇形閃遞色光＝真正的打擊範圍；`radius`（配方 `fit: true`）、`halfArc`、`aim`、`physical`（暖白／冷青）。雙衡劍：模擬在 strike 事件帶 `halfArc`，配方 `evOpts: ["halfArc", "physical"]`）、
   `buff-aura`（英雄身上的持續型增益，只畫身體周圍、不畫身體：`kind` orbit 繞身光點（`half` back／front 兩項，光點真的繞過身體）／rise 往上飄的光點／ring 腳下虛線環／glint 頭上小星；配方用 `src/content/buff_fx.js` 的零件，規則見 CONTENT_RULES「持續型增益期間身上要有特效」）。
 - **事件入口不變**：模擬照樣發事件；畫面不改模擬。
 
@@ -56,8 +56,9 @@
 
 | 事實 | 欄位／函式 | 誰讀 |
 |---|---|---|
-| 照判定縮放時設定哪個選項、預設倍率 | `size`、`k` | 播放器（配方 `fit: true`） |
-| 沒有大小選項時的原始半徑（像素） | `raw` | 播放器（配方 `fitScale: true`：整個特效照「判定大小 ÷ raw」縮放） |
+| 照判定縮放時設定哪個選項、長方形的寬交給哪個選項、預設倍率 | `size`、`width`、`k` | `fxFit()`（配方 `fit: true`） |
+| 沒有大小選項時的原始半徑（像素） | `raw` | `fxFit()`（整個特效照「判定大小 ÷ raw」縮放） |
+| 這次判定多大 | `hitSize()` | 播放器 |
 | 原圖方向偏移、手的位置與抬高、只在旋轉時補 | `angleOffset`、`hand`、`lift`、`turnOnly`；`handShift()` | 播放器 |
 | 亮度上限、漂浮高度（當投射物本體時往下補） | `maxLight`、`float` | 播放器 |
 | 聲音家族（命中震動的輕重也看它） | `family`，沒寫的看分類；`fxFamily()` | `src/audio/fx_sounds.js`、`src/render/skill_fx.js` |
@@ -69,6 +70,27 @@
 - 最後一列的資料在 `src/content/fx_measured.js`，由 `node tools/fx_measure.mjs` 產生（每個特效用預設選項離線播一次；`--check` 只比對）。**新增自製模組或更新特效庫之後要重跑**，不然 `fx_facts.js` 與內容規約會說「沒有這個特效」。
 - 這個檔只有資料與純函式（不碰畫面、不載入特效模組），放在 `src/content/` 是因為內容規約、音效、畫面三邊都要讀它。模擬不讀它。
 - 測試：`tests/fx_facts.test.mjs`。
+
+### 特效大小跟著判定（`fit`）
+
+配方只寫**意圖**：`fit: true`＝這個特效的大小跟著這次判定，可加 `k`（倍率微調）。怎麼做到由特效事實決定，全遊戲只有 `fx_facts.js` 的 `hitSize`＋`fxFit` 這一份規則（記憶、精華、敵人範圍攻擊、投射物本體都經過它）：
+
+| 判定 | 代表大小 | 另外對上的 |
+|---|---|---|
+| 圓形、環形 | （外）半徑 | — |
+| 扇形 | 半徑 | 張角：需要的特效由配方 `evOpts: ["halfArc"]` 從事件或形狀拿 |
+| 長方形 | 長 | 寬：特效事實有登記 `width` 的自動帶 |
+| 沒有形狀 | 事件的 `r` → `length` → 配方的 `size`（格） | — |
+| 配方寫 `fitTo: "欄位"` | 事件的那個欄位（例：衝刺的 `distance`） | — |
+| 投射物本體 | 投射物半徑（只設大小選項，下限 2 像素） | — |
+
+- 特效有大小選項（事實的 `size`）→ 選項＝代表大小 × 16 × 倍率（下限 4 像素）。
+- 沒有大小選項但登記了原始半徑（`raw`）→ 整個特效縮放，倍率＝代表大小 × 16 × 倍率 ÷ `raw`（夾在 0.25–2.5）。放大超過 1.5 倍左右，粒子多的特效會變成點狀，看圖決定要不要換特效。
+- 兩個都沒有＝不能照判定縮放：寫了 `fit` 載入就失敗（內容規約 `fitRuleProblem`）。換一個特效、登記它，或拿掉 `fit`。
+- `fit: "scale"`＝有大小選項也指定整個縮放（屠場重斬遠端的砸地）。
+- **不能寫**：特效庫的選項名稱（`fit: "radius"`）、原始像素半徑（`fitScale: 105`）、`fitWidth`。內容規約與 `tests/fx_facts.test.mjs` 會擋。
+- 讓一個新特效能跟著判定：在 `fx_facts.js` 登記 `size`（它 `meta.options` 裡的大小選項，預設值可在 `fx_measured.js` 的 `opts` 查）；沒有選項就登記 `raw`（`fx_measured.js` 的 `box` 左右較大的那邊，或看圖調）。
+- 改了大小要看圖：`node tools/fx_compare/capture.mjs after <key>`（對照頁 `demos/fx_compare/`）。
 
 ## 手上偏移的補正（2026-11-30 稽核 C0，`fx_facts.handShift`）
 
@@ -86,7 +108,7 @@
   | melee/sword-slash | [6, -26] | 弧心落在打擊扇形的圓心（四方向＋鏡像看過） |
   | melee/double-slash、claw-swipe、dagger-flurry | [0, -23]／[0, -21]／[0, -26]（turnOnly） | 只補垂直方向的高度：交叉點／爪痕在原點前方 24–39 像素，配方把它當成往前的打擊距離（`at: "origin"` 的爪擊靠它離開身體），保留 |
 - 沒辦法補的（長度或目標固定、不能旋轉）就換掉：
-  - `arcane/arcane-beam`（長 168 px 固定）→ `custom/energy-beam`（`fit: "length"`）：曙線、裂界巨震。
+  - `arcane/arcane-beam`（長 168 px 固定）→ `custom/energy-beam`（`fit: true`）：曙線、裂界巨震。
   - `arcane/arcane-missiles`（永遠往右飛 137 px）、`shadow/life-steal`（血球從右邊 104 px 飛回）→ 不帶方向的特效（法力爆發、光環、內爆、連線）。
   - `impacts/shield-block`（立起來的半圓頂，轉成俯視會橫躺）、`melee/hammer-smash`（砸在地面線上、碎石往下掉，旋轉後重力也跟著轉）→ 配方 `face: true`：不旋轉、只依左右面向鏡像。
 - 新增手上特效時：讀 vendor 程式裡的 `HX/HY`（或 `CX/CY`），登記在特效事實（`fx_facts.js` 的 `hand`／`lift`），再用瀏覽器看 0、π/2、π、−π/2 四個方向是否落在判定形狀上。

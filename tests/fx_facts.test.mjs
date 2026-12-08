@@ -7,8 +7,9 @@ import { SKILL_FX, ESSENCE_FX } from "../src/content/skill_fx_recipes.js";
 import { ASSETS_DEFAULT } from "../src/content/assets.js";
 import { fxNamesIn } from "../src/render/skill_fx.js";
 import { fxNamesOf } from "../src/render/fx_player.js";
-import { checkContentRules } from "../src/content/content_rules.js";
-import { fxFacts, fxKnown, unknownFx, fxMeasured, allKnownFx, fxFamily, fxBanned, drawsDummy, directFx, handShift } from "../src/content/fx_facts.js";
+import { checkContentRules, fitRuleProblem } from "../src/content/content_rules.js";
+import * as RECIPES from "../src/content/fx_recipes.js";
+import { fxFacts, fxKnown, unknownFx, fxMeasured, allKnownFx, fxFamily, fxBanned, drawsDummy, directFx, handShift, hitSize, fxFit, fxFittable } from "../src/content/fx_facts.js";
 
 const content = createContent();
 const bound = ASSETS_DEFAULT.bindings.map((b) => b.asset?.effect).filter((n) => typeof n === "string");
@@ -48,12 +49,60 @@ export default {
       if (f.raw !== undefined) t.ok(f.raw > 0, `${name} 的 raw`);
     }
   },
-  "配方寫 fitScale 的特效都登記了原始半徑，而且只能寫 true"(t) {
+  "判定多大（hitSize）：圓、扇形、環＝半徑；長方形＝長＋寬；沒有形狀看事件；fitTo 看指定的欄位"(t) {
+    t.eq(hitSize({}, { shape: { kind: "circle", r: 3.5 } }), { reach: 3.5, width: undefined });
+    t.eq(hitSize({}, { shape: { kind: "arc", r: 5, halfArc: 1 } }).reach, 5);
+    t.eq(hitSize({}, { shape: { kind: "ring", r: 6, inner: 2 } }).reach, 6);
+    t.eq(hitSize({}, { shape: { kind: "rect", length: 6, width: 2, r: 9 } }), { reach: 6, width: 2 });
+    t.eq(hitSize({}, { r: 2 }).reach, 2);
+    t.eq(hitSize({}, { length: 7 }).reach, 7);
+    t.eq(hitSize({ size: 3 }, {}).reach, 3);
+    t.eq(hitSize({}, {}).reach, 1);
+    t.eq(hitSize({ fitTo: "distance" }, { distance: 4.5, shape: { kind: "circle", r: 1 } }).reach, 4.5);
+  },
+  "特效該畫多大（fxFit）：有大小選項的設選項、沒有的整體縮放；倍率先看配方再看事實；有下限與上下限"(t) {
+    const PX = 16, circle = { reach: 3.5 };
+    t.eq(fxFit({ fx: "ice/frost-nova" }, circle, PX), null, "沒寫 fit 就不縮放");
+    t.eq(fxFit({ fx: "ice/frost-nova", fit: true }, circle, PX), { opts: { reach: 56 } }, "圓：半徑 3.5 格 → reach 56 像素");
+    t.eq(fxFit({ fx: "melee/spin-slash", fit: true }, circle, PX).opts.radius, 56 * 0.9, "事實的預設倍率");
+    t.eq(fxFit({ fx: "melee/spin-slash", fit: true, k: 1.2 }, circle, PX).opts.radius, 56 * 1.2, "配方的倍率優先");
+    t.eq(fxFit({ fx: "custom/crescent-slash", fit: true }, { reach: 5 }, PX), { opts: { radius: 80 } }, "扇形：半徑交給大小選項（張角由配方的 evOpts 另外帶）");
+    t.eq(fxFit({ fx: "custom/claw-rake", fit: true }, { reach: 6, width: 2 }, PX), { opts: { length: 96, width: 32 } }, "長方形：長與寬都交給特效");
+    t.eq(fxFit({ fx: "melee/thrust", fit: true }, { reach: 6, width: 2 }, PX), { opts: { reach: 96 } }, "沒有寬度選項的特效只對長");
+    t.eq(fxFit({ fx: "ice/frost-nova", fit: true }, { reach: 0.1 }, PX).opts.reach, 4, "選項下限 4 像素");
+    t.eq(fxFit({ fx: "water/water-orb", fit: true }, { reach: 0.05 }, PX, 2).opts.radius, 2, "投射物本體的下限是 2 像素");
+    t.eq(fxFit({ fx: "shadow/dark-explosion", fit: true }, { reach: 4.5 }, PX), { opts: {}, scale: 72 / 105 }, "沒有大小選項：整體倍率＝判定 ÷ 原始半徑");
+    t.eq(fxFit({ fx: "shadow/dark-explosion", fit: true }, { reach: 40 }, PX).scale, 2.5, "倍率上限");
+    t.eq(fxFit({ fx: "shadow/dark-explosion", fit: true }, { reach: 0.2 }, PX).scale, 0.25, "倍率下限");
+    t.eq(fxFit({ fx: "impacts/ground-slam", fit: "scale", k: 0.35 }, { reach: 6 }, PX), { opts: {}, scale: (96 * 0.35) / 60 }, 'fit: "scale"＝有大小選項也用整體縮放');
+    t.eq(fxFit({ fx: "melee/heavy-cleave", fit: true }, circle, PX), null, "不能縮放的特效");
+  },
+  "不能縮放的特效寫了 fit、寫特效庫的選項名稱、舊寫法：內容規約擋下來並說明"(t) {
+    t.ok(fxFittable({ fx: "ice/frost-nova", fit: true }) && fxFittable({ fx: "shadow/dark-explosion", fit: true }) && fxFittable({ fx: "impacts/ground-slam", fit: "scale" }));
+    t.ok(!fxFittable({ fx: "melee/heavy-cleave", fit: true }) && !fxFittable({ fx: "ice/frost-nova", fit: "scale" }), "側視的大斬不能縮放；冰環沒有登記原始半徑");
+    t.eq(fitRuleProblem({ fx: "ice/frost-nova", fit: true }), null);
+    t.eq(fitRuleProblem({ fx: "ice/frost-nova" }), null);
+    t.ok(fitRuleProblem({ fx: "ice/frost-nova", fit: "radius" }).includes("不要寫特效庫的選項名稱"));
+    t.ok(fitRuleProblem({ fx: "melee/heavy-cleave", fit: true }).includes("不能照判定縮放"));
+    t.ok(fitRuleProblem({ fx: "shadow/dark-explosion", fitScale: 105 }).includes("舊寫法"));
+    t.ok(fitRuleProblem({ fx: "custom/claw-rake", fit: true, fitWidth: "width" }).includes("舊寫法"));
+    const def = content.get("skill.ice_block");
+    const broken = { ...def, fx: { ...def.fx, pfx: { strike: [{ fx: "ice/frost-nova", fit: "radius" }] } } };
+    t.ok(checkContentRules(broken, {}).some((p) => p.includes("不要寫特效庫的選項名稱")), "記憶的配方在載入時就擋");
+  },
+  "所有配方表（記憶、精華、事件、英雄、投射物、敵人範圍、區域、敵人、幻膚、通用表）的 fit 寫法都合規"(t) {
     let n = 0;
-    const walk = (v) => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") { if (typeof v.fx === "string" && v.fitScale !== undefined) { n++; t.ok(v.fitScale === true && fxFacts(v.fx).raw > 0, `${v.fx} fitScale`); } Object.values(v).forEach(walk); } };
-    walk([SKILL_FX, ESSENCE_FX]);
-    for (const def of [...content.all("skill"), ...content.all("essence")]) walk(def.fx ?? {});
-    t.ok(n >= 4, `檢查了 ${n} 筆`);
+    const seen = new Set();
+    const walk = (v, where) => {
+      if (!v || typeof v !== "object" || seen.has(v)) return;
+      seen.add(v);
+      if (typeof v.fx === "string") { if (v.fit !== undefined) n++; const p = fitRuleProblem(v); t.ok(!p, `${where}：${p}`); }
+      for (const [k, x] of Object.entries(v)) walk(x, Array.isArray(v) ? where : `${where}/${k}`);
+    };
+    for (const [name, table] of Object.entries(RECIPES)) if (name.endsWith("_FX")) walk(table, name);
+    walk(SKILL_FX, "SKILL_FX"); walk(ESSENCE_FX, "ESSENCE_FX");
+    for (const def of [...content.all("skill"), ...content.all("essence")]) walk(def.fx ?? {}, def.id);
+    t.ok(n >= 170, `檢查了 ${n} 筆寫 fit 的項目`);
   },
   "聲音家族：先看個別登記，再看分類；身上的光與狀態圖示沒有家族"(t) {
     t.eq(fxFamily("nature/quake"), "slam");

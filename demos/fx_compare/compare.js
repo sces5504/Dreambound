@@ -62,6 +62,7 @@ function card(item, shot = false) {
   if (shot) c.append(el("p", { innerHTML: `用 <b>${item.skillName}</b> 截的；現在畫在 ${item.where}` }));
   else c.append(el("p", { innerHTML: `判定：<b>${item.shapes.map(shapeText).join("；")}</b>${item.shapeFrom === "模擬事件" ? "" : `（${item.shapeFrom}）`}　事件：${item.event}` }));
   c.append(el("p", { textContent: item.note ?? "" }));
+  if (aft?.fixed) c.append(el("p", { className: "fixed", textContent: `改了什麼：${aft.fixed}` }));
   c.append(el("div", { className: "pair" }, [side("改之前", item, shot), side("改之後", aft, shot)]));
   if (!shot) {
     const fam = aft && aft.family !== item.family ? `<span class="changed">聲音家族：${item.family ?? "無"} → ${aft.family ?? "無"}</span>` : `聲音家族：${item.family ?? "無"}${aft ? "（沒變）" : ""}`;

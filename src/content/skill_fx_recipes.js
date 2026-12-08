@@ -11,8 +11,8 @@
 //   精華用 proc（essence.proc 事件）與 proj。
 // 每個項目：{ fx: 特效名, at, turn, fit, k, speed, skip, light, layer, follow, hold, native, opts }
 //   at：origin（預設：判定形狀中心／事件位置）、hero（英雄）、start（長條起點）、tip（判定最遠端）、mid（長條中段）、end（衝刺／瞬移終點）
-//   turn：朝技能方向旋轉；fit：依判定範圍設定特效大小（radius／reach／length，k 為倍率）；沒有大小選項的特效用 scale（固定倍率）或
-//   fitScale: true（整個特效照判定大小縮放；原始半徑登記在 src/content/fx_facts.js 的 raw）
+//   turn：朝技能方向旋轉；fit: true＝特效大小跟著這次判定（k 為倍率）。只寫 true：用哪個選項、還是整個縮放，登記在特效事實 src/content/fx_facts.js
+//     （不要寫特效庫的選項名稱或像素半徑，載入時會擋；那個特效不能縮放也會擋）。fit: "scale"＝有大小選項也指定整個縮放。scale＝固定倍率。
 //   speed：播放加速；skip：略過開頭幾秒（讓命中瞬間對上傷害）；light：發光強度；layer："back" 畫在角色後
 //   follow：跟著英雄；hold：持續到 "stance"（架式結束）或秒數；native：保留特效原色（否則用技能顏色重新上色）
 // life：秒數後淡出（循環特效沒寫 hold／life 時預設 0.6 秒）；once：持續區域只產生一次、持續幾秒（perSpot：同一個位置才算同一個）
@@ -39,9 +39,9 @@ export const NO_SHAKE_SKILLS = new Set(["skill.beam_of_light"]);
 export const SKILL_FX = {
   ...BATCH_FX, // 批次內容（src/content/batches/）
   // ===== 女武神 =====
-  "skill.lunge": { strike: [e("impacts/heavy-landing", { at: "hero", speed: 1.6 }), e("melee/thrust", { at: "start", turn: true, fit: "reach" })] }, // 躍刺：落地＋刺擊
-  "skill.fleche": { strike: [e("melee/thrust", { at: "start", turn: true, fit: "reach" }), e("impacts/hit-spark", { at: "tip" })] }, // 閃刺：突刺
-  "skill.resolve": { buff: [e("lightning/thunderclap", { at: "hero", fit: "reach", size: 3, speed: 1.5, light: 0.35 })] }, // 凜決：開場爆發（雷鳴環）；持續期間的地面符文在 event_fx
+  "skill.lunge": { strike: [e("impacts/heavy-landing", { at: "hero", speed: 1.6 }), e("melee/thrust", { at: "start", turn: true, fit: true })] }, // 躍刺：落地＋刺擊
+  "skill.fleche": { strike: [e("melee/thrust", { at: "start", turn: true, fit: true }), e("impacts/hit-spark", { at: "tip" })] }, // 閃刺：突刺
+  "skill.resolve": { buff: [e("lightning/thunderclap", { at: "hero", fit: true, size: 3, speed: 1.5, light: 0.35 })] }, // 凜決：開場爆發（雷鳴環）；持續期間的地面符文在 event_fx
   // 迎刃：格擋範圍（使用者指示 2026-11-30「盾類的技能，特效要正確顯示能擋的範圍」）：自製 custom/guard-arc 照真正的格擋角度（事件 halfArc＝正面 ±90°）
   //   朝施放方向張開、跟著英雄、格擋結束（含成功後提早結束）就收；半徑 2 格只是畫面（格擋不看距離，邊線外的點線表示整個正面都擋）
   "skill.riposte": { cast: [e("custom/guard-arc", { at: "hero", follow: true, aim: true, fit: true, size: 2, evOpts: ["halfArc"], hold: "action", action: "guard", layer: "back", light: 0.25 })] },
@@ -49,13 +49,13 @@ export const SKILL_FX = {
   // 退步擲雷：炸彈爆炸；後撤後的移速加成期間腳邊有兩顆繞身光點（使用者指示 2026-12-03：持續型增益期間身上要有特效；dash 的第一項＝原本通用的落地塵土）
   "skill.backstep": { strike: [e("explosions/small-explosion", { speed: 2, life: 1.3, opts: { size: 0.7 }, light: 0.4 })], dash: [e("impacts/heavy-landing", { speed: 2.2, light: 0.15, pal: DUST }), ...orbitAura(onBuff("backstep"), { count: 2, speed: 1.5, height: 8, radius: 12 })] },
   "skill.ink_bolt": { cast: [], proj: [e("projectiles/plasma-shot", { turn: true, opts: { size: 5 } })], hit: [e("impacts/hit-spark")] }, // 墨矢：墨色彈
-  "skill.dusk_stake": { strike: [e("melee/thrust", { at: "start", turn: true, fit: "reach" }), e("shadow/grasping-hands", { at: "tip", speed: 2 })] }, // 黯樁：長樁刺出＋把敵人拉回
+  "skill.dusk_stake": { strike: [e("melee/thrust", { at: "start", turn: true, fit: true }), e("shadow/grasping-hands", { at: "tip", speed: 2 })] }, // 黯樁：長樁刺出＋把敵人拉回
   "skill.frost_fan": { cast: [], strike: [e("ice/frost-breath", { at: "hero", ahead: 0.6, dy: -6, follow: true, turn: true, life: 0.55, opts: { power: 1.3, spread: 0.5 } })] }, // 凝霜扇：寒風扇形（從杖頭噴出：ahead＋dy，跟著英雄，稽核 C2）
-  "skill.glacier_stomp": { cast: [], strike: [e("impacts/ground-slam", { fit: "reach", speed: 1.5, light: 0.3 }), e("ice/snowflake-burst", { speed: 1.8, light: 0.3 })] }, // 裂冰踏：踐踏
+  "skill.glacier_stomp": { cast: [], strike: [e("impacts/ground-slam", { fit: true, speed: 1.5, light: 0.3 }), e("ice/snowflake-burst", { speed: 1.8, light: 0.3 })] }, // 裂冰踏：踐踏
   // 緋痕：強化還沒用掉的期間，頭上一顆紅色小星＋腳邊紅色光點（使用者指示 2026-12-03：持續型增益期間身上要有特效；原本的 status/rage 會把替身人形畫在英雄身上，換掉）
   "skill.crimson_mark": { cast: [...glintAura(onState("activeUntil")), ...riseAura(onState("activeUntil"), { count: 8 })], strike: [e("impacts/crit-hit"), e("status/bleeding", { at: "target", follow: "target", actor: "required", hold: "seconds", speed: 1.4 })] }, // 緋痕：強化一擊＋流血（用目標自己的精靈、跟著目標、持續整段流血；原本 0.6 秒，稽核 B16）
-  "skill.frost_fang": { dash: [], strike: [e("custom/crescent-slash", { at: "hero", follow: true, aim: true, fit: "radius", k: 0.95, evOpts: ["halfArc", "stage"], light: 0.25, opts: { claws: 3 } }), e("ice/snowflake-burst", { at: "tip", speed: 2.5, skip: 0.4, light: 0.15 })] }, // 霜牙雙掃：三道冰色爪痕掃過扇形（第二段反方向；使用者 2026-12-04「要有明顯的爪擊特效」）
-  "skill.twin_balance": { dash: [], strike: [e("custom/crescent-slash", { at: "hero", follow: true, aim: true, fit: "radius", evOpts: ["halfArc", "physical"], light: 0.4, opts: { twin: true } })] }, // 雙衡劍：兩道貼著判定外緣的新月刀光（半徑 5 的 180° 半圓，規格判定；pixelfx sword-slash 的畫法改成俯視，使用者 2026-12-04），物理暖白／魔法冷青
+  "skill.frost_fang": { dash: [], strike: [e("custom/crescent-slash", { at: "hero", follow: true, aim: true, fit: true, k: 0.95, evOpts: ["halfArc", "stage"], light: 0.25, opts: { claws: 3 } }), e("ice/snowflake-burst", { at: "tip", speed: 2.5, skip: 0.4, light: 0.15 })] }, // 霜牙雙掃：三道冰色爪痕掃過扇形（第二段反方向；使用者 2026-12-04「要有明顯的爪擊特效」）
+  "skill.twin_balance": { dash: [], strike: [e("custom/crescent-slash", { at: "hero", follow: true, aim: true, fit: true, evOpts: ["halfArc", "physical"], light: 0.4, opts: { twin: true } })] }, // 雙衡劍：兩道貼著判定外緣的新月刀光（半徑 5 的 180° 半圓，規格判定；pixelfx sword-slash 的畫法改成俯視，使用者 2026-12-04），物理暖白／魔法冷青
   "skill.wall_breaker": { cast: [], strike: [e("impacts/blunt-hit", { at: "near", turn: true }), e("impacts/ground-slam", { at: "near", speed: 2, opts: { reach: 40 }, light: 0.3 })] }, // 震壁拳：掌擊
   "skill.swift_slash": { dash: [e("melee/sword-slash", { at: "hero", follow: true, ahead: 0.6, turn: true, opts: { radius: 30 } }), e("spawn/poof", { at: "hero", speed: 2.4, life: 0.4, light: 0.1 })] }, // 疾掠：前衝斬（斬光跟著英雄一起衝：撞牆提早停下也畫在實際位置，原本 at "end" 用預計距離，稽核 C4）
   "skill.whirl_blade": { buff: [] }, // 迴刃：旋轉斬（每段 spin.tick 在 event_fx 用 melee/spin-slash）
@@ -70,46 +70,46 @@ export const SKILL_FX = {
   //   原本用 lightning/charge-up 與 arcane/arcane-beam：兩個都是側視人物「手上」的特效（手在原點右 15、上 21–24 像素），俯視角旋轉後位置偏掉（2026-11-30 使用者回報）。
   "skill.fix_star": {
     charge: [e("projectiles/plasma-shot", { at: "hero", ahead: 0.8, dy: -8, follow: true, hold: "charge", light: 0.4, color: "#ffd890", opts: { size: 4, speed: 20 } })], // 槍口聚起的光球（speed 小＝幾乎沒有拖尾）
-    release: [e("custom/energy-beam", { at: "hero", ahead: 0.8, dy: -6, turn: true, fit: "length", life: 0.35, light: 0.55, color: "#ffe2a0", opts: { width: 12 } }), e("impacts/hit-spark", { at: "hero", ahead: 0.8, dy: -6, aim: true, speed: 1.6, light: 0.5, color: "#fff0c0", opts: { height: 16 } })],
+    release: [e("custom/energy-beam", { at: "hero", ahead: 0.8, dy: -6, turn: true, fit: true, life: 0.35, light: 0.55, color: "#ffe2a0", opts: { width: 12 } }), e("impacts/hit-spark", { at: "hero", ahead: 0.8, dy: -6, aim: true, speed: 1.6, light: 0.5, color: "#fff0c0", opts: { height: 16 } })],
   },
   // ===== 霜鑄（Rimeforge）=====
   "skill.frost_vein": { strike: [e("explosions/plasma-explosion", { speed: 1.4, light: 0.3 })] }, // 霜脈：層數化成寒能爆裂
   "skill.storm_fin": { proj: [e("projectiles/plasma-shot", { turn: true, opts: { size: 4 } })] }, // 蓄雷鰭：雷彈
   // 霜穹：圓頂＋結束爆發。圓頂＝divine-shield 照判定半徑；sustain＝每 0.5 秒的區域事件延長同一個實例、更新半徑（跟著 ×1.5 長大；原本 once 固定在第一拍的大小）；
   //   dy 22＝把泡泡中心（模組內 CY −22）放回地面圓心，外框正好是判定圓。結束爆發：照最後半徑的冰刺環＋地面衝擊（使用者 2026-12-05：半徑 4、特效跟著拉伸）
-  "skill.frost_dome": { cast: [], zone: [e("holy/divine-shield", { fit: "radius", sustain: true, life: 0.75, dy: 22, layer: "back", light: 0.25 })], "strike.small": [], strike: [e("custom/ice-spike-ring", { fit: "radius", speed: 1.3, light: 0.3 }), e("impacts/ground-slam", { fit: "reach", speed: 1.6, light: 0.25 })] },
-  "skill.forge_throw": { charge: [e("ice/ice-crystal", { at: "hero", follow: true, hold: "charge", opts: { height: 24 } })], release: [e("arcane/mana-burst", { at: "hero", speed: 2 })], proj: [e("ice/ice-crystal", { opts: { height: 10 } })], hit: [e("ice/snowflake-burst", { speed: 2.2, light: 0.3 })], strike: [e("ice/snowflake-burst", { fit: "radius", speed: 2, light: 0.3 }), e("impacts/ground-slam", { fit: "reach", speed: 1.6, light: 0.25 })] }, // 鑄霜投：冰塊（落點爆發）
-  "skill.frost_guard": { cast: [e("holy/divine-shield", { at: "hero", follow: true, hold: 1.2, opts: { radius: 18 }, light: 0.3 })], strike: [e("custom/frost-cone", { aim: true, fit: "radius", evOpts: ["halfArc"], light: 0.3 })] }, // 霜盾橫掃：護盾＋寒冷錐形（custom/frost-cone 照判定的半徑與角度噴滿整個扇形，蓄力越久越大；原本 frost-breath 只有 ±13°，使用者 2026-12-04）
+  "skill.frost_dome": { cast: [], zone: [e("holy/divine-shield", { fit: true, sustain: true, life: 0.75, dy: 22, layer: "back", light: 0.25 })], "strike.small": [], strike: [e("custom/ice-spike-ring", { fit: true, speed: 1.3, light: 0.3 }), e("impacts/ground-slam", { fit: true, speed: 1.6, light: 0.25 })] },
+  "skill.forge_throw": { charge: [e("ice/ice-crystal", { at: "hero", follow: true, hold: "charge", opts: { height: 24 } })], release: [e("arcane/mana-burst", { at: "hero", speed: 2 })], proj: [e("ice/ice-crystal", { opts: { height: 10 } })], hit: [e("ice/snowflake-burst", { speed: 2.2, light: 0.3 })], strike: [e("ice/snowflake-burst", { fit: true, speed: 2, light: 0.3 }), e("impacts/ground-slam", { fit: true, speed: 1.6, light: 0.25 })] }, // 鑄霜投：冰塊（落點爆發）
+  "skill.frost_guard": { cast: [e("holy/divine-shield", { at: "hero", follow: true, hold: 1.2, opts: { radius: 18 }, light: 0.3 })], strike: [e("custom/frost-cone", { aim: true, fit: true, evOpts: ["halfArc"], light: 0.3 })] }, // 霜盾橫掃：護盾＋寒冷錐形（custom/frost-cone 照判定的半徑與角度噴滿整個扇形，蓄力越久越大；原本 frost-breath 只有 ±13°，使用者 2026-12-04）
   // 冰拳架式：重拳出擊（2026-12-01 使用者：特效猛一點）——拳勁從英雄衝向落點、落點冰色衝擊環（大小＝打擊半徑；霜爆的白色圓頂會把畫面打白，不用）、白色重擊星芒、碎冰；
   //   畫面回饋（skill_fx.js feedback 的 heavy）：較大的震動、波紋、冰色閃光，暴擊更重
   "skill.ice_fist": {
     // 架式期間：腳下冰色虛線環＋往上飄的冰屑（使用者指示 2026-12-03：持續型增益期間身上要有特效）
     buff: [e("explosions/implosion", { at: "hero", speed: 1.3, light: 0.35 }), ...ringAura(onState("activeUntil"), { radius: 13 }), ...riseAura(onState("activeUntil"), { count: 7 })],
     strike: [
-      e("melee/thrust", { at: "hero", turn: true, fit: "reach", k: 1.6, speed: 1.6, light: 0.2, pal: ICE_FIST }),
-      e("impacts/ground-slam", { fit: "reach", k: 1.05, speed: 1.6, light: 0.15, pal: ICE_FIST }),
+      e("melee/thrust", { at: "hero", turn: true, fit: true, k: 1.6, speed: 1.6, light: 0.2, pal: ICE_FIST }),
+      e("impacts/ground-slam", { fit: true, k: 1.05, speed: 1.6, light: 0.15, pal: ICE_FIST }),
       e("impacts/crit-hit", { speed: 1.4, light: 0.15, color: "#bfe6ff", opts: { height: 18 } }),
       e("ice/snowflake-burst", { speed: 2.2, light: 0.12, opts: { count: 10 } }),
     ],
-    "strike.rect": [e("melee/thrust", { at: "start", turn: true, fit: "reach" }), e("impacts/blunt-hit", { at: "tip" })],
+    "strike.rect": [e("melee/thrust", { at: "start", turn: true, fit: true }), e("impacts/blunt-hit", { at: "tip" })],
   },
   // ===== 鉚影（Rivetshade）=====
   "skill.edge_momentum": { proc: [...orbitAura(brief(0.6), { count: 2, speed: 1.8 })] }, // 鋒勢：位移後的勢頭
   // 風痕：迴避後前衝斬還沒用掉的期間，腳邊暗焰＋頭上小星（使用者指示 2026-12-03：持續型增益期間身上要有特效；用掉或 4 秒到就收）
-  "skill.wind_scar": { buff: [...glintAura(ON_OVERRIDE), ...heldFx("shadow/shadow-flames", ON_OVERRIDE, { layer: "back", light: 0.15 })], strike: [e("melee/whip-crack", { at: "start", turn: true, fit: "length" })] }, // 風痕：前衝風斬
+  "skill.wind_scar": { buff: [...glintAura(ON_OVERRIDE), ...heldFx("shadow/shadow-flames", ON_OVERRIDE, { layer: "back", light: 0.15 })], strike: [e("melee/whip-crack", { at: "start", turn: true, fit: true })] }, // 風痕：前衝風斬
   // 交鋒：兩種型態兩種顏色（衝刺型紅、旋轉型藍，跟 HUD 圖示一樣；規格星座稱旋轉型為「藍」）。
   //   衝刺型：沿衝刺路線的突刺＋終點交叉雙斬，每個被穿過的敵人小火花。旋轉型：0.6 秒準備時往身上收束的藍光，放出時貼地繞身一圈多的旋斬（自製 custom/blade-cyclone，大小＝打擊半徑 4.3）＋地面震波。
   "skill.cross_edge": {
-    "strike.rect": [e("melee/thrust", { at: "start", turn: true, fit: "reach", speed: 1.6, light: 0.4, pal: CROSS_RED }), e("melee/double-slash", { at: "tip", turn: true, speed: 1.3, light: 0.45, pal: CROSS_RED })],
+    "strike.rect": [e("melee/thrust", { at: "start", turn: true, fit: true, speed: 1.6, light: 0.4, pal: CROSS_RED }), e("melee/double-slash", { at: "tip", turn: true, speed: 1.3, light: 0.45, pal: CROSS_RED })],
     "strike.small": [e("impacts/hit-spark", { aim: true, speed: 1.5, light: 0.3, pal: CROSS_RED, opts: { height: 12 } })],
     cast: [e("explosions/implosion", { at: "hero", follow: true, speed: 2.75, light: 0.3, pal: CROSS_BLUE })],
     charge: [e("explosions/implosion", { at: "hero", follow: true, hold: "charge", speed: 1.4, light: 0.3, pal: CROSS_BLUE })],
-    "strike.big": [e("custom/blade-cyclone", { at: "hero", fit: true, k: 1, light: 0.5, pal: CROSS_BLUE }), e("impacts/ground-slam", { at: "hero", fit: "reach", k: 0.75, speed: 1.7, light: 0.2, pal: ["#0a1020", "#1a2a48", "#3a5070", "#6a88a8", "#b8d0e8"] })],
+    "strike.big": [e("custom/blade-cyclone", { at: "hero", fit: true, k: 1, light: 0.5, pal: CROSS_BLUE }), e("impacts/ground-slam", { at: "hero", fit: true, k: 0.75, speed: 1.7, light: 0.2, pal: ["#0a1020", "#1a2a48", "#3a5070", "#6a88a8", "#b8d0e8"] })],
     strike: [e("custom/blade-cyclone", { at: "hero", fit: true, k: 1, light: 0.5, pal: CROSS_BLUE })],
     form: [],
   },
   "skill.ink_nail": { cast: [], proj: [e("ice/ice-lance", { turn: true, opts: { length: 22 } })], hit: [e("impacts/hit-spark")] }, // 墨釘：墨色長釘
-  "skill.tide_stance": { buff: [e("water/whirlpool", { at: "hero", follow: true, hold: "stance", layer: "back", light: 0.15 })], proj: [e("custom/sword-wave", { turn: true, fit: "radius", dy: -4, light: 0.4 })], hit: [e("water/splash", { speed: 1.8, light: 0.3 })] }, // 斷潮架式：腳下暗潮漩渦；每次普攻射出的是一道劍氣波（大小＝實際打擊半徑 2.89 格、左右交替；原本沒有配方，畫成一顆小光彈，使用者 2026-12-03）
+  "skill.tide_stance": { buff: [e("water/whirlpool", { at: "hero", follow: true, hold: "stance", layer: "back", light: 0.15 })], proj: [e("custom/sword-wave", { turn: true, fit: true, dy: -4, light: 0.4 })], hit: [e("water/splash", { speed: 1.8, light: 0.3 })] }, // 斷潮架式：腳下暗潮漩渦；每次普攻射出的是一道劍氣波（大小＝實際打擊半徑 2.89 格、左右交替；原本沒有配方，畫成一顆小光彈，使用者 2026-12-03）
   "skill.mist_veil": { blink: [e("shadow/shadow-flames", { at: "hero", speed: 1.5, life: 1.2, light: 0.2 }), e("arcane/blink-in", { actor: "hero", at: "end", speed: 1.5 })], strike: [e("shadow/dark-explosion", { speed: 2.2, light: 0.3 })] }, // 霧遁：煙幕瞬移＋現身爆發
 };
 

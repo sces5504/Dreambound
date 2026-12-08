@@ -11,7 +11,7 @@
 |---|---|---|---|
 | #10 | 安全網（解析結果快照）＋「改之前」的畫面＋對照頁骨架 | 無 | **做完（2026-12-08）** |
 | #11 | 特效事實 module（只搬事實，畫面不變） | #10 | **做完（2026-12-08）** |
-| #12 | 判定形狀 → 特效大小；配方不再寫特效庫的選項名稱（修 12 筆無效設定） | #11 | 還沒開始 |
+| #12 | 判定形狀 → 特效大小；配方不再寫特效庫的選項名稱（修 12 筆無效設定） | #11 | **做完（2026-12-08）** |
 | #13 | 修稽核清單的圓形、區域與精華（A2、A4） | #12 | 還沒開始 |
 | #14 | 修稽核清單的扇形與長方形（A1、A3） | #13 | 還沒開始 |
 | #15 | 手寫的技能畫面換成特效配方 | #14 | 還沒開始 |
@@ -171,6 +171,41 @@
   - **沒有任何特效被兩種「都有效」的選項名稱縮放**，所以每個特效登記一個 `size` 就夠。還沒登記、但配方用字串寫著的：`custom/crescent-slash`／`ice-spike-ring`／`frost-cone`／`sword-wave`／`arc-sweep`／`spark-pop`／`jaw-chomp`／`cone-wave`＝radius、`custom/cleave-crack`／`claw-rake`＝length、`custom/flame-trail`＝distance、`nature/toxic-puddle`＝width、`water/water-orb`／`scifi/emp-blast`＝radius、`projectiles/plasma-shot`＝size、`projectiles/laser-bolt`＝length、`fire/flamethrower`＝reach。**登記時只加 `size`、不要加 `k`**（`it.k ?? 事實的 k ?? 1` 對字串寫法也生效，加了會變）。
   - `impacts/ground-slam` 同時有 `size: "reach"` 與 `raw: 60`：屠場重斬故意用整體縮放（`fitScale`）而不是選項，#12 的寫法要能表達「用整體縮放」。
 - 沒動的重複：`tests/fx_recipes.test.mjs` 自己列了一份「死亡／閃現要寫 `actor: "required"`」的名單（要求比 `body` 嚴，範圍比較小），是測試的規則，不是事實。
+
+## #12 做完留下的東西（2026-12-08）
+
+- **換算只有一份**：`src/content/fx_facts.js` 的 `hitSize(it, ev)`（這次判定多大：圓／扇／環＝半徑、長方形＝長＋寬、沒有形狀看事件、`fitTo` 看指定欄位）＋`fxFit(it, hit, px, min)`（有大小選項 → 設選項；沒有但有 `raw` → 整體倍率，夾 0.25–2.5；都沒有 → null）。
+  播放器的三條路都經過它：`play()` 的選項、`play()` 的整體縮放、投射物本體（下限 2）。敵人範圍攻擊本來就走 `play()`。說明在 `docs/FX_PIPELINE.md`「特效大小跟著判定」。
+- **配方的寫法**：只剩 `fit: true`（＋`k`）與 `fit: "scale"`（有選項也指定整體縮放；只有屠場重斬遠端的砸地用）。全部配方表的 `fit: "選項名稱"`（140 筆）、`fitScale`（4 筆）、`fitWidth`（2 筆）都沒了。
+  長方形的寬改成自動：特效事實登記 `width` 的（`custom/claw-rake`、`custom/cleave-crack`）寫了 `fit` 就一起帶。
+- **新登記的事實**：17 個特效的 `size`（#11 盤點列的那些，都沒加 `k`）；6 個沒有大小選項的 `raw`：`holy/sunburst` 47、`arcane/rune-circle` 50、`nature/leaf-storm` 50、`shadow/shadow-flames` 20、`ice/snowflake-burst` 51（量測值）、`shadow/hex-sigil` 28（符環的半徑，特效庫程式的 `RO`；量到的 56 含往內收的光線）。
+- **擋錯**：`content_rules.js` 的 `fitRuleProblem(it)`——寫選項名稱、舊寫法、特效不能縮放都回一句說明。記憶在載入時檢查；其他配方表、精華、已移除內容留下的配方在 `tests/fx_facts.test.mjs`（177 筆寫 fit 的項目）。
+- 已移除的 `skill.great_frost_sword`：`melee/heavy-cleave` 不能縮放，原本的 `fit` 沒作用，拿掉（畫面不變）。
+- **快照差異正好 12 筆配方項目**（＋它們真的施放的 11 個 `cast:` 鍵；化身黑洞的爆炸在施放腳本裡沒發生所以沒有 `cast:` 差異），基準已重寫。其他 1250 個鍵一樣。
+- **12 筆的大小**（半寬＝特效左右一半的寬度，像素；一格 16 像素）：
+
+| 記憶 | 特效 | 判定（像素） | 改之前 | 改之後 |
+|---|---|---|---|---|
+| 冰殼爆裂 `skill.ice_block` | `ice/frost-nova` | 圓 3.5 格＝56 | 選項 reach 用預設 104 | reach 56 |
+| 寒冰衝刺 `skill.ice_dash` | `ice/frost-nova` | 圓 5.5 格＝88 | 選項 reach 用預設 104 | reach 88 |
+| 碎骨衝撞 `skill.bone_crusher`（拖行接觸） | `nature/quake` | 圓 1.8 格＝28 | 選項 reach 用預設 118 | reach 28 |
+| 碎骨衝撞 `skill.bone_crusher`（最後爆炸） | `nature/quake` | 圓 3.5 格＝56 | 選項 reach 用預設 118 | reach 56 |
+| 聖土庇護 `skill.anvil_sanctum` | `holy/heal-aoe` | 圓 5 格＝79.2 | 選項 reach 用預設 104 | reach 79.2 |
+| 化身黑洞 `skill.her_world` | `shadow/dark-explosion` | 圓 4.5 格＝72 | 原始大小（半寬約 105） | 整體 ×0.69（半寬約 72） |
+| 蓄力墨雨 `skill.dusk_rain` | `shadow/hex-sigil` | 圓 1 格＝16 | 原始大小（半寬約 28） | 整體 ×0.57（半寬約 16） |
+| 燃血暖光 `skill.warm_rift` | `holy/sunburst` | 扇形 6.3 格＝101.4 | 原始大小（半寬約 47） | 整體 ×1.29（半寬約 60.8） |
+| 迴響法陣 `skill.echo_ring` | `arcane/rune-circle` | 圓 5.5 格＝88 | 原始大小（半寬約 50） | 整體 ×1.76（半寬約 88） |
+| 毒霧足跡 `skill.corrosive_trail` | `nature/toxic-puddle` | 圓 2.4 格＝37.6 | 選項 width 用預設 42 | width 37.6 |
+| 煉獄烈焰 `skill.purgatory` | `shadow/shadow-flames` | 圓 3.1 格＝49.6 | 原始大小（半寬約 20） | 整體 ×1.74（半寬約 34.7） |
+| 召喚葉犬 `skill.leaf_hound_call` | `nature/leaf-storm` | 圓 2 格＝32 | 原始大小（半寬約 50） | 整體 ×0.64（半寬約 32） |
+| 巨冰投擲 `skill.forge_throw`（最小蓄力） | `ice/snowflake-burst` | 圓 1.5 格＝24.6 | 原始大小（半寬約 51） | 整體 ×0.48（半寬約 24.6） |
+| 巨冰投擲 `skill.forge_throw`（滿蓄） | `ice/snowflake-burst` | 圓 2.2 格＝34.6 | 原始大小（半寬約 51） | 整體 ×0.68（半寬約 34.6） |
+
+- 順手調的兩筆（都在這 12 筆裡，對照頁「改了什麼」有寫）：
+  - 蓄力墨雨：咒印原本浮在落點上方約 3 格（特效本身畫在原點上方 50 像素）。配方加 `dy: 29`，圓心落在落點上。
+  - 煉獄烈焰：暗焰是瘦高的，放到跟落點一樣寬（2.48 倍）會高出畫面一大截，配方寫 `k: 0.7`（1.74 倍）。**放大後火焰變成點狀**（整體縮放把粒子的間距也拉開），使用者看對照頁時可能會要換特效。
+- 對照頁：14 張「改之後」在 `docs/img/fx_compare/after/`；`items.mjs` 的項目多一個 `fixed` 欄位（改了什麼、要注意什麼），顯示在卡片上（綠字）。之後的票照樣填。
+- `npm test` 1352 過。瀏覽器看過對照頁與遊戲載入。
 
 ## 會出事的地方
 

@@ -6,7 +6,7 @@
 import { PX } from "./ground.js";
 import { PROJECTILE_FX, ENEMY_FX, ZONE_FX } from "../content/fx_recipes.js";
 import { heroById, isActiveHero } from "../sim/heroes.js";
-import { fxFacts, handShift } from "../content/fx_facts.js"; // 每個特效自己的事（縮放選項、倍率、方向偏移、手的位置、亮度上限、原始半徑）
+import { fxFacts, handShift, hitSize, fxFit } from "../content/fx_facts.js"; // 每個特效自己的事（方向偏移、手的位置、亮度上限…）與「判定 → 特效大小」的換算
 
 /** "#rrggbb" → [r, g, b]。 */
 export const hexToRgb = (hex) => { const n = parseInt((hex ?? "#ffffff").slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -116,7 +116,7 @@ export function createFxPlayer(rc) {
     const cx = Math.cos(dir), cy = Math.sin(dir);
     let { x, y } = basePos(ev, world);
     const rect = s?.kind === "rect";
-    const reach = it.fitTo ? ev[it.fitTo] ?? 1 : rect ? s.length : s?.r ?? ev.r ?? ev.length ?? it.size ?? 1; // fitTo：大小改看事件的某個欄位（例：distance）
+    const reach = hitSize(it, ev).reach; // 這次判定多大（格）；規則在特效事實
     const off = rect ? (s.offset ?? 0) : 0;
     switch (it.at ?? "origin") {
       case "hero": x = h.x; y = h.y; break;
@@ -206,9 +206,8 @@ export function createFxPlayer(rc) {
       else if (it.flip) opts.flip = true;
       if (it.aim) opts.aim = a.dir;
       for (const k of it.evOpts ?? []) { const v = ev[k] ?? ev.shape?.[k]; if (v !== undefined) opts[k] = v; } // evOpts：把事件欄位（沒有就看判定形狀 shape）原樣交給特效選項（例：格擋範圍、扇形判定的 halfArc）
-      const sizeKey = it.fit === true ? adj.size : typeof it.fit === "string" ? it.fit : null;
-      if (sizeKey) opts[sizeKey] = Math.max(4, a.reach * PX * (it.k ?? adj.k ?? 1));
-      if (it.fitWidth && ev.shape?.width) opts[it.fitWidth] = ev.shape.width * PX; // 矩形判定的寬也交給特效（custom/claw-rake）
+      const fitted = fxFit(it, { reach: a.reach, width: ev.shape?.width }, PX); // fit：大小跟著判定（設特效的大小選項，或整體縮放；哪一種由特效事實決定）
+      if (fitted) Object.assign(opts, fitted.opts);
       // actor：特效要畫「身體」時用誰的精靈——"target"＝事件的目標、"hero"＝施放的英雄、其他（"required"…）＝事件的實體。沒給的話 pixelfx 會畫自己的替身人形。
       if (it.actor) { const act = actorOf(it.actor === "hero" ? hero : it.actor === "target" ? entity(world, ev.targetId) : entity(world, ev.entityId ?? ev.targetId), world); if (act) opts.actor = act; else if (it.actor === "required") return; }
       const handOn = adj.hand && (!adj.turnOnly || it.turn);
@@ -218,7 +217,7 @@ export function createFxPlayer(rc) {
       if (it.sustain) {
         const cur = looping.get(key);
         if (cur && !cur.fx.done() && cur.keepUntil !== undefined) {
-          if (sizeKey) cur.fx.options[sizeKey] = opts[sizeKey];
+          if (fitted) for (const k of Object.keys(fitted.opts)) cur.fx.options[k] = opts[k];
           if (opts.angle !== undefined) cur.fx.options.angle = opts.angle;
           if (!cur.follow) { cur.x = a.x * PX + shift.x; cur.y = a.y * PX + dy + shift.y; }
           cur.keepUntil = juice.time + (it.life ?? 0.3);
@@ -227,8 +226,8 @@ export function createFxPlayer(rc) {
         }
       }
       const extra = { speed: it.speed ?? 1, skip: it.skip ?? 0, layer: it.layer ?? "front" };
-      // scale：固定倍率；fitScale: true：依判定大小（a.reach × k）÷ 特效原本的半徑（特效事實的 raw，像素）換算倍率（整個特效一起縮放，src/render/pixelfx_scale.js）
-      if (it.fitScale) extra.scale = Math.max(0.25, Math.min(2.5, (a.reach * PX * (it.k ?? 1)) / adj.raw));
+      // 整體縮放（src/render/pixelfx_scale.js）：fit 算出來的倍率（沒有大小選項的特效）優先，不然用配方寫的固定倍率 scale
+      if (fitted?.scale) extra.scale = fitted.scale;
       else if (it.scale) extra.scale = it.scale;
       if (it.stretchY) extra.scaleY = (extra.scale ?? 1) * (typeof it.stretchY === "string" ? ev[it.stretchY] ?? 1 : it.stretchY); // 上下另外拉伸（數字，或事件欄位名）
       // 持續多久：once／hold 指定；循環特效（loop）沒指定就用 life（預設 0.6 秒）自動結束，一次性特效可用 life 提早淡出
@@ -292,7 +291,7 @@ export function createFxPlayer(rc) {
       const dy = (it.dy ?? -6) + (it.turn ? 0 : adj.float ?? 0); // 漂浮型本體（float）：往下補，球心對準投射物
       const ang = () => (it.turn ? p.dir + (adj.angleOffset ?? 0) + (it.rot ?? 0) : 0);
       const opts = { light: it.light ?? 0.5, ...(palette ? { palette } : {}), ...(it.opts ?? {}), angle: ang() };
-      if (it.fit === "radius" || it.fit === "size") opts[it.fit] = Math.max(2, (p.r ?? 0.3) * PX * (it.k ?? 1));
+      Object.assign(opts, fxFit(it, { reach: p.r ?? 0.3 }, PX, 2)?.opts); // fit：本體大小跟著投射物半徑（只設大小選項；下限 2 像素）
       if (p.waveSide !== undefined) opts.side = p.waveSide; // 左右交替的斬波（斷潮架式；只有 custom/sword-wave 讀）
       const sh = () => handShift(it.fx, opts.angle ?? 0, false, !!it.turn); // 手上特效當本體：發射點對到投射物位置（C0）
       const inst = fx.spawn(it.fx, p.x * PX + sh().x, p.y * PX + dy + sh().y, opts, {

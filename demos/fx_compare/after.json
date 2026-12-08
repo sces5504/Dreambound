@@ -1,5 +1,716 @@
 {
- "note": "由 tools/fx_compare/capture.mjs after 產生；還沒有改之後的項目",
- "items": [],
+ "note": "由 tools/fx_compare/capture.mjs 產生，不要手改",
+ "pixelsPerCell": 16,
+ "items": [
+  {
+   "key": "ice_block",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.ice_block",
+   "name": "冰殼爆裂",
+   "note": "冰環的大小設定沒作用，用預設大小（比判定大將近一倍）",
+   "fixed": "冰環改成照判定半徑畫（原本用預設大小）。雪花沒動",
+   "event": "skill.fx strike",
+   "tick": 67,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 19.345,
+     "y": 23.662,
+     "r": 3.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/ice_block.png",
+   "cell": {
+    "w": 256,
+    "h": 240
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "ice/snowflake-burst",
+     "family": "ice",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.6,
+     "opts": {}
+    },
+    {
+     "fx": "ice/frost-nova",
+     "family": "ice",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.6,
+     "opts": {
+      "reach": 56
+     }
+    }
+   ],
+   "family": "ice"
+  },
+  {
+   "key": "ice_dash",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.ice_dash",
+   "name": "寒冰衝刺",
+   "note": "冰環的大小設定沒作用",
+   "fixed": "冰環改成照判定半徑畫",
+   "event": "skill.fx strike",
+   "tick": 28,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 28,
+     "y": 23.133,
+     "r": 5.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/ice_dash.png",
+   "cell": {
+    "w": 304,
+    "h": 304
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "ice/frost-nova",
+     "family": "ice",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.4,
+     "opts": {
+      "reach": 88
+     }
+    }
+   ],
+   "family": "ice"
+  },
+  {
+   "key": "bone_crusher_touch",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.bone_crusher",
+   "name": "碎骨衝撞",
+   "note": "拖行中每次接觸：地震的大小設定沒作用，每一下都是整個大地震",
+   "fixed": "地震改成照每次接觸的小判定畫",
+   "event": "skill.fx strike",
+   "tick": 1,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 19.668,
+     "y": 22.441,
+     "r": 1.75
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/bone_crusher_touch.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "nature/quake",
+     "family": "slam",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.5,
+     "opts": {
+      "reach": 28
+     }
+    }
+   ],
+   "family": "slam"
+  },
+  {
+   "key": "bone_crusher_final",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.bone_crusher",
+   "name": "碎骨衝撞",
+   "note": "最後的爆炸：地震的大小設定沒作用",
+   "fixed": "地震改成照爆炸的判定畫",
+   "event": "skill.fx strike",
+   "tick": 47,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 15.06,
+     "y": 18.673,
+     "r": 3.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/bone_crusher_final.png",
+   "cell": {
+    "w": 256,
+    "h": 240
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "nature/quake",
+     "family": "slam",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.5,
+     "opts": {
+      "reach": 56
+     }
+    }
+   ],
+   "family": "slam"
+  },
+  {
+   "key": "anvil_sanctum_zone",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.anvil_sanctum",
+   "name": "聖土庇護",
+   "note": "治療圈的大小設定沒作用",
+   "fixed": "治療圈改成照聖域的半徑畫",
+   "event": "skill.fx zone",
+   "tick": 1,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 20,
+     "y": 23.333,
+     "r": 4.95
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/anvil_sanctum_zone.png",
+   "cell": {
+    "w": 287,
+    "h": 287
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.291,
+    0.543,
+    0.794,
+    1.045,
+    1.297
+   ],
+   "span": 1.317,
+   "spawns": [
+    {
+     "fx": "holy/heal-aoe",
+     "family": "heal",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "stopAfter": 1.0166666666666666,
+     "opts": {
+      "reach": 79.2
+     }
+    }
+   ],
+   "family": "heal"
+  },
+  {
+   "key": "her_world",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.her_world",
+   "name": "化身黑洞",
+   "note": "這個爆炸沒有大小選項，設定沒作用（約 1.5 倍）",
+   "fixed": "暗爆沒有大小選項：整個照判定縮小（約 0.69 倍）",
+   "event": "skill.fx strike",
+   "tick": 493,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 16.365,
+     "y": 21.55,
+     "r": 4.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/her_world.png",
+   "cell": {
+    "w": 272,
+    "h": 272
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "shadow/dark-explosion",
+     "family": "shadow",
+     "dx": 0,
+     "dy": 0,
+     "scale": 0.6857142857142857,
+     "speed": 1.3,
+     "opts": {}
+    },
+    {
+     "fx": "impacts/ground-slam",
+     "family": "slam",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.5,
+     "opts": {
+      "reach": 72
+     }
+    }
+   ],
+   "family": "shadow"
+  },
+  {
+   "key": "dusk_rain_zone",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.dusk_rain",
+   "name": "蓄力墨雨",
+   "note": "咒印沒有大小選項，設定沒作用（約 2 倍）",
+   "fixed": "咒印整個照落點的判定縮小（約 0.57 倍），並往下補：原本浮在落點上方 3 格，現在圓心在落點上",
+   "event": "skill.fx zone",
+   "tick": 85,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 19.573,
+     "y": 23.682,
+     "r": 1
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/dusk_rain_zone.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.131,
+    0.223,
+    0.314,
+    0.405,
+    0.497
+   ],
+   "span": 0.517,
+   "spawns": [
+    {
+     "fx": "shadow/hex-sigil",
+     "family": "shadow",
+     "dx": 0,
+     "dy": 1.812,
+     "scale": 0.5714285714285714,
+     "speed": 1,
+     "stopAfter": 0.21666666666666667,
+     "opts": {}
+    }
+   ],
+   "family": "shadow"
+  },
+  {
+   "key": "warm_rift",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.warm_rift",
+   "name": "燃血暖光",
+   "note": "光芒的大小設定沒作用（這個記憶目前拿不到）",
+   "fixed": "光芒整個照判定放大（約 1.29 倍；配方原本就寫只佔扇形的六成）",
+   "event": "skill.fx strike",
+   "tick": 1,
+   "shapes": [
+    {
+     "kind": "arc",
+     "x": 20,
+     "y": 23.267,
+     "r": 6.336,
+     "dir": -2.018,
+     "halfArc": 0.567
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/warm_rift.png",
+   "cell": {
+    "w": 256,
+    "h": 230
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.211,
+    0.383,
+    0.554,
+    0.725,
+    0.897
+   ],
+   "span": 0.917,
+   "spawns": [
+    {
+     "fx": "holy/sunburst",
+     "family": "holy",
+     "dx": -1.371,
+     "dy": -2.856,
+     "scale": 1.2941617021276597,
+     "speed": 1.8,
+     "stopAfter": 0.6166666666666667,
+     "opts": {}
+    }
+   ],
+   "family": "holy"
+  },
+  {
+   "key": "echo_ring_zone",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.echo_ring",
+   "name": "迴響法陣",
+   "note": "法陣的大小設定沒作用（這個記憶目前拿不到）",
+   "fixed": "法陣整個照判定放大（1.76 倍）",
+   "event": "skill.fx zone",
+   "tick": 16,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.8,
+     "y": 20.767,
+     "r": 5.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/echo_ring_zone.png",
+   "cell": {
+    "w": 304,
+    "h": 304
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "arcane/rune-circle",
+     "family": "arcane",
+     "dx": 0,
+     "dy": 0,
+     "scale": 1.76,
+     "speed": 1,
+     "opts": {}
+    }
+   ],
+   "family": "arcane"
+  },
+  {
+   "key": "corrosive_trail_zone",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.corrosive_trail",
+   "name": "毒霧足跡",
+   "note": "毒池的大小設定沒作用（選項叫寬度）",
+   "fixed": "毒池改成照判定的寬度畫",
+   "event": "skill.fx zone",
+   "tick": 1,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 20,
+     "y": 23.133,
+     "r": 2.35
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/corrosive_trail_zone.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "nature/toxic-puddle",
+     "family": "nature",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "opts": {
+      "width": 37.6
+     }
+    }
+   ],
+   "family": "nature"
+  },
+  {
+   "key": "purgatory_zone",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.purgatory",
+   "name": "煉獄烈焰",
+   "note": "預警的暗焰大小設定沒作用",
+   "fixed": "暗焰整個放大到判定寬度的七成（1.74 倍）。火焰是瘦高的，放到一樣寬會高出畫面；放大後火焰變成點狀，不好看的話要換別的特效",
+   "event": "skill.fx zone",
+   "tick": 3,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.8,
+     "y": 20.633,
+     "r": 3.1
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/purgatory_zone.png",
+   "cell": {
+    "w": 256,
+    "h": 228
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.221,
+    0.403,
+    0.584,
+    0.765,
+    0.947
+   ],
+   "span": 0.967,
+   "spawns": [
+    {
+     "fx": "shadow/shadow-flames",
+     "family": "shadow",
+     "dx": 0,
+     "dy": 0,
+     "scale": 1.736,
+     "speed": 1,
+     "stopAfter": 0.6666666666666666,
+     "opts": {}
+    }
+   ],
+   "family": "shadow"
+  },
+  {
+   "key": "leaf_hound_call_zone",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.leaf_hound_call",
+   "name": "召喚葉犬",
+   "note": "葉旋的大小設定沒作用",
+   "fixed": "葉旋整個照判定縮小（0.64 倍）",
+   "event": "skill.fx zone",
+   "tick": 6,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.8,
+     "y": 20.767,
+     "r": 2
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/leaf_hound_call_zone.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.191,
+    0.343,
+    0.494,
+    0.645,
+    0.797
+   ],
+   "span": 0.817,
+   "spawns": [
+    {
+     "fx": "nature/leaf-storm",
+     "family": "nature",
+     "dx": 0,
+     "dy": 0,
+     "scale": 0.64,
+     "speed": 1,
+     "stopAfter": 0.5166666666666667,
+     "opts": {}
+    }
+   ],
+   "family": "nature"
+  },
+  {
+   "key": "forge_throw_min",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.forge_throw",
+   "name": "巨冰投擲",
+   "note": "落地的雪花大小設定沒作用（最小蓄力）",
+   "fixed": "雪花整個照判定縮小（約 0.48 倍）",
+   "event": "skill.fx strike",
+   "tick": 21,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 19.052,
+     "y": 21.362,
+     "r": 1.538
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/forge_throw_min.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "ice/snowflake-burst",
+     "family": "ice",
+     "dx": 0,
+     "dy": 0,
+     "scale": 0.4824400871459695,
+     "speed": 2,
+     "opts": {}
+    },
+    {
+     "fx": "impacts/ground-slam",
+     "family": "slam",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.6,
+     "opts": {
+      "reach": 24.604
+     }
+    }
+   ],
+   "family": "ice"
+  },
+  {
+   "key": "forge_throw_full",
+   "ticket": 12,
+   "audit": "A2",
+   "id": "skill.forge_throw",
+   "name": "巨冰投擲",
+   "note": "落地的雪花大小設定沒作用（滿蓄）",
+   "fixed": "雪花整個照判定縮小（約 0.68 倍）",
+   "event": "skill.fx strike",
+   "tick": 159,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.84,
+     "y": 22.702,
+     "r": 2.161
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/forge_throw_full.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "ice/snowflake-burst",
+     "family": "ice",
+     "dx": 0,
+     "dy": 0,
+     "scale": 0.677995642701525,
+     "speed": 2,
+     "opts": {}
+    },
+    {
+     "fx": "impacts/ground-slam",
+     "family": "slam",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.6,
+     "opts": {
+      "reach": 34.578
+     }
+    }
+   ],
+   "family": "ice"
+  }
+ ],
  "screenshots": []
 }

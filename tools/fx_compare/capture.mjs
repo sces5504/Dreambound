@@ -81,7 +81,7 @@ for (const item of ITEMS) {
   writePng(fileURLToPath(file), strip.img);
   const ev = got.events[0];
   entries.set(item.key, {
-    key: item.key, ticket: item.ticket, audit: item.audit, id: got.def.id, name: t(got.def.nameKey), note: item.note,
+    key: item.key, ticket: item.ticket, audit: item.audit, id: got.def.id, name: t(got.def.nameKey), note: item.note, ...(which === "after" && item.fixed ? { fixed: item.fixed } : {}),
     event: ev.kind === "essence.proc" ? `essence.proc（${ev.subKind}）` : `skill.fx ${ev.phase}${got.events.some((e) => e.secondary) ? "（含次要判定）" : ""}`, tick: got.tick,
     shapes: got.shapes, shapeFrom: ev.shape || ev.r ? "模擬事件" : "資料的 params.radius（事件沒帶半徑）",
     image: `docs/img/fx_compare/${which}/${item.key}.png`, cell: strip.cell, frames: strip.times.length, times: strip.times, span: strip.span,

@@ -370,10 +370,10 @@ const fx = {
   // 赤鐵
   "skill.anvil_charge": { strike: [e("impacts/crit-hit", { speed: 1.4 }), e("impacts/blunt-hit", { at: "tip", turn: true })] }, // 砧衝：撞擊
   "skill.scorch_slam": { charge: [e("lightning/charge-up", { at: "hero", follow: true, hold: "charge", light: 0.25 })], strike: [e("impacts/heavy-landing", { at: "mid", speed: 1.4, light: 0.3 }), e("fire/fire-ring", { at: "mid", speed: 1.6, opts: { reach: 40 }, light: 0.35 })] }, // 烈陽砸：錘擊地面＋火環（hammer-smash 轉向後是一根直立光柱，接觸表檢查換掉）
-  "skill.vow_leap": { dash: [], strike: [e("impacts/ground-slam", { fit: "reach", speed: 1.5, light: 0.3 }), e("holy/smite", { speed: 1.5, light: 0.35 })], "strike.secondary": [] }, // 第一下：踏擊＋聖光開始落下；第二下（secondary）＝聖光落地，特效已在第一下播了（戒躍擊：躍起砸落）
-  "skill.anvil_sanctum": { cast: [], zone: [e("holy/heal-aoe", { fit: "radius", once: 1, layer: "back", light: 0.2 })], strike: [e("scifi/emp-blast", { fit: "radius", speed: 1.4, light: 0.3 }), e("holy/sunburst", { speed: 1.4, light: 0.4 })], blink: [] }, // 聖砧域：祝福地面＋開場光爆
+  "skill.vow_leap": { dash: [], strike: [e("impacts/ground-slam", { fit: true, speed: 1.5, light: 0.3 }), e("holy/smite", { speed: 1.5, light: 0.35 })], "strike.secondary": [] }, // 第一下：踏擊＋聖光開始落下；第二下（secondary）＝聖光落地，特效已在第一下播了（戒躍擊：躍起砸落）
+  "skill.anvil_sanctum": { cast: [], zone: [e("holy/heal-aoe", { fit: true, once: 1, layer: "back", light: 0.2 })], strike: [e("scifi/emp-blast", { fit: true, speed: 1.4, light: 0.3 }), e("holy/sunburst", { speed: 1.4, light: 0.4 })], blink: [] }, // 聖砧域：祝福地面＋開場光爆
   // 燼泉禮：太陽光爆＋火環；增益 6 秒期間身上一直有火焰、迸出的火星與頭上的橘色日輪（使用者指示 2026-12-02「特效不夠，期間身上要有 buff 特效」；跟焚身的差別＝日輪）；追加火焰是小閃光
-  "skill.sun_rite": { cast: [], strike: [e("holy/sunburst", { speed: 1.3, light: 0.5, color: "#ff8a30" }), e("fire/fire-ring", { speed: 2, fit: "reach", light: 0.3 })], "strike.small": [e("impacts/hit-flash")],
+  "skill.sun_rite": { cast: [], strike: [e("holy/sunburst", { speed: 1.3, light: 0.5, color: "#ff8a30" }), e("fire/fire-ring", { speed: 2, fit: true, light: 0.3 })], "strike.small": [e("impacts/hit-flash")],
     buff: [...riseAura({ hold: "seconds" }, { count: 9, color: "#ff8a3a" }), ...orbitAura({ hold: "seconds" }, { count: 3, speed: 1.2, color: "#ffb060" }), e("holy/halo", { at: "hero", follow: true, hold: "seconds", light: 0.35, color: "#ff9a40" }), ...heldFx("fire/spirit-flame", { hold: "seconds" }, { layer: "back", light: 0.3 })] }, // 2026-12-03：原本的 status/rage、status/burning 會在英雄身上畫出替身人形 → 換成背後的火焰、往上的火星、繞身的火點
   "skill.steadfast_anvil": { strike: [] }, // 堅砧：推擊不播特效（使用者 2026-12-05：「1/4 盾特效移除」；留空陣列＝不退回預設特效）
   "skill.mercy_hammer": { strike: [e("melee/spear-sweep", { at: "hero", turn: true, speed: 1.4 }), e("holy/feather-burst", { at: "tip", speed: 1.6 })], stack: [e("nature/healing-bloom", { at: "hero", speed: 2 }), ...riseAura(onState("until"), { count: 9 })] }, // 慈光錘：光弧揮擊；疊層還在的期間腳邊往上飄金色光點（使用者指示 2026-12-03：持續型增益期間身上要有特效）
@@ -392,13 +392,13 @@ const fx = {
   "skill.parry_master": { buff: [e("impacts/parry", { at: "hero", speed: 1.4 })] }, // 卸鋒式：擋下攻擊
   "skill.parry_guard": { buff: [e("custom/guard-arc", { at: "hero", follow: true, fit: true, evOpts: ["halfArc"], hold: "action", action: "parry", layer: "back", light: 0.25, opts: { motes: 0.5 } })] }, // 卸鋒：截得到攻擊的範圍＝放大後的身體半徑整圈（事件 r）；原本側視的盾（只朝左右）看起來像只擋正面，拿掉（使用者指示：盾類要正確顯示範圍）
   "skill.ice_cold_presence": { buff: [e("ice/freeze", { at: "hero", speed: 1.6 })] }, // 寒息：迴避換成寒衝
-  "skill.ice_dash": { strike: [e("ice/frost-nova", { fit: "radius", speed: 1.4, light: 0.35 })] }, // 寒衝：周圍寒霜爆發
+  "skill.ice_dash": { strike: [e("ice/frost-nova", { fit: true, speed: 1.4, light: 0.35 })] }, // 寒衝：周圍寒霜爆發
   "skill.blast_artist": { "strike.secondary": [e("explosions/small-explosion", { speed: 1.8, light: 0.4 })], strike: [e("explosions/small-explosion", { speed: 1.5, light: 0.5 })] }, // 爆炎步：落點爆炸（secondary）＋大爆炸
   // 焰節拳：燃燒之拳還沒打出去的期間，腳邊小火苗＋頭上小星（使用者指示 2026-12-03：持續型增益期間身上要有特效；出拳或時間到就收）
   "skill.burning_fist": { buff: [...heldFx("fire/spirit-flame", onState("until"), { layer: "back", light: 0.2 }), ...glintAura(onState("until"))], strike: [e("impacts/blunt-hit", { light: 0.35 }), e("fire/spirit-flame", { speed: 1.6, life: 0.8 }), e("melee/uppercut", { at: "hero", turn: true, speed: 1.4 })] }, // 燃拳：火焰拳擊
   // 四拍葬歌：引爆後的攻速期間兩顆紫色光點繞身（使用者指示 2026-12-03：持續型增益期間身上要有特效；再引爆會延長）
   "skill.death_quartet": { mark: [e("status/cursed", { speed: 1.6, life: 0.6 })], strike: [e("shadow/necro-skulls", { speed: 1.6, light: 0.3 }), ...orbitAura(onState("until"), { count: 2, speed: 1.6 })] }, // 四重殞：死印引爆
-  "skill.shared_pain": { proc: [e("custom/bolt-link", { turn: true, fit: "length", fitTo: "distance", speed: 1.2, light: 0.35 })] }, // 痛連：傷害傳導（兩點間的連線，長度＝這一跳的距離；原本 life-steal 長度固定，稽核 C0）
+  "skill.shared_pain": { proc: [e("custom/bolt-link", { turn: true, fit: true, fitTo: "distance", speed: 1.2, light: 0.35 })] }, // 痛連：傷害傳導（兩點間的連線，長度＝這一跳的距離；原本 life-steal 長度固定，稽核 C0）
   // 聚界心：攻擊力加成期間兩顆星光繞身（使用者指示 2026-12-03：持續型增益期間身上要有特效；期間再施放記憶會延長，光點跟著延長）
   "skill.star_convergence": { buff: [e("lightning/charge-up", { at: "hero", speed: 1.6, life: 0.8 }), ...orbitAura(onState("until"), { count: 2, speed: 1.2 })], proc: [e("lightning/chain-lightning", { turn: true, speed: 1.5 })] }, // 匯星點：星光彈射
 };

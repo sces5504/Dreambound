@@ -5,7 +5,7 @@
 //   精華：必填 icon、nameKey、descKey；{g.x}/{gpct.x} 必須對到 params 裡的 {base, m} 或數字。
 // 呼叫者：src/content/registry.js。
 
-import { fxKnown, fxBanned, drawsDummy, fxFacts } from "./fx_facts.js"; // 特效的事實：有沒有這個特效、能不能當技能特效、會不會畫身體
+import { fxKnown, fxBanned, drawsDummy, fxFittable } from "./fx_facts.js"; // 特效的事實：有沒有這個特效、能不能當技能特效、會不會畫身體
 
 export const FX_STYLES = ["fire", "frost", "shadow", "light", "bullet", "steel"];
 export const DAMAGE_TYPES = ["physical", "magic", "true"];
@@ -14,6 +14,20 @@ export const ELEMENTS = ["fire", "cold", "light", "dark"];
 export const TRIGGERS = ["damageMod", "cast", "skillHit", "basicFire", "basicHit", "attackEffect", "takeDamage", "kill", "crit", "heal", "shield", "status", "passive"];
 
 const get = (obj, path) => path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
+
+/**
+ * 「大小跟著判定」的寫法檢查（一個配方項目；沒問題＝null）。配方只能寫 fit: true（或 fit: "scale"＝指定整體縮放），
+ * 不能寫特效庫的選項名稱或原始像素半徑；那個特效要做得到（特效事實 src/content/fx_facts.js 登記了 size 或 raw）。
+ * 呼叫者：下面的 checkContentRules（記憶）、tests/fx_facts.test.mjs（其他配方表與精華）。
+ */
+export function fitRuleProblem(it) {
+  if (!it || typeof it.fx !== "string") return null;
+  if (it.fitScale !== undefined || it.fitWidth !== undefined) return `${it.fx}：fitScale／fitWidth 是舊寫法，只寫 fit: true（怎麼縮放登記在特效事實 fx_facts.js）`;
+  if (it.fit === undefined || it.fit === false) return null;
+  if (it.fit !== true && it.fit !== "scale") return `${it.fx}：fit 只能寫 true（或 "scale"），不要寫特效庫的選項名稱 ${JSON.stringify(it.fit)}（選項登記在特效事實 fx_facts.js）`;
+  if (!fxFittable(it)) return `${it.fx} 不能照判定縮放（特效事實 fx_facts.js 沒有登記它的 size 或 raw）：換一個特效、登記它，或拿掉 fit`;
+  return null;
+}
 
 export function checkContentRules(def, strings) {
   const problems = [];
@@ -41,7 +55,8 @@ export function checkContentRules(def, strings) {
       else if (!fxKnown(it.fx)) problems.push(`特效配方 ${phase}：沒有 ${it.fx} 這個特效（名稱打錯？新的自製模組要先跑 node tools/fx_measure.mjs）`);
       else if (fxBanned(it.fx)) problems.push(`特效配方 ${phase}：${it.fx} 遮擋視野或是側視人物動作，不能用`);
       else if (drawsDummy(it)) problems.push(`特效配方 ${phase}：${it.fx} 會畫出身體，要寫 actor（"hero"／"target"／"required"）或換成 buff_fx.js 的零件，不然會出現灰色替身人形`);
-      if (it?.fitScale !== undefined && !(it.fitScale === true && fxFacts(it.fx).raw > 0)) problems.push(`特效配方 ${phase}：${it.fx} 的 fitScale 只能寫 true，而且特效事實（fx_facts.js）要登記它的原始半徑 raw`);
+      const fitProblem = fitRuleProblem(it);
+      if (fitProblem) problems.push(`特效配方 ${phase}：${fitProblem}`);
     }
     for (const [name, spec] of Object.entries(p.dmg ?? {})) {
       if (!spec || typeof spec !== "object" || !(spec.ad || spec.ap || spec.bonusHp)) problems.push(`params.dmg.${name} 必須有 ad／ap／bonusHp 係數`);

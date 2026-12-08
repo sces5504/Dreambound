@@ -2,7 +2,7 @@
 // 呼叫者：tools/fx_compare/capture.mjs（照這份清單錄下解析結果、畫成圖）。之後的票要多改一項，先在這裡加一筆並補截「改之前」。
 // 欄位：key＝圖檔名；ticket＝哪張票會改它（null＝備用：這一輪不一定動，先留底）；audit＝稽核文件的哪一節；skillId／gem＝對象；
 //       pick(ev)＝要截的事件；nth＝第幾次發生（0＝第一次）；release＝蓄力類第幾個 tick 放開；script／total＝自訂按鍵、總 tick 數；eachTick(i, world)＝每個 tick 先動的手腳（例：把敵人排到衝刺的路上）；
-//       note＝這一項哪裡不對（給對照頁看的人）。
+//       note＝這一項哪裡不對（給對照頁看的人）；fixed＝改了什麼、還有什麼要注意（改完才填，顯示在「改之後」那一側的說明）。
 
 import { lineUp } from "../../tests/arena.mjs";
 
@@ -14,20 +14,20 @@ const MIN = 8, FULL = 150; // 蓄力：按下後第幾個 tick 放開（最小�
 
 export const ITEMS = [
   // ---- 票 #12：大小設定無效的 12 筆（fit 指到這個特效沒有的選項）----
-  { key: "ice_block", ticket: 12, audit: "A2", skillId: "skill.ice_block", pick: strike("skill.ice_block"), note: "冰環的大小設定沒作用，用預設大小（比判定大將近一倍）" },
-  { key: "ice_dash", ticket: 12, audit: "A2", skillId: "skill.ice_dash", pick: strike("skill.ice_dash"), note: "冰環的大小設定沒作用" },
-  { key: "bone_crusher_touch", ticket: 12, audit: "A2", skillId: "skill.bone_crusher", pick: strike("skill.bone_crusher", (ev) => ev.shape.r < 2.5), note: "拖行中每次接觸：地震的大小設定沒作用，每一下都是整個大地震" },
-  { key: "bone_crusher_final", ticket: 12, audit: "A2", skillId: "skill.bone_crusher", pick: strike("skill.bone_crusher", (ev) => ev.shape.r >= 2.5), note: "最後的爆炸：地震的大小設定沒作用" },
-  { key: "anvil_sanctum_zone", ticket: 12, audit: "A2", skillId: "skill.anvil_sanctum", pick: zone("skill.anvil_sanctum"), note: "治療圈的大小設定沒作用" },
-  { key: "her_world", ticket: 12, audit: "A2", skillId: "skill.her_world", total: 700, pick: strike("skill.her_world"), note: "這個爆炸沒有大小選項，設定沒作用（約 1.5 倍）" },
-  { key: "dusk_rain_zone", ticket: 12, audit: "A2", skillId: "skill.dusk_rain", pick: zone("skill.dusk_rain"), note: "咒印沒有大小選項，設定沒作用（約 2 倍）" },
-  { key: "warm_rift", ticket: 12, audit: "A2", skillId: "skill.warm_rift", pick: strike("skill.warm_rift"), note: "光芒的大小設定沒作用（這個記憶目前拿不到）" },
-  { key: "echo_ring_zone", ticket: 12, audit: "A2", skillId: "skill.echo_ring", pick: zone("skill.echo_ring"), note: "法陣的大小設定沒作用（這個記憶目前拿不到）" },
-  { key: "corrosive_trail_zone", ticket: 12, audit: "A2", skillId: "skill.corrosive_trail", pick: zone("skill.corrosive_trail"), note: "毒池的大小設定沒作用（選項叫寬度）" },
-  { key: "purgatory_zone", ticket: 12, audit: "A2", skillId: "skill.purgatory", pick: zone("skill.purgatory"), note: "預警的暗焰大小設定沒作用" },
-  { key: "leaf_hound_call_zone", ticket: 12, audit: "A2", skillId: "skill.leaf_hound_call", pick: zone("skill.leaf_hound_call"), note: "葉旋的大小設定沒作用" },
-  { key: "forge_throw_min", ticket: 12, audit: "A2", skillId: "skill.forge_throw", release: MIN, pick: strike("skill.forge_throw"), note: "落地的雪花大小設定沒作用（最小蓄力）" },
-  { key: "forge_throw_full", ticket: 12, audit: "A2", skillId: "skill.forge_throw", release: FULL, pick: strike("skill.forge_throw"), note: "落地的雪花大小設定沒作用（滿蓄）" },
+  { key: "ice_block", ticket: 12, audit: "A2", skillId: "skill.ice_block", pick: strike("skill.ice_block"), note: "冰環的大小設定沒作用，用預設大小（比判定大將近一倍）", fixed: "冰環改成照判定半徑畫（原本用預設大小）。雪花沒動" },
+  { key: "ice_dash", ticket: 12, audit: "A2", skillId: "skill.ice_dash", pick: strike("skill.ice_dash"), note: "冰環的大小設定沒作用", fixed: "冰環改成照判定半徑畫" },
+  { key: "bone_crusher_touch", ticket: 12, audit: "A2", skillId: "skill.bone_crusher", pick: strike("skill.bone_crusher", (ev) => ev.shape.r < 2.5), note: "拖行中每次接觸：地震的大小設定沒作用，每一下都是整個大地震", fixed: "地震改成照每次接觸的小判定畫" },
+  { key: "bone_crusher_final", ticket: 12, audit: "A2", skillId: "skill.bone_crusher", pick: strike("skill.bone_crusher", (ev) => ev.shape.r >= 2.5), note: "最後的爆炸：地震的大小設定沒作用", fixed: "地震改成照爆炸的判定畫" },
+  { key: "anvil_sanctum_zone", ticket: 12, audit: "A2", skillId: "skill.anvil_sanctum", pick: zone("skill.anvil_sanctum"), note: "治療圈的大小設定沒作用", fixed: "治療圈改成照聖域的半徑畫" },
+  { key: "her_world", ticket: 12, audit: "A2", skillId: "skill.her_world", total: 700, pick: strike("skill.her_world"), note: "這個爆炸沒有大小選項，設定沒作用（約 1.5 倍）", fixed: "暗爆沒有大小選項：整個照判定縮小（約 0.69 倍）" },
+  { key: "dusk_rain_zone", ticket: 12, audit: "A2", skillId: "skill.dusk_rain", pick: zone("skill.dusk_rain"), note: "咒印沒有大小選項，設定沒作用（約 2 倍）", fixed: "咒印整個照落點的判定縮小（約 0.57 倍），並往下補：原本浮在落點上方 3 格，現在圓心在落點上" },
+  { key: "warm_rift", ticket: 12, audit: "A2", skillId: "skill.warm_rift", pick: strike("skill.warm_rift"), note: "光芒的大小設定沒作用（這個記憶目前拿不到）", fixed: "光芒整個照判定放大（約 1.29 倍；配方原本就寫只佔扇形的六成）" },
+  { key: "echo_ring_zone", ticket: 12, audit: "A2", skillId: "skill.echo_ring", pick: zone("skill.echo_ring"), note: "法陣的大小設定沒作用（這個記憶目前拿不到）", fixed: "法陣整個照判定放大（1.76 倍）" },
+  { key: "corrosive_trail_zone", ticket: 12, audit: "A2", skillId: "skill.corrosive_trail", pick: zone("skill.corrosive_trail"), note: "毒池的大小設定沒作用（選項叫寬度）", fixed: "毒池改成照判定的寬度畫" },
+  { key: "purgatory_zone", ticket: 12, audit: "A2", skillId: "skill.purgatory", pick: zone("skill.purgatory"), note: "預警的暗焰大小設定沒作用", fixed: "暗焰整個放大到判定寬度的七成（1.74 倍）。火焰是瘦高的，放到一樣寬會高出畫面；放大後火焰變成點狀，不好看的話要換別的特效" },
+  { key: "leaf_hound_call_zone", ticket: 12, audit: "A2", skillId: "skill.leaf_hound_call", pick: zone("skill.leaf_hound_call"), note: "葉旋的大小設定沒作用", fixed: "葉旋整個照判定縮小（0.64 倍）" },
+  { key: "forge_throw_min", ticket: 12, audit: "A2", skillId: "skill.forge_throw", release: MIN, pick: strike("skill.forge_throw"), note: "落地的雪花大小設定沒作用（最小蓄力）", fixed: "雪花整個照判定縮小（約 0.48 倍）" },
+  { key: "forge_throw_full", ticket: 12, audit: "A2", skillId: "skill.forge_throw", release: FULL, pick: strike("skill.forge_throw"), note: "落地的雪花大小設定沒作用（滿蓄）", fixed: "雪花整個照判定縮小（約 0.68 倍）" },
 
   // ---- 票 #13：稽核 A2（圓形與區域，固定大小）----
   { key: "mist_veil", ticket: 13, audit: "A2", skillId: "skill.mist_veil", pick: strike("skill.mist_veil"), note: "爆炸固定大小，比判定大" },

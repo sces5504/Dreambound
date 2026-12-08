@@ -6,7 +6,7 @@
 
 import { createFx, createFrame } from "../vendor/pixelfx/core/index.js";
 import "./pixelfx_guard.js"; // 擋下 vendor Painter.line 遇到 NaN 座標時的無限迴圈
-import { setPaintScale } from "./pixelfx_scale.js"; // 通用縮放（配方 scale／fitScale → extra.scale）
+import { setPaintScale } from "./pixelfx_scale.js"; // 通用縮放（配方的 scale，或 fit 算出來的倍率 → extra.scale）
 import { makeCanvas } from "./pixel.js";
 import { allFxNames } from "../content/fx_recipes.js";
 import { directFx } from "../content/fx_facts.js";
