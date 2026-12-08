@@ -710,6 +710,818 @@
     }
    ],
    "family": "ice"
+  },
+  {
+   "key": "mist_veil",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.mist_veil",
+   "name": "迷霧隱身",
+   "note": "爆炸固定大小，比判定大",
+   "fixed": "爆炸整個照判定縮小（0.67 倍）。爆炸的中心本來就在落點上方一點，沒有動",
+   "event": "skill.fx strike",
+   "tick": 104,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 16.993,
+     "y": 20.633,
+     "r": 3.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/mist_veil.png",
+   "cell": {
+    "w": 256,
+    "h": 240
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "shadow/dark-explosion",
+     "family": "shadow",
+     "dx": 0,
+     "dy": 0,
+     "scale": 0.6666666666666666,
+     "speed": 2.2,
+     "opts": {}
+    }
+   ],
+   "family": "shadow"
+  },
+  {
+   "key": "phase_shift",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.phase_shift",
+   "name": "移形換位",
+   "note": "衝擊波固定大小，比判定小",
+   "fixed": "衝擊波的半徑跟著判定（56 → 72 像素）",
+   "event": "skill.fx strike",
+   "tick": 36,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.99,
+     "y": 21.03,
+     "r": 4.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/phase_shift.png",
+   "cell": {
+    "w": 272,
+    "h": 272
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.271,
+    0.503,
+    0.734,
+    0.965,
+    1.197
+   ],
+   "span": 1.217,
+   "spawns": [
+    {
+     "fx": "scifi/emp-blast",
+     "family": "lightning",
+     "dx": 0,
+     "dy": 0,
+     "speed": 2.4,
+     "stopAfter": 0.9166666666666666,
+     "opts": {
+      "radius": 72
+     }
+    }
+   ],
+   "family": "lightning"
+  },
+  {
+   "key": "clutches_of_malice",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.clutches_of_malice",
+   "name": "血色觸手",
+   "note": "觸手固定大小，不跟著判定",
+   "fixed": "抓取的手與觸手整個照判定放大（約 1.26／1.34 倍）；#20：觸手冒出來的那一灘暗池前後拉開",
+   "event": "skill.fx strike",
+   "tick": 6,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.8,
+     "y": 20.633,
+     "r": 4.36
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/clutches_of_malice.png",
+   "cell": {
+    "w": 268,
+    "h": 268
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "shadow/grasping-hands",
+     "family": "shadow",
+     "dx": 0,
+     "dy": 0,
+     "scale": 1.2556800000000001,
+     "speed": 1.3,
+     "opts": {}
+    },
+    {
+     "fx": "shadow/shadow-tendrils",
+     "family": "shadow",
+     "dx": 0,
+     "dy": 0,
+     "scale": 1.3358297872340428,
+     "scaleY": 2.357346683354193,
+     "speed": 1.3,
+     "opts": {}
+    }
+   ],
+   "family": "shadow"
+  },
+  {
+   "key": "anti_gravity_zone",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.anti_gravity",
+   "name": "反重力",
+   "note": "浮空區域固定大小",
+   "fixed": "地上的符文圈照判定放大（1.34 倍）；上方的黑洞是浮在空中的，大小本來就接近，沒動",
+   "event": "skill.fx zone",
+   "tick": 6,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.8,
+     "y": 20.633,
+     "r": 4.2
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/anti_gravity_zone.png",
+   "cell": {
+    "w": 263,
+    "h": 263
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "shadow/black-hole",
+     "family": "implosion",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1,
+     "stopAfter": 1.7166666666666666,
+     "opts": {}
+    },
+    {
+     "fx": "arcane/rune-circle",
+     "family": "arcane",
+     "dx": 0,
+     "dy": 0,
+     "scale": 1.344,
+     "speed": 1,
+     "stopAfter": 1.7166666666666666,
+     "opts": {}
+    }
+   ],
+   "family": "implosion"
+  },
+  {
+   "key": "anti_gravity",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.anti_gravity",
+   "name": "反重力",
+   "note": "落地的爆炸固定大小",
+   "fixed": "#20：土石爆炸換成俯視的 custom/dirt-burst、落地的塵土前後拉開。#13：土石爆炸的半徑跟著判定（67 像素）",
+   "event": "skill.fx strike",
+   "tick": 110,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.8,
+     "y": 20.633,
+     "r": 4.2
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/anti_gravity.png",
+   "cell": {
+    "w": 263,
+    "h": 263
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "custom/dirt-burst",
+     "family": "slam",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.3,
+     "opts": {
+      "radius": 67.2
+     }
+    },
+    {
+     "fx": "impacts/heavy-landing",
+     "family": "slam",
+     "dx": 0,
+     "dy": 0,
+     "scaleY": 1.6666666666666667,
+     "speed": 1.3,
+     "opts": {}
+    }
+   ],
+   "family": "slam"
+  },
+  {
+   "key": "nova_burst_min",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.nova_burst",
+   "name": "新星爆發",
+   "note": "爆發固定大小：最小蓄力時大很多倍",
+   "fixed": "爆發的兩個特效整個照判定縮小（最小蓄力 0.43 倍）",
+   "event": "skill.fx strike",
+   "tick": 8,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.8,
+     "y": 20.7,
+     "r": 1.284
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/nova_burst_min.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.255,
+    0.469,
+    0.684,
+    0.899,
+    1.113
+   ],
+   "span": 1.133,
+   "spawns": [
+    {
+     "fx": "explosions/plasma-explosion",
+     "family": "explosion",
+     "dx": 0,
+     "dy": 0,
+     "scale": 0.42799117476550447,
+     "speed": 1.5,
+     "opts": {}
+    },
+    {
+     "fx": "arcane/mana-burst",
+     "family": "arcane",
+     "dx": 0,
+     "dy": 0,
+     "scale": 0.42799117476550447,
+     "speed": 1.8,
+     "opts": {}
+    }
+   ],
+   "family": "explosion"
+  },
+  {
+   "key": "nova_burst_full",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.nova_burst",
+   "name": "新星爆發",
+   "note": "爆發固定大小：滿蓄才接近",
+   "fixed": "爆發的兩個特效整個照判定縮放（滿蓄 0.98 倍，幾乎不變）",
+   "event": "skill.fx strike",
+   "tick": 70,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.8,
+     "y": 20.7,
+     "r": 2.953
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/nova_burst_full.png",
+   "cell": {
+    "w": 256,
+    "h": 225
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.255,
+    0.469,
+    0.684,
+    0.899,
+    1.113
+   ],
+   "span": 1.133,
+   "spawns": [
+    {
+     "fx": "explosions/plasma-explosion",
+     "family": "explosion",
+     "dx": 0,
+     "dy": 0,
+     "scale": 0.9844485414428709,
+     "speed": 1.5,
+     "opts": {}
+    },
+    {
+     "fx": "arcane/mana-burst",
+     "family": "arcane",
+     "dx": 0,
+     "dy": 0,
+     "scale": 0.9844485414428709,
+     "speed": 1.8,
+     "opts": {}
+    }
+   ],
+   "family": "explosion"
+  },
+  {
+   "key": "ether_loop",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.ether_loop",
+   "name": "迴旋光梭",
+   "note": "爆炸固定大小，偏大",
+   "fixed": "爆炸整個照判定縮小（0.83 倍）；纏住的根沒動",
+   "event": "skill.fx strike",
+   "tick": 70,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 16.175,
+     "y": 15.5,
+     "r": 2.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/ether_loop.png",
+   "cell": {
+    "w": 256,
+    "h": 301
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "explosions/plasma-explosion",
+     "family": "explosion",
+     "dx": 0,
+     "dy": 0,
+     "scale": 0.8333333333333334,
+     "speed": 1.4,
+     "opts": {}
+    },
+    {
+     "fx": "nature/root-snare",
+     "family": "nature",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.4,
+     "opts": {}
+    }
+   ],
+   "family": "explosion"
+  },
+  {
+   "key": "ice_fist_touch",
+   "ticket": 13,
+   "audit": "A2",
+   "id": "skill.ice_fist",
+   "name": "冰拳架式",
+   "note": "拳衝每打到一個敵人，都重播一次整套重拳特效",
+   "fixed": "拳衝路上每打到一個敵人只播一個小的鈍擊（配方多一條 strike.quiet；出拳本身的整套重拳特效沒變）。聲音家族從 blade 變 blunt",
+   "event": "skill.fx strike",
+   "tick": 75,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 18.172,
+     "y": 21.136,
+     "r": 0.55
+    },
+    {
+     "kind": "circle",
+     "x": 19.176,
+     "y": 21.159,
+     "r": 0.55
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/ice_fist_touch.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.141,
+    0.241,
+    0.341,
+    0.442,
+    0.543
+   ],
+   "span": 0.563,
+   "spawns": [
+    {
+     "fx": "impacts/blunt-hit",
+     "family": "blunt",
+     "dx": 0,
+     "dy": 0,
+     "speed": 1.6,
+     "opts": {}
+    },
+    {
+     "fx": "impacts/blunt-hit",
+     "family": "blunt",
+     "dx": 1.004,
+     "dy": 0.023,
+     "speed": 1.6,
+     "opts": {}
+    }
+   ],
+   "family": "blunt"
+  },
+  {
+   "key": "gem_crimson_bloom_core",
+   "ticket": 13,
+   "audit": "A4",
+   "id": "essence.crimson_bloom_core",
+   "name": "猩紅爆裂",
+   "note": "爆炸固定大小（事件沒帶半徑：判定大小取自資料的 radius）",
+   "fixed": "爆炸縮成固定 0.4 倍（事件沒帶半徑：照資料的半徑 2 格再留暴擊加成的餘量）",
+   "event": "essence.proc（elCrimsonBurst）",
+   "tick": 144,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 20.653,
+     "y": 22.335,
+     "r": 2
+    }
+   ],
+   "shapeFrom": "資料的 params.radius（事件沒帶半徑）",
+   "image": "docs/img/fx_compare/after/gem_crimson_bloom_core.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "shadow/dark-explosion",
+     "family": "shadow",
+     "dx": 0,
+     "dy": 0,
+     "scale": 0.4,
+     "speed": 1.8,
+     "opts": {}
+    }
+   ],
+   "family": "shadow"
+  },
+  {
+   "key": "gem_fever_seed",
+   "ticket": 13,
+   "audit": "A4",
+   "id": "essence.fever_seed",
+   "name": "熱疫種子",
+   "note": "爆炸固定大小",
+   "fixed": "爆炸的火球照判定縮放（0.65–0.95 倍，層數越多越大）",
+   "event": "essence.proc（elFeverBurst）",
+   "tick": 129,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 19.941,
+     "y": 23.507,
+     "r": 1.95
+    },
+    {
+     "kind": "circle",
+     "x": 19.581,
+     "y": 22.644,
+     "r": 2.4
+    },
+    {
+     "kind": "circle",
+     "x": 20.824,
+     "y": 22.608,
+     "r": 2.85
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/gem_fever_seed.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "explosions/small-explosion",
+     "family": "explosion",
+     "dx": 0,
+     "dy": 0,
+     "scale": 0.65,
+     "speed": 1.6,
+     "stopAfter": 2.216666666666667,
+     "opts": {}
+    },
+    {
+     "fx": "explosions/small-explosion",
+     "family": "explosion",
+     "dx": -0.36,
+     "dy": -0.863,
+     "scale": 0.8000000000000002,
+     "speed": 1.6,
+     "stopAfter": 2.216666666666667,
+     "opts": {}
+    },
+    {
+     "fx": "explosions/small-explosion",
+     "family": "explosion",
+     "dx": 0.883,
+     "dy": -0.899,
+     "scale": 0.9499999999999998,
+     "speed": 1.6,
+     "stopAfter": 2.216666666666667,
+     "opts": {}
+    }
+   ],
+   "family": "explosion"
+  },
+  {
+   "key": "gem_ember_step_mine",
+   "ticket": 13,
+   "audit": "A4",
+   "id": "essence.ember_step_mine",
+   "name": "步步為雷",
+   "note": "爆炸固定大小",
+   "fixed": "爆炸的火球照判定縮放（0.93 倍；原本寫死 1.3 倍）",
+   "event": "essence.proc（elEmberMine）",
+   "tick": 136,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 20.145,
+     "y": 24.939,
+     "r": 2.8
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/gem_ember_step_mine.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.331,
+    0.623,
+    0.914,
+    1.205,
+    1.497
+   ],
+   "span": 1.517,
+   "spawns": [
+    {
+     "fx": "explosions/small-explosion",
+     "family": "explosion",
+     "dx": 0,
+     "dy": 0,
+     "scale": 0.9333333333333332,
+     "speed": 1.6,
+     "stopAfter": 1.2166666666666666,
+     "opts": {}
+    }
+   ],
+   "family": "explosion"
+  },
+  {
+   "key": "gem_dusk_core",
+   "ticket": 13,
+   "audit": "A4",
+   "id": "essence.dusk_core",
+   "name": "暗爆精華",
+   "note": "內爆固定大小（事件沒帶半徑：判定大小取自資料的 radius）",
+   "fixed": "內爆縮成固定 0.4 倍（事件沒帶半徑：照資料的半徑 2 格）",
+   "event": "essence.proc（void）",
+   "tick": 6,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 19.022,
+     "y": 21.096,
+     "r": 2
+    }
+   ],
+   "shapeFrom": "資料的 params.radius（事件沒帶半徑）",
+   "image": "docs/img/fx_compare/after/gem_dusk_core.png",
+   "cell": {
+    "w": 256,
+    "h": 224
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.348,
+    0.656,
+    0.964,
+    1.272,
+    1.58
+   ],
+   "span": 1.6,
+   "spawns": [
+    {
+     "fx": "explosions/implosion",
+     "family": "implosion",
+     "dx": 0,
+     "dy": 0,
+     "scale": 0.4,
+     "speed": 1,
+     "opts": {}
+    }
+   ],
+   "family": "implosion"
+  },
+  {
+   "key": "gem_stillflash_seal",
+   "ticket": 13,
+   "audit": "A4",
+   "id": "essence.stillflash_seal",
+   "name": "閃光精華",
+   "note": "光芒固定大小，比判定小",
+   "fixed": "光芒整個照判定放大（1.4 倍）",
+   "event": "essence.proc（ecr_stillflash）",
+   "tick": 21,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 20,
+     "y": 23.133,
+     "r": 4.112
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/gem_stillflash_seal.png",
+   "cell": {
+    "w": 260,
+    "h": 260
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.211,
+    0.383,
+    0.554,
+    0.725,
+    0.897
+   ],
+   "span": 0.917,
+   "spawns": [
+    {
+     "fx": "holy/sunburst",
+     "family": "holy",
+     "dx": 0,
+     "dy": 0,
+     "scale": 1.3998297872340424,
+     "speed": 1.5,
+     "stopAfter": 0.6166666666666667,
+     "opts": {}
+    }
+   ],
+   "family": "holy"
+  },
+  {
+   "key": "gem_sealed_arcanum",
+   "ticket": 13,
+   "audit": "A4",
+   "id": "essence.sealed_arcanum",
+   "name": "金光爆裂",
+   "note": "光芒固定大小，比判定小",
+   "fixed": "光芒整個照判定放大（1.53 倍）",
+   "event": "essence.proc（elArcanumBlast）",
+   "tick": 18,
+   "shapes": [
+    {
+     "kind": "circle",
+     "x": 20,
+     "y": 23.133,
+     "r": 4.5
+    }
+   ],
+   "shapeFrom": "模擬事件",
+   "image": "docs/img/fx_compare/after/gem_sealed_arcanum.png",
+   "cell": {
+    "w": 272,
+    "h": 272
+   },
+   "frames": 6,
+   "times": [
+    0.04,
+    0.211,
+    0.383,
+    0.554,
+    0.725,
+    0.897
+   ],
+   "span": 0.917,
+   "spawns": [
+    {
+     "fx": "holy/sunburst",
+     "family": "holy",
+     "dx": 0,
+     "dy": 0,
+     "scale": 1.5319148936170213,
+     "speed": 1.6,
+     "stopAfter": 0.6166666666666667,
+     "opts": {}
+    }
+   ],
+   "family": "holy"
   }
  ],
  "screenshots": []

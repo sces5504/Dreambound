@@ -161,14 +161,14 @@ const essenceFx = {
   "essence.cold_apathy_scale": { color: "#a8d0f0", procKind: "elApathyArmor", proc: [fx("impacts/shield-block", { at: "hero", speed: 1.5 })] }, // 寒甲
   "essence.bloom_graft": { color: "#f0b0d8", procKind: "elBloomHeal", proc: [fx("nature/healing-bloom", { at: "hero", speed: 1.6, light: 0.25 })] }, // 綻放治療
   "essence.mercy_vein": { color: "#c0f0d0", procKind: "elMercyHeal", proc: [fx("holy/heal", { at: "hero", speed: 1.8, light: 0.2 })] }, // 吸血回復
-  "essence.crimson_bloom_core": { color: "#e03050", procKind: "elCrimsonBurst", proc: [fx("shadow/dark-explosion", { speed: 1.8, light: 0.4 })] }, // 緋紅爆炸
+  "essence.crimson_bloom_core": { color: "#e03050", procKind: "elCrimsonBurst", proc: [fx("shadow/dark-explosion", { scale: 0.4, speed: 1.8, light: 0.4 })] }, // 緋紅爆炸（事件沒帶半徑：照資料的半徑 2 格，暴擊率會再大一點，取 ×1.3 ÷ 原始半徑 105 像素）
   "essence.dominion_crown": { color: "#ffd070", procKind: "elDominionCrit", proc: [fx("impacts/crit-hit", { speed: 1.6 })] }, // 暴傷累積
   "essence.twin_fang": { color: "#f0e8d8", procKind: "elFangHit", proc: [fx("melee/claw-swipe", { turn: true, speed: 1.8 })] }, // 獠牙咬合
-  "essence.fever_seed": { color: "#ff8040", procKind: "elFeverBurst", proc: [fx("explosions/small-explosion", { speed: 1.6, light: 0.45 })] }, // 熱疫爆炸
+  "essence.fever_seed": { color: "#ff8040", procKind: "elFeverBurst", proc: [fx("explosions/small-explosion", { fit: true, speed: 1.6, light: 0.45 })] }, // 熱疫爆炸
   "essence.yield_reed_knot": { color: "#b0e0b0", procKind: "elReedSplit", proc: [fx("water/ripples", { at: "hero", speed: 2, life: 0.6, light: 0.15 })] }, // 分攤傷害
   // 鈍感外殼：炸彈從英雄丟出（模擬的無傷害投射物，style "skill" 用精華顏色），飛到放彈點時爆炸＝傷害那一刻（2026-11-30 使用者指示）。
   //   原本 explosions/grenade 從左邊 8 格外拋進來、1.62 秒才爆（÷1.8＝晚 0.9 秒），而且爆在原點右邊約 2.6 格。
-  "essence.ember_step_mine": { color: "#ffa060", procKind: "elEmberMine", proc: [fx("explosions/small-explosion", { speed: 1.6, life: 1.2, light: 0.4, opts: { size: 1.3 } })] },
+  "essence.ember_step_mine": { color: "#ffa060", procKind: "elEmberMine", proc: [fx("explosions/small-explosion", { fit: true, speed: 1.6, life: 1.2, light: 0.4 })] },
   "essence.clear_insight_eye": { color: "#fff6c0", procKind: "elInsightLight", proc: [fx("holy/smite", { speed: 1.8, light: 0.35 })] }, // 光擊
   "essence.iron_toll_chip": { color: "#c8d0d8", procKind: "elIronToll", proc: [fx("impacts/hit-flash", { at: "hero", speed: 1.6 })] }, // 擊殺減冷卻
   "essence.obsidian_lure": { color: "#8060c0", procKind: "elObsidianHit", proc: [fx("shadow/void-orb", { speed: 2, life: 0.5, light: 0.3 })] }, // 黑曜一擊
@@ -194,7 +194,7 @@ const essenceFx = {
   "essence.pure_white_plume": { color: "#ffffff", procKind: "elPureShot", proc: [fx("arcane/arcane-orb", { speed: 2.2, life: 0.4, light: 0.3 })] }, // 光彈命中
   "essence.blaze_sun_eye": { color: "#ffc030", procKind: "elSolarRain", proc: [fx("fire/meteor", { speed: 2, light: 0.4 })] }, // 日光降下
   "essence.shield_heart": { color: "#e8f4ff", procKind: "elShieldHeart", proc: [fx("scifi/force-field", { at: "hero", follow: true, life: 0.8, light: 0.2 })] }, // 護盾充滿／受損
-  "essence.sealed_arcanum": { color: "#ffe890", procKind: "elArcanumBlast", proc: [fx("holy/sunburst", { speed: 1.6, light: 0.45 })] }, // 金色爆炸
+  "essence.sealed_arcanum": { color: "#ffe890", procKind: "elArcanumBlast", proc: [fx("holy/sunburst", { fit: true, speed: 1.6, light: 0.45 })] }, // 金色爆炸
   "essence.undying_flame": { color: "#ff7030", procKind: "elEternalCurse", proc: [fx("fire/spirit-flame", { speed: 1.5, life: 0.8 })] }, // 不滅詛咒
   "essence.abyss_ice_core": { color: "#90d8ff", procKind: "elGlacialHeal", proc: [fx("ice/snowflake-burst", { at: "hero", speed: 1.8, light: 0.3 })] }, // 冰核回復
   "essence.last_starlight": { color: "#c0a8ff", procKind: "elStarHole", proc: [fx("shadow/black-hole", { life: 5, light: 0.3, layer: "back" })] }, // 黑洞

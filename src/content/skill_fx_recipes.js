@@ -92,6 +92,7 @@ export const SKILL_FX = {
       e("ice/snowflake-burst", { speed: 2.2, light: 0.12, opts: { count: 10 } }),
     ],
     "strike.rect": [e("melee/thrust", { at: "start", turn: true, fit: true }), e("impacts/blunt-hit", { at: "tip" })],
+    "strike.quiet": [e("impacts/blunt-hit", { speed: 1.6, light: 0.15, color: "#bfe6ff" })], // 拳衝路上每打到一個敵人：一個小的命中（原本每個都重播整套重拳）
   },
   // ===== 鉚影（Rivetshade）=====
   "skill.edge_momentum": { proc: [...orbitAura(brief(0.6), { count: 2, speed: 1.8 })] }, // 鋒勢：位移後的勢頭
@@ -110,7 +111,7 @@ export const SKILL_FX = {
   },
   "skill.ink_nail": { cast: [], proj: [e("ice/ice-lance", { turn: true, opts: { length: 22 } })], hit: [e("impacts/hit-spark")] }, // 墨釘：墨色長釘
   "skill.tide_stance": { buff: [e("water/whirlpool", { at: "hero", follow: true, hold: "stance", layer: "back", light: 0.15 })], proj: [e("custom/sword-wave", { turn: true, fit: true, dy: -4, light: 0.4 })], hit: [e("water/splash", { speed: 1.8, light: 0.3 })] }, // 斷潮架式：腳下暗潮漩渦；每次普攻射出的是一道劍氣波（大小＝實際打擊半徑 2.89 格、左右交替；原本沒有配方，畫成一顆小光彈，使用者 2026-12-03）
-  "skill.mist_veil": { blink: [e("shadow/shadow-flames", { at: "hero", speed: 1.5, life: 1.2, light: 0.2 }), e("arcane/blink-in", { actor: "hero", at: "end", speed: 1.5 })], strike: [e("shadow/dark-explosion", { speed: 2.2, light: 0.3 })] }, // 霧遁：煙幕瞬移＋現身爆發
+  "skill.mist_veil": { blink: [e("shadow/shadow-flames", { at: "hero", speed: 1.5, life: 1.2, light: 0.2 }), e("arcane/blink-in", { actor: "hero", at: "end", speed: 1.5 })], strike: [e("shadow/dark-explosion", { fit: true, k: 1.25, speed: 2.2, light: 0.3 })] }, // 霧遁：煙幕瞬移＋現身爆發
 };
 
 /** 精華的觸發特效（essence.proc 事件的 kind → 配方；color 為上色用）。 */
@@ -121,7 +122,7 @@ export const ESSENCE_FX = {
   "essence.tide_drop": { color: "#80b0f0", procKind: "tide", proc: [...heldFx("water/ripples", onBuff(slotKeys("tide")), { layer: "back", light: 0.2 })] }, // 腳下的水波
   "essence.echo_rivet": { color: "#d8d0ff", procKind: "echo", proc: [e("water/ripples", { at: "hero", speed: 1.6, life: 1, light: 0.3 })] }, // 迴響鉚：迴響波紋
   "essence.refract_prism": { color: "#fff0c0", procKind: "prism", proc: [e("arcane/mana-burst", { at: "hero", speed: 2, light: 0.4 })] }, // 折光稜：折射的光與符文
-  "essence.dusk_core": { color: "#b890ff", procKind: "void", proc: [e("explosions/implosion", { light: 0.5 })] }, // 暮核：暗屬性內爆
+  "essence.dusk_core": { color: "#b890ff", procKind: "void", proc: [e("explosions/implosion", { scale: 0.4, light: 0.5 })] }, // 暮核（事件沒帶半徑：照資料的半徑 2 格 ÷ 原始半徑 85 像素）：暗屬性內爆
   "essence.return_rivet": { color: "#c8f0ff", procKind: "blade", proc: [e("melee/dagger-flurry", { turn: true, speed: 1.4 })] }, // 回鋒鉚：飛刃追斬
   "essence.thorn_halo": { color: "#b0e070", procKind: "aura", proc: [e("custom/ground-zone", { at: "hero", follow: true, fit: true, hold: "seconds", layer: "back", light: 0.15, opts: { motes: 0.6 } }), e("custom/thorn-ring", { at: "hero", follow: true, fit: true, speed: 1.4 })] }, // 反芒環：跟著英雄、整整 3 秒的荊棘光環（大小＝判定半徑）＋起手荊棘（原本只有一次不跟隨的荊棘，稽核 B15）
 };

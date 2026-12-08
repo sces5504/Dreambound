@@ -127,7 +127,7 @@ const essenceFx = {
   ...FX("cinderrain_seed", "#ff8040", "ecr_cinderrain", [e("fire/meteor", { speed: 1.6, light: 0.4 })]), // 火雨落下
   ...FX("snowcast_shuttle", "#e0f4ff", "ecr_snowcast", [e("ice/snowflake-burst", { speed: 2.2, light: 0.25 })]), // 雪球命中
   ...FX("emberspin_shuttle", "#ff9a40", "ecr_emberspin", [e("explosions/small-explosion", { speed: 2, opts: { size: 0.5 }, light: 0.3 })]), // 火球命中
-  ...FX("stillflash_seal", "#fffbe0", "ecr_stillflash", [e("holy/sunburst", { speed: 1.5, light: 0.5 })]), // 定光爆發
+  ...FX("stillflash_seal", "#fffbe0", "ecr_stillflash", [e("holy/sunburst", { fit: true, speed: 1.5, light: 0.5 })]), // 定光爆發
   ...FX("faultline_core", "#ff9a60", "ecr_faultline", [e("explosions/plasma-explosion", { speed: 1.4, light: 0.4 })]), // 裂紋爆裂
 };
 

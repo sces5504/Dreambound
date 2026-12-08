@@ -63,13 +63,15 @@ const FACTS = {
   "holy/sunburst": { raw: 47 }, "arcane/rune-circle": { raw: 50 }, "nature/leaf-storm": { raw: 50 },
   "shadow/hex-sigil": { raw: 28, rise: 50 }, // 符環的半徑與圓心高度（特效庫程式的 RO、CY；量到的 56 含往內收的光線）
   "shadow/shadow-flames": { raw: 20 }, "ice/snowflake-burst": { raw: 51 },
+  // 爆炸類的 raw 是看圖量的「火球／光球本體」的半徑（量測的 box 含飛出去的碎屑與煙，會大一倍）
+  "explosions/small-explosion": { raw: 48 }, "explosions/plasma-explosion": { raw: 48 }, "arcane/mana-burst": { raw: 48 }, "shadow/grasping-hands": { raw: 50 },
   // ---- 投射物 ----
   "projectiles/plasma-shot": { size: "size" },
   "projectiles/laser-bolt": { size: "length", family: "beam" },
   // ---- 只有聲音家族跟分類不同的 ----
   "impacts/heavy-landing": { family: "slam", flat: 0.18 }, // flat：往外滾的兩圈塵土（特效庫的塵環 sy 0.2、塵土的前後速度 0.16）
   "explosions/dirt-explosion": { family: "slam" },
-  "shadow/shadow-tendrils": { flat: 0.17, flatR: 47 }, // flat：觸手冒出來的那一灘暗池（特效庫 floorPool 的 0.17、半徑 40 加外緣）
+  "shadow/shadow-tendrils": { flat: 0.17, flatR: 47, raw: 47 }, // flat：觸手冒出來的那一灘暗池（特效庫 floorPool 的 0.17、半徑 40 加外緣）
   "nature/earth-spike": { family: "slam" },
   "impacts/hit-spark": { family: "blunt" }, "impacts/blunt-hit": { family: "blunt" }, "impacts/crit-hit": { family: "blunt" }, "impacts/bullet-impact": { family: "blunt" },
   "impacts/ricochet": { family: "blunt" }, "impacts/hit-flash": { family: "blunt" }, "impacts/parry": { family: "blunt" },

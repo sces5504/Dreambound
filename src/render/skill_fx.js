@@ -31,6 +31,7 @@ export function fxNamesIn(content) {
 function recipeFor(def, ev) {
   const pfx = def?.fx?.pfx;
   if (!pfx) return undefined;
+  if (ev.phase === "strike" && ev.quiet && pfx["strike.quiet"]) return pfx["strike.quiet"]; // 順帶打到的（事件標 quiet）：記憶有寫 strike.quiet 就播小的（例：冰拳架式的拳衝）
   if (ev.variant && pfx[`${ev.phase}.${ev.variant}`]) return pfx[`${ev.phase}.${ev.variant}`]; // 事件自己指定的細分（例：迴斬契的 strike.spin）
   return (variantOf(ev) && pfx[`${ev.phase}.${variantOf(ev)}`]) ?? pfx[ev.phase];
 }
