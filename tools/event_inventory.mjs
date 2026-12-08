@@ -14,34 +14,20 @@ import { join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { scanEmitSites } from "./event_scan.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const args = process.argv.slice(2);
-const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? (f === "vendor" ? [] : walk(p)) : p.endsWith(".js") ? [p] : []; });
-const lineOf = (src, index) => src.slice(0, index).split("\n").length;
+const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : p.endsWith(".js") ? [p] : []; });
 
-// ── 發出的位置：emit(world, 名稱, 資料) ──
-/** 掃 src/：{ calls, byDir, sites: 名稱 → Set(檔案), computed: [{ at, expr, names }], fromData: 名稱 → Set(檔案) } */
-export function scanSources() {
-  const sites = {}, computed = [], byDir = {};
-  let calls = 0;
-  for (const f of walk(join(ROOT, "src"))) {
-    const src = readFileSync(f, "utf8"), rel = relative(ROOT, f);
-    for (const m of src.matchAll(/\bemit\(\s*([\w.]+)\s*,\s*([^,)]{1,80})/g)) {
-      if (/function\s*$/.test(src.slice(Math.max(0, m.index - 10), m.index))) continue; // emit 自己的定義
-      calls++;
-      const top = rel.split("/").slice(0, 2).join("/");
-      byDir[top] = (byDir[top] ?? 0) + 1;
-      const lit = m[2].trim().match(/^"([\w.]+)"$/);
-      if (lit) (sites[lit[1]] ??= new Set()).add(rel);
-      else computed.push({ at: `${rel}:${lineOf(src, m.index)}`, expr: m[2].trim(), names: [...m[2].matchAll(/(?<![=!]==\s*)"([\w.]+)"/g)].filter((q) => q.index > 0).map((q) => q[1]) }); // 三元運算、?? 預設值裡寫出的名稱
-    }
-  }
-  // 名稱寫在資料裡的：房間道具互動、編輯操作的結果 { event: "…" }（session.js 用 r.event 發出）
-  const fromData = {};
-  for (const f of [...walk(join(ROOT, "src/run")), ...walk(join(ROOT, "src/sim"))]) for (const m of readFileSync(f, "utf8").matchAll(/event:\s*(?:\w+\s*\?\s*)?"([\w.]+)"(?:\s*:\s*"([\w.]+)")?/g)) for (const n of [m[1], m[2]].filter(Boolean)) (fromData[n] ??= new Set()).add(relative(ROOT, f));
-  for (const c of computed) if (/\br\.event\b/.test(c.expr)) c.names = [...new Set([...c.names, ...Object.keys(fromData)])];
-  return { calls, byDir, sites, computed, fromData };
+// ── 發出的位置：emit(world, 名稱, 資料)（tools/event_scan.mjs；事件目錄的測試用同一個掃描）──
+/** { calls, byDir, sites: 名稱 → Set(檔案), computed: [{ at, expr, names }], fromData: 名稱 → Set(檔案) }；r.event 那兩處補上資料裡寫的名稱。 */
+function scanSources() {
+  const s = scanEmitSites(), files = (list) => new Set(list.map((a) => a.split(":")[0]));
+  const sites = Object.fromEntries(Object.entries(s.sites).map(([n, at]) => [n, files(at)]));
+  const fromData = Object.fromEntries(Object.entries(s.fromData).map(([n, at]) => [n, files(at)]));
+  const computed = s.computed.map((c) => ({ at: `${c.file}:${c.line}`, expr: c.expr, names: /\br\.event\b/.test(c.expr) ? [...new Set([...c.names, ...Object.keys(fromData)])] : c.names }));
+  return { calls: s.calls, byDir: s.byDir, sites, computed, fromData };
 }
 
 /** 畫面事件特效（event_fx.js）的 case 與純轉發的 case。 */

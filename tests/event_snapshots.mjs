@@ -20,7 +20,7 @@ import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
-import { emit } from "../src/sim/world.js";
+import { emit, setEmitWatcher } from "../src/sim/world.js";
 import { soundsFor, makeQuery } from "../src/audio/event_sounds.js";
 import { createFxStage, withFixedRandom, takeJuice, loadFxModules } from "../tools/fx_compare/recorder.mjs";
 import { buildFxSnapshot, showTick } from "./fx_snapshot.mjs";
@@ -153,7 +153,9 @@ function sampleEntries(modules, collector, covered) {
     const { seq, tick, kind, subKind, ...data } = samples[name];
     if (subKind !== undefined) data.kind = subKind;
     const n0 = world.events.length;
-    emit(world, name, data);
+    // 手寫的樣本（整套測試發不出來的事件）重新發的時候不給測試執行器的掛點看：它是人造的，不該讓「整套測試沒發出過」的報告以為發過了
+    const prev = file.samples[name] ? undefined : setEmitWatcher(null);
+    try { emit(world, name, data); } finally { if (prev !== undefined) setEmitWatcher(prev); }
     const events = world.events.slice(n0);
     const tap = collector.scenario(`sample:${name}`, { catchErrors: true });
     const stage = createFxStage(modules, { feedback: tap.feedback });

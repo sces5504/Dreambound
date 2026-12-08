@@ -11,7 +11,7 @@
 | 票 | 內容 | 要等誰 | 狀態 |
 |---|---|---|---|
 | #22 | 安全網（畫面回饋與音效輸出的快照）＋盤點工具 | 無 | 做完（2026-12-08） |
-| #23 | 目錄 module（名稱）＋執行時檢查 | #22 | 還沒做 |
+| #23 | 目錄 module（名稱）＋執行時檢查 | #22 | 做完（2026-12-08） |
 | #24 | 欄位＋執行時檢查欄位 | #23 | 還沒做 |
 | #25 | 消費者對上目錄、收掉現有缺口 | #24 | 還沒做 |
 | #26 | 畫面的純轉發分支改成預設查表 | #25 | 還沒做 |
@@ -115,6 +115,25 @@
 - 盤點工具：`tools/event_inventory.mjs`（這份筆記同一個 commit 放了初版：只有靜態掃描）。#22 補「觀察」模式。
 - 共通欄位（只定義一次）：`kind`、`seq`、`tick`、`subKind`（資料帶了 `kind` 才有）、`heroId`（多人才自動加；也有事件自己就帶 `heroId`）。
 - 特效配方鍵不進目錄。
+
+### #23 做完之後（2026-12-08）：目錄（名稱）與執行時檢查
+
+- **目錄** `src/sim/event_catalog.js`：212 個事件，分 11 組（英雄的動作與技能、命中傷害與狀態、範圍預警與投射物、英雄的一生、敵人、首領、小頭目與幻膚、房間的流程、房間修飾器與房間道具、詛咒與清醒夢、金幣物品與一局的流程）。每一列 `[名稱, 誰發出, 什麼時候發出]`；誰發出是從原始碼掃出來的（`sim`／`run`／兩者）。說明是照音效表的 `when`、畫面分支的註解、發出處寫的，**#24 補欄位時順便讀發出處把說不準的修正**（特別是 `rmm.*`、`ink.volley`、`boss.burst`、`stagger` 這幾個只照名稱寫的）。
+  - `COMPUTED`：名稱是算出來的 6 處，`at`＋`expr` 跟原始碼一字不差、`names` 是每一處可能產生的名稱。`r.event` 那兩處（`src/run/session.js`）的名稱來自 `DATA_EVENTS`（資料裡寫 `event: "…"` 的 17 個名稱與檔案）。
+  - interface：`allEvents()`、`eventInfo(name)`（多一個 `computedAt`）、`checkEvent(event)`（這一版只看名稱；回傳一句話或 `null`）、`catalogProblems()`（目錄自己寫錯的：重複、格式、發出者、說明、算出來的名稱沒登記）。
+- **執行時檢查**：`tests/run_all.mjs` 平常就把 `checkEvent` 掛在 `emit` 上；問題記在那個測試的清單裡，**測試跑完才讓它失敗**（不丟例外進模擬）。`--observe-events` 時改成只觀察。整套測試跑完（沒有過濾字串時）印出「目錄裡整套測試沒發出過的」報告，不算失敗（現在 18 個，就是 #22 列的那 18 個）。
+  - `tests/event_snapshots.mjs` 重發手寫樣本（`synthetic`）時暫時把掛點拿掉，不然報告會以為那 18 個發過了。
+- **靜態檢查** `tests/event_catalog.test.mjs`：原始碼每個字面名稱都在目錄、目錄每個名稱都找得到發出處（字面或 `COMPUTED`）、原始碼裡名稱是算出來的每一處都登記了（多了少了都紅）、`DATA_EVENTS` 跟原始碼一樣。掃描共用 `tools/event_scan.mjs`（`event_inventory.mjs` 也改用它；`tools/audio/event_sites.mjs` 還是自己掃，#25 要改）。
+- 紅燈看過：把 `common_skills.js` 的 `"bomb.throw"` 改成 `"bomb.thrw"`：靜態檢查兩條紅、`buff_fx` 那個測試在執行時被擋下（訊息指到目錄）。改回全綠。
+- `tests/emit_watcher.test.mjs` 的「開著」改成觀察＋目錄檢查一起掛。
+- 整套測試 1377 通過，58.1 秒（#22 之後 55.8 秒）。
+
+### 給 #24 的接手筆記
+
+- 欄位的依據：`docs/arch/R3_EVENT_INVENTORY.md`（觀察的「一定有／有時有」與比例；沒發出過的 18 個附原始碼的字面欄位）。重跑：`node tools/event_inventory.mjs --observe`。
+- 目錄的列現在是三格；加欄位時建議改成 `[名稱, 誰發出, 說明, { must: "x y …", may: "…" }]`（字串用空白分，讀起來短）。共通欄位 `kind`、`seq`、`tick`、`subKind`（資料帶 `kind` 才有）、`heroId`（多人自動加，也有事件自己帶）只在目錄寫一次。
+- `checkEvent` 加欄位檢查後，執行時檢查自動升級（`run_all.mjs` 不用改）。先用觀察結果寫，再跑 `npm test` 看紅的是目錄漏寫還是發出處漏帶（後者不修，記在下面的清單）。
+- 手寫樣本 `tests/event_snapshots/samples.json` 的 `synthetic` 也要符合欄位（它們經過 `emit` 但不經過執行時檢查，可以在 `event_catalog.test.mjs` 加一條用 `checkEvent` 檢查它們）。
 
 ## 會出事的地方
 
