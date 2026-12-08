@@ -37,6 +37,7 @@ index.html                 進入點（載入 src/main.js）
 GLOSSARY.md                專案用語（事件、事件目錄、預設查表、純轉發分支、刻意安靜、快照…；架構整理第 3 輪起，用到才加）
 package.json               npm start / npm test / npm run goldens
 demos/visual_styles/       新風格（樣板 A）的預覽頁與檢查工具（npm start 後開 /demos/visual_styles/）：demo.js 上半的舞台（八位角色＋棘足、裂冠）、roster.js 下半「全部敵人與首領」60 張自動輪播的小卡、sheet.mjs 檢查工具（放大圖、邊緣檢查）、real_poses.mjs（用圖鑑預覽世界真的跑每個單位、每一刻的姿勢都畫）；做法紀錄 docs/VISUAL_STYLE.md
+demos/perf/                幀時間量測頁（npm start 後開 /demos/perf/）：bench.js 三個固定場景（固定種子＋自動駕駛）量畫一幀、模擬一步、進房建畫面各花幾毫秒；HD-2D 每階段跟 1.10 的基準對照（docs/HD2D.md「效能基準」）
 tools/serve.mjs            本機靜態伺服器（埠被占用會自動換）
 tools/audio/               音效／音樂製作（2026-12-03 起，ElevenLabs）：prompts.mjs 每個音檔的提示詞與用途、generate.mjs 呼叫 ElevenLabs 生成候選（原始檔在 assets/audio/_raw/，不進 git；金鑰在 ~/.config/elevenlabs/api_key）、process.mjs 切靜音／音量對齊／無縫循環 → assets/audio/takes/（不進 git）、elevenlabs.mjs API 包裝、promote.mjs 把選好的候選放進遊戲（sounds.json／music.json、README 音效表；--marks＝試聽頁匯出的選擇）、event_sites.mjs 事件（以事件目錄為準，含算出來的名稱）與介面音的發出位置 → src/audio/event_sites.js＋docs/AUDIO.md
 demos/audio_preview/       音效／音樂試聽頁（npm start 後開 /demos/audio_preview/）：聽每個候選、標記用哪個／重做、匯出給 Claude；「事件對照」分頁列出每個事件播什麼、在哪裡觸發
@@ -215,6 +216,7 @@ src/net/                   ── 多人連線（docs/MULTIPLAYER_HANDOFF.md、d
 src/bot/autopilot.js       確定性機器人（測試與示範）；route.js 機器人選路（自由地圖）
 src/vendor/pixelfx/        第三方 MIT 像素特效庫（不要直接改）
 src/vendor/pixelfx_ext/    第三方 MIT 擴充特效庫 pixelfx-extended（整份原樣，有自己的核心；不要直接改）：配方裡的名稱開頭 "ext/"，只用原本沒有的 172 個；docs/FX_PIPELINE.md「特效庫的兩個來源」
+src/vendor/three/          第三方 MIT 3D 繪圖函式庫 three.js r170（不要直接改；只有 HD-2D 的畫面用，docs/HD2D.md）
 src/vendor/peerjs/         第三方 MIT WebRTC 函式庫 PeerJS 1.5.5（不要直接改；只有多人用 WebRTC 時載入）
 tests/                     run_all.mjs 執行器、harness.mjs（錄製／重播）、*.test.mjs、cases/（回放腳本）、goldens/（基準）；
                            共用的測試場地（測試一律從這裡搭房間，缺場景就擴充它）：arena.mjs（emptyRoom 空房間、skillArena 技能測試場、enemyArena 區域敵人場、bossArena＋bossReady 首領場、heroSetups 多位英雄；idle 不按鍵的輸入、advance 推進 N 個 tick、startingGear／equip 配裝）、arena.test.mjs（它自己的測試）、arena_guard.mjs（自動檢查：測試檔自己建房間或自己再寫一份不按鍵輸入就失敗；例外清單附原因）；用法範例 docs/BATCH_GUIDE.md「測試怎麼寫」；

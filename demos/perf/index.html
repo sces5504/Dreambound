@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- 幀時間量測頁（HD-2D 的效能基準；docs/HD2D.md「效能基準」）。
+     開法：npm start 後開 /demos/perf/（加 ?auto=1 一進來就跑）。固定三個場景、固定種子、自動駕駛，量「畫一幀」花多少毫秒。
+     排版在這裡，量測在 bench.js。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Dreambound 幀時間量測</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0e1213; color: #e6e2d4; font: 14px/1.6 "Noto Sans TC", "PingFang TC", system-ui, sans-serif; overflow: hidden; }
+  #game { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+  #panel { position: fixed; left: 12px; top: 12px; background: rgba(14, 18, 19, 0.88); border: 1px solid #2a3435; border-radius: 6px; padding: 10px 14px; max-width: 560px; white-space: pre-wrap; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  button { font: inherit; color: #e6e2d4; background: #161c1d; border: 1px solid #2a3435; padding: 4px 12px; border-radius: 4px; cursor: pointer; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="panel"><button id="run">開始量測</button>
+<span id="out">三個場景各跑 900 個 tick（15 秒的遊戲時間），每個 tick 畫一幀。</span></div>
+<script type="module" src="bench.js"></script>
+</body>
+</html>
