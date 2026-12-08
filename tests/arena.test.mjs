@@ -6,7 +6,8 @@ import { stepWorld } from "../src/sim/world.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { arenaViolations, ARENA_EXCEPTIONS } from "./arena_guard.mjs";
-import { sharedContent, idle, advance, startingGear, equip, fullStars, foesOf, lineUp, emptyRoom, placeEnemy, skillArena, enemyArena, bossArena, bossReady, zoneArena } from "./arena.mjs";
+import { sharedContent, idle, advance, startingGear, equip, fullStars, foesOf, lineUp, emptyRoom, placeEnemy, skillArena, enemyArena, bossArena, bossReady, zoneArena, markedRoom, runRoom } from "./arena.mjs";
+import { curseAnchors } from "../src/sim/curses.js";
 
 export default {
   "idle：什麼都不按；給的欄位會蓋過去；每次都是新的物件"(t) {
@@ -184,6 +185,29 @@ export default {
     t.eq(b.heroes.map((h) => h.contentId), ["hero.flinttrail", "hero.verdedge"]);
     const e = enemyArena("enemy.buttonback", { waveExtra: { timeout: 99, miniBoss: true } });
     t.eq([e.encounter.waves[0].timeout, e.encounter.waves[0].miniBoss], [99, true]);
+  },
+  "markedRoom：聖庇幻膚（庇護旁邊兩隻）、迷惘幻膚、獵人、獵人＋幻膚、帶指定特技的小頭目；每隻都受了點傷；靈薄獄與心錨照選項"(t) {
+    const w = markedRoom({ limbo: 2, effect: "orb_spitter" });
+    const foes = foesOf(w);
+    t.eq(foes.filter((e) => e.mirage).map((e) => e.mirage.id).sort(), ["mirage.delusion", "mirage.oblivion", "mirage.sanctification"]);
+    t.eq(foes.filter((e) => e.hunter).length, 2, "兩隻獵人（一隻也有幻膚）");
+    t.ok(foes.some((e) => e.hunter && e.mirage), "獵人＋幻膚");
+    t.ok(foes.filter((e) => e.statuses.mirageProtected).length >= 2, "聖庇在庇護旁邊的怪物");
+    const mb = foes.find((e) => e.miniBoss);
+    t.eq(mb.mbEffect.id, "orb_spitter", "小頭目的特技照選項");
+    t.ok(mb.limboBoss && w.limbo?.depth === 2, "靈薄獄：小頭目有首領裝飾");
+    t.ok(foes.every((e) => e.hp < e.maxHp && !e.spawning), "都受了點傷、出生演出結束");
+    t.eq(curseAnchors(w).length, 1, "心錨落下");
+    const plain = markedRoom({ curses: [] });
+    t.ok(!plain.limbo && curseAnchors(plain).length === 0, "不給就沒有靈薄獄、沒有詛咒");
+  },
+  "runRoom：從真的一局走進商人房；商人、攤位、商人的貓都是 session 同步的"(t) {
+    const { session, world } = runRoom("merchant");
+    t.ok(session.world === world && world.nodeType === "merchant");
+    t.eq(world.loot.merchant, world.room.altar, "商人站在房間的祭壇位置（session syncLoot）");
+    t.ok(world.loot.shop.length > 0, "有貨");
+    t.ok(world.loot.props.some((p) => p.kind === "cat"), "商人的貓");
+    t.throws(() => runRoom("nope"), /沒有 nope 節點/);
   },
   "自動檢查：自己建房間、自己定義不按鍵輸入都會被抓到，訊息指到共用場地"(t) {
     const build = ["import { create", "World } from \"../src/sim/world.js\";\nconst w = create", "World({ roomId: \"room.x\" });"].join("");
