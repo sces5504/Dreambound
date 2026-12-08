@@ -5,6 +5,7 @@
 // 覆蓋層（#37，overlay.js）：血條、傷害數字、互動提示、頭上的記號；資料放進場景描述的 overlay，畫在 three.js 之後的另一張 2D 畫布（overlayLayer）。
 // #32：進房時建這間房的景物（scenery.js：地形＋樹，樹的格也在貼圖集裡），之後每幀的場景描述帶同一份。
 // #46：景物擋住角色時淡出（occlusion.js）：更新步驟算每棵樹的淡出值，場景描述多一個 sceneryFade（只列不是 1 的樹）。
+// #47：事件 → 鏡頭震動、暴擊推近（screen_feedback.js，跟舊畫面同一份事件對應；多人隊友的只留一點點）；過場的黑邊與首領名稱字卡是運鏡導演的 DOM 疊層（不受後製影響）。
 
 import { createCameraDirector } from "../camera_director.js";
 import { enemyPose } from "../enemy_pose.js";
@@ -15,6 +16,7 @@ import { buildScenery } from "./scenery.js";
 import { createTelegraphs } from "./telegraphs.js";
 import { createOverlay, headTopOf } from "./overlay.js";
 import { createSceneryFade } from "./occlusion.js";
+import { createScreenFeedback } from "./screen_feedback.js";
 
 /** 內部解析度的寬（像素）：像素圖的 1 格像素＝畫面上 2×2（620 的兩倍）。螢幕比這個窄就照螢幕。量測頁可以用 renderW: Infinity 量裝置的全解析度。 */
 export const RENDER_W = 1240;
@@ -30,7 +32,8 @@ const now = () => (typeof performance !== "undefined" ? performance.now() : 0);
 export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, atlas = createAtlas(), overlayLayer = null }) {
   if (!backend) throw new Error("createHd2dView 要給 backend（瀏覽器裡用 create_view.js 的 createView）");
   const director = createCameraDirector({ dom: true }); // 過場的電影黑邊、首領名稱字卡（DOM 疊層）
-  const rig = createCameraRig({ director });
+  const rig = createCameraRig({ director, zoomKick: () => feedback.juice.zoomKick });
+  const feedback = createScreenFeedback({ rig, assets }); // 事件 → 震動、暴擊推近、閃光等回饋的數值（hd2d/screen_feedback.js）
   const telegraphs = createTelegraphs(); // 預警（敵人招式、持續區域、蓄力範圍）：出現與收掉的時機、跟著模擬的範圍移動，src/render/hd2d/telegraphs.js
   const overlay = createOverlay(); // 覆蓋層：血條、傷害數字、互動提示、頭上的記號（hd2d/overlay.js）
   const sceneryFade = createSceneryFade({ atlas }); // 每棵樹這一刻的淡出值（景物擋住角色時淡出；不改景物本身），src/render/hd2d/occlusion.js
@@ -73,6 +76,7 @@ export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, at
     poses.clear();
     sceneryOf(world); // 進房就建好（不在戰鬥中的某一幀才建）
     rig.setWorld(world);
+    feedback.reset();
     telegraphs.clear();
     overlay.clear();
     backend.setWorld(world);
@@ -83,6 +87,7 @@ export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, at
     const t0 = now();
     if (lastWin !== sizeKey()) resize();
     rig.update(dt);
+    feedback.update(dt, w && w === world ? w : null);
     poses.clear();
     if (w && w === world) {
       for (const e of w.entities) {
@@ -116,9 +121,10 @@ export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, at
     setWorld, update, drawFrame,
     /** 每幀：更新＋畫。view（"game"／"title"…）這一版用不到。 */
     render(w, dt, view) { update(w, dt, view); drawFrame(w); },
-    /** 事件：運鏡（過場、推鏡）、預警（telegraphs.js）、覆蓋層（傷害數字、浮空字、準星、橫幅）；特效、震動、閃光在之後的票（#34、#47）。who＝多人才給。 */
-    handleEvents(events, w = world) {
+    /** 事件：運鏡（過場、推鏡）、畫面回饋（震動、暴擊推近；screen_feedback.js）、預警（telegraphs.js）、覆蓋層（傷害數字、浮空字、準星、橫幅）；特效在 #34。who＝多人才給（隊友的回饋只留一點點）。 */
+    handleEvents(events, w = world, who = null) {
       for (const ev of events) if (ev.kind.startsWith("cutscene.") || ev.kind === "camera.cue") director.handle(ev);
+      if (w) feedback.handleEvents(events, w, who);
       telegraphs.handleEvents(events);
       if (w) overlay.handleEvents(events, w);
     },
@@ -129,13 +135,17 @@ export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, at
     setShakeScale(k) { rig.shakeScale = k; },
     setHoldMarker(m) { overlay.setHold(m); }, // 按住分解的進度圈（覆蓋層畫）
     get holdMarker() { return overlay.hold; },
-    setAssets(manifest) { bindings = indexBindings(manifest); atlas.clear(); scenery = null; }, // 貼圖集清掉了：景物下一幀重建（樹的格也在貼圖集裡）
+    setAssets(manifest) { bindings = indexBindings(manifest); feedback.setAssets(manifest); atlas.clear(); scenery = null; }, // 貼圖集清掉了：景物下一幀重建（樹的格也在貼圖集裡）
     get size() { return size; },
     fxReady: Promise.resolve(),
     /** 讀取畫面：這一版沒有特效要載。 */
     preloadAllFx(onEach = () => {}) { onEach(0, 0); return Promise.resolve(); },
     /** 鏡頭（除錯；shake 跟舊畫面的 camera.shake 一樣可以直接設）。 */
     camera: rig,
+    /** 運鏡導演（測試與除錯：active＝過場中、letterbox＝黑邊 0..1、zoom）。 */
+    director,
+    /** 畫面回饋（測試與除錯：juice＝閃光、色差、推近…；#36 的後製讀它）。 */
+    feedback,
     setFollow(entity) { rig.follow = entity ?? null; },
     get corpseCount() { return 0; },
     /** 繪製後端的 WebGL context（量測頁等顯示卡做完用）。 */

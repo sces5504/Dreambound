@@ -17,7 +17,7 @@ import { createAmbient } from "./ambient.js";
 import { createEventFx } from "./event_fx.js";
 import { createMirageFx } from "./mirage_fx.js";
 import { createMiniBossFx } from "./miniboss_fx.js";
-import { feedbackScale } from "./mate_feedback.js";
+import { dispatchWithMateFeedback } from "./mate_feedback.js";
 import { createLimboFx } from "./limbo_fx.js"; // 靈薄獄：房間外圍裝飾、首領光環
 import { createCurseFx } from "./curse_fx.js"; // 詛咒與清醒夢（心錨、事件特效）
 import { createWorldDrawer } from "./draw_world.js";
@@ -187,20 +187,9 @@ export function createRenderer(canvas, { assets, content = null, box = false, po
   /** who：多人才給（src/net/mp_session.js drawEvents：{ localId, mate }）；單人不給＝全部照常。隊友造成的畫面回饋調輕（src/render/mate_feedback.js）。 */
   function handleEvents(events, world, who = null) {
     for (const ev of events) if (ev.kind.startsWith("cutscene.") || ev.kind === "camera.cue") director.handle(ev);
-    if (!who) { eventFx(events, world); return; }
-    for (const ev of events) {
-      const k = feedbackScale(ev, world, who, (areaId) => vfx.telegraphs.get(areaId)?.sourceId);
-      if (k >= 1) { eventFx([ev], world); continue; }
-      // 記下處理前的畫面回饋，處理完只留增加量的一小部分
-      const b = { shake: cam.shake, flash: juice.flash, color: juice.flashColor, ab: juice.aberration, zoom: juice.zoomKick, wave: juice.wave, desat: juice.desat };
-      eventFx([ev], world);
-      cam.shake = b.shake + Math.max(0, cam.shake - b.shake) * k;
-      if (juice.flash > b.flash) { juice.flash = b.flash + (juice.flash - b.flash) * k; if (b.flash > 0) juice.flashColor = b.color; }
-      if (juice.aberration > b.ab) juice.aberration = b.ab + (juice.aberration - b.ab) * k;
-      if (juice.zoomKick > b.zoom) juice.zoomKick = b.zoom + (juice.zoomKick - b.zoom) * k;
-      juice.wave = b.wave; juice.desat = b.desat;
-    }
+    dispatchWithMateFeedback(events, world, who, { run: (list) => eventFx(list, world), state: feedbackState, areaSourceOf: (areaId) => vfx.telegraphs.get(areaId)?.sourceId });
   }
+  const feedbackState = { get shake() { return cam.shake; }, set shake(v) { cam.shake = v; }, juice };
   const draw = createWorldDrawer(rc);
   rc.headTopOf = draw.headTopOf; // 敵人頭頂的高度：血條、護盾條、頭上的記號共用
   rc.heroSpriteOf = draw.heroSpriteOf; // fx_player：配方寫 actor: "hero" 的特效用英雄自己的精靈當身體（不然會畫出 pixelfx 的替身人形）
