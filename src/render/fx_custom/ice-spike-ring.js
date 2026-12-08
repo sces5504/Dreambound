@@ -18,6 +18,7 @@ export const meta = {
 
 const RUN = 0.16; // 冰刺從中心長到外圈的時間
 const FLASH = 0.5, SHATTER = 0.62; // 一起閃白、碎掉
+const SQ = 0.6; // 前後壓扁成橢圓（斜視角：使用者 2026-12-08「不要這麼正圓」）
 
 export function create(o) {
   const C = fit(o.palette, 8), R = new Rng(o.seed), RAD = clamp(o.radius ?? 70, 16, 140), lights = new Lights();
@@ -28,7 +29,7 @@ export function create(o) {
     const rr = inner + ((RAD - inner) * (k - 0.3)) / rings, n = Math.max(5, Math.round((TAU * rr) / 26));
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + R.range(-0.2, 0.2) + k * 0.7, d = rr + R.range(-4, 4);
-      const x = Math.cos(a) * d, y = Math.sin(a) * d * 0.92;
+      const x = Math.cos(a) * d, y = Math.sin(a) * d * SQ;
       const h = (9 + (k / rings) * 12) * R.range(0.75, 1.25);
       spikes.push({ x, y, h, w: h * R.range(0.38, 0.55), lean: Math.cos(a) * h * R.range(0.15, 0.35), t0: (d / RAD) * RUN + R.range(0, 0.03), jag: R.chance(0.6) ? R.range(0.35, 0.7) : -1 });
       if (R.chance(0.3)) spikes.push({ x: x + R.range(-4, 4), y: y + R.range(1, 3), h: h * 0.55, w: h * 0.32, lean: -Math.cos(a) * h * 0.2, t0: (d / RAD) * RUN + 0.03, jag: -1, small: true });

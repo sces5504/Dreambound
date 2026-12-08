@@ -23,7 +23,7 @@ export const meta = {
   },
 };
 
-const SQUASH = 0.9; // 前後比左右略扁一點（俯視略帶斜角，跟 ice-spike-ring 接近）
+const SQUASH = 0.6; // 前後壓扁成橢圓（斜視角：使用者 2026-12-08「不要這麼正圓」；跟 ice-spike-ring 一樣）
 const JOLTS = [0.04, 0.34]; // 兩次震動
 const OPEN = 0.22, CLOSE = 1.15; // 裂縫裂到底的時間、開始合上的時間
 
