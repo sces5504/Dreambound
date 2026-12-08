@@ -36,13 +36,18 @@ export default {
   },
 
   "快照真的涵蓋到：首領登場的拉近、英雄四個方向（含左右翻）、出手中的姿勢、敵人替身": (t) => {
-    const descs = [...snapshot().entries].filter(([k]) => !k.startsWith("frame:")).map(([, v]) => v);
+    const descs = [...snapshot().entries].filter(([k]) => !k.startsWith("frame:") && !k.startsWith("scenery:")).map(([, v]) => v);
     t.ok(descs.some((d) => d.camera.zoom > 1.3), "首領登場的運鏡應該拉近");
     const heroes = descs.flatMap((d) => d.billboards.filter((b) => b.kind === "hero"));
     for (const facing of ["up", "down", "side"]) t.ok(heroes.some((b) => b.frame.includes(`|${facing}|`)), `英雄應該出現 ${facing}`);
     t.ok(heroes.some((b) => b.flipX) && heroes.some((b) => b.frame.includes("|side|") && !b.flipX), "側面朝左（翻）與朝右都要有");
     t.ok(heroes.some((b) => b.frame.endsWith("|0")), "出手中（武器不在手上）的姿勢");
     t.ok(descs.some((d) => d.standIns.some((s) => s.kind === "enemy")), "敵人替身");
+    for (const name of ["combat", "boss"]) { // #32：景物立牌（樹）與地形
+      const sc = snapshot().entries.get(`scenery:${name}`);
+      t.ok(sc && sc.trees.length > 0 && sc.trees.every((b) => b.kind === "tree" && sc.frames[b.frame]), `${name} 的景物立牌`);
+      t.ok(sc.terrain.min < 0 && sc.terrain.max > 0, `${name} 的地形有高有低`);
+    }
   },
 
   "立牌的前後順序照腳底位置（遠的先畫）；倒地的隊友半透明": (t) => {

@@ -2,9 +2,11 @@
 // 呼叫者：view.js（resize、setWorld、draw），由 create_view.js 建立；applyPose 也給 tests/hd2d_view.test.mjs 驗「three.js 的鏡頭＝純函式」。
 // 座標：世界 (x, y) ＝ three (x, 0, y)。地面是一片平面貼整張地面圖（ground.js）；立牌用自己的著色器：面向鏡頭後仰、深度用腳底的深度（前後順序照腳底）。
 // 貼圖：每一格只上傳一次（照格的鍵快取）；#31 換成貼圖集。
+// #32：有景物（地形＋樹，three_scenery.js）時用地形取代平的地面；景物換了才重建。
 
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { buildGround } from "../ground.js";
+import { createSceneryLayer } from "./three_scenery.js";
 
 /** 把鏡頭姿態（camera.js）交給 three.js 的透視鏡頭。 */
 export function applyPose(cam, pose) {
@@ -54,11 +56,14 @@ export function createThreeBackend(canvas) {
   const quad = new THREE.PlaneGeometry(1, 1).translate(0.5, 0.5, 0); // uv 跟位置都是 0..1
 
   // 地面
-  let ground = null, groundKey = null;
+  let ground = null, groundKey = null, groundCanvas = null, room = null;
+  const scenery = createSceneryLayer(scene, renderer);
   function setWorld(world) {
+    scenery.clear(); groundCanvas = null; room = world?.room ?? null;
     if (ground) { scene.remove(ground); ground.geometry.dispose(); ground.material.map.dispose(); ground.material.dispose(); ground = null; groundKey = null; }
     if (!world?.room) return;
     const g = buildGround(world);
+    groundCanvas = g.canvas;
     const tex = new THREE.CanvasTexture(g.canvas);
     tex.magFilter = THREE.NearestFilter;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -119,10 +124,12 @@ export function createThreeBackend(canvas) {
       for (const c of cards) c.visible = false;
       standIns.count = 0;
       if (ground) ground.visible = false;
+      scenery.clear(); // 沒有房間：景物也收掉
       renderer.render(scene, camera);
       return;
     }
-    if (ground) { ground.visible = true; if (groundKey !== desc.ground.key) placeGround(desc); }
+    scenery.sync(desc.scenery, { groundCanvas, room, frames });
+    if (ground) { ground.visible = !scenery.active; if (groundKey !== desc.ground.key) placeGround(desc); }
     applyPose(camera, desc.camera);
     desc.billboards.forEach((b, i) => {
       const m = card(i), u = m.material.uniforms;

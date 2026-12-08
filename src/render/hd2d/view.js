@@ -2,11 +2,13 @@
 // 呼叫端（main.js、量測頁）不用知道是哪一套。建立的地方：src/render/create_view.js。
 // 每幀：update（畫面時間、震動衰減）→ drawFrame（scene_desc.js 產生場景描述 → 後端畫出來）。後端預設是 three.js（three_scene.js），測試給假的。
 // 不碰舊畫面的任何內部狀態。這一版（#30 骨架）只有地面、英雄立牌、敵人等的圓點替身；特效、預警、光影在之後的票。
+// #32：進房時建這間房的景物（scenery.js：地形＋樹），之後每幀的場景描述帶同一份。
 
 import { createCameraDirector } from "../camera_director.js";
 import { createCameraRig } from "./camera_rig.js";
 import { createFrames } from "./frames.js";
 import { describeScene } from "./scene_desc.js";
+import { buildScenery } from "./scenery.js";
 
 /** 內部解析度的寬（像素）：像素圖的 1 格像素＝畫面上 2×2（620 的兩倍）。螢幕比這個窄就照螢幕。 */
 export const RENDER_W = 1240;
@@ -22,6 +24,13 @@ export function createHd2dView(canvas, { assets, backend }) {
   const frames = createFrames();
   let bindings = indexBindings(assets);
   let world = null, holdMarker = null;
+  let scenery = null; // 這間房的景物（地形＋樹）：進房時建一次，照「房間＋種子」記住
+  const sceneryKey = (w) => `${w.roomId}|${w.roomSeed >>> 0}`;
+  function sceneryOf(w) {
+    if (!w?.room) return null;
+    if (!scenery || scenery.key !== sceneryKey(w)) scenery = buildScenery(w, { frames });
+    return scenery;
+  }
   let size = { W: 0, H: 0, scale: 1 };
 
   function indexBindings(manifest) {
@@ -46,6 +55,7 @@ export function createHd2dView(canvas, { assets, backend }) {
 
   function setWorld(w) {
     world = w ?? null;
+    sceneryOf(world); // 進房就建好（不在戰鬥中的某一幀才建）
     rig.setWorld(world);
     backend.setWorld(world);
   }
@@ -57,7 +67,7 @@ export function createHd2dView(canvas, { assets, backend }) {
   }
   /** 畫一幀：產生場景描述交給後端。只讀。 */
   function drawFrame(w) {
-    const desc = w && w === world ? describeScene(w, { time: rig.time, pose: rig.drawPose(), frames, spriteAsset }) : null;
+    const desc = w && w === world ? describeScene(w, { time: rig.time, pose: rig.drawPose(), frames, spriteAsset, scenery: sceneryOf(w) }) : null;
     backend.draw(desc, frames);
   }
 
@@ -74,7 +84,7 @@ export function createHd2dView(canvas, { assets, backend }) {
     setShakeScale(k) { rig.shakeScale = k; },
     setHoldMarker(m) { holdMarker = m; }, // 按住分解的進度圈：之後的票才畫（#37）
     get holdMarker() { return holdMarker; },
-    setAssets(manifest) { bindings = indexBindings(manifest); frames.clear(); },
+    setAssets(manifest) { bindings = indexBindings(manifest); frames.clear(); scenery = null; }, // 格清掉了：景物下一幀重建（它的樹也在格裡）
     get size() { return size; },
     fxReady: Promise.resolve(),
     /** 讀取畫面：這一版沒有特效要載。 */
@@ -86,5 +96,7 @@ export function createHd2dView(canvas, { assets, backend }) {
     /** 繪製後端的 WebGL context（量測頁等顯示卡做完用）。 */
     get gl() { return backend.gl ?? null; },
     get backend() { return backend; },
+    /** 這間房的景物（地形＋樹；除錯、測試）。 */
+    get scenery() { return scenery; },
   };
 }

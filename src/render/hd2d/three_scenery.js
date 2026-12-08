@@ -1,0 +1,200 @@
+// HD-2D 的景物在 three.js 裡的那一層（薄的一層）：把 scenery.js 的地形與樹變成網格。規則不寫在這裡。
+// 呼叫者：three_scene.js（每幀 sync：景物換了才重建，同一間房只建一次）。
+// 地形：一張網格，頂點照高度圖；貼圖＝進房時畫好的整張地面圖（ground.js）放在中間，外圍用同一個主題的深色地面圖樣補滿；頂點明暗乘上去。
+// 樹：全部放在一個 InstancedMesh（一次畫完），格擠在一張貼圖上只上傳一次；著色器同英雄的立牌：後仰、深度用腳底的深度（前後順序照腳底）。
+
+import * as THREE from "../../vendor/three/three.module.min.js";
+import { PX, themeOf } from "../ground.js";
+import { makeCanvas, hash2 } from "../pixel.js";
+
+const TREE_VERT = /* glsl */ `
+attribute vec3 aFoot; attribute vec2 aSize; attribute vec2 aAnchor; attribute float aLean; attribute float aFlip; attribute float aShade; attribute vec4 aRect;
+varying vec2 vUv; varying float vShade;
+void main() {
+  vec2 c = uv;
+  float lx = (c.x - aAnchor.x) * aSize.x;
+  float ly = (c.y - (1.0 - aAnchor.y)) * aSize.y;
+  vec3 p = aFoot + vec3(lx, ly * cos(aLean), -ly * sin(aLean));
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  vec4 fv = viewMatrix * vec4(aFoot, 1.0);
+  fv.z += 0.3; // 腳底往鏡頭拉一點：斜坡上的樹根不會被地形咬掉
+  vec4 foot = projectionMatrix * fv;
+  gl_Position.z = foot.z / foot.w * gl_Position.w;
+  float u = aFlip > 0.5 ? 1.0 - c.x : c.x;
+  vUv = vec2(aRect.x + u * aRect.z, aRect.y + (1.0 - c.y) * aRect.w);
+  vShade = aShade;
+}`;
+const TREE_FRAG = /* glsl */ `
+uniform sampler2D uMap;
+varying vec2 vUv; varying float vShade;
+void main() {
+  vec4 t = texture2D(uMap, vUv);
+  if (t.a < 0.5) discard;
+  gl_FragColor = vec4(t.rgb * vShade, 1.0);
+}`;
+
+/** scene＝three.js 的場景；renderer＝WebGLRenderer（拿非等向過濾的上限）。 */
+export function createSceneryLayer(scene, renderer) {
+  let current = null, terrainMesh = null, treeMesh = null;
+
+  function clear() {
+    for (const m of [terrainMesh, treeMesh]) {
+      if (!m) continue;
+      scene.remove(m);
+      m.geometry.dispose();
+      m.material.uniforms?.uMap?.value?.dispose();
+      m.material.map?.dispose();
+      m.material.dispose();
+    }
+    terrainMesh = treeMesh = null;
+    current = null;
+  }
+
+  function buildTerrainMesh(t, groundCanvas, room) {
+    const { cell, x0, y0, cols, rows, heights, shade } = t;
+    const tx0 = x0 - cell / 2, ty0 = y0 - cell / 2, tw = cols * cell, th = rows * cell; // 貼圖涵蓋的範圍（單位）
+    const tex = new THREE.CanvasTexture(terrainCanvas(groundCanvas, room, t, tx0, ty0, tw, th));
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.magFilter = THREE.NearestFilter; // 靠近看是一格一格的像素
+    tex.minFilter = THREE.LinearMipmapLinearFilter; // 遠處用縮小圖，不會閃
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const n = cols * rows, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const i = r * cols + c, x = x0 + c * cell, y = y0 + r * cell, s = shade[i];
+      pos[i * 3] = x; pos[i * 3 + 1] = heights[i]; pos[i * 3 + 2] = y;
+      uv[i * 2] = (x - tx0) / tw; uv[i * 2 + 1] = 1 - (y - ty0) / th; // 畫布的上緣（v＝1）在世界 y 小的那邊
+      col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = s;
+    }
+    const index = new Uint32Array((cols - 1) * (rows - 1) * 6);
+    let k = 0;
+    for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) {
+      const a = r * cols + c;
+      index[k++] = a; index[k++] = a + cols; index[k++] = a + 1;
+      index[k++] = a + 1; index[k++] = a + cols; index[k++] = a + cols + 1;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    geo.setIndex(new THREE.BufferAttribute(index, 1));
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, vertexColors: true }));
+    mesh.renderOrder = -10;
+    mesh.frustumCulled = false;
+    return mesh;
+  }
+
+  function buildTreeMesh(sc, frames) {
+    // 樹的格擠在一張貼圖上（橫排）
+    const keys = [...sc.frames.keys()];
+    const W = keys.reduce((s, k) => s + sc.frames.get(k).w + 2, 0), H = Math.max(...keys.map((k) => sc.frames.get(k).h));
+    const data = new Uint8Array(W * H * 4), rect = new Map();
+    let ox = 0;
+    for (const key of keys) {
+      const f = frames.peek(key), src = new Uint8Array(f.buf.data.buffer);
+      for (let y = 0; y < f.h; y++) data.set(src.subarray(y * f.w * 4, (y + 1) * f.w * 4), (y * W + ox) * 4);
+      rect.set(key, [ox / W, 0, f.w / W, f.h / H]); // 第 0 列在貼圖的 v＝0（著色器用 1 − 列）
+      ox += f.w + 2;
+    }
+    const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
+    tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+
+    const n = sc.trees.length;
+    const geo = new THREE.InstancedBufferGeometry();
+    const quad = new THREE.PlaneGeometry(1, 1).translate(0.5, 0.5, 0);
+    geo.index = quad.index;
+    geo.setAttribute("position", quad.getAttribute("position"));
+    geo.setAttribute("uv", quad.getAttribute("uv"));
+    const att = (name, size) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size); geo.setAttribute(name, a); return a.array; };
+    const foot = att("aFoot", 3), size = att("aSize", 2), anchor = att("aAnchor", 2), lean = att("aLean", 1), flip = att("aFlip", 1), shade = att("aShade", 1), rects = att("aRect", 4);
+    sc.trees.forEach((b, i) => {
+      foot.set([b.foot.x, b.footH, b.foot.y], i * 3);
+      size.set([b.size.w, b.size.h], i * 2);
+      anchor.set([b.anchor.x, b.anchor.y], i * 2);
+      lean[i] = (b.lean * Math.PI) / 180; flip[i] = b.flipX ? 1 : 0; shade[i] = b.shade;
+      const [u, , w, h] = rect.get(b.frame);
+      rects.set([u, 0, w, h], i * 4);
+    });
+    geo.instanceCount = n;
+    const mat = new THREE.ShaderMaterial({ vertexShader: TREE_VERT, fragmentShader: TREE_FRAG, uniforms: { uMap: { value: tex } } });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    return mesh;
+  }
+
+  return {
+    /** 每幀：scenery 跟上次不同（換房）才重建。groundCanvas＝這間房的地面圖（ground.js buildGround）；room＝world.room（主題）；frames＝立牌的格。 */
+    sync(scenery, { groundCanvas, room, frames }) {
+      if (scenery === current) return;
+      clear();
+      if (!scenery || !groundCanvas) return;
+      terrainMesh = buildTerrainMesh(scenery.terrain, groundCanvas, room);
+      scene.add(terrainMesh);
+      if (scenery.trees.length) { treeMesh = buildTreeMesh(scenery, frames); scene.add(treeMesh); }
+      current = scenery;
+    },
+    clear,
+    get active() { return !!current; },
+  };
+}
+
+/**
+ * 地形的貼圖：外圍先用主題的深色地面補滿，整張地面圖（房間＋外圍 BORDER 格）放在中間，
+ * 再把升高的頂點那一格蓋上苔地、下沉的那一格蓋上土崖（地面圖的牆是給 2D 畫面用的近黑色，立體以後看不出坡）。
+ * 平的地方（可走格往外 1.5 單位）照原本的地面圖，地板的邊跟 1.10 一樣。tx0／ty0／tw／th＝貼圖涵蓋的世界範圍（單位）。
+ */
+function terrainCanvas(groundCanvas, room, t, tx0, ty0, tw, th) {
+  const W = Math.round(tw * PX), H = Math.round(th * PX);
+  const { canvas, ctx } = makeCanvas(W, H);
+  const T = themeOf(room);
+  ctx.fillStyle = ctx.createPattern(pattern(T, "deep"), "repeat");
+  ctx.fillRect(0, 0, W, H);
+  const border = (groundCanvas.width / PX - room.w) / 2; // 地面圖的左上角在世界 (−BORDER, −BORDER)
+  ctx.drawImage(groundCanvas, Math.round((-border - tx0) * PX), Math.round((-border - ty0) * PX));
+  const pats = { moss: pattern(T, "moss"), cliff: pattern(T, "cliff") };
+  const moss = ctx.createPattern(pats.moss, "repeat"), cliff = ctx.createPattern(pats.cliff, "repeat");
+  const s = t.cell * PX, { cols, rows, heights, dist } = t;
+  const hAt = (c, r) => heights[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, c))];
+  const edge = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const h = heights[r * cols + c];
+    if (h === 0) continue;
+    if (!hAt(c - 1, r) || !hAt(c + 1, r) || !hAt(c, r - 1) || !hAt(c, r + 1)) { edge.push(r * cols + c); continue; } // 交界：下面逐像素
+    ctx.fillStyle = h > 0 ? moss : cliff;
+    ctx.fillRect(Math.round(c * s), Math.round(r * s), Math.ceil(s), Math.ceil(s)); // 第 (c, r) 個頂點那一格（貼圖從頂點格的左上角開始）
+  }
+  // 交界的格：照內插的距離＋一點雜訊逐像素決定蓋不蓋（邊才不會是一格一格的階梯）
+  const img = ctx.getImageData(0, 0, W, H), data = img.data;
+  const src = { moss: pats.moss.getContext("2d").getImageData(0, 0, 64, 64).data, cliff: pats.cliff.getContext("2d").getImageData(0, 0, 64, 64).data };
+  const dAt = (c, r) => dist[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, c))];
+  for (const i of edge) {
+    const c = i % cols, r = (i / cols) | 0, p = heights[i] > 0 ? src.moss : src.cliff;
+    for (let py = Math.round((r - 0.5) * s); py < Math.round((r + 0.5) * s); py++) for (let px = Math.round((c - 0.5) * s); px < Math.round((c + 0.5) * s); px++) {
+      if (px < 0 || py < 0 || px >= W || py >= H) continue;
+      const fx = px / s - 0.5, fy = py / s - 0.5, c0 = Math.floor(fx), r0 = Math.floor(fy), ax = fx - c0, ay = fy - r0; // 像素中心在頂點格子裡的位置
+      const d = (dAt(c0, r0) * (1 - ax) + dAt(c0 + 1, r0) * ax) * (1 - ay) + (dAt(c0, r0 + 1) * (1 - ax) + dAt(c0 + 1, r0 + 1) * ax) * ay;
+      if (d < 1.55 + (hash2(px >> 1, py >> 1, 29) - 0.5) * 0.35) continue;
+      const o = (py * W + px) * 4, q = ((py & 63) * 64 + (px & 63)) * 4;
+      data[o] = p[q]; data[o + 1] = p[q + 1]; data[o + 2] = p[q + 2];
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+/** 64×64 的地面圖樣：deep＝跟 ground_grid.js 牆的深處一樣暗；moss＝土坡的苔地；cliff＝斷崖的土。 */
+function pattern(T, kind) {
+  const S = 64;
+  const { canvas, ctx } = makeCanvas(S, S);
+  const img = ctx.createImageData(S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const n = (hash2(x >> 3, y >> 3, 7) + hash2(x >> 2, y >> 2, 11)) / 2, fine = hash2(x >> 1, y >> 1, 13);
+    let rgb;
+    if (kind === "deep") { const b = T.floor[Math.min(2, Math.floor(n * 2.4 + fine * 0.5))], k = 0.2 + (fine - 0.5) * 0.05; rgb = [b[0] * k, b[1] * k, b[2] * k]; }
+    else if (kind === "moss") rgb = T.floor[Math.min(4, 1 + Math.floor(n * 2.6 + fine * 0.6))];
+    else { const b = T.dirt[Math.min(2, Math.floor(n * 2 + fine * 0.8))], k = 0.62; rgb = [b[0] * k, b[1] * k, b[2] * k]; }
+    img.data.set([rgb[0], rgb[1], rgb[2], 255], (y * S + x) * 4);
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
