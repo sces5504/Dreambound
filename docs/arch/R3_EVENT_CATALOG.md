@@ -19,7 +19,7 @@
 
 **照編號做，一張一張，不平行。** 每張做完：`npm test` 全過 → 三份快照跟基準一樣 → commit 到 `arch/refactor`（不推送）→ 在票上留言 → 手動關票 → 更新這張表。
 
-- **程式審查的起點**（#27 用）：`9000899` 之後的第一個 commit（這份筆記那個）＝這一輪開始之前。用 `git log --oneline -- docs/arch/R3_EVENT_CATALOG.md | tail -1` 找。
+- **這一輪的起點**（#27 的程式審查、`tests/baseline` 的差異檢查都用它）：`fba0ffc` 的下一個 commit（訊息開頭「Round 3 notes:」；`git log --oneline --grep "Round 3 notes:" | tail -1`）。它之前的都是準備工作，沒有動遊戲程式。
 - 不能 commit 的四個路徑：`.claude/launch.json`、`.claude/worktrees/`、`generated_images/`、`docs/img/moon_werewolf_2026-12-03.png`。`git add` 寫明確的路徑，不要 `git add docs`。
 
 ## 使用者的決定
@@ -78,7 +78,7 @@
 
 | 什麼 | 名單 | 給哪張票 |
 |---|---|---|
-| 有發出、音效表沒有列（都是算出來的名稱） | `rmm.chaos`、`rmm.open`、`rmm.pot`、`rmm.stash`、`rmm.gold`、`rmm.dust`、`rmm.identity`、`rmm.hatredChoose`、`rmm.strayMemory`、`rmm.disintegrate`、`rmm.artifact`、`rmm.ascend`、`rmm.destinyReroll`、`rmm.mawUpgrade`、`rmm.devoured`、`lucid.marsh`（16 個） | #25：補「刻意安靜」的列，不加聲音 |
+| 有發出、音效表沒有列（都是算出來的名稱；音效表 196 列＝193 個字面名稱＋3 個找不到發出處的，所以只在算出來的地方出現的名稱一定沒有列） | 房間道具互動 17 個：`rmm.chaos`、`rmm.open`、`rmm.pot`、`rmm.stash`、`rmm.gold`、`rmm.dust`、`rmm.identity`、`rmm.hatredChoose`、`rmm.strayMemory`、`rmm.disintegrate`、`rmm.artifact`、`rmm.ascend`、`rmm.destinyReroll`、`rmm.mawUpgrade`、`rmm.devoured`、`rmm.use`（沒寫 `event` 時的預設）、`lucid.marsh`；詛咒扣錢 2 個：`rmm.goldLoss`、`rmm.dustLoss`（`curses.js`）。共 19 個。其他算出來的名稱（`item.sell`、`item.dismantle`、`door.seal`、`door.open`、`boss.land`、`enemy.land`）別處也有字面發出，音效表有列 | #25：補「刻意安靜」的列，不加聲音 |
 | 音效表有列、找不到發出處 | `skill.strike`、`campfire.rest`、`perfectDodge`（最後一個表裡已經寫「已移除的見切」） | #25 |
 | `event_fx.js` 有 case、找不到發出處 | `phantom`、`empower`、`skill.strike`、`campfire.rest`（`rmm.goldLoss`／`rmm.dustLoss` 工具也會列，但它們有發出處：`curses.js` 的三元運算） | #25 |
 | `EVENT_FX` 的鍵不是事件名稱 | 157 個鍵裡 57 個：38 個在畫面程式裡字面引用（事件＋欄位值組出來的或後援：`hit.enemy.crit`、`death.boss`、`cast.lunge`…），19 個找不到字面引用（多半是模板字串組的：`skill.strike.<形狀>`、`miniboss.<階段>.<特技>`、`ink.zone.<樣式>`；`heroBurn` 要查有沒有人用） | #25：每個鍵都要有人用 |
@@ -101,6 +101,8 @@
 ## 會出事的地方
 
 - **凍結基準**：`emit` 是每個事件都會經過的地方。掛點裡不能做任何會影響模擬的事（不能用模擬的亂數、不能改 `world`、不能丟例外到模擬裡——檢查失敗要記下來、由測試執行器在測試結束時報，還是直接丟例外讓那個測試失敗，#23 決定；丟例外的話要確定不會讓一個測試的失敗變成半個世界的狀態留給下一個測試）。
+- **掛點要掛得到每個測試檔**：`tests/run_all.mjs` 是在同一個行程裡 `import` 每個測試檔（2026-12-08 看過），所以模組層級的掛點掛一次就全部生效。#23 動手前再確認一次；有測試自己另開行程（`child_process`、Worker）的話，那裡不會被檢查到，要另外處理或記下來。
+- **#26 的證明可能是空的**：「三份快照一樣」只有在那 25 個事件**真的經過 `event_fx.js` 的分派**並被記進快照時才算數。它們多半是一局流程或撿東西的事件（`exp.gain`、`gold.gain`、`orb.*`、`rmm.stardust`、`hero.bossHeal`…），施放記憶與敵人預覽那兩段不會發出；`fx_snapshot.mjs` 的「其他配方表」那段也可能是直接解析配方、沒有經過分派。所以 #22 做快照時，要確定這 25 個名稱每個都有一筆事件（人造的也可以）經過真的分派；#26 刪 case 之前逐個確認它在快照裡。
 - **效能**：整套測試約 50 秒、會發出很多事件（光特效快照就約 10 萬筆）。檢查函式要便宜（查表＋數欄位），掛上之後量一次 `npm test` 的時間寫進票的留言。
 - **「有時有」的欄位太多**：如果觀察出來大部分欄位都是「有時有」，目錄就沒有約束力。#24 要看：哪些事件其實是好幾種形狀共用一個名稱（例：`essence.proc` 77 處各帶各的、`cast` 43 處），這種照實寫、並記進「發現了但沒改」。
 - **多人**：`heroId` 只在多人自動加；`tests/multi_*.test.mjs`、`tests/coop_*.test.mjs`、`tests/net_*.test.mjs` 會經過這條路。客端的事件是序列化傳過來的（`src/net/snapshot.js`），不會經過 `emit`——客端收到的事件不受執行時檢查涵蓋，這是已知的洞，記下來就好。
@@ -110,5 +112,5 @@
 
 ## 要給使用者的「發現了但沒改」清單（#27 整理，邊做邊加）
 
-- 房間道具互動的 16 個事件之前沒有聲音（上表第一列）。要不要加聲音由他決定。
+- 19 個事件之前沒有聲音（上表第一列：房間道具互動 17 個＋詛咒扣金幣／夢塵 2 個）。要不要加聲音由他決定。
 - （之後每張票發現的加在這裡）

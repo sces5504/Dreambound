@@ -10,7 +10,7 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? (f === "vendor" ? [] : walk(p)) : p.endsWith(".js") ? [p] : []; });
 
 // ── 發出的位置：emit(world, 名稱, 資料) ──
-const sites = {}, computed = [], byDir = {};
+const sites = {}, computed = [], byDir = {}, inExpr = {};
 let calls = 0;
 for (const f of walk(join(ROOT, "src"))) {
   const src = readFileSync(f, "utf8"), rel = relative(ROOT, f);
@@ -20,7 +20,8 @@ for (const f of walk(join(ROOT, "src"))) {
     const top = rel.split("/").slice(0, 2).join("/");
     byDir[top] = (byDir[top] ?? 0) + 1;
     const lit = m[2].trim().match(/^"([\w.]+)"$/);
-    if (lit) (sites[lit[1]] ??= new Set()).add(rel); else computed.push(`${rel}: ${m[2].trim()}`);
+    if (lit) (sites[lit[1]] ??= new Set()).add(rel);
+    else { computed.push(`${rel}: ${m[2].trim()}`); for (const q of m[2].matchAll(/(?<![=!]==\s*)"([\w.]+)"/g)) if (q.index > 0) (inExpr[q[1]] ??= new Set()).add(rel); } // 三元運算、?? 預設值裡寫出的名稱
   }
 }
 const names = Object.keys(sites).sort();
@@ -35,7 +36,8 @@ console.log("資料裡寫 event: 的名稱：", Object.entries(fromData).map(([n
 // ── 音效對照表 ──
 const { EVENT_SOUNDS } = await import(join(ROOT, "src/audio/event_sounds.js"));
 const sound = new Set(EVENT_SOUNDS.map((r) => r.event));
-const known = new Set([...names, ...Object.keys(fromData)]);
+const known = new Set([...names, ...Object.keys(fromData), ...Object.keys(inExpr)]);
+console.log("算出來的那幾處裡寫出的名稱：", Object.keys(inExpr).join(", "));
 console.log(`音效對照表 ${sound.size} 列（刻意安靜 ${EVENT_SOUNDS.filter((r) => r.silent).length}）`);
 console.log("有發出、音效表沒有：", [...known].filter((n) => !sound.has(n)).join(", ") || "無");
 console.log("音效表有、找不到發出處（含算出來的名稱，要人工看）：", [...sound].filter((n) => !known.has(n)).join(", ") || "無");

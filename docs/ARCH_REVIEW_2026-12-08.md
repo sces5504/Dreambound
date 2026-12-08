@@ -161,7 +161,7 @@
 |---|---|
 | 夢塵石破碎的專屬特效不會播：`emit` 把資料裡的 `kind` 改放到 `subKind`，`event_fx.js` 還在比 `ev.kind` | **已修**（2026-12-08，`tests/event_fx.test.mjs`） |
 | `event_fx.js` 的 `campfire.rest`、`skill.strike`、`phantom`、`empower` 四個 case，在 `src/sim`、`src/run` 找不到任何發出的地方 | 已確認，留給 C2 |
-| `session.js` 動態發出的 15 個事件名稱（`rmm.open`、`rmm.chaos`、`rmm.pot`、`rmm.stash`、`rmm.ascend`、`rmm.artifact`、`rmm.destinyReroll`、`rmm.disintegrate`、`rmm.dust`、`rmm.gold`、`rmm.hatredChoose`、`rmm.identity`、`rmm.strayMemory`、`rmm.use`、`lucid.marsh`）掃描工具看不到，音效對照表裡也沒有它們 | 已確認，留給 C2 |
+| `session.js` 動態發出的 15 個事件名稱（`rmm.open`、`rmm.chaos`、`rmm.pot`、`rmm.stash`、`rmm.ascend`、`rmm.artifact`、`rmm.destinyReroll`、`rmm.disintegrate`、`rmm.dust`、`rmm.gold`、`rmm.hatredChoose`、`rmm.identity`、`rmm.strayMemory`、`rmm.use`、`lucid.marsh`）掃描工具看不到，音效對照表裡也沒有它們 | 已確認，留給 C2。**這個名單不完整**：第 3 輪重新盤點是 19 個（`docs/arch/R3_EVENT_CATALOG.md`「對不上的地方」） |
 | 多人客端的編輯祭壇費用可能少了星座折扣與靈薄獄倍率（客端沒有設 `EDIT_CONTEXT`） | 可能，還沒在瀏覽器確認；留給 C6 |
 | 清房後撿到的夢塵：第一位玩家直接加，其他玩家會經過各自星座的加成（`session.js` `syncAfterClear` 對 `shareToOthers`） | 可能，未確認是不是 bug；留給 C4 |
 | `zone_special_erebos_kit.js`（特殊首領 `enemy.erebos`）私有的冷卻換算少了 `cdFloor`；三份預判強度少了 `smartPrediction` 分支 | 走讀回報，未重算；留給 C8 |
