@@ -1,9 +1,7 @@
 // 必做記憶逐項核對 C 組（src/content/batches/heroes_more_b.js 的 22 項，docs/batches/required_audit_c.md）：
 // 把規格包 portable/test_selected_content_06/07/11/12/13/15/16/17/18.mjs 的關鍵案例移植成本作的數值／行為檢查。
 // 處理器在 src/sim/batches/heroes_more_b_vesper.js（赤鐵）、_yubar.js（星屑）、_extra.js（既有角色的額外特性）。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld, ticks } from "../src/sim/world.js";
-import { newRun } from "../src/run/run.js";
+import { stepWorld, ticks } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { applyElement } from "../src/sim/statuses.js";
 import { growth } from "../src/sim/skills/skill_common.js";
@@ -11,27 +9,19 @@ import { ultimateCharging } from "../src/sim/ultimate_charge.js";
 import { polyHits, curveAt } from "../src/sim/batches/heroes_more_b_util.js";
 import { sharedPainNext, parryMaster } from "../src/sim/batches/heroes_more_b_extra.js";
 import { novaRadius } from "../src/sim/batches/heroes_more_b_yubar.js";
+import { sharedContent, idle, startingGear, skillArena } from "./arena.mjs";
 
-const content = createContent();
+const content = sharedContent();
 const P = (id) => content.get(id).params;
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps * Math.max(1, Math.abs(b));
 
 /** 英雄（指定 q／r／被動）在房間裡，n 隻不會攻擊的鈕甲。 */
 function arena(heroId, { q = null, r = null, identity } = {}, n = 1) {
-  const eq = structuredClone(newRun(content, { seed: 1, heroId }).equipment);
+  const eq = startingGear(heroId);
   eq.slots.q = q ? { uid: 91, id: q, level: 1 } : null;
   eq.slots.r = r ? { uid: 92, id: r, level: 1 } : null;
   if (identity !== undefined) eq.identity = identity;
-  const w = createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 20, damage: 0 }, initialDelay: 0.1, waves: [{ enemies: Array.from({ length: n }, () => ({ id: "enemy.buttonback" })), nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] },
-    heroSetup: { heroId, equipment: eq, hp: null },
-  });
-  w.eventLog = [];
-  for (let i = 0; i < 40; i++) stepWorld(w, idle({ my: -1 }));
-  for (let i = 0; i < 90; i++) stepWorld(w, idle());
-  return w;
+  return skillArena({ heroId, equipment: eq, enemies: Array.from({ length: n }, () => "enemy.buttonback"), log: true });
 }
 const foes = (w) => w.entities.filter((e) => e.type === "enemy" && e.alive);
 /** 把敵人放在英雄身邊（offsets：[dx, dy]，相對英雄）。 */

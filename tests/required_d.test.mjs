@@ -2,34 +2,25 @@
 // 每項至少一個測試：規格案例（portable/test_common_*.mjs、test_selected_content_10～19.mjs）移植成純函式檢查，
 // 或用真的模擬（英雄站在敵人前、敵人不動不打人、護甲 0）驗證核心數值與行為。
 // 規格：game_spec_pack/portable/COMMON_*.md、SELECTED_MEMORIES_10～19.md。核對結果與證據：docs/batches/required_audit_d.md。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld, ticks } from "../src/sim/world.js";
+import { stepWorld, ticks } from "../src/sim/world.js";
 import { killEntity } from "../src/sim/combat.js";
 import { growth } from "../src/sim/skills/skill_common.js";
 import { ultimateCharging } from "../src/sim/ultimate_charge.js";
-import { newRun } from "../src/run/run.js";
 import { polyArea, circleHitsPolygon } from "../src/sim/batches/memories_rare_b_kit.js";
 import { staticPush } from "../src/sim/batches/memories_rare_b_rare.js";
 import { roundHalfEven, oldestFieldsToRemove, lightRepeat, moltenCompanionHp } from "../src/sim/batches/memories_rare_b_legendary.js";
 import { beamVisit, smoothDamp, countsForMaw, mawWeight, attractStrength, clawCadence, threatAmp } from "../src/sim/batches/memories_rare_b_unique.js";
+import { sharedContent, idle, startingGear, skillArena } from "./arena.mjs";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
+const content = sharedContent();
 const P = (id) => content.get(id).params;
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
 
 /** 英雄（Q 槽裝 skillId、等級 level；AD／AP 固定 100）站在三隻敵人前 d 格（敵人不動、不打人、護甲 0）。 */
 function arena(skillId, { level = 1, d = 3 } = {}) {
-  const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
+  const eq = startingGear("hero.verdedge");
   eq.slots.q = { uid: 91, id: skillId, level };
-  const w = createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 20, damage: 0 }, initialDelay: 0.1, waves: [{ enemies: [{ id: "enemy.buttonback" }, { id: "enemy.buttonback" }, { id: "enemy.slatepincer" }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] },
-    heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null, stars: [] },
-  });
-  w.eventLog = [];
-  for (let i = 0; i < 40; i++) stepWorld(w, idle({ my: -1 }));
-  for (let i = 0; i < 90; i++) stepWorld(w, idle());
+  const w = skillArena({ heroId: "hero.verdedge", equipment: eq, hero: { stars: [] }, log: true });
   w.hero.stats.attackDamage = 100;
   w.hero.stats.abilityPower = 100;
   w.pinAt = (i) => ({ x: w.hero.x + (i - 1) * 1.2, y: w.hero.y - d });

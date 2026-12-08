@@ -1,29 +1,20 @@
 // 記憶升級減冷卻（規格 SkillTrigger.GetCooldownMultiplierOfSkillHastePerLevelBonus：每級 +6 技能急速，獨立 SkillBonus 跟其他加成相乘）：
 // 模擬的冷卻、鎖冷卻的保底值、說明卡與說明文字的冷卻都要隨等級變短。2026-11-30 使用者回饋「記憶升級沒有減冷卻」。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
-import { newRun } from "../src/run/run.js";
+import { stepWorld } from "../src/sim/world.js";
+import { sharedContent, idle, startingGear, skillArena } from "./arena.mjs";
 import { levelCooldownMultiplier, cooldownMultiplier } from "../src/sim/skills/skill_common.js";
 import { describe, skillCooldownAt } from "../src/ui/describe.js";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
+const content = sharedContent();
 const ownerOf = (id) => content.all("hero").find((h) => Object.values(h.slots).some((l) => l.includes(id))) ?? content.get("hero.verdedge");
 
 /** 英雄 Q 槽裝某技能（某等級），前方放三隻敵人，按一次 Q，回傳之後看到的最大冷卻總長（tick）。 */
 function cooldownAfterCast(skillId, level) {
   const hero = ownerOf(skillId);
-  const eq = newRun(content, { seed: 1, heroId: hero.id }).equipment;
+  const eq = startingGear(hero.id);
   eq.slots.q = { uid: 99, id: skillId, level };
-  const w = createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 40, damage: 0 }, initialDelay: 0.1, waves: [{ enemies: [{ id: "enemy.buttonback" }, { id: "enemy.buttonback" }, { id: "enemy.slatepincer" }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] },
-    heroSetup: { heroId: hero.id, equipment: eq, hp: null },
-  });
-  for (let i = 0; i < 40; i++) stepWorld(w, idle({ my: -1 }));
-  for (let i = 0; i < 90; i++) stepWorld(w, idle());
+  const w = skillArena({ heroId: hero.id, equipment: eq, scale: { hp: 40, damage: 0 }, line: 2.5 });
   const h = w.hero;
-  w.entities.filter((e) => e.type === "enemy" && e.alive).forEach((e, i) => { e.x = h.x + (i - 1) * 1.2; e.y = h.y - 2.5; e.spawning = false; });
   let total = 0;
   for (let i = 0; i < 600; i++) {
     const t = w.entities.find((e) => e.type === "enemy" && e.alive);

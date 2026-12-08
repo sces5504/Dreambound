@@ -1,33 +1,21 @@
 // 記憶（技能）規約的執行檢查（docs/CONTENT_RULES.md）：每個主動技能都能裝進 Q 槽、在敵人旁施放，
 // 並發出統一的 skill.fx 特效事件；有傷害係數的技能要真的打到敵人。被動技能要能初始化並撐過一場戰鬥。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
-import { newRun } from "../src/run/run.js";
+import { stepWorld } from "../src/sim/world.js";
+import { sharedContent, idle, startingGear, skillArena } from "./arena.mjs";
 
-const content = createContent();
-const idle = (extra = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...extra });
+const content = sharedContent();
 const ownerOf = (skillId) => content.all("hero").find((h) => Object.values(h.slots).some((list) => list.includes(skillId))) ?? content.get("hero.verdedge");
 
 /** 讓英雄裝上某技能（Q 槽或被動），站在三隻鈕甲前面。 */
 function arena(skillId) {
   const def = content.get(skillId);
   const hero = ownerOf(skillId);
-  const eq = newRun(content, { seed: 1, heroId: hero.id }).equipment;
+  const eq = startingGear(hero.id);
   if (def.slot === "identity") eq.identity = skillId; else eq.slots.q = { uid: 99, id: skillId, level: 1 };
   if (NEEDS_OTHER_CAST.has(def.behavior)) eq.slots.w = { uid: 98, id: "skill.mystic_dagger", level: 1 }; // 回溯刻度：要先用過別的記憶才能施放（規格 skill.0049）
-  const w = createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 4, damage: 0 }, initialDelay: 0.1, waves: [{ enemies: [{ id: "enemy.buttonback" }, { id: "enemy.buttonback" }, { id: "enemy.slatepincer" }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] },
-    heroSetup: { heroId: hero.id, equipment: eq, hp: null },
-  });
-  w.eventLog = [];
-  for (let i = 0; i < 40; i++) stepWorld(w, idle({ my: -1 })); // 走進去觸發封門
-  for (let i = 0; i < 90; i++) stepWorld(w, idle());
-  // 把敵人排到英雄前方 2.5 格
-  const h = w.hero;
+  // 暖身後把敵人排到英雄前方 2.5 格
   const d = def.params.inner ? (def.params.inner + def.params.outer) / 2 : 2.5; // 空心環技能（燼環）：敵人站在環帶上
-  w.entities.filter((e) => e.type === "enemy" && e.alive).forEach((e, i) => { e.x = h.x + (i - 1) * 1.2; e.y = h.y - d; e.spawning = false; });
-  return w;
+  return skillArena({ heroId: hero.id, equipment: eq, scale: { hp: 4, damage: 0 }, line: d, log: true });
 }
 
 const tests = {};

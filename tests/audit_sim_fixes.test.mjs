@@ -1,8 +1,6 @@
 // 戰鬥面的 bug（2026-12-02 全遊戲稽核抓到的）：別的技能動作中「再按」不能弄壞那個動作、升級不能洗掉暫時護甲、
 // 護甲 −100 不能除以零、燃燒的跳傷害不給受擊無敵、裂界光束不穿牆、地面持續傷害 0.3 秒一跳。每個測試都用真的房間與真的技能處理器跑。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
-import { newRun } from "../src/run/run.js";
+import { stepWorld } from "../src/sim/world.js";
 import { gainExp, expToNext } from "../src/sim/progression.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { applyElement } from "../src/sim/statuses.js";
@@ -10,23 +8,24 @@ import { rebuildHero } from "../src/sim/hero.js";
 import { grantUnstoppable } from "../src/sim/skills/skill_kit.js";
 import { wallDistance } from "../src/sim/batches/memories_rare_b_kit.js";
 import { multiWorld } from "./multi_harness.mjs";
+import { sharedContent, idle, advance, startingGear, skillArena } from "./arena.mjs";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
+const content = sharedContent();
 const foes = (w) => w.entities.filter((e) => e.type === "enemy" && e.alive);
 
 /** 英雄帶指定的 Q／W 記憶站在林間房，旁邊一隻不會打人的怪。 */
 function arena(heroId, { q = null, w = null } = {}) {
-  const eq = structuredClone(newRun(content, { seed: 1, heroId }).equipment);
+  const eq = startingGear(heroId);
   eq.slots.q = q ? { uid: 91, id: q, level: 1 } : null;
   eq.slots.w = w ? { uid: 92, id: w, level: 1 } : null;
   eq.slots.e = eq.slots.r = null;
-  const world = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 50, damage: 0 }, initialDelay: 0.1, waves: [{ enemies: [{ id: "enemy.buttonback" }], nextAtPopulation: 0, timeout: 9999, spawnInterval: 0.05 }] },
-    heroSetup: { heroId, equipment: eq, hp: null } });
+  // 這一波的時限是 9999（測試場預設 999），所以整個波次自己寫；暖身在下面（要先開無敵）
+  const world = skillArena({ heroId, equipment: eq, scale: { hp: 50, damage: 0 }, warmup: false,
+    encounterExtra: { waves: [{ enemies: [{ id: "enemy.buttonback" }], nextAtPopulation: 0, timeout: 9999, spawnInterval: 0.05 }] } });
   world.heroSetup = { heroId, equipment: eq, hp: null }; // 測試用：重建英雄（＝房內換配裝）時用同一份設定
   world.devGod = true;
-  for (let i = 0; i < 130; i++) stepWorld(world, idle({ my: i < 40 ? -1 : 0 }));
+  advance(world, 40, idle({ my: -1 }));
+  advance(world, 90);
   return world;
 }
 /** 跑 n 個 tick；press(i) 回傳這個 tick 按的鍵。怪每 20 tick 拉回英雄旁邊，瞄準牠。 */

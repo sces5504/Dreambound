@@ -2,7 +2,7 @@
 // 其他測試檔靠它搭場地，所以這裡壞了要先修。
 
 import { stepWorld } from "../src/sim/world.js";
-import { sharedContent, idle, advance, startingGear, emptyRoom, placeEnemy } from "./arena.mjs";
+import { sharedContent, idle, advance, startingGear, equip, foesOf, lineUp, emptyRoom, placeEnemy, skillArena } from "./arena.mjs";
 
 export default {
   "idle：什麼都不按；給的欄位會蓋過去；每次都是新的物件"(t) {
@@ -75,5 +75,39 @@ export default {
     for (let i = 0; i < 7; i++) stepWorld(twin, idle());
     for (let i = 0; i < 10; i++) stepWorld(twin, idle({ my: i < 5 ? -1 : 0 }));
     t.eq([w.hero.x, w.hero.y], [twin.hero.x, twin.hero.y], "跟自己一步一步走一樣");
+  },
+  "equip：字串＝等級 1 的記憶（固定編號 q 91／r 92）、物件＝自己指定、null＝清空、沒寫＝保留起始記憶"(t) {
+    const base = startingGear("hero.verdedge");
+    const eq = equip(startingGear("hero.verdedge"), { q: "skill.mystic_dagger", r: { id: "skill.mystic_dagger", level: 3, uid: 7 }, w: null, identity: "skill.x" });
+    t.eq(eq.slots.q, { uid: 91, id: "skill.mystic_dagger", level: 1 });
+    t.eq(eq.slots.r, { uid: 7, id: "skill.mystic_dagger", level: 3 });
+    t.eq(eq.slots.w, null);
+    t.eq(eq.slots.e, base.slots.e, "沒寫的槽不動");
+    t.eq(eq.identity, "skill.x");
+    t.eq(equip(startingGear("hero.verdedge"), { q: undefined }).slots.q, base.slots.q, "undefined 也算沒寫");
+    t.throws(() => equip(base, { x: "skill.mystic_dagger" }), /槽/);
+  },
+  "技能測試場：配裝正確、三隻敵人已經出來、暖身完成（130 tick、已封門）"(t) {
+    const eq = equip(startingGear("hero.verdedge"), { q: "skill.mystic_dagger" });
+    const w = skillArena({ equipment: eq, log: true });
+    t.eq(w.hero.skills.q.id, "skill.mystic_dagger");
+    t.eq(w.tick, 130);
+    t.ok(w.flags.sealed && !w.flags.cleared, "已經開戰");
+    t.eq(foesOf(w).map((e) => e.contentId), ["enemy.buttonback", "enemy.buttonback", "enemy.slatepincer"]);
+    t.eq(w.encounter.scale, { hp: 20, damage: 0 });
+    t.ok(w.eventLog.length > 0, "暖身前就開始記事件");
+  },
+  "技能測試場：line 把敵人排在英雄前方；可以換敵人、倍率、不暖身"(t) {
+    const w = skillArena({ line: 3, enemies: ["enemy.buttonback"], scale: { hp: 4, damage: 1 } });
+    const h = w.hero, [e] = foesOf(w);
+    t.eq(foesOf(w).length, 1);
+    t.eq([e.x, e.y, e.spawning], [h.x - 1.2, h.y - 3, false]);
+    lineUp(w, 5);
+    t.eq(e.y, h.y - 5);
+    e.action = { kind: "x" }; e.hp = 1;
+    lineUp(w, 4, { gap: 2, hold: true });
+    t.eq([e.x, e.y, e.action, e.hp], [h.x - 2, h.y - 4, null, e.maxHp * 0.5], "hold：取消出招、生命補到一半");
+    const cold = skillArena({ warmup: false });
+    t.eq([cold.tick, foesOf(cold).length, cold.eventLog], [0, 0, null]);
   },
 };

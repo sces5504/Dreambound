@@ -2,32 +2,23 @@
 // 每項至少一個測試：用真的模擬（英雄站在鈕甲前、敵人不動也不打人）驗證規格的核心數值或核心行為。
 // 規格：game_spec_pack/portable/AURENA_*.md、BISMUTH_*.md、NACHIA_*.md、SELECTED_MEMORIES_11.md（疾頁行）。
 // 核對結果與證據：docs/batches/required_audit_b.md。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld, ticks } from "../src/sim/world.js";
+import { stepWorld, ticks } from "../src/sim/world.js";
 import { killEntity } from "../src/sim/combat.js";
-import { newRun } from "../src/run/run.js";
 import { notifyBenefit, heroHeal } from "../src/sim/batches/heroes_more_common.js";
 import { summonsOf } from "../src/sim/batches/heroes_more_summons.js";
 import { clawLowHp } from "../src/sim/batches/heroes_more_aurena.js";
 import { ringStamp } from "../src/sim/batches/heroes_more_bismuth.js";
+import { sharedContent, idle, startingGear, skillArena } from "./arena.mjs";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
+const content = sharedContent();
 
 /** 英雄（指定 q／r／被動）站在三隻敵人前 d 格（敵人不動、不打人）。 */
 function arena(heroId, { q, r, identity } = {}, d = 3) {
-  const eq = newRun(content, { seed: 1, heroId }).equipment;
+  const eq = startingGear(heroId);
   if (q) eq.slots.q = { uid: 91, id: q, level: 1 };
   if (r) eq.slots.r = { uid: 92, id: r, level: 1 };
   if (identity) eq.identity = identity;
-  const w = createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 20, damage: 0 }, initialDelay: 0.1, waves: [{ enemies: [{ id: "enemy.buttonback" }, { id: "enemy.buttonback" }, { id: "enemy.slatepincer" }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] },
-    heroSetup: { heroId, equipment: eq, hp: null, stars: [] },
-  });
-  w.eventLog = [];
-  for (let i = 0; i < 40; i++) stepWorld(w, idle({ my: -1 }));
-  for (let i = 0; i < 90; i++) stepWorld(w, idle());
+  const w = skillArena({ heroId, equipment: eq, hero: { stars: [] }, log: true });
   w.pinAt = (i) => ({ x: w.hero.x + (i - 1) * 1.2, y: w.hero.y - d });
   pin(w);
   return w;

@@ -1,37 +1,27 @@
 // 持續型增益的身上特效（使用者指示 2026-12-03：持續型增益期間身上要有特效；docs/CONTENT_RULES.md）：
 // 配方「看的模擬狀態」真的存在（技能施放後條件會成立、之後會結束），播放器的保證成立（不疊兩份、增益沒了就收、英雄倒下就收、等不到就收）。
 // 模擬照常跑，畫面只用播放器 src/render/fx_player.js＋假的 pixelfx（只記實例的生死，流程同 fx_bridge.update）。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
-import { newRun } from "../src/run/run.js";
+import { stepWorld } from "../src/sim/world.js";
 import { createFxPlayer, heroBuffActive } from "../src/render/fx_player.js";
 import { orbitAura, onState, onBuff, ON_SECONDS } from "../src/content/buff_fx.js";
 import { withHero } from "../src/sim/heroes.js";
 import { drawsDummy } from "../src/content/content_rules.js";
 import * as RECIPES from "../src/content/fx_recipes.js";
 import { multiWorld } from "./multi_harness.mjs";
+import { sharedContent, idle, startingGear, skillArena } from "./arena.mjs";
 
-const content = createContent();
+const content = sharedContent();
 const WATCHED = ["state", "buff", "override"];
-const idle = (extra = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...extra });
 const ownerOf = (skillId) => content.all("hero").find((h) => Object.values(h.slots).some((list) => list.includes(skillId))) ?? content.get("hero.verdedge");
 
 /** 測試房：技能裝在它的槽（可替換的裝 Q），Q 槽可帶精華；三隻敵人排在英雄前面。 */
 function arena(skillId, gems = []) {
   const def = content.get(skillId), hero = ownerOf(skillId);
-  const eq = newRun(content, { seed: 1, heroId: hero.id }).equipment;
+  const eq = startingGear(hero.id);
   if (def.slot === "identity") eq.identity = skillId; else if (def.slot === "movement") eq.movement = skillId; else if (def.slot === "basic") eq.basic = skillId; else eq.slots.q = { uid: 99, id: skillId, level: 1 };
   if (def.behavior === "epRewind" || def.slot === "identity") eq.slots.w = { uid: 98, id: "skill.mystic_dagger", level: 1 }; // 回溯刻度、「施放記憶後」的被動要先放別的記憶
   eq.gems.q = [0, 1, 2].map((i) => (gems[i] ? { uid: 800 + i, id: gems[i], quality: 50 } : null));
-  const w = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 4, damage: 1 }, initialDelay: 0.1, waves: [{ enemies: [{ id: "enemy.buttonback" }, { id: "enemy.buttonback" }, { id: "enemy.slatepincer" }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] },
-    heroSetup: { heroId: hero.id, equipment: eq, hp: null } });
-  w.eventLog = [];
-  for (let i = 0; i < 40; i++) stepWorld(w, idle({ my: -1 }));
-  for (let i = 0; i < 90; i++) stepWorld(w, idle());
-  const h = w.hero;
-  w.entities.filter((e) => e.type === "enemy" && e.alive).forEach((e, i) => { e.x = h.x + (i - 1) * 1.2; e.y = h.y - 2.5; e.spawning = false; });
-  return w;
+  return skillArena({ heroId: hero.id, equipment: eq, scale: { hp: 4, damage: 1 }, line: 2.5, log: true });
 }
 
 /** 走一 tick（英雄與敵人都不會死），回傳這一 tick 新發的事件。 */

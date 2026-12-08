@@ -26,6 +26,41 @@ export function startingGear(heroId = "hero.verdedge", { seed = 1, picks, conten
   return newRun(content, { seed, heroId, ...(picks ? { picks } : {}) }).equipment;
 }
 
+/** 記憶放進槽裡時用的固定物品編號（沒有自己指定 uid 的時候）。 */
+const SLOT_UID = { q: 91, r: 92, w: 93, e: 94 };
+
+/**
+ * 改配裝：slots＝{ q, w, e, r }，每個槽可以是記憶 id（等級 1）、{ id, level, uid }、null（清空）；沒寫的槽不動（保留起始記憶）。
+ * identity／movement／basic＝換掉那個固定槽的記憶。回傳同一份 equipment。
+ */
+export function equip(equipment, { identity, movement, basic, ...slots } = {}) {
+  for (const [slot, v] of Object.entries(slots)) {
+    if (!(slot in SLOT_UID)) throw new Error(`equip：沒有 ${slot} 這個槽（只有 q／w／e／r／identity／movement／basic）`);
+    if (v === undefined) continue;
+    equipment.slots[slot] = v === null ? null : typeof v === "string" ? { uid: SLOT_UID[slot], id: v, level: 1 } : { uid: v.uid ?? SLOT_UID[slot], id: v.id, level: v.level ?? 1 };
+  }
+  if (identity !== undefined) equipment.identity = identity;
+  if (movement !== undefined) equipment.movement = movement;
+  if (basic !== undefined) equipment.basic = basic;
+  return equipment;
+}
+
+/** 場上活著的敵人（照出生順序）。 */
+export const foesOf = (world) => world.entities.filter((e) => e.type === "enemy" && e.alive);
+
+/**
+ * 把活著的敵人排成一排，放在英雄前方 dist 格（左右間隔 gap），並結束牠們的出生演出。
+ * hold＝true：另外取消牠們正在出的招、生命補到至少一半（每個 tick 呼叫一次＝敵人釘在原地、不出招、不會死）。
+ */
+export function lineUp(world, dist = 2.5, { gap = 1.2, hold = false } = {}) {
+  const h = world.hero;
+  foesOf(world).forEach((e, i) => {
+    e.x = h.x + (i - 1) * gap; e.y = h.y - dist; e.spawning = false;
+    if (hold) { e.action = null; e.hp = Math.max(e.hp, e.maxHp * 0.5); }
+  });
+  return world;
+}
+
 /** 在英雄旁邊（dx, dy）放一隻敵人；opts 照 createEnemy（scale、spawnTime、miniBoss…）。回傳那隻敵人。 */
 export function placeEnemy(world, enemyId, dx, dy, opts = {}) {
   return createEnemy(world, enemyId, world.hero.x + dx, world.hero.y + dy, opts);
@@ -54,5 +89,22 @@ export function emptyRoom({ encounter = "empty", scale = { hp: 1, damage: 1 }, i
   const enc = { kind: encounter === "none" ? "none" : "waves", scale, ...(initialDelay === undefined ? {} : { initialDelay }), ...(encounter === "none" ? {} : { waves: [] }), ...encounterExtra };
   const w = build(rest, enc);
   for (const { id, dx, dy, ...opts } of enemies) placeEnemy(w, id, dx, dy, opts);
+  return w;
+}
+
+/** 技能測試場預設的三隻敵人。 */
+const PRACTICE_FOES = ["enemy.buttonback", "enemy.buttonback", "enemy.slatepincer"];
+
+/**
+ * 技能測試場：英雄帶著要測的記憶／精華／星座，一波敵人已經出來，暖身完成（往前走 40 tick 觸發封門＋站 90 tick）。
+ * enemies＝這一波的敵人 id（預設兩隻鈕甲＋一隻板鉗）；scale＝怪物倍率（預設生命 ×20、不會打痛人）；
+ * warmup＝false 就不暖身（敵人還沒出來）；line＝暖身後把敵人排在英雄前方幾格（沒給＝不排，留在出生的位置）；
+ * log＝true 在暖身前開始記事件。配裝用 startingGear＋equip 準備好再傳 equipment。其餘選項見 build。
+ */
+export function skillArena({ enemies = PRACTICE_FOES, scale = { hp: 20, damage: 0 }, warmup = true, line = null, encounterExtra = {}, ...rest } = {}) {
+  const wave = { enemies: enemies.map((id) => ({ id })), nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 };
+  const w = build(rest, { kind: "waves", scale, initialDelay: 0.1, waves: [wave], ...encounterExtra });
+  if (warmup) { advance(w, 40, idle({ my: -1 })); advance(w, 90); }
+  if (line !== null) lineUp(w, line);
   return w;
 }

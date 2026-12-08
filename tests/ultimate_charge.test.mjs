@@ -1,7 +1,6 @@
 // 終極技戰鬥充能（規格 SkillTrigger.cs：ShouldTickCooldown 對終極技回 false、ChargeUltimate 與四個來源；src/sim/ultimate_charge.js）。
 // 使用者 2026-11-30：「把終極技充能的機制做進去，並且所有終極技充能所需的降到一半」。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { newRun } from "../src/run/run.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { cooldownMultiplier, cutCooldown, skillReady } from "../src/sim/skills/skill_common.js";
@@ -11,9 +10,9 @@ import { createSession } from "../src/run/session.js";
 import { createMemoryStorage } from "../src/run/save.js";
 import { autopilot } from "../src/bot/autopilot.js";
 import { startUltimateCharge, CHARGING } from "../src/sim/ultimate_charge.js";
+import { sharedContent, idle, skillArena } from "./arena.mjs";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
+const content = sharedContent();
 const ownerOf = (id) => content.all("hero").find((h) => Object.values(h.slots).some((l) => l.includes(id))) ?? content.get("hero.verdedge");
 const ULTS = () => content.all("skill").filter((d) => d.skillType === "ultimate");
 // 規格 configs[0].cooldownTime（catalogs/skills.json）；本作資料＝一半（使用者調整）
@@ -26,17 +25,8 @@ function arena(skillId, { level = 1, heroId, stars = [], itemState = null, enemi
   const run = newRun(content, { seed: 1, heroId: hero.id, stars });
   const eq = run.equipment;
   if (skillId) eq.slots.q = { uid: 99, id: skillId, level };
-  const list = Array.from({ length: enemies }, () => ({ id: "enemy.slatepincer" }));
-  const w = createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 400, damage: 0 }, initialDelay: 0.1, waves: [{ enemies: list, nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] },
-    heroSetup: { heroId: hero.id, equipment: eq, hp: null, stars: run.stars, itemState },
-  });
-  for (let i = 0; i < 40; i++) stepWorld(w, idle({ my: -1 }));
-  for (let i = 0; i < 90; i++) stepWorld(w, idle());
-  const h = w.hero;
-  w.entities.filter((e) => e.type === "enemy" && e.alive).forEach((e, i) => { e.x = h.x + (i - 1) * 1.2; e.y = h.y - 2.5; e.spawning = false; });
-  return w;
+  const list = Array.from({ length: enemies }, () => "enemy.slatepincer");
+  return skillArena({ heroId: hero.id, equipment: eq, hero: { stars: run.stars, itemState }, enemies: list, scale: { hp: 400, damage: 0 }, line: 2.5 });
 }
 const foes = (w) => w.entities.filter((e) => e.type === "enemy" && e.alive);
 /** 按一次 Q，接著等 seconds 秒（瞄準第一隻敵人）。 */

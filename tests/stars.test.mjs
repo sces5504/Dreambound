@@ -1,6 +1,5 @@
 // 星座（局外成長，規格 catalogs/stars.json）：資料可載入、效果套到英雄、每位角色的格數上限、專屬星與彈性星的限制、run 層效果、
 // 每位角色帶滿全部星座打一場不出 NaN、說明文字都填得出數值。
-import { createContent } from "../src/content/index.js";
 import { REMOVED_CONTENT } from "../src/content/removed.js";
 import { createWorld, stepWorld } from "../src/sim/world.js";
 import { newRun, enterNode, roomSetup, dismantle, heroMaxHp, itemValue } from "../src/run/run.js";
@@ -10,23 +9,18 @@ import { dealDamage } from "../src/sim/combat.js";
 import { describe } from "../src/ui/describe.js";
 import { starsForRun } from "../src/ui/star_board.js";
 import { createSaveStore, createMemoryStorage } from "../src/run/save.js";
+import { sharedContent, idle, startingGear, skillArena } from "./arena.mjs";
 
-const content = createContent();
+const content = sharedContent();
 const max = (id) => content.get(id).params.values.length;
 const full = (ids) => ids.map((id) => ({ id, level: max(id) }));
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
 const worldWith = (stars, heroId = "hero.verdedge", picks = {}) => {
   const run = newRun(content, { seed: 3, heroId, picks, stars });
   return { run, w: createWorld(enterNode(content, run, run.map.nodes[run.currentNode].edges[0])) };
 };
 /** 練習場：英雄＋三隻敵人，直接帶星座（不經過格數檢查）。 */
 function arena(heroId, picks, stars) {
-  const eq = newRun(content, { seed: 1, heroId, picks }).equipment;
-  return createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 3, damage: 0.5 }, initialDelay: 0.1, waves: [{ enemies: [{ id: "enemy.buttonback" }, { id: "enemy.buttonback" }, { id: "enemy.slatepincer" }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] },
-    heroSetup: { heroId, equipment: eq, hp: null, stars },
-  });
+  return skillArena({ heroId, equipment: startingGear(heroId, { picks }), hero: { stars }, scale: { hp: 3, damage: 0.5 }, warmup: false });
 }
 const heroStars = (heroId) => content.all("star").filter((s) => !s.unavailable && starFitsHero(content, s, heroId)).map((s) => s.id);
 
