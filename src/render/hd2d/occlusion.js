@@ -25,8 +25,13 @@ function cardRect(pose, fx, fy, h0, w, h, ax, ay, lean, inset) {
   const c = Math.cos(lean * RAD), s = Math.sin(lean * RAD);
   const lx0 = -ax * w + w * inset, lx1 = (1 - ax) * w - w * inset;
   const above = ay * h, below = -(1 - ay) * h; // 立牌平面上腳底以上、以下的長度
-  const tl = pointToScreen(pose, fx + lx0, fy - above * s, h0 + above * c), br = pointToScreen(pose, fx + lx1, fy - below * s, h0 + below * c);
-  return { x0: Math.min(tl.nx, br.nx), x1: Math.max(tl.nx, br.nx), y0: Math.min(tl.ny, br.ny), y1: Math.max(tl.ny, br.ny) };
+  // 四個角都要投：透視下後仰的立牌在畫面上是梯形（上緣離鏡頭近、比較寬），只投兩個對角在畫面右半邊會少算
+  const r = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+  for (const lx of [lx0, lx1]) for (const ly of [above, below]) {
+    const p = pointToScreen(pose, fx + lx, fy - ly * s, h0 + ly * c);
+    r.x0 = Math.min(r.x0, p.nx); r.x1 = Math.max(r.x1, p.nx); r.y0 = Math.min(r.y0, p.ny); r.y1 = Math.max(r.y1, p.ny);
+  }
+  return r;
 }
 
 /**

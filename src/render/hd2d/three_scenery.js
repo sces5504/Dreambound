@@ -156,7 +156,7 @@ export function createSceneryLayer(scene, renderer) {
     },
     /** 每幀：變淡的樹（場景描述的 sceneryFade：[{ tree, fade }]，沒有＝全部 1）。只在數字變了才更新 aFade。 */
     setFades(list) {
-      if (!fadeAttr) return;
+      if (!fadeAttr || (!list && !fadedList.length)) return; // 沒有樹淡、上一幀也沒有：什麼都不用做
       const a = fadeAttr.array;
       let changed = false;
       const now = new Map();

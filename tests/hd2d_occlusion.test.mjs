@@ -3,7 +3,7 @@
 //   1. 判斷（src/render/hd2d/occlusion.js 的 coverTargets，純函式）：景物立牌（不透明的像素）在畫面上蓋到英雄 → 目標淡到 0.22；只蓋到敵人 → 0.45；
 //      角色站在景物前面、或離很遠 → 1；多人時每位英雄都算。用手做的一棵樹，不靠房間的運氣。
 //   2. 真的畫面（view.js＋假的繪製後端）：英雄走到樹後面 → 場景描述裡那個立牌的淡出值降低、慢慢降（不是一下跳到底）；
-//      沒蓋到的立牌不變；離開後慢慢回到 1；第二位英雄走到樹後面也一樣。景物本身（scenery）每一幀還是同一個物件、樹的資料不被改。
+//      沒蓋到的立牌不變；離開後慢慢回到 1；敵人走到樹後面淡到 0.45；第二位英雄走到樹後面也一樣。景物本身（scenery）每一幀還是同一個物件、樹的資料不被改。
 
 import { cameraPose } from "../src/render/hd2d/camera.js";
 import { coverTargets, FADE_HERO, FADE_ENEMY } from "../src/render/hd2d/occlusion.js";
@@ -15,14 +15,14 @@ import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 
 const content = sharedContent();
 const ROOM = "room.spec_0162", SEED = 4106; // 暮穗林的一間原版房
-const BEHIND = { x: 31.25, y: 15.25 }; // 地板上的一格：北邊土坡上的一棵樹的樹冠在畫面上蓋住站在這裡的人（掃過暮穗林全部原版房找到的 24 格之一；S4 的擺法讓這種位置很少）
+const BEHIND = { x: 31.25, y: 15.25 }; // 地板上的一格：北邊土坡上的一棵樹的樹冠在畫面上蓋住站在這裡的人（掃過暮穗林全部原版房找到的 26 格之一；S4 的擺法讓這種位置很少）
 const OPEN = { x: 31.25, y: 19 }; // 往南 3.75 單位：沒有樹蓋得到，跟上面那格在同一個畫面裡
 
-/** 真的畫面＋假的繪製後端；heroes＝幾位英雄。回傳 { world, view, backend, frames(n), fadeOf(desc) }。 */
-function setup(heroes = 1) {
+/** 真的畫面＋假的繪製後端；heroes＝幾位英雄；enemies＝另外放的敵人（emptyRoom 的格式）。回傳 { world, view, backend, frames(n), fadeOf(desc) }。 */
+function setup(heroes = 1, enemies = []) {
   const fake = installFakeWindow({ innerWidth: 1280, innerHeight: 720 });
   const setups = Array.from({ length: heroes }, () => ({ heroId: "hero.verdedge", equipment: startingGear("hero.verdedge", { content }), hp: null }));
-  const world = emptyRoom({ room: ROOM, seed: SEED, encounter: "none", heroSetups: setups });
+  const world = emptyRoom({ room: ROOM, seed: SEED, encounter: "none", heroSetups: setups, enemies });
   const backend = fakeBackend();
   const view = createHd2dView(new FakeCanvas({ width: 1280, height: 720 }), { assets: ASSETS_DEFAULT, content, backend });
   const place = (h, p) => { h.x = p.x; h.y = p.y; };
@@ -65,6 +65,15 @@ export default {
     t.eq(coverTargets([TREE], [unit(20, 12)], POSE, { solid: () => false })[0], 1, "整格透明：不淡");
   },
 
+  "判斷：畫面左右對稱——樹在畫面右邊跟鏡像到左邊，同樣的站位結果一樣（透視下後仰的立牌是梯形）": (t) => {
+    const at = (x) => ({ ...TREE, foot: { x, y: 14 } });
+    for (let off = -2.6; off <= 2.6; off += 0.1) for (const y of [11, 12, 13]) {
+      const right = coverTargets([at(20 + 14)], [unit(20 + 14 + off, y)], POSE)[0];
+      const left = coverTargets([at(20 - 14)], [unit(20 - 14 - off, y)], POSE)[0];
+      t.eq(right, left, `樹在焦點右邊 14、角色再往外 ${off.toFixed(1)}、y ${y}`);
+    }
+  },
+
   "判斷：前後照畫出來的深度——土坡上的樹腳底比較高、離鏡頭比較近，蓋得到站在它南邊的高個子": (t) => {
     const tall = { x: 20, y: 15, w: 1, h: 4, hero: true }; // 樹的腳底南邊 1 單位、4 單位高（首領的大小）
     t.eq(coverTargets([TREE], [tall], POSE)[0], 1, "平地的樹：他在樹前面");
@@ -95,6 +104,20 @@ export default {
 
       t.ok(view.scenery === scenery, "景物還是進房時建的那一份（同一個物件）");
       t.ok(scenery.trees.every((b) => b.fade === 1), "景物裡的樹的資料沒有被改（淡出值另外放）");
+    } finally { restore(); }
+  },
+
+  "畫面：敵人走到樹後面（英雄在旁邊）→ 那棵樹淡到 0.45": (t) => {
+    const { world, view, frames, fadeOf, place, restore } = setup(1, [{ id: "enemy.buttonback", dx: 3, dy: 0 }]);
+    try {
+      const foe = world.entities.find((e) => e.type === "enemy");
+      place(world.hero, OPEN); place(foe, { x: OPEN.x + 1, y: OPEN.y + 1 });
+      view.setWorld(world);
+      t.eq(fadeOf(frames(10)).size, 0, "敵人在空地上：沒有立牌變淡");
+      place(foe, BEHIND); // 只動畫面，不推進模擬
+      const faded = fadeOf(frames(60));
+      t.ok(faded.size >= 1, "蓋到敵人的樹變淡");
+      for (const f of faded.values()) t.ok(Math.abs(f - FADE_ENEMY) < 0.01, `淡到 0.45：${f}`);
     } finally { restore(); }
   },
 
