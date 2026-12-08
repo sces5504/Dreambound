@@ -11,6 +11,19 @@
 
 下一步：協調者合併（`tests/hd2d_scene/scenes.json` 會衝突，重新產生）；C 段收尾。
 
+## 2026-12-09 HD-2D #35：全部技能的對照頁＋混合型特效拆成兩層
+
+- 分支 `hd2d`。對照頁 **`/demos/hd2d_fx/?mute=1`**（`#<id>` 跳到那一項）：整頁一個真的新畫面（一個 WebGL）輪流放每個記憶（158）與精華（101），在施放場照特效解析快照同一套腳本真的打；判定框線畫在另一張 2D 畫布（同一個鏡頭、`shapeOutline`）；擺法標籤照真的播出的特效實例（貼地／立起來／混合型／拆兩層／沒有特效／示範），「掃描全部」後可以篩選；標準腳本觸發不了的精華在敵人身上示範一次（只在這一頁）。`window.__fx.show(id, tick)` 分頁藏著也能檢查。
+- 項目清單 `tools/fx_compare/items.mjs` 的 `everyItem`（照圖鑑分組）；施放場 `castWorld`／`castTick`／`castScript` 從 `tests/fx_snapshot.mjs` 搬到 `tests/arena.mjs`（瀏覽器也能載入；快照、大小檢查照舊全過）。
+- 拆成兩層：`src/content/fx_placement.js` 的 `FX_SPLIT`（`fxSplit`；`placementProblems` 檢查）。band（特效庫，不改檔）＝畫兩次，在我們包住的畫筆上擋掉不要的排：地上那一層前後拉成真的圓（畫的時候最多 3 倍、其餘由貼地那一塊拉長、補縫），煙塵一律立起來——代表作 `lightning/thunderclap`。part（自製模組）＝畫的時候暫時加選項 `part`（ground／back／front）與 `sq`（立起來那兩層照 sin 俯角擺根部）——`custom/ice-spike-ring`、`custom/guard-wall`、`custom/earth-spike`。`fx_paint.js` 的 `layersOf`、`fx_layer.js` 的 describe 一塊一筆（多 `part`）；`fx_mesh.js` 沒改。試過不適合：`impacts/ground-slam`（立在地上的衝擊波牆被攤平）、`impacts/heavy-landing`（石子變直條、又常播）。
+- 成本（node，單一實例）：band 1.8×、part 1.1–1.2×；量測頁非正式 4.02／3.42／5.29 ms，同時段關掉拆兩層 3.44／3.56／4.89（特效那一段 2.01／1.74／3.18 vs 1.90／1.76／3.10，誤差內）。
+- 舊畫面：三個自製模組預設選項逐幀像素雜湊不變；特效解析快照、事件快照、單人基準、回放基準都沒重寫；`src/sim`、`src/run`、`src/net`、`src/vendor`、事件沒動。`npm test` 1481 全過。
+- 新測試：`tests/hd2d_fx_page.test.mjs`；`tests/hd2d_fx.test.mjs` 多四項（拆兩層）；`tests/fx_placement.test.mjs` 多一項。施工筆記 `docs/hd2d/S12_FX_COMPARE.md`。
+- 等使用者（C 段之後）：看對照頁點名要改擺法的項目、決定「拆兩層要做到多大範圍」（自製的混合型還有 6 個可以照做；特效庫的只有很扁的環能用 band）。
+- 已知、先不修：配方寫的 `place` 對拆兩層的特效不起作用（現在沒有這種配方）；有旋轉的 band 實例照暫時的擺法整張擺，對照頁的標籤還是寫「拆兩層」；量測數字是非正式的、在合併 #36／#47 之前量。
+
+下一步：C 段其餘的票（#38 房間物件）；合併後由協調者正式量測。
+
 ## 2026-12-09 HD-2D #47：過場運鏡、鏡頭震動與縮放
 
 - 分支 `hd2d`（`?view=hd2d`）。事件 → 震動、隊友只留一點點、暴擊推近的接法用 #36 的（`fx_layer.js` 的 rc → `view.js` 交給鏡頭；`mate_feedback.js` 的 `dispatchWithMates`）；#47 同時做的那一份在合併時刪掉，整個新畫面只有一份事件對應。

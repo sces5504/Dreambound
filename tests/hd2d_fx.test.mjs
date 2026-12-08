@@ -8,6 +8,7 @@ import { ASSETS_DEFAULT } from "../src/content/assets.js";
 import { createHd2dView } from "../src/render/hd2d/view.js";
 import { paintScaleOf, groundStretch } from "../src/render/hd2d/fx_paint.js";
 import { fxGround } from "../src/content/fx_facts.js";
+import { FX_SPLIT } from "../src/content/fx_placement.js";
 import { loadFxModules, withFixedRandom } from "../tools/fx_compare/recorder.mjs";
 import { castWorld, castTick } from "./fx_snapshot.mjs";
 import { sharedContent, skillArena, idle, advance } from "./arena.mjs";
@@ -172,5 +173,83 @@ export default {
     t.eq(groundStretch({ name: "custom/toxic-pool", place: "stand" }), 1);
     t.eq(groundStretch({ name: "melee/sword-slash", place: "ground" }), 1);
     t.eq(paintScaleOf({ ...fake, name: "custom/earth-spike", place: "stand", scale: 1, scaleY: 1, band: 0 }), { k: 1, ky: 1 }, "立起來的不拉");
+  },
+
+  // ---- 拆成兩層（票 #35，docs/hd2d/S12_FX_COMPARE.md）----
+  "拆兩層（特效庫、band）：雷鳴爆的衝擊波環貼地成真的圓、閃電那一層立起來；兩層都有像素"(t) {
+    const world = skillArena({ heroId: "hero.verdedge" });
+    const h = world.hero, r = 3, cx = h.x + 1, cy = h.y - 2;
+    const v = hd2d(world);
+    try {
+      let desc = null;
+      withFixedRandom(() => { v.view.effects.rc.fxp.play([{ fx: "lightning/thunderclap", fit: true }], { x: cx, y: cy, r }, world); for (let i = 0; i < 24; i++) desc = v.frame([]); });
+      const mine = desc.effects.filter((x) => x.fx === "lightning/thunderclap");
+      t.eq(mine.map((e) => `${e.part}:${e.place}`).sort(), ["ground:ground", "rise:stand"], `兩筆、各擺各的：${mine.map((e) => `${e.id}:${e.part}:${e.place}`)}`);
+      const g = mine.find((e) => e.place === "ground"), up = mine.find((e) => e.place === "stand");
+      t.ok(g.id !== up.id && v.view.effects.page.slots.has(g.id) && v.view.effects.page.slots.has(up.id), "兩層各自一塊特效頁");
+      for (const e of mine) t.eq([e.foot.x, e.foot.y], [Math.round(cx * 1000) / 1000, Math.round(cy * 1000) / 1000], `${e.part} 的腳底＝特效的原點`);
+      const gp = litPoints(v.view, g), X = ext(gp, (p) => p.x - cx), Y = ext(gp, (p) => p.y - cy);
+      t.ok(gp.length > 50, `地上那一層有像素（${gp.length}）`);
+      t.ok(Y.span / X.span > 0.6, `地上那一層前後 ÷ 左右＝${(Y.span / X.span).toFixed(2)}（特效庫畫成 0.18 的扁環；貼地要拉回接近真的圓）`);
+      t.ok(X.hi < r * 2.2 && -X.lo < r * 2.2, `地上那一層在判定附近：左右 ${X.lo.toFixed(2)}…${X.hi.toFixed(2)}，判定 ${r}`);
+      const upPts = litPoints(v.view, up, { light: false }), U = ext(upPts, (p) => p.up);
+      const above = upPts.filter((p) => p.up > 0).length / upPts.length;
+      t.ok(upPts.length > 20 && above > 0.9 && U.lo > -0.75, `立起來那一層幾乎都在地面之上（${(above * 100).toFixed(0)}%；最低 ${U.lo.toFixed(2)} 格＝貼著地的煙，半透明的煙塵一律立起來）`);
+    } finally { v.done(); }
+  },
+
+  "拆兩層（自製模組、part）：冰刺環＝地上的霜光貼地、身後的冰刺排在英雄後面、身前的排在前面"(t) {
+    const world = skillArena({ heroId: "hero.verdedge" });
+    const h = world.hero, r = 3;
+    const v = hd2d(world);
+    try {
+      let desc = null;
+      withFixedRandom(() => { v.view.effects.rc.fxp.play([{ fx: "custom/ice-spike-ring", fit: true }], { x: h.x, y: h.y, r }, world); for (let i = 0; i < 14; i++) desc = v.frame([]); });
+      const mine = desc.effects.filter((x) => x.fx === "custom/ice-spike-ring");
+      t.eq(mine.map((e) => `${e.part}:${e.place}:${e.layer}`).sort(), ["back:stand:-1", "front:stand:1", "ground:ground:1"], `三筆：${mine.map((e) => `${e.part}:${e.place}:${e.layer}`)}`);
+      const by = Object.fromEntries(mine.map((e) => [e.part, e]));
+      const B = ext(litPoints(v.view, by.back, { light: false }), (p) => p.up), F = ext(litPoints(v.view, by.front, { light: false }), (p) => p.up);
+      t.ok(B.lo > -0.2, `身後的冰刺長在腳底之上（地上的位置在北邊，最低 ${B.lo.toFixed(2)}）`);
+      t.ok(F.lo < -r * 0.5, `身前的冰刺有長在腳底以下的（地上的位置在南邊，最低 ${F.lo.toFixed(2)}；判定 ${r}）`);
+      t.ok(-F.lo < r * 1.2, `身前冰刺的根照鏡頭看到的比例（sin 俯角）壓，不是 0.6：最低 ${F.lo.toFixed(2)}`);
+      t.ok(litPoints(v.view, by.ground).length > 0, "地上那一層有像素（霜光）");
+    } finally { v.done(); }
+  },
+
+  "沒拆的混合型照暫時的擺法整張擺（冰錐落下立起來、一筆）"(t) {
+    const world = skillArena({ heroId: "hero.verdedge" });
+    const h = world.hero;
+    const v = hd2d(world);
+    try {
+      let desc = null;
+      withFixedRandom(() => { v.view.effects.rc.fxp.play([{ fx: "custom/icicle-drop", fit: true }], { x: h.x, y: h.y - 2, r: 2 }, world); for (let i = 0; i < 30; i++) desc = v.frame([]); });
+      const mine = desc.effects.filter((x) => x.fx === "custom/icicle-drop");
+      t.eq(mine.map((e) => e.place), ["stand"]);
+      t.eq(mine[0].part, undefined, "沒拆的沒有 part");
+    } finally { v.done(); }
+  },
+
+  "每個拆兩層的特效都畫出該有的每一層：地上那一層有像素、立起來的身後那一層在腳底之上"(t) {
+    for (const [name, { how }] of Object.entries(FX_SPLIT)) {
+      const world = skillArena({ heroId: "hero.verdedge" });
+      const h = world.hero;
+      const v = hd2d(world);
+      try {
+        const seen = new Map(); // part → 亮過的像素（整段播放裡最多的那一幀）
+        withFixedRandom(() => {
+          v.view.effects.rc.fxp.play([{ fx: name, fit: true, hold: 1 }], { x: h.x, y: h.y - 1, r: 2.5, dir: -Math.PI / 2, shape: { kind: "arc", x: h.x, y: h.y - 1, r: 2.5, dir: -Math.PI / 2, halfArc: 1.2 } }, world);
+          for (let i = 0; i < 50; i++) for (const e of v.frame([]).effects.filter((x) => x.fx === name)) {
+            const pts = litPoints(v.view, e, { light: false });
+            if (pts.length > (seen.get(e.part)?.pts.length ?? -1)) seen.set(e.part, { e, pts });
+          }
+        });
+        const want = how === "band" ? ["ground", "rise"] : ["back", "front", "ground"];
+        t.eq([...seen.keys()].sort(), want, `${name}：每一層都出現`);
+        t.ok(seen.get("ground").e.place === "ground", `${name}：地上那一層貼地`);
+        const top = how === "band" ? seen.get("rise") : seen.get("back");
+        const floor = how === "band" ? -0.75 : -0.3; // band：半透明的煙塵一律在立起來那一層，可以貼著地面一點；part：身後的碎石落在腳底附近，粒子有一兩像素大
+        t.ok(top.pts.length > 0 && ext(top.pts, (p) => p.up).lo > floor, `${name}：${top.e.part} 那一層在腳底之上（最低 ${ext(top.pts, (p) => p.up).lo.toFixed(2)}）`);
+      } finally { v.done(); }
+    }
   },
 };

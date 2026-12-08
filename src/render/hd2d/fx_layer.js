@@ -16,9 +16,9 @@ import { allFxNames } from "../../content/fx_recipes.js";
 import { directFx } from "../../content/fx_facts.js";
 import { fxNamesIn } from "../skill_fx.js";
 import { ZONE_PROJECTILES } from "../zone_packs/index.js";
-import { groundToScreen } from "./camera.js";
+import { groundToScreen, PITCH } from "./camera.js";
 import { createFxStore } from "./fx_store.js";
-import { createFxPage, groundStretch } from "./fx_paint.js";
+import { createFxPage, groundStretch, layersOf } from "./fx_paint.js";
 import { heroFrame, enemyFrame } from "./frames.js";
 
 /** 看得到的範圍（螢幕比例 0–1 往外多留這麼多）：特效的原點在這外面就不畫（大特效的原點在畫面外一點點還是要畫）。 */
@@ -126,23 +126,27 @@ export function createFxLayer({ assets, content = null, atlas, spriteAsset, pose
     /**
      * 畫一幀的時候呼叫：看得到的特效畫進特效頁，回傳場景描述的 effects（純資料）。pose＝這一幀的鏡頭（camera.js）。
      * 每一筆：{ id, fx, place, foot: { x, y }（世界）, size: { w, h }（世界單位）, anchor: { x, y }（原點在那一塊裡的比例，從左上）, layer（-1 在同一個腳底的東西後面、+1 前面）, sortY,
-     *          height?（貼地：離地多高）, offset?（立起來：沿著立牌往上抬多少，世界單位） }。像素在 page.slots.get(id)。
+     *          height?（貼地：離地多高）, offset?（立起來：沿著立牌往上抬多少，世界單位）, part?（拆成兩層的那一塊：ground／rise／back／front） }。像素在 page.slots.get(id)。
+     * 拆成兩層的特效（票 #35，fx_paint.js 的 layersOf）一個實例出好幾筆，id 是字串（"實例:part"），各有各的擺法。
      */
     describe(world, pose) {
       const list = [];
       for (const inst of store.live) {
         const at = footOf(inst);
         if (pose) { const s = groundToScreen(pose, at.x, at.y); if (s.nx < -CULL || s.nx > 1 + CULL || s.ny < -CULL || s.ny > 1 + CULL) continue; }
-        list.push({ inst, at });
+        list.push(inst);
       }
-      const key = `${store.version}|${list.map((v) => v.inst.id).join(",")}`;
-      const slots = page.paint(list.map((v) => v.inst), key);
+      const sq = r3(Math.sin(((pose?.pitch ?? PITCH) * Math.PI) / 180)); // 立牌面向鏡頭：地上往北 1 格在畫面上是 sin 俯角 格
+      const key = `${store.version}|${sq}|${list.map((inst) => inst.id).join(",")}`;
+      const slots = page.paint(list, key, sq);
       const out = [];
-      for (const { inst, at } of list) {
-        const s = slots.get(inst.id);
+      for (const inst of list) for (const ly of layersOf(inst, sq)) {
+        const s = slots.get(ly.key);
         if (!s) continue;
-        const e = { id: inst.id, fx: inst.name, place: inst.place, foot: { x: r3(at.x), y: r3(at.y) }, size: { w: s.w / PX, h: (s.h / PX) * groundStretch(inst) }, anchor: { x: s.ox / s.w, y: s.oy / s.h }, layer: inst.layer === "back" ? -1 : 1, sortY: r3(at.y) };
-        if (inst.place === "ground") { if (at.height) e.height = r3(at.height); }
+        const at = footOf(inst, ly.place);
+        const e = { id: ly.key, fx: inst.name, place: ly.place, foot: { x: r3(at.x), y: r3(at.y) }, size: { w: s.w / PX, h: (s.h / PX) * (ly.stretch ?? groundStretch(inst, ly.place)) }, anchor: { x: s.ox / s.w, y: s.oy / s.h }, layer: ly.layer === "back" ? -1 : 1, sortY: r3(at.y) };
+        if (ly.part) e.part = ly.part;
+        if (ly.place === "ground") { if (at.height) e.height = r3(at.height); }
         else if (at.up) e.offset = { x: 0, y: r3(at.up) };
         out.push(e);
       }
@@ -155,8 +159,8 @@ export function createFxLayer({ assets, content = null, atlas, spriteAsset, pose
  * 實例的腳底（世界座標）。實例的 y 含「往上抬」的像素（lift：手的高度、投射物飛行的高度、漂浮球的補正），要拿掉才是地上那一點：
  * 立起來＝立牌沿著自己往上抬 −lift（lift 是正的＝圖樣畫在原點上方、往下補回來）；貼地＝往上抬的那一段當成離地的高度，往下補的那一段照舊畫面留在地面上。
  */
-function footOf(inst) {
+function footOf(inst, place = inst.place) {
   const lift = inst.lift ?? 0, x = inst.x / PX;
-  if (inst.place === "ground") return lift < 0 ? { x, y: (inst.y - lift) / PX, height: -lift / PX } : { x, y: inst.y / PX };
+  if (place === "ground") return lift < 0 ? { x, y: (inst.y - lift) / PX, height: -lift / PX } : { x, y: inst.y / PX };
   return { x, y: (inst.y - lift) / PX, up: -lift / PX };
 }

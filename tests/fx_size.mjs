@@ -6,8 +6,7 @@
 // 用法：node tests/fx_size.mjs 印出現在超出範圍的項目；node tests/fx_size.mjs --write 重寫豁免清單（只在整理清單時用，原因欄會保留）。
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { sharedContent } from "./arena.mjs";
-import { castWorld, castTick } from "./fx_snapshot.mjs";
+import { sharedContent, castWorld, castTick, castScript } from "./arena.mjs";
 import { loadFxModules, createFxStage, withFixedRandom } from "../tools/fx_compare/recorder.mjs";
 import { fxFacts, fxMeasured, hitSize } from "../src/content/fx_facts.js";
 import { PX as HD2D_PX } from "../src/render/ground.js"; // 新畫面的特效頁也是一格 16 像素（src/render/hd2d/fx_layer.js 的 size＝像素 ÷ PX）
@@ -35,13 +34,11 @@ function nominal(s, it) {
  */
 const hd2dWorld = (s, px) => px / HD2D_PX;
 
-/** 按鍵腳本（同 tests/fx_snapshot.mjs；蓄力類多一輪「馬上放開」＝最小蓄力）。 */
+/** 按鍵腳本（共用場地的施放場腳本；蓄力類多一輪「馬上放開」＝最小蓄力）。 */
 function scripts(def, gem) {
-  if (gem) return [{ total: 260, keys: (i) => ({ attack: i < 200, q: i === 0 || i === 70 || i === 140 }) }];
-  if (def.slot === "basic") return [{ total: 200, keys: (i) => ({ attack: i < 150 }) }];
-  if (def.slot === "movement") return [{ total: 160, keys: (i) => ({ dodge: i === 0 || i === 80, mx: 1 }) }];
-  if (def.slot === "identity") return [{ total: 260, keys: (i) => ({ attack: i < 200, w: i === 30 }) }];
-  return [{ total: 240, keys: (i) => ({ q: i === 0 || i === 70 }) }, { total: 120, keys: (i) => ({ q: i === 0 || i === 3 }) }];
+  if (gem) return [castScript(def, { gem: true })];
+  const one = castScript(def);
+  return def.slot === "basic" || def.slot === "movement" || def.slot === "identity" ? [one] : [one, castScript(def, { minCharge: true })];
 }
 
 /**

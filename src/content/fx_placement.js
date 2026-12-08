@@ -1,6 +1,6 @@
 // 特效的擺法（HD-2D，票 #34）：每個用到的特效在新畫面裡怎麼放進場景——形狀在地面上的「貼地」（ground）、往上長的「立起來」（stand）。
 // 這是特效事實的一部分（每個特效自己的事）：從 src/content/fx_facts.js 拿（fxPlace、placeOf、fxMixed）；配方可以用 place 蓋掉單一用法。
-// 舊畫面不讀它（只有 ?view=hd2d 的新畫面照它擺）。做法、判斷原則與混合型的清單：docs/hd2d/S6_FX_PLACEMENT.md。
+// 舊畫面不讀它（只有 ?view=hd2d 的新畫面照它擺）。做法、判斷原則與混合型的清單：docs/hd2d/S6_FX_PLACEMENT.md；拆成兩層（FX_SPLIT）：docs/hd2d/S12_FX_COMPARE.md。
 // 新增一個特效：在下面兩張表挑一張登記（漏寫 tests/fx_placement.test.mjs 會指出是哪一個）。
 
 /**
@@ -60,5 +60,19 @@ const MIXED = {
   "nature/acid-splash": "stand", "nature/root-snare": "stand", "nature/thorns": "stand", "shadow/grasping-hands": "stand",
 };
 
+/**
+ * 拆成兩層（票 #35 的代表作）：混合型裡已經做出「貼地的部分貼地、往上長的部分立起來」的。只有新畫面的特效頁讀（src/render/hd2d/fx_paint.js）；
+ * 播放器記的擺法（MIXED 的暫時值）不變，所以特效解析快照不動。沒拆的混合型照暫時的擺法整張擺。
+ *   how: "band"＝特效庫的特效（不能改檔）：畫兩次——地上那一層（原點上下、特效事實 flat 算出來的厚度）前後拉成真的圓貼地，比它高的部分與半透明的煙塵立起來。要有特效事實 flat；地上那一層只能有很扁的圓環（試過砸地、重落地：立在地上的衝擊波、地上的石子會被拉成直條）。
+ *   how: "part"＝自製模組：模組自己的選項 part 分開畫（"ground" 地上、"back" 身後的往上長、"front" 身前的往上長）；立起來的那兩層把地上的位置壓成鏡頭看到的比例（選項 sq）。
+ */
+const SPLIT = {
+  "lightning/thunderclap": { how: "band" }, // 衝擊波環、焦痕貼地；閃電、空中的環立起來
+  "custom/ice-spike-ring": { how: "part" }, // 地上的霜光貼地；冰刺（身後、身前兩層）立起來
+  "custom/guard-wall": { how: "part" }, // 牆腳的亮線貼地；盾牆（身後、身前兩層）立起來
+  "custom/earth-spike": { how: "part" }, // 地上發光的裂縫貼地；岩刺、碎石、塵土（後面、前面兩層）立起來
+};
+
 export const FX_PLACEMENT = { ground: GROUND, stand: STAND };
 export const FX_MIXED = MIXED;
+export const FX_SPLIT = SPLIT;

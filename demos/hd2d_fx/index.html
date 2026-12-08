@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- HD-2D 全部技能的對照頁（票 #35，docs/hd2d/S12_FX_COMPARE.md）：每個記憶與精華在新畫面裡的特效、擺法（貼地／立起來／混合型／拆兩層）、判定框線，給使用者逐一看、點名要改的。
+     開法：npm start 後開 /demos/hd2d_fx/?mute=1（網址加 #<記憶或精華 id> 直接跳到那一項）。排版在這裡，程式在 page.js（一個真的新畫面、一個 WebGL，輪流放每一項）。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Dreambound HD-2D 全部技能對照</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #070d0f; color: #e6e2d4; font: 13px/1.5 "Noto Sans TC", "PingFang TC", system-ui, sans-serif; overflow: hidden; }
+  #game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #outline { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+  .hd2d-overlay { position: fixed; pointer-events: none; }
+  .box { position: fixed; background: rgba(10, 14, 15, 0.86); border: 1px solid #2a3435; border-radius: 6px; }
+  #side { left: 10px; top: 10px; bottom: 10px; width: 330px; display: flex; flex-direction: column; }
+  #side .top { padding: 8px 10px; border-bottom: 1px solid #2a3435; }
+  #side h1 { font-size: 14px; margin: 0 0 6px; color: #ffe2b0; }
+  #side .row { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; align-items: center; }
+  #list { overflow-y: auto; flex: 1; padding: 4px 0; }
+  .grp { color: #9aa39c; font-size: 12px; padding: 6px 10px 2px; border-top: 1px solid #1d2627; margin-top: 4px; }
+  .it { padding: 3px 10px; cursor: pointer; display: flex; gap: 6px; align-items: baseline; }
+  .it:hover { background: #161c1d; }
+  .it.sel { background: #3a2f1c; }
+  .it .nm { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .it .seen { color: #6d7a72; font-size: 11px; }
+  .b { font-size: 11px; padding: 0 5px; border-radius: 3px; border: 1px solid; white-space: nowrap; }
+  .b.ground { color: #9fd7ff; border-color: #2d5f80; }
+  .b.stand { color: #ffd59a; border-color: #80602d; }
+  .b.mixed { color: #ff9d9d; border-color: #803030; }
+  .b.split { color: #b6ffb0; border-color: #3b7a35; }
+  .b.none { color: #888; border-color: #444; }
+  .b.demo { color: #d6b8ff; border-color: #5b3f80; }
+  button, select, input { font: inherit; color: #e6e2d4; background: #161c1d; border: 1px solid #2a3435; padding: 2px 8px; border-radius: 4px; }
+  button { cursor: pointer; }
+  button.on { background: #3a2f1c; border-color: #e8b46a; color: #ffe2b0; }
+  input[type=search] { width: 100%; box-sizing: border-box; }
+  #info { right: 10px; bottom: 10px; width: 430px; max-height: 46vh; overflow-y: auto; padding: 8px 12px; }
+  #info h2 { margin: 0; font-size: 15px; color: #ffe2b0; }
+  #info .sub { color: #9aa39c; font-size: 12px; margin-bottom: 6px; }
+  #info table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  #info td { padding: 1px 4px; border-bottom: 1px solid #1d2627; vertical-align: top; }
+  #info .note { color: #9aa39c; font-size: 12px; margin-top: 6px; }
+  #ctrl { right: 10px; top: 10px; padding: 6px 8px; display: flex; gap: 4px; align-items: center; flex-wrap: wrap; max-width: 520px; }
+  #legend { right: 10px; top: 52px; padding: 6px 10px; font-size: 12px; color: #b9c2ba; max-width: 500px; }
+  #status { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #b9c2ba; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="outline"></canvas>
+<div id="side" class="box">
+  <div class="top">
+    <h1>全部技能對照（HD-2D 新畫面）</h1>
+    <div class="row"><input id="search" type="search" placeholder="搜尋名稱或 id"></div>
+    <div class="row" id="kinds"></div>
+    <div class="row" id="filters"></div>
+    <div class="row"><button id="scan">掃描全部（算出每一項真的播出的擺法）</button></div>
+    <div class="row"><span id="count" class="seen"></span></div>
+  </div>
+  <div id="list"></div>
+</div>
+<div id="ctrl" class="box">
+  <button id="prev" title="上一項（↑ 或 K）">▲</button><button id="next" title="下一項（↓ 或 J）">▼</button>
+  <button id="play" title="暫停／繼續（空白鍵）">暫停</button><button id="step" title="走一個 tick（.）">走一格</button><button id="restart" title="從頭（R）">從頭</button><button id="first" title="跳到第一次命中（F）">第一次命中</button>
+  <select id="speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
+  <span id="status"></span>
+</div>
+<div id="legend" class="box">框線＝判定形狀（白＝命中 strike、黃＝持續區域 zone、紫＝精華觸發 proc、灰＝其他）。擺法：<span class="b ground">貼地</span> <span class="b stand">立起來</span> <span class="b mixed">混合型（還沒拆，整張用暫時的擺法）</span> <span class="b split">拆成兩層</span></div>
+<div id="info" class="box"></div>
+<script type="module" src="page.js"></script>
+</body>
+</html>

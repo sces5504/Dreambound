@@ -7,7 +7,7 @@
 
 import { fxFromExt, fxFile } from "./fx_files.js";
 import { FX_MEASURED } from "./fx_measured.js"; // 量測工具產生的：有哪些特效、大小選項的預設值、實際畫到的範圍
-import { FX_PLACEMENT, FX_MIXED } from "./fx_placement.js"; // 擺法（HD-2D 新畫面：貼地／立起來；混合型）
+import { FX_PLACEMENT, FX_MIXED, FX_SPLIT } from "./fx_placement.js"; // 擺法（HD-2D 新畫面：貼地／立起來；混合型；拆成兩層）
 
 /**
  * 每個特效的事實（沒列的特效＝全部用預設）。欄位：
@@ -259,6 +259,12 @@ const PLACE_OF = new Map();
 for (const place of PLACES) for (const name of FX_PLACEMENT[place] ?? []) PLACE_OF.set(name, place);
 for (const [name, place] of Object.entries(FX_MIXED)) if (!PLACE_OF.has(name)) PLACE_OF.set(name, place);
 
+/** 拆成兩層的做法（票 #35）：band＝特效庫的特效照地上那一層的厚度切；part＝自製模組自己分開畫。 */
+export const SPLIT_HOW = ["band", "part"];
+
+/** 這個特效在新畫面要不要拆成兩層：{ how }，沒拆＝null（docs/hd2d/S12_FX_COMPARE.md）。 */
+export const fxSplit = (name) => FX_SPLIT[name] ?? null;
+
 /** 一個特效的擺法（沒登記＝null）。混合型回傳暫時的那一種。 */
 export const fxPlace = (name) => PLACE_OF.get(name) ?? null;
 
@@ -275,8 +281,14 @@ export const fxMixed = (name) => Object.hasOwn(FX_MIXED, name);
  * 擺法登記的問題（測試與載入時檢查用；空陣列＝沒問題）。table＝{ 擺法: [名稱…] }、mixed＝{ 名稱: 暫時的擺法 }、used＝會用到的特效名稱（給了才檢查漏寫）。
  * 每一條訊息都寫出是哪一個特效。
  */
-export function placementProblems(table = FX_PLACEMENT, mixed = FX_MIXED, used = null) {
+export function placementProblems(table = FX_PLACEMENT, mixed = FX_MIXED, used = null, split = FX_SPLIT) {
   const out = [], seen = new Map();
+  for (const [name, s] of Object.entries(split)) {
+    if (!Object.hasOwn(mixed, name)) out.push(`拆兩層的 ${name} 不是混合型（先登記在 FX_MIXED）`);
+    if (!SPLIT_HOW.includes(s?.how)) out.push(`拆兩層的 ${name} 做法「${s?.how}」不認得（只有 ${SPLIT_HOW.join("、")}）`);
+    if (s?.how === "band" && !(fxFacts(name).flat > 0)) out.push(`拆兩層的 ${name} 用 band 要有特效事實 flat（地上那一層多扁）`);
+    if (s?.how === "part" && !name.startsWith("custom/")) out.push(`拆兩層的 ${name} 用 part 只給自製模組（custom/…；特效庫的檔案不能改）`);
+  }
   for (const [place, names] of Object.entries(table)) {
     if (!PLACES.includes(place)) out.push(`擺法「${place}」不認得（只有 ${PLACES.join("、")}）：${names.join("、")}`);
     for (const name of names) {

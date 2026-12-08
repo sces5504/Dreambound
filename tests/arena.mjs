@@ -1,7 +1,7 @@
 // 共用的「測試場地」：把房間、英雄、敵人擺好、準備開打。測試只說要哪一種場景、有什麼不同。
-// 負責：建房間（七種場景：emptyRoom／skillArena／enemyArena／bossArena＋bossReady／zoneArena／markedRoom（幻膚、獵人、小頭目、靈薄獄）／runRoom（從真的一局走進某種節點，例：商人房））、「什麼都不按」的輸入 idle、推進 N 個 tick 的 advance、
+// 負責：建房間（七種場景：emptyRoom／skillArena／enemyArena／bossArena＋bossReady／zoneArena／markedRoom（幻膚、獵人、小頭目、靈薄獄）／runRoom（從真的一局走進某種節點，例：商人房）；技能特效的施放場 castWorld＋castTick＋castScript）、「什麼都不按」的輸入 idle、推進 N 個 tick 的 advance、
 // 配裝與擺敵人的小工具（startingGear／equip／fullStars／foesOf／lineUp／placeEnemy）。別的測試檔不直接呼叫 createWorld（例外清單在 tests/arena_guard.mjs）。
-// 呼叫者：tests/*.test.mjs。整局流程的測試走 tests/harness.mjs／multi_harness.mjs，不經過這裡。
+// 呼叫者：tests/*.test.mjs；施放場也給特效工具與 HD-2D 的技能對照頁（demos/hd2d_fx/，瀏覽器裡跑：這個檔不能 import node 的模組）。整局流程的測試走 tests/harness.mjs／multi_harness.mjs，不經過這裡。
 // 缺場景或缺選項就擴充這個檔，不要在測試檔裡另外建房間（tests/arena.test.mjs 是它自己的測試）。
 
 import { createContent } from "../src/content/index.js";
@@ -219,4 +219,41 @@ export function runRoom(nodeType, { seed = 7, heroId = "hero.verdedge", difficul
   const r = session.dev({ type: "tp", node });
   if (!r.ok || !session.world) throw new Error(`runRoom：走不進 ${nodeType} 節點（${r.reason ?? ""}）`);
   return { session, world: session.world };
+}
+
+// ---------- 技能特效的施放場（特效解析快照、特效大小檢查、HD-2D 對照頁共用） ----------
+
+const ownerOf = (skillId, content) => content.all("hero").find((h) => Object.values(h.slots).some((list) => list.includes(skillId))) ?? content.get("hero.verdedge");
+
+/** 技能測試場：記憶裝在它的槽（可替換的裝 Q），W 放一把秘法匕首（「施放記憶後」的被動、回溯刻度要先放別的記憶）；gems＝插在 Q 槽的精華 id。 */
+export function castWorld(skillId, gems = [], { content = sharedContent() } = {}) {
+  const def = content.get(skillId), hero = ownerOf(skillId, content);
+  const eq = startingGear(hero.id, { content });
+  eq.gems.q = [0, 1, 2].map((i) => (gems[i] ? { uid: 800 + i, id: gems[i], quality: 50 } : null));
+  if (def.slot === "identity") eq.identity = skillId; else if (def.slot === "movement") eq.movement = skillId; else if (def.slot === "basic") eq.basic = skillId; else eq.slots.q = { uid: 99, id: skillId, level: 1 };
+  if (skillId !== "skill.mystic_dagger") eq.slots.w = { uid: 98, id: "skill.mystic_dagger", level: 1 };
+  return skillArena({ heroId: hero.id, equipment: eq, scale: { hp: 4, damage: 1 }, line: 2.5, log: true, content });
+}
+
+/**
+ * 施放場的按鍵腳本 { total, keys(i) }：每種槽位一份（記憶 def）；精華（gem: true）＝插在秘法匕首上，一直普攻＋放三次 Q。
+ * minCharge: true＝蓄力類「按下馬上放開」（最小蓄力）的那一輪（特效大小檢查用）。
+ */
+export function castScript(def, { gem = false, minCharge = false } = {}) {
+  if (gem) return { total: 260, keys: (i) => ({ attack: i < 200, q: i === 0 || i === 70 || i === 140 }) };
+  if (def.slot === "basic") return { total: 200, keys: (i) => ({ attack: i < 150 }) }; // 普攻按住 2.5 秒（連段、第四下的被動）
+  if (def.slot === "movement") return { total: 160, keys: (i) => ({ dodge: i === 0 || i === 80, mx: 1 }) };
+  if (def.slot === "identity") return { total: 260, keys: (i) => ({ attack: i < 200, w: i === 30 }) }; // 被動：一直普攻＋放一次別的記憶
+  if (minCharge) return { total: 120, keys: (i) => ({ q: i === 0 || i === 3 }) };
+  return { total: 240, keys: (i) => ({ q: i === 0 || i === 70 }) }; // 按一下 → 70 tick 後再按（再按／蓄力放開）
+}
+
+/** 施放場的一個 tick：英雄與敵人都不會死（每 tick 補血），瞄準第一隻敵人。回傳這一 tick 新發的事件。 */
+export function castTick(w, cmd) {
+  const n0 = w.eventLog.length;
+  const target = w.entities.find((e) => e.type === "enemy" && e.alive);
+  stepWorld(w, idle({ ax: target?.x ?? w.hero.x, ay: target?.y ?? w.hero.y - 3, ...cmd }));
+  for (const e of w.entities) if (e.type === "enemy" && e.alive) e.hp = Math.max(e.hp, e.maxHp * 0.5);
+  w.hero.hp = Math.max(w.hero.hp, w.hero.maxHp * 0.6);
+  return w.eventLog.slice(n0);
 }
