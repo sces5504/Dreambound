@@ -2,30 +2,30 @@
 //   區段房門關上時沿門線長出荊棘（nature/thorns）並一直亮著符文圈（arcane/rune-circle），打開時冒煙（spawn/poof）；
 //   出口開啟後的傳送門（arcane/portal）；傳送祭壇（arcane/rune-circle）與傳送瞬間（blink-out／blink-in）。
 // 狀態驅動：每幀比對 world 的房門／出口狀態，有變化才生成或停止特效（不靠事件，重新整理也正確）。
-// 呼叫者：renderer.js（setWorld → reset；每幀 → update）。
+// 呼叫者：renderer.js（setWorld → reset；每幀 → update）。doorLine／pointsAlong：HD-2D 的房門（hd2d/room_objects.js）也用。
 
 import { PX } from "./ground.js";
 
 export const ROOM_FX_NAMES = ["nature/thorns", "arcane/rune-circle", "spawn/poof", "arcane/portal", "arcane/blink-out", "arcane/blink-in"];
 
+/** 房門的兩端點（方盒四角取最長邊的中線）。兩套畫面共用（HD-2D：hd2d/room_objects.js）。 */
+export function doorLine(corners) {
+  const [a, b, c, d] = corners;
+  const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(d[0] - a[0], d[1] - a[1]);
+  return l1 >= l2
+    ? [[(a[0] + d[0]) / 2, (a[1] + d[1]) / 2], [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2]]
+    : [[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [(d[0] + c[0]) / 2, (d[1] + c[1]) / 2]];
+}
+/** 沿門線每 spacing 格取一點。兩套畫面共用。 */
+export function pointsAlong(corners, spacing) {
+  const [p, q] = doorLine(corners), len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+  const n = Math.max(1, Math.round(len / spacing));
+  return Array.from({ length: n }, (_, i) => { const t = (i + 0.5) / n; return { x: p[0] + (q[0] - p[0]) * t, y: p[1] + (q[1] - p[1]) * t }; });
+}
+
 export function createRoomFx(rc) {
   let world = null, doorLoops = new Map(), exitLoop = null, linkLoops = [], warpSeen = null;
   rc.fx.preload?.(ROOM_FX_NAMES);
-
-  /** 房門的兩端點（方盒四角取最長邊的中線）。 */
-  function doorLine(corners) {
-    const [a, b, c, d] = corners;
-    const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(d[0] - a[0], d[1] - a[1]);
-    return l1 >= l2
-      ? [[(a[0] + d[0]) / 2, (a[1] + d[1]) / 2], [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2]]
-      : [[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [(d[0] + c[0]) / 2, (d[1] + c[1]) / 2]];
-  }
-  /** 沿門線每 spacing 格取一點。 */
-  function pointsAlong(corners, spacing) {
-    const [p, q] = doorLine(corners), len = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    const n = Math.max(1, Math.round(len / spacing));
-    return Array.from({ length: n }, (_, i) => { const t = (i + 0.5) / n; return { x: p[0] + (q[0] - p[0]) * t, y: p[1] + (q[1] - p[1]) * t }; });
-  }
 
   function stopAll() {
     for (const list of doorLoops.values()) for (const inst of list) rc.fx.stop(inst);

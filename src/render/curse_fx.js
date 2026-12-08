@@ -8,6 +8,27 @@ import { EVENT_FX } from "../content/fx_recipes.js";
 import { CURSES } from "../content/batches/curses.js";
 import { curseAnchors } from "../sim/curses.js";
 
+/** 心錨的拉扯程度：k＝英雄離錨多遠（0–1，1＝到上限）；pulse＝錨鍊閃爍（越遠越快）。兩套畫面共用（HD-2D：hd2d/marks_enemy.js）。 */
+export function anchorPulse(a, h, time) {
+  const d = Math.hypot(a.x - h.x, a.y - h.y), k = Math.min(1, d / CURSES.anchor_of_mind.radius);
+  return { k, pulse: 0.5 + 0.5 * Math.sin(time * (4 + 10 * k)) };
+}
+/** 錨鍊：從 (x0, y0)（錨）到 (x1, y1)（英雄身上）的虛線，越遠越紅。 */
+export function paintAnchorChain(em, x0, y0, x1, y1, k, pulse) {
+  em.strokeStyle = `rgba(${Math.round(150 + 105 * k)},${Math.round(90 - 60 * k)},${Math.round(160 - 120 * k)},${0.35 + 0.35 * k * pulse})`;
+  em.lineWidth = 1;
+  em.setLineDash([3, 2]);
+  em.beginPath(); em.moveTo(x0, y0); em.lineTo(x1, y1); em.stroke();
+  em.setLineDash([]);
+}
+/** 錨本體：(ax, ay)＝錨的腳底；暗紫小菱形＋亮點。 */
+export function paintAnchorBody(ctx, em, ax, ay, pulse) {
+  ctx.fillStyle = "rgba(40,16,40,0.85)";
+  ctx.beginPath(); ctx.moveTo(ax, ay - 12); ctx.lineTo(ax + 4, ay - 6); ctx.lineTo(ax, ay); ctx.lineTo(ax - 4, ay - 6); ctx.closePath(); ctx.fill();
+  em.fillStyle = `rgba(220,120,200,${0.4 + 0.3 * pulse})`;
+  em.fillRect(Math.round(ax) - 1, Math.round(ay) - 7, 2, 2);
+}
+
 export function createCurseFx(rc) {
   const { juice, markers, addLight, shake } = rc;
   const run = (key, ev, world) => rc.fxp.play(EVENT_FX[key], ev, world, null, key);
@@ -21,18 +42,10 @@ export function createCurseFx(rc) {
   function drawAnchor(ctx, em, c, a, h) {
     if (!a || !h?.alive) return;
     const ax = a.x * PX - c.x, ay = a.y * PX - c.y, hx = h.x * PX - c.x, hy = h.y * PX - c.y - 10;
-    const d = Math.hypot(a.x - h.x, a.y - h.y), k = Math.min(1, d / CURSES.anchor_of_mind.radius);
-    const pulse = 0.5 + 0.5 * Math.sin(juice.time * (4 + 10 * k));
-    em.strokeStyle = `rgba(${Math.round(150 + 105 * k)},${Math.round(90 - 60 * k)},${Math.round(160 - 120 * k)},${0.35 + 0.35 * k * pulse})`;
-    em.lineWidth = 1;
-    em.setLineDash([3, 2]);
-    em.beginPath(); em.moveTo(ax, ay - 6); em.lineTo(hx, hy); em.stroke();
-    em.setLineDash([]);
+    const { k, pulse } = anchorPulse(a, h, juice.time);
+    paintAnchorChain(em, ax, ay - 6, hx, hy, k, pulse);
     // 錨：小菱形＋腳下圈
-    ctx.fillStyle = "rgba(40,16,40,0.85)";
-    ctx.beginPath(); ctx.moveTo(ax, ay - 12); ctx.lineTo(ax + 4, ay - 6); ctx.lineTo(ax, ay); ctx.lineTo(ax - 4, ay - 6); ctx.closePath(); ctx.fill();
-    em.fillStyle = `rgba(220,120,200,${0.4 + 0.3 * pulse})`;
-    em.fillRect(Math.round(ax) - 1, Math.round(ay) - 7, 2, 2);
+    paintAnchorBody(ctx, em, ax, ay, pulse);
     em.strokeStyle = "rgba(200,110,190,0.35)";
     em.beginPath(); em.ellipse(ax, ay, 7, 3, 0, 0, Math.PI * 2); em.stroke();
   }

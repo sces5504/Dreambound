@@ -1,13 +1,17 @@
 // HD-2D 的場景描述：給定世界、畫面狀態、畫面時間、鏡頭姿態，產生「這一幀要畫什麼、放在哪裡」的純資料，交給 three_scene.js 畫。
 // 呼叫者：view.js（每幀）、tests/hd2d_scene.mjs（快照）。不碰 three.js、不碰畫布，node 裡可以跑；規則（位置、前後順序、淡出、位移）都寫在這一層。
 // 這一版（#31）：英雄、出手中的武器、敵人、召喚物、投射物（暫代的光球）、地上物品、回復球、手上的物品都是立牌（貼圖集的格）；
-// 地上的影子。還沒有的：特效（#34）、房間物件（#38；先用圓點替身）、光影（#36）。
+// 地上的影子。還沒有的：特效（#34）、光影（#36）。
+// 房間物件（#38，room_objects.js）：礦石、祭壇、商人、房門／出口／傳送祭壇、修飾器的道具…也是立牌；groundMarks＝地面記號（ground_marks.js；沒有＝沒有這個鍵）；
+// 敵人身上的記號（幻膚、獵人、靈薄獄，marks_enemy.js）：疊在敵人立牌上的剪影／外框立牌＋腳下的地面記號。
 // 預警（#33）：telegraphs＝貼地的判定形狀（telegraphs.js 的 describe；形狀照模擬原樣，不壓扁）。
 // 景物（#32）：scenery（地形＋樹，scenery.js 進房時建一次）原樣放進描述——每一幀都是同一個物件，後端看到換了才重建網格。
 // 景物淡出（#46）：sceneryFade＝擋住角色而變淡的樹 [{ tree（scenery.trees 的序號）, fade }]（occlusion.js 在更新步驟算好）；全部是 1 時沒有這個鍵。
 
 import { BORDER, PX } from "../ground.js";
 import { heroFrame, weaponFrame, enemyFrame, itemFrame, pickupFrame, projectileFrame } from "./frames.js";
+import { roomEntity, roomObjects } from "./room_objects.js";
+import { decorateEnemy, specialGround } from "./marks_special.js";
 
 /** 立牌後仰的角度＝俯角：整片面向鏡頭（docs/HD2D.md 決定 17）。 */
 const FACE_CAMERA = (pose) => pose.pitch;
@@ -25,7 +29,7 @@ const r3 = (n) => Math.round(n * 1000) / 1000;
  * atlas＝貼圖集（atlas.js）；spriteAsset(contentId)＝素材清單裡這個東西的精靈 { painter, look, palette }；
  * poses＝更新步驟算好的敵人姿勢（實體 id → 姿勢，enemy_pose.js）；telegraphs＝預警的狀態（telegraphs.js，不給＝沒有預警）；
  * scenery＝這間房的景物（scenery.js；不給＝null）；sceneryFade＝變淡的樹（occlusion.js 的 faded()；null＝全部 1）。
- * 回傳 { room, camera, ground, billboards, shadows, telegraphs, standIns, scenery, sceneryFade? }；沒有房間＝null。
+ * 回傳 { room, camera, ground, billboards, shadows, telegraphs, standIns, groundMarks?, scenery, sceneryFade? }；沒有房間＝null。
  *
  * 立牌：{ id, kind, frame（格的鍵）, foot（腳底的世界位置）, size（世界單位）, anchor（腳底在格裡的比例，從左上）, flipX, lean, fade, sortY,
  *         offset?（世界單位：x 往右、y 往上，沿著立牌平面；浮動、跳躍、武器握的位置）, white?（0–1 變白：冰凍、無敵閃爍）, clip?（從腳往上只露出幾成：出生）, layer?（同一個腳底時的前後：武器 −1 在身體後、+1 在前） }
@@ -46,9 +50,12 @@ export function describeScene(world, { time, pose, atlas, spriteAsset, poses = n
   }
   const shadow = (x, y, rx, ry, a) => shadows.push({ x, y, rx: r3(rx), ry: r3(ry * SHADOW_DEPTH), a });
   const offset = (px, py) => (px || py ? { x: px / PX, y: -py / PX } : undefined); // 像素（y 往下）→ 世界單位沿立牌（y 往上）
+  const groundMarks = []; // 貼在地面上的記號（ground_marks.js）：房間物件、敵人腳下的環
+  const env = { time, atlas, card, shadow, offset, spriteAsset, poses, ground: groundMarks };
 
   for (const e of world.entities) {
     if (!e.alive) continue;
+    if (roomEntity(e, world, env)) continue; // 房間物件的實體（礦石、遺魂、修飾器的不動實體、幻影…）：room_objects.js
     if (e.type === "hero") {
       if (e.left) continue; // 多人：已經離開這一局的玩家不畫
       const asset = spriteAsset(e.contentId);
@@ -66,7 +73,6 @@ export function describeScene(world, { time, pose, atlas, spriteAsset, poses = n
       }
     } else if (e.type === "enemy" || e.type === "summon") {
       if (e.hidden) continue; // 隱身位移中
-      if (e.look) { standIns.push({ id: e.id, kind: "prop", x: e.x, y: e.y, r: e.r ?? 0.4 }); continue; } // 房間修飾器的不動實體（夢魘之石…）：#38
       const cell = enemyFrame(atlas, e, spriteAsset(e.contentId), poses.get(e.id));
       const k = (e.miniBoss ? 1.3 : 1) * (e.renderScale ?? 1); // 小頭目 1.3 × 獵人增益的體型（同 1.10）
       const alpha = e.alpha ?? 1;
@@ -77,7 +83,9 @@ export function describeScene(world, { time, pose, atlas, spriteAsset, poses = n
       }
       const lift = (e.jumpHeight ?? 0) * 34; // 跳躍：身體升起，影子留在地上縮小
       const jitter = e.statuses?.stun ? Math.sin(time * 40) : 0; // 暈眩抖動
-      card(e.id, e.type, cell, e.x, e.y, { k, fade: alpha, offset: offset(jitter, -lift), white: e.statuses?.chill ? 0.25 : undefined });
+      const off = offset(jitter, -lift);
+      card(e.id, e.type, cell, e.x, e.y, { k, fade: alpha, offset: off, white: e.statuses?.chill ? 0.25 : undefined });
+      decorateEnemy(e, world, { cell, k, fade: alpha, offset: off }, env); // 幻膚的染色、獵人的外框、腳下的環、靈薄獄首領的光環：marks_special.js
       const r = e.r ?? 0.5, sk = 1 - lift / 200;
       shadow(e.x, e.y + 1 / PX, r * 1.2 * sk, r * 0.5 * sk, 0.38 * alpha);
     } else if (e.type === "projectile") {
@@ -86,7 +94,7 @@ export function describeScene(world, { time, pose, atlas, spriteAsset, poses = n
     } else if (e.type === "pickup") {
       card(e.id, "pickup", pickupFrame(atlas, e.kind), e.x, e.y, { offset: offset(0, pickupBob(e, time)) });
       shadow(e.x, e.y + 1 / PX, 3 / PX, 1.5 / PX, 0.3);
-    } else if (e.type === "prop" && e.kind !== "merchantBody") standIns.push({ id: e.id, kind: "prop", x: e.x, y: e.y, r: e.r ?? 0.4 }); // 礦石、幻影…：#38
+    } else if (e.type === "prop") standIns.push({ id: e.id, kind: "prop", x: e.x, y: e.y, r: e.r ?? 0.4 }); // room_objects.js 還不認得的道具實體：圓點替身（不會讓東西憑空消失）
   }
   for (const item of world.loot?.items ?? []) { // 地上物品：漂浮
     const def = world.content.get(item.id);
@@ -94,7 +102,8 @@ export function describeScene(world, { time, pose, atlas, spriteAsset, poses = n
     card(`item${item.uid}`, "item", itemFrame(atlas, item.kind, def.icon?.hue, def.rarity ?? "common"), item.x, item.y, { offset: offset(0, -4 + bob) });
     shadow(item.x, item.y + 1 / PX, 5 / PX, 2 / PX, 0.3);
   }
-  if (world.loot?.shrine) standIns.push({ id: "altar", kind: "altar", x: world.loot.shrine.x, y: world.loot.shrine.y, r: 0.7 }); // 祭壇：#38
+  specialGround(world, env); // 心錨腳下的圈：marks_special.js
+  roomObjects(world, env); // 房門、出口、傳送祭壇、祭壇、商人、營火、房間道具、漩渦、燃燒的樹、靈薄獄結晶：room_objects.js
 
   billboards.sort((a, b) => a.sortY - b.sortY || order(a.id) - order(b.id) || (a.layer ?? 0) - (b.layer ?? 0));
   return {
@@ -104,7 +113,8 @@ export function describeScene(world, { time, pose, atlas, spriteAsset, poses = n
     ground: { key: `${world.roomId}|${world.roomSeed >>> 0}`, x: -BORDER, y: -BORDER, w: room.w + BORDER * 2, h: room.h + BORDER * 2 },
     billboards, shadows,
     telegraphs: telegraphs ? telegraphs.describe(world, time) : [], // 貼地的預警（畫的順序：持續區域 → 一般預警 → 自己的蓄力範圍）
-    standIns,
+    standIns, // 還不認得的東西（新的實體種類）：圓點替身
+    ...(groundMarks.length ? { groundMarks } : {}), // 地面記號（沒有＝沒有這個鍵）
     scenery, // 不會動的景物：地形與樹（同一間房每一幀同一個物件）
     ...(sceneryFade ? { sceneryFade } : {}), // 擋住角色而變淡的樹（沒有＝全部 1，快照才不會每一幀多一個鍵）
   };

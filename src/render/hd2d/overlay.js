@@ -59,7 +59,7 @@ export function createOverlay() {
      * 頭上記號另有 id（哪隻敵人）與 slot（從頭頂往上已經疊了幾像素）。headTop(e)＝敵人頭頂高度（headTopOf）。
      */
     describe(world, { pose, headTop }) {
-      const env = { hero: world.hero, time, headTop, hold, numbers, markers, noText };
+      const env = { world, hero: world.hero, time, headTop, hold, numbers, markers, noText };
       const items = [];
       const place = (mark, data) => items.push({ mark, ...data, s: liftToScreen(pose, data.at.x, data.at.y, data.at.up) });
       for (const g of ordered()) {

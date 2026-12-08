@@ -20,6 +20,7 @@ import { createMiniBossFx } from "./miniboss_fx.js";
 import { feedbackScale } from "./mate_feedback.js";
 import { createLimboFx } from "./limbo_fx.js"; // 靈薄獄：房間外圍裝飾、首領光環
 import { createCurseFx } from "./curse_fx.js"; // 詛咒與清醒夢（心錨、事件特效）
+import { shopFire } from "./shop_fire.js"; // 商人房攤位中間的裝飾營火（HD-2D 也用）
 import { createWorldDrawer } from "./draw_world.js";
 import { createLighting } from "./lighting.js";
 import { createOverlay } from "./overlay.js";
@@ -434,13 +435,4 @@ export function createRenderer(canvas, { assets, content = null, box = false, po
     setFollow(entity) { follow = entity ?? null; },
     get corpseCount() { return corpses.length; }, // 除錯用
   };
-}
-
-/** 商人房的裝飾營火位置＝房間攤位（前 4 個）的中心；沒有商人或沒有攤位＝null。 */
-function shopFire(world) {
-  if (!world.loot?.merchant) return null;
-  const params = world.room?.def?.params?.shopStands ? world.room.def.params : world.content?.get?.(world.roomId)?.params;
-  const st = (params?.shopStands ?? []).slice(0, 4);
-  if (!st.length) return null;
-  return { x: st.reduce((a, p) => a + p.x, 0) / st.length, y: st.reduce((a, p) => a + p.y, 0) / st.length };
 }

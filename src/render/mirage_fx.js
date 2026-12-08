@@ -19,6 +19,26 @@ function paletteOf(hex) {
   return [mix(0.85, [8, 4, 16]), mix(0.6, [8, 4, 16]), mix(0.3, [8, 4, 16]), c, mix(0.5, [255, 255, 255]), [255, 255, 255]].map(toHex);
 }
 
+/** 幻膚菱形記號（頭上）：(x, top)＝菱形中心；rgb＝幻膚顏色。兩套畫面共用（HD-2D：hd2d/marks_enemy.js）。 */
+export function paintMirageDiamond(ctx, em, x, top, rgb) {
+  ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(Math.round(x) - 2, Math.round(top) - 2, 5, 5);
+  em.fillStyle = rgba(rgb, 0.95);
+  em.fillRect(Math.round(x), Math.round(top) - 2, 1, 5); em.fillRect(Math.round(x) - 2, Math.round(top), 5, 1);
+  em.fillRect(Math.round(x) - 1, Math.round(top) - 1, 3, 3);
+}
+
+/** 幻膚護盾條：(x, y)＝條的中心上緣；left＝還剩多少護盾；color＝幻膚顏色。兩套畫面共用（HD-2D：hd2d/marks_enemy.js）。 */
+export function paintMirageShield(octx, x, y, e, left, color) {
+  const w = Math.round(12 + e.r * 10);
+  octx.fillStyle = "rgba(0,0,0,0.7)"; octx.fillRect(x - w / 2 - 1, y - 1, w + 2, 4);
+  octx.fillStyle = color;
+  octx.fillRect(x - w / 2, y, Math.max(1, Math.round((w * left) / Math.max(1, e.mirage.shieldMax))), 2);
+}
+
+/** 這個幻膚 id 的顏色（沒有＝粉紅）。兩套畫面共用。 */
+export const mirageColor = (world, id) => (id && world.content.has(id) ? world.content.get(id).color : "#ff7ab8");
+export const mirageRgb = hexRgb;
+
 export function createMirageFx(rc) {
   const { fx, juice, markers, addLight, shake, entityById } = rc;
   const tintCache = new WeakMap(); // 精靈畫布 → { color → 染色剪影 }
@@ -60,11 +80,7 @@ export function createMirageFx(rc) {
       em.lineWidth = 1;
       em.beginPath(); em.ellipse(x, y, e.r * PX * 1.5, e.r * PX * 0.65, 0, 0, Math.PI * 2); em.stroke();
       // 頭上：幻膚菱形記號
-      const top = y - head - 4 - Math.round(pulse * 1.5);
-      ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(Math.round(x) - 2, Math.round(top) - 2, 5, 5);
-      em.fillStyle = rgba(rgb, 0.95);
-      em.fillRect(Math.round(x), Math.round(top) - 2, 1, 5); em.fillRect(Math.round(x) - 2, Math.round(top), 5, 1);
-      em.fillRect(Math.round(x) - 1, Math.round(top) - 1, 3, 3);
+      paintMirageDiamond(ctx, em, x, y - head - 4 - Math.round(pulse * 1.5), rgb);
     }
     if (e.statuses?.mirageProtected) {
       const k = 0.5 + 0.5 * Math.sin(juice.time * 5 + e.id);
@@ -104,10 +120,7 @@ export function createMirageFx(rc) {
       if (!e.alive || !e.mirage || e.spawning || e.boss) continue;
       const left = e.shields.filter((s) => s.mirage).reduce((sum, s) => sum + s.amount, 0);
       const x = Math.round(e.x * PX - cam.x), y = Math.round(e.y * PX - cam.y - rc.headTopOf(e) - 5) - 4; // 血條的上面一格（overlay.js）
-      const w = Math.round(12 + e.r * 10);
-      octx.fillStyle = "rgba(0,0,0,0.7)"; octx.fillRect(x - w / 2 - 1, y - 1, w + 2, 4);
-      octx.fillStyle = skinColor(world, e.mirage.id);
-      octx.fillRect(x - w / 2, y, Math.max(1, Math.round((w * left) / Math.max(1, e.mirage.shieldMax))), 2);
+      paintMirageShield(octx, x, y, e, left, skinColor(world, e.mirage.id));
     }
     if (delusionLevel > 0.01) {
       const g = octx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.62);

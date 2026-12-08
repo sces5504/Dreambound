@@ -5,6 +5,7 @@
 // 覆蓋層（#37，overlay.js）：血條、傷害數字、互動提示、頭上的記號；資料放進場景描述的 overlay，畫在 three.js 之後的另一張 2D 畫布（overlayLayer）。
 // #32：進房時建這間房的景物（scenery.js：地形＋樹，樹的格也在貼圖集裡），之後每幀的場景描述帶同一份。
 // #46：景物擋住角色時淡出（occlusion.js）：更新步驟算每棵樹的淡出值，場景描述多一個 sceneryFade（只列不是 1 的樹）。
+// #38：房間物件（room_objects.js）與特殊記號（marks_special.js）：更新步驟多算遙憶幻影的姿勢、迷惘畫面邊緣的強度。
 
 import { createCameraDirector } from "../camera_director.js";
 import { enemyPose } from "../enemy_pose.js";
@@ -15,6 +16,10 @@ import { buildScenery } from "./scenery.js";
 import { createTelegraphs } from "./telegraphs.js";
 import { createOverlay, headTopOf } from "./overlay.js";
 import { createSceneryFade } from "./occlusion.js";
+import { updateSpecialMarks } from "./marks_special.js";
+
+/** 遙憶的幻影不跟著房間的時鐘（同 1.10 draw_world.js 的 PHANTOM_WORLD）。 */
+const PHANTOM_WORLD = { tick: 0, enemyClock: Infinity };
 
 /** 內部解析度的寬（像素）：像素圖的 1 格像素＝畫面上 2×2（620 的兩倍）。螢幕比這個窄就照螢幕。量測頁可以用 renderW: Infinity 量裝置的全解析度。 */
 export const RENDER_W = 1240;
@@ -86,10 +91,12 @@ export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, at
     poses.clear();
     if (w && w === world) {
       for (const e of w.entities) {
+        if (e.alive && e.type === "prop" && e.kind === "phantom" && !e.look) { poses.set(e.id, enemyPose({ ...e, kind: undefined }, PHANTOM_WORLD, spriteAsset(e.contentId)?.painter, rig.time)); continue; } // 遙憶的幻影：每幀一份複本（同 1.10）
         if (!e.alive || (e.type !== "enemy" && e.type !== "summon") || e.hidden || e.look) continue;
         poses.set(e.id, enemyPose(e, w, spriteAsset(e.contentId)?.painter, rig.time));
       }
     }
+    updateSpecialMarks(w && w === world ? w : null, dt); // 迷惘時畫面邊緣的粉紅（強度慢慢跟上）
     telegraphs.update(w && w === world ? w : null, rig.time);
     overlay.update(dt, view);
     if (w && w === world) sceneryFade.update(w, sceneryOf(w), rig.aimPose(), dt); // 用不含震動的鏡頭：震動不會讓淡出閃

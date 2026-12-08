@@ -1,5 +1,5 @@
 // 共用的「測試場地」：把房間、英雄、敵人擺好、準備開打。測試只說要哪一種場景、有什麼不同。
-// 負責：建房間（五種場景：emptyRoom／skillArena／enemyArena／bossArena＋bossReady／zoneArena）、「什麼都不按」的輸入 idle、推進 N 個 tick 的 advance、
+// 負責：建房間（七種場景：emptyRoom／skillArena／enemyArena／bossArena＋bossReady／zoneArena／markedRoom（幻膚、獵人、小頭目、靈薄獄）／runRoom（從真的一局走進某種節點，例：商人房））、「什麼都不按」的輸入 idle、推進 N 個 tick 的 advance、
 // 配裝與擺敵人的小工具（startingGear／equip／fullStars／foesOf／lineUp／placeEnemy）。別的測試檔不直接呼叫 createWorld（例外清單在 tests/arena_guard.mjs）。
 // 呼叫者：tests/*.test.mjs。整局流程的測試走 tests/harness.mjs／multi_harness.mjs，不經過這裡。
 // 缺場景或缺選項就擴充這個檔，不要在測試檔裡另外建房間（tests/arena.test.mjs 是它自己的測試）。
@@ -9,6 +9,11 @@ import { createWorld, stepWorld } from "../src/sim/world.js";
 import { newRun } from "../src/run/run.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
 import { generateEncounter, withSectionWaves } from "../src/run/encounters.js";
+import { createSession } from "../src/run/session.js";
+import { createMemoryStorage } from "../src/run/save.js";
+import { applyMirageSkin } from "../src/sim/mirage_skin.js";
+import { applyHunterBuff } from "../src/sim/hunted.js";
+import { applyCurses } from "../src/sim/curses.js";
 
 let shared = null;
 /** 遊戲內容（全部測試共用一份，第一次用到才建）。會改內容或登錄表的測試自己另外 createContent()。 */
@@ -175,4 +180,43 @@ export function bossReady(world, bossId, { walk = 50, keepAlive = false, until =
     if (until(b, world)) return b;
   }
   throw new Error(`首領 ${bossId} 沒有開始`);
+}
+
+/**
+ * 「頭上有記號的敵人」房間（HD-2D 畫面測試用）：暮穗林第一間原版戰鬥房，英雄在第一個戰鬥區段的中心，身邊擺好：
+ *   聖庇幻膚（mirage.sanctification）＋旁邊兩隻會被庇護的鈕甲、迷惘幻膚（mirage.delusion）、獵人、獵人＋幻膚、帶指定特技的小頭目。
+ * 敵人不會打痛人（傷害 ×0）；limbo＝靈薄獄深度（0＝沒開；開了小頭目有首領裝飾、房間外圍有結晶）；effect＝小頭目的特技 id；
+ * curses＝英雄身上的詛咒 [{ id, strength }]（預設「心錨」：站著 1.25 秒後地上出現錨）。
+ * 回傳 world（已經推進 settle 個 tick：出生演出結束、聖庇開始連線、心錨落下）。其餘選項見 build（heroId、seed…）。
+ */
+export function markedRoom({ limbo = 0, effect = "ice_aura", curses = [{ id: "anchor_of_mind", strength: 1 }], settle = 90, content = sharedContent(), seed = 4103, ...rest } = {}) {
+  const room = content.get("zone.duskhusk").params.roomPools.combat[0];
+  const w = emptyRoom({ room, seed, content, scale: { hp: 4, damage: 0 }, world: limbo ? { limbo: { depth: limbo } } : {}, ...rest });
+  const sec = w.room.sections?.find((x) => x.combat);
+  if (sec?.pivot) { w.hero.x = sec.pivot.x; w.hero.y = sec.pivot.y; }
+  const put = (id, dx, dy, opts = {}) => placeEnemy(w, id, dx, dy, { scale: { hp: 4, damage: 0 }, ...opts });
+  applyMirageSkin(w, put("enemy.slatepincer", -3, -3), "mirage.sanctification");
+  put("enemy.buttonback", -4.5, -2); put("enemy.buttonback", -1.8, -4.2);
+  applyMirageSkin(w, put("enemy.mossbladder", 3, -3), "mirage.delusion");
+  applyHunterBuff(w, put("enemy.bristlefoot", 0, -5), 2);
+  applyMirageSkin(w, applyHunterBuff(w, put("enemy.buttonback", 4, 1), 1), "mirage.oblivion");
+  put("enemy.bristlefoot", -4, 2, { miniBoss: true, spec: { miniBossEffect: effect } });
+  for (const e of foesOf(w)) e.hp = Math.max(1, e.hp - 1); // 受傷才有血條：讓頭上的記號整組疊起來
+  if (curses.length) applyCurses(w, w.hero, curses);
+  advance(w, settle);
+  return w;
+}
+
+/**
+ * 從真的一局（session，跟瀏覽器同一份流程）走進地圖上第一個 nodeType 的節點（"merchant"＝商人房、"combat"…），回傳 { session, world }。
+ * 房間裡的祭壇、地上物品、商人、攤位、房間道具（world.loot）都是 session 同步的，不是手寫的。difficulty＝難度。
+ */
+export function runRoom(nodeType, { seed = 7, heroId = "hero.verdedge", difficulty = "normal", content = sharedContent() } = {}) {
+  const session = createSession({ content, storage: createMemoryStorage() });
+  session.newRun({ seed, heroId, picks: {}, difficulty });
+  const node = session.run.map.nodes.findIndex((n) => n.type === nodeType);
+  if (node < 0) throw new Error(`runRoom：這一局的地圖沒有 ${nodeType} 節點`);
+  const r = session.dev({ type: "tp", node });
+  if (!r.ok || !session.world) throw new Error(`runRoom：走不進 ${nodeType} 節點（${r.reason ?? ""}）`);
+  return { session, world: session.world };
 }

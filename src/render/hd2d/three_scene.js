@@ -6,11 +6,13 @@
 // 上傳：新的一頁整頁傳一次；之後只把新格那一小塊用 copyTextureToTexture（texSubImage2D）傳上去。穩定狀態下一次都不傳（uploads 計數；量測頁顯示）。
 // 影子：地上的實例化平面。
 // 預警（#33）：每幀把場景描述的 telegraphs 換成貼地的三角形（telegraph_mesh.js），兩個網格：底色＋內層一般混色、外框＋閃白加亮。
+// 地面記號（#38，ground_marks.js）：獵人與幻膚腳下的環、靈薄獄首領的光環、出口與傳送祭壇的光圈、關著的房門光線；兩個網格（一般混色、加亮混色），沒有記號時不畫。
 // 景物（#32）：有景物（地形＋樹，three_scenery.js）時用地形取代平的地面；景物換了才重建。擋住角色的樹變淡（#46）：每幀只更新淡出值。
 
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { buildGround } from "../ground.js";
 import { telegraphMesh } from "./telegraph_mesh.js";
+import { groundMarksMesh } from "./ground_marks.js";
 import { createSceneryLayer } from "./three_scenery.js";
 
 /** 把鏡頭姿態（camera.js）交給 three.js 的透視鏡頭。 */
@@ -221,6 +223,7 @@ export function createThreeBackend(canvas) {
   function fillGround(desc) {
     shadows.fill(desc.shadows.length, (i, g) => { const s = desc.shadows[i]; g.aShadow.setXYZW(i, s.x, s.y, s.rx, s.ry); g.aAlpha.setX(i, s.a); });
     drawTelegraphs(desc.telegraphs);
+    drawGroundMarks(desc.groundMarks);
   }
 
   // 預警（#33）：兩個網格、每幀換頂點（容量不夠才重新配置）；畫在地面之後、影子與立牌之前，不寫深度
@@ -253,8 +256,14 @@ export function createThreeBackend(canvas) {
     const m = list?.length ? telegraphMesh(list) : NO_TELEGRAPHS;
     teleFill.fill(m.fill); teleEdge.fill(m.edge);
   }
+  // 地面記號（#38）：預警之上、影子與立牌之前
+  const marksFill = meshLayer(THREE.NormalBlending, -8.8), marksGlow = meshLayer(THREE.AdditiveBlending, -8.7);
+  function drawGroundMarks(list) {
+    const m = list?.length ? groundMarksMesh(list) : { fill: NO_TELEGRAPHS.fill, glow: NO_TELEGRAPHS.fill };
+    marksFill.fill(m.fill); marksGlow.fill(m.glow);
+  }
 
-  // 圓點替身（礦石、祭壇…房間物件；#38 換成立牌）
+  // 圓點替身（room_objects.js 還不認得的道具實體；正常情況下是空的）
   const standIns = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }), MAX_STAND_INS);
   standIns.frustumCulled = false;
   standIns.renderOrder = -5;
@@ -284,6 +293,7 @@ export function createThreeBackend(canvas) {
       for (const p of pages) p.mesh.visible = false;
       shadows.mesh.visible = false;
       drawTelegraphs(null);
+      drawGroundMarks(null);
       standIns.count = 0;
       if (ground) ground.visible = false;
       scenery.clear(); // 沒有房間：景物也收掉

@@ -192,8 +192,10 @@ export default {
       const desc = s.frame();
       const boss = s.foes.find((e) => e.miniBoss), other = s.foes.find((e) => !e.miniBoss);
       const mine = desc.overlay.items.filter((i) => i.id === boss.id);
-      t.eq(mine.map((i) => [i.mark, i.slot]), [["hp", 0], ["test.mark", 6]], "血條佔 6 像素，新的那一筆從上面開始");
-      t.ok(mine[1].label === "x" && near(mine[1].s.ny, mine[0].s.ny, 1e-12), "資料原樣帶出、錨點同一個頭頂");
+      // #38 起小頭目頭上有特技名稱（佔 12 像素，marks_special.js 在模組載入時加進表裡）：新的那一筆接在它上面
+      t.eq(mine.map((i) => [i.mark, i.slot]), [["hp", 0], ["minibossName", 6], ["test.mark", 18]], "血條佔 6 像素、特技名稱 12 像素，新的那一筆從上面開始");
+      const added = mine.find((i) => i.mark === "test.mark");
+      t.ok(added.label === "x" && near(added.s.ny, mine[0].s.ny, 1e-12), "資料原樣帶出、錨點同一個頭頂");
       t.eq(desc.overlay.items.filter((i) => i.id === other.id).map((i) => i.mark), ["hp"], "of 回傳 null 的不畫");
     } finally { s.done(); HEAD_MARKS.splice(HEAD_MARKS.indexOf(extra), 1); }
   },
@@ -226,7 +228,7 @@ export default {
       s.world.loot.props = [{ kind: "well", x: h.x + 5, y: h.y, uid: 1 }];
       s.view.setHoldMarker({ x: h.x, y: h.y, p: 0.5 });
       const desc = s.frame([{ kind: "parry", x: h.x, y: h.y }, { kind: "room.clear", boss: false }, { kind: "boss.mark", targetId: h.id, seconds: 1 }, { kind: "heal", targetId: h.id, amount: 3, x: h.x, y: h.y, reason: "test" }]);
-      t.eq([...new Set(desc.overlay.items.map((i) => i.mark))].sort(), ["banner", "diamond", "guardedge", "halo", "hold", "hp", "number", "reticle", "text"], "這一幀出現的記號");
+      t.eq([...new Set(desc.overlay.items.map((i) => i.mark))].sort(), ["banner", "diamond", "guardedge", "halo", "hold", "hp", "minibossName", "number", "reticle", "text"], "這一幀出現的記號（小頭目的特技名稱：#38）");
       const calls = [];
       const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : (...args) => calls.push([k, ...args])), set: (o, k, v) => { o[k] = v; return true; } });
       const W = OVERLAY_W, H = Math.round(W / (1280 / 720));

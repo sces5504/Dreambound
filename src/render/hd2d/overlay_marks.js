@@ -7,7 +7,7 @@
 //   WORLD_MARKS：釘在世界裡某一點的東西（腳下光圈、頭上小菱形、按住分解的圈、傷害數字、浮空字、準星…）。
 //     { key, order, collect(world, env) → [{ at: { x, y, up }, ...資料 }], paint(ctx, item, x, y, env) }；at＝地面點＋沿著立牌往上幾個世界單位；(x, y)＝它投影到畫面的位置。
 //   SCREEN_MARKS：固定在畫面上的東西（橫幅…）。{ key, collect(world, env) → [資料], paint(ctx, item, env) }。
-// env（收的時候）：{ hero, time, headTop(e)＝敵人頭頂離腳下幾個世界單位（待機姿勢，同 1.10 headTopOf）, hold, numbers, markers, noText }；
+// env（收的時候）：{ world, hero, time, headTop(e)＝敵人頭頂離腳下幾個世界單位（待機姿勢，同 1.10 headTopOf）, hold, numbers, markers, noText }；
 // env（畫的時候）：{ W, H（覆蓋層像素，寬固定 620＝1.10 的像素大小）, time, project(x, y, up) → { x, y } 覆蓋層像素 }。
 // 資料裡只放純資料（數字、字串），不放實體：場景描述要能存成快照。表的 key 不要叫 kind（tools/event_scan.mjs 會把 x.kind === "…" 當成事件）。
 

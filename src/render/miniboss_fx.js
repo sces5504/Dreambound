@@ -8,6 +8,16 @@ import { PX } from "./ground.js";
 import { t } from "../content/locale.js";
 import { EVENT_FX } from "../content/fx_recipes.js";
 
+/** 小頭目頭上的特技名稱（(x, y)＝血條的位置；字在它上面 8–9 像素）。overlay.js 經 rc.miniboss.drawName 呼叫；HD-2D：hd2d/marks_enemy.js。 */
+export function paintMiniBossName(octx, e, x, y) {
+  if (!e.mbEffect) return;
+  const text = t(`miniboss.effect.${e.mbEffect.id}.name`);
+  octx.font = '10px "PingFang TC","Noto Sans TC",sans-serif';
+  octx.textAlign = "center";
+  octx.fillStyle = "rgba(0,0,0,0.75)"; octx.fillText(text, x + 1, y - 8);
+  octx.fillStyle = "#ffcf7a"; octx.fillText(text, x, y - 9);
+}
+
 export function createMiniBossFx(rc) {
   const { juice, vfx, addLight, shake } = rc;
   const bleeds = new Map(); // 英雄 id → 進行中的流血特效
@@ -51,15 +61,5 @@ export function createMiniBossFx(rc) {
     return true;
   }
 
-  /** overlay.js：小頭目頭上的特技名稱（(x, y)＝血條的位置）。 */
-  function drawName(octx, e, x, y) {
-    if (!e.mbEffect) return;
-    const text = t(`miniboss.effect.${e.mbEffect.id}.name`);
-    octx.font = '10px "PingFang TC","Noto Sans TC",sans-serif';
-    octx.textAlign = "center";
-    octx.fillStyle = "rgba(0,0,0,0.75)"; octx.fillText(text, x + 1, y - 8);
-    octx.fillStyle = "#ffcf7a"; octx.fillText(text, x, y - 9);
-  }
-
-  return { handle, areaHit, drawName };
+  return { handle, areaHit, drawName: paintMiniBossName };
 }

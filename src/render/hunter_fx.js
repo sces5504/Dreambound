@@ -37,8 +37,15 @@ export function drawHunterMark(ctx, em, e, x, y, s, scaleUp, time, head = s.top 
     em.globalAlpha = 1;
   }
   // 頭上：小紅三角（朝下）
-  const top = Math.round(y - head - 6 - pulse * 1.5), cx = Math.round(x);
+  paintHunterTriangle(ctx, em, Math.round(x), Math.round(y - head - 6 - pulse * 1.5));
+}
+
+/** 頭上的小紅三角（朝下）：(cx, top)＝三角形上緣中間。兩套畫面共用（HD-2D：hd2d/marks_enemy.js）。 */
+export function paintHunterTriangle(ctx, em, cx, top) {
   ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(cx - 3, top - 1, 7, 5);
   em.fillStyle = RED;
   em.fillRect(cx - 2, top, 5, 1); em.fillRect(cx - 1, top + 1, 3, 1); em.fillRect(cx, top + 2, 1, 1);
 }
+
+/** 獵人外框的顏色（HD-2D 的外框格用同一個）。 */
+export const HUNTER_RED = RED;
