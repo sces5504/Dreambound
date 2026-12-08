@@ -12,10 +12,11 @@
 | `src/sim/batches/zone_<區>_*.js`（可選） | AI 太多時拆出去的檔案（例：`zone_lavaland_boss.js`） |
 | `src/render/zone_packs/zone_<區>.js` | `export default { painters, styled, themes }`：敵人繪製器、新風格登記（招式樣式、階段分類、外觀旗標）、地面／樹冠／場景物件主題 |
 | `src/render/zone_packs/zone_<區>_sprites.js` | 這一區敵人的新風格繪製器（2026-12-02 外觀翻新後全部在這裡；做法 `docs/VISUAL_STYLE.md` 第 2.3 節） |
-| `tests/zone_<區>.test.mjs` | 你的測試（run_all 自動找 `*.test.mjs`） |
+| `tests/zone_<區>.test.mjs` | 你的測試（run_all 自動找 `*.test.mjs`）；房間一律用共用的測試場地 `tests/arena.mjs` 搭（見「完成條件」下面的範例） |
 | `docs/zones/<區>.md` | 交接文件：做了什麼、規格來源、假設、沒做完的 |
 
-**不要改**共用檔（zones.js、enemies.js、rooms.js、locale.js、behaviors.js、assets.js、draw_world.js、ground.js、lighting.js、sim/enemies/*.js、encounter.js、world.js、run.js、tests/ 其他檔…）。真的需要改共用檔，在回報裡寫清楚要改什麼、為什麼。可以 **import** 共用工具。
+**不要改**共用檔（zones.js、enemies.js、rooms.js、locale.js、behaviors.js、assets.js、draw_world.js、ground.js、lighting.js、sim/enemies/*.js、encounter.js、world.js、run.js、其他人的測試檔…）。真的需要改共用檔，在回報裡寫清楚要改什麼、為什麼。可以 **import** 共用工具。
+**測試場地是例外**：測試一律用共用的 `tests/arena.mjs`；缺場景或缺選項就擴充它（並在 `tests/arena.test.mjs` 補測試），不要在自己的測試檔裡另外建房間。
 
 ## 必讀範例（照這個順序）
 
@@ -79,6 +80,25 @@
 - `tests/zone_<區>.test.mjs`：每種敵人在房間裡和英雄打 20 秒不出錯且會出招、首領會出招／換相位、規格關鍵數值（至少 hp／招式係數）對得上、`planZones` 能抽到這區（tier 對）。
 - `npm test` 全過（別人的批次同時在改，失敗若來自別人的檔案就忽略並在回報提）。**不要跑 `npm run goldens`**（回放基準由主線統一重生；你的區域加入後 full_run 回放可能改變，這是預期的——回報裡說一聲）。
 - 規格沒寫清楚、自己決定的地方：註解標「本作設計」或「假設」。
+
+### 測試怎麼搭場地
+
+測試檔**不要自己建房間、不要自己再寫一份「什麼都不按」的輸入**（`npm test` 的自動檢查 `tests/arena_guard.mjs` 會擋，訊息指到共用場地）。用 `tests/arena.mjs` 的區域敵人場與首領場：
+
+```js
+import { idle, advance, foesOf, enemyArena, bossArena, bossReady } from "./arena.mjs";
+
+// 一種敵人和英雄打 20 秒（敵人照自己的 AI；往前走才開戰）。小頭目＝{ id, miniBoss: true }，一次好幾隻＝陣列
+const w = enemyArena("enemy.<你的敵人>", { room: "room.<你的戰鬥房>", seed: 7 });
+advance(w, 1200, idle({ my: -1 }));
+
+// 首領：bossReady 走到開戰並回傳首領；困難版的倍率整份給
+const arena = bossArena("enemy.<你的首領>", { room: "room.<你的首領房>", seed: 7, scale: { hp: 1, damage: 0.3, hardBoss: true } });
+const boss = bossReady(arena, "enemy.<你的首領>", { keepAlive: true }); // 「準備好了」預設看 ai.init；不一樣就給 until: (b) => !b.spawning
+advance(arena, 600);
+```
+
+空房間（`emptyRoom`）、技能測試場（`skillArena`）、多位英雄（`heroSetups`）與其他選項的範例在 `docs/BATCH_GUIDE.md`「測試怎麼寫」；每個函式的說明在 `tests/arena.mjs` 的註解。
 
 ## 回報
 

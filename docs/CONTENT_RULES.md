@@ -92,5 +92,5 @@
 
 ## 新增後要做
 
-1. `npm test`（內容規約、每個技能都能施放並發出特效、回放基準）。
+1. `npm test`（內容規約、每個技能都能施放並發出特效、回放基準）。要為新內容寫測試：房間一律用共用的測試場地 `tests/arena.mjs` 搭（範例在 [BATCH_GUIDE.md](BATCH_GUIDE.md)「測試怎麼寫」），不要在測試檔裡自己建房間。
 2. 若改了平衡或流程：`npm run goldens` 並在 docs/PROGRESS.md 記錄原因。

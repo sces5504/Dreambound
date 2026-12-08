@@ -11,7 +11,8 @@
 | `src/sim/batches/<批次>.js` | `export default { skills, essences }`：技能處理器、精華處理器 |
 | `src/sim/batches/<批次>_*.js`（可選） | 處理器太多時拆出去的輔助檔，從上面的檔案 import |
 
-**不要改**共用檔（skills.js、essences.js、locale.js、behaviors.js、skill_fx_recipes.js、sim/skills/index.js、sim/essences.js、tests/…）。需要共用工具就在自己的批次檔裡寫一份；真的需要改共用檔，在回報裡說明要改什麼。
+**不要改**共用檔（skills.js、essences.js、locale.js、behaviors.js、skill_fx_recipes.js、sim/skills/index.js、sim/essences.js…）。需要共用工具就在自己的批次檔裡寫一份；真的需要改共用檔，在回報裡說明要改什麼。
+**測試是例外**：測試一律用共用的測試場地 `tests/arena.mjs`，缺場景或缺選項就擴充它（見下面「測試怎麼寫」）。
 批次檔已登記在 `src/content/batches/index.js` 與 `src/sim/batches/index.js`，載入時自動合併。
 注意循環 import（2026-11-27 修正：essences.js／skills/index.js／stars.js／room_mods.js 改成在檔尾合併批次處理器，循環時延到微任務，所以批次檔 import 它們已經安全）：sim 批次檔可以 import `src/sim/skills/skill_kit.js`、`skill_common.js`、`../world.js`、`../combat.js`、`../statuses.js`、`../essences.js` 的 `addBuff`／`gemValue`…，但**不要在模組頂層使用** SKILL_HANDLERS／ESSENCE_HANDLERS。
 
@@ -43,6 +44,44 @@
 - 特效配方：在批次的 `fx`（技能）或 `essenceFx`（精華，procKind 要對到你發的 `essence.proc` 的 kind）寫一筆，依名稱與說明挑 pixelfx（`src/vendor/pixelfx/fx/` 下有 260 種：fire、ice、lightning、holy、shadow、nature、water、melee、impacts、explosions、arcane…）。
 - 跑 `npm test`：內容規約、每個主動技能都能施放並打到敵人、特效配方檢查都要過。別的批次同時在改，若失敗來自別人的檔案就忽略並在回報裡提。
 - 規格沒寫清楚、自己決定的地方：資料或程式註解標「本作設計」或「假設」。
+
+## 測試怎麼寫（一律用共用的測試場地）
+
+測試檔**不要自己建房間**（不要 import 建房間的函式）、**不要自己再寫一份「什麼都不按」的輸入**：全部從 `tests/arena.mjs` 拿。缺場景或缺選項就擴充 `tests/arena.mjs`（順手在 `tests/arena.test.mjs` 補一個測試），不要在自己的測試檔裡另外寫一份。
+`npm test` 有自動檢查（`tests/arena_guard.mjs`）：自己建房間或自己定義不按鍵輸入會失敗，訊息會指到共用場地。真的搬不過去的才在那個檔的例外清單加一項並寫原因。
+
+四種場景（每種只給「跟預設不一樣的東西」；共同的選項：`heroId`、`equipment`、`hero`（`stars`／`level`／`starState`…）、`room`、`seed`、`depth`、`log: true` 記事件、`heroSetups` 多位英雄）：
+
+```js
+import { idle, advance, startingGear, equip, fullStars, foesOf, placeEnemy, emptyRoom, skillArena, enemyArena, bossArena, bossReady } from "./arena.mjs";
+
+// 1. 技能測試場：帶著要測的記憶／精華，三隻打不死的敵人已經排在面前（暖身 130 tick 做完了）
+const gear = equip(startingGear("hero.verdedge"), { q: "skill.mystic_dagger" }); // 沒寫的槽保留起始記憶；null＝清空
+gear.gems.q = [{ uid: 900, id: "essence.<你的精華>", quality: 100 }];
+const w = skillArena({ equipment: gear, line: 2.5, log: true });
+const foe = foesOf(w)[0];
+advance(w, 1, idle({ q: true, ax: foe.x, ay: foe.y })); // 按一下 Q、瞄準第一隻
+advance(w, 60);                                          // 什麼都不按，跑 60 個 tick
+t.ok(foe.hp < foe.maxHp);
+
+// 2. 空房間：只有英雄（被動、星座、房間效果）；"none"＝一建好就已清房，預設＝走進去才開始
+const room = emptyRoom({ encounter: "none", heroId: "hero.flinttrail", hero: { level: 4, stars: fullStars(["star.<你的星>"]) } });
+const dummy = placeEnemy(room, "enemy.buttonback", 0, -3); // 在英雄前方 3 格放一隻
+
+// 3. 區域敵人場：敵人照自己的 AI 打（不暖身；往前走才開戰）
+const fight = enemyArena(["enemy.buttonback", { id: "enemy.slatepincer", miniBoss: true }], { seed: 7 });
+advance(fight, 1200, idle({ my: -1 }));
+
+// 4. 首領場：bossReady 走到首領開戰，回傳首領
+const arena = bossArena("enemy.trioath", { room: "room.pivot_ring", seed: 11 });
+const boss = bossReady(arena, "enemy.trioath", { keepAlive: true }); // 「準備好了」的條件不一樣就給 until: (b) => !b.spawning
+
+// 多位英雄：每位一份設定，照座位順序
+const seat = (heroId) => ({ heroId, equipment: startingGear(heroId), hp: null });
+const duo = enemyArena("enemy.buttonback", { heroSetups: [seat("hero.verdedge"), seat("hero.flinttrail")] });
+```
+
+每個函式能給什麼，看 `tests/arena.mjs` 裡的註解；整局流程（選路、祭壇、存檔）的測試走 `tests/harness.mjs`／`multi_harness.mjs`，不經過場地。
 
 ## 回報
 

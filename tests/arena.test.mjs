@@ -1,7 +1,11 @@
 // 共用測試場地（tests/arena.mjs）自己的測試：每種場景建出來的東西符合說明。
 // 其他測試檔靠它搭場地，所以這裡壞了要先修。
+// 最後兩個測試是「大家都用共用場地」的自動檢查（規則與例外清單在 tests/arena_guard.mjs）。
 
 import { stepWorld } from "../src/sim/world.js";
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { arenaViolations, ARENA_EXCEPTIONS } from "./arena_guard.mjs";
 import { sharedContent, idle, advance, startingGear, equip, fullStars, foesOf, lineUp, emptyRoom, placeEnemy, skillArena, enemyArena, bossArena, bossReady } from "./arena.mjs";
 
 export default {
@@ -163,5 +167,32 @@ export default {
     t.eq(b.heroes.map((h) => h.contentId), ["hero.flinttrail", "hero.verdedge"]);
     const e = enemyArena("enemy.buttonback", { waveExtra: { timeout: 99, miniBoss: true } });
     t.eq([e.encounter.waves[0].timeout, e.encounter.waves[0].miniBoss], [99, true]);
+  },
+  "自動檢查：自己建房間、自己定義不按鍵輸入都會被抓到，訊息指到共用場地"(t) {
+    const build = ["import { create", "World } from \"../src/sim/world.js\";\nconst w = create", "World({ roomId: \"room.x\" });"].join("");
+    const own = arenaViolations("new.test.mjs", build, {});
+    t.eq(own.length, 1);
+    t.ok(/new\.test\.mjs/.test(own[0]) && /tests\/arena\.mjs/.test(own[0]) && /擴充/.test(own[0]), own[0]);
+    const keys = "mx: 0, my: 0, " + "ax: 0, ay: 0";
+    for (const src of [`const idle = (o = {}) => ({ ${keys}, attack: false, ...o });`, `const still = { ${keys} };`, `s.step({${keys.replaceAll(" ", "")}});`]) {
+      const v = arenaViolations("new.test.mjs", src, {});
+      t.eq(v.length, 1, src);
+      t.ok(/tests\/arena\.mjs/.test(v[0]) && /idle/.test(v[0]), v[0]);
+    }
+    t.eq(arenaViolations("ok.test.mjs", "import { idle as idleKeys, emptyRoom } from \"./arena.mjs\";\nconst idle = idleKeys();\ns.step({ mx: 0, my: 0, ax: foe.x, ay: foe.y });", {}), [], "用共用場地、某一步自己瞄準的輸入＝沒事");
+    const allow = { "old.test.mjs": { rooms: 2, reason: "x" } };
+    t.eq(arenaViolations("old.test.mjs", build, allow), [], "例外清單裡的次數剛好＝通過");
+    t.eq(arenaViolations("old.test.mjs", build + build, allow).length, 1, "例外的檔再多建一個＝失敗");
+    t.eq(arenaViolations("old.test.mjs", "const x = 1;", allow).length, 1, "已經搬走了＝要把例外拿掉");
+  },
+  "自動檢查：tests/ 裡只有例外清單上的檔直接建房間或自己定義不按鍵輸入；每項例外都有原因"(t) {
+    const dir = fileURLToPath(new URL(".", import.meta.url));
+    const files = readdirSync(dir).filter((f) => f.endsWith(".mjs")).sort();
+    const bad = files.flatMap((f) => arenaViolations(f, readFileSync(dir + f, "utf8")));
+    t.eq(bad, [], bad.join("\n"));
+    for (const [file, ex] of Object.entries(ARENA_EXCEPTIONS)) {
+      t.ok(files.includes(file), `例外清單裡的 ${file} 不存在`);
+      t.ok(typeof ex.reason === "string" && ex.reason.length >= 10, `${file} 的例外要寫原因`);
+    }
   },
 };
