@@ -102,7 +102,7 @@ function fieldTable(s) {
 
 const md = [];
 md.push("# 事件盤點（自動產生）", "");
-md.push(`> \`node tools/event_inventory.mjs --observe\` 產生，不要手改。架構整理第 3 輪（事件目錄）的依據：票 #23 寫名稱、#24 寫欄位。`);
+md.push(`> \`node tools/event_inventory.mjs --observe\` 產生，不要手改。拿來對事件目錄（\`src/sim/event_catalog.js\`）：目錄沒涵蓋的名稱或欄位、「一定有／有時有」寫得對不對。`);
 md.push(`> 觀察＝整套測試（${observed.passed} 個測試通過、${observed.failed} 個失敗${observed.filter ? `、只跑「${observed.filter}」` : ""}）期間每個真的被發出的事件；欄位是**發出之後**的樣子（事件名稱在 \`kind\`，資料裡原本的 \`kind\` 在 \`subKind\`，另有 \`seq\`、\`tick\`，多人時自動加 \`heroId\`）。`, "");
 md.push("## 數字", "");
 md.push(`- 發出位置 ${scan.calls} 處（${Object.entries(scan.byDir).map(([d, n]) => `\`${d}\` ${n}`).join("、")}）`);
@@ -127,7 +127,7 @@ for (const name of seen) {
   md.push(`| \`${name}\` | ${s.n.toLocaleString("en")}${s.multi.n ? `（${s.multi.n.toLocaleString("en")}）` : ""} | ${(s.firstIn ?? "").replace(/\|/g, "\\|")} | ${cols.join("、")} |`);
 }
 md.push("", "## 原始碼裡有、整套測試沒發出過", "");
-md.push("不算錯（有些要很特定的情境才會發生），#23 的目錄照樣要收；#24 寫欄位時要讀原始碼補（下面附原始碼字面寫出的欄位）。", "");
+md.push("不算錯（有些要很特定的情境才會發生）；目錄照樣收，欄位以原始碼為準（下面附原始碼字面寫出的欄位；\`tests/event_catalog.test.mjs\` 靜態檢查它們）。", "");
 for (const n of [...known].filter((n) => !ev[n]).sort()) md.push(`- \`${n}\`${scan.sites[n] ? `（${[...scan.sites[n]].map((f) => `\`${f}\``).join("、")}；字面欄位：${[...(fields[n]?.keys ?? [])].join(", ") || "無"}）` : "（名稱是算出來的）"}`);
 const out = join(ROOT, "docs/arch/R3_EVENT_INVENTORY.md");
 writeFileSync(out, md.join("\n") + "\n");

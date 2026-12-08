@@ -43,6 +43,7 @@
 - 處理器：命中一律用 `strike`／`skillProjectile`（自動有特效事件），其他階段用 `emitFx`。不影響移動（使用者規則：普攻與招式可邊走邊放）。
 - 特效配方：在批次的 `fx`（技能）或 `essenceFx`（精華，procKind 要對到你發的 `essence.proc` 的 kind）寫一筆，依名稱與說明挑 pixelfx（`src/vendor/pixelfx/fx/` 下有 260 種：fire、ice、lightning、holy、shadow、nature、water、melee、impacts、explosions、arcane…）。
 - **特效大小跟著判定**：範圍類的特效在配方寫 `fit: true`（半徑、張角、長寬自動照判定），不要寫死像素；特效庫有兩個來源（`<分類>/<名>` 與擴充版 `ext/<分類>/<名>`）；地上的範圍特效要看得出前後（用俯視的 `custom/…` 版本）。寫法、範例、新特效在哪裡登記：`docs/CONTENT_RULES.md`「特效大小跟著判定、新特效在哪裡登記」。`npm test` 的 `fx_size` 會量你的記憶／精華，超出範圍就失敗（改配方，不要加豁免）。
+- **事件**：記憶與精華幾乎不用新事件——`strike`／`skillProjectile`／`emitFx` 發的 `skill.fx`、精華的 `essence.proc`（種類放 `kind`，畫面拿到時在 `subKind`）就夠了。房間道具、星座效果之類真的要新的事件名稱時，照 `docs/CONTENT_RULES.md`「新增一個事件」做三步：`src/sim/event_catalog.js` 登記名稱與欄位 → 只要播特效就在 `EVENT_FX` 加同名配方 → `src/audio/event_sounds.js` 加一列（有聲音或 `silent`），最後跑 `node tools/audio/event_sites.mjs`。例：房間道具「破碎祭壇」被打碎時發 `emit(world, "rmm.shatter", { x, y, gold })`，目錄加 `["rmm.shatter", "sim", "破碎祭壇被打碎", { must: "x y gold" }]`、配方加 `"rmm.shatter": [e("explosions/small-explosion", { light: 0.3 })]`、音效加 `{ event: "rmm.shatter", silent: "金幣聲由 gold.gain 發" }`。沒登記就發出，`npm test` 會失敗並指到目錄（跑到那一行的測試在執行時被擋；沒有測試跑到時，`tests/event_catalog.test.mjs` 掃原始碼抓）。
 - 跑 `npm test`：內容規約、每個主動技能都能施放並打到敵人、特效配方檢查都要過。別的批次同時在改，若失敗來自別人的檔案就忽略並在回報裡提。
 - 規格沒寫清楚、自己決定的地方：資料或程式註解標「本作設計」或「假設」。
 

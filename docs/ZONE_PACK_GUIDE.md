@@ -64,6 +64,7 @@
 - 首領登場演出是自動的（`src/sim/encounter.js` 的 spawnBoss 會呼叫 `startCutscene`，鏡頭推近首領、顯示名稱字卡）。想要客製：首領資料 `params.intro = { seconds, shots: [{ t, focus: { entityId } | { x, y } | "hero", zoom, ease }] }`；可加 `titleKey`（字卡副標，locale 鍵）。
 - **相位轉換／大招的電影運鏡**：`import { startCutscene } from "../cutscene.js"`（從 `src/sim/batches/` 是 `"../cutscene.js"`），在 AI 裡呼叫 `startCutscene(world, { id: "<首領>.phase", seconds, shots, title })`。演出中英雄被鎖住且無敵、全域 AI 暫停，結束後 0.7 秒恢復。規格有 cutscene 的地方（例：Polaris 相位、Skoll 開場吼、Primus）照規格的時間；只是純演出的可以自己設計，但不要改變判定時序。也可以發 `emit(world, "camera.cue", { focus, zoom, seconds })` 做不鎖操作的短暫推鏡（例：大招落地瞬間）。
 - 不要用 `Math.random`／`Date.now`（用 `world.rng` 或 `src/sim/rng.js`）。
+- **事件**：先用現成的（`telegraph`／`area.hit` 由延遲判定區自動發、`enemy.rush`、`enemy.land`、`boss.land`、`enemy.summon`、`camera.cue`…；全部事件與欄位查 `src/sim/event_catalog.js` 的「敵人」「首領」兩組）。招式要自己的事件時，照 `docs/CONTENT_RULES.md`「新增一個事件」做三步：目錄登記 → 特效（只要播一個特效就在 `EVENT_FX` 加同名配方；要震動、閃光才在 `src/render/event_fx.js` 寫分支）→ 音效表一列（`src/audio/event_sounds.js`；有聲音或 `silent`），最後跑 `node tools/audio/event_sites.mjs`。例：首領砸地發 `emit(world, "boss.quake", { entityId: e.id, x: e.x, y: e.y, r: m.radius })` → 目錄「首領」組加 `["boss.quake", "sim", "首領砸地（r＝判定半徑）", { must: "entityId x y r" }]` → `EVENT_FX` 加 `"boss.quake": [e("custom/quake-ring", { fit: true, light: 0.3 })]` → 音效加 `{ event: "boss.quake", keys: ["enemy_land"], when: "首領砸地", play: () => [P("enemy_land", 0.8, 60)] }`。資料裡放了 `kind` 的話，畫面拿到時它在 `subKind`。沒登記就發出，`npm test` 會失敗並指到目錄（跑到那一招的測試在執行時被擋；沒有測試跑到時，`tests/event_catalog.test.mjs` 掃原始碼抓）。
 
 ## 畫面（`src/render/zone_packs/zone_<區>.js`）
 

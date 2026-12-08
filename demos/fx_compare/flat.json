@@ -245,10 +245,6 @@
      "fit": false
     },
     {
-     "where": "EVENT_FX skill.strike.circle",
-     "fit": true
-    },
-    {
      "where": "EVENT_FX bomb.explode",
      "fit": true
     },

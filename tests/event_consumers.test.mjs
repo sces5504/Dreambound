@@ -26,21 +26,6 @@ const NOT_EVENTS = {
   soul: "多人倒下留下的靈魂道具（src/net/host.js）",
 };
 
-/**
- * 沒人用的特效配方鍵：#25 刪掉找不到發出處的畫面分支之後，同名的配方沒人播了。
- * 配方沒有刪：刪了會讓特效解析快照（tests/fx_snapshot/resolved.json）少這幾筆，這一輪的規則是快照不能變——等專案擁有者決定。
- */
-const UNUSED_RECIPES = {
-  phantom: "舊的幻影突刺事件（沒有發出處）",
-  empower: "舊的強化事件（沒有發出處）",
-  "campfire.rest": "舊的營火休息事件（沒有發出處；文字 fx.rest 也一起沒人用）",
-  "skill.strike.arc": "舊技能的範圍命中（skill.strike 沒有發出處；現在都走 skill.fx 的 strike）",
-  "skill.strike.rect": "同上",
-  "skill.strike.circle": "同上",
-  "skill.strike.small": "同上",
-  "skill.strike.cold": "同上",
-};
-
 export default {
   "消費者提到的每個事件名稱都在目錄（實體種類另列在 NOT_EVENTS）"(t) {
     const bad = [];
@@ -90,15 +75,16 @@ export default {
     const literal = new Set([...src.matchAll(/["'`]([\w.]+)["'`]/g)].map((m) => m[1]));
     const prop = new Set([...src.matchAll(/\bEVENT_FX\.(\w+)/g)].map((m) => m[1]));
     const prefixes = [...new Set([...src.matchAll(/`([\w.]+\.)\$\{/g)].map((m) => m[1]))];
-    // 預設查表（src/render/event_fx.js 的 default）：事件名稱的配方、事件沒有專屬分支、不是先交給子模組的前綴 → 發出時就播
-    const branches = new Set(refs.filter((r) => r.how === "case" && r.at.startsWith("src/render/event_fx.js")).map((r) => r.name));
-    const byDefault = (k) => names.has(k) && !branches.has(k) && !["mirage.", "miniboss.", "curse.", "lucid."].some((p) => k.startsWith(p));
+    // 預設查表：事件名稱的配方、事件在它的分派裡沒有專屬分支 → 發出時就播。
+    // 分派：curse.*／lucid.* 在 src/render/curse_fx.js（#27），其他在 src/render/event_fx.js；mirage.*、miniboss.* 的子模組沒有預設查表
+    const casesIn = (file) => new Set(refs.filter((r) => r.how === "case" && r.at.startsWith(file)).map((r) => r.name));
+    const branches = casesIn("src/render/event_fx.js"), curseBranches = casesIn("src/render/curse_fx.js");
+    const byDefault = (k) => {
+      if (!names.has(k) || ["mirage.", "miniboss."].some((p) => k.startsWith(p))) return false;
+      return ["curse.", "lucid."].some((p) => k.startsWith(p)) ? !curseBranches.has(k) : !branches.has(k);
+    };
     const used = (k) => literal.has(k) || prop.has(k) || prefixes.some((p) => k.startsWith(p)) || byDefault(k);
-    const unused = Object.keys(EVENT_FX).filter((k) => !used(k) && !UNUSED_RECIPES[k]);
+    const unused = Object.keys(EVENT_FX).filter((k) => !used(k));
     t.ok(!unused.length, `這些 EVENT_FX 的鍵沒有人用（刪掉，或確認是從事件組出來的）：${unused.join(", ")}`);
-    for (const k of Object.keys(UNUSED_RECIPES)) {
-      t.ok(EVENT_FX[k], `UNUSED_RECIPES 的 ${k} 已經不在 EVENT_FX：從清單拿掉`);
-      t.ok(!used(k), `${k} 又有人用了：從 UNUSED_RECIPES 拿掉`);
-    }
   },
 };

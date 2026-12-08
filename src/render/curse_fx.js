@@ -44,7 +44,6 @@ export function createCurseFx(rc) {
         text(t("fx.curse.anchorSnap"), ev.x, ev.y, "#ff8ad0");
         break;
       case "curse.smite": run("curse.smite", ev, world); shake(0.3); addLight(ev.x, ev.y, 4, [1, 0.95, 0.7], 0.8, 0.3); break;
-      case "curse.zap": run("curse.zap", ev, world); break;
       case "curse.seal": {
         const name = t(`ui.slot.${ev.slot}`) === `ui.slot.${ev.slot}` ? ev.slot.toUpperCase() : t(`ui.slot.${ev.slot}`);
         run("curse.seal", ev, world); text(t("fx.curse.sealed").replace("{name}", name), ev.x, ev.y, "#c4b8ff");
@@ -52,16 +51,14 @@ export function createCurseFx(rc) {
       }
       case "curse.silence": run("curse.seal", ev, world); break;
       case "curse.sleepwalk": run("curse.sleepwalk", ev, world); text(t("fx.curse.sleepwalk"), ev.x, ev.y, "#b8c8ff", 0.8); break;
-      case "lucid.lifeline": run("lucid.lifeline", ev, world); break;
       case "lucid.levelUp": run("lucid.levelUp", ev, world); text(`Lv ${ev.level + 1}`, ev.x, ev.y, "#ffb0a0", 0.8); break;
-      case "lucid.whispersAnger": run("lucid.whispersAnger", ev, world); break;
       case "lucid.marsh":
         run("lucid.marsh", ev, world); banner(t("fx.lucid.marshChosen"), "#ffa59e");
         if (ev.curse) banner(t("fx.rmm.curse").replace("{name}", t(`rmm.curse.${ev.curse.id}`)), "#ff8a9a");
         if (ev.gold) text(`+${ev.gold}`, ev.x, ev.y, "#ffd36a");
         if (ev.dust) text(`+${ev.dust}`, ev.x, ev.y, "#9adfff");
         break;
-      default: break;
+      default: if (EVENT_FX[ev.kind]) run(ev.kind, ev, world); break; // 預設查表：只要播同名配方的事件（curse.zap、lucid.lifeline…）不用寫分支，EVENT_FX 加一筆就好
     }
   }
 

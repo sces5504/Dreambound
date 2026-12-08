@@ -108,6 +108,35 @@
 
 圖鑑直接讀 content registry（`content.all(kind)`），新增資料會自動出現，不用手動登錄。
 
+## 新增一個事件（2026-12-08，架構整理第 3 輪）
+
+模擬跟畫面、音效、介面、連線之間只靠事件溝通。**先找現成的**：記憶命中用 `strike`／`skillProjectile`、其他階段用 `emitFx`（都發 `skill.fx`）；精華觸發發 `essence.proc`（種類放 `kind`）；敵人範圍攻擊用延遲判定區（`telegraph`／`area.hit`）。全部事件、各自帶什麼欄位，查 `src/sim/event_catalog.js`（依主題分組，一列一個事件）。真的需要新事件時做三步：
+
+1. **目錄登記**：在 `src/sim/event_catalog.js` 對應的組加一列 `[名稱, 誰發出, 什麼時候發出, { must: "一定有的欄位", may: "有時有的欄位" }]`。誰發出：`"sim"`＝房間模擬（`src/sim`）、`"run"`＝一局流程（`src/run`）、兩邊都發寫 `"sim run"`。
+2. **要不要特效**：只要在事件位置播一個特效 → 在 `src/content/fx_recipes.js` 的 `EVENT_FX` 加一筆**同名**配方就會播（預設查表），不用改畫面程式。還要震動、閃光、浮字、條件、上色 → 才在 `src/render/event_fx.js` 的分派寫專屬分支（`curse.*`／`lucid.*` 在 `src/render/curse_fx.js`、`miniboss.*` 在 `miniboss_fx.js`、`mirage.*` 在 `mirage_fx.js`）。
+3. **音效表一列**：`src/audio/event_sounds.js` 的 `EVENT_SOUNDS` 加 `{ event, keys, when, play }`，不要聲音就寫 `{ event, silent: "理由" }`。最後跑 `node tools/audio/event_sites.mjs`（重新產生「每個事件在哪裡發出」的總表）。
+
+範例：撿到金幣的 `gold.gain`（沒有專屬分支，靠預設查表播配方）——
+
+```js
+// 發出（src/sim/…）
+emit(world, "gold.gain", { x: hero.x, y: hero.y, amount });
+// 1. 目錄（src/sim/event_catalog.js「金幣、物品與一局的流程」那一組）
+["gold.gain", "sim", "得到金幣", { must: "x y amount", may: "star" }],
+// 2. 特效（src/content/fx_recipes.js 的 EVENT_FX；同名＝自動播）
+"gold.gain": [e("spawn/coin-drop", { speed: 2.2, life: 0.9, light: 0.25, native: true })],
+// 3. 音效（src/audio/event_sounds.js 的 EVENT_SOUNDS）
+{ event: "gold.gain", keys: ["gold"], when: "得到金幣（自己的；90ms 內合併成一聲）", play: (ev, q) => (q.mine(ev) ? [P("gold", 0.4, 25, ["gold", 90], null)] : []) },
+```
+
+**事件到消費者手上的樣子**（`src/sim/world.js` 的 `emit` 會加東西；目錄的欄位照這個寫）：
+
+- `kind`＝事件名稱。發出時資料裡如果也有 `kind`（例：道具或精華的種類），它被改放到 **`subKind`**——畫面要比 `ev.subKind`，目錄的欄位寫 `subKind`（夢塵石破碎的特效曾經因為比錯欄位完全不播）。
+- 每個事件都有 `seq`（這個世界第幾個事件）、`tick`；這些共通欄位只寫在目錄的 `COMMON_FIELDS`，各事件不要重寫。
+- `heroId`：多人時 `emit` 自動加（是哪位英雄的事件），單人沒有。發出處自己一定會帶的（例 `cast`、`dodge`）才寫進那一列的 `must`。
+
+漏了哪一步，`npm test` 會指出來：名稱沒登記、少帶 `must` 的欄位、多帶目錄沒寫的欄位 → 發出它的那個測試失敗（執行時檢查，`tests/run_all.mjs`；整套測試跑不到的發出處由 `tests/event_catalog.test.mjs` 掃原始碼檢查）；音效表少一列、畫面或介面引用了不存在的事件名稱 → `tests/event_consumers.test.mjs`；分派裡寫了「只轉給同名配方」的分支 → `tests/event_fx.test.mjs`（刪掉分支，靠預設查表）；忘了重新產生總表 → `tests/audio_events.test.mjs`。名稱要從資料算出來的（例 `r.event`）也要在目錄的 `COMPUTED`／`DATA_EVENTS` 登記。
+
 ## 新增後要做
 
 1. `npm test`（內容規約、每個技能都能施放並發出特效、回放基準）。要為新內容寫測試：房間一律用共用的測試場地 `tests/arena.mjs` 搭（範例在 [BATCH_GUIDE.md](BATCH_GUIDE.md)「測試怎麼寫」），不要在測試檔裡自己建房間。

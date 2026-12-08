@@ -15,7 +15,7 @@
 | #24 | 欄位＋執行時檢查欄位 | #23 | 做完（2026-12-08） |
 | #25 | 消費者對上目錄、收掉現有缺口 | #24 | 做完（2026-12-08） |
 | #26 | 畫面的純轉發分支改成預設查表 | #25 | 做完（2026-12-08） |
-| #27 | 收尾（指南＋自動檢查＋清單＋程式審查） | #26 | 還沒做 |
+| #27 | 收尾（指南＋自動檢查＋清單＋程式審查） | #26 | 做完（2026-12-08） |
 
 **照編號做，一張一張，不平行。** 每張做完：`npm test` 全過 → 三份快照跟基準一樣 → commit 到 `arch/refactor`（不推送）→ 在票上留言 → 手動關票 → 更新這張表。
 
@@ -187,6 +187,32 @@
 - 預覽分頁（`localhost:5173`）的續玩存檔被這次驗證的 `actions.newRun` 蓋掉了（只是開發用的瀏覽器，不是使用者在玩的）。
 - 進度：`docs/PROGRESS.md` 有（十八）一節；`docs/ARCH_REVIEW_2026-12-08.md` 的進度表第 3 輪寫到「#22–#26 做完」。CLAUDE.md 的檔案地圖已補 `event_consumers.test.mjs`、`event_scan.mjs` 的新函式、`event_catalog.js` 的欄位。
 
+### #27 做完之後（2026-12-08）：收尾——第 3 輪結束
+
+- **刪掉沒人用的 8 個特效配方與文字 `fx.rest`**（使用者決定）：`phantom`、`empower`、`campfire.rest`、`skill.strike.arc／rect／circle／small／cold`；`fx_recipes.js` 因此不再用 `buff_fx.js` 的三個函式（拿掉那行 import）。`tests/event_consumers.test.mjs` 的 `UNUSED_RECIPES` 拿掉。特效解析快照用 `node tests/fx_snapshot.mjs --write` 重寫，差異**只有**這 9 筆 `recipe:EVENT_FX/…` 刪除（`empower` 兩筆）＋計數那一行（其他配方表 478 → 469）。第 2 輪對照頁的 `demos/fx_compare/flat.json` 拿掉指向 `skill.strike.circle` 的那一筆。
+- **子模組的預設查表**：`src/render/curse_fx.js` 的 3 個純轉發分支（`curse.zap`、`lucid.lifeline`、`lucid.whispersAnger`）刪掉，`default` 改成同名配方就播。開工前確認：沒有分支的 `curse.*`／`lucid.*`（`curse.anchorDrop`、`lucid.scales`、`lucid.whispers`）都沒有同名配方，所以不會有之前不播的開始播。畫面回饋快照一樣；拿掉 `default` 那一行，快照只抓到 `lucid.whispersAnger`（另外兩個本來就不播，見清單「畫面」）。`tests/event_fx.test.mjs`：新增子模組預設查表的測試；「不能有純轉發分支」擴大到 `event_fx.js`、`curse_fx.js`、`miniboss_fx.js`。`tests/event_consumers.test.mjs` 的「配方鍵有人用」認得 `curse_fx.js` 的預設查表。
+- **指南**：`docs/CONTENT_RULES.md` 新一節「新增一個事件」（先找現成的事件、三步、`gold.gain` 的完整範例、事件到消費者手上的樣子、漏了哪一步哪個測試會紅）；`docs/BATCH_GUIDE.md`（完成條件裡一條，範例：房間道具的新事件）、`docs/ZONE_PACK_GUIDE.md`（敵人與首領裡一條，範例：首領砸地的新事件）各自指回去。
+- **三種違規的紅燈**（都看過，改回全綠）：
+  1. 另外發明名稱：把 `common_skills.js` 的 `"bomb.throw"` 改成 `"bomb.lob"` → `event_catalog` 兩條紅（指出檔案:行）、`buff_fx` 在執行時被擋（「不在事件目錄裡：到 src/sim/event_catalog.js 登記…」）。
+  2. 消費者引用不存在的名稱：`hud.js` 的 `essence.proc` 改成 `essence.prock` → `event_consumers` 紅（`src/ui/hud.js:50`）；音效表多一列 `pip.typo` → 紅。
+  3. 新寫純轉發分支：`event_fx.js` 加 `case "gold.gain": run("gold.gain", ev, world); break;` → `event_fx` 兩條紅；`curse_fx.js` 加回 `curse.zap` 的純轉發 → 紅（指到 `curse_fx.js`）。
+- **盤點重跑**：`docs/arch/R3_EVENT_INVENTORY.md`（整套測試 1392 過；發出過 194 個、沒發出過 18 個，跟 #22 一樣）；工具裡給 #23／#24 的過期字樣改掉。`node tools/audio/event_sites.mjs` 重跑（沒有動到模擬，結果不變）。
+- **用語**：根目錄新增 `GLOSSARY.md`（事件、事件目錄、消費者、共通欄位、子種類、算出來的名稱、刻意安靜、預設查表、純轉發分支、快照）。
+- **程式審查**：見下一小節。
+
+### 整輪的程式審查（#27，2026-12-08）
+
+獨立審查（起點 `4cb4fd8`，含 #27 還沒 commit 的改動）：**沒有真的 bug**；畫面分派改動前後逐一比過（沒有事件開始播或播兩次）、掛點只讀、快照只少那 9 筆。點出來的五項（都是低）與處理：
+
+| # | 問題 | 處理 |
+|---|---|---|
+| 1 | `curse.zap`、`lucid.lifeline` 的配方本來就不播（`actor: "required"`、事件沒實體），所以畫面回饋快照抓不到刪掉它們分支的改動；順便發現同樣原因不播的還有幾份 | 這兩個靠 `tests/event_fx.test.mjs` 的子模組預設查表測試守；「從來不播」逐一查過，完整名單加進給使用者的清單 |
+| 2 | 「EVENT_FX 每個鍵都有人用」把畫面／介面裡任何字串字面都算「有人用」（例：`hud.js` 的 HTML 裡有 `"shield"`），太寬 | 記下，沒改：收緊要分辨「配方鍵的字面」和其他字串，現在 149 個鍵都真的有人用，等誤判真的發生再改 |
+| 3 | 靜態掃描 `scanEmitSites` 只認第一個參數是 `[\w.]+` 的 `emit(`，`emit(worldOf(e), "新名稱", …)` 兩條靜態檢查都看不到 | **修了**：第一個參數允許一層函式呼叫（`tools/event_scan.mjs`）；數字不變（704 處、193 個名稱、6 處算出來的）。紅燈看過：在 `geometry.js` 加 `emit(worldOf(e), "zz.redLight", …)` → `event_catalog` 紅、指到檔案:行 |
+| 4 | `tests/run_all.mjs` 每個測試開始時清掉目錄檢查的問題清單，只在測試本身通過時才報：測試檔載入時發出的事件、或已經因為別的原因失敗的測試裡的問題會被吞掉 | 記下，沒改：後者那個測試本來就紅；前者現在沒有（沒有測試檔在載入時發事件） |
+| 5 | 擋純轉發分支的正規表示式只認單一 case 的寫法 | **修了**：多認「一或多個 case 疊在一起 → `run(ev.kind, ev, world)`」。紅燈看過：`case "gold.gain": case "exp.gain": run(ev.kind, …)` → 紅 |
+| — | 指南說「發出它的測試會失敗」：沒有測試跑到那一行時，其實是 `event_catalog.test.mjs` 掃原始碼抓到 | **修了**：批次指南、區域包指南的那句補上 |
+
 ## 會出事的地方
 
 - **凍結基準**：`emit` 是每個事件都會經過的地方。掛點裡不能做任何會影響模擬的事（不能用模擬的亂數、不能改 `world`、不能丟例外到模擬裡——檢查失敗要記下來、由測試執行器在測試結束時報，還是直接丟例外讓那個測試失敗，#23 決定；丟例外的話要確定不會讓一個測試的失敗變成半個世界的狀態留給下一個測試）。
@@ -199,14 +225,25 @@
 - **`event_fx.js` 預設查表（#26）**：`default` 現在是「前綴 → 子模組」。加「同名配方就播」時順序要想清楚：`mirage.`／`miniboss.`／`curse.`／`lucid.` 的事件有些在 `EVENT_FX`／`MIRAGE_FX` 也有同名鍵，不能變成播兩次。三份快照會抓到。
 - **刪 case 之前**：`campfire.rest`、`skill.strike` 在 `EVENT_FX` 有配方、音效表有列，看起來是舊功能留下的。確認 `src/` 與 `tests/` 都沒有發出處（含 `dev_tools.js`、教學）再刪。
 
-## 要給使用者的「發現了但沒改」清單（#27 整理，邊做邊加）
+## 要給使用者的「發現了但沒改」清單（#27 整理好，2026-12-08）
 
-- 19 個事件之前沒有聲音（上表第一列：房間道具互動 17 個＋詛咒扣金幣／夢塵 2 個）。要不要加聲音由他決定。
-- （#25）沒人用的特效配方 8 個（`phantom`、`empower`、`campfire.rest`、`skill.strike.arc／rect／circle／small／cold`）與文字 `fx.rest`：它們的畫面分支沒有發出處、已刪；配方留著，因為刪了特效解析快照會少 9 筆。要不要刪由他決定（`tests/event_consumers.test.mjs` 的 `UNUSED_RECIPES`）。
-- （#24）欄位照實寫、沒有改發出處的：
-  - `shield` 有兩種形狀：一般是 `targetId amount`（誰得到多少護盾），風桅群島的首領（`zone_sky_boss.js`、`zone_sky_boss_hard.js`）發 `x y`。所以這四個欄位都是「有時有」。
-  - `hit` 有兩處沒帶 `targetType`（`essences_epic_legendary_kit.js` 的精華代價與自傷），其他發出處都帶。
-  - 升級類祭壇的 4 個事件（`rmm.ascend`、`rmm.destinyReroll`、`rmm.mawUpgrade`、`rmm.devoured`）因為整包展開結果，多帶了沒用的 `ok`、`event`（`event` 跟事件名稱一樣）。
-  - 房間道具互動的 13 個事件不管是哪一種，都帶同樣 12 個欄位（用不到的是 0 或 null）。
-  - `skill.fx` 有 32 個「有時有」的欄位（看 `phase` 決定），`essence.proc` 只有 `subKind x y` 一定有、`door.seal`／`door.open` 沒有一定有的欄位：同一個名稱好幾種形狀，目錄約束力弱。
-- （之後每張票發現的加在這裡）
+**聲音**
+- 19 個事件沒有聲音（音效表標「刻意安靜」，理由「之前沒有聲音，這一輪不改」）：房間道具互動 17 個（`rmm.use`、`rmm.open`、`rmm.chaos`、`rmm.pot`、`rmm.stash`、`rmm.gold`、`rmm.dust`、`rmm.hatredChoose`、`rmm.identity`、`rmm.strayMemory`、`rmm.disintegrate`、`rmm.artifact`、`rmm.ascend`、`rmm.destinyReroll`、`rmm.mawUpgrade`、`rmm.devoured`、`lucid.marsh`）＋詛咒扣金幣／夢塵 2 個（`rmm.goldLoss`、`rmm.dustLoss`）。**使用者 2026-12-08：之後可能補音效。**
+
+**畫面**
+- （#27，程式審查發現、逐一查過）**7 份特效配方（或其中一層）從來沒播過**：配方寫了 `actor: "required"`（要用事件的實體的精靈當身體，沒有就整個不播，`src/render/fx_player.js:212`），可是事件只帶位置、沒帶 `entityId`／`targetId`（多人自動加的 `heroId` 播放器也不看）。整份不播：`curse.anchorSnap`（心錨扯回）、`curse.seal`（技能被封；`curse.silence` 也用它）、`curse.sleepwalk`（夢遊）、`curse.zap`（電擊）、`lucid.lifeline`（假救命索）、`rmm.curse` 的第一層（憎恨祭壇選了帶詛咒的那一項）；只少一層：`rmm.stoneBroken`（打碎夢魘之石，碎裂那一層）。浮字、震動、光照照常。修法二選一：發出處多帶英雄的 id（會改事件），或配方的 `actor` 改成 `"hero"`／拿掉（會改畫面）。兩種都會讓玩家第一次看到這些特效，所以這一輪沒動，等使用者決定。
+- （#25／#27）沒人用的特效配方 8 個與文字 `fx.rest`：使用者決定刪，#27 刪了（見下面「#27 做完之後」）。
+
+**欄位照實寫、沒有改發出處的（#24）**
+- `shield` 有兩種形狀：一般是 `targetId amount`（誰得到多少護盾），風桅群島的首領（`zone_sky_boss.js`、`zone_sky_boss_hard.js`）發 `x y`。所以這四個欄位都是「有時有」。
+- `hit` 有兩處沒帶 `targetType`（`essences_epic_legendary_kit.js` 的精華代價與自傷），其他發出處都帶。
+- 升級類祭壇的 4 個事件（`rmm.ascend`、`rmm.destinyReroll`、`rmm.mawUpgrade`、`rmm.devoured`）因為整包展開結果，多帶了沒用的 `ok`、`event`（`event` 跟事件名稱一樣）。
+- 房間道具互動的 13 個事件不管是哪一種，都帶同樣 12 個欄位（用不到的是 0 或 null）。
+- `skill.fx` 有 32 個「有時有」的欄位（看 `phase` 決定），`essence.proc` 只有 `subKind x y` 一定有、`door.seal`／`door.open` 沒有一定有的欄位：同一個名稱好幾種形狀，目錄約束力弱。
+
+**測試沒涵蓋的**
+- 整套測試沒發出過的 18 個（`tests/run_all.mjs` 跑完會列；`docs/arch/R3_EVENT_INVENTORY.md` 最後一節）：`anitya.pray`、`boss.partnerDown`、`cat.pet`、`gold.spend`、`smallSoul.gain`、`smallSoul.hit`、`wall.slam`，以及 11 個算出來的（`rmm.devoured`、`rmm.dust`、`rmm.dustLoss`、`rmm.gold`、`rmm.goldLoss`、`rmm.hatredChoose`、`rmm.identity`、`rmm.open`、`rmm.stash`、`rmm.strayMemory`、`rmm.use`）。它們的名稱與字面欄位有靜態檢查，但沒有執行時檢查。
+- 已知的洞（這一輪不補）：多人客端收到的事件是序列化傳過來的，不經過 `emit`，不受執行時檢查；畫面回饋快照不含鏡頭導演、隊友回饋、HUD；聲音快照不含首領招式每幀看 `e.action` 的聲音與介面音。
+
+**沒做的選項**
+- 子模組的預設查表：`curse_fx.js` 收了（#27）；`miniboss_fx.js` 每個分支都有多做事（拋物線、計時、外框），沒有純轉發；`mirage_fx.js` 用自己的配方表 `MIRAGE_FX`（鍵不是事件名稱），不適用。

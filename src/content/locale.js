@@ -219,7 +219,7 @@ export const LOCALE = {
     "ui.toast.socketsFull": "這個技能槽的精華插槽已滿",
     // ---- 畫面上的浮字與橫幅（render/event_fx.js）----
     "fx.parry": "格擋", "fx.stagger": "破勢", "fx.bossRage": "裂冠震怒", "fx.rage": "狂怒",
-    "fx.merged": "合併", "fx.rest": "休整", "fx.cleared": "清除", "fx.sealed": "封鎖",
+    "fx.merged": "合併", "fx.cleared": "清除", "fx.sealed": "封鎖",
     "el.fire": "火焰", "el.cold": "寒冷", "el.light": "光", "el.dark": "暗",
     "dmgtype.physical": "物理", "dmgtype.magic": "魔法", "dmgtype.true": "純粹", "stat.bonusHp": "額外生命",
     "fx.levelUp": "等級", "ui.exp": "經驗",

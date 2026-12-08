@@ -12,7 +12,6 @@
 //   顏色：native 原色 → pal → color → 呼叫者給的顏色（事件、元素、技能顏色）。
 
 import { SKILL_FX, ESSENCE_FX } from "./skill_fx_recipes.js";
-import { brief, riseAura, glintAura } from "./buff_fx.js"; // 英雄身上的提示：不能用會畫出替身人形的 status/rage、status/haste、status/burning
 
 const e = (fx, o = {}) => ({ fx, ...o });
 
@@ -97,11 +96,9 @@ export const EVENT_FX = {
   block: [e("impacts/shield-block", { at: "entity", follow: "entity", face: true, ahead: 0.6, speed: 1.6, light: 0.3, color: "#e8e0c8" })], // 跟著格擋者（事件帶 entityId：迎刃期間可以自由移動，閃光不留在原地；敵人也會發 block，沒帶 entityId 的照事件位置）
   stagger: [e("impacts/blunt-hit", { native: true, light: 0.35 }), e("status/stunned", { dy: -18, life: 0.8, native: true })],
   "vanguard.finish": [e("impacts/crit-hit", { light: 0.4, pal: ["#3a2408", "#8a5a16", "#d49a3a", "#ffd27a", "#fff4d0", "#ffffff", "#ffffff"] })],
-  phantom: [e("melee/thrust", { turn: true, fit: true, light: 0.35, color: "#aae6ff" })], // 幻影突刺
   windTrail: [e("melee/whip-crack", { turn: true, fit: true, light: 0.35, color: "#b4ffdc" })], // 風痕
   chain: [e("custom/bolt-link", { at: "from", turn: true, fit: true, light: 0.45 }), e("lightning/zap-hit", { at: "to", speed: 1.4, light: 0.35 })], // 連鎖閃電
   heroBurn: [e("fire/spirit-flame", { at: "target", follow: "target", hold: "alive", light: 0.35 })], // 英雄身上的燃燒狀態（event_fx.js 的 status）：英雄沒有把精靈交給特效，status/burning 會畫出替身人形 → 換成一小團火
-  empower: [...glintAura(brief(0.45), { color: "#ff9a6a", light: 0.25 }), ...riseAura(brief(0.45), { count: 6, color: "#ff8a5a", light: 0.25 })], // 強化：頭上小星＋往上的火星（原本的 status/rage 會畫出替身人形）
   heal: [e("nature/healing-bloom", { speed: 2.2, life: 0.9, light: 0.3, dy: -2 })],
   shield: [e("pickups/collect-burst", { at: "hero", follow: true, speed: 2.2, light: 0.2, color: "#96e6ff", dy: -10 })], // 獲得護盾：小閃光（常觸發，不能蓋住英雄）
   pip: [e("impacts/hit-spark", { speed: 1.6, light: 0.3, color: "#78f0ff", opts: { height: 14 } })],
@@ -111,12 +108,6 @@ export const EVENT_FX = {
   "summon.spawn": [e("spawn/poof", { speed: 1.4, light: 0.3, color: "#a8e6a0" })],
   "hero.spawn": [e("arcane/rune-circle", { at: "hero", follow: true, layer: "back", life: 0.8, speed: 1.6, light: 0.3, pal: PAL.teal })],
   "hero.death": [e("explosions/implosion", { light: 0.4, color: "#c03030" }), e("shadow/dark-explosion", { speed: 2, life: 1.2, light: 0.2, color: "#a02828" })],
-  // 常見技能（skill.strike 舊事件；沒有配方的通用形狀）
-  "skill.strike.arc": [e("melee/sword-slash", { turn: true, fit: true, light: 0.45 })],
-  "skill.strike.rect": [e("melee/thrust", { at: "start", turn: true, fit: true, light: 0.4 })],
-  "skill.strike.circle": [e("impacts/ground-slam", { fit: true, speed: 1.8, light: 0.3 })],
-  "skill.strike.small": [e("impacts/blunt-hit", { speed: 1.4, light: 0.35 })],
-  "skill.strike.cold": [e("ice/snowflake-burst", { speed: 2.4, light: 0.25, color: "#c8f0ff" })],
   "bomb.throw": [e("fire/spirit-flame", { hold: "seconds", light: 0.3, color: "#ffc878" })], // 引信火苗
   "bomb.explode": [e("explosions/small-explosion", { speed: 2, life: 1.2, light: 0.35, opts: { size: 0.6 } }), e("impacts/ground-slam", { fit: true, speed: 2.2, light: 0.2, pal: PAL.dust })],
   // 精華（資料沒有配方時的通用觸發）
@@ -223,7 +214,6 @@ export const EVENT_FX = {
   "item.pickup": [e("pickups/collect-burst", { speed: 1.3, light: 0.35, dy: -8 })],
   "item.dismantle": [e("spawn/poof", { speed: 1.5, light: 0.3, color: "#c8b8ff" }), e("pickups/collect-burst", { speed: 1.6, light: 0.3, color: "#d8c8ff", dy: -6 })],
   "loadout.change": [e("arcane/rune-circle", { at: "hero", follow: true, layer: "back", life: 0.5, speed: 1.6, light: 0.3, color: "#a0f0e6" })],
-  "campfire.rest": [e("holy/heal-aoe", { speed: 1.4, light: 0.3, color: "#ffb070", opts: { reach: 50 } })],
   "shrine.appear": [e("arcane/rune-circle", { layer: "back", hold: 1.6, light: 0.35 })],
   "shrine.use": [e("arcane/mana-burst", { speed: 1.6, light: 0.35, dy: -6 }), e("holy/feather-burst", { speed: 1.6, light: 0.3, dy: -8 })],
   "guidance.burst": [e("holy/heal-aoe", { fit: true, fitTo: "r", stretchY: 3.6, speed: 1.4, light: 0.45, color: "#96ffaa" })], // stretchY：heal-aoe 是很扁的側視環（上下 0.2），拉成俯視的圓（0.72，同其他地面圈） // 指引祭壇 1 秒後炸開的回復圈（半徑 15 格，跟判定一樣大）

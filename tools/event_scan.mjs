@@ -22,7 +22,7 @@ export function scanEmitSites() {
   let calls = 0;
   for (const f of [...walk(join(ROOT, "src/sim")), ...walk(join(ROOT, "src/run"))]) {
     const src = readFileSync(f, "utf8"), rel = relative(ROOT, f);
-    for (const m of src.matchAll(/\bemit\(\s*([\w.]+)\s*,\s*([^,)]{1,80})/g)) {
+    for (const m of src.matchAll(/\bemit\(\s*([\w.]+(?:\([^()]*\))?)\s*,\s*([^,)]{1,80})/g)) {
       if (/function\s*$/.test(src.slice(Math.max(0, m.index - 10), m.index))) continue; // emit 自己的定義
       calls++;
       const top = rel.split("/").slice(0, 2).join("/");
