@@ -4,7 +4,9 @@
 //       pick(ev)＝要截的事件；nth＝第幾次發生（0＝第一次）；release＝蓄力類第幾個 tick 放開；script／total＝自訂按鍵、總 tick 數；eachTick(i, world)＝每個 tick 先動的手腳（例：把敵人排到衝刺的路上）；
 //       note＝這一項哪裡不對（給對照頁看的人）；fixed＝改了什麼、還有什麼要注意（改完才填，顯示在「改之後」那一側的說明）。
 
-import { lineUp } from "../../tests/arena.mjs";
+// 另外 everyItem(content)＝全部記憶與精華（HD-2D 全部技能的對照頁 demos/hd2d_fx/ 用，票 #35；瀏覽器裡也能載入）。
+
+import { lineUp, castScript } from "../../tests/arena.mjs";
 
 const fxOf = (id, phase, test = () => true) => (ev) => ev.kind === "skill.fx" && ev.skillId === id && ev.phase === phase && !!ev.shape && test(ev);
 const strike = (id, test) => fxOf(id, "strike", test);
@@ -82,3 +84,28 @@ export const SCREENSHOTS = [
   { key: "hand_charge_glow", ticket: 15, name: "蓄力時武器上的光線", where: "src/render/draw_world.js drawSword 的 glow", skill: "skill.frost_guard", when: "hero.action.kind === \"charge\" 而且 action.t >= 30", extra: 0, note: "英雄頭上那道沿著杖身的亮線（很細）；身上的泡泡與地上的扇形是配方與範圍預覽，不在這次更換的範圍" },
   { key: "hand_mark_reticle", ticket: 15, name: "標記的準星圈", where: "src/render/overlay.js（markers 的 reticle）", skill: "skill.ink_nail", when: "這個記憶的 state.markId 有值而且 recastUntil > tick", extra: 3, note: "被標記的敵人身上橘色的細圈與中心小方塊" },
 ];
+
+const RARITY = ["common", "rare", "epic", "legendary", "unique"]; // 同圖鑑（src/ui/screen_codex.js）的稀有度順序
+const rarityRank = (d) => Math.max(0, RARITY.indexOf(d.rarity ?? "common"));
+
+/**
+ * 全部記憶與精華，照圖鑑分組排好（HD-2D 全部技能的對照頁，票 #35）：角色專屬的記憶依角色、通用記憶依稀有度、精華依稀有度。
+ * 每一項：{ key, id, kind（"skill"／"essence"）, def, hero（角色 id；通用＝null）, rarity, group（分組的鍵：角色 id、"skill:<稀有度>"、"essence:<稀有度>"）, order,
+ *         cast（施放場要裝的記憶）, gems（插在 Q 槽的精華）, script（施放場的按鍵腳本 { total, keys(i) }） }。
+ * 怎麼放出來跟特效解析快照一樣（tests/arena.mjs 的 castWorld／castScript）：記憶裝在它的槽，精華插在秘法匕首上一直普攻＋放三次 Q。
+ */
+export function everyItem(content) {
+  const heroes = content.all("hero");
+  const ownerOf = (id) => heroes.find((h) => Object.values(h.slots).some((l) => l.includes(id)) || Object.values(h.refs ?? {}).includes(id)) ?? null; // 同圖鑑
+  const dagger = content.get("skill.mystic_dagger");
+  const items = [];
+  for (const def of content.all("skill")) {
+    const owner = ownerOf(def.id), r = def.rarity ?? "common";
+    items.push({ key: def.id, id: def.id, kind: "skill", def, hero: owner?.id ?? null, rarity: r, group: owner ? owner.id : `skill:${r}`, order: owner ? heroes.indexOf(owner) : 100 + rarityRank(def), cast: def.id, gems: [], script: castScript(def) });
+  }
+  for (const def of content.all("essence")) {
+    const r = def.rarity ?? "common";
+    items.push({ key: def.id, id: def.id, kind: "essence", def, hero: null, rarity: r, group: `essence:${r}`, order: 200 + rarityRank(def), cast: dagger.id, gems: [def.id], script: castScript(dagger, { gem: true }) });
+  }
+  return items.map((it, i) => ({ it, i })).sort((a, b) => a.it.order - b.it.order || a.i - b.i).map((x) => x.it);
+}

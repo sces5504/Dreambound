@@ -69,6 +69,7 @@ const MIXED = {
 const SPLIT = {
   "impacts/ground-slam": { how: "band" }, // 新月衝擊波、裂縫、坑貼地；塵土雲、石塊立起來
   "lightning/thunderclap": { how: "band" }, // 衝擊波環、焦痕貼地；閃電、空中的環立起來
+  "impacts/heavy-landing": { how: "band" }, // 兩圈往外滾的塵環貼地；跳起來的小石子、揚起的塵立起來
   "custom/ice-spike-ring": { how: "part" }, // 地上的霜光貼地；冰刺（身後、身前兩層）立起來
   "custom/guard-wall": { how: "part" }, // 牆腳的亮線貼地；盾牆（身後、身前兩層）立起來
 };
