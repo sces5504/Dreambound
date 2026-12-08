@@ -3,7 +3,7 @@
  "items": [
   {
    "fx": "ice/frost-nova",
-   "why": "冰刺沿水平線往左右爆開（冰殼爆裂、寒冰衝刺原本用的；這兩招已換掉，下面是還在用它的）",
+   "why": "冰刺沿水平線往左右爆開",
    "family": "ice",
    "box": [
     125,
@@ -19,8 +19,24 @@
    "frames": 6,
    "where": [
     {
+     "where": "冰殼爆裂 skill.ice_block",
+     "fit": true
+    },
+    {
      "where": "冰川巨槌 skill.glacial_hammer",
      "fit": false
+    },
+    {
+     "where": "寒潮俯衝 skill.winter_dive",
+     "fit": true
+    },
+    {
+     "where": "寒冰衝刺 skill.ice_dash",
+     "fit": true
+    },
+    {
+     "where": "冰霜穹頂 skill.frost_dome",
+     "fit": true
     },
     {
      "where": "寒氣精華 essence.frostspread",
@@ -30,11 +46,15 @@
      "where": "寒霜震波 essence.frost_quake_core",
      "fit": false
     }
-   ]
+   ],
+   "after": "docs/img/fx_compare/flat/ice_frost-nova_after.png",
+   "fixed": "換成俯視的 custom/ice-spike-ring（照特效庫的 ice/frost-nova 改寫；地上的東西攤在一個橢圓上，前後 ÷ 左右 0.6）。原本用它的招都換了，下面列的是現在用新版本的",
+   "to": "custom/ice-spike-ring",
+   "toFamily": "ice"
   },
   {
    "fx": "nature/quake",
-   "why": "一道水平的裂縫＋震起的石板（碎骨衝撞原本用的；已換掉，下面是還在用它的）",
+   "why": "一道水平的裂縫＋震起的石板",
    "family": "slam",
    "box": [
     128,
@@ -49,6 +69,10 @@
    },
    "frames": 6,
    "where": [
+    {
+     "where": "碎骨衝撞 skill.bone_crusher",
+     "fit": true
+    },
     {
      "where": "鑽地突襲 skill.burrow",
      "fit": false
@@ -69,7 +93,11 @@
      "where": "EVENT_FX boss.land",
      "fit": false
     }
-   ]
+   ],
+   "after": "docs/img/fx_compare/flat/nature_quake_after.png",
+   "fixed": "換成俯視的 custom/quake-ring（照特效庫的 nature/quake 改寫；地上的東西攤在一個橢圓上，前後 ÷ 左右 0.6）。原本用它的招都換了，下面列的是現在用新版本的",
+   "to": "custom/quake-ring",
+   "toFamily": "slam"
   },
   {
    "fx": "impacts/ground-slam",
@@ -343,7 +371,7 @@
   },
   {
    "fx": "impacts/heavy-landing",
-   "why": "落地：兩團塵土往左右滾",
+   "why": "落地：兩圈塵土貼著地面往外滾（很扁，看起來像往左右滾）",
    "family": "slam",
    "box": [
     75,
@@ -422,11 +450,13 @@
      "where": "SKILL_FALLBACK_FX dash",
      "fit": false
     }
-   ]
+   ],
+   "after": "docs/img/fx_compare/flat/impacts_heavy-landing_after.png",
+   "fixed": "腳下的圓環前後拉開（前後 ÷ 左右從特效庫的 0.18 變成 0.3）；只拉貼地的那一層，往上噴的部分沒有拉長。所有用到它的招都一起變"
   },
   {
    "fx": "explosions/dirt-explosion",
-   "why": "土石爆炸：土柱往上、碎土沿地面線散開",
+   "why": "土石爆炸：土柱往上，土塊與塵土落在一條水平線上，炸開的那一圈與坑很扁",
    "family": "slam",
    "box": [
     124,
@@ -449,174 +479,15 @@
      "where": "月狼飛撲 skill.moon_pact_leap",
      "fit": false
     }
-   ]
-  },
-  {
-   "fx": "nature/earth-spike",
-   "why": "一排石刺沿水平線冒出來",
-   "family": "slam",
-   "box": [
-    98,
-    96,
-    124,
-    10
    ],
-   "image": "docs/img/fx_compare/flat/nature_earth-spike.png",
-   "cell": {
-    "w": 300,
-    "h": 300
-   },
-   "frames": 6,
-   "where": [
-    {
-     "where": "碎骨衝撞 skill.bone_crusher",
-     "fit": false
-    },
-    {
-     "where": "鑽地突襲 skill.burrow",
-     "fit": false
-    },
-    {
-     "where": "EVENT_FX miniboss.hit.blood_thorn",
-     "fit": false
-    },
-    {
-     "where": "EVENT_FX miniboss.hit.blood_thorn.sub",
-     "fit": false
-    }
-   ]
-  },
-  {
-   "fx": "nature/thorns",
-   "why": "一排荊棘沿水平線長出來",
-   "family": "nature",
-   "box": [
-    23,
-    183,
-    56,
-    3
-   ],
-   "image": "docs/img/fx_compare/flat/nature_thorns.png",
-   "cell": {
-    "w": 300,
-    "h": 300
-   },
-   "frames": 6,
-   "where": [
-    {
-     "where": "荊棘精華 essence.thorn_halo",
-     "fit": false
-    }
-   ]
-  },
-  {
-   "fx": "ice/icicle-fall",
-   "why": "冰錐落在一條水平線上",
-   "family": "ice",
-   "box": [
-    64,
-    68,
-    88,
-    7
-   ],
-   "image": "docs/img/fx_compare/flat/ice_icicle-fall.png",
-   "cell": {
-    "w": 300,
-    "h": 300
-   },
-   "frames": 6,
-   "where": [
-    {
-     "where": "暴雪降臨 skill.blizzard",
-     "fit": false
-    },
-    {
-     "where": "遊離晶簇 enemy.driftshard",
-     "fit": false
-    },
-    {
-     "where": "北境鐵誓 enemy.northoath",
-     "fit": false
-    },
-    {
-     "where": "凜冬獵王 enemy.winterking",
-     "fit": false
-    }
-   ]
-  },
-  {
-   "fx": "nature/poison-cloud",
-   "why": "毒雲貼著一條地面線飄",
-   "family": "nature",
-   "box": [
-    106,
-    105,
-    54,
-    1
-   ],
-   "image": "docs/img/fx_compare/flat/nature_poison-cloud.png",
-   "cell": {
-    "w": 300,
-    "h": 300
-   },
-   "frames": 6,
-   "where": [
-    {
-     "where": "毒霧足跡 skill.corrosive_trail",
-     "fit": false
-    },
-    {
-     "where": "AREA_FX circle.big",
-     "fit": false
-    },
-    {
-     "where": "苔囊 enemy.mossbladder",
-     "fit": false
-    }
-   ]
-  },
-  {
-   "fx": "nature/toxic-puddle",
-   "why": "毒池：扁扁一條，幾乎沒有前後",
-   "family": "nature",
-   "box": [
-    48,
-    48,
-    43,
-    2
-   ],
-   "image": "docs/img/fx_compare/flat/nature_toxic-puddle.png",
-   "cell": {
-    "w": 300,
-    "h": 300
-   },
-   "frames": 6,
-   "where": [
-    {
-     "where": "毒霧足跡 skill.corrosive_trail",
-     "fit": true
-    },
-    {
-     "where": "熔岩精華 essence.meltmark_seal",
-     "fit": false
-    },
-    {
-     "where": "囊砲重獸 enemy.despair_artillery",
-     "fit": false
-    },
-    {
-     "where": "EVENT_FX lava.ground",
-     "fit": true
-    },
-    {
-     "where": "SKILL_FALLBACK_FX zone",
-     "fit": true
-    }
-   ]
+   "after": "docs/img/fx_compare/flat/explosions_dirt-explosion_after.png",
+   "fixed": "換成俯視的 custom/dirt-burst（照特效庫的 explosions/dirt-explosion 改寫；地上的東西攤在一個橢圓上，前後 ÷ 左右 0.6）。原本用它的招都換了，下面列的是現在用新版本的",
+   "to": "custom/dirt-burst",
+   "toFamily": "slam"
   },
   {
    "fx": "shadow/shadow-tendrils",
-   "why": "觸手從一條地面線伸出來",
+   "why": "觸手從一灘很扁的暗池伸出來",
    "family": "shadow",
    "box": [
     56,
@@ -655,7 +526,192 @@
      "where": "EVENT_FX rmm.devoured",
      "fit": false
     }
-   ]
+   ],
+   "after": "docs/img/fx_compare/flat/shadow_shadow-tendrils_after.png",
+   "fixed": "腳下的圓環前後拉開（前後 ÷ 左右從特效庫的 0.17 變成 0.3）；只拉貼地的那一層，往上噴的部分沒有拉長。所有用到它的招都一起變"
+  },
+  {
+   "fx": "nature/earth-spike",
+   "why": "石刺往上冒，碎石與塵土沿一條水平線散開",
+   "family": "slam",
+   "box": [
+    98,
+    96,
+    124,
+    10
+   ],
+   "image": "docs/img/fx_compare/flat/nature_earth-spike.png",
+   "cell": {
+    "w": 300,
+    "h": 300
+   },
+   "frames": 6,
+   "where": [
+    {
+     "where": "碎骨衝撞 skill.bone_crusher",
+     "fit": false
+    },
+    {
+     "where": "鑽地突襲 skill.burrow",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX miniboss.hit.blood_thorn",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX miniboss.hit.blood_thorn.sub",
+     "fit": false
+    }
+   ],
+   "after": "docs/img/fx_compare/flat/nature_earth-spike_after.png",
+   "fixed": "換成俯視的 custom/earth-spike（照特效庫的 nature/earth-spike 改寫；地上的東西攤在一個橢圓上，前後 ÷ 左右 0.6）。原本用它的招都換了，下面列的是現在用新版本的",
+   "to": "custom/earth-spike",
+   "toFamily": "slam"
+  },
+  {
+   "fx": "nature/thorns",
+   "why": "一排荊棘沿水平線往右長出來（區段房門沿門線長的荊棘照舊用它：門本來就是一條線）",
+   "family": "nature",
+   "box": [
+    23,
+    183,
+    56,
+    3
+   ],
+   "image": "docs/img/fx_compare/flat/nature_thorns.png",
+   "cell": {
+    "w": 300,
+    "h": 300
+   },
+   "frames": 6,
+   "where": [
+    {
+     "where": "荊棘精華 essence.thorn_halo",
+     "fit": true
+    }
+   ],
+   "after": "docs/img/fx_compare/flat/nature_thorns_after.png",
+   "fixed": "換成俯視的 custom/thorn-ring（照特效庫的 nature/thorns 改寫；地上的東西攤在一個橢圓上，前後 ÷ 左右 0.6）。原本用它的招都換了，下面列的是現在用新版本的",
+   "to": "custom/thorn-ring",
+   "toFamily": "nature"
+  },
+  {
+   "fx": "ice/icicle-fall",
+   "why": "冰錐落下，碎冰與霜氣沿一條水平線散開",
+   "family": "ice",
+   "box": [
+    64,
+    68,
+    88,
+    7
+   ],
+   "image": "docs/img/fx_compare/flat/ice_icicle-fall.png",
+   "cell": {
+    "w": 300,
+    "h": 300
+   },
+   "frames": 6,
+   "where": [
+    {
+     "where": "暴雪降臨 skill.blizzard",
+     "fit": false
+    },
+    {
+     "where": "遊離晶簇 enemy.driftshard",
+     "fit": false
+    },
+    {
+     "where": "北境鐵誓 enemy.northoath",
+     "fit": false
+    },
+    {
+     "where": "凜冬獵王 enemy.winterking",
+     "fit": false
+    }
+   ],
+   "after": "docs/img/fx_compare/flat/ice_icicle-fall_after.png",
+   "fixed": "換成俯視的 custom/icicle-drop（照特效庫的 ice/icicle-fall 改寫；地上的東西攤在一個橢圓上，前後 ÷ 左右 0.6）。原本用它的招都換了，下面列的是現在用新版本的",
+   "to": "custom/icicle-drop",
+   "toFamily": "ice"
+  },
+  {
+   "fx": "nature/poison-cloud",
+   "why": "毒雲貼著一條地面線飄",
+   "family": "nature",
+   "box": [
+    106,
+    105,
+    54,
+    1
+   ],
+   "image": "docs/img/fx_compare/flat/nature_poison-cloud.png",
+   "cell": {
+    "w": 300,
+    "h": 300
+   },
+   "frames": 6,
+   "where": [
+    {
+     "where": "毒霧足跡 skill.corrosive_trail",
+     "fit": false
+    },
+    {
+     "where": "AREA_FX circle.big",
+     "fit": false
+    },
+    {
+     "where": "苔囊 enemy.mossbladder",
+     "fit": false
+    }
+   ],
+   "after": "docs/img/fx_compare/flat/nature_poison-cloud_after.png",
+   "fixed": "換成俯視的 custom/poison-fog（照特效庫的 nature/poison-cloud 改寫；地上的東西攤在一個橢圓上，前後 ÷ 左右 0.6）。原本用它的招都換了，下面列的是現在用新版本的",
+   "to": "custom/poison-fog",
+   "toFamily": "nature"
+  },
+  {
+   "fx": "nature/toxic-puddle",
+   "why": "毒池：側視的一條，幾乎沒有前後",
+   "family": "nature",
+   "box": [
+    48,
+    48,
+    43,
+    2
+   ],
+   "image": "docs/img/fx_compare/flat/nature_toxic-puddle.png",
+   "cell": {
+    "w": 300,
+    "h": 300
+   },
+   "frames": 6,
+   "where": [
+    {
+     "where": "毒霧足跡 skill.corrosive_trail",
+     "fit": true
+    },
+    {
+     "where": "熔岩精華 essence.meltmark_seal",
+     "fit": false
+    },
+    {
+     "where": "囊砲重獸 enemy.despair_artillery",
+     "fit": false
+    },
+    {
+     "where": "EVENT_FX lava.ground",
+     "fit": true
+    },
+    {
+     "where": "SKILL_FALLBACK_FX zone",
+     "fit": true
+    }
+   ],
+   "after": "docs/img/fx_compare/flat/nature_toxic-puddle_after.png",
+   "fixed": "換成俯視的 custom/toxic-pool（照特效庫的 nature/toxic-puddle 改寫；地上的東西攤在一個橢圓上，前後 ÷ 左右 0.6）。原本用它的招都換了，下面列的是現在用新版本的",
+   "to": "custom/toxic-pool",
+   "toFamily": "nature"
   }
  ]
 }

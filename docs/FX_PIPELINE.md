@@ -42,7 +42,7 @@
 - **`src/render/fx_player.js`（播放器）**：`play(list, ev, world, col, key)`、`anchor`、`ensureProjectile`／`projectileSpawn`／`projectileEnd`、`enemyRecipe`（敵人 → 區域）、
   `actorOf`（敵人精靈 → pixelfx actor）、`fxRamp`、`hexToRgb`。每個特效自己的事（大小選項、角度偏移、亮度上限…）不在播放器裡，在特效事實（下一節）。
   pixelfx 的碎石預設紫灰，播放器統一換成土色。
-- **`src/render/fx_custom/`**：`quake-ring`（俯視的地裂，`radius`＝判定半徑：裂縫從中心裂到邊緣、外圈弧形裂縫、石塊震起；照 `nature/quake` 改寫，碎骨衝撞）、`ground-zone`（依半徑縮放的持續危險地面：持續區域、奔燧身前、反芒環）、`bolt-link`（兩點間閃電：連鎖閃電、熔脊連鎖點燃、痛連）、`energy-beam`（可調長寬的光束：首領光束、刻輪光掃、逐光巨軀、定星射）、`crescent-wave`（飛行月牙斬波）、`sword-wave`（大片的飛行劍氣波，`radius`＝打擊半徑、`side`＝厚邊在哪一側：斷潮架式的暗潮波；crescent-wave 放大會被畫布切掉）、`claw-rake`（俯視爪擊，`length`×`width`＝矩形判定的長與寬，播放器 `fitWidth`：月契躍狼人的普攻；pixelfx 的 claw-swipe 是側視固定大小）、`spark-pop`（依半徑縮放的小爆點：逐風幼影的連環爆點；固定大小的命中特效放在半徑 0.35 格的爆點上會蓋住角色）、
+- **`src/render/fx_custom/`**：俯視的地面特效六個（照特效庫同名的側視特效改寫；地上的東西攤在一個橢圓上，前後 ÷ 左右 0.6，`radius`＝左右的半寬）：`toxic-pool`（毒池／熔岩池，照 `nature/toxic-puddle`）、`poison-fog`（貼地的毒霧，照 `nature/poison-cloud`）、`thorn-ring`（一圈荊棘，照 `nature/thorns`：荊棘精華）、`earth-spike`（石刺＋散在四周的碎石，照 `nature/earth-spike`；`height`＝石刺高度）、`icicle-drop`（冰錐落下＋散在四周的碎冰，照 `ice/icicle-fall`；落地時間跟原本一樣）、`dirt-burst`（土石爆炸，照 `explosions/dirt-explosion`）；`quake-ring`（俯視的地裂，`radius`＝判定半徑：裂縫從中心裂到邊緣、外圈弧形裂縫、石塊震起；照 `nature/quake` 改寫，碎骨衝撞）、`ground-zone`（依半徑縮放的持續危險地面：持續區域、奔燧身前、反芒環）、`bolt-link`（兩點間閃電：連鎖閃電、熔脊連鎖點燃、痛連）、`energy-beam`（可調長寬的光束：首領光束、刻輪光掃、逐光巨軀、定星射）、`crescent-wave`（飛行月牙斬波）、`sword-wave`（大片的飛行劍氣波，`radius`＝打擊半徑、`side`＝厚邊在哪一側：斷潮架式的暗潮波；crescent-wave 放大會被畫布切掉）、`claw-rake`（俯視爪擊，`length`×`width`＝矩形判定的長與寬，播放器 `fitWidth`：月契躍狼人的普攻；pixelfx 的 claw-swipe 是側視固定大小）、`spark-pop`（依半徑縮放的小爆點：逐風幼影的連環爆點；固定大小的命中特效放在半徑 0.35 格的爆點上會蓋住角色）、
   `ice-hammer`（俯視的冰槌砸下：影子變大、槌頭在 `fall` 秒落地 → 白閃、衝擊環、地裂、碎冰；`size`（槌頭寬的一半，像素）、`aim`、`fall`；冰川巨槌的起手 cast 配方，fall＝施放＋延遲，正好在判定那一刻落地）、
   `cone-wave`（俯視的扇形衝擊波：幾道弧形波前從原點推到判定半徑、掃過的扇形閃遞色光；`radius`（配方 `fit: true`）、`halfArc`（配方 `evOpts: ["halfArc"]`，事件沒有就讀判定形狀）、`aim`：湮滅戰吼的 20 格 60° 扇形）、
   `blade-cyclone`（俯視的繞身旋斬，radius＝打擊半徑：交鋒旋轉型、凜冬獵王旋風的每次判定；pixelfx 的 spin-slash 是側視扁環）、
@@ -61,7 +61,7 @@
 | 沒有大小選項時的原始半徑（像素）、圖樣中心浮在原點上方多高 | `raw`、`rise` | `fxFit()`（整個特效照「判定大小 ÷ raw」縮放） |
 | 這次判定多大 | `hitSize()` | 播放器 |
 | 原圖方向偏移、手的位置與抬高、只在旋轉時補 | `angleOffset`、`hand`、`lift`、`turnOnly`；`handShift()` | 播放器 |
-| 腳下的圓環太扁（像一條線）：播放時把貼地那一層前後拉開到 0.3（斜視角） | `flat`；`fxGround()` | 播放器 → `pixelfx_scale.js` 的 `band` |
+| 腳下的圓環太扁（像一條線）：播放時把貼地那一層前後拉開到 0.3（斜視角） | `flat`（＋`flatR`：圓環的半徑，量到的寬度比圓環大很多時才寫）；`fxGround()` | 播放器 → `pixelfx_scale.js` 的 `band` |
 | 亮度上限、漂浮高度（當投射物本體時往下補） | `maxLight`、`float` | 播放器 |
 | 聲音家族（命中震動的輕重也看它） | `family`，沒寫的看分類；`fxFamily()` | `src/audio/fx_sounds.js`、`src/render/skill_fx.js` |
 | 會畫出身體（配方要寫 `actor`） | `body`；`drawsDummy()` | 內容規約 |
@@ -75,12 +75,12 @@
 |---|---|---|---|
 | 原本的 pixelfx | `src/vendor/pixelfx/fx/<分類>/<名>.js` | `<分類>/<名>`（例 `ice/frost-nova`） | 244 |
 | 擴充版 pixelfx-extended | `src/vendor/pixelfx_ext/fx/<分類>/<名>.js` | `ext/<分類>/<名>`（例 `ext/lightning/storm-sigil`） | 172 |
-| 專案自製 | `src/render/fx_custom/<名>.js` | `custom/<名>` | 20 |
+| 專案自製 | `src/render/fx_custom/<名>.js` | `custom/<名>` | 26 |
 
 - 擴充版是原本那個特效庫的延伸版（github.com/hanhandi-git/pixelfx-extended，MIT；授權與來源聲明在資料夾裡的 `LICENSE`、`NOTICE.md`），整份原樣放進來，**有自己的核心程式**（`src/vendor/pixelfx_ext/core/`，比原本的新）。兩邊都不要改。
 - **兩邊都有的特效（244 個）一律用原本的**：`ext/` 只登記原本沒有的 172 個。擴充版資料夾裡同名的檔案留著不用（其中 `fire/fireball`、`ui/combo-counter` 內容跟原本的不同）。
 - 名稱 → 檔案只有一份對應：`fxFile(name)`（寫在 `src/content/fx_files.js`，從 `fx_facts.js` 拿）。兩套核心各畫各的：`src/render/pixelfx_cores.js`（`ext/` 的特效用擴充版的 `createFx`；擴充版的核心第一次用到才下載；護欄與通用縮放兩邊都裝了，所以 `fit: true`、`scale` 對 `ext/` 一樣有效）。
-- **挑特效怎麼找**：先看原本的，再看 `ext/`。`src/content/fx_measured.js` 列出全部 436 個名稱與每個實際畫到的範圍（`box`＝[左, 右, 上, 下]）；想知道樣子：每個特效檔案的 `meta`（或開頭的註解）有一段英文描述；要看圖就用 `tools/fx_compare/render.mjs` 的 `renderStrip` 離線畫成 PNG。
+- **挑特效怎麼找**：先看原本的，再看 `ext/`。`src/content/fx_measured.js` 列出全部 442 個名稱與每個實際畫到的範圍（`box`＝[左, 右, 上, 下]）；想知道樣子：每個特效檔案的 `meta`（或開頭的註解）有一段英文描述；要看圖就用 `tools/fx_compare/render.mjs` 的 `renderStrip` 離線畫成 PNG。
 - 擴充版多的分類與能不能當技能特效（禁用清單在 `fx_facts.js`，規則先去掉 `ext/` 再比）：
   - 可以用：`melee`（12 個新的刀光）、`lightning`（7）、`arcane`、`impacts`、`spawn`、`thrown`（飛行的暗器）、`ninjutsu`、`senjutsu`、`dragonball`、`kami`、`fanren`、`konosuba`、`miku`、`dnf`——個別禁用的除外（畫物件或人物的、整個畫面閃白的）。
   - 不能當技能特效：`weapons`（武器擺設）、`world`（整張戰鬥地圖）、`mobs`（小怪本體）、`pickups`、`ui`。這些留在庫裡，場景、介面、過場可以直接用。

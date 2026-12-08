@@ -115,10 +115,10 @@ const essenceFx = {
   ...FX("aperture_mirror", "#a8d8ff", "ecr_aperture", [e("arcane/spell-charge", { at: "hero", speed: 1.6, light: 0.3 }), ...riseAura(onBuff("ecrAperture"), { count: 9 })]), // 法力湧現；加成期間往上飄的藍色光點（使用者指示 2026-12-03：持續型增益期間身上要有特效）
   ...FX("lightreturn_channel", "#fff0b0", "ecr_lightreturn", [e("lightning/zap-hit", { at: "hero", speed: 2, light: 0.2 })]), // 光回流
   ...FX("frostledger_wedge", "#a8e0ff", "ecr_frostledger", [e("ice/freeze", { speed: 1.5, light: 0.3 })]), // 凍結暈眩
-  ...FX("frostspread", "#b8e8ff", "ecr_frostspread", [e("ice/frost-nova", { speed: 1.2, light: 0.35 })]), // 寒氣擴散
+  ...FX("frostspread", "#b8e8ff", "ecr_frostspread", [e("custom/ice-spike-ring", { speed: 1.2, light: 0.35, opts: { radius: 104 } })]), // 寒氣擴散
   ...FX("rimeglass_cup", "#bff0ff", "ecr_rimeglass", [e("holy/heal", { at: "hero", speed: 1.4 })]), // 盾化為生命
   ...FX("edgewell_bough", "#e0a070", "ecr_edgewell", [...riseAura(onBuff("ecrEdgewell"), { count: 9, speed: 1.3 })]), // 飲鋒：攻擊力上升期間往上飄的銅色光點（使用者指示 2026-12-03：持續型增益期間身上要有特效；原本的 status/rage 會把替身人形畫在英雄身上）
-  ...FX("meltmark_seal", "#ff7030", "ecr_meltmark", [e("nature/toxic-puddle", { life: 4, layer: "back", light: 0.35 })]), // 地上熔岩
+  ...FX("meltmark_seal", "#ff7030", "ecr_meltmark", [e("custom/toxic-pool", { life: 4, layer: "back", light: 0.35 })]), // 地上熔岩
   ...FX("lastmark_sliver", "#f0f0f0", "ecr_lastmark", [e("impacts/crit-hit", { speed: 1.3, light: 0.4 })]), // 處決
   ...FX("startle_plume", "#e0c090", "ecr_startle", [...orbitAura(brief(0.6), { count: 2, speed: 2 })]), // 受驚加速（繞身的兩顆光點；原本的 status/haste 會畫出替身人形）
   ...FX("clearwater_disc", "#80c8ff", "ecr_clearwater", [e("water/splash", { at: "hero", speed: 1.4 })]), // 淨水洗去元素

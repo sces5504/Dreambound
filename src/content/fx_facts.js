@@ -17,6 +17,7 @@ import { FX_MEASURED } from "./fx_measured.js"; // 量測工具產生的：有�
  *   配方只寫 fit: true（怎麼縮放由這裡決定）；換算在最下面的 fxFit。
  *   flat＝特效腳下那個圓環「前後 ÷ 左右」的比例（特效庫畫得很扁，像一條線；數字抄自特效庫的程式）：播放時把貼地的那一層
  *     前後拉開到 GROUND_TILT（斜視角看地上的圓；往上噴的煙、石頭、閃電不跟著拉長）。見最下面的 fxGround；
+ *     flatR＝那個圓環最大的半徑（像素；只有沒有大小選項、而且量到的寬度比圓環大很多的特效要寫，用來算「貼地那一層」多厚）；
  *   angleOffset＝原圖方向偏移（特效庫的刀光是側視「面向右」、弧形偏上，轉一點才對準）；
  *   hand＝側視人物「手上」的發射點（特效庫程式裡的 HX/HY，相對原點的像素）；lift＝補正後往上抬幾像素（配方沒寫 dy 時用）；
  *   turnOnly＝只在旋轉時補手的位置（不旋轉的用法本來就是側視的手高，例：燼角伏獸抓住）；見 handShift；
@@ -66,7 +67,10 @@ const FACTS = {
   "projectiles/plasma-shot": { size: "size" },
   "projectiles/laser-bolt": { size: "length", family: "beam" },
   // ---- 只有聲音家族跟分類不同的 ----
-  "impacts/heavy-landing": { family: "slam" }, "nature/earth-spike": { family: "slam" }, "explosions/dirt-explosion": { family: "slam" },
+  "impacts/heavy-landing": { family: "slam", flat: 0.18 }, // flat：往外滾的兩圈塵土（特效庫的塵環 sy 0.2、塵土的前後速度 0.16）
+  "explosions/dirt-explosion": { family: "slam" },
+  "shadow/shadow-tendrils": { flat: 0.17, flatR: 47 }, // flat：觸手冒出來的那一灘暗池（特效庫 floorPool 的 0.17、半徑 40 加外緣）
+  "nature/earth-spike": { family: "slam" },
   "impacts/hit-spark": { family: "blunt" }, "impacts/blunt-hit": { family: "blunt" }, "impacts/crit-hit": { family: "blunt" }, "impacts/bullet-impact": { family: "blunt" },
   "impacts/ricochet": { family: "blunt" }, "impacts/hit-flash": { family: "blunt" }, "impacts/parry": { family: "blunt" },
   "shadow/black-hole": { family: "implosion" }, "shadow/eclipse": { family: "implosion" }, "water/whirlpool": { family: "implosion" },
@@ -90,6 +94,9 @@ const FACTS = {
   "custom/crescent-wave": { family: "blade" },
   "custom/sword-wave": { size: "radius", family: "blade" }, "custom/arc-sweep": { size: "radius", family: "blade" }, "custom/crescent-slash": { size: "radius", family: "blade" },
   "custom/claw-rake": { size: "length", width: "width", family: "blade" }, "custom/cleave-crack": { size: "length", width: "width", family: "slam" },
+  // 俯視的地面特效（照特效庫同名的側視特效改寫，票 #20）：地上的東西攤在一個橢圓上，radius＝左右的半寬；家族跟原本的一樣
+  "custom/toxic-pool": { size: "radius", family: "nature" }, "custom/poison-fog": { size: "radius", family: "nature" }, "custom/thorn-ring": { size: "radius", family: "nature" },
+  "custom/earth-spike": { size: "radius", family: "slam" }, "custom/icicle-drop": { size: "radius", family: "ice" }, "custom/dirt-burst": { size: "radius", family: "slam" }, // radius＝碎石／碎冰散多遠（石刺、冰錐本身的大小不跟著變）
   "custom/quake-ring": { size: "radius", family: "slam" }, // 俯視的地裂（照 nature/quake 改寫）：家族跟它一樣
   "custom/jaw-chomp": { size: "radius", family: "blunt" }, "custom/spark-pop": { size: "radius", family: "blunt" },
   "custom/ice-spike-ring": { size: "radius", family: "ice" }, "custom/frost-cone": { size: "radius", family: "ice" }, "custom/cone-wave": { size: "radius", family: "shadow" },
@@ -231,7 +238,7 @@ const GROUND_TILT = 0.3;
 export function fxGround(name, opts = {}) {
   const f = fxFacts(name);
   if (!(f.flat > 0) || f.flat >= GROUND_TILT) return null;
-  const reach = (f.size && typeof opts[f.size] === "number" ? opts[f.size] : null) ?? fxMeasured(name)?.opts?.[f.size] ?? Math.max(...(fxMeasured(name)?.box ?? [60]).slice(0, 2));
+  const reach = (f.size && typeof opts[f.size] === "number" ? opts[f.size] : null) ?? fxMeasured(name)?.opts?.[f.size] ?? f.flatR ?? Math.max(...(fxMeasured(name)?.box ?? [60]).slice(0, 2));
   return { ky: GROUND_TILT / f.flat, band: reach * f.flat * 1.2 };
 }
 

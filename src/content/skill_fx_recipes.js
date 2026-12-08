@@ -123,5 +123,5 @@ export const ESSENCE_FX = {
   "essence.refract_prism": { color: "#fff0c0", procKind: "prism", proc: [e("arcane/mana-burst", { at: "hero", speed: 2, light: 0.4 })] }, // 折光稜：折射的光與符文
   "essence.dusk_core": { color: "#b890ff", procKind: "void", proc: [e("explosions/implosion", { light: 0.5 })] }, // 暮核：暗屬性內爆
   "essence.return_rivet": { color: "#c8f0ff", procKind: "blade", proc: [e("melee/dagger-flurry", { turn: true, speed: 1.4 })] }, // 回鋒鉚：飛刃追斬
-  "essence.thorn_halo": { color: "#b0e070", procKind: "aura", proc: [e("custom/ground-zone", { at: "hero", follow: true, fit: true, hold: "seconds", layer: "back", light: 0.15, opts: { motes: 0.6 } }), e("nature/thorns", { at: "hero", follow: true, speed: 1.4 })] }, // 反芒環：跟著英雄、整整 3 秒的荊棘光環（大小＝判定半徑）＋起手荊棘（原本只有一次不跟隨的荊棘，稽核 B15）
+  "essence.thorn_halo": { color: "#b0e070", procKind: "aura", proc: [e("custom/ground-zone", { at: "hero", follow: true, fit: true, hold: "seconds", layer: "back", light: 0.15, opts: { motes: 0.6 } }), e("custom/thorn-ring", { at: "hero", follow: true, fit: true, speed: 1.4 })] }, // 反芒環：跟著英雄、整整 3 秒的荊棘光環（大小＝判定半徑）＋起手荊棘（原本只有一次不跟隨的荊棘，稽核 B15）
 };

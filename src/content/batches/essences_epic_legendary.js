@@ -157,7 +157,7 @@ behaviors.mod_guiding_rift = { kinds: ["roommod"], validate: () => [] };
 import { onBuff, brief, orbitAura, riseAura, ringAura, glintAura } from "../buff_fx.js"; // 持續型增益的身上特效零件
 const fx = (name, o = {}) => ({ fx: name, ...o });
 const essenceFx = {
-  "essence.frost_quake_core": { color: "#b8e4ff", procKind: "elFrostQuake", proc: [fx("ice/frost-nova", { speed: 1.4, light: 0.35 })] }, // 寒冷衝擊波
+  "essence.frost_quake_core": { color: "#b8e4ff", procKind: "elFrostQuake", proc: [fx("custom/ice-spike-ring", { speed: 1.4, light: 0.35, opts: { radius: 104 } })] }, // 寒冷衝擊波
   "essence.cold_apathy_scale": { color: "#a8d0f0", procKind: "elApathyArmor", proc: [fx("impacts/shield-block", { at: "hero", speed: 1.5 })] }, // 寒甲
   "essence.bloom_graft": { color: "#f0b0d8", procKind: "elBloomHeal", proc: [fx("nature/healing-bloom", { at: "hero", speed: 1.6, light: 0.25 })] }, // 綻放治療
   "essence.mercy_vein": { color: "#c0f0d0", procKind: "elMercyHeal", proc: [fx("holy/heal", { at: "hero", speed: 1.8, light: 0.2 })] }, // 吸血回復
