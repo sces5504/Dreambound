@@ -106,15 +106,25 @@ void main() {
 }`;
 
 // 取亮部（同 1.10 的 BRIGHT：亮的 ×0.45＋不受光的部分 ×0.75）
+// spread＝0：四分之一解析度剛好是畫面的 1/4（畫面 ≤ 參考寬）→ 四個雙線性取樣＝16 個像素，同 #36。
+// spread > 0：畫面比參考寬大，一格泛光蓋住畫面 4 格以上 → 4×4 個雙線性取樣、間隔 spread 個畫面像素，整格都取到（小亮點才不會時有時無；S13）。
 const BRIGHT = /* glsl */ `
-uniform sampler2D tLit, tScene; uniform vec2 texel; varying vec2 vUv;
+uniform sampler2D tLit, tScene; uniform vec2 texel; uniform float spread; varying vec2 vUv;
 void main() {
   vec3 c = vec3(0.0); float un = 0.0;
-  for (int i = 0; i < 4; i++) { // 四分之一解析度：四個雙線性取樣＝16 個像素
-    vec2 o = vec2(i == 1 || i == 3 ? 1.0 : -1.0, i >= 2 ? 1.0 : -1.0) * texel;
-    c += texture2D(tLit, vUv + o).rgb; un += 1.0 - texture2D(tScene, vUv + o).a;
+  if (spread <= 0.0) {
+    for (int i = 0; i < 4; i++) { // 四分之一解析度：四個雙線性取樣＝16 個像素
+      vec2 o = vec2(i == 1 || i == 3 ? 1.0 : -1.0, i >= 2 ? 1.0 : -1.0) * texel;
+      c += texture2D(tLit, vUv + o).rgb; un += 1.0 - texture2D(tScene, vUv + o).a;
+    }
+    c *= 0.25; un *= 0.25;
+  } else {
+    for (int i = 0; i < 16; i++) {
+      vec2 o = (vec2(float(i - (i / 4) * 4), float(i / 4)) - 1.5) * spread * texel;
+      c += texture2D(tLit, vUv + o).rgb; un += 1.0 - texture2D(tScene, vUv + o).a;
+    }
+    c *= 0.0625; un *= 0.0625;
   }
-  c *= 0.25; un *= 0.25;
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
   gl_FragColor = vec4(c * smoothstep(0.72, 1.07, lum) * 0.45 + c * un * 0.75, 1.0);
 }`;
@@ -189,7 +199,7 @@ export function createPost(renderer) {
     uShadows: { value: 1 }, uShadowDark: { value: 0.6 }, uHasTerrain: { value: 0 },
   });
   const blur = mat(BLUR, { tMap: { value: null }, dir: { value: v2() } });
-  const bright = mat(BRIGHT, { tLit: { value: null }, tScene: { value: null }, texel: { value: v2() } });
+  const bright = mat(BRIGHT, { tLit: { value: null }, tScene: { value: null }, texel: { value: v2() }, spread: { value: 0 } });
   const final = mat(FINAL, {
     tLit: { value: null }, tBlur: { value: null }, tBloomA: { value: null }, tBloomB: { value: null }, res: { value: v2() },
     time: { value: 0 }, aberration: { value: 0 }, flash: { value: 0 }, bloomStrength: { value: 0.85 }, desat: { value: 0 }, dofOn: { value: 1 },
@@ -260,7 +270,9 @@ export function createPost(renderer) {
       // 景深：一半解析度的模糊畫面
       if (P.dof.on) { blurPass(rt.lit, rt.halfA, 1.5, 0, rw, rh); blurPass(rt.halfA, rt.halfB, 0, 1.5); }
       // 泛光：四分之一解析度
-      bright.uniforms.tLit.value = rt.lit.texture; bright.uniforms.tScene.value = rt.scene.texture; bright.uniforms.texel.value.set(1 / rw, 1 / rh);
+      // 畫面 ≤ 參考寬：同 #36（±1 個畫面像素、四個取樣）；更寬：4×4 個取樣、間隔 寬÷參考寬 個畫面像素，蓋滿一格泛光（＝畫面的 4 × 寬÷參考寬 格）
+      bright.uniforms.tLit.value = rt.lit.texture; bright.uniforms.tScene.value = rt.scene.texture;
+      bright.uniforms.texel.value.set(1 / w, 1 / h); bright.uniforms.spread.value = w > rw ? w / rw : 0;
       pass(bright, rt.qA);
       blurPass(rt.qA, rt.qB, 1, 0); blurPass(rt.qB, rt.qA, 0, 1); // 同 1.10 的 halfA
       blurPass(rt.qA, rt.eA, 1.5, 0); blurPass(rt.eA, rt.eB, 0, 2); blurPass(rt.eB, rt.eA, 2, 0); // 同 1.10 的 quarterA

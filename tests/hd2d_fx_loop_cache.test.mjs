@@ -41,7 +41,13 @@ export default {
         const first = pixelsOf(page, s1), hits = page.loops.stats.hits;
         const s2 = paint(page, [a]).get(a.id);
         t.eq(page.loops.stats.hits, hits + 1, `${name}：同一格第二次是抄的`);
-        t.ok(s2.w === s1.w && s2.h === s1.h && s2.ox === s1.ox && s2.oy === s1.oy && same(pixelsOf(page, s2), first), `${name}：抄回來的跟畫的一樣`);
+        const replayed = pixelsOf(page, s2);
+        t.ok(s2.w === s1.w && s2.h === s1.h && s2.ox === s1.ox && s2.oy === s1.oy && same(replayed, first), `${name}：抄回來的跟畫的一樣`);
+        // 全新的實例（同一個編號＝同一種花紋）在全新的特效頁上、同一個時間直接畫：跟抄回來的一樣＝畫面真的只看時間＋選項（模組沒有藏著的狀態）
+        const fresh = createFxStore({ modules }), b = fresh.spawn(name, 0, 0, {}, {}), page2 = createFxPage();
+        b.fx.update(a.fx.t);
+        const s3 = paint(page2, [b]).get(b.id);
+        t.ok(page2.loops.stats.hits === 0 && s3 && same(pixelsOf(page2, s3), replayed), `${name}：全新實例直接畫＝抄回來的`);
         checked++;
       }
     }

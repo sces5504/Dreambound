@@ -57,7 +57,7 @@
 
 ## 效能拆解
 
-量測頁 `/demos/perf/?view=hd2d`（加 `&auto=1` 自動開始；`&res=full`＝內部解析度用裝置的全解析度，不加＝`RENDER_W` 1240）。每個場景多兩行：
+量測頁 `/demos/perf/?view=hd2d`（加 `&auto=1` 自動開始；`&res=full`＝內部解析度用裝置的全解析度，不加＝`RENDER_W` 1240；S13 起 `RENDER_W` 是 2480＝全解析度、最寬 2480，原本的寬用 `&res=1240`）。每個場景多兩行：
 
 - **拆解（平均 ms）**：
   - 貼圖＝畫新格（`stats.paint`）＋上傳（`stats.upload`，WebGL 指令送出的時間）
