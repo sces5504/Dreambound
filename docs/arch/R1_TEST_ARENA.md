@@ -148,7 +148,7 @@
 兩個子代理分頭看（照規範、照規格）。照規格那一邊自己另外做了一套比對工具重跑：1319 個測試、2783 個世界，建好時、每一步、結束時的指紋跟開工前 0 差異；斷言行與測試名單沒變；`npm test` 1339 過。
 
 **修掉的**
-- `docs/img/moon_werewolf_2026-12-03.png` 在 `aa5b3d9` 被 commit 了（ARCH_REVIEW 寫明不能 commit）→ 從版本控制拿掉（檔案留在本機）。**它還在 `aa5b3d9` 的歷史裡**；分支還沒推送，要不要改寫歷史把它徹底拿掉由使用者決定。
+- `docs/img/moon_werewolf_2026-12-03.png` 在 `aa5b3d9` 被 commit 了（ARCH_REVIEW 寫明不能 commit）→ 從版本控制拿掉（檔案留在本機）。它還在 `aa5b3d9` 的歷史裡；使用者 2026-12-08 決定不改寫歷史。
 - `tests/arena.mjs` 檔頭說「createWorld 只在這裡呼叫」不是事實（例外清單的檔也呼叫）→ 改寫，並補上漏列的小工具。
 - 搬完後沒用到的 `const content = sharedContent()`（`audit_sim_fixes`、`required_b`）→ 刪掉。
 - 自動檢查的規則 2 太窄（欄位順序一換就抓不到；`ay: 0.5` 會誤判）→ 改成看一行裡的欄位，不管順序與引號；另外抓「把 attack、dodge 都寫成 false」的寫法。`flow.test.mjs` 那一步專用的命令因此進了例外清單。
