@@ -17,6 +17,6 @@ export const ZONE_PAINTERS = Object.assign({}, ...ALL.map((p) => p.painters ?? {
 export const ZONE_STYLED = Object.assign({}, ...ALL.map((p) => p.styled ?? {}));
 export const ZONE_THEMES = Object.assign({}, ...ALL.map((p) => p.themes ?? {}));
 // 選用：projectiles＝投射物 style → 畫法 (ctx, em, p, c, world)（draw_world.js drawProjectile）；
-//   draws＝每幀額外畫的東西 [{ top(sctx, ectx, c, world, rc)?, overlay(octx, world, rc)? }]（renderer.js：top 在前景特效之後、overlay 在覆蓋層最後）。
+//   draws＝每幀額外的東西 [{ update(world, rc)?, top(sctx, ectx, c, world, rc)?, overlay(octx, world, rc)? }]（renderer.js：update 在更新步驟裡（生成特效、加光源；不能畫）、top 在前景特效之後、overlay 在覆蓋層最後；top／overlay 只能畫、不能改畫面狀態）。
 export const ZONE_PROJECTILES = Object.assign({}, ...ALL.map((p) => p.projectiles ?? {}));
 export const ZONE_DRAWS = ALL.flatMap((p) => p.draws ?? []);

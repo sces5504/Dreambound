@@ -30,9 +30,12 @@ import { createRoomFx } from "./room_fx.js";
 // 使用者 2026-12-03「視角稍微遠一點」：原本是 480 取整數倍（實際 455–600 不等，看螢幕），改成固定 580（遠約 15–20%）；同日「再稍微拉遠一點點」→ 620。只影響畫面，不影響模擬。
 const TARGET_W = 620;
 
-/** box：畫在頁面上的小框（圖鑑特效預覽），大小跟著畫布元素而不是整個視窗。 */
-export function createRenderer(canvas, { assets, content = null, box = false }) {
-  const post = createPost(canvas);
+/**
+ * box：畫在頁面上的小框（圖鑑特效預覽），大小跟著畫布元素而不是整個視窗。
+ * post：後製（不給＝WebGL，src/render/post.js；node 裡的測試給假的，tests/render_rig.mjs）。
+ */
+export function createRenderer(canvas, { assets, content = null, box = false, post: postOverride = null }) {
+  const post = postOverride ?? createPost(canvas);
   const vfx = createVfx();
   const fx = createFxBridge();
   const extraFx = [...(content ? fxNamesIn(content) : []), ...assets.bindings.filter((b) => b.asset?.type === "effect").map((b) => b.asset.effect)]; // 技能／精華配方＋素材清單（營火、祭壇、狀態…）的特效
@@ -202,12 +205,17 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
   rc.headTopOf = draw.headTopOf; // 敵人頭頂的高度：血條、護盾條、頭上的記號共用
   rc.heroSpriteOf = draw.heroSpriteOf; // fx_player：配方寫 actor: "hero" 的特效用英雄自己的精靈當身體（不然會畫出 pixelfx 的替身人形）
   rc.spriteOf = draw.spriteOf; // fx_player：死亡、閃現等特效用敵人自己的精靈當身體
-  const { drawLighting } = createLighting(rc);
+  const { updateLighting, drawLighting } = createLighting(rc);
   const { drawOverlayUi } = createOverlay(rc);
   const { blit, shadow, drawTufts, drawProp, drawHero, drawEnemy, drawProjectile, drawAltar, drawGroundItem, drawHeldItem, drawDoors, drawCanopies } = draw;
 
-  // ---------- 每幀繪製 ----------
-  function render(world, dt, view) {
+  // ---------- 每幀：更新狀態（update）→ 畫一幀（drawFrame）----------
+  // 畫面狀態（特效時間、預警、持續效果、房門特效、殘影、樹冠淡出…）只在 update 改；drawFrame 只讀、只畫。
+  // 這樣跳過畫一幀（只 update）再畫，結果跟每幀都畫一樣（tests/render_update.test.mjs），之後的 HD-2D 畫面也能共用同一份狀態（docs/hd2d/S1_UPDATE_DRAW_SPLIT.md）。
+  let frameCam = null; // 這一幀的鏡頭左上角 { x, y }（世界像素，含震動、取整數）；update 算、drawFrame 用；null＝沒有房間（畫黑底）
+
+  /** 更新步驟：推進畫面時間 dt 秒、照模擬狀態更新畫面狀態。不畫任何東西。render 每幀呼叫一次；只想更新不畫（跳幀、背景）也可以直接呼叫。 */
+  function update(world, dt, view) {
     rc.noText = view === "title"; // 標題示範戰鬥：不畫浮空字（overlay.js）
     if (lastWin !== sizeKey()) resize();
     juice.time += dt;
@@ -223,25 +231,46 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
     if (juice.desat > 0 && juice.desat < 0.85) juice.desat = Math.min(0.85, juice.desat + dt * 0.6);
     if (juice.wave) { juice.wave.t += dt; if (juice.wave.t > 0.6) juice.wave = null; }
 
+    if (!world || world !== groundWorld) { frameCam = null; return; }
+
+    cam.shake = Math.max(0, cam.shake - dt * 2.2);
+    // 讓英雄與鏡頭的相對位移是整數像素，英雄在畫面上不會 ±1 像素閃動
+    const ch = camHero(world), hx = ch.x * PX, hy = ch.y * PX;
+    frameCam = { x: Math.round(hx) - Math.round(hx - cam.x) + Math.round(shakeOffset(0)), y: Math.round(hy) - Math.round(hy - cam.y) + Math.round(shakeOffset(1)) };
+    const c = frameCam;
+
+    // 預警：追蹤踩踏之類會移動的範圍，形狀跟著模擬實體（持續範圍 zone 不用）
+    for (const tele of vfx.telegraphs.values()) {
+      if (tele.zone) continue;
+      const area = world.entities.find((e) => e.id === tele.areaId);
+      if (area?.alive) tele.shape = area.shape;
+    }
+    // 死亡溶解播完的屍體收掉
+    for (let i = corpses.length - 1; i >= 0; i--) if (juice.time - corpses[i].born > corpses[i].life) corpses.splice(i, 1);
+    draw.update(world, c); // 殘影、受擊彈性、投射物本體、祭壇光柱、敵人姿勢、樹冠淡出（src/render/draw_world.js）
+    roomFx.update(world); // 房門、出口、傳送祭壇的特效（src/render/room_fx.js）
+    for (const d of ZONE_DRAWS) d.update?.(world, rc); // 區域包照模擬狀態生成的特效（例：三誓斷界者的適應球、終局光柱）
+    rc.mirage.update(world); // 迷惘時畫面邊緣的粉紅
+    updateLighting(world); // 暗場
+    ambient.update(dt, c, W, H); // 飄葉
+  }
+
+  /** 畫一幀：把畫面狀態與模擬狀態畫到四張畫布，交給後製。只讀，不改任何狀態（先呼叫過 update）。 */
+  function drawFrame(world) {
     const sctx = scene.ctx, lctx = light.ctx, ectx = emissive.ctx, octx = overlay.ctx;
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     octx.clearRect(0, 0, W, H);
     ectx.globalCompositeOperation = "source-over";
     ectx.fillStyle = "#000"; ectx.fillRect(0, 0, W, H);
 
-    if (!world || world !== groundWorld) {
+    if (!frameCam || !world || world !== groundWorld) {
       sctx.fillStyle = "#0b1012"; sctx.fillRect(0, 0, W, H);
       lctx.fillStyle = "#808080"; lctx.fillRect(0, 0, W, H);
       post.render(scene.canvas, light.canvas, emissive.canvas, overlay.canvas, { time: juice.time, flash: juice.flash, flashColor: juice.flashColor });
       return;
     }
 
-    cam.shake = Math.max(0, cam.shake - dt * 2.2);
-    // 讓英雄與鏡頭的相對位移是整數像素，英雄在畫面上不會 ±1 像素閃動
-    const ch = camHero(world), hx = ch.x * PX, hy = ch.y * PX;
-    const camX = Math.round(hx) - Math.round(hx - cam.x) + Math.round(shakeOffset(0));
-    const camY = Math.round(hy) - Math.round(hy - cam.y) + Math.round(shakeOffset(1));
-    const c = { x: camX, y: camY };
+    const c = frameCam, camX = c.x, camY = c.y;
 
     // 1. 地面
     sctx.fillStyle = "#0c1210"; sctx.fillRect(0, 0, W, H);
@@ -249,8 +278,6 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
 
     // 2. 預警（預警進度用對應時鐘）
     vfx.drawGround(sctx, ectx, c, (tele) => {
-      const area = world.entities.find((e) => e.id === tele.areaId);
-      if (area?.alive) { tele.shape = area.shape; }
       const now = clockNow(world, tele.clock);
       return (now - tele.startTick) / Math.max(1, tele.hitTick - tele.startTick);
     });
@@ -283,28 +310,22 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
     for (const v of chaosVortices(world)) drawables.push({ y: v.y, draw: () => drawChaosVortex(sctx, ectx, v, c, juice.time) }); // 混沌漩渦（3 選 1 的上方）
     for (const t of world.burningTrees ?? []) drawables.push({ y: t.y + 0.1, draw: () => draw.drawTreeFire(sctx, ectx, t, c) });
     if (world.loot.merchant && !world.loot.merchantHidden) drawables.push({ y: world.loot.merchant.y, draw: () => draw.drawMerchant(sctx, ectx, world.loot.merchant, c, world) }); // 無人商店（樞光庭起點房）不畫商人
-    for (let i = corpses.length - 1; i >= 0; i--) {
-      const cp = corpses[i];
-      if (juice.time - cp.born > cp.life) { corpses.splice(i, 1); continue; }
-      drawables.push({ y: cp.y, draw: () => draw.drawCorpse(sctx, ectx, cp, c) });
-    }
+    for (const cp of corpses) drawables.push({ y: cp.y, draw: () => draw.drawCorpse(sctx, ectx, cp, c) });
     drawables.sort((a, b) => a.y - b.y);
     for (const d of drawables) d.draw();
     drawMarkers(ectx, world, c, juice.time); // 沒用過的祭壇／道具頭上的小菱形
     if (holdMarker) drawHoldRing(ectx, holdMarker, c, juice.time); // 按住 G 分解的進度圈
     drawHeldItem(sctx, ectx, world, c);
     drawDoors(sctx, ectx, world, c);
-    roomFx.update(world);
 
     // 5. 前景特效（pixelfx）、預警以外的 vfx 只剩傷害數字（覆蓋層）
     fx.draw(sctx, ectx, camX, camY, W, H, "front");
-    rc.mirage.drawTop(sctx, ectx, c, world, dt);
+    rc.mirage.drawTop(sctx, ectx, c, world);
     rc.curseFx.drawTop(sctx, ectx, c, world); // 心錨的錨與錨鍊
     for (const d of ZONE_DRAWS) d.top?.(sctx, ectx, c, world, rc); // 區域包的額外畫面（例：三誓斷界者的適應球、終局光柱）
 
     // 6. 樹冠（英雄在下方時半透明）、光柱、飄葉、螢火蟲
     drawCanopies(sctx, world, c);
-    ambient.update(dt, c, W, H);
     ambient.drawTop(sctx, ectx, c, juice.time);
     if (!rc.limboFx.decorated(world)) ambient.drawFireflies(ectx, c, juice.time); // 靈薄獄裝飾：關掉其他環境粒子（規格 disableOtherEnvParticles）
 
@@ -322,6 +343,12 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
       bloom: 0.85, zoom: z, desat: juice.desat,
       wave: juice.wave ? [(juice.wave.x * PX - camX) / W, 1 - (juice.wave.y * PX - camY) / H, juice.wave.t * 0.9, juice.wave.strength * (1 - juice.wave.t / 0.6)] : [0, 0, 0, 0],
     });
+  }
+
+  /** 每幀：更新＋畫（主程式、圖鑑小框、標題、量測頁都呼叫這個）。 */
+  function render(world, dt, view) {
+    update(world, dt, view);
+    drawFrame(world);
   }
 
   function shakeOffset(axis) {
@@ -386,7 +413,7 @@ export function createRenderer(canvas, { assets, content = null, box = false }) 
 
 
   return {
-    setWorld, render, handleEvents, screenToWorld, worldToScreen, resize, tickCamera,
+    setWorld, render, update, drawFrame, handleEvents, screenToWorld, worldToScreen, resize, tickCamera,
     setShakeScale(k) { shakeScale = k; },
     /** HD-2D 試作（demos/hd2d/）借用現有的精靈與特效畫法：共用畫面狀態 rc 與各種「畫一個東西」的函式 draw。正式版會改成正式的介面。 */
     internals: { rc, draw },

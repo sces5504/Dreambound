@@ -117,7 +117,7 @@
 | `src/run/session.js` | `flags.ending` → concludeEnding（一次）；`flags.dropHeldRequested`；`edit()` 讀 `flags.editLocked` |
 | `src/sim/batches/zone_special_kit.js` | 充能 refill 讀 `c.added`（預設 1）；刪掉只有三誓在用的 `installAdaptive` |
 | `src/render/camera_director.js` | `camera.cue` 的 `shape`：`hold`（停在 zoom）、`out`（EaseInOutQuad 回 1） |
-| `src/render/zone_packs/index.js`、`zone_special.js` | 區域包可選匯出 `projectiles`（style → 畫法）、`draws`（每幀 top／overlay） |
+| `src/render/zone_packs/index.js`、`zone_special.js` | 區域包可選匯出 `projectiles`（style → 畫法）、`draws`（每幀 update／top／overlay；update＝更新步驟裡生成特效，top／overlay 只能畫） |
 | `src/render/renderer.js` | 呼叫 `ZONE_DRAWS` 的 top（前景特效後）與 overlay |
 | `src/render/draw_world.js` | `drawProjectile` 開頭一行：`if (ZONE_PROJECTILES[p.style]) return ZONE_PROJECTILES[p.style](ctx, em, p, c, world);`＋import（三誓的兩種刃登記成「不畫」，本體是 pixelfx）。特效轉換的代理請保留 |
 | `tests/zone_special.test.mjs` | 「Adapt→Rage 片塊」改成 ≤ 1 塊（腳下受保護）；「結局」改成新流程 |

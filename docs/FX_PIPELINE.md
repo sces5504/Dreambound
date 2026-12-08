@@ -22,7 +22,7 @@
 ```
 模擬事件 ──► event_fx.js ──► 查表（src/content/fx_recipes.js／skill_fx_recipes.js）──► fx_player.play() ──► fx_bridge（pixelfx 模組）
               skill_fx.js（skill.fx、essence.proc）        area_hit_fx.js（area.hit）     mirage_fx.js（mirage.*）
-              draw_world.drawProjectile ──► fx_player.ensureProjectile（投射物本體跟著飛）
+              draw_world.update ──► fx_player.ensureProjectile（投射物本體跟著飛；renderer.update 每幀呼叫）
 ```
 
 - **`src/content/fx_recipes.js`（資料）**

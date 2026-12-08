@@ -1,5 +1,7 @@
 // 世界物件的繪製：草叢、樹幹／石頭／遺跡、英雄（含軍刀、殘影、格擋弧）、敵人（含發光部位）、
 // 投射物、祭壇、門與出口、樹冠、閃電。全部依素材清單查繪製器，缺素材時用替代圖。
+// 兩段：update(world, c)＝更新這些東西的畫面狀態（殘影、受擊彈性到期、投射物本體、祭壇光柱、敵人姿勢、樹冠淡出；renderer.update 每幀呼叫一次）；
+// draw*＝只讀畫面狀態、畫出來（renderer.drawFrame）。畫的函式不能改畫面狀態（docs/hd2d/S1_UPDATE_DRAW_SPLIT.md）。
 import { drawOre } from "./interact_marks.js";
 import { PX } from "./ground.js";
 import { HERO_LOOKS, paintHeroFigure } from "./sprites/heroes.js";
@@ -174,17 +176,11 @@ export function createWorldDrawer(rc) {
     const x = h.x * PX - c.x, y = h.y * PX - c.y;
     const look = heroSpriteFor(h, world);
     const { s, facing, left } = look;
-    // 殘影（迴避、躍刺）
-    const after = afterimages.some((a) => a.until > juice.time);
-    const lastGhost = ghosts[ghosts.length - 1];
-    if (after && (!lastGhost || Math.hypot(lastGhost.x - h.x, lastGhost.y - h.y) > 0.45)) {
-      ghosts.push({ x: h.x, y: h.y, born: juice.time, s, left });
-      if (ghosts.length > 8) ghosts.shift();
-    }
+    // 殘影（迴避、躍刺；update 的 trailGhosts 留下、到期收掉）
     for (let i = ghosts.length - 1; i >= 0; i--) {
       const g = ghosts[i];
       const age = juice.time - g.born;
-      if (age > 0.25) { ghosts.splice(i, 1); continue; }
+      if (age > 0.25) continue;
       em.globalAlpha = 0.5 * (1 - age / 0.25);
       drawSpriteFlipped(em, g.s.ghost, g.x * PX - c.x, g.y * PX - c.y, g.s.ax, g.s.ay, g.left);
       em.globalAlpha = 1;
@@ -355,7 +351,7 @@ export function createWorldDrawer(rc) {
     if (e.look) return drawModLook(ctx, em, e, c); // 房間修飾器的不動實體（夢魘之石、伏擊召喚陣）
     const a = asset(e.contentId, "sprite");
     const painter = PAINTERS[a?.painter];
-    const pose = enemyPose(e, world, a?.painter);
+    const pose = poses.get(e.id) ?? enemyPose(e, world, a?.painter); // update 算好的（沒算到的：別的呼叫者直接畫，例：HD-2D 試作）
     let s;
     if (painter) {
       // 快取鍵要包含姿勢的每個變化：舊繪製器看 action＋走路影格；新風格看 state＋進度＋循環格＋招式樣式（都已切格）
@@ -454,7 +450,7 @@ export function createWorldDrawer(rc) {
     const r = recoil.get(e.id);
     if (!r) return { sx: 1, sy: 1, ox: 0, oy: 0 };
     const t = (juice.time - r.t) / (r.heavy ? 0.2 : 0.14);
-    if (t >= 1) { recoil.delete(e.id); return { sx: 1, sy: 1, ox: 0, oy: 0 }; }
+    if (t >= 1) return { sx: 1, sy: 1, ox: 0, oy: 0 }; // 到期的由 update 收掉
     const k = Math.sin((1 - t) * Math.PI * 0.5) * (r.heavy ? 1.6 : 1) * (e.boss ? 0.35 : 1);
     return { sx: 1 + 0.16 * k, sy: 1 - 0.14 * k, ox: Math.cos(r.dir) * 2.5 * k, oy: Math.sin(r.dir) * 1.5 * k };
   }
@@ -510,10 +506,9 @@ export function createWorldDrawer(rc) {
   }
   let vfxEmber = () => {};
 
-  /** 投射物：區域包可自己畫；其他一律是 pixelfx 本體（fx_player.ensureProjectile，配方在 fx_recipes.js PROJECTILE_FX／技能 proj），這裡只畫地上的影子。 */
+  /** 投射物：區域包可自己畫；其他一律是 pixelfx 本體（update 呼叫 fx_player.ensureProjectile，配方在 fx_recipes.js PROJECTILE_FX／技能 proj），這裡只畫地上的影子。 */
   function drawProjectile(ctx, em, p, c, world) {
     if (ZONE_PROJECTILES[p.style]) return ZONE_PROJECTILES[p.style](ctx, em, p, c, world); // 區域包的投射物畫法（src/render/zone_packs/）
-    rc.fxp?.ensureProjectile(p, world);
     shadow(ctx, p.x * PX - c.x, p.y * PX - c.y, 3, 1.5, 0.25);
   }
 
@@ -526,13 +521,7 @@ export function createWorldDrawer(rc) {
     shadow(ctx, x, y + 2, 12, 4);
     blit(ctx, s, x, y + 4);
     if (!shrine) return;
-    const live = world.flags.altarReady;
-    const key = `altar${world.loot.node}`;
-    if ((!looping.get(key) || looping.get(key).fx.done()) && live) { // 播完（用過）後同一個節點又出現祭壇（教學房的第二座）也會再亮
-      const effect = asset("*", "altar");
-      const palette = shrine.type === "skill" ? ["#2a1a06", "#7a4e12", "#d49a3a", "#ffd27a", "#fff4d0"] : shrine.type === "bossSoul" ? ["#2a0e06", "#7a3010", "#e07a2a", "#ffc070", "#fff0d0"] : effect?.palette; // 首領之魂：琥珀魂火
-      looping.set(key, fx.spawn(effect?.effect ?? "pickups/loot-beam", a.x * PX, a.y * PX - 6, { light: 0.45, ...(palette ? { palette } : {}) }, { until: () => !world.flags.altarReady || world.loot.node !== Number(key.slice(5)) }));
-    }
+    const live = world.flags.altarReady; // 光柱由 update 的 altarBeam 生成
     const core = sprite(`shrineCore|${shrine.type}`, () => paintShrineCore(shrine.type));
     const bob = live ? Math.sin(juice.time * 2.4) * 1.5 : 0;
     ctx.globalAlpha = live ? 1 : 0.35;
@@ -591,7 +580,7 @@ export function createWorldDrawer(rc) {
   /** 金礦石（遍地黃金）：受擊時搖晃，剩餘次數越少裂得越多。 */
   function drawGoldStone(ctx, em, e, c) {
     if (e.kind === "phantom") { // 遙憶的幻影：半透明、偏紅的敵人身影
-      ctx.save(); ctx.globalAlpha = 0.42 + 0.12 * Math.sin(juice.time * 3 + e.id); drawEnemy(ctx, em, { ...e, kind: undefined }, c, { tick: 0, enemyClock: Infinity }); ctx.restore();
+      ctx.save(); ctx.globalAlpha = 0.42 + 0.12 * Math.sin(juice.time * 3 + e.id); drawEnemy(ctx, em, { ...e, kind: undefined }, c, PHANTOM_WORLD); ctx.restore();
       em.fillStyle = "rgba(160,40,40,0.18)"; em.beginPath(); em.arc(e.x * PX - c.x, e.y * PX - c.y - 8, 10, 0, Math.PI * 2); em.fill();
       return;
     }
@@ -886,15 +875,80 @@ export function createWorldDrawer(rc) {
       const s = sprite(`canopy${Math.round(cp.size)}${cp.variant}${leaf || zt?.paintCanopy ? theme : ""}`, () => (zt?.paintCanopy ? zt.paintCanopy(cp.size, cp.variant) : paintCanopy(cp.size, cp.variant, leaf)));
       const x = cp.x * PX - c.x, y = cp.y * PX - c.y;
       if (x < -s.ax - 10 || y < -s.ay - 10 || x > rc.W + s.ax || y > rc.H + s.ay) continue;
-      // 英雄或敵人在樹冠下：淡出（保留輪廓）
+      const sway = Math.sin(juice.time * 0.7 + cp.variant) * 0.8;
+      blit(ctx, s, x + sway, y, cp.alpha ?? 1); // 淡出的程度由 update 的 fadeCanopies 算
+    }
+  }
+
+  // ---------- 更新步驟（renderer.update 每幀呼叫一次；畫的函式只讀這裡留下的狀態）----------
+  const poses = new Map(); // 實體 id → 這一幀的姿勢（enemyPose；畫面上看得到的敵人、召喚物、幻影才有）
+
+  /** 畫面上會畫出身體的實體（drawEnemy 前面那幾個「不畫」的條件反過來）：在畫面範圍內、沒有隱身、不是房間修飾器的不動實體。 */
+  function bodyShown(e, c) {
+    const x = e.x * PX - c.x, y = e.y * PX - c.y;
+    return !(x < -120 || y < -150 || x > rc.W + 120 || y > rc.H + 60) && !e.hidden && !e.look;
+  }
+  const PHANTOM_WORLD = { tick: 0, enemyClock: Infinity }; // 遙憶的幻影：不跟著房間的時鐘（drawGoldStone 用同一個）
+
+  /** 英雄的殘影：迴避、躍刺時每走 0.45 格留一個（最多 8 個），0.25 秒後收掉。 */
+  function trailGhosts(h, world) {
+    const { s, left } = heroSpriteFor(h, world);
+    const after = afterimages.some((a) => a.until > juice.time);
+    const lastGhost = ghosts[ghosts.length - 1];
+    if (after && (!lastGhost || Math.hypot(lastGhost.x - h.x, lastGhost.y - h.y) > 0.45)) {
+      ghosts.push({ x: h.x, y: h.y, born: juice.time, s, left });
+      if (ghosts.length > 8) ghosts.shift();
+    }
+    for (let i = ghosts.length - 1; i >= 0; i--) if (juice.time - ghosts[i].born > 0.25) ghosts.splice(i, 1);
+  }
+
+  /** 祭壇的光柱（記憶祭壇金光、精華祭壇青光、首領之魂琥珀魂火）：亮著的祭壇沒有光柱就生成一個。 */
+  function altarBeam(world) {
+    const shrine = world.loot.shrine;
+    if (!shrine || !world.flags.altarReady) return;
+    const a = shrine;
+    const key = `altar${world.loot.node}`;
+    if (!looping.get(key) || looping.get(key).fx.done()) { // 播完（用過）後同一個節點又出現祭壇（教學房的第二座）也會再亮
+      const effect = asset("*", "altar");
+      const palette = shrine.type === "skill" ? ["#2a1a06", "#7a4e12", "#d49a3a", "#ffd27a", "#fff4d0"] : shrine.type === "bossSoul" ? ["#2a0e06", "#7a3010", "#e07a2a", "#ffc070", "#fff0d0"] : effect?.palette; // 首領之魂：琥珀魂火
+      looping.set(key, fx.spawn(effect?.effect ?? "pickups/loot-beam", a.x * PX, a.y * PX - 6, { light: 0.45, ...(palette ? { palette } : {}) }, { until: () => !world.flags.altarReady || world.loot.node !== Number(key.slice(5)) }));
+    }
+  }
+
+  /** 樹冠：英雄或敵人在樹冠下就慢慢淡出（保留輪廓），離開再慢慢回來。畫面外的樹冠不動（跟原本一樣）。 */
+  function fadeCanopies(world, c) {
+    const h = world.hero;
+    for (const cp of rc.ground.canopies) {
+      const theme = world.room.theme;
+      const zt = ZONE_THEMES[theme];
+      const leaf = theme === "ink" ? INK_LEAF : zt?.canopy;
+      const s = sprite(`canopy${Math.round(cp.size)}${cp.variant}${leaf || zt?.paintCanopy ? theme : ""}`, () => (zt?.paintCanopy ? zt.paintCanopy(cp.size, cp.variant) : paintCanopy(cp.size, cp.variant, leaf)));
+      const x = cp.x * PX - c.x, y = cp.y * PX - c.y;
+      if (x < -s.ax - 10 || y < -s.ay - 10 || x > rc.W + s.ax || y > rc.H + s.ay) continue;
       const isUnder = (e) => Math.abs(e.x * PX - c.x - x) < s.ax * 0.95 && e.y * PX - c.y < y + s.ay * 0.75 && e.y * PX - c.y > y - s.ay * 1.1;
       const heroUnder = isUnder(h);
       const enemyUnder = !heroUnder && world.entities.some((e) => e.alive && e.type === "enemy" && isUnder(e));
       cp.alpha = cp.alpha ?? 1;
       cp.alpha += ((heroUnder ? 0.22 : enemyUnder ? 0.45 : 1) - cp.alpha) * 0.18;
-      const sway = Math.sin(juice.time * 0.7 + cp.variant) * 0.8;
-      blit(ctx, s, x + sway, y, cp.alpha);
     }
+  }
+
+  /**
+   * 更新步驟：c＝這一幀的鏡頭（renderer.update 算好的）。順序照原本畫的順序（實體 → 祭壇 → 樹冠）。
+   * 受擊彈性（recoil）照時間到期就收掉（原本是畫到那隻敵人時才收；畫面外的只差在死亡特效的方向，見施工筆記）。
+   */
+  function update(world, c) {
+    poses.clear();
+    for (const e of world.entities) {
+      if (!e.alive) continue;
+      if (e.type === "hero") { if (!e.left) trailGhosts(e, world); }
+      else if (e.type === "enemy" || e.type === "summon") { if (bodyShown(e, c)) poses.set(e.id, enemyPose(e, world, asset(e.contentId, "sprite")?.painter)); }
+      else if (e.type === "projectile") { if (!ZONE_PROJECTILES[e.style]) rc.fxp?.ensureProjectile(e, world); }
+      else if (e.type === "prop" && e.kind === "phantom" && !e.look) { const copy = { ...e, kind: undefined }; if (bodyShown(copy, c)) poses.set(e.id, enemyPose(copy, PHANTOM_WORLD, asset(e.contentId, "sprite")?.painter)); } // 幻影：每幀一份新的複本（跟原本一樣，不記出手姿勢）
+    }
+    altarBeam(world);
+    for (const [id, r] of recoil) if ((juice.time - r.t) / (r.heavy ? 0.2 : 0.14) >= 1) recoil.delete(id);
+    fadeCanopies(world, c);
   }
 
   /** 讓溶解邊緣噴出餘燼（renderer 沒接：死亡特效改由 pixelfx 播，見 event_fx.death）。 */
@@ -909,5 +963,5 @@ export function createWorldDrawer(rc) {
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
   }
 
-  return { spriteOf, heroSpriteOf, headTopOf, drawCorpse, setEmberSink, blit, shadow, drawTufts, drawProp, drawHero, drawEnemy, drawProjectile, drawAltar, drawGroundItem, drawHeldItem, drawPickup, drawMerchant, drawGoldStone, drawRoomProp, drawTreeFire, drawDoors, drawCanopies, drawSpriteFlipped };
+  return { update, spriteOf, heroSpriteOf, headTopOf, drawCorpse, setEmberSink, blit, shadow, drawTufts, drawProp, drawHero, drawEnemy, drawProjectile, drawAltar, drawGroundItem, drawHeldItem, drawPickup, drawMerchant, drawGoldStone, drawRoomProp, drawTreeFire, drawDoors, drawCanopies, drawSpriteFlipped };
 }

@@ -7,6 +7,13 @@ import { ZONE_THEMES } from "./zone_packs/index.js";
 export function createLighting(rc) {
   const { vfx, juice, transientLights } = rc;
 
+  /** 更新步驟（renderer.update 每幀呼叫一次）：暗場（模擬的 world.flags.darkness，例：礦潮穴首領的熄燈獵場）慢慢壓暗、首領倒下就慢慢恢復。 */
+  function updateLighting(world) {
+    const wantDark = world.flags.darkness && world.entities.some((e) => e.boss && e.alive) ? world.flags.darkness : 0;
+    rc.darkness = (rc.darkness ?? 0) + (wantDark - (rc.darkness ?? 0)) * 0.05;
+  }
+
+  /** 畫光照圖（只讀畫面狀態）。暗場：環境光壓暗，只剩英雄身邊的光。 */
   function drawLighting(lctx, world, c) {
     // 暮色環境光（0.5 = 原色）
     const boss = world.room.type === "boss";
@@ -15,10 +22,7 @@ export function createLighting(rc) {
     const zt = ZONE_THEMES[world.room.theme]; // 區域包主題的環境光
     lctx.fillStyle = zt?.ambient ? (boss ? zt.ambientBoss ?? zt.ambient : zt.ambient) : ink ? (boss ? "rgb(56,50,82)" : "rgb(62,62,98)") : boss ? "rgb(58,56,72)" : "rgb(66,74,92)";
     lctx.fillRect(0, 0, rc.W, rc.H);
-    // 暗場（模擬的 world.flags.darkness，例：礦潮穴首領的熄燈獵場）：環境光壓暗，只剩英雄身邊的光；首領倒下就恢復
-    const wantDark = world.flags.darkness && world.entities.some((e) => e.boss && e.alive) ? world.flags.darkness : 0;
-    rc.darkness = (rc.darkness ?? 0) + (wantDark - (rc.darkness ?? 0)) * 0.05;
-    if (rc.darkness > 0.01) { lctx.fillStyle = `rgba(0,0,0,${0.78 * rc.darkness})`; lctx.fillRect(0, 0, rc.W, rc.H); }
+    if ((rc.darkness ?? 0) > 0.01) { lctx.fillStyle = `rgba(0,0,0,${0.78 * rc.darkness})`; lctx.fillRect(0, 0, rc.W, rc.H); }
     // 樹冠陰影
     lctx.fillStyle = "rgba(10,14,24,0.35)";
     for (const cp of rc.ground.canopies) {
@@ -84,5 +88,5 @@ export function createLighting(rc) {
     lctx.globalCompositeOperation = "source-over";
   }
 
-  return { drawLighting };
+  return { updateLighting, drawLighting };
 }

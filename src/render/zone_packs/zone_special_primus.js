@@ -2,7 +2,7 @@
 // 首領的畫法在 zone_special_primus_sprites.js（新風格，樣板 A；武器模組 greatsword／spells／dual／none 與破甲）。
 // 區域色盤照 zone_briefs.json：#282C47 #505D7D #9BABC1 #F4DDAB（無反光方形石板、外框亮線、多面刻度柱、折面門廊、開口環）。
 // 另外（OATH_* 流程契約的畫面，特效一律 pixelfx）：拋離的巨刃／雙刃（沿垂直曲線 0→6→0 的高弧）、適應球（讀 world.primusOrbs）、
-//   終局的門檻與光柱（讀 world.primusEnding）都在 draws.top 用 rc.fx.spawn 生成；白幕（畫面轉場）與光柱提示文字在 draws.overlay。只讀模擬狀態。
+//   終局的門檻與光柱（讀 world.primusEnding）都在 draws.update（renderer 的更新步驟）用 rc.fx.spawn 生成；白幕（畫面轉場）與光柱提示文字在 draws.overlay。只讀模擬狀態。
 // 呼叫者：src/render/zone_packs/zone_special.js → draw_world.js 的 PAINTERS／ZONE_PROJECTILES、ground.js／lighting.js 的主題、renderer.js 的 ZONE_DRAWS。
 
 import { PixelBuffer, hash2 } from "../pixel.js";
@@ -214,7 +214,8 @@ function artifactFx(world, rc) {
   }
 }
 
-function drawTop(sctx, ectx, c, world, rc) {
+/** 更新步驟（renderer.update 每幀呼叫）：照模擬狀態生成特效、加光源；不畫任何東西。 */
+function updateFx(world, rc) {
   if (!rc?.fx) return;
   if (!preloaded) preloaded = rc.fx.preload?.(NAMES) ?? true;
   bladeFx(world, rc);
@@ -250,9 +251,9 @@ function drawEndingOverlay(octx, world, rc) {
 export default {
   painters: { spTrioath: paintTrioath },
   styled: PRIMUS_STYLED,
-  // 拋離的刃不用幾何圖形畫（draw_world 跳過這兩種 style），本體是 drawTop 生成的 pixelfx
+  // 拋離的刃不用幾何圖形畫（draw_world 跳過這兩種 style），本體是 updateFx 生成的 pixelfx
   projectiles: { trioathGreatBlade: () => {}, trioathTwinBlade: () => {} },
-  draws: [{ top: drawTop, overlay: drawEndingOverlay }],
+  draws: [{ update: updateFx, overlay: drawEndingOverlay }],
   themes: {
     pivotlight: {
       // 色盤 #282C47 #505D7D #9BABC1 #F4DDAB（暗→亮 5 階，石板縫開）

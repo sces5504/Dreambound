@@ -75,7 +75,7 @@ export function createMirageFx(rc) {
   }
 
   /** 每幀（前景特效之後）：迷惘飛彈的拋物線、聖庇連線。 */
-  function drawTop(ctx, em, c, world, dt) {
+  function drawTop(ctx, em, c, world) {
     // 聖庇：施放者與被庇護的怪物之間的淡金色連線
     for (const e of world.entities) {
       const s = e.alive && e.statuses?.mirageProtected;
@@ -88,11 +88,18 @@ export function createMirageFx(rc) {
     }
   }
 
-  /** overlay.js：幻膚護盾條（血條上方，幻膚顏色）、英雄迷惘時畫面邊緣泛粉紅（強度＝層數/90×0.5）。 */
-  let lastOverlayTime = 0;
+  /** 更新步驟（renderer.update 每幀呼叫一次）：英雄迷惘時畫面邊緣的粉紅慢慢跟上層數（強度＝層數/90×0.5）。 */
+  let lastUpdateTime = 0;
+  function update(world) {
+    const dt = Math.min(0.1, Math.max(0, juice.time - lastUpdateTime));
+    lastUpdateTime = juice.time;
+    const d = world.hero?.statuses?.delusional;
+    const target = d ? (d.stacks / 90) * 0.5 : 0;
+    delusionLevel += Math.sign(target - delusionLevel) * Math.min(Math.abs(target - delusionLevel), 0.3 * dt * 3);
+  }
+
+  /** overlay.js：幻膚護盾條（血條上方，幻膚顏色）、英雄迷惘時畫面邊緣泛粉紅（只讀畫面狀態）。 */
   function drawOverlay(octx, world, cam, W, H) {
-    const dt = Math.min(0.1, Math.max(0, juice.time - lastOverlayTime));
-    lastOverlayTime = juice.time;
     for (const e of world.entities) {
       if (!e.alive || !e.mirage || e.spawning || e.boss) continue;
       const left = e.shields.filter((s) => s.mirage).reduce((sum, s) => sum + s.amount, 0);
@@ -102,9 +109,6 @@ export function createMirageFx(rc) {
       octx.fillStyle = skinColor(world, e.mirage.id);
       octx.fillRect(x - w / 2, y, Math.max(1, Math.round((w * left) / Math.max(1, e.mirage.shieldMax))), 2);
     }
-    const d = world.hero?.statuses?.delusional;
-    const target = d ? (d.stacks / 90) * 0.5 : 0;
-    delusionLevel += Math.sign(target - delusionLevel) * Math.min(Math.abs(target - delusionLevel), 0.3 * dt * 3);
     if (delusionLevel > 0.01) {
       const g = octx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.62);
       g.addColorStop(0, "rgba(255,90,170,0)");
@@ -188,5 +192,5 @@ export function createMirageFx(rc) {
     else if (skin === "mirage.pulverization") shake(0.3);
   }
 
-  return { drawEnemy, drawTop, drawOverlay, handle, areaHit, paletteOf };
+  return { update, drawEnemy, drawTop, drawOverlay, handle, areaHit, paletteOf };
 }
