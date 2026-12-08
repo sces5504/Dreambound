@@ -8,9 +8,9 @@ import { newRun, onRoomCleared, pickUp, placeHeld } from "../src/run/run.js";
 import { recordRun } from "./harness.mjs";
 import { autopilot } from "../src/bot/autopilot.js";
 import { nearestOpen, cellCenter } from "../src/sim/room_grid.js";
+import { idle } from "./arena.mjs";
 
 const content = createContent();
-const idle = (extra = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...extra });
 const saved = (storage) => JSON.parse(storage.getItem(SAVE_KEY)).run;
 
 /** 用機器人玩到某個戰鬥房清完且出現祭壇（還沒使用）。 */

@@ -1,12 +1,11 @@
 // 靈薄獄（規格 GameMod_Limbo.cs＋assets/by_type/GameMod_Limbo.json；資料 src/content/limbo.js、一局層 src/run/limbo.js、
 // 房內 src/sim/limbo.js、大廳 src/ui/limbo_card.js）。
-import { createContent } from "../src/content/index.js";
 import { LIMBO, LIMBO_MAX_DEPTH, limboMonsterSpeed } from "../src/content/limbo.js";
 import { t as tr } from "../src/content/locale.js";
 import { NODE_MULTIPLIER } from "../src/content/room_mods.js";
 import { MIRAGE_RULES } from "../src/content/mirage_skins.js";
 import { DIFFICULTIES, difficultyScale, zoneScaling, cooldownMultByHaste } from "../src/run/difficulty.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage, addShield } from "../src/sim/combat.js";
 import { applyElement } from "../src/sim/statuses.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
@@ -23,8 +22,9 @@ import { createMemoryStorage } from "../src/run/save.js";
 import { limboPenaltyLines } from "../src/ui/limbo_card.js";
 import { badgesHtml } from "../src/ui/run_badges.js";
 import { autopilot } from "../src/bot/autopilot.js";
+import { sharedContent, emptyRoom, bossArena, idle as idleKeys } from "./arena.mjs";
 
-const content = createContent();
+const content = sharedContent();
 const EVIL = ["lucid.fish_scales", "lucid.grievous_wounds", "lucid.mad_life", "lucid.marsh_of_destiny", "lucid.overpopulation", "lucid.prudent_jellyfish"];
 const evil = (n) => EVIL.slice(0, n);
 const close = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
@@ -33,10 +33,7 @@ const close = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
 function arena(depth, { heroId = "hero.verdedge", mirage = null } = {}) {
   const run = newRun(content, depth ? { seed: 1, heroId, limbo: depth, lucidDreams: evil(depth) } : { seed: 1, heroId, difficulty: "limbo" });
   const setup = heroSetupOf(run, null);
-  const w = createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 3, nodeType: "combat", encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetup: setup, mirage,
-    limbo: limboRoomConfig(run),
-  });
+  const w = emptyRoom({ seed: 3, depth: 0, encounter: "none", heroSetup: setup, world: { mirage, limbo: limboRoomConfig(run) } });
   applyRunEffects(w, w.hero, setup.runFx, w.hero.hp);
   return { w, run };
 }
@@ -139,8 +136,8 @@ export default {
   "深度 6：實際的首領戰（範圍／投射物攻擊）也會給迷惘"(t) {
     for (const [heroId, want] of [["hero.verdedge", 30], ["hero.flinttrail", 90]]) {
       const run = newRun(content, { seed: 1, heroId, limbo: 6, lucidDreams: EVIL });
-      const w = createWorld({ content, roomId: "room.riftcrown_clearing", roomSeed: 3, nodeType: "boss", encounter: { kind: "boss", boss: "enemy.riftcrown", scale }, heroSetup: heroSetupOf(run, null), limbo: limboRoomConfig(run) });
-      const idle = { mx: 0, my: 0, ax: 20, ay: 10, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+      const w = bossArena("enemy.riftcrown", { room: "room.riftcrown_clearing", seed: 3, depth: 0, scale, initialDelay: null, heroSetup: heroSetupOf(run, null), world: { limbo: limboRoomConfig(run) } });
+      const idle = idleKeys({ ax: 20, ay: 10 });
       let max = 0;
       for (let i = 0; i < 60 * 25 && !max; i++) { stepWorld(w, i < 60 ? { ...idle, my: -1 } : idle); w.hero.hp = w.hero.maxHp; max = w.hero.statuses.delusional?.stacks ?? 0; }
       t.ok(max >= want && max % want === 0, `${heroId}：每次命中 +${want}（同一 tick 可能好幾發一起中；沒有受擊無敵），實際 ${max}`);

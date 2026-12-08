@@ -1,9 +1,8 @@
 // 清醒夢（規格 LucidDream_*.cs＋official_parameter_overrides.json；資料 src/content/batches/lucid_dreams.js、
 // 房內 src/sim/lucid_dreams.js、一局層 src/run/lucid_run.js、大廳 src/ui/lucid_window.js）。
-import { createContent } from "../src/content/index.js";
 import { LUCID_DREAMS, LUCID_BY_ID } from "../src/content/batches/lucid_dreams.js";
 import { t as tr } from "../src/content/locale.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage, heal, addShield } from "../src/sim/combat.js";
 import { applyStatus } from "../src/sim/statuses.js";
 import { createEnemy, cdTicks } from "../src/sim/enemies/common.js";
@@ -22,9 +21,10 @@ import { createMemoryStorage } from "../src/run/save.js";
 import { createRng } from "../src/sim/rng.js";
 import { lucidInfo, marshChoiceText } from "../src/ui/run_badges.js";
 import { autopilot } from "../src/bot/autopilot.js";
+import { sharedContent, emptyRoom, idle as idleKeys } from "./arena.mjs";
 
-const content = createContent();
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 20, ay: 10, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
+const content = sharedContent();
+const idle = (o = {}) => idleKeys({ ax: 20, ay: 10, ...o }); // 這個檔的英雄固定瞄準 (20, 10)
 const L = (...keys) => keys.map((k) => `lucid.${k}`);
 const applyMarshChoiceT = (run, prop) => applyMarshChoice(content, run, prop);
 
@@ -32,10 +32,7 @@ const applyMarshChoiceT = (run, prop) => applyMarshChoice(content, run, prop);
 function arena(keys, cfg = {}, { heroId = "hero.verdedge", mirage = null } = {}) {
   const run = newRun(content, { seed: 1, heroId, lucidDreams: L(...keys) });
   const setup = heroSetupOf(run, null);
-  const w = createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 3, nodeType: "combat", encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetup: setup, mirage,
-    lucid: { ...lucidRoomConfig(content, run, run.map.nodes[1], false), ...cfg },
-  });
+  const w = emptyRoom({ seed: 3, depth: 0, encounter: "none", heroSetup: setup, world: { mirage, lucid: { ...lucidRoomConfig(content, run, run.map.nodes[1], false), ...cfg } } });
   applyRunEffects(w, w.hero, setup.runFx, w.hero.hp);
   return { w, run };
 }
@@ -295,7 +292,7 @@ export default {
       t.eq(bag[pick.option.penalty], pick.option.n, "懲罰記下來");
       const cfg = lucidRoomConfig(content, s.run, s.run.map.nodes[idx], false);
       t.eq(cfg.marsh[pick.option.penalty], pick.option.n, "下個房間的怪物會套用");
-      const w2 = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetup: heroSetupOf(s.run, null), lucid: cfg });
+      const w2 = emptyRoom({ depth: 0, encounter: "none", heroSetup: heroSetupOf(s.run, null), world: { lucid: cfg } });
       const e0 = createEnemy(arena([]).w, "enemy.bristlefoot", 20, 20), e1 = createEnemy(w2, "enemy.bristlefoot", 20, 20);
       if (pick.option.penalty === "maxHp") t.eq(e1.maxHp, Math.round(e0.maxHp * (1 + pick.option.n / 100)));
       if (pick.option.penalty === "armor") t.eq(e1.armor, e0.armor + pick.option.n);

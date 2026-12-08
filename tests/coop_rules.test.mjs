@@ -9,16 +9,17 @@ import { createEnemy } from "../src/sim/enemies/common.js";
 import { populationCap } from "../src/sim/encounter.js";
 import { onEnemyKilled, dropRegenOrb, updatePickups } from "../src/sim/progression.js";
 import { dealDamage, killEntity } from "../src/sim/combat.js";
-import { stepWorld, createWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { newRun, heroSetupOf } from "../src/run/run.js";
 import { isActiveHero, targetHero, withHero } from "../src/sim/heroes.js";
 import { autopilot } from "../src/bot/autopilot.js";
 import { pointInPoly, cellCenter, cellIndex } from "../src/sim/room_grid.js";
 import { reviveHero } from "../src/sim/knockout.js";
+import { emptyRoom, idle as idleKeys } from "./arena.mjs";
 
 const PAIR = ["hero.verdedge", "hero.flinttrail"];
 const SOLO = ["hero.verdedge"];
-const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+const idle = idleKeys();
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
 
 export default {
@@ -165,9 +166,9 @@ export default {
   "倒地帶到下一個房間：建房時那位英雄一開始就是倒地的；單人不受這個欄位影響"(t) {
     const w = multiWorld({ heroIds: PAIR });
     const setups = [heroSetupOf(newRun(content, { seed: 1, heroId: PAIR[0] }), 100), { ...heroSetupOf(newRun(content, { seed: 2, heroId: PAIR[1] }), 100), knockedOut: true }];
-    const w2 = createWorld({ content, roomId: w.roomId, roomSeed: w.roomSeed, encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetups: setups, nodeType: "merchant" });
+    const w2 = emptyRoom({ content, room: w.roomId, seed: w.roomSeed, depth: 0, nodeType: "merchant", encounter: "none", heroSetups: setups });
     t.ok(!w2.heroes[0].knockedOut && w2.heroes[1].knockedOut && !w2.flags.heroDead, "第二位一進房就是倒地的");
-    const solo = createWorld({ content, roomId: w.roomId, roomSeed: w.roomSeed, encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetup: { ...setups[0], knockedOut: true }, nodeType: "merchant" });
+    const solo = emptyRoom({ content, room: w.roomId, seed: w.roomSeed, depth: 0, nodeType: "merchant", encounter: "none", heroSetup: { ...setups[0], knockedOut: true } });
     t.ok(!solo.heroes[0].knockedOut, "單人沒有倒地這回事");
   },
 

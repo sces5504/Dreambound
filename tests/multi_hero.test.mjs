@@ -10,9 +10,10 @@ import { targetHero, nearestHero, withHero, withEnemy, heroesOf, primaryHero } f
 import { protectHeroFromCamera, startCutscene } from "../src/sim/cutscene.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
 import { newRun, heroSetupOf } from "../src/run/run.js";
+import { idle as idleKeys } from "./arena.mjs";
 
 const PAIR = ["hero.verdedge", "hero.flinttrail"];
-const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+const idle = idleKeys();
 const zone = (id) => ({ type: "zone", id });
 /** 在英雄旁邊放一隻森林敵人（出生動畫跳過）。 */
 function foeAt(world, x, y, id = "enemy.bristlefoot") {

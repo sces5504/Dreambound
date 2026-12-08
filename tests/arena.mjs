@@ -72,11 +72,12 @@ export function placeEnemy(world, enemyId, dx, dy, opts = {}) {
 /**
  * 所有場景共用的建房間。每種場景只決定「遭遇長什麼樣」，其餘照這裡的預設。
  * 英雄：heroId＋equipment（沒給＝起始配裝）＋hero（其他英雄設定：stars、starState、level、runFx…）；
- * 或直接給整份 heroSetup（從一局導出的，例 heroSetupOf(run, hp)）。world＝其他要原樣交給 createWorld 的房間設定（mods、props、mirage…）。
+ * 或直接給整份 heroSetup（從一局導出的，例 heroSetupOf(run, hp)）；多位英雄＝heroSetups（每位一份，照座位順序）。
+ * world＝其他要原樣交給 createWorld 的房間設定（mods、props、mirage、lucid、limbo…）。
  */
-function build({ content = sharedContent(), room = "room.grove_crossing", seed = 5, depth = 1, nodeType = "combat", heroId = "hero.verdedge", equipment = null, hero = {}, heroSetup = null, log = false, world = {} }, encounter) {
-  const setup = heroSetup ?? { heroId, equipment: equipment ?? startingGear(heroId, { content }), hp: null, ...hero };
-  const w = createWorld({ content, roomId: room, roomSeed: seed, nodeType, depth, encounter, heroSetup: setup, ...world });
+function build({ content = sharedContent(), room = "room.grove_crossing", seed = 5, depth = 1, nodeType = "combat", heroId = "hero.verdedge", equipment = null, hero = {}, heroSetup = null, heroSetups = null, log = false, world = {} }, encounter) {
+  const heroes = heroSetups ? { heroSetups } : { heroSetup: heroSetup ?? { heroId, equipment: equipment ?? startingGear(heroId, { content }), hp: null, ...hero } };
+  const w = createWorld({ content, roomId: room, roomSeed: seed, nodeType, depth, encounter, ...heroes, ...world });
   if (log) w.eventLog = [];
   return w;
 }
@@ -99,8 +100,8 @@ export function emptyRoom({ encounter = "empty", scale = { hp: 1, damage: 1 }, i
 const PRACTICE_FOES = ["enemy.buttonback", "enemy.buttonback", "enemy.slatepincer"];
 
 /** 一波敵人的遭遇設定。enemies＝敵人 id、{ id, miniBoss… }，或它們的陣列（物件原樣交出去，不補欄位）。 */
-function waveOf(enemies, spawnInterval = 0.05) {
-  return { enemies: [].concat(enemies).map((e) => (typeof e === "string" ? { id: e } : e)), nextAtPopulation: 0, timeout: 999, spawnInterval };
+function waveOf(enemies, spawnInterval = 0.05, extra = {}) {
+  return { enemies: [].concat(enemies).map((e) => (typeof e === "string" ? { id: e } : e)), nextAtPopulation: 0, timeout: 999, spawnInterval, ...extra };
 }
 
 /**
@@ -120,11 +121,11 @@ export function skillArena({ enemies = PRACTICE_FOES, scale = { hp: 20, damage: 
  * 區域敵人場：英雄對上指定的敵人，敵人照原本的 AI 打（不暖身：走進去才開戰）。
  * enemies＝第一波：敵人 id、{ id, miniBoss: true }，或它們的陣列；laterWaves＝後面幾波（每波一份同樣寫法的清單）。
  * scale＝整份怪物倍率（預設生命 ×1、傷害 ×0.3；困難版另外帶 hardBoss／specialSkill）；
- * initialDelay＝進場到開戰的秒數（null＝遭遇設定裡不帶）；spawnInterval＝同一波每隻之間隔幾秒；
+ * initialDelay＝進場到開戰的秒數（null＝遭遇設定裡不帶）；spawnInterval＝同一波每隻之間隔幾秒；waveExtra＝每一波另外帶的欄位（timeout、miniBoss…）；
  * encounterExtra＝其他遭遇欄位（difficulty…）。房間用 room 指定，其餘選項見 build。
  */
-export function enemyArena(enemies, { laterWaves = [], scale = { hp: 1, damage: 0.3 }, initialDelay = 0.1, spawnInterval = 0.05, encounterExtra = {}, ...rest } = {}) {
-  const waves = [enemies, ...laterWaves].map((list) => waveOf(list, spawnInterval));
+export function enemyArena(enemies, { laterWaves = [], scale = { hp: 1, damage: 0.3 }, initialDelay = 0.1, spawnInterval = 0.05, waveExtra = {}, encounterExtra = {}, ...rest } = {}) {
+  const waves = [enemies, ...laterWaves].map((list) => waveOf(list, spawnInterval, waveExtra));
   return build(rest, { kind: "waves", scale, ...(initialDelay === null ? {} : { initialDelay }), waves, ...encounterExtra });
 }
 

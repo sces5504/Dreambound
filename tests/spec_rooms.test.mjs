@@ -1,9 +1,8 @@
 // 原版房間佈局（docs/ROOM_LAYOUTS.md）：轉換資料完整、錨點都在可走格上、從出生點走得到出口與每個戰鬥區段（含傳送祭壇）、
 // 房門關上真的隔開區段；英雄走不出可走區；敵人會繞過障礙追到英雄；整間房（多個區段）由機器人清完並按 F 離開。
 
-import { createContent } from "../src/content/index.js";
 import { LAYOUTS_BY_ZONE } from "../src/content/room_layouts/index.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { buildRoomLayout } from "../src/sim/room_build.js";
 import { createRng } from "../src/sim/rng.js";
 import { cellIndex, openCell, isWalkable, cellCenter } from "../src/sim/room_grid.js";
@@ -13,9 +12,9 @@ import { newRun } from "../src/run/run.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage } from "../src/run/save.js";
 import { autopilot } from "../src/bot/autopilot.js";
+import { sharedContent, idle, emptyRoom, enemyArena } from "./arena.mjs";
 
-const content = createContent();
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
+const content = sharedContent();
 const specRooms = () => content.all("room").filter((r) => r.params.layout);
 const build = (id) => buildRoomLayout({ rng: createRng(1) }, content.get(id));
 
@@ -33,10 +32,7 @@ function reachable(room, x, y) {
   return (p) => seen[cellIndex(g, p.x, p.y)] === 1;
 }
 
-const world = (roomId, encounter = { kind: "none", scale: { hp: 1, damage: 1 } }, nodeType = "combat") => createWorld({
-  content, roomId, roomSeed: 3, nodeType, encounter,
-  heroSetup: { heroId: "hero.verdedge", equipment: newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment, hp: null },
-});
+const world = (roomId) => emptyRoom({ room: roomId, seed: 3, depth: 0, encounter: "none" });
 
 export default {
   "七個一般區域都有原版房間（起點 1、首領 1、商人 ≥4、戰鬥 ≥12），區域房間池用的是它們"(t) {
@@ -175,10 +171,7 @@ export default {
   },
 
   "林火修飾器在原版房間也有樹可以燒（邊界上的樹 room.edgeTrees），燃燒的樹都在可走區旁邊"(t) {
-    const w = createWorld({
-      content, roomId: "room.spec_0156", roomSeed: 3, nodeType: "combat", encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, mods: ["roommod.engulfed_in_flame"],
-      heroSetup: { heroId: "hero.verdedge", equipment: newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment, hp: null },
-    });
+    const w = emptyRoom({ room: "room.spec_0156", seed: 3, depth: 0, encounter: "none", world: { mods: ["roommod.engulfed_in_flame"] } });
     t.ok(w.room.edgeTrees.length >= 10, `邊界樹 ${w.room.edgeTrees.length}`);
     t.ok((w.burningTrees ?? []).length >= 3, `燃燒的樹 ${w.burningTrees?.length}`);
     const g = w.room.grid;
@@ -186,7 +179,7 @@ export default {
   },
 
   "沒有走進區段就不會刷怪；出口沒開時按 F 不會離開"(t) {
-    const w = world("room.spec_0156", { kind: "waves", scale: { hp: 1, damage: 1 }, initialDelay: 0.1, waves: [{ enemies: [{ id: "enemy.buttonback" }], nextAtPopulation: 0, timeout: 99, spawnInterval: 0.1 }] });
+    const w = enemyArena("enemy.buttonback", { room: "room.spec_0156", seed: 3, depth: 0, scale: { hp: 1, damage: 1 }, spawnInterval: 0.1, waveExtra: { timeout: 99 } });
     for (let i = 0; i < 120; i++) stepWorld(w, idle({ interact: i % 10 === 0 }));
     t.eq(w.entities.filter((e) => e.type === "enemy").length, 0, "站在出生點不刷怪");
     w.hero.x = w.room.exitAt.x; w.hero.y = w.room.exitAt.y;

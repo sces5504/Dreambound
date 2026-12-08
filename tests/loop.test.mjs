@@ -10,9 +10,9 @@ import { createSession } from "../src/run/session.js";
 import { createMemoryStorage, createSaveStore, SAVE_KEY } from "../src/run/save.js";
 import { createRng, restoreRng } from "../src/sim/rng.js";
 import { killEntity } from "../src/sim/combat.js";
+import { idle } from "./arena.mjs";
 
 const content = createContent();
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
 const close = (a, b, eps = 1e-5) => Math.abs(a - b) <= eps * Math.max(1, Math.abs(b));
 
 // ---- 規格公式的獨立實作（DewDifficultySettings.GetScaledZoneIndex、GameManager.Get*MultiplierByScaling、GetMultiplier_Imp） ----

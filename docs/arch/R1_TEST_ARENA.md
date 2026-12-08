@@ -14,7 +14,7 @@
 | #4 | 技能測試場，搬技能／精華／必做內容的測試 | #2 | 完成（2026-12-08） |
 | #5 | 六個角色星座的測試搬過去 | #4 | 完成（2026-12-08） |
 | #6 | 區域敵人場與首領場，搬區域與首領的測試 | #2 | 完成（2026-12-08） |
-| #7 | 特例與剩下的不按鍵輸入 | #3、#4、#5、#6 | 還沒開始 |
+| #7 | 特例與剩下的不按鍵輸入 | #3、#4、#5、#6 | 完成（2026-12-08） |
 | #8 | 收尾（自動檢查＋指南） | #7 | 還沒開始 |
 
 照編號順序一張一張做，不平行。每張做完：`npm test` 全過 → commit 到 `arch/refactor` → 在票上留言 → 關票 → 更新這張表。
@@ -39,12 +39,20 @@
 
 **比對工具在 #6 改過一次**：`combat` 的波次設定鍵順序跟別的檔不一樣（`enemies` 排最後），所以 `trace_run.mjs` 改成每一波的鍵也排序後再比，`before.json` 用 `git worktree` 取出 `95f6058` 重錄（1093 個有世界的測試、2783 個世界，跟第一次錄的數字一樣）。備份資料夾裡的兩個檔已經換成新的。
 
-**做到哪（2026-12-08）**：#2–#6 完成。下一張是 #7。#6 做出來的東西（都在 `tests/arena.mjs`）：
+**做到哪（2026-12-08）**：#2–#7 完成。剩 #8（收尾：自動檢查＋指南）與整輪的程式審查——使用者說這兩件交給別人做。#6 做出來的東西（都在 `tests/arena.mjs`）：
 - `enemyArena(enemies, { laterWaves, scale, initialDelay, spawnInterval, encounterExtra, …build 的選項 })`：不暖身。`enemies` 可以是 id、`{ id, miniBoss }` 或陣列；物件原樣交出去（鍵有沒有出現會影響指紋，由各檔的包裝決定帶不帶 `miniBoss`）。`scale` 整份給（`zone_darkcave`／`zone_despair` 的波次倍率也帶 `hardBoss`／`specialSkill`）。`combat` 用到 `laterWaves`（兩波）、`spawnInterval: 0.2`、`initialDelay: null`。
 - `bossArena(bossId, { scale, initialDelay, encounterExtra, … })`：`nodeType` 預設 `"boss"`，房間由呼叫者指定。
 - `bossReady(world, bossId, { walk = 50, keepAlive, until, each })`：每 tick 的順序是走一步 → 補血 → 找首領 → `each` → `until`；`until` 是「取代」預設的 `ai.init`（`zone_special_light` 等 `ai.started`、`boss_heal` 等出生完成）。上限統一 600 tick。
 - 各檔原本的小工具（`arena`／`ring`／`court`／`jail`／`den`／`nest`／`room`／`makeWorld`／`bossWorld`／`specRing`／`ready`）名字與參數都留著，只把內文換成呼叫共用場地，呼叫處沒動。
 - 沒搬的：`zone_despair` 自己的 `bossReady(w)`（固定跑 540 tick，不是「等到準備好」，跟共用的同名但不同事；留在原處）。
+#7 做出來的東西：
+- 共用場地收多位英雄：每種場景都可以給 `heroSetups`（每位一份，照座位順序），不給就是一位。`coop_enemy_hits`、`miniboss_effects`、`coop_rules`、`oath_flow` 的多英雄房間都走這條。
+- `enemyArena` 多一個 `waveExtra`（每一波另外帶的欄位：`spec_rooms` 的 `timeout: 99`、`miniboss_effects` 的 `miniBoss: true`）。
+- 需要一局設定的（`curses`／`limbo`／`lucid_dreams`）：一局照舊在測試檔裡用 `newRun`＋`heroSetupOf` 準備，房間改用 `emptyRoom({ heroSetup, world: { lucid／limbo／mirage } })`；建好後的 `applyRunEffects` 留在各檔的小工具裡。這幾個檔沒傳深度，所以都帶 `depth: 0`。
+- 「不按鍵輸入」：一模一樣的函式版（`flow`、`hunted_rooms`、`loop`、`tutorial_lessons`、`spec_rooms`）與不收參數的（`guidance_burst`、`progression`）直接 import `idle`；把它當物件用的檔（`coop_rules`、`coop_ally_effects`、`coop_enemy_hits`、`coop_run`、`multi_hero`、`miniboss_effects`、`net_snapshot`）寫 `const idle = idleKeys()`（`import { idle as idleKeys }`）；固定瞄準 (20, 10) 的（`curses`、`lucid_dreams`、`limbo`）寫 `idleKeys({ ax: 20, ay: 10 })`。
+- `coop_rules` 的內容物件沿用 `multi_harness.mjs` 的那一份（跟 `multiWorld` 建的房間同一份），所以呼叫 `emptyRoom` 時明確傳 `content`。
+
+現在 `tests/*.test.mjs` 裡還直接呼叫 `createWorld` 的只剩例外清單那三個檔（`combat`、`gem_effects`、`stars`）。
 
 ## 設計上已經決定的
 
@@ -117,4 +125,5 @@
 | `gem_effects.test.mjs` | `createWorld(walkTo(run, q.node))`（1 處） | 整份房間設定是從一局流程走到某個節點導出來的（真的房間、遭遇、修飾器），不是任何一種場景 |
 | `stars.test.mjs` | `createWorld(enterNode(…))`（`worldWith`）、`createWorld(roomSetup(content, loaded.run))`（各 1 處） | 房間設定是一局走進地圖節點／讀檔後導出來的；測試檢查的就是「一局與房間裡的英雄一致」 |
 | `combat.test.mjs` | `createWorld(setup)`（`enterNode` 導出，1 處） | 測的是「新局選的起始記憶進到房間裡」：房間設定要從一局走進節點導出來 |
-| `oath_flow.test.mjs` | `createWorld({ …, heroSetups: [兩位英雄] })`（1 處） | 多英雄直接建；共用場地目前只收一位英雄。#7 處理多英雄的特例時一起決定 |
+| `run_save_fixes.test.mjs` | `const idle = { mx: 0, my: 0, ax: 0, ay: 0 }` | 不是一模一樣的輸入：只有四個欄位（其他鍵是「沒給」而不是 false），走 session；換成共用的會改變送進去的命令 |
+| `stars_aurbis.test.mjs`（2 處 `still`）、`assets`／`flow`／`run_events` 裡寫在單一步驟上的輸入 | 各自的字面輸入 | 都是某一步專用的命令（欄位不同或帶瞄準座標），不是重複的「什麼都不按」 |

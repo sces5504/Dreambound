@@ -14,6 +14,7 @@ import { createMemoryStorage } from "../src/run/save.js";
 import { baseRun, playerRuns } from "../src/run/players.js";
 import { chooseNextNode } from "../src/bot/route.js";
 import { SKILL_HANDLERS } from "../src/sim/skills/index.js";
+import { idle as idleKeys } from "./arena.mjs";
 
 const dir = fileURLToPath(new URL("./baseline/", import.meta.url));
 const content = createContent(), refs = contentRefs(content);
@@ -135,7 +136,7 @@ tests["循環參照不會讓打包狀態無限遞迴：自己包含自己的欄�
 };
 
 tests["每個能施放的記憶：施放之後，狀態裡沒有存任何實體物件（英雄、敵人…）——用 id 或另外的表記"] = (t) => {
-  const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+  const idle = idleKeys();
   const skills = content.all("skill").filter((d) => ["q", "r", "any", "movement"].includes(d.slot) && SKILL_HANDLERS[d.behavior]?.use && !d.unavailable);
   const heroOf = (d) => content.all("hero").find((h) => JSON.stringify(h.params.slots ?? h.params).includes(d.id))?.id ?? "hero.flinttrail";
   const bad = [];

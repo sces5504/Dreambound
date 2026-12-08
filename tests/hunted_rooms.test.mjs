@@ -1,7 +1,6 @@
 // 審查 S8／S9／S10／M5／B1／O1／M6（docs/GAME_AUDIT.md）：獵人推進順序與擴散座標、小頭目抵達擲骰、被佔領房間（修飾器替換、迎接波、獵人增益、商人撤離）、
 // 道具擺位離出口、出口 F 優先、首領前廳流程、教學房入口。
 import { createContent } from "../src/content/index.js";
-import { stepWorld } from "../src/sim/world.js";
 import { newRun, enterNode, roomSetup } from "../src/run/run.js";
 import { generateMap, arriveAt, updateModifiersByHunterStatus } from "../src/run/mapgen.js";
 import { advanceHunter } from "../src/run/worldgen/hunter.js";
@@ -17,9 +16,9 @@ import { layoutOf } from "../src/content/room_layouts/index.js";
 import { createRng } from "../src/sim/rng.js";
 import { HUNTED, HUNTED_MOD, NO_MERCHANT_MOD, BACKPACK_MOD } from "../src/content/hunted.js";
 import { autopilot } from "../src/bot/autopilot.js";
+import { idle } from "./arena.mjs";
 
 const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
 const forest = () => content.get("zone.duskhusk");
 const isMain = (id) => !!(content.has(id) && content.get(id).record?.isMain);
 const mapOf = (seed) => generateMap(seed, forest(), { roomMods: content.all("roommod").filter((m) => !m.record.allowedZones?.length || m.record.allowedZones.includes("Zone_Forest")) });

@@ -13,6 +13,7 @@ import { fishScalesOf } from "../src/sim/lucid_dreams.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { withHero } from "../src/sim/heroes.js";
 import { chooseNextNode } from "../src/bot/route.js";
+import { idle as idleKeys } from "./arena.mjs";
 
 const content = createContent();
 const TWO = [{ id: "host", name: "房主", heroId: "hero.verdedge" }, { id: "guest", name: "朋友", heroId: "hero.flinttrail" }];
@@ -132,7 +133,7 @@ export default {
     const [a, b] = w.heroes;
     const made = session.forPlayer(0, () => session.dev({ type: "spawn", kind: "skill" })); // 測試指令：在英雄前方放一座記憶祭壇
     t.ok(made.ok !== false && run.shrines[node], "祭壇放好了");
-    const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+    const idle = idleKeys();
     b.x = a.x + 6; b.y = a.y; // 第二位站遠一點（撿不到）
     session.step([idle, idle]);
     a.x = run.shrines[node].x; a.y = run.shrines[node].y + 1;
@@ -151,7 +152,7 @@ export default {
   },
 
   "首領之魂：每人各升級一次（不能用兩次）；全部站著的人都用過才爆發一次，金幣夢塵每人一份；倒地的人不擋爆發"(t) {
-    const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+    const idle = idleKeys();
     const setup = (players = TWO) => {
       const session = createSession({ content, storage: createMemoryStorage(), coop: true, chooseBossUpgrade: true, onWorldCreated: (w) => { w.strictHero = true; } });
       session.newCoopRun({ seed: 21, players });
@@ -202,7 +203,7 @@ export default {
   },
 
   "商店每人一份：每位玩家有自己的貨架；A 買東西只扣 A 的金幣、只少 A 的貨，買到的東西保留給 A；錢不夠買不了；刷新只換自己的；存檔每人一份"(t) {
-    const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+    const idle = idleKeys();
     const session = createSession({ content, storage: createMemoryStorage(), coop: true, onWorldCreated: (w) => { w.strictHero = true; } });
     session.newCoopRun({ seed: 21, players: TWO });
     const run = baseRun(session.run), [p0, p1] = playerRuns(run);
@@ -268,7 +269,7 @@ export default {
   },
 
   "詛咒作用在每位英雄：屬性類兩人都吃；心錨每人一個；靜夜只封施放的人；淡憶各封各的；詛咒解除後兩人的英雄都重建"(t) {
-    const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+    const idle = idleKeys();
     const start = (curses) => {
       const session = createSession({ content, storage: createMemoryStorage(), coop: true, onWorldCreated: (w) => { w.strictHero = true; } });
       session.newCoopRun({ seed: 21, players: TWO });
@@ -309,7 +310,7 @@ export default {
   },
 
   "清醒夢作用在每位英雄：魚鱗各算各的（被打的人才累積、才扣最大生命）並各自存檔；虛命繩清房後兩人都回復"(t) {
-    const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+    const idle = idleKeys();
     const session = createSession({ content, storage: createMemoryStorage(), coop: true, onWorldCreated: (w) => { w.strictHero = true; } });
     session.newCoopRun({ seed: 21, players: TWO, lucidDreams: ["lucid.fish_scales", "lucid.false_lifeline"] });
     session.chooseNode(session.forPlayer(0, () => chooseNextNode(session.run, { targetRooms: 7 })));
@@ -332,7 +333,7 @@ export default {
   },
 
   "過房提案（帶目的地）：在出口按 F 的人選下一個房間 → 倒數 6 秒全隊直接前往；全員準備＝0.4 秒後走；按 G 取消；換目的地＝換提案；手上有物品要等；不合法的節點被拒絕"(t) {
-    const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+    const idle = idleKeys();
     const F = { ...idle, interact: true }, G = { ...idle, dismantle: true };
     const open = () => {
       const session = createSession({ content, storage: createMemoryStorage(), coop: true });
@@ -428,7 +429,7 @@ export default {
   },
 
   "起點房（多人，startRoom）：開局全隊先進這一區的起點房（已清、出口開著、不算一次旅行）；在出口選下一個房間 → 提案 → 進戰鬥房；每一區的起點房都進得去"(t) {
-    const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+    const idle = idleKeys();
     const F = { ...idle, interact: true };
     const storage = createMemoryStorage();
     const session = createSession({ content, storage, coop: true, startRoom: true, onWorldCreated: (w) => { w.strictHero = true; } });

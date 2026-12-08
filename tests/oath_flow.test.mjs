@@ -4,7 +4,7 @@
 import { newRun } from "../src/run/run.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage } from "../src/run/save.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { adaptationPlan, guardStep, onFatal } from "../src/sim/batches/zone_special_primus_phase.js";
 import { usePillar } from "../src/sim/batches/zone_special_primus_ending.js";
@@ -234,8 +234,7 @@ export default {
   },
   "多人的終局：每位英雄都鎖技能、回滿、傳送到門檻；第二位在光柱旁按 F 也能啟動；演出完成標記結局（嚴格模式：沒有漏讀 world.hero）"(t) {
     const eq = (heroId) => ({ heroId, equipment: newRun(content, { seed: 1, heroId }).equipment, hp: null });
-    const encounter = { kind: "boss", boss: "enemy.trioath", scale: { hp: 1, damage: 0.3, specialSkill: 0.25 }, initialDelay: 0.1, difficulty: "normal" };
-    const w = createWorld({ content, roomId: "room.pivot_ring", roomSeed: 11, nodeType: "boss", depth: 1, encounter, heroSetups: [eq("hero.verdedge"), eq("hero.flinttrail")] });
+    const w = bossArena("enemy.trioath", { room: "room.pivot_ring", seed: 11, scale: { hp: 1, damage: 0.3, specialSkill: 0.25 }, encounterExtra: { difficulty: "normal" }, heroSetups: [eq("hero.verdedge"), eq("hero.flinttrail")] });
     w.strictHero = true;
     const [a, guest] = w.heroes;
     const run = (n, cmd = idle()) => { for (let i = 0; i < n; i++) { stepWorld(w, [idle(), cmd]); for (const h of w.heroes) if (h.alive && !h.knockedOut) h.hp = Math.max(h.hp, 1); } };

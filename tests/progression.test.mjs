@@ -7,9 +7,9 @@ import { addEntity, stepWorld } from "../src/sim/world.js";
 import { heroMaxHp } from "../src/run/run.js";
 import { autopilot } from "../src/bot/autopilot.js";
 import { difficultyScale } from "../src/run/difficulty.js";
+import { idle } from "./arena.mjs";
 
 const content = createContent();
-const idle = () => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false });
 
 function roomSession() {
   const s = createSession({ content, storage: createMemoryStorage() });

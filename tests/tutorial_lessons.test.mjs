@@ -6,9 +6,9 @@ import { createMemoryStorage } from "../src/run/save.js";
 import { killEntity } from "../src/sim/combat.js";
 import { TUTORIAL_ITEMS } from "../src/run/tutorial_lessons.js";
 import { UNAVAILABLE_CONTENT } from "../src/content/unavailable.js";
+import { idle } from "./arena.mjs";
 
 const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
 const killAll = (w) => { for (const e of w.entities) if (e.alive && e.type === "enemy") { e.invulnUntil = 0; e.hp = 0; killEntity(w, e, w.hero); } };
 
 /** 開教學、甦醒、打完第一區，停在記憶課程第一步。 */

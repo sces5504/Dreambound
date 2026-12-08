@@ -3,8 +3,8 @@
 import { multiWorld } from "./multi_harness.mjs";
 import { stepWorld, ticks } from "../src/sim/world.js";
 import { guidanceBurst, GUIDANCE_BURST } from "../src/sim/room_mods.js";
+import { idle } from "./arena.mjs";
 
-const idle = () => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false });
 
 export default {
   "1 秒後炸開：圈內每位英雄都回復，圈外的不回復；越遠越晚"(t) {
@@ -16,7 +16,7 @@ export default {
     const log = [];
     w.eventLog = log;
     guidanceBurst(w, x, y, (h) => h.maxHp * 0.5);
-    const cmds = () => w.heroes.map(idle);
+    const cmds = () => w.heroes.map(() => idle());
     for (let i = 0; i < ticks(0.95); i++) stepWorld(w, cmds());
     t.ok(!log.some((e) => e.kind === "guidance.burst"), "還沒到 1 秒不炸");
     t.ok(Math.abs(a.hp - a.maxHp * 0.3) < 1, "還沒回復");

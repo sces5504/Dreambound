@@ -1,8 +1,7 @@
 // 詛咒（規格 Se_Curse_*.cs＋official_parameter_overrides.json；資料 src/content/batches/curses.js、房內 src/sim/curses.js、詛咒池 src/run/curse_pool.js）。
-import { createContent } from "../src/content/index.js";
 import { CURSES } from "../src/content/batches/curses.js";
 import { t as tr } from "../src/content/locale.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage, heal, addShield } from "../src/sim/combat.js";
 import { applyStatus } from "../src/sim/statuses.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
@@ -15,9 +14,10 @@ import { curseWeight, pickCurse, curseViable, cursedEquipment } from "../src/run
 import { curseInfo } from "../src/ui/run_badges.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage } from "../src/run/save.js";
+import { sharedContent, emptyRoom, idle as idleKeys } from "./arena.mjs";
 
-const content = createContent();
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 20, ay: 10, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
+const content = sharedContent();
+const idle = (o = {}) => idleKeys({ ax: 20, ay: 10, ...o }); // 這個檔的英雄固定瞄準 (20, 10)
 const SPEC_POOL = ["AmplifiedPain", "AnchorOfMind", "BlissOfIgnorance", "BrainFog", "DarkUrge", "DreamAfflictionHallucinatory", "DreamAfflictionInductive", "DreamAfflictionParalytic", "Electrified", "EternalLoop", "FaintMemory", "FateOfGreed", "Fragility", "FragmentedBeing", "IntermittentExplosion", "Lethargy", "LossOfIdentity", "SilentNight", "SoftSkin", "Somnambulism", "UnstableEnergy", "VainDream"];
 
 /** 沒有遭遇的房間＋這些詛咒。 */
@@ -25,7 +25,7 @@ function arena(curses, { seed = 1, equipment = null } = {}) {
   const run = newRun(content, { seed: 1, heroId: "hero.verdedge" });
   run.curses = curses.map(([id, strength]) => ({ id, strength, type: "kills", need: 99, progress: 0 }));
   const setup = heroSetupOf(run, null);
-  const w = createWorld({ content, roomId: "room.grove_crossing", roomSeed: seed, nodeType: "combat", encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetup: { ...setup, equipment: equipment ?? setup.equipment } });
+  const w = emptyRoom({ seed, depth: 0, encounter: "none", heroSetup: { ...setup, equipment: equipment ?? setup.equipment } });
   applyRunEffects(w, w.hero, setup.runFx, w.hero.hp);
   w.loot = { ...w.loot, gold: 0, dust: 0 };
   return { w, run };

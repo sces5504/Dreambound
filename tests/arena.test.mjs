@@ -155,4 +155,13 @@ export default {
     t.eq(w.hero.hp, w.hero.maxHp);
     t.throws(() => bossReady(emptyRoom(), "enemy.riftcrown"), /沒有開始/);
   },
+  "多位英雄：heroSetups 每位一份，照座位順序；每一波可以另外帶欄位"(t) {
+    const seat = (heroId) => ({ heroId, equipment: startingGear(heroId), hp: null });
+    const w = emptyRoom({ encounter: "none", heroSetups: [seat("hero.verdedge"), seat("hero.flinttrail")] });
+    t.eq(w.heroes.map((h) => h.contentId), ["hero.verdedge", "hero.flinttrail"]);
+    const b = bossArena("enemy.trioath", { room: "room.pivot_ring", heroSetups: [seat("hero.flinttrail"), seat("hero.verdedge")] });
+    t.eq(b.heroes.map((h) => h.contentId), ["hero.flinttrail", "hero.verdedge"]);
+    const e = enemyArena("enemy.buttonback", { waveExtra: { timeout: 99, miniBoss: true } });
+    t.eq([e.encounter.waves[0].timeout, e.encounter.waves[0].miniBoss], [99, true]);
+  },
 };

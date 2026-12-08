@@ -3,22 +3,22 @@
 // 持續的地面區域（persistentZone）、衝撞路線（棘足的衝撞）、首領的全場判定（燧紋守者的封印崩解）。
 // 單人的行為由 sp_baseline／replay 測試把關（一位英雄時 hitHeroes 就是原本的 world.hero）。
 
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld, ticks } from "../src/sim/world.js";
+import { stepWorld, ticks } from "../src/sim/world.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
 import { ENEMY_AI } from "../src/sim/enemies/index.js";
 import { persistentZone } from "../src/sim/enemies/ink_enemies.js";
 import { withEnemy, playersOf, standingOf } from "../src/sim/heroes.js";
 import { newRun, heroSetupOf } from "../src/run/run.js";
+import { sharedContent, emptyRoom, idle as idleKeys } from "./arena.mjs";
 
-const content = createContent();
-const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+const content = sharedContent();
+const idle = idleKeys();
 ENEMY_AI.modInert ??= { think: () => false, act: () => {} }; // 站著不動、不出招的敵人（當「範圍的來源」用）
 
 /** 安靜的房間（沒有波次）＋兩位不會死的英雄，放在 spots 指定的位置。嚴格模式：沒指定英雄就讀 world.hero 會丟錯。 */
 function arena(roomId, spots) {
   const setups = ["hero.verdedge", "hero.flinttrail"].map((heroId, i) => { const run = newRun(content, { seed: 3 + i, heroId }); return heroSetupOf(run, run.hp); });
-  const world = createWorld({ content, roomId, roomSeed: 7, nodeType: "rest", depth: 0, encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetup: setups[0], heroSetups: setups });
+  const world = emptyRoom({ room: roomId, seed: 7, nodeType: "rest", depth: 0, encounter: "none", heroSetups: setups });
   world.strictHero = true;
   world.devGod = true;
   world.heroes.forEach((h, i) => { h.x = spots[i][0]; h.y = spots[i][1]; });
@@ -105,7 +105,7 @@ const tests = {
     world.heroes[1].knockedOut = false; world.heroes[1].left = true;
     t.eq([playersOf(world), standingOf(world)], [1, 1], "離開：兩個都不算");
     const run = newRun(content, { seed: 3, heroId: "hero.verdedge" });
-    const solo = createWorld({ content, roomId: "room.riftcrown_clearing", roomSeed: 7, nodeType: "rest", depth: 0, encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetup: heroSetupOf(run, run.hp) });
+    const solo = emptyRoom({ room: "room.riftcrown_clearing", seed: 7, nodeType: "rest", depth: 0, encounter: "none", heroSetup: heroSetupOf(run, run.hp) });
     t.eq([playersOf(solo), standingOf(solo)], [1, 1], "單人");
   },
 };

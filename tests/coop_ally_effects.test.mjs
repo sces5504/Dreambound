@@ -14,9 +14,10 @@ import { SKILL_HANDLERS } from "../src/sim/skills/index.js";
 import { withHero } from "../src/sim/heroes.js";
 import { dealDamage, heal } from "../src/sim/combat.js";
 import { targetHero } from "../src/sim/heroes.js";
+import { equip, idle as idleKeys } from "./arena.mjs";
 
 const content = createContent();
-const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+const idle = idleKeys();
 const shieldOf = (h) => Math.round(h.shields.reduce((sum, s) => sum + s.amount, 0) * 100) / 100;
 /** 身上還在計時的攻速增益總和（hero.buffs）。 */
 const hasteOf = (w, h) => Math.round(h.buffs.reduce((sum, b) => sum + (b.stat === "attackSpeed" && b.until > w.tick ? b.amount : 0), 0) * 1000) / 1000;

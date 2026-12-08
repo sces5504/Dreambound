@@ -1,8 +1,7 @@
 // 小頭目的五種隨機特技（規格 MiniBossEffect；src/sim/miniboss_effects.js、資料 src/content/miniboss_effects.js）。
 // 每種特技放在一隻「不會自己出招」的小頭目身上，在安靜的房間裡逐項檢查：抽選、身上的效果、週期、傷害、牠死了招式消失、多位英雄。
 
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld, ticks } from "../src/sim/world.js";
+import { stepWorld, ticks } from "../src/sim/world.js";
 import { createEnemy, setCooldown, thinkSeconds, moveCdTicks } from "../src/sim/enemies/common.js";
 import { ENEMY_AI } from "../src/sim/enemies/index.js";
 import { newRun, heroSetupOf } from "../src/run/run.js";
@@ -11,15 +10,16 @@ import { MINIBOSS_EFFECTS, MINIBOSS_EFFECT_IDS } from "../src/content/miniboss_e
 import { t as text } from "../src/content/locale.js";
 
 import { difficultyScale } from "../src/run/difficulty.js";
+import { sharedContent, emptyRoom, enemyArena, idle as idleKeys } from "./arena.mjs";
 
-const content = createContent();
-const idle = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false };
+const content = sharedContent();
+const idle = idleKeys();
 ENEMY_AI.modInert ??= { think: () => false, act: () => {} }; // 站著不動的敵人（特技照樣運作）
 
 /** 安靜的房間（沒有波次）＋一隻帶指定特技、不會自己出招的小頭目。heroes＝幾位英雄。 */
 function arena(effect, { heroes = 1, at = [6, 0] } = {}) {
   const setups = ["hero.verdedge", "hero.flinttrail", "hero.rimeforge"].slice(0, heroes).map((heroId, i) => { const run = newRun(content, { seed: 3 + i, heroId }); return heroSetupOf(run, run.hp); });
-  const world = createWorld({ content, roomId: "room.riftcrown_clearing", roomSeed: 7, nodeType: "rest", depth: 0, encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetup: setups[0], ...(heroes > 1 ? { heroSetups: setups } : {}) });
+  const world = emptyRoom({ room: "room.riftcrown_clearing", seed: 7, nodeType: "rest", depth: 0, encounter: "none", ...(heroes > 1 ? { heroSetups: setups } : { heroSetup: setups[0] }) });
   world.strictHero = heroes > 1;
   // 牠站在大空地的中間（23, 22），英雄在牠的 −at 方向
   world.heroes.forEach((hero, i) => { hero.x = 23 - at[0]; hero.y = 22 - at[1] + i * 1.5; });
@@ -44,9 +44,8 @@ const CANDIDATES = [...new Set(content.all("zone").flatMap((z) => z.params.encou
 /** 實戰：真正的 AI＋指定特技的小頭目（從波次生成，跟正常遊戲一樣），英雄站著不動、不會死。 */
 function fight(enemyId, effect, heroes) {
   const setups = ["hero.verdedge", "hero.flinttrail"].slice(0, heroes).map((heroId, i) => { const run = newRun(content, { seed: 11 + i, heroId }); return heroSetupOf(run, run.hp); });
-  const world = createWorld({
-    content, roomId: "room.riftcrown_clearing", roomSeed: 5, nodeType: "combat", depth: 0, heroSetup: setups[0], ...(heroes > 1 ? { heroSetups: setups } : {}),
-    encounter: { kind: "waves", scale: difficultyScale("normal"), initialDelay: 0.1, waves: [{ enemies: [{ id: enemyId, miniBoss: true, miniBossEffect: effect }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05, miniBoss: true }] },
+  const world = enemyArena({ id: enemyId, miniBoss: true, miniBossEffect: effect }, {
+    room: "room.riftcrown_clearing", seed: 5, depth: 0, scale: difficultyScale("normal"), waveExtra: { miniBoss: true }, ...(heroes > 1 ? { heroSetups: setups } : { heroSetup: setups[0] }),
   });
   world.strictHero = heroes > 1;
   world.devGod = true;
