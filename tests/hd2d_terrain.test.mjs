@@ -12,7 +12,7 @@ import { cameraPose, groundToScreen } from "../src/render/hd2d/camera.js";
 import { buildTerrain } from "../src/render/hd2d/terrain.js";
 import { buildScenery } from "../src/render/hd2d/scenery.js";
 import { createHd2dView } from "../src/render/hd2d/view.js";
-import { createFrames } from "../src/render/hd2d/frames.js";
+import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { ASSETS_DEFAULT } from "../src/content/assets.js";
 import { DT } from "../src/sim/world.js";
 import { sharedContent, emptyRoom, advance, idle } from "./arena.mjs";
@@ -83,7 +83,7 @@ const roomIds = duskhuskRoomIds();
 const sceneries = new Map();
 /** 這個世界的景物（fresh＝不用快取，重建一份）。 */
 function sceneryOf(world, fresh = false) {
-  if (fresh || !sceneries.has(world)) sceneries.set(world, buildScenery(world, { frames: createFrames() }));
+  if (fresh || !sceneries.has(world)) sceneries.set(world, buildScenery(world, { atlas: createAtlas() }));
   return sceneries.get(world);
 }
 

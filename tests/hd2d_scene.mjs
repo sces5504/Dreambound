@@ -1,7 +1,8 @@
 // HD-2D 的「場景描述快照」（docs/hd2d/S2_SKELETON.md）：真的畫面（src/render/hd2d/view.js）＋假的繪製後端，記下每隔幾個 tick 交給 three.js 的場景描述
 // （鏡頭姿態、地面、立牌清單、替身），跟凍結的基準 tests/hd2d_scene/scenes.json 比。之後每張 HD-2D 的票：沒被點名的部分必須完全一樣。
+// 場景：暮穗林原版戰鬥房（走進戰鬥區段、走四個方向、普攻）、裂冠首領房（登場運鏡）、敵人多的熔脊戰鬥房（跟量測頁 demos/perf/scenes.js 的 crowd 同一間、同樣的設定；自動駕駛）。
+// 房間一律從 tests/arena.mjs 搭。#31 起立牌都在貼圖集裡；快照記格的鍵與大小，不記格在頁裡的位置（那是擺放順序的結果）。
 // 景物（#32：地形＋樹）每一幀都是同一份：不記在每一幀裡，整份（樹的立牌、地形的摘要）在「scenery:場景」記一次（同一份的檢查在 tests/hd2d_terrain.test.mjs）。
-// 場景：暮穗林原版戰鬥房（走進戰鬥區段、走四個方向、普攻）、裂冠首領房（登場運鏡）。房間一律從 tests/arena.mjs 搭。
 // 呼叫者：tests/hd2d_scene.test.mjs（比對）；重寫基準：node tests/hd2d_scene.mjs --write（畫面本來就該變的票才重寫，並在票上列出差異）。
 
 import fs from "node:fs";
@@ -9,13 +10,16 @@ import { fileURLToPath } from "node:url";
 import { DT, drainEvents } from "../src/sim/world.js";
 import { ASSETS_DEFAULT } from "../src/content/assets.js";
 import { createHd2dView } from "../src/render/hd2d/view.js";
-import { sharedContent, skillArena, bossArena, advance, idle, foesOf } from "./arena.mjs";
+import { autopilot } from "../src/bot/autopilot.js";
+import { SCENES as PERF_SCENES } from "../demos/perf/scenes.js";
+import { sharedContent, skillArena, bossArena, zoneArena, advance, idle, foesOf } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 
 export const BASELINE_URL = new URL("./hd2d_scene/scenes.json", import.meta.url);
 
 const content = sharedContent();
 const zone = content.get("zone.duskhusk");
+const CROWD = PERF_SCENES.find((s) => s.key === "crowd"); // 量測頁的「敵人多」：種子、區域索引、耐打倍率都照它，兩邊才不會各改各的
 
 /** 每個場景：怎麼搭房間、每個 tick 按什麼、走幾個 tick、每幾個 tick 記一次。 */
 const SCENES = {
@@ -42,6 +46,11 @@ const SCENES = {
     // 往前走到觸發登場（約第 112 tick 開始、演 3.2 秒：鏡頭推到首領、拉近），之後站著
     input: (w, i) => idle({ my: i < 130 ? -1 : 0, ax: w.hero.x + 1, ay: w.hero.y - 3 }),
   },
+  crowd: {
+    build: () => zoneArena(CROWD.zone, { seed: CROWD.seed, cleared: CROWD.cleared, zoneIndex: CROWD.zoneIndex, tough: CROWD.tough }),
+    ticks: 720, every: 120,
+    input: (w) => autopilot(w), // 量測頁同一個自動駕駛（固定種子 → 每次一樣）
+  },
 };
 
 const r4 = (n) => Math.round(n * 1e4) / 1e4;
@@ -63,7 +72,7 @@ const plain = (v) => JSON.parse(JSON.stringify(v, (k, x) => (typeof x === "numbe
 /** 跑全部場景，回傳 { entries: Map<鍵, 摘要>, counts }。鍵：「場景@tick」＝那一幀的場景描述；「frame:格的鍵」＝那一格的大小與腳底錨點。 */
 export function buildSceneSnapshot() {
   const fake = installFakeWindow({ innerWidth: 1280, innerHeight: 720 });
-  const entries = new Map(), counts = { frames: 0, billboards: 0, standIns: 0 };
+  const entries = new Map(), counts = { frames: 0, billboards: 0, shadows: 0, telegraphs: 0, standIns: 0 };
   try {
     for (const [name, s] of Object.entries(SCENES)) {
       const world = s.build();
@@ -80,7 +89,7 @@ export function buildSceneSnapshot() {
         const { scenery, ...desc } = backend.last; // 景物每一幀都是同一份（view.js 進房時建好）：不記在每一幀裡，整份記一次（scenery:場景）
         entries.set(`${name}@${String(i + 1).padStart(4, "0")}`, plain(desc));
         if (scenery && !entries.has(`scenery:${name}`)) entries.set(`scenery:${name}`, plain(scenerySummary(scenery)));
-        counts.frames++; counts.billboards += desc.billboards.length; counts.standIns += desc.standIns.length;
+        counts.frames++; counts.billboards += desc.billboards.length; counts.shadows += desc.shadows.length; counts.telegraphs += desc.telegraphs.length; counts.standIns += desc.standIns.length;
         for (const b of desc.billboards) {
           const f = backend.lastFrames.peek(b.frame);
           entries.set(`frame:${b.frame}`, { w: f.w, h: f.h, ax: f.ax, ay: f.ay });

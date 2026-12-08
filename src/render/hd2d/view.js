@@ -1,39 +1,44 @@
 // HD-2D 畫面（網址 ?view=hd2d）：對外的介面跟舊畫面 renderer.js 一樣（設定世界、更新、畫一幀、處理事件、螢幕 ↔ 世界、改大小、鏡頭跟隨），
 // 呼叫端（main.js、量測頁）不用知道是哪一套。建立的地方：src/render/create_view.js。
-// 每幀：update（畫面時間、震動衰減）→ drawFrame（scene_desc.js 產生場景描述 → 後端畫出來）。後端預設是 three.js（three_scene.js），測試給假的。
-// 不碰舊畫面的任何內部狀態。目前有地面、英雄立牌、敵人等的圓點替身、預警（#33，telegraphs.js）；特效、光影在之後的票。
-// #32：進房時建這間房的景物（scenery.js：地形＋樹），之後每幀的場景描述帶同一份。
+// 每幀：update（畫面時間、震動衰減、敵人姿勢、預警）→ drawFrame（scene_desc.js 產生場景描述 → 後端畫出來）。後端預設是 three.js（three_scene.js），測試給假的。
+// 不碰舊畫面的任何內部狀態。這一版（#31）：立牌都在貼圖集（atlas.js）裡；預警（#33，telegraphs.js）；特效、光影在之後的票。stats＝這一幀每一段花了多久（量測頁拆解用）。
+// #32：進房時建這間房的景物（scenery.js：地形＋樹，樹的格也在貼圖集裡），之後每幀的場景描述帶同一份。
 
 import { createCameraDirector } from "../camera_director.js";
+import { enemyPose } from "../enemy_pose.js";
 import { createCameraRig } from "./camera_rig.js";
-import { createFrames } from "./frames.js";
+import { createAtlas } from "./atlas.js";
 import { describeScene } from "./scene_desc.js";
-import { createTelegraphs } from "./telegraphs.js";
 import { buildScenery } from "./scenery.js";
+import { createTelegraphs } from "./telegraphs.js";
 
-/** 內部解析度的寬（像素）：像素圖的 1 格像素＝畫面上 2×2（620 的兩倍）。螢幕比這個窄就照螢幕。 */
+/** 內部解析度的寬（像素）：像素圖的 1 格像素＝畫面上 2×2（620 的兩倍）。螢幕比這個窄就照螢幕。量測頁可以用 renderW: Infinity 量裝置的全解析度。 */
 export const RENDER_W = 1240;
+
+const now = () => (typeof performance !== "undefined" ? performance.now() : 0);
 
 /**
  * canvas＝#game；assets＝素材清單；backend＝繪製後端（不給＝three.js，src/render/hd2d/three_scene.js；node 的測試給假的，tests/hd2d_rig.mjs）。
+ * renderW＝內部解析度的寬（預設 RENDER_W；Infinity＝照裝置像素，量測頁比較用）；atlas＝貼圖集（測試可以給一份暖好的）。
  * three.js 的後端要先載入：用 create_view.js 的 createView（會先 import three_scene.js 再交給這裡）。
  */
-export function createHd2dView(canvas, { assets, backend }) {
+export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, atlas = createAtlas() }) {
   if (!backend) throw new Error("createHd2dView 要給 backend（瀏覽器裡用 create_view.js 的 createView）");
   const director = createCameraDirector({ dom: true }); // 過場的電影黑邊、首領名稱字卡（DOM 疊層）
   const rig = createCameraRig({ director });
-  const frames = createFrames();
-  const telegraphs = createTelegraphs(); // 預警（敵人招式、持續區域、蓄力範圍）：出現與收掉的時機，src/render/hd2d/telegraphs.js
+  const telegraphs = createTelegraphs(); // 預警（敵人招式、持續區域、蓄力範圍）：出現與收掉的時機、跟著模擬的範圍移動，src/render/hd2d/telegraphs.js
+  const poses = new Map(); // 實體 id → 這一幀的姿勢（敵人、召喚物；更新步驟算，會記「最後一次出手」所以不在畫的時候算）
   let bindings = indexBindings(assets);
   let world = null, holdMarker = null;
   let scenery = null; // 這間房的景物（地形＋樹）：進房時建一次，照「房間＋種子」記住
   const sceneryKey = (w) => `${w.roomId}|${w.roomSeed >>> 0}`;
   function sceneryOf(w) {
     if (!w?.room) return null;
-    if (!scenery || scenery.key !== sceneryKey(w)) scenery = buildScenery(w, { frames });
+    if (!scenery || scenery.key !== sceneryKey(w)) scenery = buildScenery(w, { atlas });
     return scenery;
   }
   let size = { W: 0, H: 0, scale: 1 };
+  const stats = { update: 0, describe: 0, paint: 0, uploads: 0, uploadBytes: 0, upload: 0, billboards: 0, submit: 0, cards: 0 };
 
   function indexBindings(manifest) {
     const map = new Map();
@@ -47,7 +52,7 @@ export function createHd2dView(canvas, { assets, backend }) {
   function resize() {
     lastWin = sizeKey();
     const w = window.innerWidth, h = window.innerHeight, dpr = window.devicePixelRatio || 1;
-    const pixelRatio = Math.min(dpr, RENDER_W / w);
+    const pixelRatio = Math.min(dpr, renderW / w);
     size = { W: Math.round(w * pixelRatio), H: Math.round(h * pixelRatio), scale: pixelRatio };
     rig.aspect = w / h;
     backend.resize({ width: w, height: h, pixelRatio });
@@ -57,29 +62,45 @@ export function createHd2dView(canvas, { assets, backend }) {
 
   function setWorld(w) {
     world = w ?? null;
+    poses.clear();
     sceneryOf(world); // 進房就建好（不在戰鬥中的某一幀才建）
     rig.setWorld(world);
     telegraphs.clear();
     backend.setWorld(world);
   }
 
-  /** 更新步驟：畫面時間、震動衰減、預警。不畫。 */
+  /** 更新步驟：畫面時間、震動衰減、敵人姿勢、預警（跟著模擬的範圍移動、後援收掉）。不畫。 */
   function update(w, dt) {
+    const t0 = now();
     if (lastWin !== sizeKey()) resize();
     rig.update(dt);
+    poses.clear();
+    if (w && w === world) {
+      for (const e of w.entities) {
+        if (!e.alive || (e.type !== "enemy" && e.type !== "summon") || e.hidden || e.look) continue;
+        poses.set(e.id, enemyPose(e, w, spriteAsset(e.contentId)?.painter, rig.time));
+      }
+    }
     telegraphs.update(w && w === world ? w : null, rig.time);
+    stats.update = now() - t0;
   }
-  /** 畫一幀：產生場景描述交給後端。只讀。 */
+  /** 畫一幀：產生場景描述交給後端。只讀（貼圖集是快取：第一次用到的姿勢在這裡畫進去）。 */
   function drawFrame(w) {
-    const desc = w && w === world ? describeScene(w, { time: rig.time, pose: rig.drawPose(), frames, spriteAsset, telegraphs, scenery: sceneryOf(w) }) : null;
-    backend.draw(desc, frames);
+    const t0 = now(), paint0 = atlas.stats.paintMs;
+    const desc = w && w === world ? describeScene(w, { time: rig.time, pose: rig.drawPose(), atlas, spriteAsset, poses, telegraphs, scenery: sceneryOf(w) }) : null;
+    stats.describe = now() - t0;
+    stats.paint = atlas.stats.paintMs - paint0;
+    stats.cards = desc?.billboards.length ?? 0;
+    const b = backend.draw(desc, atlas) ?? {};
+    stats.upload = b.upload ?? 0; stats.billboards = b.billboards ?? 0; stats.submit = b.submit ?? 0;
+    stats.uploads = b.uploads ?? 0; stats.uploadBytes = b.uploadBytes ?? 0;
   }
 
   return {
     setWorld, update, drawFrame,
     /** 每幀：更新＋畫。view（"game"／"title"…）這一版用不到。 */
     render(w, dt) { update(w, dt); drawFrame(w); },
-    /** 事件：運鏡（過場、推鏡）、預警；特效、震動、閃光在之後的票（#34、#47）。who＝多人才給。 */
+    /** 事件：運鏡（過場、推鏡）、預警（telegraphs.js）；特效、震動、閃光在之後的票（#34、#47）。who＝多人才給。 */
     handleEvents(events) {
       for (const ev of events) if (ev.kind.startsWith("cutscene.") || ev.kind === "camera.cue") director.handle(ev);
       telegraphs.handleEvents(events);
@@ -91,7 +112,7 @@ export function createHd2dView(canvas, { assets, backend }) {
     setShakeScale(k) { rig.shakeScale = k; },
     setHoldMarker(m) { holdMarker = m; }, // 按住分解的進度圈：之後的票才畫（#37）
     get holdMarker() { return holdMarker; },
-    setAssets(manifest) { bindings = indexBindings(manifest); frames.clear(); scenery = null; }, // 格清掉了：景物下一幀重建（它的樹也在格裡）
+    setAssets(manifest) { bindings = indexBindings(manifest); atlas.clear(); scenery = null; }, // 貼圖集清掉了：景物下一幀重建（樹的格也在貼圖集裡）
     get size() { return size; },
     fxReady: Promise.resolve(),
     /** 讀取畫面：這一版沒有特效要載。 */
@@ -105,5 +126,9 @@ export function createHd2dView(canvas, { assets, backend }) {
     get backend() { return backend; },
     /** 這間房的景物（地形＋樹；除錯、測試）。 */
     get scenery() { return scenery; },
+    /** 貼圖集（量測頁看格數、頁數；測試看有沒有新格）。 */
+    atlas,
+    /** 這一幀每一段的毫秒數與上傳次數（量測頁的拆解）：update、describe（含 paint＝畫新格）、upload、billboards、submit（three.js render 送出指令）。 */
+    stats,
   };
 }

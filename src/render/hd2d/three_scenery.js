@@ -1,7 +1,7 @@
 // HD-2D 的景物在 three.js 裡的那一層（薄的一層）：把 scenery.js 的地形與樹變成網格。規則不寫在這裡。
 // 呼叫者：three_scene.js（每幀 sync：景物換了才重建，同一間房只建一次）。
 // 地形：一張網格，頂點照高度圖；貼圖＝進房時畫好的整張地面圖（ground.js）放在中間，外圍用同一個主題的深色地面圖樣補滿；頂點明暗乘上去。
-// 樹：全部放在一個 InstancedMesh（一次畫完），格擠在一張貼圖上只上傳一次；著色器同英雄的立牌：後仰、深度用腳底的深度（前後順序照腳底）。
+// 樹：全部放在一個 InstancedMesh（一次畫完），格從貼圖集抄到一張自己的小貼圖、只上傳一次（樹全部同一張貼圖才能一次畫完；貼圖集可能分好幾頁）；著色器同英雄的立牌：後仰、深度用腳底的深度（前後順序照腳底）。
 
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { PX, themeOf } from "../ground.js";
@@ -83,15 +83,15 @@ export function createSceneryLayer(scene, renderer) {
     return mesh;
   }
 
-  function buildTreeMesh(sc, frames) {
+  function buildTreeMesh(sc, atlas) {
     // 樹的格擠在一張貼圖上（橫排）
     const keys = [...sc.frames.keys()];
     const W = keys.reduce((s, k) => s + sc.frames.get(k).w + 2, 0), H = Math.max(...keys.map((k) => sc.frames.get(k).h));
     const data = new Uint8Array(W * H * 4), rect = new Map();
     let ox = 0;
     for (const key of keys) {
-      const f = frames.peek(key), src = new Uint8Array(f.buf.data.buffer);
-      for (let y = 0; y < f.h; y++) data.set(src.subarray(y * f.w * 4, (y + 1) * f.w * 4), (y * W + ox) * 4);
+      const f = atlas.peek(key), page = atlas.pages[f.page], S = atlas.pageSize; // 從貼圖集的頁抄出來（樹全部用一張自己的小貼圖、一次畫完）
+      for (let y = 0; y < f.h; y++) data.set(page.data.subarray(((f.y + y) * S + f.x) * 4, ((f.y + y) * S + f.x + f.w) * 4), (y * W + ox) * 4);
       rect.set(key, [ox / W, 0, f.w / W, f.h / H]); // 第 0 列在貼圖的 v＝0（著色器用 1 − 列）
       ox += f.w + 2;
     }
@@ -123,14 +123,14 @@ export function createSceneryLayer(scene, renderer) {
   }
 
   return {
-    /** 每幀：scenery 跟上次不同（換房）才重建。groundCanvas＝這間房的地面圖（ground.js buildGround）；room＝world.room（主題）；frames＝立牌的格。 */
-    sync(scenery, { groundCanvas, room, frames }) {
+    /** 每幀：scenery 跟上次不同（換房）才重建。groundCanvas＝這間房的地面圖（ground.js buildGround）；room＝world.room（主題）；atlas＝立牌的貼圖集（樹的格）。 */
+    sync(scenery, { groundCanvas, room, atlas }) {
       if (scenery === current) return;
       clear();
       if (!scenery || !groundCanvas) return;
       terrainMesh = buildTerrainMesh(scenery.terrain, groundCanvas, room);
       scene.add(terrainMesh);
-      if (scenery.trees.length) { treeMesh = buildTreeMesh(scenery, frames); scene.add(treeMesh); }
+      if (scenery.trees.length) { treeMesh = buildTreeMesh(scenery, atlas); scene.add(treeMesh); }
       current = scenery;
     },
     clear,

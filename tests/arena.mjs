@@ -1,5 +1,5 @@
 // 共用的「測試場地」：把房間、英雄、敵人擺好、準備開打。測試只說要哪一種場景、有什麼不同。
-// 負責：建房間（四種場景：emptyRoom／skillArena／enemyArena／bossArena＋bossReady）、「什麼都不按」的輸入 idle、推進 N 個 tick 的 advance、
+// 負責：建房間（五種場景：emptyRoom／skillArena／enemyArena／bossArena＋bossReady／zoneArena）、「什麼都不按」的輸入 idle、推進 N 個 tick 的 advance、
 // 配裝與擺敵人的小工具（startingGear／equip／fullStars／foesOf／lineUp／placeEnemy）。別的測試檔不直接呼叫 createWorld（例外清單在 tests/arena_guard.mjs）。
 // 呼叫者：tests/*.test.mjs。整局流程的測試走 tests/harness.mjs／multi_harness.mjs，不經過這裡。
 // 缺場景或缺選項就擴充這個檔，不要在測試檔裡另外建房間（tests/arena.test.mjs 是它自己的測試）。
@@ -8,6 +8,7 @@ import { createContent } from "../src/content/index.js";
 import { createWorld, stepWorld } from "../src/sim/world.js";
 import { newRun } from "../src/run/run.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
+import { generateEncounter, withSectionWaves } from "../src/run/encounters.js";
 
 let shared = null;
 /** 遊戲內容（全部測試共用一份，第一次用到才建）。會改內容或登錄表的測試自己另外 createContent()。 */
@@ -137,6 +138,25 @@ export function enemyArena(enemies, { laterWaves = [], scale = { hp: 1, damage: 
  */
 export function bossArena(bossId, { scale = { hp: 1, damage: 0.3 }, initialDelay = 0.1, encounterExtra = {}, ...rest } = {}) {
   return build({ nodeType: "boss", ...rest }, { kind: "boss", boss: bossId, scale, ...(initialDelay === null ? {} : { initialDelay }), ...encounterExtra });
+}
+
+/**
+ * 區域原版房間：這一區戰鬥房池（boss＝首領房池）的第一間，波次照一局的生成（generateEncounter＋區段波次）——量測頁 demos/perf/scenes.js 的固定場景同一個做法。
+ * seed＝房間種子（也是起始配裝的種子）；cleared＝已清房數；zoneIndex＝區域索引（越高波數與人口越多）；tough＝敵人生命再乘幾倍（場上才會累積很多隻）；
+ * 首領房：首領 6 倍血、0.2 秒開戰。英雄 5 級、不會倒（devGod）；戰鬥房的英雄放在第一個戰鬥區段的中心。其餘選項見 build（heroId…）。
+ */
+export function zoneArena(zoneId, { boss = false, seed = 1, cleared = 0, zoneIndex = 0, tough = 0, heroId = "hero.verdedge", content = sharedContent(), ...rest } = {}) {
+  const zone = content.get(zoneId), room = boss ? zone.params.roomPools.boss[0] : zone.params.roomPools.combat[0];
+  const opts = { nodeType: boss ? "boss" : "combat", roomSeed: seed, clearedCount: cleared, difficulty: "normal", zoneIndex };
+  let enc = withSectionWaves(content, zone, generateEncounter(content, zone, opts), opts, content.get(room).params.combatSections ?? 0);
+  if (boss) enc = { ...enc, initialDelay: 0.2, scale: { ...enc.scale, bossHp: (enc.scale.bossHp ?? 1) * 6 } };
+  if (tough) enc = { ...enc, scale: { ...enc.scale, hp: (enc.scale.hp ?? 1) * tough } };
+  const equipment = newRun(content, { seed, heroId }).equipment;
+  const w = build({ content, room, seed, depth: 3, nodeType: opts.nodeType, heroSetup: { heroId, equipment, hp: null, level: 5 }, ...rest }, enc);
+  const sec = w.room.sections?.find((x) => x.combat);
+  if (sec?.pivot && !boss) { w.hero.x = sec.pivot.x; w.hero.y = sec.pivot.y; }
+  w.devGod = true;
+  return w;
 }
 
 /**

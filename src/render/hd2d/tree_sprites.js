@@ -1,5 +1,5 @@
 // HD-2D 景物立牌的樹：程式繪製的像素圖（樹幹＋樹冠），用舊畫面現成的畫法 sprites/props.js 的 paintTrunk、paintCanopy 拼起來。
-// 呼叫者：scenery.js（照變體的鍵放進立牌的格 frames.js）。node 裡可以跑（只用 PixelBuffer）。
+// 呼叫者：scenery.js（照變體的鍵放進立牌的貼圖集 atlas.js）。node 裡可以跑（只用 PixelBuffer）。
 // 1 格像素＝1/16 世界單位（跟英雄一樣，不縮放）；大小照舊畫面邊界樹冠的範圍（半徑 32–46 像素）。
 
 import { PixelBuffer, hash2 } from "../pixel.js";
