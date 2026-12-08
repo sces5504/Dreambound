@@ -77,7 +77,7 @@ SCREEN_MARKS.push({ key, collect: (world, env) => [資料], paint: (ctx, item, e
 
 ## 測試
 
-`tests/hd2d_overlay.test.mjs`（9 個；房間從 `tests/arena.mjs` 搭、經過真的新畫面＋假的後端）：
+`tests/hd2d_overlay.test.mjs`（10 個；房間從 `tests/arena.mjs` 搭、經過真的新畫面＋假的後端）：
 
 1. 空中的點：`pointToScreen`＝three.js 的投影（`applyPose` 之後；縮放、震動、寬高比四種）；高度 0＝`groundToScreen`。
 2. 立牌上的點：跟腳底同一直排，畫面上的高度＝up ÷（2 × 腳底深度 × tan 半視野）（獨立推出來的式子）。
@@ -86,7 +86,7 @@ SCREEN_MARKS.push({ key, collect: (world, env) => [資料], paint: (ctx, item, e
 5. 傷害數字：數字與顏色、釘在打中那一點、0.68 秒還在、0.73 秒只剩暴擊、0.96 秒都沒了。
 6. 同一段真的戰鬥跑兩次，數字（含飄的速度）一模一樣（改用 `Math.random` 會紅，試過）。
 7. 互動提示：光圈與小菱形的位置（小菱形＝沿著立牌往上 30 像素）、用過的不畫、站在旁邊淡、進度圈出現與消失。
-8. 接口：表裡多一筆就疊在血條上面（slot 6）、資料原樣帶出、`of` 回傳 null 的不畫。
+8. 接口：表裡多一筆就疊在血條上面（slot 6）、資料原樣帶出、`of` 回傳 null 的不畫；三張表各 `push` 一筆，收得到、也真的畫出來（表在模組載入時先建好對照的寫法會紅：一開始就是這樣寫的，改成每次從陣列現查）。
 9. 畫到畫布（假的 2D context）：這一幀出現的九種記號都畫得出來、血條畫在投影的位置、橫幅與準星有畫。
 
 舊畫面逐幀不變：臨時腳本用 `tests/render_rig.mjs` 錄暮穗林戰鬥房與裂冠首領房各 600 幀（自動駕駛、塞兩個互動道具、按住分解的圈、格擋與清房的事件），每一幀所有畫布呼叫的雜湊改之前／改之後完全相同；故意改血條顏色、小菱形、數字位置，雜湊就變（證明錄得到）。腳本沒留下。
@@ -94,6 +94,8 @@ SCREEN_MARKS.push({ key, collect: (world, env) => [資料], paint: (ctx, item, e
 場景描述快照 `tests/hd2d_scene/scenes.json` **重寫**：每一幀多了 `overlay` 鍵，其他鍵一個字都沒變（腳本比過 44 幀）；快照裡有血條 40、守鋒破綻 62、傷害數字 68 筆。
 
 ## 踩過的坑
+
+- **記號表不能在模組載入時先建好對照表**（例：`new Map(HEAD_MARKS.map(…))`）：其他票用 `push` 加的那一筆會被收進場景描述、畫的時候卻找不到而丟錯。現在每次從陣列現查（項目很少，不影響效能）。
 
 - `skillArena` 在原版房間裡暖身不會走進戰鬥區段（S2 的坑）→ 沒有敵人可打。測試改用 `emptyRoom` 直接放敵人。
 - 舊畫面的 `vfx.drawOverlay` 是「每個數字設 globalAlpha，全部畫完才設回 1」：抽出來的 `paintFloatingNumber` 不能自己設回 1，不然畫布呼叫多了幾筆（像素一樣，但逐幀對照會不同）。

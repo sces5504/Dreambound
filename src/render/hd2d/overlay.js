@@ -15,9 +15,10 @@ import { PX } from "../ground.js";
 /** 覆蓋層的邏輯寬度（像素）：跟 1.10 的畫面一樣 620（焦點那一排 1 世界單位＝16 像素），字與血條的大小照舊。 */
 export const OVERLAY_W = 620;
 
-const ORDERED = [...WORLD_MARKS.map((m) => ({ order: m.order, world: m })), { order: HEAD_ORDER, head: true }].sort((a, b) => a.order - b.order);
-const PAINT = new Map([...HEAD_MARKS, ...WORLD_MARKS].map((m) => [m.key, m]));
-const SCREEN = new Map(SCREEN_MARKS.map((m) => [m.key, m]));
+// 記號表每次都從陣列現查（其他票用 push 加一筆，不管模組載入的先後）
+const ordered = () => [...WORLD_MARKS.map((m) => ({ order: m.order, world: m })), { order: HEAD_ORDER, head: true }].sort((a, b) => a.order - b.order);
+const markOf = (key) => HEAD_MARKS.find((m) => m.key === key) ?? WORLD_MARKS.find((m) => m.key === key);
+const screenOf = (key) => SCREEN_MARKS.find((m) => m.key === key);
 
 /**
  * 敵人頭頂離腳下幾個世界單位：待機姿勢第 0 格的精靈高度 × 放大（小頭目 1.3 × 獵人體型），同 1.10 draw_world.js headTopOf
@@ -61,7 +62,7 @@ export function createOverlay() {
       const env = { hero: world.hero, time, headTop, hold, numbers, markers, noText };
       const items = [];
       const place = (mark, data) => items.push({ mark, ...data, s: liftToScreen(pose, data.at.x, data.at.y, data.at.up) });
-      for (const g of ORDERED) {
+      for (const g of ordered()) {
         if (g.world) { for (const d of g.world.collect(world, env)) place(g.world.key, d); continue; }
         for (const e of world.entities) {
           if (!e.alive || e.type !== "enemy" || e.spawning || e.boss) continue;
@@ -88,9 +89,9 @@ export function createOverlay() {
       const project = (x, y, up) => { const p = liftToScreen(pose, x, y, up); return { x: p.nx * W, y: p.ny * H }; };
       const env = { W, H, time, project };
       for (const it of overlay.items) {
-        const screen = SCREEN.get(it.mark);
+        const screen = screenOf(it.mark);
         if (screen) { screen.paint(ctx, it, env); continue; }
-        PAINT.get(it.mark).paint(ctx, it, snap(it.s.nx * W), snap(it.s.ny * H - (it.slot ?? 0)), env);
+        markOf(it.mark).paint(ctx, it, snap(it.s.nx * W), snap(it.s.ny * H - (it.slot ?? 0)), env);
       }
     },
   };

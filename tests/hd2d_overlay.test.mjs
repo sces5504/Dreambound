@@ -11,7 +11,7 @@ import { createHd2dView } from "../src/render/hd2d/view.js";
 import { createRenderer } from "../src/render/renderer.js";
 import { cameraPose, groundToScreen, pointToScreen, liftToScreen } from "../src/render/hd2d/camera.js";
 import { PX } from "../src/render/ground.js";
-import { HEAD_MARKS } from "../src/render/hd2d/overlay_marks.js";
+import { HEAD_MARKS, WORLD_MARKS, SCREEN_MARKS } from "../src/render/hd2d/overlay_marks.js";
 import { OVERLAY_W } from "../src/render/hd2d/overlay.js";
 import { sharedContent, emptyRoom, advance, idle, foesOf } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
@@ -196,6 +196,25 @@ export default {
       t.ok(mine[1].label === "x" && near(mine[1].s.ny, mine[0].s.ny, 1e-12), "資料原樣帶出、錨點同一個頭頂");
       t.eq(desc.overlay.items.filter((i) => i.id === other.id).map((i) => i.mark), ["hp"], "of 回傳 null 的不畫");
     } finally { s.done(); HEAD_MARKS.splice(HEAD_MARKS.indexOf(extra), 1); }
+  },
+
+  "接口：三張表各加一筆（其他票的做法），收得到、也真的畫出來": (t) => {
+    const painted = [];
+    const added = [
+      [HEAD_MARKS, { key: "test.head", of: () => ({ room: 3 }), paint: () => painted.push("head") }],
+      [WORLD_MARKS, { key: "test.world", order: 45, collect: (world) => [{ at: { x: world.hero.x, y: world.hero.y, up: 1 } }], paint: () => painted.push("world") }],
+      [SCREEN_MARKS, { key: "test.screen", collect: () => [{ note: 1 }], paint: () => painted.push("screen") }],
+    ];
+    for (const [table, entry] of added) table.push(entry);
+    const s = stage();
+    try {
+      s.foes[0].hp -= 1;
+      const desc = s.frame();
+      t.eq(["test.head", "test.world", "test.screen"].map((k) => desc.overlay.items.some((i) => i.mark === k)), [true, true, true], "三筆都收進場景描述");
+      const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+      s.view.overlay.paint(ctx, desc.overlay, { W: OVERLAY_W, H: 349, pose: desc.camera });
+      t.eq(painted.sort(), ["head", "head", "screen", "world"], "三筆都畫了（頭上記號每隻敵人一次）");
+    } finally { s.done(); for (const [table, entry] of added) table.splice(table.indexOf(entry), 1); }
   },
 
   "畫到畫布：每一種記號都畫得出來；血條畫在投影的位置（覆蓋層像素）": (t) => {
