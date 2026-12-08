@@ -37,7 +37,8 @@ index.html                 進入點（載入 src/main.js）
 GLOSSARY.md                專案用語（事件、事件目錄、預設查表、純轉發分支、刻意安靜、快照…；架構整理第 3 輪起，用到才加）
 package.json               npm start / npm test / npm run goldens
 demos/visual_styles/       新風格（樣板 A）的預覽頁與檢查工具（npm start 後開 /demos/visual_styles/）：demo.js 上半的舞台（八位角色＋棘足、裂冠）、roster.js 下半「全部敵人與首領」60 張自動輪播的小卡、sheet.mjs 檢查工具（放大圖、邊緣檢查）、real_poses.mjs（用圖鑑預覽世界真的跑每個單位、每一刻的姿勢都畫）；做法紀錄 docs/VISUAL_STYLE.md
-demos/perf/                幀時間量測頁（npm start 後開 /demos/perf/）：bench.js 三個固定場景（固定種子＋自動駕駛）量畫一幀、模擬一步、進房建畫面各花幾毫秒；HD-2D 每階段跟 1.10 的基準對照（docs/HD2D.md「效能基準」）
+demos/hd2d/                HD-2D 試作頁（npm start 後開 /demos/hd2d/；丟棄式，正式版重寫）：proto.js 主程式（真的模擬＋借用舊畫面的精靈與特效畫法做成立牌、三種俯角、量測）、scene.js 場景（從可走範圍長地形、立牌樹、碰撞網格岩石、光）、post.js 後製（景深、泛光）、scenes/ 轉出來的岩石網格；tools/hd2d/export_room_scene.mjs＝把規格包一間房的碰撞網格轉成試作用的場景資料；紀錄 docs/HD2D.md「試作」
+demos/perf/                幀時間量測頁（npm start 後開 /demos/perf/）：scenes.js 三個固定場景（固定種子＋自動駕駛；HD-2D 試作共用）、bench.js 量畫一幀、模擬一步、進房建畫面各花幾毫秒；HD-2D 每階段跟 1.10 的基準對照（docs/HD2D.md「效能基準」）
 tools/serve.mjs            本機靜態伺服器（埠被占用會自動換）
 tools/audio/               音效／音樂製作（2026-12-03 起，ElevenLabs）：prompts.mjs 每個音檔的提示詞與用途、generate.mjs 呼叫 ElevenLabs 生成候選（原始檔在 assets/audio/_raw/，不進 git；金鑰在 ~/.config/elevenlabs/api_key）、process.mjs 切靜音／音量對齊／無縫循環 → assets/audio/takes/（不進 git）、elevenlabs.mjs API 包裝、promote.mjs 把選好的候選放進遊戲（sounds.json／music.json、README 音效表；--marks＝試聽頁匯出的選擇）、event_sites.mjs 事件（以事件目錄為準，含算出來的名稱）與介面音的發出位置 → src/audio/event_sites.js＋docs/AUDIO.md
 demos/audio_preview/       音效／音樂試聽頁（npm start 後開 /demos/audio_preview/）：聽每個候選、標記用哪個／重做、匯出給 Claude；「事件對照」分頁列出每個事件播什麼、在哪裡觸發

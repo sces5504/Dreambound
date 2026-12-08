@@ -38,6 +38,7 @@ const opt = {
   scene: params.get("scene") ?? "combat",
 };
 const FOV = 30; // 鏡頭視角（度；窄一點＝遠近變形小，瞄準比較準）
+const INTERNAL_W = Number(params.get("w") ?? 1240); // 內部解析度的寬（?w=2480 可以試全解析度）
 const VIEW_W = 38.75; // 焦點那一排左右看得到幾單位（跟 1.10 的畫面一樣寬）
 
 // ---------- 舊畫面（藏起來，只借它的狀態與畫法）----------
@@ -60,14 +61,16 @@ rc.fx.spawn = (name, x, y, o = {}, extra = {}) => {
 // ---------- three.js ----------
 const gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
 gl.shadowMap.enabled = true;
-gl.shadowMap.type = THREE.PCFSoftShadowMap;
+gl.shadowMap.type = THREE.PCFShadowMap;
+gl.shadowMap.autoUpdate = false; // 影子圖只在進房間（與岩石載完）時算一次
 const post = createPost(gl);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 220);
 const camTarget = new THREE.Vector3();
 let camDist = 40, pitchRad = 0;
 function resize() {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  // 內部解析度：寬 1240 像素（＝舊畫面 620 的兩倍：一個精靈像素正好是 2×2），再由瀏覽器放大到視窗。全解析度畫景深與影子太貴。
+  const dpr = Math.min(window.devicePixelRatio || 1, INTERNAL_W / window.innerWidth);
   gl.setPixelRatio(dpr);
   gl.setSize(window.innerWidth, window.innerHeight, false);
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -116,7 +119,7 @@ function cardFor(key, size) {
   const glow = new THREE.Mesh(geo, footDepth(new THREE.MeshBasicMaterial({ map: emTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 0.5));
   glow.material.color.setScalar(1.6);
   cardGroup.add(mesh, glow);
-  k = { size, ctx, em, tex, emTex, mesh, glow, geo, seen: 0 };
+  k = { size, ctx, em, tex, emTex, mesh, glow, geo, seen: 0, salt: cards.size };
   cards.set(key, k);
   return k;
 }
@@ -130,7 +133,9 @@ function dropCard(key) {
 const FOOT = 0.72; // 腳底在小畫布的高度比例
 let frameNo = 0;
 /** 把一個東西畫到它的小畫布並擺到世界位置（x、y＝世界座標；paint(ctx, em, c) 用舊畫面的畫法畫）。 */
-function drawCard(key, x, y, size, paint) {
+function drawCard(key, x, y, size, paint, every = 1) {
+  const had = cards.get(key);
+  if (every > 1 && had && had.size === size && (frameNo + had.salt) % every !== 0) { had.seen = frameNo; for (const m of [had.mesh, had.glow]) m.rotation.x = opt.lean ? -pitchRad : 0; return; } // 不會動的東西：隔幾幀才重畫
   const k = cardFor(key, size);
   const c = { x: Math.round(x * PX) - size / 2, y: Math.round(y * PX) - Math.round(size * FOOT) };
   k.ctx.clearRect(0, 0, size, size); k.em.clearRect(0, 0, size, size);
@@ -246,12 +251,13 @@ async function enterRoom(sceneKey) {
   scene.background = new THREE.Color(look.background);
   scene.fog = new THREE.FogExp2(look.fog, look.fogDensity);
   room3d.setPitch(pitchRad);
+  gl.shadowMap.needsUpdate = true;
   camTarget.set(world.hero.x, 0, world.hero.y);
   stats.build = Math.round(performance.now() - t0);
   stats.rocks = 0;
   for (const k of ["sim", "borrowed", "cards", "gpu", "total"]) stats[k].length = 0;
   const forRoom = world;
-  loadRocks(world.roomId, look).then((m) => { if (m && world === forRoom) { rocks = m; scene.add(m); stats.rocks = m.userData.meta.triangles; } });
+  loadRocks(world.roomId, look).then((m) => { if (m && world === forRoom) { rocks = m; scene.add(m); stats.rocks = m.userData.meta.triangles; gl.shadowMap.needsUpdate = true; } });
   for (const b of document.querySelectorAll("[data-scene]")) b.classList.toggle("on", b.dataset.scene === sceneKey);
 }
 
@@ -277,7 +283,7 @@ function tick() {
   return performance.now() - t1; // 借用舊畫面處理事件的時間
 }
 
-const SIZE_OF = (e) => (e.boss ? 512 : e.miniBoss ? 320 : 192);
+const SIZE_OF = (e) => (e.boss ? 512 : e.miniBoss ? 320 : 160);
 function renderFrame(dt, settle = false) {
   frameNo++;
   const t0 = performance.now();
@@ -285,10 +291,10 @@ function renderFrame(dt, settle = false) {
   const t1 = performance.now();
 
   // 立牌
-  for (const p of rc.props) drawCard(`prop${p.x},${p.y}`, p.x, p.y + (p.h ?? 0), 256, (ctx, em, c) => draw.drawProp(ctx, em, p, c, world));
+  for (const p of rc.props) drawCard(`prop${p.x},${p.y}`, p.x, p.y + (p.h ?? 0), 256, (ctx, em, c) => draw.drawProp(ctx, em, p, c, world), 30);
   for (const e of world.entities) {
     if (!e.alive) continue;
-    if (e.type === "hero") drawCard(`e${e.id}`, e.x, e.y, 256, (ctx, em, c) => draw.drawHero(ctx, em, e, c, world));
+    if (e.type === "hero") drawCard(`e${e.id}`, e.x, e.y, 192, (ctx, em, c) => draw.drawHero(ctx, em, e, c, world));
     else if (e.type === "enemy" || e.type === "summon" || (e.type === "prop" && e.look)) drawCard(`e${e.id}`, e.x, e.y, SIZE_OF(e), (ctx, em, c) => draw.drawEnemy(ctx, em, e, c, world));
     else if (e.type === "projectile") drawCard(`e${e.id}`, e.x, e.y, 128, (ctx, em, c) => draw.drawProjectile(ctx, em, e, c, world));
     else if (e.type === "pickup") drawCard(`e${e.id}`, e.x, e.y, 64, (ctx, em, c) => draw.drawPickup(ctx, em, e, c));
@@ -364,7 +370,7 @@ async function bench(pitch = opt.pitch) {
   for (const s of SCENES) {
     await enterRoom(s.key);
     await new Promise((r) => setTimeout(r, 400)); // 等岩石載完
-    const drawMs = [], borrowed = [];
+    const drawMs = [], borrowed = [], cardMs = [], gpuMs = [];
     for (let i = 0; i < 900; i++) {
       const cmd = autopilot(world);
       if (world.cutscene && !world.cutscene.skipped) cmd.dodge = true;
@@ -376,9 +382,9 @@ async function bench(pitch = opt.pitch) {
       camTarget.x += (world.hero.x - camTarget.x) * 0.14; camTarget.z += (world.hero.y - camTarget.z) * 0.14;
       const b0 = performance.now() - t0;
       const r = renderFrame(DT, true);
-      if (i >= 120) { drawMs.push(r.cards + r.gpu); borrowed.push(r.borrowed + b0); }
+      if (i >= 120) { drawMs.push(r.cards + r.gpu); cardMs.push(r.cards); gpuMs.push(r.gpu); borrowed.push(r.borrowed + b0); }
     }
-    results.push({ scene: s.key, room: world.roomId, buildMs: stats.build, draw: stat(drawMs), borrowed: stat(borrowed).mean, rocks: stats.rocks });
+    results.push({ scene: s.key, room: world.roomId, buildMs: stats.build, draw: stat(drawMs), cards: stat(cardMs).mean, gpu: stat(gpuMs).mean, borrowed: stat(borrowed).mean, nCards: stats.nCards, nFx: stats.nFx, rocks: stats.rocks });
   }
   frozen = false;
   const size = gl.getDrawingBufferSize(new THREE.Vector2());

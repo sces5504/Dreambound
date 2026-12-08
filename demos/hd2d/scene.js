@@ -176,11 +176,15 @@ export function buildRoomScene(world, groundCanvas, look, pitchOf) {
   const hemi = new THREE.HemisphereLight(look.sky, look.groundTint, look.ambient);
   const sun = new THREE.DirectionalLight(look.sun, look.sunPower);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.04;
-  const sc = sun.shadow.camera; sc.left = -36; sc.right = 36; sc.top = 30; sc.bottom = -30; sc.near = 1; sc.far = 120;
-  group.add(hemi, sun, sun.target);
+  // 影子：場景裡會投影子的東西（地形、樹、岩石）都不會動 → 整個房間的影子圖只算一次（renderer.shadowMap.needsUpdate）
+  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.05;
+  const half = Math.max(room.w, room.h) / 2 + BORDER + 6;
+  const sc = sun.shadow.camera; sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.near = 1; sc.far = half * 2 + 120;
   const SUN_DIR = new THREE.Vector3(-0.55, 0.72, -0.42).normalize(); // 從左後上方照過來：影子往右前方（朝鏡頭）落
+  sun.target.position.set(room.w / 2, 0, room.h / 2);
+  sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, half + 60);
+  group.add(hemi, sun, sun.target);
 
   // ---------- 光柱（加亮的斜片）----------
   const shafts = [];
@@ -208,10 +212,8 @@ export function buildRoomScene(world, groundCanvas, look, pitchOf) {
     group, terrain, sampleH,
     /** 換鏡頭俯角時：樹跟著往後仰一半（完全直立的樹從高處看會扁成一條線）。 */
     setPitch(pitch) { for (const t of trees) t.rotation.x = -pitch * 0.45; },
-    /** 每幀：主光跟著鏡頭目標（影子圖只涵蓋附近）、光柱呼吸、螢火蟲飄。 */
+    /** 每幀：光柱呼吸、螢火蟲飄。 */
     update(time, target) {
-      sun.target.position.set(target.x, 0, target.z);
-      sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 60);
       for (const s of shafts) s.material.opacity = 0.045 + 0.025 * Math.sin(time * 0.5 + s.userData.phase);
       const a = flies.geometry.attributes.position;
       for (let i = 0; i < N; i++) {

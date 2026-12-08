@@ -26,28 +26,16 @@ void main() {
 
 // 最後合成：景深＋泛光＋暈影＋調色
 const FINAL = `
-uniform sampler2D tScene; uniform sampler2D tDepth; uniform sampler2D tBloom;
+uniform sampler2D tScene; uniform sampler2D tDepth; uniform sampler2D tBloom; uniform sampler2D tBlur;
 uniform vec2 texel; uniform float near; uniform float far; uniform float focus; uniform float focusRange; uniform float dofStrength;
 uniform float bloom; uniform float flash; uniform vec3 flashColor; uniform float time; uniform float vignette;
 varying vec2 vUv;
 float viewZ(vec2 uv) { float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
 float cocAt(vec2 uv) { float d = viewZ(uv); return clamp((abs(d - focus) - focusRange) / (focus * 0.55), 0.0, 1.0); }
 void main() {
+  // 景深：清楚的畫面與一張縮小後模糊的畫面，照「離焦點多遠」混合（便宜：每個像素只多讀一次）
   float coc = cocAt(vUv) * dofStrength;
-  vec3 col = texture2D(tScene, vUv).rgb;
-  if (coc > 0.02) {
-    // 16 個取樣點排成兩圈；每個取樣點用自己的模糊量加權（清楚的東西不會糊到模糊的背景上）
-    vec3 sum = col; float wsum = 1.0;
-    float rad = coc * 9.0;
-    for (int i = 0; i < 16; i++) {
-      float a = float(i) * 2.399963 + 0.5;
-      float r = sqrt((float(i) + 0.5) / 16.0) * rad;
-      vec2 o = vec2(cos(a), sin(a)) * r * texel;
-      float w = 0.25 + cocAt(vUv + o) * dofStrength;
-      sum += texture2D(tScene, vUv + o).rgb * w; wsum += w;
-    }
-    col = sum / wsum;
-  }
+  vec3 col = mix(texture2D(tScene, vUv).rgb, texture2D(tBlur, vUv).rgb, smoothstep(0.0, 0.6, coc));
   col += texture2D(tBloom, vUv).rgb * bloom;
   // 調色：暗部偏冷、亮部偏暖（跟舊畫面的後製同一個方向）
   float l = dot(col, vec3(0.299, 0.587, 0.114));
@@ -67,11 +55,11 @@ export function createPost(renderer) {
   quad.frustumCulled = false;
   quadScene.add(quad);
   const mat = (frag, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false });
-  let rtScene = null, rtA = null, rtB = null, w = 0, h = 0;
+  let rtScene = null, rtA = null, rtB = null, rtC = null, rtD = null, w = 0, h = 0;
   const bright = mat(BRIGHT, { tScene: { value: null }, threshold: { value: 0.78 } });
   const blur = mat(BLUR, { tMap: { value: null }, dir: { value: new THREE.Vector2() } });
   const final = mat(FINAL, {
-    tScene: { value: null }, tDepth: { value: null }, tBloom: { value: null }, texel: { value: new THREE.Vector2() },
+    tScene: { value: null }, tDepth: { value: null }, tBloom: { value: null }, tBlur: { value: null }, texel: { value: new THREE.Vector2() },
     near: { value: 1 }, far: { value: 200 }, focus: { value: 30 }, focusRange: { value: 4 }, dofStrength: { value: 1 },
     bloom: { value: 0.7 }, flash: { value: 0 }, flashColor: { value: new THREE.Color(1, 1, 1) }, time: { value: 0 }, vignette: { value: 0.55 },
   });
@@ -79,12 +67,14 @@ export function createPost(renderer) {
   function resize(width, height) {
     if (width === w && height === h) return;
     w = width; h = height;
-    for (const rt of [rtScene, rtA, rtB]) rt?.dispose();
+    for (const rt of [rtScene, rtA, rtB, rtC, rtD]) rt?.dispose();
     rtScene = new THREE.WebGLRenderTarget(w, h, { depthTexture: new THREE.DepthTexture(w, h), type: THREE.HalfFloatType, samples: 0 });
     rtScene.texture.minFilter = rtScene.texture.magFilter = THREE.LinearFilter;
     const bw = Math.max(2, w >> 2), bh = Math.max(2, h >> 2);
     rtA = new THREE.WebGLRenderTarget(bw, bh, { type: THREE.HalfFloatType });
     rtB = new THREE.WebGLRenderTarget(bw, bh, { type: THREE.HalfFloatType });
+    rtC = new THREE.WebGLRenderTarget(Math.max(2, w >> 1), Math.max(2, h >> 1), { type: THREE.HalfFloatType }); // 景深用的模糊畫面（一半大小）
+    rtD = new THREE.WebGLRenderTarget(Math.max(2, w >> 1), Math.max(2, h >> 1), { type: THREE.HalfFloatType });
   }
   const pass = (material, target) => { quad.material = material; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); };
 
@@ -100,7 +90,14 @@ export function createPost(renderer) {
         blur.uniforms.tMap.value = rtA.texture; blur.uniforms.dir.value.set((1 + i) / rtA.width, 0); pass(blur, rtB);
         blur.uniforms.tMap.value = rtB.texture; blur.uniforms.dir.value.set(0, (1 + i) / rtA.height); pass(blur, rtA);
       }
+      if ((opts.dof ?? 1) > 0) {
+        blur.uniforms.tMap.value = rtScene.texture; blur.uniforms.dir.value.set(1.2 / rtC.width, 0); pass(blur, rtC);
+        blur.uniforms.tMap.value = rtC.texture; blur.uniforms.dir.value.set(0, 1.2 / rtC.height); pass(blur, rtD);
+        blur.uniforms.tMap.value = rtD.texture; blur.uniforms.dir.value.set(2.4 / rtC.width, 0); pass(blur, rtC);
+        blur.uniforms.tMap.value = rtC.texture; blur.uniforms.dir.value.set(0, 2.4 / rtC.height); pass(blur, rtD);
+      }
       const u = final.uniforms;
+      u.tBlur.value = rtD.texture;
       u.tScene.value = rtScene.texture; u.tDepth.value = rtScene.depthTexture; u.tBloom.value = rtA.texture;
       u.texel.value.set(1 / w, 1 / h);
       u.near.value = camera.near; u.far.value = camera.far;
