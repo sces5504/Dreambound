@@ -1,42 +1,28 @@
 // 輕語（Nachia，hero.mosswhisper star.0222–0248）與赤鐵（Vesper，hero.emberanvil star.0249–0276）的星座照規格補充包：
 // 每顆改過的星裝上後照規格作用，沒裝時同一個技能維持原樣；說明文字沒有舊技能名、開發用字、程式識別字。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage, heal, killEntity } from "../src/sim/combat.js";
-import { newRun } from "../src/run/run.js";
 import { rebuildHero } from "../src/sim/hero.js";
 import { t as tr } from "../src/content/locale.js";
 import { notifyBenefit, heroHeal, heroShield, buffSum } from "../src/sim/batches/heroes_more_common.js";
 import { summonsOf } from "../src/sim/batches/heroes_more_summons.js";
+import { sharedContent, idle, advance, startingGear, equip, foesOf, lineUp, skillArena, fullStars } from "./arena.mjs";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
-const full = (ids) => ids.map((id) => ({ id, level: content.get(id).params.values.length }));
+const content = sharedContent();
+const full = fullStars;
 const NAC = "hero.mosswhisper", VES = "hero.emberanvil";
 
-/** 英雄（q／r 指定技能、帶星座）站在三隻敵人前 dist 格（敵人不動、不打人）。enemies：敵人 id。 */
-function arena(heroId, { q, r } = {}, stars = [], dist = 3, enemies = ["enemy.buttonback", "enemy.buttonback", "enemy.slatepincer"], level = 1) {
-  const eq = newRun(content, { seed: 1, heroId }).equipment;
-  if (q) eq.slots.q = { uid: 91, id: q, level: 1 };
-  if (r) eq.slots.r = { uid: 92, id: r, level: 1 };
-  const heroSetup = { heroId, equipment: eq, hp: null, stars: full(stars), level };
-  const w = createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 20, damage: 0 }, initialDelay: 0.1, waves: [{ enemies: enemies.map((id) => ({ id })), nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] },
-    heroSetup,
-  });
-  w.testSetup = heroSetup; // 換配裝（rebuildHero）用
-  w.eventLog = [];
-  for (let i = 0; i < 40; i++) stepWorld(w, idle({ my: -1 }));
-  for (let i = 0; i < 90; i++) stepWorld(w, idle());
-  pin(w, dist);
-  return w;
+/** 英雄（q／r 指定技能、帶星座）站在三隻敵人前 dist 格（敵人不動、不打人）。enemies：敵人 id（沒給＝兩隻鈕甲＋一隻板鉗）。 */
+function arena(heroId, { q, r } = {}, stars = [], dist = 3, enemies, level = 1) {
+  const heroSetup = { heroId, equipment: equip(startingGear(heroId), { q, r }), hp: null, stars: full(stars), level };
+  const w = skillArena({ heroSetup, enemies, log: true, warmup: false });
+  w.testSetup = heroSetup; // 換配裝（rebuildHero）用；要在暖身前掛上（跟原本的順序一樣）
+  advance(w, 40, idle({ my: -1 }));
+  advance(w, 90);
+  return pin(w, dist);
 }
-function pin(w, d = 3) {
-  const h = w.hero;
-  w.entities.filter((e) => e.type === "enemy" && e.alive).forEach((e, i) => { e.x = h.x + (i - 1) * 1.2; e.y = h.y - d; e.spawning = false; e.action = null; e.hp = Math.max(e.hp, e.maxHp * 0.5); });
-}
-const foes = (w) => w.entities.filter((e) => e.type === "enemy" && e.alive);
+const pin = (w, d = 3) => lineUp(w, d, { hold: true });
+const foes = foesOf;
 const foe = (w) => foes(w)[0];
 function run(w, n, press = {}, aim = null, keepPinned = true) {
   for (let i = 0; i < n; i++) {

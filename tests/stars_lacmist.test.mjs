@@ -1,7 +1,6 @@
 // 燧痕（Lacerta，hero.flinttrail，star.0173–0195）與女武神（Mist，hero.verdedge，star.0196–0221）的星座照規格補充（2026-12-04）：
 // 每顆修正過的星裝上後行為照規格；沒裝時技能維持原樣。商人價格的折扣／加價逐顆相乘。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { rebuildHero } from "../src/sim/hero.js";
 import { newRun } from "../src/run/run.js";
@@ -10,34 +9,22 @@ import { describe } from "../src/ui/describe.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage, dropRemovedContent } from "../src/run/save.js";
 import { autopilot } from "../src/bot/autopilot.js";
+import { sharedContent, idle, startingGear, equip, foesOf, lineUp, emptyRoom, skillArena, fullStars } from "./arena.mjs";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
-const full = (ids) => ids.map((id) => ({ id, level: content.get(id).params.values.length }));
+const content = sharedContent();
+const full = fullStars;
 const LAC = "hero.flinttrail", MIST = "hero.verdedge";
 
 /** 英雄（q／r 指定技能、帶星座）站在三隻敵人前 dist 格（敵人不動、不打人、血很多）。 */
 function arena(heroId, { q, r } = {}, stars = [], dist = 3, starState = null) {
-  const eq = newRun(content, { seed: 1, heroId }).equipment;
-  if (q) eq.slots.q = { uid: 91, id: q, level: 1 };
-  if (r) eq.slots.r = { uid: 92, id: r, level: 1 };
-  const w = createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 20, damage: 0 }, initialDelay: 0.1, waves: [{ enemies: [{ id: "enemy.buttonback" }, { id: "enemy.buttonback" }, { id: "enemy.slatepincer" }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] },
-    heroSetup: { heroId, equipment: eq, hp: null, stars: full(stars), starState },
-  });
-  w.eventLog = [];
-  for (let i = 0; i < 40; i++) stepWorld(w, idle({ my: -1 }));
-  for (let i = 0; i < 90; i++) stepWorld(w, idle());
-  pin(w, dist);
-  return w;
+  const w = skillArena({ heroId, equipment: equip(startingGear(heroId), { q, r }), hero: { stars: full(stars), starState }, log: true });
+  return pin(w, dist);
 }
-const foes = (w) => w.entities.filter((e) => e.type === "enemy" && e.alive);
+const foes = foesOf;
 /** 敵人排在英雄前方 d 格（橫向間隔 gap）。 */
-function pin(w, d = 3, gap = 1.2) {
-  const h = w.hero;
-  foes(w).forEach((e, i) => { e.x = h.x + (i - 1) * gap; e.y = h.y - d; e.spawning = false; e.action = null; e.hp = Math.max(e.hp, e.maxHp * 0.5); });
-}
+/** 只有英雄（MIST）的空房間，遭遇設定裡沒有怪物倍率（scale）。 */
+const bareRoom = (equipment, hero) => emptyRoom({ heroId: MIST, equipment, hero, scale: null });
+const pin = (w, d = 3, gap = 1.2) => lineUp(w, d, { gap, hold: true });
 /** 跑 n tick；press＝{ tick: { q: true, ... } }；敵人保持不動。 */
 function run(w, n, press = {}, aim = null) {
   for (let i = 0; i < n; i++) {
@@ -226,8 +213,8 @@ export default {
     t.ok(!h.globalHitMods.some((fn) => fn(w, h, b, {}, null)?.amp === 0.3), "一般敵人沒有");
     const ad = (level) => {
       const eq = newRun(content, { seed: 1, heroId: MIST }).equipment;
-      const ww = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1, encounter: { kind: "waves", waves: [] }, heroSetup: { heroId: MIST, equipment: eq, hp: null, level, stars: full(["star.mist_scaling_ad"]) } });
-      const base = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1, encounter: { kind: "waves", waves: [] }, heroSetup: { heroId: MIST, equipment: eq, hp: null, level, stars: [] } });
+      const ww = bareRoom(eq, { level, stars: full(["star.mist_scaling_ad"]) });
+      const base = bareRoom(eq, { level, stars: [] });
       return ww.hero.stats.attackDamage - base.hero.stats.attackDamage;
     };
     t.eq(ad(10), 10);
@@ -314,7 +301,7 @@ export default {
   "藥盾：同一塊不會過期的護盾；剩下的量帶到下一個房間；房內換配裝不重複"(t) {
     const id = "star.mist_potion_shield";
     const eq = newRun(content, { seed: 1, heroId: MIST }).equipment;
-    const room = (starState = null) => createWorld({ content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1, encounter: { kind: "waves", waves: [] }, heroSetup: { heroId: MIST, equipment: eq, hp: null, stars: full([id]), starState } });
+    const room = (starState = null) => bareRoom(eq, { stars: full([id]), starState });
     const w = room();
     w.eventLog = [];
     const h = w.hero;

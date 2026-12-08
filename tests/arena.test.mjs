@@ -2,7 +2,7 @@
 // 其他測試檔靠它搭場地，所以這裡壞了要先修。
 
 import { stepWorld } from "../src/sim/world.js";
-import { sharedContent, idle, advance, startingGear, equip, foesOf, lineUp, emptyRoom, placeEnemy, skillArena } from "./arena.mjs";
+import { sharedContent, idle, advance, startingGear, equip, fullStars, foesOf, lineUp, emptyRoom, placeEnemy, skillArena } from "./arena.mjs";
 
 export default {
   "idle：什麼都不按；給的欄位會蓋過去；每次都是新的物件"(t) {
@@ -14,6 +14,12 @@ export default {
   "內容：共用一份（只建一次）"(t) {
     t.ok(sharedContent() === sharedContent());
     t.ok(emptyRoom().content === sharedContent());
+  },
+  "fullStars：每顆星都點到最高等級"(t) {
+    const id = "star.mist_scaling_ad";
+    t.eq(fullStars([id]), [{ id, level: sharedContent().get(id).params.values.length }]);
+    t.ok(fullStars([id])[0].level >= 1);
+    t.eq(fullStars([]), []);
   },
   "startingGear：角色的起始配裝，每次都是新的一份（測試可以直接改）"(t) {
     const a = startingGear("hero.verdedge"), b = startingGear("hero.verdedge");
@@ -49,6 +55,7 @@ export default {
     t.eq(w.hero.level, 4);
     t.eq(w.eventLog, []);
     t.throws(() => emptyRoom({ encounter: "boss" }), /encounter/);
+    t.ok(!("scale" in emptyRoom({ scale: null }).encounter), "scale: null＝不帶倍率");
   },
   "同樣的設定建兩次，起始狀態一樣（亂數也一樣）"(t) {
     const a = emptyRoom({ seed: 9 }), b = emptyRoom({ seed: 9 });

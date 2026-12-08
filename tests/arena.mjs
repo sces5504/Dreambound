@@ -45,6 +45,9 @@ export function equip(equipment, { identity, movement, basic, ...slots } = {}) {
   return equipment;
 }
 
+/** 星座 id 清單 → 每顆都點到最高等級的星座設定（給英雄設定的 stars）。 */
+export const fullStars = (ids) => ids.map((id) => ({ id, level: sharedContent().get(id).params.values.length }));
+
 /** 場上活著的敵人（照出生順序）。 */
 export const foesOf = (world) => world.entities.filter((e) => e.type === "enemy" && e.alive);
 
@@ -81,12 +84,12 @@ function build({ content = sharedContent(), room = "room.grove_crossing", seed =
 /**
  * 空房間：只有英雄。
  * encounter："empty"（預設；空的波次：走進去才開始、過一下才算清完）或 "none"（沒有遭遇：一建好就已清、出口開）。
- * scale＝怪物倍率（之後自己放的敵人會用到）；initialDelay＝進場到開戰的秒數；encounterExtra＝其他遭遇欄位（difficulty、zoneIndex…）。
+ * scale＝怪物倍率（之後自己放的敵人會用到；null＝遭遇設定裡不帶倍率）；initialDelay＝進場到開戰的秒數；encounterExtra＝其他遭遇欄位（difficulty、zoneIndex…）。
  * enemies＝額外放的敵人 [{ id, dx, dy, ...createEnemy 的選項 }]（相對英雄的位置）。其餘選項見 build。
  */
 export function emptyRoom({ encounter = "empty", scale = { hp: 1, damage: 1 }, initialDelay, encounterExtra = {}, enemies = [], ...rest } = {}) {
   if (encounter !== "empty" && encounter !== "none") throw new Error(`emptyRoom 的 encounter 只能是 "empty" 或 "none"（收到 ${encounter}）`);
-  const enc = { kind: encounter === "none" ? "none" : "waves", scale, ...(initialDelay === undefined ? {} : { initialDelay }), ...(encounter === "none" ? {} : { waves: [] }), ...encounterExtra };
+  const enc = { kind: encounter === "none" ? "none" : "waves", ...(scale === null ? {} : { scale }), ...(initialDelay === undefined ? {} : { initialDelay }), ...(encounter === "none" ? {} : { waves: [] }), ...encounterExtra };
   const w = build(rest, enc);
   for (const { id, dx, dy, ...opts } of enemies) placeEnemy(w, id, dx, dy, opts);
   return w;

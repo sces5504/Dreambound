@@ -1,39 +1,26 @@
 // Yubar（星屑 hero.cinderloom）星座 star.0277–0305 照規格補充包的行為：光記憶計數含被動與 descTags、化力為思即時、焦土灼場、
 // 星爆／廣爆／無縛之觸／以太突進、遠星充能、自爆星冷卻、連星累積、引力星、靜心減精粹冷卻、靜盾、星光餅乾、夢塵癮。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { newRun } from "../src/run/run.js";
 import { dustIncome, dismantlePreview, starsOnDismantle } from "../src/run/star_effects.js";
 import { countElementSkills } from "../src/sim/batches/stars_more_kit.js";
 import { applyElement } from "../src/sim/statuses.js";
 import { gemTimer, cutGemCooldowns } from "../src/sim/essences.js";
+import { sharedContent, idle, startingGear, equip, foesOf, lineUp, skillArena, fullStars } from "./arena.mjs";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
-const full = (ids) => ids.map((id) => ({ id, level: content.get(id).params.values.length }));
-const enemies = (w) => w.entities.filter((e) => e.type === "enemy" && e.alive);
+const content = sharedContent();
+const full = fullStars;
+const enemies = foesOf;
 
 /** 英雄（slots 指定技能、identity 指定被動、帶星座）站在三隻鈕甲前 dist 格（敵人不動、不打人）。 */
 function arena({ q, r, identity, qLevel = 1 } = {}, stars = [], { dist = 3, level } = {}) {
-  const eq = newRun(content, { seed: 1, heroId: "hero.cinderloom" }).equipment;
-  eq.slots.q = q ? { uid: 91, id: q, level: qLevel } : null;
-  eq.slots.r = r ? { uid: 92, id: r, level: 1 } : null;
-  if (identity) eq.identity = identity;
-  const w = createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 20, damage: 0 }, initialDelay: 0.1, waves: [{ enemies: [{ id: "enemy.buttonback" }, { id: "enemy.buttonback" }, { id: "enemy.slatepincer" }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] },
-    heroSetup: { heroId: "hero.cinderloom", equipment: eq, hp: null, stars: full(stars), ...(level ? { level } : {}) },
-  });
-  w.eventLog = [];
-  for (let i = 0; i < 40; i++) stepWorld(w, idle({ my: -1 }));
-  for (let i = 0; i < 90; i++) stepWorld(w, idle());
-  pin(w, dist);
-  return w;
+  const heroId = "hero.cinderloom";
+  // 沒指定的 q／r 要清空（null），不是保留起始記憶
+  const equipment = equip(startingGear(heroId), { q: q ? { id: q, level: qLevel } : null, r: r || null, identity: identity || undefined });
+  const w = skillArena({ heroId, equipment, hero: { stars: full(stars), ...(level ? { level } : {}) }, log: true });
+  return pin(w, dist);
 }
-function pin(w, d = 3, spread = 1.2) {
-  const h = w.hero;
-  enemies(w).forEach((e, i) => { e.x = h.x + (i - 1) * spread; e.y = h.y - d; e.spawning = false; e.action = null; e.hp = Math.max(e.hp, e.maxHp * 0.5); });
-}
+const pin = (w, d = 3, spread = 1.2) => lineUp(w, d, { gap: spread, hold: true });
 /** 跑 n tick；press＝{ tick: { q: true, ... } }；敵人每 tick 停在原地、補血。 */
 function run(w, n, press = {}, aim = null) {
   for (let i = 0; i < n; i++) {

@@ -12,7 +12,7 @@
 | #2 | 骨架＋空房間場景，先搬 4 個檔 | 無 | 完成（2026-12-08） |
 | #3 | 其餘空房間測試搬過去 | #2 | 完成（2026-12-08） |
 | #4 | 技能測試場，搬技能／精華／必做內容的測試 | #2 | 完成（2026-12-08） |
-| #5 | 六個角色星座的測試搬過去 | #4 | 還沒開始 |
+| #5 | 六個角色星座的測試搬過去 | #4 | 完成（2026-12-08） |
 | #6 | 區域敵人場與首領場，搬區域與首領的測試 | #2 | 還沒開始 |
 | #7 | 特例與剩下的不按鍵輸入 | #3、#4、#5、#6 | 還沒開始 |
 | #8 | 收尾（自動檢查＋指南） | #7 | 還沒開始 |
@@ -34,7 +34,14 @@
 
 每張票的關卡：`npm test` 全過；測試名單（去掉毫秒）跟開工前一樣；世界指紋一樣；`git diff -U0 -- tests | grep 't\.(ok|eq|notEq|throws)('` 是空的（斷言行沒被動到）；`git diff ec12fc8 -- src tests/baseline tests/goldens tests/cases tests/*harness.mjs` 是空的。
 
-暫存資料夾被清掉的話要重做這套工具：先在 `ec12fc8` 的測試上錄「開工前」那一份。
+**工具與「開工前」的紀錄另外備份在 `.claude/r1_trace/`**（沒有進 git，也不要 commit）：`hooks.mjs`／`register.mjs`／`trace_run.mjs`（錄指紋）、`cmp.mjs`（比對）、`before.json`（開工前的指紋）、`names_before.txt`（開工前的測試名單）、`gate.sh`（每張票的關卡）、`check_file.sh <檔名的一部分>`（單跑一個檔並比指紋）。兩個 `.sh` 裡的路徑寫死成當時的暫存資料夾，重開機後暫存資料夾會被清掉：把它們裡面的 `S=` 改成指到 `.claude/r1_trace` 的上一層用法即可（`$S/trace/…` → 備份資料夾裡的同名檔）。
+備份也不見的話：用 `git worktree` 取出 `95f6058`（開工前）的測試，在它上面重錄 `before.json`。
+
+**做到哪（2026-12-08 使用者中途暫停）**：#2–#5 完成。下一張是 #6。#6 的設計已經想好、還沒寫：
+- `enemyArena(enemies, { room, seed = 7, scale = { hp: 1, damage: 0.3 }, miniBoss, log })`：一波、不暖身（跟 `skillArena` 共用產生那一波的程式）。`enemies` 可以是 id、id 陣列或 `{ id, miniBoss }`；注意舊的小工具有的寫 `{ id, miniBoss }`（就算是 false 也帶這個鍵）、有的只寫 `{ id }`，鍵有沒有出現會影響指紋。
+- `bossArena(bossId, { room, seed = 11, scale, initialDelay = 0.1（null＝不帶）, log })`：`nodeType: "boss"`、遭遇 `{ kind: "boss", boss, scale, initialDelay }`；`scale` 由呼叫者整份給（`hardBoss`、`specialSkill` 這些鍵每個檔不一樣）。
+- `bossReady(w, bossId, { walk = 50, keepAlive = false, ready })`：往前走 `walk` 個 tick 再站著，直到首領 `ai.init`（加上 `ready(b, w)` 的額外條件：沒有過場、不在出生中…）；`keepAlive` 每個 tick 把英雄補滿血。各檔的走路 tick 數（40／50／60）與條件不同，照原樣傳。
+- 多英雄直接建的（`oath_flow:246` 的 `heroSetups`）、從一局導出的（`combat:48`）預期是例外。
 
 ## 設計上已經決定的
 

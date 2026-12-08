@@ -1,7 +1,6 @@
 // 星座「改技能處理器」的掛點（skill.params.star，src/sim/batches/stars_more_skill.js 的 flags）與 2026-11-27 開放的系統星：
 // 每顆星裝上後技能行為照規格改變；沒裝時同一個技能維持原樣。另含召喚物星（叼金、護群、分光）、地圖迷霧（預見、晶視）、白金幣（刷新貨架）。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage, heal } from "../src/sim/combat.js";
 import { newRun, refreshShop, enterNode } from "../src/run/run.js";
 import { starsOnBossKill } from "../src/run/star_effects.js";
@@ -11,32 +10,18 @@ import { summonsOf } from "../src/sim/batches/heroes_more_summons.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage } from "../src/run/save.js";
 import { autopilot } from "../src/bot/autopilot.js";
+import { sharedContent, idle, startingGear, equip, lineUp, emptyRoom, skillArena, fullStars } from "./arena.mjs";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
-const full = (ids) => ids.map((id) => ({ id, level: content.get(id).params.values.length }));
+const content = sharedContent();
+const full = fullStars;
 
 /** 英雄（q／r 指定技能、帶星座）站在三隻鈕甲前 dist 格（敵人不動、不打人）。 */
 function arena(heroId, { q, r } = {}, stars = [], dist = 3) {
-  const eq = newRun(content, { seed: 1, heroId }).equipment;
-  if (q) eq.slots.q = { uid: 91, id: q, level: 1 };
-  if (r) eq.slots.r = { uid: 92, id: r, level: 1 };
-  const w = createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 20, damage: 0 }, initialDelay: 0.1, waves: [{ enemies: [{ id: "enemy.buttonback" }, { id: "enemy.buttonback" }, { id: "enemy.slatepincer" }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] },
-    heroSetup: { heroId, equipment: eq, hp: null, stars: full(stars) },
-  });
-  w.eventLog = [];
-  for (let i = 0; i < 40; i++) stepWorld(w, idle({ my: -1 }));
-  for (let i = 0; i < 90; i++) stepWorld(w, idle());
-  pin(w, dist);
-  return w;
+  const w = skillArena({ heroId, equipment: equip(startingGear(heroId), { q, r }), hero: { stars: full(stars) }, log: true });
+  return pin(w, dist);
 }
 /** 把敵人固定在英雄前方（每 tick 呼叫，讓牠們不亂跑）。 */
-function pin(w, d = 3) {
-  const h = w.hero;
-  w.entities.filter((e) => e.type === "enemy" && e.alive).forEach((e, i) => { e.x = h.x + (i - 1) * 1.2; e.y = h.y - d; e.spawning = false; e.action = null; e.hp = Math.max(e.hp, e.maxHp * 0.5); });
-}
+const pin = (w, d = 3) => lineUp(w, d, { hold: true });
 const foe = (w) => w.entities.find((e) => e.type === "enemy" && e.alive);
 /** 跑 n tick；press＝{ tick: { q: true, ... } }。 */
 function run(w, n, press = {}, aim = null, keepPinned = true) {
@@ -108,14 +93,10 @@ export default {
     const n = playRoom([]);
     t.eq(n.run.itemState?.[n.run.equipment.slots.q.uid], undefined, "沒裝星：墨釘不寫 itemState");
 
-    // 下一個房間：createWorld 用 itemState 帶回增幅，第一發就有 +12% 再 +4%
+    // 下一個房間：建房間時用 itemState 帶回增幅，第一發就有 +12% 再 +4%
     const eq = newRun(content, { seed: 1, heroId: "hero.rivetshade" }).equipment;
     eq.slots.q = { uid: 91, id: "skill.ink_nail", level: 1 };
-    const w = createWorld({
-      content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-      encounter: { kind: "waves", scale: { hp: 1, damage: 0 }, initialDelay: 0.1, waves: [] },
-      heroSetup: { heroId: "hero.rivetshade", equipment: eq, hp: null, stars: full(["star.husk_mark_persist"]), itemState: { 91: { starAmp: 0.12 } } },
-    });
+    const w = emptyRoom({ heroId: "hero.rivetshade", equipment: eq, scale: { hp: 1, damage: 0 }, initialDelay: 0.1, hero: { stars: full(["star.husk_mark_persist"]), itemState: { 91: { starAmp: 0.12 } } } });
     t.ok(Math.abs(w.hero.skills.q.state.starAmp - 0.12) < 1e-9, "帶回 starAmp");
   },
 

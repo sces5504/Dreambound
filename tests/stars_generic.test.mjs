@@ -5,11 +5,10 @@ import { newRun, enterNode, placeHeld, useGuidance, onRoomCleared } from "../src
 import { dealDamage } from "../src/sim/combat.js";
 import { applyElement } from "../src/sim/statuses.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
-import { sharedContent, idle, emptyRoom } from "./arena.mjs";
+import { sharedContent, idle, emptyRoom, fullStars } from "./arena.mjs";
 
 const content = sharedContent();
-const max = (id) => content.get(id).params.values.length;
-const full = (ids) => ids.map((id) => ({ id, level: max(id) }));
+const full = fullStars;
 /** 練習場：英雄＋兩隻不會動手的敵人（生命很多），直接帶星座。 */
 function arena(stars, heroId = "hero.verdedge") {
   const w = emptyRoom({ heroId, hero: { stars: full(stars) } });

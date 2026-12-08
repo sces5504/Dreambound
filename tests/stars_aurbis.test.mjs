@@ -1,8 +1,7 @@
 // 伊芮（Aurena，hero.iren，star.0064–0092）與綴頁（Bismuth，hero.leafstitch，star.0093–0118）的星座照規格補齊（2026-12-04）：
 // 「Q、R 裝同一個記憶」的判定、彈性星改每一份技能、副矢只觸發攻擊效果、自鳴自動施放、越走越快、破碎重生、暮雨／落頁／燼環／開卷斬的星、
 // 伊芮的迴響圈／迫脈／暖裂／銅芒的星、給友方的治療倍率、分光、敲竹槓的上限跨造訪。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage, heal } from "../src/sim/combat.js";
 import { newRun, heroMaxHp } from "../src/run/run.js";
 import { starsOnDismantle, dismantlePreview, starsOnBossKill } from "../src/run/star_effects.js";
@@ -11,32 +10,18 @@ import { sameTravelerMemory, hasSameTravelerMemory, heroHeal } from "../src/sim/
 import { validateRun, createMemoryStorage } from "../src/run/save.js";
 import { createSession } from "../src/run/session.js";
 import { currentAttackSpeed } from "../src/sim/hero.js";
+import { sharedContent, idle, startingGear, equip, foesOf, lineUp, emptyRoom, skillArena, fullStars } from "./arena.mjs";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
-const full = (ids) => ids.map((id) => ({ id, level: content.get(id).params.values.length }));
+const content = sharedContent();
+const full = fullStars;
 
 /** 英雄（q／r 指定技能、帶星座）站在三隻敵人前 dist 格（敵人不打人）。 */
 function arena(heroId, { q, r } = {}, stars = [], dist = 3, { starState = null } = {}) {
-  const eq = newRun(content, { seed: 1, heroId }).equipment;
-  if (q) eq.slots.q = { uid: 91, id: q, level: 1 };
-  if (r) eq.slots.r = { uid: 92, id: r, level: 1 };
-  const w = createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 20, damage: 0 }, initialDelay: 0.1, waves: [{ enemies: [{ id: "enemy.buttonback" }, { id: "enemy.buttonback" }, { id: "enemy.slatepincer" }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] },
-    heroSetup: { heroId, equipment: eq, hp: null, stars: full(stars), starState },
-  });
-  w.eventLog = [];
-  for (let i = 0; i < 40; i++) stepWorld(w, idle({ my: -1 }));
-  for (let i = 0; i < 90; i++) stepWorld(w, idle());
-  pin(w, dist);
-  return w;
+  const w = skillArena({ heroId, equipment: equip(startingGear(heroId), { q, r }), hero: { stars: full(stars), starState }, log: true });
+  return pin(w, dist);
 }
-function pin(w, d = 3) {
-  const h = w.hero;
-  w.entities.filter((e) => e.type === "enemy" && e.alive).forEach((e, i) => { e.x = h.x + (i - 1) * 1.2; e.y = h.y - d; e.spawning = false; e.action = null; e.hp = Math.max(e.hp, e.maxHp * 0.5); });
-}
-const foes = (w) => w.entities.filter((e) => e.type === "enemy" && e.alive);
+const pin = (w, d = 3) => lineUp(w, d, { hold: true });
+const foes = foesOf;
 /** 跑 n tick；press＝{ tick: { q: true, ... } }；敵人每 tick 固定住、不出招、不會死。 */
 function run(w, n, press = {}, aim = null, input = {}) {
   for (let i = 0; i < n; i++) {
@@ -394,10 +379,7 @@ export default {
 
   "敲竹槓：同一位商人的上限記在星的狀態（再訪不重置）"(t) {
     const merchant = (starState) => {
-      const w = createWorld({
-        content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "merchant", depth: 1, encounter: { kind: "none", scale: { hp: 1, damage: 1 } },
-        heroSetup: { heroId: "hero.iren", equipment: newRun(content, { seed: 1, heroId: "hero.iren" }).equipment, hp: null, stars: [{ id: "star.aur_merchant_hit", level: 1 }], starState },
-      });
+      const w = emptyRoom({ encounter: "none", nodeType: "merchant", heroId: "hero.iren", hero: { stars: [{ id: "star.aur_merchant_hit", level: 1 }], starState } });
       const body = w.entities.find((e) => e.kind === "merchantBody");
       for (let i = 0; i < 15; i++) dealDamage(w, { source: w.hero, target: body, base: 10, type: "physical", tags: { basic: true } });
       return w;

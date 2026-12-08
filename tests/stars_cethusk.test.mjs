@@ -1,39 +1,24 @@
 // 寒鑄（Cetus，star.cet_*）與鉚影（Husk，star.husk_*）星座照規格補充包（star_spec_supplement 2026-12-04）修正後的行為：
 // 每顆有改的星一個（或一組）測試；沒裝星時同一個技能維持原樣的部分也順便檢查。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld, ticks } from "../src/sim/world.js";
+import { stepWorld, ticks } from "../src/sim/world.js";
 import { dealDamage, addShield } from "../src/sim/combat.js";
 import { slowFactor } from "../src/sim/statuses.js";
 import { currentAttackSpeed, currentMoveSpeed } from "../src/sim/hero.js";
 import { heroShield } from "../src/sim/batches/heroes_more_common.js";
 import { newRun, enterNode, heroMaxHp, LOOT_RARITY } from "../src/run/run.js";
 import { shopPriceMultiplier } from "../src/run/star_effects.js";
+import { sharedContent, idle, startingGear, equip, foesOf, lineUp, skillArena, fullStars } from "./arena.mjs";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
-const full = (ids) => ids.map((id) => ({ id, level: content.get(id).params.values.length }));
+const content = sharedContent();
+const full = fullStars;
 
 /** 英雄（q／r 指定技能、帶星座）站在三隻敵人前 dist 格（敵人不動、不打人；生命很多）。 */
 function arena(heroId, { q, r } = {}, stars = [], dist = 3, setup = {}) {
-  const eq = newRun(content, { seed: 1, heroId }).equipment;
-  if (q) eq.slots.q = { uid: 91, id: q, level: 1 };
-  if (r) eq.slots.r = { uid: 92, id: r, level: 1 };
-  const w = createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 20, damage: 0 }, initialDelay: 0.1, waves: [{ enemies: [{ id: "enemy.buttonback" }, { id: "enemy.buttonback" }, { id: "enemy.slatepincer" }], nextAtPopulation: 0, timeout: 999, spawnInterval: 0.05 }] },
-    heroSetup: { heroId, equipment: eq, hp: null, stars: full(stars), ...setup },
-  });
-  w.eventLog = [];
-  for (let i = 0; i < 40; i++) stepWorld(w, idle({ my: -1 }));
-  for (let i = 0; i < 90; i++) stepWorld(w, idle());
-  pin(w, dist);
-  return w;
+  const w = skillArena({ heroId, equipment: equip(startingGear(heroId), { q, r }), hero: { stars: full(stars), ...setup }, log: true });
+  return pin(w, dist);
 }
-function pin(w, d = 3) {
-  const h = w.hero;
-  foes(w).forEach((e, i) => { e.x = h.x + (i - 1) * 1.2; e.y = h.y - d; e.spawning = false; e.action = null; e.hp = Math.max(e.hp, e.maxHp * 0.5); });
-}
-const foes = (w) => w.entities.filter((e) => e.type === "enemy" && e.alive);
+const pin = (w, d = 3) => lineUp(w, d, { hold: true });
+const foes = foesOf;
 const foe = (w) => foes(w)[0];
 /** 跑 n tick；press＝{ tick: { q: true, ... } }；敵人每 tick 停住、補血。 */
 function run(w, n, press = {}, aim = null, keepAlive = true) {
