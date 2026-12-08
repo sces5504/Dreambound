@@ -10,7 +10,8 @@
 - **判定框線**：另一張 2D 畫布，用同一個鏡頭（`camera.js` 的 `groundToScreen`）把判定形狀投影到地面上；外框用預警網格同一份 `shapeOutline`。白＝命中 strike、黃＝持續區域 zone、紫＝精華觸發 proc；每次出現留 45 個 tick 再淡掉。
 - **清單**：`tools/fx_compare/items.mjs` 的 `everyItem(content)`——全部 259 項（記憶 158、精華 101；拿不到的也列），照圖鑑分組（角色的記憶 → 通用記憶照稀有度 → 精華照稀有度）。每一列有擺法標籤：貼地、立起來、混合型（還沒拆，整張用暫時的擺法）、拆兩層、沒有特效、示範。
   - 標籤照**真的播出來的特效實例**算（含配方的 `place`、通用表）。還沒播過的先照配方推（標「（配方）」）；按「掃描全部」每一項跑一次（只更新、不畫），篩選就準了。
-  - 只記**這一項自己的**特效：這一項的 `skill.fx`／`essence.proc`、帶這個記憶 id 的事件、普攻的揮砍、記憶放出去之後沒帶 id 的事件（扣掉敵人、預警、命中、死亡、層數、護盾、狀態），以及它射出去的投射物本體（`projectile.spawn` 的 `projId`）。敵人出招、命中火花照樣畫，只是不算進標籤。
+  - 播過、但標準腳本沒播出任何特效而配方有寫的（要特定條件的被動），留配方推的標籤、標「（配方；腳本沒播出）」。
+  - 只記**這一項自己的**特效：這一項的 `skill.fx`／`essence.proc`、帶這個記憶 id 的事件、普攻的揮砍與射出去的投射物、記憶放出去之後沒帶 id 的事件（扣掉敵人、預警、命中、死亡、層數、護盾、狀態），以及它射出去的投射物本體（`projectile.spawn` 的 `projId`）。敵人出招、命中火花照樣畫，只是不算進標籤。
   - 篩選：記憶／精華、有拆兩層、有混合型、有貼地、有立起來、沒有特效、要示範的；搜尋名稱或 id。
 - **示範**：標準腳本觸發不了的精華（要特定條件），在第 40 個 tick 照它的 `procKind` 在第一隻敵人身上示範一次（半徑 1.5 格的圈）。這只是這一頁交給畫面的一筆假事件，**不是模擬發的事件**，判定框線也不是真的判定；清單標「示範」。
 - **操作**：▲▼（或 ↑↓、J／K）上一項下一項、空白鍵暫停、`.` 走一格、R 從頭、F 跳到第一次命中、速度 1／½／¼。右下角列這一項播出的每個特效、擺法（混合型寫暫時用哪一種、拆兩層寫用哪個做法）、次數、判定形狀出現幾次。
@@ -18,7 +19,7 @@
 
 給 Claude（或之後的自動檢查）用：`window.__fx.show(id, tick)` 不靠 requestAnimationFrame，同步跑到那個 tick 畫一幀，回傳這一幀每個特效的擺法、`part`、大小與這一項目前的紀錄；`__fx.scanAll()`、`__fx.labelsOf(id)`、`__fx.view`。
 
-第一次掃描（2026-12-09）：有貼地的 79 項、有立起來的 148、有拆兩層的 32、有混合型（還沒拆）的 50、沒有特效的 57（多半是只加數值的精華與被動）、要示範的 65。還沒拆的混合型裡用得最多的：`fire/fire-ring`（9 項）、`arcane/rune-circle`（8）、`explosions/small-explosion`（7）、`holy/smite`（5）、`holy/heal`（4）。
+掃描（2026-12-09，最後的程式）：有貼地的 96 項、有立起來的 160、有拆兩層的 14、有混合型（還沒拆）的 67、沒有特效的 34（4 個記憶是沒寫配方的被動：guardedge、vanguard、life_circle、steadfast_anvil；其餘是只加數值的精華）、要示範的 65、配方有寫但標準腳本沒播出的 10。還沒拆的混合型裡用得最多的：`impacts/ground-slam`（14 項）、`impacts/heavy-landing`（10）、`arcane/rune-circle`（9）、`fire/fire-ring`（9）、`explosions/small-explosion`（7）、`holy/smite`（5）、`holy/heal`（4）——前兩個試過 band 不適合（下面）。
 
 ## 拆成兩層
 
@@ -32,10 +33,10 @@
 
 畫兩次，每次只留一部分（不改特效庫：只在我們自己包住的那支畫筆上擋掉不要的寫入）：
 
-1. **地上那一層**：用通用縮放的 band（`pixelfx_scale.js`，舊畫面「腳下圓環前後拉開」用的同一個）把原點上下那幾排（厚度＝特效事實 `fxGround` 的 band，圓環最大時剛好在裡面）前後拉開；只寫這幾排以下，**半透明的混色（煙、塵、霧）不寫**。拉回真的圓要 1 ÷ flat（5.5–6 倍），但畫的時候最多拉 `BAND_PAINT`＝3 倍，剩下的由貼地那一塊前後拉長（像素變高約 2 倍）——全拉的話這一層要畫平常的 1.6–2.3 倍久。一點一點畫的圓環拉開後會斷成虛線，抄進特效頁後同一直行裡相隔 3 排以內的縫補起來（`fillGaps`）。
+1. **地上那一層**：用通用縮放的 band（`pixelfx_scale.js`，舊畫面「腳下圓環前後拉開」用的同一個）把原點上下那幾排（厚度＝特效事實 `fxGround` 的 band，圓環最大時剛好在裡面）前後拉開；只寫這幾排以下，**半透明的混色（煙、塵、霧）不寫**。拉回真的圓要 1 ÷ flat（5.5–6 倍），但畫的時候最多拉 `BAND_PAINT`＝3 倍，剩下的由貼地那一塊前後拉長（像素變高約 2 倍）——全拉的話地上那一層要畫平常的 1.6–2.3 倍久（砸地整體從 2.8× 降到 1.9×）。一點一點畫的圓環拉開後會斷成虛線，抄進特效頁後同一直行裡相隔 3 排以內的縫補起來（`fillGaps`）。
 2. **立起來那一層**：照原樣畫，只寫地上那幾排以上，半透明的混色每一排都寫（煙塵一律立起來：攤平會拉成一長條）。
 
-代表作：**`lightning/thunderclap`**（雷鳴爆：衝擊波環、閃電落點的焦痕貼地成真的圓；分岔閃電、空中的環立起來）。
+代表作：**`lightning/thunderclap`**（爆裂架式 `skill.resolve`、靜電逸散 `skill.static_discharge`、首領的吼叫與轉階：衝擊波環、閃電落點的焦痕貼地成真的圓；分岔閃電、空中的環立起來）。
 
 **試過、沒拆的**（`fxSplit` 是 null，測試寫了原因）：
 - `impacts/ground-slam`：兩道新月衝擊波是**立在地上的牆**（側視畫在 x＝±前緣、往上長），牆腳那幾排落在地上那一層，拉開變成兩條直立的亮帶。
@@ -53,9 +54,9 @@
 一個實例出三塊：地上（貼地）、身後（立牌，排在同一個腳底的角色後面）、身前（立牌，排在前面）。
 
 代表作：
-- **`custom/ice-spike-ring`**（寒潮俯衝、冰牢、寒冰衝刺、冰川巨槌、寒霜穹頂、霜散、霜震核心）：地上的霜光貼地；冰刺照根在北邊／南邊分兩層立起來，碎冰跟著它的冰刺。
-- **`custom/guard-wall`**（格擋飛刃、震退屏障、截刃步）：牆腳那一排亮線貼地；施放者後面那一段牆在後、前面那一段在前，牆面立起來。
-- **`custom/earth-spike`**（碎骨衝撞、遁地、血棘）：地上發光的裂縫與熱光貼地；岩刺、碎石、塵土分後面、前面兩層。落地的粒子還是照 0.6 的橢圓擺（在立牌上，差別不明顯，沒改）。
+- **`custom/ice-spike-ring`**（寒潮俯衝 `skill.winter_dive`、冰殼爆裂 `skill.ice_block`、寒冰衝刺 `skill.ice_dash`、冰川巨槌 `skill.glacial_hammer`、冰霜穹頂 `skill.frost_dome`、寒氣精華 `essence.frostspread`、寒霜震波 `essence.frost_quake_core`）：地上的霜光貼地；冰刺照根在北邊／南邊分兩層立起來，碎冰跟著它的冰刺。
+- **`custom/guard-wall`**（格擋飛刃 `skill.riposte`、震退屏障 `skill.repulsive_shield`、招架 `skill.parry_guard`）：牆腳那一排亮線貼地；施放者後面那一段牆在後、前面那一段在前，牆面立起來。
+- **`custom/earth-spike`**（碎骨衝撞 `skill.bone_crusher`、鑽地突襲 `skill.burrow`、小頭目的血棘）：地上發光的裂縫與熱光貼地；岩刺、碎石、塵土分後面、前面兩層。落地的粒子還是照 0.6 的橢圓擺（在立牌上，差別不明顯，沒改）。
 
 **適用範圍**：其餘 6 個自製的混合型（`dirt-burst`、`thorn-ring`、`poison-fog`、`flame-trail`、`icicle-drop`、`ice-hammer`）都能用同一招，每個要讀模組、決定哪些畫進哪一層，約半小時到一小時。限制：立牌是一張平面，一圈冰刺只分得出「身後」「身前」兩層，左右兩側的冰刺跟英雄的前後關係照腳底算，不是每根各算。
 
@@ -63,12 +64,12 @@
 
 | 特效 | 不拆 | 拆兩層 | 倍數 | 說明 |
 |---|---|---|---|---|
-| lightning/thunderclap（band） | 1.41 ms | 2.59 ms | 1.8× | 畫兩次；地上那一層多拉的部分要多畫（全拉時 2.5×） |
-| custom/ice-spike-ring（part） | 0.41 | 0.45 | 1.1× | 每次只畫自己那一部分 |
-| custom/guard-wall（part） | 0.25 | 0.29 | 1.2× | 同上 |
-| custom/earth-spike（part） | — | — | 約 1.1× | 同上（沒單獨量） |
-| impacts/ground-slam（band，沒採用） | 1.64 | 3.11 | 1.9× | 全拉時 2.9× |
-| impacts/heavy-landing（band，沒採用） | 0.57 | 1.69 | 3.0× | 全拉時 |
+| lightning/thunderclap（band） | 1.35 ms | 2.12 ms | 1.6× | 畫兩次；地上那一層多拉的部分要多畫 |
+| custom/ice-spike-ring（part） | 0.38 | 0.44 | 1.15× | 每次只畫自己那一部分 |
+| custom/guard-wall（part） | 0.25 | 0.28 | 1.1× | 同上 |
+| custom/earth-spike（part） | 0.83 | 0.92 | 1.1× | 同上 |
+| impacts/ground-slam（band，沒採用） | 1.64 | 3.11 | 1.9× | 全拉（6.25 倍）時 2.8×：`BAND_PAINT` 的依據 |
+| impacts/heavy-landing（band，沒採用） | 0.57 | 1.69 | 3.0× | 全拉時量的 |
 
 特效頁多出來的像素（多一塊、地上那一層拉長）抄寫與上傳都在毫秒以下。量測頁三個場景裡這四個特效幾乎沒出現（平均特效像素跟 #34 一樣），所以拆兩層對三個場景的數字看不出差別；要盯的是首領的雷鳴爆（`boss.roar`、`boss.phase`）。
 
@@ -99,6 +100,12 @@
 - 一開始把施放場裡所有特效都算進標籤：敵人衝刺的重落地出現在每一項。改成只記這一項自己的事件與投射物。
 - band 的地上那一層一開始照「草稿那幾排」事後裁切：上面的東西還是畫了、也要清。改成畫的時候就在包住的畫筆上擋掉（`rows`）。
 
+## 已知、先不修
+
+- 配方寫的 `place` 對拆兩層的特效不起作用（`layersOf` 只看特效名；現在沒有配方對這四個特效寫 `place`）。
+- 有旋轉的 band 實例（配方 `turn`）照暫時的擺法整張擺，但對照頁的標籤照特效名寫「拆兩層」。
+- 量測數字是非正式的（分頁藏著、dpr 1），而且在合併 #36（光影、景深、泛光）與 #47 之前量；正式數字等協調者量。
+
 ## 給之後的票
 
 - 使用者看完對照頁點名要改擺法的項目、「拆兩層要做到多大範圍」→ 另開修正票（#49 之前）。
@@ -107,6 +114,6 @@
 
 ## 怎麼檢查
 
-1. 工作資料夾 `PORT=5201 node tools/serve.mjs`，開 `http://localhost:5201/demos/hd2d_fx/?mute=1#skill.winter_dive`（寒潮俯衝：冰刺環拆三塊）、`#skill.parry_guard`（盾牆）、`#skill.burrow`（岩刺）、`#skill.resolve`（雷鳴爆＋還沒拆的符文圈與落光）。
+1. 工作資料夾 `PORT=5201 node tools/serve.mjs`，開 `http://localhost:5201/demos/hd2d_fx/?mute=1#skill.winter_dive`（寒潮俯衝：冰刺環拆三塊）、`#skill.parry_guard`（招架：盾牆）、`#skill.burrow`（鑽地突襲：岩刺）、`#skill.resolve`（爆裂架式：雷鳴爆＋還沒拆的符文圈與落光）。
 2. 分頁藏著時用 `__fx.show("skill.winter_dive", 38)` 看回傳的 effects（`part`、`place`、`layer`）。
 3. 遊戲裡：`/?mute=1&view=hd2d` 開新局進一間房，`__db.renderer.effects.rc.fxp.play([{ fx: "lightning/thunderclap", fit: true }], { x, y, r: 3 }, __db.session.world)`，`__db.renderer.effects.describe(world, __db.renderer.camera.drawPose())` 看兩塊。

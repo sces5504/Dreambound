@@ -43,7 +43,14 @@ function guessOf(it) {
   return { fx, shapes: 0, demo: false, guessed: true };
 }
 const seen = new Map(); // 項目的 key → 真的播過的紀錄 { fx: Map(name → { label, place, n }), shapes, demo }
-const summaryOf = (it) => seen.get(it.key) ?? guessOf(it);
+/** 這一項的紀錄：播過就照播出來的；播過但標準腳本沒播出任何特效、配方卻有寫的（要特定條件的被動），留配方推的標籤並標「腳本沒播出」。 */
+function summaryOf(it) {
+  const got = seen.get(it.key);
+  if (!got) return guessOf(it);
+  if (got.fx.size) return got;
+  const g = guessOf(it);
+  return g.fx.size ? { ...g, idle: true, demo: got.demo } : got;
+}
 const labelsOf = (sum) => { const s = new Set([...sum.fx.values()].map((f) => f.label)); if (!s.size) s.add("none"); if (sum.demo) s.add("demo"); return [...s]; };
 
 // ---- 放一項 ----
@@ -55,7 +62,7 @@ const GENERIC = /^(enemy\.|telegraph|area\.|hit|death|pip|shield|status|exp\.|sw
 function ownEvent(it, ev) {
   if (isMine(it, ev) || ev.skillId === it.id) return true;
   if (ev.skillId || it.kind !== "skill") return false;
-  if (it.def.slot === "basic") return ev.kind.startsWith("swing");
+  if (it.def.slot === "basic") return ev.kind.startsWith("swing") || (ev.kind.startsWith("projectile.") && ev.team === "hero"); // 普攻：揮砍、射出去的（標準腳本裡只有普攻在射）
   return it.def.slot !== "identity" && !GENERIC.test(ev.kind);
 }
 const shapeOf = (ev) => ev.shape ?? (ev.r > 0 ? { kind: "circle", x: ev.x, y: ev.y, r: ev.r } : null);
@@ -157,7 +164,7 @@ const FILTERS = { all: "全部", split: "有拆兩層", mixed: "有混合型（�
 for (const [k, label] of Object.entries(KINDS)) $("kinds").insertAdjacentHTML("beforeend", `<button data-kind="${k}">${label}</button>`);
 for (const [k, label] of Object.entries(FILTERS)) $("filters").insertAdjacentHTML("beforeend", `<button data-filter="${k}">${label}</button>`);
 const badges = (sum) => labelsOf(sum).map((l) => `<span class="b ${l}">${LABEL[l]}</span>`).join("");
-const rowHtml = (it) => { const sum = summaryOf(it); return `<span class="nm">${esc(t(it.def.nameKey))}</span>${badges(sum)}${sum.guessed ? `<span class="seen">（配方）</span>` : ""}`; };
+const rowHtml = (it) => { const sum = summaryOf(it); return `<span class="nm">${esc(t(it.def.nameKey))}</span>${badges(sum)}${sum.idle ? `<span class="seen">（配方；腳本沒播出）</span>` : sum.guessed ? `<span class="seen">（配方）</span>` : ""}`; };
 const visible = (it) => {
   if (ui.kind !== "all" && it.kind !== ui.kind) return false;
   if (ui.text && !`${t(it.def.nameKey)} ${it.id}`.toLowerCase().includes(ui.text)) return false;
@@ -265,7 +272,7 @@ function show(key, tick = 0) {
   const desc = view.effects.describe(run.world, view.camera.drawPose());
   return { key: it.key, tick: run.tick, effects: desc.map((e) => ({ id: e.id, fx: e.fx, place: e.place, part: e.part, layer: e.layer, size: [+e.size.w.toFixed(2), +e.size.h.toFixed(2)] })), shapes: run.shapes.map((x) => x.s.kind), seen: [...run.sum.fx].map(([n, f]) => `${n}:${f.label}`), stats: { ...view.stats } };
 }
-window.__fx = { items: ITEMS, show, scanAll, view, seen, run, labelsOf: (key) => labelsOf(summaryOf(byKey.get(key))) };
+window.__fx = { items: ITEMS, show, scanAll, view, seen, run, labelsOf: (key) => labelsOf(summaryOf(byKey.get(key))), summaryOf: (key) => summaryOf(byKey.get(key)) };
 
 paintList();
 select(byKey.get(decodeURIComponent(location.hash.slice(1))) ?? ITEMS[0]);
