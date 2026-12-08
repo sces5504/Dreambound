@@ -1,24 +1,18 @@
 // 通用星（star.0001–0063）照補充規格包修正後的行為（2026-12-04；對照表 docs/batches/stars_coverage.md）。
 // 每項測「沒達條件不觸發、達到條件觸發、反覆事件」；角色專屬星在 stars_<組>.test.mjs。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld, ticks } from "../src/sim/world.js";
+import { stepWorld, ticks } from "../src/sim/world.js";
 import { newRun, enterNode, placeHeld, useGuidance, onRoomCleared } from "../src/run/run.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { applyElement } from "../src/sim/statuses.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
+import { sharedContent, idle, emptyRoom } from "./arena.mjs";
 
-const content = createContent();
+const content = sharedContent();
 const max = (id) => content.get(id).params.values.length;
 const full = (ids) => ids.map((id) => ({ id, level: max(id) }));
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
 /** 練習場：英雄＋兩隻不會動手的敵人（生命很多），直接帶星座。 */
 function arena(stars, heroId = "hero.verdedge") {
-  const eq = newRun(content, { seed: 1, heroId }).equipment;
-  const w = createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", waves: [], scale: { hp: 1, damage: 1 } },
-    heroSetup: { heroId, equipment: eq, hp: null, stars: full(stars) },
-  });
+  const w = emptyRoom({ heroId, hero: { stars: full(stars) } });
   for (const dx of [-3, 3]) { const e = createEnemy(w, "enemy.buttonback", w.hero.x + dx, w.hero.y - 4, { scale: { hp: 50, damage: 0.01 }, spawnTime: 0.02 }); e.armor = 0; }
   for (let i = 0; i < 5; i++) stepWorld(w, idle());
   w.hero.oneShot = { eligible: false, expires: -1 }; // 不讓單次致命傷害保護（src/sim/one_shot_protection.js）先救
@@ -68,7 +62,7 @@ export default {
     dealDamage(w, { source: enemy, target: h, base: 1, type: "true", tags: { skill: "burn", dot: true } });
     t.ok(Math.abs(h.stats.critChance - (c0 - 0.01)) < 1e-9, "燃燒不算");
     t.eq(h.starState["star.crit_decay"].count, 1, "記在跨房狀態");
-    const again = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 6, nodeType: "combat", depth: 1, encounter: { kind: "waves", waves: [], scale: { hp: 1, damage: 1 } }, heroSetup: { heroId: "hero.verdedge", equipment: newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment, hp: null, stars: full(["star.crit_decay"]), starState: structuredClone(h.starState) } });
+    const again = emptyRoom({ seed: 6, hero: { stars: full(["star.crit_decay"]), starState: structuredClone(h.starState) } });
     t.ok(Math.abs(again.hero.stats.critChance - (c0 - 0.01)) < 1e-9, "下一個房間還是少 1%");
   },
   "裂幕之星：只放大打在護盾上的部分並算暴擊；沒有護盾不加"(t) {

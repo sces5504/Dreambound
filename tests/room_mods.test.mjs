@@ -1,5 +1,4 @@
 // 房間修飾器（規格 world_modifier_inventory.json＋RoomMod_*.cs）：放置、敵人加成、獎勵、道具互動。
-import { createContent } from "../src/content/index.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage, dropRemovedContent } from "../src/run/save.js";
 import { dropMiniBossReward } from "../src/run/run.js";
@@ -14,11 +13,11 @@ import { autopilot } from "../src/bot/autopilot.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
 import { cooldownMultiplier } from "../src/sim/skills/skill_common.js";
 import { applyRunEffects } from "../src/sim/batches/roommods_more.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
+import { sharedContent, idle, emptyRoom } from "./arena.mjs";
 
-const content = createContent();
-const idle = (o = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...o });
+const content = sharedContent();
 
 export default {
   "放置照規格：同種子結果固定；只放在戰鬥節點；升級之井、指引祭壇常見"(t) {
@@ -48,11 +47,7 @@ export default {
   },
 
   "遍地黃金：金礦石打 3 下碎掉得 10 金幣（清房寫回）"(t) {
-    const w = createWorld({
-      content, roomId: "room.grove_crossing", roomSeed: 1, nodeType: "combat", encounter: { kind: "none", scale: { hp: 1, damage: 1 } },
-      heroSetup: { heroId: "hero.verdedge", equipment: newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment, hp: null },
-      mods: ["roommod.gold_everywhere"], props: [{ kind: "goldStone", x: 20, y: 14, hits: 3, gold: 10, used: false }],
-    });
+    const w = arena(["roommod.gold_everywhere"], [{ kind: "goldStone", x: 20, y: 14, hits: 3, gold: 10, used: false }]);
     const stone = w.entities.find((e) => e.type === "prop");
     for (let i = 0; i < 3; i++) dealDamage(w, { source: w.hero, target: stone, base: 999, type: "physical" });
     t.ok(!stone.alive, "碎了");
@@ -422,12 +417,9 @@ function forceRoom(mod, { zone = 0, seed = 3, storage = createMemoryStorage() } 
   return { s, idx };
 }
 
-/** 沒有遭遇的測試房間（只建英雄＋修飾器）。 */
-function arena(mods) {
-  return createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 1, nodeType: "combat", encounter: { kind: "none", scale: { hp: 1, damage: 1 } },
-    heroSetup: { heroId: "hero.verdedge", equipment: newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment, hp: null }, mods,
-  });
+/** 沒有遭遇的測試房間（只建英雄＋修飾器；props＝房間道具，沒給就不放）。 */
+function arena(mods, props) {
+  return emptyRoom({ seed: 1, depth: 0, encounter: "none", world: { mods, ...(props ? { props } : {}) } });
 }
 
 /** 把英雄放到某點並按一下按鍵，再走 n tick。 */

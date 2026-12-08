@@ -2,8 +2,7 @@
 // 每項至少一個規格案例（portable/SELECTED_MEMORIES_07–10.md、COMMON_ESSENCE_*.md、RARE_ESSENCE_*.md 與 test_*.mjs）。
 // 執行：node tests/run_all.mjs required_e
 
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
+import { stepWorld } from "../src/sim/world.js";
 import { newRun, heroSetupOf } from "../src/run/run.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
 import { applyStatus } from "../src/sim/statuses.js";
@@ -11,9 +10,9 @@ import { dealDamage } from "../src/sim/combat.js";
 import { gemValue, hermiteCurve } from "../src/sim/essences.js";
 import { cooldownMultiplier } from "../src/sim/skills/skill_common.js";
 import { applyWorldFlags } from "../src/run/run_events.js";
+import { sharedContent, idle, emptyRoom } from "./arena.mjs";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
+const content = sharedContent();
 const near = (a, b, eps = 1e-4) => Math.abs(a - b) < eps;
 
 /** 測試房：Q 槽裝 skillId（或預設），Q 槽精華 gems＝[[id, 品質], …]。 */
@@ -22,8 +21,7 @@ function setup({ q = null, w: wSkill = null, gems = [], level = 1, heroId = "her
   if (q) run.equipment.slots.q = { uid: 500, id: q, level };
   if (wSkill) run.equipment.slots.w = { uid: 501, id: wSkill, level: 1 };
   run.equipment.gems.q = [0, 1, 2].map((i) => (gems[i] ? { uid: 800 + i, id: gems[i][0], quality: gems[i][1] } : null));
-  const w = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 1, nodeType: "combat", encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetup: heroSetupOf(run, null) });
-  w.eventLog = [];
+  const w = emptyRoom({ seed: 1, depth: 0, encounter: "none", heroSetup: heroSetupOf(run, null), log: true });
   return { run, w, hero: w.hero };
 }
 /** 不會動、不會死的木樁（暈眩 999 秒）。 */

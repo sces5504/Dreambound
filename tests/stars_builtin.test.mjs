@@ -1,21 +1,17 @@
 // 星座：夢屑之星改成所有角色內建（最高等級、不在星座盤、不佔格、舊存檔選過也不會重複），以及每顆星的數值＝規格最高等級
 // （有規格包時逐顆比對 catalogs/stars.json 的 StarScalingValue；沒有規格包就跳過那一項）。2026-11-30 使用者指示。
 import fs from "node:fs";
-import { createContent } from "../src/content/index.js";
-import { createWorld } from "../src/sim/world.js";
-import { newRun } from "../src/run/run.js";
 import { fitStars } from "../src/content/stars.js";
 import { starsForRun, starsUnlocked } from "../src/ui/star_board.js";
+import { sharedContent, emptyRoom } from "./arena.mjs";
 
-const content = createContent();
+const content = sharedContent();
 // 本作把規格的固定倍率直接乘進 values 的星：越走越快（Se_Star_Bismuth_L_ContinuousSpeed nonDuplicateBonusAmp 0.3，本作永遠成立）
 const BAKED = {}; // 越走越快的「沒有重複記憶 ×1.3」改成處理器判斷（2026-12-04），values 跟規格一樣
 const SPEC = "/Users/roy/Documents/ChatGPT/sodrecomp/deliverables/game_spec_pack/catalogs/stars.json";
 
 function heroIn(stars) {
-  const eq = newRun(content, { seed: 1, heroId: "hero.verdedge" }).equipment;
-  return createWorld({ content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1,
-    encounter: { kind: "waves", scale: { hp: 1, damage: 0 }, waves: [] }, heroSetup: { heroId: "hero.verdedge", equipment: eq, hp: null, stars } }).hero;
+  return emptyRoom({ scale: { hp: 1, damage: 0 }, hero: { stars } }).hero;
 }
 
 export default {

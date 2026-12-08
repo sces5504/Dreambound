@@ -1,7 +1,6 @@
 // 精華的 run 層效果（src/run/gem_effects.js、run_events.js、session syncPersist）與這批開放的星座（src/run/star_effects.js）。
 // 跨房狀態走真的 session（進房 → 房內重建 → 出房 → 下一房）；其餘直接呼叫 run 層函式。
 
-import { createContent } from "../src/content/index.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage } from "../src/run/save.js";
 import { newRun, enterNode, heroMaxHp, heroSetupOf, sellValue, advanceZone, placeHeld, dismantle, dustValue, onRoomCleared } from "../src/run/run.js";
@@ -11,12 +10,12 @@ import { useRoomProp, addChaosChoices, useEditShrine, editShrineCost } from "../
 import { doubleChaos, starsOnBossKill, starsOnTrade } from "../src/run/star_effects.js";
 import { createWorld, stepWorld, addEntity } from "../src/sim/world.js";
 import { applyRunEffects } from "../src/sim/batches/roommods_more.js";
+import { sharedContent, idle, emptyRoom } from "./arena.mjs";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
+const content = sharedContent();
 const maxLv = (id) => content.get(id).params.values.length;
 const star = (id) => ({ id, level: maxLv(id) });
-const world = (run, hp = 200) => createWorld({ content, roomId: "room.grove_crossing", roomSeed: 1, nodeType: "combat", encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetup: heroSetupOf(run, hp) });
+const world = (run, hp = 200) => emptyRoom({ seed: 1, depth: 0, encounter: "none", heroSetup: heroSetupOf(run, hp) });
 /** 從目前節點走到某個節點（測試用：直接把起點設成它的鄰居）。 */
 function walkTo(run, index) {
   run.phase = "map";

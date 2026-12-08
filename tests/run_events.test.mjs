@@ -1,15 +1,14 @@
 // 房內留給 run 層的事件（src/run/run_events.js）：歸炬銷毀記憶、精華破碎變形／消耗／擊殺成長、永久屬性。
-import { createContent } from "../src/content/index.js";
 import { newRun, onRoomCleared, useShrine, petCat } from "../src/run/run.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage } from "../src/run/save.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { applyWorldFlags } from "../src/run/run_events.js";
 import { applyClearGains } from "../src/run/gem_effects.js";
-import { createWorld } from "../src/sim/world.js";
 import { heroSetupOf } from "../src/run/run.js";
+import { sharedContent, emptyRoom } from "./arena.mjs";
 
-const content = createContent();
+const content = sharedContent();
 const setup = () => {
   const run = newRun(content, { seed: 3, heroId: "hero.verdedge" });
   return { run, world: { flags: {}, entities: [] } };
@@ -87,8 +86,8 @@ export default {
     run.equipment.slots.w = { uid: 77, id: "skill.butchers_strike", level: 1 };
     run.itemState = { 77: { amp: 0.3 } };
     run.permStats = { attackDamage: 5 };
-    const base = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 1, nodeType: "combat", encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetup: { ...heroSetupOf(run, 200), permStats: null } });
-    const w = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 1, nodeType: "combat", encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetup: heroSetupOf(run, 200) });
+    const base = emptyRoom({ seed: 1, depth: 0, encounter: "none", heroSetup: { ...heroSetupOf(run, 200), permStats: null } });
+    const w = emptyRoom({ seed: 1, depth: 0, encounter: "none", heroSetup: heroSetupOf(run, 200) });
     t.eq(w.hero.skills.w.state.amp, 0.3);
     t.eq(w.hero.stats.attackDamage - base.hero.stats.attackDamage, 5);
   },

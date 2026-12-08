@@ -1,21 +1,16 @@
 // 單次致命傷害保護（規格 Se_HeroOneShotProtection；照規格包 portable/test_hero_hit_protection.mjs 的情境）：
 // 生命 > 80% 時 0.7 秒內被打到 ≤ 15% → 留 15%、每房一次；窗口沒過之前連打也不會死；碎身／易碎／盾心關掉；錨鍊斷裂（IgnoreDamageImmunity）擋不住。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
-import { newRun } from "../src/run/run.js";
+import { stepWorld } from "../src/sim/world.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { rebuildHero } from "../src/sim/hero.js";
 import { ONE_SHOT } from "../src/sim/one_shot_protection.js";
 import { applyRunEffects } from "../src/sim/batches/roommods_more.js";
+import { idle, startingGear, emptyRoom } from "./arena.mjs";
 
-const content = createContent();
-const idle = () => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false });
 function makeWorld(curses = []) {
-  const hero = content.get("hero.verdedge");
-  const equipment = newRun(content, { seed: 1, heroId: hero.id }).equipment;
-  const heroSetup = { heroId: hero.id, equipment, hp: null, runFx: { curses } };
-  const w = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 5, nodeType: "combat", depth: 1, encounter: { kind: "waves", waves: [], scale: { hp: 1, damage: 1 }, difficulty: "normal" }, heroSetup });
+  const heroSetup = { heroId: "hero.verdedge", equipment: startingGear("hero.verdedge"), hp: null, runFx: { curses } };
+  const w = emptyRoom({ heroSetup, encounterExtra: { difficulty: "normal" } });
   applyRunEffects(w, w.hero, heroSetup.runFx, w.hero.hp); // 詛咒（session 在每次建英雄後呼叫）
   w.eventLog = [];
   const foe = createEnemy(w, "enemy.bristlefoot", w.hero.x + 30, w.hero.y, { spawnTime: 0.01 });

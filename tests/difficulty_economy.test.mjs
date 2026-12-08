@@ -1,14 +1,12 @@
 // 難度與經濟的規格對照（docs/GAME_AUDIT.md S2 S3 S5 S6 S7 S15 S17 B4 B5 B7）：
 //   拆解夢塵／價值的角色專屬與獨特倍率、首領之魂金幣夢塵與專屬掉落、擊殺金幣經濟倍率、難度表的治療／急速／護甲／人口、
 //   全倒 4 秒後結算、戰鬥中不寫續玩存檔、結算房間數跨區累計、熟練度沒有小頭目項、伏擊召喚陣說明顯示縮放後生命。
-import { createContent } from "../src/content/index.js";
 import { createSession } from "../src/run/session.js";
 import { createMemoryStorage, SAVE_KEY } from "../src/run/save.js";
 import { newRun, useShrine, dustValue, itemValue, advanceZone, onHeroDied, heroSetupOf, roomSetup, enterNode } from "../src/run/run.js";
 import { DIFFICULTIES, difficultyScale, cooldownMultByHaste } from "../src/run/difficulty.js";
 import { skillLevelRange, gemQualityRange } from "../src/run/loot_scaling.js";
 import { runMastery } from "../src/run/mastery.js";
-import { createWorld } from "../src/sim/world.js";
 import { createEnemy, setCooldown } from "../src/sim/enemies/common.js";
 import { turnPopulation, generateEncounter } from "../src/run/encounters.js";
 import { populationCap } from "../src/sim/encounter.js";
@@ -16,18 +14,14 @@ import { onEnemyKilled } from "../src/sim/progression.js";
 import { heal } from "../src/sim/combat.js";
 import { describe } from "../src/ui/describe.js";
 import { t as tr } from "../src/content/locale.js";
+import { sharedContent, idle, emptyRoom } from "./arena.mjs";
 
-const content = createContent();
-const idle = (extra = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...extra });
+const content = sharedContent();
 const firstOf = (pred) => content.all("skill").find(pred) ?? content.all("essence").find(pred);
 
 /** 只有英雄的房間（沒有遭遇）。 */
 function arena(run, zoneIndex = 0) {
-  return createWorld({
-    content, roomId: "room.grove_crossing", roomSeed: 1, nodeType: "combat",
-    encounter: { kind: "none", scale: difficultyScale(run.difficulty, zoneIndex), zoneIndex },
-    heroSetup: heroSetupOf(run, null),
-  });
+  return emptyRoom({ seed: 1, depth: 0, encounter: "none", scale: difficultyScale(run.difficulty, zoneIndex), encounterExtra: { zoneIndex }, heroSetup: heroSetupOf(run, null) });
 }
 
 /** 走到第一個相鄰的戰鬥房。 */

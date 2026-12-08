@@ -4,24 +4,17 @@
 import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld } from "../src/sim/world.js";
-import { newRun } from "../src/run/run.js";
+import { stepWorld } from "../src/sim/world.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { cameraCue, startCutscene, CAMERA_RETURN, CAMERA_GRACE, CAMERA_LEAVE } from "../src/sim/cutscene.js";
 import { applyStatus } from "../src/sim/statuses.js";
+import { idle, emptyRoom } from "./arena.mjs";
 
-const content = createContent();
 const here = dirname(fileURLToPath(import.meta.url));
-const idle = (extra = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...extra });
 
 function makeWorld() {
-  const hero = content.get("hero.verdedge");
-  const equipment = newRun(content, { seed: 1, heroId: hero.id }).equipment;
-  const encounter = { kind: "waves", waves: [], scale: { hp: 1, damage: 1 }, difficulty: "normal" };
-  const w = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 1234, nodeType: "combat", depth: 1, encounter, heroSetup: { heroId: hero.id, equipment, hp: null } });
-  w.eventLog = [];
+  const w = emptyRoom({ seed: 1234, encounterExtra: { difficulty: "normal" }, log: true });
   const foe = createEnemy(w, "enemy.burlmaul", w.hero.x, w.hero.y - 6, { spawnTime: 0.02 });
   return { w, foe };
 }

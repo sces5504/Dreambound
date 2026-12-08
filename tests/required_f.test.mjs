@@ -1,8 +1,7 @@
 // 必做精粹核對 F 組（docs/batches/required_audit_f.md）：essences_common_rare.js＋essences_epic_legendary.js 的 41 顆精華。
 // 每項至少一個規格案例（數值取規格包 portable/*.md 與 test_*.mjs 的離線案例）。直接建房間 world（AI 暫停），
 // 用 dealDamage／castComplete／heal 注入事件，再 stepWorld 看結果。
-import { createContent } from "../src/content/index.js";
-import { createWorld, stepWorld, drainEvents } from "../src/sim/world.js";
+import { stepWorld, drainEvents } from "../src/sim/world.js";
 import { newRun } from "../src/run/run.js";
 import { rollEssenceOf } from "../src/run/room_props.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
@@ -13,9 +12,11 @@ import { createRng } from "../src/sim/rng.js";
 import { gemValue } from "../src/sim/essences.js";
 import { glacialSelect, starlightCenter } from "../src/sim/batches/essences_epic_legendary.js";
 import { evalCurve } from "../src/sim/batches/essences_epic_legendary_kit.js";
+import { sharedContent, idle, startingGear, emptyRoom } from "./arena.mjs";
 
-const content = createContent();
-const idle = (x = {}) => ({ mx: 0, my: 0, ax: 0, ay: 0, attack: false, q: false, w: false, e: false, r: false, dodge: false, interact: false, dismantle: false, ...x });
+const content = sharedContent();
+/** 沒有遭遇的房間：只有英雄，帶指定的配裝。 */
+const room = (heroId, equipment) => emptyRoom({ seed: 1, depth: 0, encounter: "none", heroId, equipment });
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
 const G = (id, key, q) => gemValue(content.get(id).params[key], q);
 
@@ -25,10 +26,9 @@ const G = (id, key, q) => gemValue(content.get(id).params[key], q);
  */
 function setup({ gems = [], slot = "q", heroId = "hero.verdedge", foes = [[0, -3]], ap = 100, ad = 50, stats = {} } = {}) {
   const def = content.get(heroId);
-  const r = newRun(content, { seed: 1, heroId, picks: { q: def.slots.q[0], r: def.slots.r[0], identity: def.slots.identity[0] } });
-  const eq = r.equipment;
+  const eq = startingGear(heroId, { picks: { q: def.slots.q[0], r: def.slots.r[0], identity: def.slots.identity[0] } });
   eq.gems[slot] = [0, 1, 2].map((i) => (gems[i] ? { uid: 900 + i, quality: 40, ...gems[i] } : null));
-  const w = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 1, nodeType: "combat", encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetup: { heroId, equipment: eq, hp: null } });
+  const w = room(heroId, eq);
   w.cutsceneAiResume = Infinity;
   const h = w.hero;
   Object.assign(h.stats, { abilityPower: ap, attackDamage: ad, ...stats });
@@ -366,9 +366,9 @@ export default {
   "0036 合綴雙頁：AD/AP +statPct%；疾頁行加速 ×(1+dodgeAmp)；非綴頁持有每 tick 10% 機率失去 1.5% 最大生命"(t) {
     const run = newRun(content, { seed: 1, heroId: "hero.leafstitch" });
     run.equipment.gems.q = [{ uid: 950, id: "essence.journey_tale_done", quality: 50, statPct: 20 }, null, null];
-    const w = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 1, nodeType: "combat", encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetup: { heroId: "hero.leafstitch", equipment: run.equipment, hp: null } });
+    const w = room("hero.leafstitch", run.equipment);
     const base = newRun(content, { seed: 1, heroId: "hero.leafstitch" });
-    const w0 = createWorld({ content, roomId: "room.grove_crossing", roomSeed: 1, nodeType: "combat", encounter: { kind: "none", scale: { hp: 1, damage: 1 } }, heroSetup: { heroId: "hero.leafstitch", equipment: base.equipment, hp: null } });
+    const w0 = room("hero.leafstitch", base.equipment);
     t.ok(near(w.hero.stats.attackDamage, w0.hero.stats.attackDamage * 1.2, 1e-6), "AD +20%");
     stepWorld(w, idle({ dodge: true, mx: 1 }));
     for (let i = 0; i < 3; i++) stepWorld(w, idle());
