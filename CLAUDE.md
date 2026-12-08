@@ -259,4 +259,4 @@ Issue 與規格放在 GitHub Issues（`sces5504/Dreambound`，公開 repo；用 
 
 ### Domain docs
 
-單一情境（single-context）：根目錄 `GLOSSARY.md` ＋ `docs/adr/`（用到才建立）。見 `docs/agents/domain.md`。
+單一情境（single-context）：根目錄 `GLOSSARY.md` ＋ `docs/adr/`（第一份：`0001-hd2d-rendering.md`）。見 `docs/agents/domain.md`。
