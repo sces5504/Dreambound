@@ -26,7 +26,7 @@
 3. 搬每一份小工具之前，寫一次性的比對腳本（放暫存資料夾，不進 repo）：舊的小工具與共用場地各建一次世界，比對剛建好的狀態完全一樣。`tests/multi_harness.mjs` 的 `digest` 只比實體的 id／種類／座標／血量／存活與亂數狀態，還要另外比 `world.tick`、英雄的配裝與每個技能的冷卻、`world.flags`、`world.eventLog` 的長度。
 4. 只改 import 與搭場地的小工具，**不改斷言**。搬不動的留在原處，記進下面的「例外清單」。
 5. 單跑一個檔：`node tests/run_all.mjs "<檔名> ›"`（過濾字串是「檔名 › 測試名」的子字串，不是前綴）。執行器會先載入全部測試檔，所以 `tests/arena.mjs` 一壞，所有測試都會壞——每張票結束前一定要跑 `npm test`。
-6. 全部票做完後做一次程式審查（`code-review`），範圍從 `ec12fc8` 開始。最後確認 `git diff ec12fc8 -- src tests/baseline tests/goldens tests/cases` 只有第 0 輪那一行（`src/render/event_fx.js` 的夢塵石修正是 `525a301`，在 `ec12fc8` 之前，所以這個 diff 應該是空的）。
+6. 全部票做完後做一次程式審查（`code-review`），範圍從 `ec12fc8` 開始。最後確認 `git diff ec12fc8 -- src tests/baseline tests/goldens tests/cases` 是空的（這一輪不碰遊戲程式與基準）。
 
 ## 設計上已經決定的
 
