@@ -46,7 +46,7 @@ export default {
   },
 
   "快照真的涵蓋到：三個場景（敵人多的跟量測頁同一間）、首領登場的拉近、英雄四個方向（含左右翻）、出手中的姿勢與武器、敵人立牌、預警": (t) => {
-    const entries = [...snapshot().entries].filter(([k]) => !k.startsWith("frame:"));
+    const entries = [...snapshot().entries].filter(([k]) => !k.startsWith("frame:") && !k.startsWith("scenery:"));
     const descs = entries.map(([, v]) => v);
     const rooms = (name) => [...new Set(entries.filter(([k]) => k.startsWith(`${name}@`)).map(([, v]) => v.room))];
     t.eq(rooms("combat"), ["room.spec_0156"]); t.eq(rooms("boss"), ["room.spec_0155"]); t.eq(rooms("crowd"), ["room.spec_0027"], "敵人多＝量測頁的熔脊戰鬥房");
@@ -60,6 +60,13 @@ export default {
     t.ok(heroes.some((b) => b.flipX) && heroes.some((b) => b.frame.includes("|side|") && !b.flipX), "側面朝左（翻）與朝右都要有");
     t.ok(heroes.some((b) => b.frame.endsWith("|0")), "出手中（武器不在手上）的姿勢");
     t.ok(descs.every((d) => !d.standIns.some((s) => s.kind === "enemy")), "敵人不再是替身");
+    for (const name of ["combat", "boss"]) { // #32：景物立牌（樹）與地形
+      const sc = snapshot().entries.get(`scenery:${name}`);
+      t.ok(sc && sc.trees.length > 0 && sc.trees.every((b) => b.kind === "tree" && sc.frames[b.frame]), `${name} 的景物立牌`);
+      t.ok(sc.terrain.min < 0 && sc.terrain.max > 0, `${name} 的地形有高有低`);
+    }
+    const crowd = snapshot().entries.get("scenery:crowd");
+    t.ok(crowd && crowd.trees.length === 0 && crowd.terrain.max > 0, "熔脊只有地形、不種樹（之後的區域票再做）");
   },
 
   "立牌的前後順序照腳底位置（遠的先畫）；倒地的隊友半透明": (t) => {

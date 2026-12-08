@@ -1,0 +1,251 @@
+// HD-2D 暮穗林的地形與景物（issue #32；施工筆記 docs/hd2d/S4_DUSKHUSK_TERRAIN.md）。全部用暮穗林的每一間原版房（一般、商人、起點、首領房、首領前廳）：
+//   1. 鏡頭那一側沒有升高的地形：從每個可走點往鏡頭（真的鏡頭姿態：三種寬高比、縮放 0.8／1）拉一條視線，沿路的地形都在視線下面；
+//   2. 可走範圍的邊界跟模擬的碰撞一致：可走格（含畫出來的地板多出的一格）是平的；離可走格夠遠的地方看得出不能走（升高或下沉）；
+//   3. 沒有破洞：鏡頭在房間裡任何位置（含被邊界擋住的角落、比畫面小的房間）看到的範圍都在地形裡，連最低的斷崖底也是；
+//   4. 景物擺法：樹從地形資料決定——不站在可走範圍上、站在地面上（土坡上的樹腳底貼地；斷崖下的樹整棵在地面高度以下）；同一間房同一個種子結果一樣；
+//   5. 進房時建一次：戰鬥中每一幀拿到的是同一份場景（同一個物件），換房才重建。
+// 紅燈時：訊息寫哪一間房、哪一點被擋住／露出來。
+
+import { createCameraDirector } from "../src/render/camera_director.js";
+import { createCameraRig } from "../src/render/hd2d/camera_rig.js";
+import { cameraPose, groundToScreen } from "../src/render/hd2d/camera.js";
+import { buildTerrain } from "../src/render/hd2d/terrain.js";
+import { buildScenery } from "../src/render/hd2d/scenery.js";
+import { createHd2dView } from "../src/render/hd2d/view.js";
+import { createAtlas } from "../src/render/hd2d/atlas.js";
+import { ASSETS_DEFAULT } from "../src/content/assets.js";
+import { DT } from "../src/sim/world.js";
+import { sharedContent, emptyRoom, advance, idle } from "./arena.mjs";
+import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
+
+const content = sharedContent();
+const zone = content.get("zone.duskhusk");
+
+/** 暮穗林的每一間原版房＋首領前廳。 */
+function duskhuskRoomIds() {
+  const ids = new Set(Object.values(zone.params.roomPools).flat());
+  for (const id of [...ids]) { const ante = content.get(id).params.antechamber; if (ante) ids.add(ante); }
+  return [...ids];
+}
+const worlds = new Map();
+const worldOf = (id) => { if (!worlds.has(id)) worlds.set(id, emptyRoom({ room: id, seed: 4100 + worlds.size, encounter: "none" })); return worlds.get(id); };
+const terrains = new Map();
+const terrainOf = (id) => { if (!terrains.has(id)) { const w = worldOf(id); terrains.set(id, buildTerrain(w.room, w.roomSeed)); } return terrains.get(id); };
+
+/** 模擬的可走格中心（跳著取，stride 格一個）。 */
+function walkCells(room, stride = 1) {
+  const g = room.grid, out = [];
+  for (let r = 0; r < g.rows; r += stride) for (let c = 0; c < g.cols; c += stride) if (g.walk[r * g.cols + c]) out.push({ c, r, x: (c + 0.5) * g.cell, y: (r + 0.5) * g.cell });
+  return out;
+}
+
+const ASPECTS = [4 / 3, 16 / 9, 21 / 9];
+const ZOOMS = [0.8, 1];
+
+/** 真的鏡頭跟隨規則（camera_rig.js）：英雄站在 (x, y) 時鏡頭停在哪裡（含房間邊界的限制）。 */
+function focusFor(world, aspect, x, y) {
+  const rig = createCameraRig({ director: createCameraDirector({ dom: false }) });
+  rig.aspect = aspect;
+  const h = world.hero, saved = { x: h.x, y: h.y };
+  h.x = x; h.y = y;
+  rig.setWorld(world);
+  h.x = saved.x; h.y = saved.y;
+  return rig.focus;
+}
+
+/** 英雄可能站的幾個位置：可走範圍的最左、最右、最上、最下、中間，再加幾個散開的點。 */
+function standSpots(room) {
+  const cells = walkCells(room);
+  const by = (f) => cells.reduce((a, b) => (f(b) < f(a) ? b : a));
+  const spots = [by((p) => p.x), by((p) => -p.x), by((p) => p.y), by((p) => -p.y), by((p) => p.x + p.y), by((p) => p.x - p.y), by((p) => -p.x + p.y), by((p) => -p.x - p.y)];
+  for (let i = 0; i < 6; i++) spots.push(cells[Math.floor(((i + 0.5) / 6) * cells.length)]);
+  return spots;
+}
+
+/** 從鏡頭沿螢幕比例 (nx, ny) 的視線往前走，直到碰到地形；回傳碰到的點、碰到之前有沒有一直在地形範圍裡。 */
+function marchToTerrain(pose, ter, nx, ny, lo, hi) {
+  const ndcX = nx * 2 - 1, ndcY = 1 - ny * 2;
+  const { forward: f, right: r, up: u } = pose;
+  const d = [0, 1, 2].map((i) => f[i] + r[i] * ndcX * pose.tanX + u[i] * ndcY * pose.tanY);
+  const step = 0.25 / Math.hypot(d[0], d[2]);
+  for (let k = 0; k < 1e4; k += step) {
+    const x = pose.eye[0] + d[0] * k, h = pose.eye[1] + d[1] * k, y = pose.eye[2] + d[2] * k;
+    if (h > 30) continue; // 還在很高的地方
+    const inside = x >= lo.x && y >= lo.y && x <= hi.x && y <= hi.y;
+    if (!inside) return { inside: false, x, y };
+    if (h <= ter.heightAt(x, y)) return { inside: true, x, y };
+  }
+  return { inside: false, x: NaN, y: NaN };
+}
+
+const roomIds = duskhuskRoomIds();
+
+const sceneries = new Map();
+/** 這個世界的景物（fresh＝不用快取，重建一份）。 */
+function sceneryOf(world, fresh = false) {
+  if (fresh || !sceneries.has(world)) sceneries.set(world, buildScenery(world, { atlas: createAtlas() }));
+  return sceneries.get(world);
+}
+
+export default {
+  "暮穗林的房間齊全：一般、商人、起點、首領房、首領前廳都在測試範圍裡": (t) => {
+    const types = new Set(roomIds.map((id) => worldOf(id).room.type ?? content.get(id).params.type));
+    t.ok(roomIds.length >= 20, `房間數 ${roomIds.length}`);
+    t.ok(roomIds.includes(zone.params.roomPools.boss[0]), "首領房");
+    t.ok(roomIds.includes(content.get(zone.params.roomPools.boss[0]).params.antechamber), "首領前廳");
+    t.ok(types.size >= 3, `房間種類 ${[...types].join("、")}`);
+  },
+
+  "鏡頭那一側沒有升高的地形：每個可走格正南方 30 單位內，不可走的地方都沒有高過地面（往下掉成斷崖）": (t) => {
+    const bad = [];
+    for (const id of roomIds) {
+      const world = worldOf(id), ter = terrainOf(id);
+      let below = 0;
+      for (const p of walkCells(world.room)) {
+        for (let dy = 0.5; dy <= 30; dy += 0.5) {
+          const h = ter.heightAt(p.x, p.y + dy);
+          if (h > 1e-6) { bad.push(`${id}：可走格 (${p.x}, ${p.y}) 南邊 ${dy} 單位高 ${h.toFixed(2)}`); break; }
+          if (h < -1) below++;
+        }
+        if (bad.length > 20) break;
+      }
+      t.ok(below > 0, `${id}：鏡頭那一側應該有往下掉的斷崖`);
+    }
+    t.ok(!bad.length, `${bad.length} 處升高：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
+  "從每個看得到的可走點往鏡頭的視線都不被地形擋住（真的鏡頭：三種寬高比、縮放 0.8／1；畫面角落的視線是斜的）": (t) => {
+    const bad = [];
+    for (const id of roomIds) {
+      const world = worldOf(id), ter = terrainOf(id);
+      let maxH = 0;
+      for (const h of ter.heights) maxH = Math.max(maxH, h);
+      const cells = walkCells(world.room, 2);
+      for (const aspect of ASPECTS) for (const zoom of ZOOMS) for (const s of standSpots(world.room)) {
+        const pose = cameraPose({ focus: focusFor(world, aspect, s.x, s.y), aspect, zoom });
+        const [ex, ey, ez] = pose.eye;
+        for (const p of cells) {
+          const dx = ex - p.x, dz = ez - p.y, hor = Math.hypot(dx, dz);
+          const sp = groundToScreen(pose, p.x, p.y);
+          if (sp.nx < 0 || sp.nx > 1 || sp.ny < 0 || sp.ny > 1) continue; // 只檢查畫面裡看得到的點
+          const step = 0.25 / hor;
+          for (let k = step; k < 1; k += step) {
+            const rayH = ey * k;
+            if (rayH > maxH) break;
+            const x = p.x + dx * k, y = p.y + dz * k;
+            const h = ter.heightAt(x, y);
+            if (h > rayH + 0.05) { bad.push(`${id}（寬高比 ${aspect.toFixed(2)}、縮放 ${zoom}）：可走點 (${p.x}, ${p.y}) 被 (${x.toFixed(1)}, ${y.toFixed(1)}) 高 ${h.toFixed(2)} 的地形擋住（視線在 ${rayH.toFixed(2)}）`); break; }
+          }
+          if (bad.length > 20) break;
+        }
+      }
+    }
+    t.ok(!bad.length, `${bad.length} 處被擋住：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
+  "可走範圍的邊界跟模擬的碰撞一致：可走格與畫出來的地板（多一格）是平的，離可走格 3 單位以上的地方看得出不能走": (t) => {
+    const bad = [];
+    for (const id of roomIds) {
+      const world = worldOf(id), ter = terrainOf(id), g = world.room.grid, cell = g.cell;
+      for (const p of walkCells(world.room)) {
+        for (const [ox, oy] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) {
+          const x = p.x + ox * cell * 1.5, y = p.y + oy * cell * 1.5; // 格的四角再往外半格（地板＝可走格往外 1 格，ground_grid.js）
+          const h = ter.heightAt(x, y);
+          if (Math.abs(h) > 1e-6) { bad.push(`${id}：可走格 (${p.c}, ${p.r}) 旁的 (${x}, ${y}) 高 ${h.toFixed(3)}`); break; }
+        }
+        if (bad.length > 20) break;
+      }
+      // 離任何可走格至少 6 格（3 單位）的格子：看起來不能走（高或低至少 0.3）
+      for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
+        let near = false;
+        for (let dr = -6; dr <= 6 && !near; dr++) for (let dc = -6; dc <= 6; dc++) {
+          const rr = r + dr, cc = c + dc;
+          if (rr >= 0 && cc >= 0 && rr < g.rows && cc < g.cols && g.walk[rr * g.cols + cc]) { near = true; break; }
+        }
+        if (near) continue;
+        const x = (c + 0.5) * cell, y = (r + 0.5) * cell, h = ter.heightAt(x, y);
+        if (Math.abs(h) < 0.3) { bad.push(`${id}：遠離可走範圍的 (${x}, ${y}) 高 ${h.toFixed(3)}，看起來像能走`); break; }
+      }
+    }
+    t.ok(!bad.length, `${bad.length} 處不一致：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
+  "沒有破洞：鏡頭在房間裡任何位置，畫面四角與四邊的視線都先碰到地形、不會穿出地形外": (t) => {
+    const bad = [];
+    const rooms = [...roomIds, "room.grove_crossing"]; // 加上沒有原版可走格的手做房間（標題的示範戰鬥）
+    for (const id of rooms) {
+      const world = id === "room.grove_crossing" ? emptyRoom({ room: id, encounter: "none" }) : worldOf(id);
+      const ter = id === "room.grove_crossing" ? buildTerrain(world.room, world.roomSeed) : terrainOf(id);
+      const lo = { x: ter.x0, y: ter.y0 }, hi = { x: ter.x0 + (ter.cols - 1) * ter.cell, y: ter.y0 + (ter.rows - 1) * ter.cell };
+      const spots = world.room.grid ? standSpots(world.room) : [{ x: 0, y: 0 }, { x: world.room.w, y: world.room.h }, { x: 0, y: world.room.h }, { x: world.room.w, y: 0 }];
+      for (const aspect of ASPECTS) for (const zoom of ZOOMS) for (const s of spots) {
+        const pose = cameraPose({ focus: focusFor(world, aspect, s.x, s.y), aspect, zoom });
+        for (const [nx, ny] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5]]) {
+          const hit = marchToTerrain(pose, ter, nx, ny, lo, hi);
+          if (!hit.inside) { bad.push(`${id}（寬高比 ${aspect.toFixed(2)}、縮放 ${zoom}）：畫面 (${nx}, ${ny}) 的視線在 (${hit.x.toFixed(1)}, ${hit.y.toFixed(1)}) 穿出地形（地形 (${lo.x}, ${lo.y})–(${hi.x}, ${hi.y})）`); break; }
+        }
+        if (bad.length > 20) break;
+      }
+    }
+    t.ok(!bad.length, `${bad.length} 處露出地形外：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
+  "景物擺法：暮穗林每間房都有樹；樹不站在可走範圍上（離可走格至少半棵樹寬＋半格）、腳底貼著地形；斷崖下的樹整棵在地面高度以下": (t) => {
+    const bad = [];
+    for (const id of roomIds) {
+      const world = worldOf(id), sc = sceneryOf(world), ter = sc.terrain;
+      const trees = sc.trees;
+      t.ok(trees.length >= 20, `${id}：樹只有 ${trees.length} 棵`);
+      t.ok(trees.some((b) => b.footH > 0) && trees.some((b) => b.footH < 0), `${id}：土坡上與斷崖下都要有樹`);
+      const walk = walkCells(world.room);
+      for (const b of trees) {
+        const half = (b.size.w * Math.max(b.anchor.x, 1 - b.anchor.x));
+        const near = walk.reduce((m, p) => Math.min(m, Math.hypot(p.x - b.foot.x, p.y - b.foot.y)), 1e9);
+        if (near < half + 0.5) bad.push(`${id}：樹 ${b.id} 離可走格 ${near.toFixed(2)}（半棵樹寬 ${half.toFixed(2)}）`);
+        const ground = ter.heightAt(b.foot.x, b.foot.y);
+        if (Math.abs(b.footH - ground) > 0.01) bad.push(`${id}：樹 ${b.id} 腳底高 ${b.footH.toFixed(2)}，地形高 ${ground.toFixed(2)}`);
+        if (b.footH < 0) {
+          const top = b.footH + b.size.h * b.anchor.y * Math.cos((b.lean * Math.PI) / 180);
+          if (top > -0.2) bad.push(`${id}：斷崖下的樹 ${b.id} 樹頂高 ${top.toFixed(2)}，會冒出地面`);
+        }
+        if (!sc.frames.has(b.frame)) bad.push(`${id}：樹 ${b.id} 的格 ${b.frame} 不在場景的格清單裡`);
+        if (bad.length > 20) break;
+      }
+    }
+    t.ok(!bad.length, `${bad.length} 處：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
+  "景物擺法照房間資料決定：同一間房同一個種子結果一樣，換一間房就不一樣；不是森林的區域（熔脊）只長地形、不種樹": (t) => {
+    const id = roomIds[1], a = sceneryOf(worldOf(id), true), b = sceneryOf(worldOf(id), true);
+    t.eq(JSON.stringify(a.trees), JSON.stringify(b.trees), "同一間房、同一個種子");
+    t.ok(JSON.stringify(sceneryOf(worldOf(roomIds[2])).trees) !== JSON.stringify(a.trees), "換一間房");
+    const kiln = emptyRoom({ room: content.get("zone.kilnridge").params.roomPools.combat[0], encounter: "none" });
+    const ks = sceneryOf(kiln);
+    t.eq(ks.trees.length, 0, "熔脊不種樹（之後的區域票再做它的景物）");
+    t.ok(ks.terrain.heights.some((h) => h > 0) && ks.terrain.heights.some((h) => h < 0), "熔脊也有地形");
+  },
+
+  "進房時建一次：戰鬥中每一幀的場景描述拿到同一份景物（同一個物件），換房才重建": (t) => {
+    const fake = installFakeWindow({ innerWidth: 1280, innerHeight: 720 });
+    try {
+      const backend = fakeBackend();
+      const view = createHd2dView(new FakeCanvas({ width: 1280, height: 720 }), { assets: ASSETS_DEFAULT, content, backend });
+      const w1 = emptyRoom({ room: roomIds[0], encounter: "none" });
+      view.setWorld(w1);
+      const seen = new Set(), terrains = new Set();
+      for (let i = 0; i < 120; i++) {
+        advance(w1, 1, idle({ mx: i < 60 ? 1 : -1 }));
+        view.tickCamera(w1);
+        view.render(w1, DT, "game");
+        seen.add(backend.last.scenery); terrains.add(backend.last.scenery.terrain);
+      }
+      t.eq(seen.size, 1, "120 幀都是同一份景物");
+      t.eq(terrains.size, 1, "同一份地形");
+      t.ok(backend.last.scenery.trees.length > 0 && backend.last.scenery.key.startsWith(roomIds[0]), "景物是這間房的");
+      const w2 = emptyRoom({ room: roomIds[3], encounter: "none" });
+      view.setWorld(w2);
+      view.render(w2, DT, "game");
+      t.ok(backend.last.scenery !== [...seen][0] && backend.last.scenery.key.startsWith(roomIds[3]), "換房重建");
+    } finally { fake.restore(); }
+  },
+};
