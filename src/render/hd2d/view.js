@@ -1,7 +1,8 @@
 // HD-2D 畫面（網址 ?view=hd2d）：對外的介面跟舊畫面 renderer.js 一樣（設定世界、更新、畫一幀、處理事件、螢幕 ↔ 世界、改大小、鏡頭跟隨），
 // 呼叫端（main.js、量測頁）不用知道是哪一套。建立的地方：src/render/create_view.js。
 // 每幀：update（畫面時間、震動衰減、敵人姿勢、預警）→ drawFrame（scene_desc.js 產生場景描述 → 後端畫出來）。後端預設是 three.js（three_scene.js），測試給假的。
-// 不碰舊畫面的任何內部狀態。這一版（#31）：立牌都在貼圖集（atlas.js）裡；預警（#33，telegraphs.js）；特效、光影在之後的票。stats＝這一幀每一段花了多久（量測頁拆解用）。
+// 不碰舊畫面的任何內部狀態。這一版（#31）：立牌都在貼圖集（atlas.js）裡；預警（#33，telegraphs.js）；特效（#34，fx_layer.js：照擺法貼地或立起來）；光影在之後的票。
+// stats＝這一幀每一段花了多久（量測頁拆解用）。
 
 import { createCameraDirector } from "../camera_director.js";
 import { enemyPose } from "../enemy_pose.js";
@@ -9,6 +10,7 @@ import { createCameraRig } from "./camera_rig.js";
 import { createAtlas } from "./atlas.js";
 import { describeScene } from "./scene_desc.js";
 import { createTelegraphs } from "./telegraphs.js";
+import { createFxLayer } from "./fx_layer.js";
 
 /** 內部解析度的寬（像素）：像素圖的 1 格像素＝畫面上 2×2（620 的兩倍）。螢幕比這個窄就照螢幕。量測頁可以用 renderW: Infinity 量裝置的全解析度。 */
 export const RENDER_W = 1240;
@@ -20,7 +22,7 @@ const now = () => (typeof performance !== "undefined" ? performance.now() : 0);
  * renderW＝內部解析度的寬（預設 RENDER_W；Infinity＝照裝置像素，量測頁比較用）；atlas＝貼圖集（測試可以給一份暖好的）。
  * three.js 的後端要先載入：用 create_view.js 的 createView（會先 import three_scene.js 再交給這裡）。
  */
-export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, atlas = createAtlas() }) {
+export function createHd2dView(canvas, { assets, content = null, backend, renderW = RENDER_W, atlas = createAtlas(), fxModules = null }) {
   if (!backend) throw new Error("createHd2dView 要給 backend（瀏覽器裡用 create_view.js 的 createView）");
   const director = createCameraDirector({ dom: true }); // 過場的電影黑邊、首領名稱字卡（DOM 疊層）
   const rig = createCameraRig({ director });
@@ -28,8 +30,10 @@ export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, at
   const poses = new Map(); // 實體 id → 這一幀的姿勢（敵人、召喚物；更新步驟算，會記「最後一次出手」所以不在畫的時候算）
   let bindings = indexBindings(assets);
   let world = null, holdMarker = null;
+  // 戰鬥特效（#34，fx_layer.js）：事件 → 配方 → 播放器 → 特效頁。fxModules＝已載入的特效模組（node 測試給；不給＝用到才載入，讀取畫面 preloadAllFx 先載好）
+  const effects = createFxLayer({ assets, content, atlas, spriteAsset: (id) => spriteAsset(id), poseOf: (e) => poses.get(e.id) ?? null, time: () => rig.time, modules: fxModules });
   let size = { W: 0, H: 0, scale: 1 };
-  const stats = { update: 0, describe: 0, paint: 0, uploads: 0, uploadBytes: 0, upload: 0, billboards: 0, submit: 0, cards: 0 };
+  const stats = { update: 0, describe: 0, paint: 0, uploads: 0, uploadBytes: 0, upload: 0, billboards: 0, submit: 0, cards: 0, fx: 0, fxPaint: 0, fxPixels: 0 };
 
   function indexBindings(manifest) {
     const map = new Map();
@@ -56,6 +60,7 @@ export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, at
     poses.clear();
     rig.setWorld(world);
     telegraphs.clear();
+    effects.clear();
     backend.setWorld(world);
   }
 
@@ -72,16 +77,21 @@ export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, at
       }
     }
     telegraphs.update(w && w === world ? w : null, rig.time);
+    effects.update(w && w === world ? w : null, dt);
     stats.update = now() - t0;
   }
   /** 畫一幀：產生場景描述交給後端。只讀（貼圖集是快取：第一次用到的姿勢在這裡畫進去）。 */
   function drawFrame(w) {
     const t0 = now(), paint0 = atlas.stats.paintMs;
-    const desc = w && w === world ? describeScene(w, { time: rig.time, pose: rig.drawPose(), atlas, spriteAsset, poses, telegraphs }) : null;
+    const fxPainted = effects.page.version;
+    const desc = w && w === world ? describeScene(w, { time: rig.time, pose: rig.drawPose(), atlas, spriteAsset, poses, telegraphs, effects }) : null;
     stats.describe = now() - t0;
     stats.paint = atlas.stats.paintMs - paint0;
     stats.cards = desc?.billboards.length ?? 0;
-    const b = backend.draw(desc, atlas) ?? {};
+    stats.fx = desc?.effects.length ?? 0;
+    stats.fxPaint = effects.page.version !== fxPainted ? effects.page.stats.ms : 0; // 這一幀重畫特效頁花的時間（沒重畫＝0）
+    stats.fxPixels = effects.page.version !== fxPainted ? effects.page.stats.pixels : 0;
+    const b = backend.draw(desc, atlas, effects.page) ?? {};
     stats.upload = b.upload ?? 0; stats.billboards = b.billboards ?? 0; stats.submit = b.submit ?? 0;
     stats.uploads = b.uploads ?? 0; stats.uploadBytes = b.uploadBytes ?? 0;
   }
@@ -90,10 +100,11 @@ export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, at
     setWorld, update, drawFrame,
     /** 每幀：更新＋畫。view（"game"／"title"…）這一版用不到。 */
     render(w, dt) { update(w, dt); drawFrame(w); },
-    /** 事件：運鏡（過場、推鏡）、預警（telegraphs.js）；特效、震動、閃光在之後的票（#34、#47）。who＝多人才給。 */
-    handleEvents(events) {
+    /** 事件：運鏡（過場、推鏡）、預警（telegraphs.js）、特效（fx_layer.js）；震動、閃光在之後的票（#47）。who＝多人才給（隊友的回饋調輕：#48）。 */
+    handleEvents(events, w = world) {
       for (const ev of events) if (ev.kind.startsWith("cutscene.") || ev.kind === "camera.cue") director.handle(ev);
       telegraphs.handleEvents(events);
+      if (w && w === world) effects.handleEvents(events, w);
     },
     tickCamera(w) { if (w && w === world) rig.tick(w); },
     screenToWorld: (sx, sy) => rig.screenToWorld(canvas.getBoundingClientRect(), sx, sy),
@@ -102,11 +113,13 @@ export function createHd2dView(canvas, { assets, backend, renderW = RENDER_W, at
     setShakeScale(k) { rig.shakeScale = k; },
     setHoldMarker(m) { holdMarker = m; }, // 按住分解的進度圈：之後的票才畫（#37）
     get holdMarker() { return holdMarker; },
-    setAssets(manifest) { bindings = indexBindings(manifest); atlas.clear(); },
+    setAssets(manifest) { bindings = indexBindings(manifest); atlas.clear(); effects.setAssets(manifest); },
     get size() { return size; },
     fxReady: Promise.resolve(),
-    /** 讀取畫面：這一版沒有特效要載。 */
-    preloadAllFx(onEach = () => {}) { onEach(0, 0); return Promise.resolve(); },
+    /** 讀取畫面：載入所有會用到的 pixelfx 模組（每載完一個呼叫 onEach(done, total)）。 */
+    preloadAllFx(onEach = () => {}) { return effects.preloadAll(onEach); },
+    /** 戰鬥特效（fx_layer.js：共用畫面狀態 rc、特效頁 page；之後的票從 rc 讀震動、閃光、標記、傷害數字）。 */
+    effects,
     /** 鏡頭（除錯；shake 跟舊畫面的 camera.shake 一樣可以直接設）。 */
     camera: rig,
     setFollow(entity) { rig.follow = entity ?? null; },

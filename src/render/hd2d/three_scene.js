@@ -6,10 +6,12 @@
 // 上傳：新的一頁整頁傳一次；之後只把新格那一小塊用 copyTextureToTexture（texSubImage2D）傳上去。穩定狀態下一次都不傳（uploads 計數；量測頁顯示）。
 // 影子：地上的實例化平面。
 // 預警（#33）：每幀把場景描述的 telegraphs 換成貼地的三角形（telegraph_mesh.js），兩個網格：底色＋內層一般混色、外框＋閃白加亮。
+// 特效（#34）：fx_mesh.js（特效頁一張貼圖，貼地／立起來各兩個實例化網格；重畫過才上傳）。
 
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { buildGround } from "../ground.js";
 import { telegraphMesh } from "./telegraph_mesh.js";
+import { createFxMeshes } from "./fx_mesh.js";
 
 /** 把鏡頭姿態（camera.js）交給 three.js 的透視鏡頭。 */
 export function applyPose(cam, pose) {
@@ -268,8 +270,10 @@ export function createThreeBackend(canvas) {
     if (n) { standIns.instanceMatrix.needsUpdate = true; if (standIns.instanceColor) standIns.instanceColor.needsUpdate = true; }
   }
 
-  /** 畫一幀。回傳這一幀每一段的毫秒數與貼圖上傳的次數（量測頁的拆解）。 */
-  function draw(desc, atlas) {
+  const fxMeshes = createFxMeshes({ renderer, scene });
+
+  /** 畫一幀（fxPage＝特效頁，fx_paint.js）。回傳這一幀每一段的毫秒數與貼圖上傳的次數（量測頁的拆解）。 */
+  function draw(desc, atlas, fxPage = null) {
     const calls0 = uploads.calls, bytes0 = uploads.bytes;
     let t = now();
     flushUploads(atlas);
@@ -280,6 +284,7 @@ export function createThreeBackend(canvas) {
       shadows.mesh.visible = false;
       drawTelegraphs(null);
       standIns.count = 0;
+      fxMeshes.hide();
       if (ground) ground.visible = false;
     } else {
       if (ground) { ground.visible = true; if (groundKey !== desc.ground.key) placeGround(desc); }
@@ -287,6 +292,7 @@ export function createThreeBackend(canvas) {
       fillBillboards(desc, atlas);
       fillGround(desc);
       fillStandIns(desc);
+      fxMeshes.draw(desc.effects, fxPage, desc.camera.pitch);
     }
     const billboards = now() - t;
     t = now();

@@ -300,7 +300,7 @@ export function createFxPlayer(rc) {
       if (p.waveSide !== undefined) opts.side = p.waveSide; // 左右交替的斬波（斷潮架式；只有 custom/sword-wave 讀）
       const sh = () => handShift(it.fx, opts.angle ?? 0, false, !!it.turn); // 手上特效當本體：發射點對到投射物位置（C0）
       const inst = fx.spawn(it.fx, p.x * PX + sh().x, p.y * PX + dy + sh().y, opts, {
-        speed: it.speed ?? 1, layer: it.layer ?? "front", place: placeOf(it), lift: dy, ...(fitted?.scale ? { scale: fitted.scale } : {}),
+        speed: it.speed ?? 1, layer: it.layer ?? "front", place: placeOf(it), lift: dy, projectileId: p.id, ...(fitted?.scale ? { scale: fitted.scale } : {}), // projectileId：HD-2D 認得這是哪個投射物的本體
         follow: () => (p.alive === false || !world.entities.includes(p) ? null : { x: p.x * PX + sh().x, y: p.y * PX + dy + sh().y, angle: it.turn ? ang() : undefined }),
       });
       b.insts[i] = inst ?? undefined;

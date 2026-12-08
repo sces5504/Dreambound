@@ -25,7 +25,9 @@ import { FX_PLACEMENT, FX_MIXED } from "./fx_placement.js"; // 擺法（HD-2D �
  *   maxLight＝亮度上限；float＝「漂浮型」特效的本體畫在原點（地面）上方幾像素：當投射物本體時往下補回來，本體才會對準真正的投射物；
  *   family＝聲音家族（沒寫的看分類 FAMILY_BY_CATEGORY）；命中震動的輕重也看它（src/render/skill_fx.js）；
  *   body＝會畫出「身體」（把角色藏起來、自己畫一個會抖動／燃燒／消散的身體）：配方一定要寫 actor，不然特效庫畫它自己的灰色替身人形；
- *   direct＝不經配方、直接用名稱產生的環境／介面特效（營火、火盆、祭壇光柱、幻膚狀態圖示）：要預先載入。
+ *   direct＝不經配方、直接用名稱產生的環境／介面特效（營火、火盆、祭壇光柱、幻膚狀態圖示）：要預先載入；
+ *   tilt＝特效自己把地上的圓畫成前後壓扁的橢圓（假斜視）的比例「前後 ÷ 左右」（抄自自製模組的 SQ／SQUASH 常數）：HD-2D 的新畫面貼地時前後拉回 1 ÷ tilt，
+ *     地上的圓才是真的圓（舊畫面照舊；見 fxTilt）。擺法（貼地／立起來）在 src/content/fx_placement.js。
  */
 const FACTS = {
   // ---- 近戰（側視的刀光：方向偏移、手的位置） ----
@@ -92,18 +94,18 @@ const FACTS = {
   "custom/energy-beam": { size: "length", k: 1, family: "beam" },
   "custom/bolt-link": { size: "length", k: 1, family: "lightning" },
   "custom/blade-cyclone": { size: "radius", k: 1, family: "blade" },
-  "custom/ground-zone": { size: "radius", k: 1, family: "arcane" },
+  "custom/ground-zone": { tilt: 0.8, size: "radius", k: 1, family: "arcane" },
   "custom/guard-arc": { size: "radius", k: 1, family: "holy" },
-  "custom/guard-wall": { size: "radius", arc: "halfArc", k: 1, family: "holy" }, // 格擋的盾牆（照 impacts/shield-block 的格紋改寫，票 #15；取代 guard-arc 與手寫的弧線）
+  "custom/guard-wall": { tilt: 0.6, size: "radius", arc: "halfArc", k: 1, family: "holy" }, // 格擋的盾牆（照 impacts/shield-block 的格紋改寫，票 #15；取代 guard-arc 與手寫的弧線）
   "custom/crescent-wave": { family: "blade" },
   "custom/sword-wave": { size: "radius", family: "blade" }, "custom/arc-sweep": { size: "radius", arc: "halfArc", family: "blade" }, "custom/crescent-slash": { size: "radius", arc: "halfArc", family: "blade" },
   "custom/claw-rake": { size: "length", width: "width", family: "blade" }, "custom/cleave-crack": { size: "length", width: "width", family: "slam" },
   // 俯視的地面特效（照特效庫同名的側視特效改寫，票 #20）：地上的東西攤在一個橢圓上，radius＝左右的半寬；家族跟原本的一樣
-  "custom/toxic-pool": { size: "radius", family: "nature" }, "custom/poison-fog": { size: "radius", family: "nature" }, "custom/thorn-ring": { size: "radius", family: "nature" },
-  "custom/earth-spike": { size: "radius", family: "slam" }, "custom/icicle-drop": { size: "radius", family: "ice" }, "custom/dirt-burst": { size: "radius", family: "slam" }, // radius＝碎石／碎冰散多遠（石刺、冰錐本身的大小不跟著變）
-  "custom/quake-ring": { size: "radius", family: "slam" }, // 俯視的地裂（照 nature/quake 改寫）：家族跟它一樣
-  "custom/jaw-chomp": { size: "radius", family: "blunt" }, "custom/spark-pop": { size: "radius", family: "blunt" },
-  "custom/ice-spike-ring": { size: "radius", family: "ice" }, "custom/frost-cone": { size: "radius", arc: "halfArc", family: "ice" }, "custom/cone-wave": { size: "radius", arc: "halfArc", family: "shadow" },
+  "custom/toxic-pool": { tilt: 0.6, size: "radius", family: "nature" }, "custom/poison-fog": { tilt: 0.6, size: "radius", family: "nature" }, "custom/thorn-ring": { tilt: 0.6, size: "radius", family: "nature" },
+  "custom/earth-spike": { tilt: 0.6, size: "radius", family: "slam" }, "custom/icicle-drop": { tilt: 0.6, size: "radius", family: "ice" }, "custom/dirt-burst": { tilt: 0.6, size: "radius", family: "slam" }, // radius＝碎石／碎冰散多遠（石刺、冰錐本身的大小不跟著變）
+  "custom/quake-ring": { tilt: 0.6, size: "radius", family: "slam" }, // 俯視的地裂（照 nature/quake 改寫）：家族跟它一樣
+  "custom/jaw-chomp": { size: "radius", family: "blunt" }, "custom/spark-pop": { tilt: 0.8, size: "radius", family: "blunt" },
+  "custom/ice-spike-ring": { tilt: 0.6, size: "radius", family: "ice" }, "custom/frost-cone": { size: "radius", arc: "halfArc", family: "ice" }, "custom/cone-wave": { size: "radius", arc: "halfArc", family: "shadow" },
   "custom/fire-cone": { size: "radius", arc: "halfArc", family: "fire" }, // 火焰錐（烈焰霰彈；照 fire/fire-breath 改寫，票 #14）
   "custom/flame-trail": { size: "distance" },
   // ---- 擴充特效庫（src/vendor/pixelfx_ext/，名稱開頭 ext/）：分類的家族不對的個別寫 ----
@@ -262,6 +264,9 @@ export const fxPlace = (name) => PLACE_OF.get(name) ?? null;
 
 /** 一個配方項目的擺法：配方寫了 place 就用它（蓋掉單一用法），不然看特效事實。 */
 export const placeOf = (it) => it?.place ?? fxPlace(it?.fx);
+
+/** 特效自己畫進去的假斜視壓扁「前後 ÷ 左右」（沒有＝1）。HD-2D 貼地時前後乘 1 ÷ tilt 拉回真的圓（src/render/hd2d/fx_paint.js）。 */
+export const fxTilt = (name) => fxFacts(name).tilt ?? 1;
 
 /** 這個特效是不是混合型（地上一層＋往上長的一層，要拆兩層：票 #35）。 */
 export const fxMixed = (name) => Object.hasOwn(FX_MIXED, name);
