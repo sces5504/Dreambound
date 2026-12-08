@@ -23,7 +23,9 @@ const encounters = JSON.parse(fs.readFileSync(path.join(P, "room_encounter_index
 const SKIP_NAME = /^(Plane|Ground Plane|Cube|temp|GameObject|Collider_Section|Quad)\b|_LOD[1-9]|BlueRipple|LightProp/; // 地面、看不見的擋牆、同一物件的低細節版本
 const MARGIN = 14; // 房間外多留幾單位的景物（再遠的不要）
 const MAX_HEIGHT_SPAN = 60;
-const GRID = 0.3; // 簡化：把頂點吸到 0.3 單位的格點上、合併同一格的頂點、丟掉扁掉的三角形（碰撞網格比畫面需要的細很多）
+const gridAt = args.indexOf("--grid"), sufAt = args.indexOf("--suffix");
+const SUFFIX = sufAt >= 0 ? args[sufAt + 1] : ""; // 檔名後面加的字（例：--grid 0.9 --suffix c → 0027c.*＝粗塊面版）
+const GRID = gridAt >= 0 ? Number(args[gridAt + 1]) : 0.3; // 簡化：把頂點吸到 0.3 單位的格點上、合併同一格的頂點、丟掉扁掉的三角形（碰撞網格比畫面需要的細很多）
 
 for (const roomId of rooms) {
   const layout = ROOM_LAYOUTS[roomId];
@@ -86,7 +88,7 @@ for (const roomId of rooms) {
     }
     objects.push({ name: n.gameObject.name, start, count: idx.length - start, box: [minX, minY, maxX, maxY].map((v) => Math.round(v * 10) / 10), h: [Math.round(minH * 10) / 10, Math.round(maxH * 10) / 10] });
   }
-  const id = roomId.replace("room.", "");
+  const id = roomId.replace("room.", "") + SUFFIX;
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, `${id}.pos.f32`), Buffer.from(new Float32Array(pos).buffer));
   fs.writeFileSync(path.join(OUT, `${id}.idx.u32`), Buffer.from(new Uint32Array(idx).buffer));

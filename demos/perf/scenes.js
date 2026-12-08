@@ -20,7 +20,7 @@ export function buildWorld(content, s) {
   encounter = withSectionWaves(content, zone, encounter, opts, content.get(roomId).params.combatSections ?? 0);
   if (s.boss) encounter = { ...encounter, initialDelay: 0.2, scale: { ...encounter.scale, bossHp: (encounter.scale.bossHp ?? 1) * 6 } }; // 首領 6 倍血：15 秒內打不完
   if (s.tough) encounter = { ...encounter, scale: { ...encounter.scale, hp: (encounter.scale.hp ?? 1) * s.tough } }; // 敵人變耐打：場上才會累積很多隻
-  const equipment = newRun(content, { seed: s.seed, heroId: s.hero ?? "hero.verdedge" }).equipment;
+  const equipment = s.equipment ?? newRun(content, { seed: s.seed, heroId: s.hero ?? "hero.verdedge" }).equipment; // s.equipment：HD-2D 試作換整組技能用
   const w = createWorld({ content, roomId, roomSeed: s.seed, nodeType: opts.nodeType, depth: 3, encounter, heroSetup: { heroId: s.hero ?? "hero.verdedge", equipment, hp: null, level: 5 } });
   const sec = w.room.sections?.find((x) => x.combat);
   if (sec?.pivot && !s.boss) { w.hero.x = sec.pivot.x; w.hero.y = sec.pivot.y; }

@@ -228,12 +228,12 @@ export function buildRoomScene(world, groundCanvas, look, pitchOf) {
 }
 
 /** 規格包的碰撞網格（岩石等）→ 一個多面體風格的 mesh。沒有轉檔的房間回傳 null。 */
-export async function loadRocks(roomId, look) {
-  const id = roomId.replace("room.spec_", "").replace("room.", "");
+export async function loadRocks(roomId, look, style = "facet") {
+  const id = roomId.replace("room.spec_", "").replace("room.", "") + (style === "chunky" ? "c" : ""); // chunky＝粗塊面版的檔案（轉檔時 --grid 0.9 --suffix c）
   const base = new URL(`./scenes/${id}`, import.meta.url).href;
   try {
     const meta = await fetch(base + ".json").then((r) => (r.ok ? r.json() : null));
-    if (!meta) return null;
+    if (!meta) return style === "chunky" ? loadRocks(roomId, look, "facet") : null; // 這間房沒有粗塊面版：用原本的
     const [pb, ib] = await Promise.all([fetch(base + ".pos.f32").then((r) => r.arrayBuffer()), fetch(base + ".idx.u32").then((r) => r.arrayBuffer())]);
     let geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pb), 3));
@@ -245,11 +245,13 @@ export async function loadRocks(roomId, look) {
     for (let i = 0; i < p.count; i += 3) {
       const up = Math.max(0, n.getY(i)), k = smooth(0.55, 0.95, up) * (0.5 + 0.5 * hash2(Math.round(p.getX(i) * 2), Math.round(p.getZ(i) * 2), 3));
       const tone = 0.8 + 0.4 * hash2(Math.round(p.getX(i) * 3), Math.round(p.getY(i) * 3 + p.getZ(i) * 5), 7);
-      c.copy(a).lerp(b, k).multiplyScalar(tone);
+      c.copy(a).lerp(b, style === "chunky" ? Math.round(k * 2) / 2 : k).multiplyScalar(style === "chunky" ? 0.85 + Math.round((tone - 0.8) * 5) * 0.1 : tone); // 粗塊面：顏色只分幾階
       for (let j = 0; j < 3; j++) col.set([c.r, c.g, c.b], (i + j) * 3);
     }
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    // 粗塊面版：明暗只分三階（像手繪的色塊），不要平滑的漸層
+    const material = style === "chunky" ? new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide, gradientMap: toonSteps() }) : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geo, material);
     mesh.castShadow = true; mesh.receiveShadow = true;
     mesh.userData.meta = meta;
     return mesh;
@@ -296,6 +298,13 @@ function treeTexture(seed) {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.magFilter = THREE.NearestFilter; texture.minFilter = THREE.LinearMipmapLinearFilter;
   return { texture, w: W, h: Ht };
+}
+
+/** 三階明暗（給色塊風格的材質）。 */
+function toonSteps() {
+  const t = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 170, 170, 170, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
+  t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true;
+  return t;
 }
 
 /** 光柱的漸層貼圖（中間亮、兩側與上下淡出）。 */

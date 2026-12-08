@@ -7,6 +7,8 @@
 import * as THREE from "../../src/vendor/three/three.module.min.js";
 import { createContent } from "../../src/content/index.js";
 import { ASSET_SETS } from "../../src/content/assets_alt.js";
+import { t } from "../../src/content/locale.js";
+import { newRun } from "../../src/run/run.js";
 import { stepWorld, drainEvents, DT } from "../../src/sim/world.js";
 import { clockNow } from "../../src/sim/areas.js";
 import { chargePreviewOf } from "../../src/sim/skills/charge_preview.js";
@@ -36,9 +38,13 @@ const opt = {
   dof: true,
   auto: params.get("auto") === "1",
   scene: params.get("scene") ?? "combat",
+  hero: params.get("hero") ?? "hero.verdedge",
+  loadout: 0, // 第幾組技能（0＝角色的起始配裝；按「換一組技能」＋1）
+  rocks: "facet", // 岩石風格：facet＝細切面、chunky＝粗塊面＋三階明暗
+  pixel: false, // 整個場景像素化（內部解析度降到跟精靈一樣）
 };
 const FOV = 30; // 鏡頭視角（度；窄一點＝遠近變形小，瞄準比較準）
-const INTERNAL_W = Number(params.get("w") ?? 1240); // 內部解析度的寬（?w=2480 可以試全解析度）
+const INTERNAL_W_HD = Number(params.get("w") ?? 1240); // 內部解析度的寬（?w=2480 可以試全解析度）
 const VIEW_W = 38.75; // 焦點那一排左右看得到幾單位（跟 1.10 的畫面一樣寬）
 
 // ---------- 舊畫面（藏起來，只借它的狀態與畫法）----------
@@ -70,7 +76,8 @@ const camTarget = new THREE.Vector3();
 let camDist = 40, pitchRad = 0;
 function resize() {
   // 內部解析度：寬 1240 像素（＝舊畫面 620 的兩倍：一個精靈像素正好是 2×2），再由瀏覽器放大到視窗。全解析度畫景深與影子太貴。
-  const dpr = Math.min(window.devicePixelRatio || 1, INTERNAL_W / window.innerWidth);
+  const dpr = Math.min(window.devicePixelRatio || 1, (opt.pixel ? 620 : INTERNAL_W_HD) / window.innerWidth); // 像素化：寬 620＝一個精靈像素一格
+  canvas.style.imageRendering = opt.pixel ? "pixelated" : "auto";
   gl.setPixelRatio(dpr);
   gl.setSize(window.innerWidth, window.innerHeight, false);
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -232,14 +239,41 @@ function drawFx() {
   return n;
 }
 
+// ---------- 角色與技能（試作用：換角色、換一整組技能來看不同的特效）----------
+let benching = false;
+const HEROES = content.all("hero").filter((h) => !h.unavailable && h.slots?.identity?.length);
+/** 第 n 組技能：0＝起始配裝；之後每組從這個角色能裝的記憶裡輪流挑四個（固定順序，不是亂數）。 */
+function loadoutOf(heroId, n) {
+  const hero = content.get(heroId), eq = newRun(content, { seed: 1, heroId }).equipment;
+  if (n === 0) return eq;
+  const common = content.all("skill").filter((d) => d.slot === "any" && !d.excludeFromPool).map((d) => d.id);
+  const own = (k) => (hero.slots[k]?.length ? hero.slots[k] : common);
+  const used = new Set();
+  const pick = (list, i) => { for (let j = 0; j < list.length; j++) { const id = list[(i + j) % list.length]; if (!used.has(id)) { used.add(id); return id; } } return list[0]; };
+  let uid = 100;
+  eq.slots.q = { uid: uid++, id: pick(own("q"), n), level: 3 };
+  eq.slots.w = { uid: uid++, id: pick(common, n * 3), level: 3 };
+  eq.slots.e = { uid: uid++, id: pick(common, n * 3 + 1), level: 3 };
+  eq.slots.r = { uid: uid++, id: pick(own("r"), n), level: 3 };
+  return eq;
+}
+function showLoadout() {
+  const eq = loadoutOf(opt.hero, opt.loadout), name = (slot) => (eq.slots[slot] ? t(content.get(eq.slots[slot].id).nameKey) : "—");
+  $("loadout").textContent = `右鍵 ${name("q")}｜Q ${name("w")}｜E ${name("e")}｜R ${name("r")}`;
+  for (const b of document.querySelectorAll("[data-hero]")) b.classList.toggle("on", b.dataset.hero === opt.hero);
+}
+
 // ---------- 房間 ----------
 let world = null, room3d = null, rocks = null, look = LOOKS.forest;
 const heroLight = new THREE.PointLight(0xffc890, 14, 9, 1.8);
 scene.add(heroLight);
 async function enterRoom(sceneKey) {
   opt.scene = sceneKey;
-  const s = SCENES.find((x) => x.key === sceneKey) ?? SCENES[0];
+  const base = SCENES.find((x) => x.key === sceneKey) ?? SCENES[0];
+  // 量測時用原本的固定場景；自己玩的時候：換成選的角色與技能、敵人耐打一點（才來得及看特效）
+  const s = benching ? base : { ...base, hero: opt.hero, equipment: loadoutOf(opt.hero, opt.loadout), tough: (base.tough ?? 1) * (base.boss ? 1 : 6) };
   world = buildWorld(content, s);
+  showLoadout();
   const t0 = performance.now();
   hidden.setWorld(world);
   for (const key of [...cards.keys()]) dropCard(key);
@@ -257,7 +291,7 @@ async function enterRoom(sceneKey) {
   stats.rocks = 0;
   for (const k of ["sim", "borrowed", "cards", "gpu", "total"]) stats[k].length = 0;
   const forRoom = world;
-  loadRocks(world.roomId, look).then((m) => { if (m && world === forRoom) { rocks = m; scene.add(m); stats.rocks = m.userData.meta.triangles; gl.shadowMap.needsUpdate = true; } });
+  loadRocks(world.roomId, look, opt.rocks).then((m) => { if (m && world === forRoom) { rocks = m; scene.add(m); stats.rocks = m.userData.meta.triangles; gl.shadowMap.needsUpdate = true; } });
   for (const b of document.querySelectorAll("[data-scene]")) b.classList.toggle("on", b.dataset.scene === sceneKey);
 }
 
@@ -316,7 +350,7 @@ function renderFrame(dt, settle = false) {
   placeCamera(sh * Math.sin(rc.juice.time * 61), sh * Math.sin(rc.juice.time * 53 + 2.1));
   room3d.update(rc.juice.time, camTarget);
   heroLight.position.set(world.hero.x, 1.6, world.hero.y + 0.6);
-  post.render(scene, camera, { focus: camDist, focusRange: opt.pitch >= 55 ? 9 : opt.pitch >= 40 ? 6.5 : 5, dof: opt.dof ? 1 : 0, flash: rc.juice.flash, flashColor: rc.juice.flashColor });
+  post.render(scene, camera, { focus: camDist, focusRange: opt.pitch >= 65 ? 16 : opt.pitch >= 55 ? 9 : opt.pitch >= 40 ? 6.5 : 5, dof: opt.dof ? 1 : 0, flash: rc.juice.flash, flashColor: rc.juice.flashColor });
   if (settle) { const g = gl.getContext(); g.finish(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); }
   const t3 = performance.now();
   push(stats.cards, t2 - t1); push(stats.gpu, t3 - t2); push(stats.total, t3 - t1);
@@ -360,11 +394,17 @@ toggle("lean", "lean", ["精靈：完全直立", "精靈：往鏡頭後仰"]);
 toggle("slash", "slashFlat", ["斬擊與投射物：立起來", "斬擊與投射物：貼地"]);
 toggle("dof", "dof", ["景深：關", "景深：開"]);
 toggle("auto", "auto", ["自動駕駛：關", "自動駕駛：開"]);
+toggle("pixel", "pixel", ["整個場景像素化：關", "整個場景像素化：開"]);
+$("pixel").addEventListener("click", resize);
+toggle("rocks", "rocksChunky", ["岩石：細切面", "岩石：粗塊面＋三階明暗"]);
+$("rocks").addEventListener("click", () => { opt.rocks = opt.rocksChunky ? "chunky" : "facet"; enterRoom(opt.scene); });
+for (const h of HEROES) { const b = document.createElement("button"); b.dataset.hero = h.id; b.textContent = t(h.nameKey); b.onclick = () => { opt.hero = h.id; opt.loadout = 0; enterRoom(opt.scene); }; $("heroes").appendChild(b); }
+$("next").onclick = () => { opt.loadout++; enterRoom(opt.scene); };
 window.addEventListener("resize", resize);
 
 /** 量測（跟 demos/perf 同一套場景、同樣的算法）：每個 tick 畫一幀，等顯示卡做完才計時。 */
 async function bench(pitch = opt.pitch) {
-  frozen = true;
+  frozen = true; benching = true;
   setPitch(pitch);
   const results = [];
   for (const s of SCENES) {
@@ -386,7 +426,7 @@ async function bench(pitch = opt.pitch) {
     }
     results.push({ scene: s.key, room: world.roomId, buildMs: stats.build, draw: stat(drawMs), cards: stat(cardMs).mean, gpu: stat(gpuMs).mean, borrowed: stat(borrowed).mean, nCards: stats.nCards, nFx: stats.nFx, rocks: stats.rocks });
   }
-  frozen = false;
+  frozen = false; benching = false;
   const size = gl.getDrawingBufferSize(new THREE.Vector2());
   return { info: { view: "hd2d-proto", pitch, window: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, canvas: `${size.x}x${size.y}` }, results };
 }
