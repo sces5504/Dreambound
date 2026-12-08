@@ -64,6 +64,8 @@
 - 模擬裡禁止 `Math.random`／`Date.now`／`performance.now`。特效只能用 pixelfx 配方。玩家看得到的文字放 `src/content/locale.js`。
 - `src/audio/**` 可以照常改。使用者 2026-12-08：「音效現在已經是 Claude 在管的（而且已經做好），Codex 的是廢案。」`AGENTS.md` 裡「音效只能由 Codex 改」那套不再適用。
 - 規格與票是公開的 GitHub issue，不要寫私人資訊。
+- **票要手動關**：commit 進的是 `arch/refactor` 不是預設分支，GitHub 不會自動關 issue；被擋住的票要等擋它的票關了才算可以做。每張票做完照 `docs/agents/issue-tracker.md` 的「Close」留言並關掉。
+- **程式審查的起點**：`code-review` 要一個固定的起點。用「這張票開始之前的那個 commit」，不要用 `main`（不然會把前面每一輪都重審一次）。
 
 ## 順序與進度
 
@@ -158,7 +160,7 @@
 | `session.js` 動態發出的 15 個事件名稱（`rmm.open`、`rmm.chaos`、`rmm.pot`、`rmm.stash`、`rmm.ascend`、`rmm.artifact`、`rmm.destinyReroll`、`rmm.disintegrate`、`rmm.dust`、`rmm.gold`、`rmm.hatredChoose`、`rmm.identity`、`rmm.strayMemory`、`rmm.use`、`lucid.marsh`）掃描工具看不到，音效對照表裡也沒有它們 | 已確認，留給 C2 |
 | 多人客端的編輯祭壇費用可能少了星座折扣與靈薄獄倍率（客端沒有設 `EDIT_CONTEXT`） | 可能，還沒在瀏覽器確認；留給 C6 |
 | 清房後撿到的夢塵：第一位玩家直接加，其他玩家會經過各自星座的加成（`session.js` `syncAfterClear` 對 `shareToOthers`） | 可能，未確認是不是 bug；留給 C4 |
-| 鴉影祭司（Erebos）私有的冷卻換算少了 `cdFloor`；三份預判強度少了 `smartPrediction` 分支 | 走讀回報，未重算；留給 C8 |
+| `zone_special_erebos_kit.js`（特殊首領 `enemy.erebos`）私有的冷卻換算少了 `cdFloor`；三份預判強度少了 `smartPrediction` 分支 | 走讀回報，未重算；留給 C8 |
 
 交接文件（2026-12-08）另外記的、和這裡有關的：
 
