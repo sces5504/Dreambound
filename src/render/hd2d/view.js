@@ -10,6 +10,7 @@
 //   畫面品質（玩家設定的景深、影子開關）：quality 選項＋setQuality，立刻生效。docs/hd2d/S8_LIGHT_POST.md。
 // #46：景物擋住角色時淡出（occlusion.js）：更新步驟算每棵樹的淡出值，場景描述多一個 sceneryFade（只列不是 1 的樹）。
 // #38：房間物件（room_objects.js）與特殊記號（marks_special.js）：更新步驟多算遙憶幻影的姿勢、迷惘畫面邊緣的強度。
+// #47：震動換算跟 1.10 的像素一樣大（camera_rig.js）；首領登場、推鏡、略過照運鏡導演；過場的黑邊與首領名稱字卡是運鏡導演的 DOM 疊層（不受後製影響）。docs/hd2d/S11_CAMERA_FX.md。
 
 import { createCameraDirector } from "../camera_director.js";
 import { enemyPose } from "../enemy_pose.js";
@@ -189,6 +190,8 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
     effects,
     /** 鏡頭（除錯；shake 跟舊畫面的 camera.shake 一樣可以直接設）。 */
     camera: rig,
+    /** 運鏡導演（測試與除錯：active＝過場中、letterbox＝黑邊 0..1、zoom）。 */
+    director,
     setFollow(entity) { rig.follow = entity ?? null; },
     get corpseCount() { return 0; },
     /** 繪製後端的 WebGL context（量測頁等顯示卡做完用）。 */

@@ -1,14 +1,17 @@
 // HD-2D 的鏡頭狀態：跟隨（在模擬 tick 上，每 tick 追上 14%）、運鏡導演的目標與縮放、房間邊界、震動；換算一律走 camera.js 的純函式。
-// 呼叫者：view.js（tickCamera、每幀的姿態、screenToWorld／worldToScreen）。不用 three.js，node 裡可以跑。
+// 呼叫者：view.js（tickCamera、每幀的姿態、screenToWorld／worldToScreen）。震動值與打擊推近 kick 由 view.js 每幀從特效那一層的事件對應（fx_layer.js 的 rc）抄過來。不用 three.js，node 裡可以跑。
 // 決定（docs/hd2d/S2_SKELETON.md）：滑鼠瞄準與隊友名牌用「不含震動」的姿態（跟 1.10 一樣：瞄準不抖、回放一致）；
-// 運鏡的縮放兩邊都算（1.10 的瞄準沒算縮放，推鏡時會偏一點；新畫面修正）。
+// 運鏡的縮放兩邊都算（1.10 的瞄準沒算縮放，推鏡時會偏一點；新畫面修正）。暴擊的畫面推近（zoomKick）跟震動一樣只進畫出來的姿態（#47，docs/hd2d/S11_CAMERA_FX.md）。
 
-import { cameraPose, groundToScreen, screenToGround } from "./camera.js";
+import { cameraPose, groundToScreen, screenToGround, PITCH } from "./camera.js";
 import { BORDER } from "../ground.js";
 
 const FOLLOW = 0.14; // 每 tick 追上 14%（同 1.10）
 const LEAD_UP = 0.5; // 焦點在英雄上方半格：英雄在畫面上稍微偏下（同 1.10 的 8 像素）
 const EDGE = 0.5; // 鏡頭最多看到房間外 BORDER 格再往內半格（同 1.10）
+
+const PX = 16; // 1.10 的 1 世界單位＝16 像素（620 寬的內部畫面＝焦點那一排 38.75 單位）
+const FORESHORTEN = Math.sin((PITCH * Math.PI) / 180); // 地面前後在畫面上剩 sin(俯角)：上下的震動除以它，畫面上才跟 1.10 一樣大
 
 /** director＝運鏡導演（src/render/camera_director.js）。 */
 export function createCameraRig({ director }) {
@@ -57,14 +60,15 @@ export function createCameraRig({ director }) {
     rig.time += dt;
     rig.shake = Math.max(0, rig.shake - dt * 2.2);
   };
-  /** 震動位移（世界單位）：跟 1.10 同一條公式（像素 ÷ 16）。 */
+  /** 震動位移（世界單位）：跟 1.10 同一條公式（renderer.js shakeOffset，最多 5 像素）；左右 ÷ 16、上下再 ÷ sin(俯角)（地面平移在畫面上被壓扁）。 */
   const shakeOffset = (axis) => {
-    const t = rig.shake * rig.shake * rig.shakeScale;
-    return (t * 5 * Math.sin(rig.time * (axis ? 53 : 61) + axis * 2.1) * (0.6 + 0.4 * Math.sin(rig.time * 17 + axis))) / 16;
+    const t = rig.shake * rig.shake * rig.shakeScale; // shakeScale：玩家設定的鏡頭震動強度（src/ui/settings.js）
+    const px = t * 5 * Math.sin(rig.time * (axis ? 53 : 61) + axis * 2.1) * (0.6 + 0.4 * Math.sin(rig.time * 17 + axis));
+    return axis ? px / PX / FORESHORTEN : px / PX;
   };
-  /** 畫出來的姿態（含震動、打擊的推近）。 */
+  /** 畫出來的姿態（含震動、打擊的推近；同 1.10 的 director.zoom × (1 + zoomKick)）。 */
   rig.drawPose = () => cameraPose({ focus: rig.focus, aspect: rig.aspect, zoom: director.zoom * (1 + rig.kick), shake: { x: shakeOffset(0), y: shakeOffset(1) } });
-  /** 瞄準與名牌用的姿態（不含震動）。 */
+  /** 瞄準與名牌用的姿態（不含震動與打擊推近；含運鏡的縮放）。 */
   rig.aimPose = () => cameraPose({ focus: rig.focus, aspect: rig.aspect, zoom: director.zoom });
 
   /** 視窗座標（client px）→ 地面點。rect＝畫布的 getBoundingClientRect()。 */
