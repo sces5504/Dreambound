@@ -1,7 +1,7 @@
 // 風桅群島的地面主題 "sky"：灰白石板浮台、青苔、雲隙、斷桅與破帆、浮石、風燈、短風旗、帆布棚、貨箱（原創）。
 // 色盤照規格包 portable/art/zone_briefs.json zone.0003（#34415C #769DB2 #BED3CF #ECE3BD）：
 //   「浮台由灰白石板及青苔接合，雲層用緩慢的深淺面；浮台邊使用實線岩壁和落差色；起點繫短風旗，商人以帆布棚辨識，首領房環繞斷桅」。
-// 匯出 SKY_THEME（給 zone_sky.js 的 themes.sky）。props 的每個函式收到場景物件 p（kind、x、y、r 或 w/h、variant），回傳 { buf, ax, ay }（錨點在腳底）。
+// 匯出 SKY_THEME（給 zone_sky.js 的 themes.sky）；斷桅、雲、風燈的畫法也給 HD-2D 的場景立牌用（zone_sky_scene_sprites.js）。props 的每個函式收到場景物件 p（kind、x、y、r 或 w/h、variant），回傳 { buf, ax, ay }（錨點在腳底）。
 // 注意：不能 import ground.js（ground.js 會 import 區域包總表，形成循環），這裡自己定義 PX。
 
 import { PixelBuffer, mix, hash2 } from "../pixel.js";
@@ -57,7 +57,7 @@ export function paintMast(p) {
 }
 
 /** 樹冠位置的破帆（size < 34）：一截橫桁＋撕裂的帆布與小旗。錨點在中心。 */
-export function paintSail(size, v) {
+function paintSail(size, v) {
   const s = Math.round(size);
   const b = new PixelBuffer(s * 2 + 6, s + 18);
   const cx = s + 3, cy = Math.round(s / 2) + 6;
@@ -139,7 +139,7 @@ export function paintWindLamp() {
 }
 
 /** 短風旗（skyFlag，起點）：短杆＋飄動的青藍／米白長旗。 */
-export function paintFlag(p) {
+function paintFlag(p) {
   const v = p.variant ?? 0;
   const b = new PixelBuffer(30, 40);
   b.ellipse(6, 36, 5, 2.5, STONE[2], (dx, dy) => (dy < 0 ? STONE[3] : STONE[1]));
@@ -153,7 +153,7 @@ export function paintFlag(p) {
 }
 
 /** 碎石台（skyRuin）：方整的灰白石塊／斷柱，青苔接縫、米白刻線。 */
-export function paintRuin(p) {
+function paintRuin(p) {
   const w = Math.round(p.w * PX), d = Math.round(p.h * PX), v = p.variant ?? 0;
   const tall = 22 + Math.floor(hash2(v, 2) * 14);
   const b = new PixelBuffer(w + 6, tall + d + 6);

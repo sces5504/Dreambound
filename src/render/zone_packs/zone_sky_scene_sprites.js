@@ -1,4 +1,4 @@
-// 風桅群島（Zone_Sky，主題 "sky"）HD-2D 景物立牌的像素圖：灰白的島岩（頂上青苔）、斷掉的石柱、被風吹斜的高地樹、斷桅掛破帆（首領房）、
+// 風桅群島（Zone_Sky，主題 "sky"）HD-2D 景物立牌的像素圖：灰白的島岩（頂上青苔）、斷掉的石柱、被風吹斜的高地樹、斷桅掛破帆（首領房）、起點的風旗、
 //   島下的雲（鏡頭那一側往下看）、地上的碎石與帆布屑。岩石與柱子用共用的 sprites/scenery_kit.js（換風桅群島的色盤），再用 mossCap 在頂上鋪一層青苔；
 //   斷桅、破帆、雲、風燈、短風旗、碎石台直接用舊畫面同一區的畫法（zone_sky_props.js：兩套畫面同一套樣子）。
 // 呼叫者：zone_sky_scene.js（照擺放資料或補滿時挑一格）。node 裡可以跑（只用 PixelBuffer）。
@@ -9,7 +9,7 @@
 import { PixelBuffer, hash2, pack } from "../pixel.js";
 import { paintRock, paintColumn, paintStele } from "../sprites/scenery_kit.js";
 import { paintTrunk, paintCanopy } from "../sprites/props.js";
-import { paintMast, paintSail, paintCloud } from "./zone_sky_props.js";
+import { paintMast, paintCloud } from "./zone_sky_props.js";
 
 export const SKY_OUTLINE = "#121626";
 /** 島岩：灰白石板（6 階由暗到亮；規格的 #34415C → #BED3CF）。最亮那一階比可走的石板暗一點，不搶戰場。 */
@@ -72,9 +72,9 @@ export function paintCrag(w, h, variant) {
   return r;
 }
 
-/** 斷掉的石柱（擺放資料的拱廊柱、矮柱）：白石的圓柱、上端斷掉，頂上一點青苔。 */
+/** 拱廊留下的石柱（擺放資料的拱廊柱、矮柱；拱已經塌了）：白石的圓柱、柱頭柱腳，頂上一點青苔。 */
 export function paintBrokenColumn(w, h, variant) {
-  const r = padOutline(paintColumn(w, h, variant, MARBLE_KIT, true));
+  const r = padOutline(paintColumn(w, h, variant, MARBLE_KIT));
   mossCap(r.buf, 2, variant);
   return r;
 }
@@ -103,22 +103,59 @@ export function paintSkyMast(variant) {
   return paintMast({ r: 0.7 + hash2(variant, 1, 73) * 0.2, variant });
 }
 
-/** 首領房外圍的斷桅：比補滿的高一截，頂上掛一截橫桁與撕裂的破帆（舊畫面的 paintSail），腳下壓著石座。 */
+/** 首領房外圍的斷桅：高的木桅杆（頂端折斷成斜口）、上段一根歪掉的橫桁，桁下垂著撕裂的破帆，杆上鐵箍與纏繩，腳下壓著石座。 */
 export function paintBossMast(variant) {
-  const m = paintMast({ r: 0.95, variant: variant + 11 }), sail = paintSail(28 + variant * 2, variant + 3);
-  const extra = 26, W = Math.max(m.buf.w, sail.buf.w), H = m.buf.h + extra, b = new PixelBuffer(W, H);
-  const cx = Math.round(W / 2), base = H - (m.buf.h - m.ay);
-  // 桅杆往上接長（同色的木紋）：先畫上面那一截，再把原本的斷桅貼在下面
-  const mw = Math.round(0.95 * 16 * 0.9) + 2, half = Math.floor(mw / 2);
-  const WOOD = ["#2e241f", "#4d3b2e", "#6e5640", "#93785a"];
-  for (let y = 4; y < extra + 10; y++) for (let x = -half + 1; x <= half - 1; x++) {
+  const W = 64, H = 104, b = new PixelBuffer(W, H), cx = 30, base = H - 5, half = 4;
+  const WOOD = ["#2e241f", "#4d3b2e", "#6e5640", "#93785a"], CLOTH = ["#8d8a78", "#c9c1a0", "#ece3bd", "#f8f3dc"];
+  b.ellipse(cx, base - 1, 11, 4, SKY_STONE[3], (dx, dy) => (dy < -0.2 ? SKY_STONE[4] : dx > 0.4 ? SKY_STONE[2] : SKY_STONE[3])); // 石座
+  const top = (x) => 6 + Math.round((x + half) * 1.2) + Math.round(hash2(x, variant, 81) * 3); // 斜的斷口
+  for (let x = -half; x <= half; x++) for (let y = top(x); y < base - 2; y++) {
     const k = x / half;
-    b.set(cx + x, y, k < -0.5 ? WOOD[0] : k > 0.45 ? WOOD[3] : hash2(x, y >> 2, variant) > 0.8 ? WOOD[1] : WOOD[2]);
+    b.set(cx + x, y, k < -0.5 ? WOOD[3] : k > 0.5 ? WOOD[0] : hash2(x, y >> 2, variant) > 0.82 ? WOOD[1] : WOOD[2]);
   }
-  blit(b, m.buf, cx - m.ax, base - m.ay);
-  blit(b, sail.buf, cx - sail.ax + 2, 10 - Math.round(sail.buf.h * 0.25));
+  for (const yy of [base - 16, base - 34]) { b.rect(cx - half - 1, yy, half * 2 + 3, 2, "#3a4250"); b.set(cx - half, yy, "#8a96a8"); } // 鐵箍
+  for (let i = 0; i < 4; i++) b.line(cx - half, base - 24 + i * 2, cx + half, base - 23 + i * 2, CLOTH[i % 2], 1); // 纏繩
+  // 歪掉的橫桁
+  const yA = 24, tilt = 4;
+  b.line(cx - 24, yA + tilt, cx + 26, yA - tilt, WOOD[1], 2);
+  b.line(cx - 24, yA + tilt - 1, cx + 26, yA - tilt - 1, WOOD[3], 1);
+  // 桁下的破帆：上緣跟著橫桁，下緣撕成一條條
+  for (let x = -20; x <= 22; x++) {
+    const y0 = yA + 2 + Math.round((-x / 25) * tilt), len = 14 + Math.round(hash2(x >> 2, variant, 83) * 22) - (x > 12 ? 10 : 0);
+    if (Math.abs(x) <= half) continue; // 杆子前面不畫
+    for (let j = 0; j < len; j++) {
+      if (hash2(x >> 1, (y0 + j) >> 1, variant + 85) > 0.94) continue; // 破洞
+      const sway = Math.round(Math.sin((j / 9) + x * 0.2) * 1);
+      b.set(cx + x + sway, y0 + j, x < -12 ? CLOTH[0] : j % 9 === 0 ? CLOTH[1] : x > 8 ? CLOTH[3] : CLOTH[2]);
+    }
+  }
+  b.line(cx + 26, yA - tilt, cx + 30, yA + 18, CLOTH[1], 1); // 垂下的斷繩
   b.outline(SKY_OUTLINE);
   return { buf: b, ax: cx, ay: base };
+}
+
+/** 起點的短風旗（規格「起點繫短風旗」）：石座上一根木杆，頂上兩條被風吹直的長旗（青藍與米白，尾端分岔），杆上纏繩。比舊畫面的小旗大，立在土坡上才看得到。 */
+export function paintStartFlag(variant) {
+  const W = 56, H = 76, b = new PixelBuffer(W, H), px = 10, base = H - 4;
+  const WOOD = ["#2e241f", "#4d3b2e", "#6e5640", "#93785a"], BLUE = ["#34415c", "#4f6f8a", "#769db2", "#a9c6d4"], CLOTH = ["#8d8a78", "#c9c1a0", "#ece3bd", "#f8f3dc"];
+  b.ellipse(px, base - 1, 8, 3.5, SKY_STONE[3], (dx, dy) => (dy < -0.2 ? SKY_STONE[4] : dx > 0.4 ? SKY_STONE[2] : SKY_STONE[3]));
+  for (let y = 4; y < base - 1; y++) { b.set(px - 1, y, WOOD[3]); b.set(px, y, WOOD[2]); b.set(px + 1, y, WOOD[1]); }
+  b.ellipse(px, 4, 2, 2, "#c9a24a");
+  for (let i = 0; i < 4; i++) b.line(px - 2, base - 22 + i * 2, px + 2, base - 21 + i * 2, CLOTH[1], 1); // 纏繩
+  const banner = (y0, len, h, pal, seed) => {
+    for (let i = 0; i < len; i++) {
+      const wave = Math.round(Math.sin(i * 0.32 + variant + seed) * 1.6), hh = Math.max(1, Math.round(h - i * (h / len) * 0.45));
+      const fork = i > len - 7 && hh > 2;
+      for (let j = 0; j < hh; j++) {
+        if (fork && Math.abs(j - hh / 2) < 1) continue; // 尾端分岔
+        b.set(px + 2 + i, y0 + j + wave, j === 0 ? pal[3] : j >= hh - 1 ? pal[0] : (i >> 3) % 2 ? pal[1] : pal[2]);
+      }
+    }
+  };
+  banner(6, 40, 7, BLUE, 0);
+  banner(15, 32, 5, CLOTH, 2);
+  b.outline(SKY_OUTLINE);
+  return { buf: b, ax: px, ay: base };
 }
 
 /** 島下的雲（鏡頭那一側往下看到的雲海；舊畫面邊界的雲堤）：腳底在雲的下緣中間。雲不描外框（同舊畫面，柔和）。 */

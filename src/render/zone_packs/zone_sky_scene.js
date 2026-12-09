@@ -9,8 +9,8 @@
 import { hash2, createVisualRng } from "../pixel.js";
 import { placeObjects } from "../hd2d/placed.js";
 import { fillScenery } from "../hd2d/scenery_fill.js";
-import { paintCrag, paintSlab, paintBrokenColumn, paintWindTree, paintSkyMast, paintBossMast, paintUnderCloud, paintChip } from "./zone_sky_scene_sprites.js";
-import { paintFlag, paintWindLamp } from "./zone_sky_props.js";
+import { paintCrag, paintSlab, paintBrokenColumn, paintWindTree, paintSkyMast, paintBossMast, paintStartFlag, paintUnderCloud, paintChip } from "./zone_sky_scene_sprites.js";
+import { paintWindLamp } from "./zone_sky_props.js";
 import PLACEMENTS from "../../content/scene_placements/windmast.js";
 import { PITCH } from "../hd2d/camera.js";
 
@@ -42,7 +42,7 @@ const MAST = { key: "sky|mast|0", paint: () => paintSkyMast(0), kind: "mast" };
 /** 離地板近的土坡：樹與岩石多、立著的石板少一點、斷桅偶爾。 */
 const FILL_NEAR = [CRAGS[0], CRAGS[1], CRAGS[2], ...TREES, ...TREES, ...SLABS, MAST];
 /** 土坡深處的雲堤。 */
-const FILL_BANK = [44, 52, 60].map((s, v) => ({ key: `sky|bank|${s}|${v}`, paint: () => paintUnderCloud(s, v + 20), kind: "cloud" }));
+const FILL_BANK = [36, 42, 48].map((s, v) => ({ key: `sky|bank|${s}|${v}`, paint: () => paintUnderCloud(s, v + 20), kind: "cloud" }));
 /** 鏡頭那一側往下看的雲海。 */
 const FILL_UNDER = [30, 38, 46].map((s, v) => ({ key: `sky|under|${s}|${v}`, paint: () => paintUnderCloud(s, v + 40), kind: "cloud" }));
 
@@ -80,18 +80,18 @@ function startFlag(ctx) {
   for (let k = 0; k < ter.dist.length; k++) {
     if (!ter.rise[k] || ter.dist[k] < 1.2 || ter.dist[k] > 2.6) continue;
     const x = ter.x0 + (k % ter.cols) * ter.cell, y = ter.y0 + Math.floor(k / ter.cols) * ter.cell;
-    if (ter.heightAt(x, y) < 0.3 || ter.heightAt(x, y + 0.5) < 0.3 || ter.heightAt(x + 1.2, y) < 0.3) continue;
+    if (ter.heightAt(x, y) < 0.3 || ter.heightAt(x, y + 0.5) < 0.3 || ter.heightAt(x - 1.2, y) < 0.3) continue;
     const d = Math.hypot((x - room.heroSpawn.x) * 1.4, (y - room.heroSpawn.y) * (y > room.heroSpawn.y ? 2 : 1));
     if (!best || d < best.d) best = { x, y, d };
   }
   if (!best) return [];
   return [
     { k: "flag", n: "WindFlag", x: best.x, y: best.y, w: 1, d: 1, a: 0, h: 2.2, b: 0 },
-    { k: "lamp", n: "WindLamp", x: best.x + 1.2, y: best.y + 0.2, w: 1, d: 1, a: 0, h: 2, b: 0 },
+    { k: "lamp", n: "WindLamp", x: best.x - 1.2, y: best.y + 0.2, w: 1, d: 1, a: 0, h: 2, b: 0 },
   ];
 }
 const LAMP_LIGHT = { r: 3, color: [1, 0.82, 0.5], intensity: 0.5, lift: 1.6 };
-const FLAG = { kind: "flag", fixed: { key: "sky|flag", paint: () => paintFlag({ variant: 1 }) } };
+const FLAG = { kind: "flag", fixed: { key: "sky|flag", paint: () => paintStartFlag(1) } };
 const LAMP = { kind: "lamp", fixed: { key: "sky|lamp", paint: () => paintWindLamp() }, light: LAMP_LIGHT };
 
 // ---------------------------------------------------------------- 地形與地面小物
@@ -143,9 +143,10 @@ export const SKY_SCENE = {
     // ①離地板近的土坡：島上的岩石、樹（斷崖底下不種：鏡頭那一側是天空）
     fillScenery(ctx, FILL_NEAR, { avoid: (x, y, half) => distAt(x, y) >= CLOUD_BANK_DIST || taken(x, y, half), pit: false });
     // ②土坡深處：雲堤（島的高處沒進雲裡）
-    fillScenery(ctx, FILL_BANK, { avoid: (x, y, half) => distAt(x, y) < CLOUD_BANK_DIST || hash2(Math.round(x * 2), Math.round(y * 2), 431) > 0.45 || taken(x, y, half), pit: false, idPrefix: "bank" }); // 雲很大：留一半就蓋滿了
+    fillScenery(ctx, FILL_BANK, { avoid: (x, y, half) => distAt(x, y) < CLOUD_BANK_DIST || hash2(Math.round(x * 2), Math.round(y * 2), 431) > 0.35 || taken(x, y, half), pit: false, idPrefix: "bank" }); // 雲很大：留三分之一就蓋滿了
     // ③鏡頭那一側往下看：斷崖底下的雲海（只種斷崖底，土坡跳過）
     fillScenery(ctx, FILL_UNDER, { avoid: (x, y) => ter.rise[vertex(ter, x, y)] === 1 || distAt(x, y) < UNDER_DIST, idPrefix: "under" });
+    for (const b of ctx.trees) if (b.kind === "tree" || b.kind === "flag") b.flipX = false; // 風從西邊吹：樹冠與風旗一律往東（不照雜湊翻）
   },
   terrainPixel,
   clutter: { extra: chips },
