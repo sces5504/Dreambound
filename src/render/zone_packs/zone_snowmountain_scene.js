@@ -105,9 +105,9 @@ export function startWindbreak(ctx) {
     const d = Math.hypot((x - room.heroSpawn.x) * 1.4, (y - room.heroSpawn.y) * (y > room.heroSpawn.y ? 2 : 1)); // 北邊優先（畫面上方看得清楚；南邊是鏡頭那一側）
     if (!best || d < best.d) best = { x, y, d };
   }
-  return best ? [{ k: "windbreak", n: "Windbreak", x: best.x, y: best.y, w: 4, d: 1, a: 0, h: 1.1, b: 0 }] : [];
+  return best ? [{ k: "windbreak", n: "Windbreak", x: best.x, y: best.y, w: 5.5, d: 1, a: 0, h: 1.2, b: 0 }] : [];
 }
-const WINDBREAK = { kind: "wall", key: "snow|windbreak", paint: (w, h, v) => paintWindbreak(w, h, v), variants: 1, maxPiece: 5, minW: 4, maxW: 4, minH: 1.1, maxH: 1.1, top: 0.4 };
+const WINDBREAK = { kind: "wall", key: "snow|windbreak", paint: (w, h, v) => paintWindbreak(w, h, v), variants: 1, maxPiece: 6, minW: 5.5, maxW: 5.5, minH: 1.2, maxH: 1.2, top: 0.4 };
 
 /** 地形貼圖（scene_theme.js 的 terrainPixel）：土坡＝低對比的雪面夾藍灰石脊；斷崖＝深裂縫的冰壁；外圍深處更暗。T＝ground.js 的 snowmountain 主題。 */
 function terrainPixel(T, kind, x, y) {
