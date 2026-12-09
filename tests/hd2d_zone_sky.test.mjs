@@ -120,14 +120,14 @@ export default {
       const onRock = sc.trees.filter((b) => PLANTS.has(b.kind) && ter.mat[vertexOf(ter, b.foot.x, b.foot.y)]);
       t.ok(!onRock.length, `${room}：長在大岩上的植物 ${onRock.slice(0, 4).map((b) => b.id).join("、")}`);
     }
-    // 土坡頂（moss）的 64×64 圖樣：舊的做法每 8 像素一排灰縫（石板）；一排裡超過三成的像素比上下兩排都暗 15% 以上＝灰縫
+    // 土坡頂（moss）的 64×64 圖樣：舊的做法每 8 像素一排灰縫（石板，hd2d 83b85fe 的圖樣量到 6 排）；一排裡超過一成五的像素比上下兩排都暗 15% 以上＝灰縫
     const T = themeOf({ theme: "sky" }), lum = (p) => p[0] * 0.3 + p[1] * 0.55 + p[2] * 0.15;
     const px = (x, y) => lum(SKY_SCENE.terrainPixel(T, "moss", x & 63, y & 63));
     const seams = [];
     for (let y = 0; y < 64; y++) {
       let dark = 0;
       for (let x = 0; x < 64; x++) if (px(x, y) < px(x, y - 1) * 0.85 && px(x, y) < px(x, y + 1) * 0.85) dark++;
-      if (dark > 64 * 0.3) seams.push(y);
+      if (dark > 64 * 0.15) seams.push(y);
     }
     t.ok(seams.length <= 1, `土坡頂的圖樣有 ${seams.length} 排灰縫（${seams.join(", ")}）：看起來像磚牆`);
   },

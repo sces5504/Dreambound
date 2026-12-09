@@ -238,8 +238,8 @@ function turfPixel(x, y, n, fine, k) {
 const FACE = [[30, 36, 50], [50, 60, 78], [74, 86, 104], [104, 118, 132], [138, 150, 158]];
 const ROCKFACE = [[34, 38, 48], [56, 62, 74], [82, 90, 102], [112, 122, 130], [146, 154, 158]];
 /**
- * 島岩壁的岩層（64×64 重複；x＝沿著崖、y＝往下）：五層高低不一的岩層，層線是起伏的（不是一格一格錯開的磚），層線上緣一排受光、下緣一排暗；
- * 每層裡面大塊的深淺；兩道長長的斜裂縫穿過好幾層（裂縫左邊亮一排）；層線上偶爾一點地衣。
+ * 島岩壁的岩層（64×64 重複；x＝沿著崖、y＝往下）：五層高低不一的岩層，層線是起伏的（不是一格一格錯開的磚），層線上緣斷斷續續受光、下緣一排暗；
+ * 每層裡面扭過的不規則深淺斑塊；兩道長長的斜裂縫穿過好幾層（裂縫左邊亮一排，四分之一的層沒有）；層線上偶爾一點地衣。
  */
 const STRATA = [0, 11, 24, 38, 51];
 const FACE_CRACKS = [[6, 0, 0.45], [37, 0, -0.35]]; // [起點 x, y, 每往下一排往右幾像素]
@@ -248,14 +248,15 @@ function strataPixel(x, y, P, salt) {
   let band = 0, ry = 0;
   for (let k = STRATA.length - 1; k >= 0; k--) { const b0 = STRATA[k] + wave(k); const d = (y - b0 + 64) & 63; if (k === STRATA.length - 1 || d < (STRATA[k + 1] ?? 64) - STRATA[k]) { band = k; ry = d; } }
   for (const [cx, , slope] of FACE_CRACKS) {
-    const at = (((cx + y * slope) % 64) + 64) % 64, dx = (x - at + 96) % 64 - 32;
-    if (hash2(band, cx, salt + 73) > 0.25) { if (dx === 0) return P[0]; if (dx === -1) return P[4]; }
+    const at = Math.round((((cx + y * slope) % 64) + 64) % 64), dx = ((x - at + 96) % 64) - 32;
+    if (hash2(band, cx, salt + 73) > 0.25) { if (dx === 0) return P[0]; if (dx === -1) return P[3]; }
   }
   const bh = (STRATA[band + 1] ?? 64) - STRATA[band];
   if (ry === 0) return hash2(x >> 1, band, salt + 75) > 0.7 ? [70, 100, 84] : P[1]; // 層線（偶爾長地衣）
-  if (ry === 1) return P[4];
+  if (ry === 1) return hash2(x >> 2, band, salt + 76) > 0.45 ? P[3] : P[2]; // 層線上緣：斷斷續續受光（整排亮會像砌的石）
   if (ry >= bh - 1) return P[1];
-  const blot = hash2((x + band * 11) >> 3, (y >> 2) + band, salt + 77), tone = blot > 0.62 ? 3 : blot > 0.18 ? 2 : 1;
+  const wx = x + Math.round(Math.sin(y * 0.7 + band) * 2), wy = y + Math.round(Math.sin(x * 0.45 + band * 3) * 2); // 深淺的斑塊扭一下，不是方塊
+  const blot = (hash2((wx + band * 11) >> 3, (wy >> 3) + band, salt + 77) + hash2(wx >> 2, wy >> 2, salt + 78)) / 2, tone = blot > 0.6 ? 3 : blot > 0.28 ? 2 : 1;
   return hash2(x >> 1, y >> 1, salt + 79) > 0.9 ? P[Math.max(1, tone - 1)] : P[tone];
 }
 
