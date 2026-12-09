@@ -6,7 +6,7 @@ import { buildScenery } from "../src/render/hd2d/scenery.js";
 import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { describeLights } from "../src/render/hd2d/lights.js";
 import { sharedContent, emptyRoom, bossArena, bossReady, advance, idle } from "./arena.mjs";
-import { zoneRuleTests, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
+import { zoneRuleTests, zoneRoomIds, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { SURF } from "../src/render/hd2d/surface_field.js";
 
 const content = sharedContent();
@@ -16,6 +16,28 @@ const BOSS_ROOM = zone.params.roomPools.boss[0];
 const sceneryOf = (room, seed = 4139) => zoneScenery(room, seed);
 
 export default {
+  "墨池裡沒有孤零零的小石台：高起來的地形一小塊、四周全是墨池的不留（審查修正 R9 #13，商人房 0019 的石板）": (t) => {
+    const bad = [];
+    for (const id of zoneRoomIds("zone.inkcourt")) {
+      const ter = zoneScenery(id, 4100).sc.terrain, { cols, rows, heights, low, walk } = ter, seen = new Uint8Array(cols * rows);
+      for (let s = 0; s < seen.length; s++) {
+        if (seen[s] || heights[s] <= 0.3 || walk[s] || low[s]) continue;
+        const comp = [s], around = new Set();
+        seen[s] = 1;
+        for (let q = 0; q < comp.length; q++) {
+          const i = comp[q], c = i % cols, r = (i / cols) | 0;
+          for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const cc = c + dc, rr = r + dr, j = rr * cols + cc;
+            if (cc < 0 || rr < 0 || cc >= cols || rr >= rows) continue;
+            if (heights[j] > 0.3 && !walk[j] && !low[j]) { if (!seen[j]) { seen[j] = 1; comp.push(j); } } else around.add(j);
+          }
+        }
+        if (comp.length < 80 && [...around].every((j) => low[j])) bad.push(`${id}：(${(ter.x0 + (s % cols) * ter.cell).toFixed(1)}, ${(ter.y0 + ((s / cols) | 0) * ter.cell).toFixed(1)}) 一塊 ${comp.length} 個頂點`);
+      }
+    }
+    t.ok(!bad.length, `${bad.length} 塊：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
   ...zoneRuleTests("zone.inkcourt", { minBillboards: 4 }), // #63：補充包說靛痕庭很多房間四周都是墨池（例 0025：238 段邊有 206 段是水；0019 是棧板旁的小島），能種東西的地很少
 
   "照規格包的擺放資料放（碑林 room.spec_0009、首領前廳）：石燈籠、石塔、石像、柱子、岩石、柵欄都有": (t) => {

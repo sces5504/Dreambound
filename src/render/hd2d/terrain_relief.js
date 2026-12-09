@@ -57,6 +57,7 @@ export function reliefHeights(m, flat, seed, relief) {
       heights[i] = -(R.drop * smooth(flat, flat + 0.45, d) + (R.shelf - R.drop) * smooth(flat + 0.6, flat + 2.6, d)) + (n - 0.5) * 0.9 - smooth(flat + 12, flat + 24, d) * 3;
     }
   }
+  if (field) drownIslands(m, R, heights, low, surf);
   for (const s of relief.stamps ?? []) stamp(heights, mat, low, m, flat, s);
   // 壓在視線下面、切成一階一階（只有高出地板的部分；架子上的石塊頂端本來就在地板以下）
   for (let i = 0; i < N; i++) {
@@ -100,6 +101,29 @@ function wallStarts(m, flat) {
     out[i] = sum / n;
   }
   return out;
+}
+
+/** 四周全是水面（low）的一小塊高起來的地形（頂點數 < ISLAND_MAX）沉進水裡：相鄰幾段邊的分類不同時（往上的牆夾在沒支撐的邊中間）會長出浮在墨池裡的石板（審查修正 R9 #13）。 */
+const ISLAND_MAX = 80;
+function drownIslands(m, R, heights, low, surf) {
+  const { cols, rows, walk } = m, seen = new Uint8Array(cols * rows);
+  const raised = (j) => heights[j] > 0.05 && !walk[j] && !low[j];
+  for (let s = 0; s < seen.length; s++) {
+    if (seen[s] || !raised(s)) continue;
+    const comp = [s];
+    let wet = true;
+    seen[s] = 1;
+    for (let q = 0; q < comp.length; q++) {
+      const i = comp[q], c = i % cols, r = (i / cols) | 0;
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const cc = c + dc, rr = r + dr, j = rr * cols + cc;
+        if (cc < 0 || rr < 0 || cc >= cols || rr >= rows) continue;
+        if (raised(j)) { if (!seen[j]) { seen[j] = 1; comp.push(j); } } else if (!low[j]) wet = false;
+      }
+    }
+    if (!wet || comp.length >= ISLAND_MAX) continue;
+    for (const i of comp) { low[i] = 1; surf[i] = SURF.POOL; heights[i] = -R.pool; }
+  }
 }
 
 /** 低一層的地面離平的那一圈多遠（單位）升回地板以上、升到多高。 */
