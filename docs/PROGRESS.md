@@ -1,3 +1,14 @@
+## 2026-12-10 HD-2D 重做：#63、#40、#42、#41、#43
+
+- 分支：各自的工作樹分支，已合併進 `hd2d`（票不關、等使用者看）。`src/sim`、`src/run`、`src/net`、`src/vendor`、事件、所有基準都沒動；這一筆只把各筆記結尾的「給協調者」整合進 `docs/HD2D.md`（進度、「D、E 段要回報的決定」新的小標「重做（第五輪決定之後）」）、`CLAUDE.md` 檔案地圖、`docs/hd2d/D1_ZONE_RECIPE.md`。
+- **#63 地形補充包 V2**（暮穗林＋靛痕庭 57 間）：逐邊表面分類 → 地形（`tools/hd2d/surface_classes.mjs` → `src/content/scene_surfaces/<區>.js`、手動改 `surface_overrides.mjs`；畫面 `hd2d/surface_codec.js`、`surface_field.js`）；橋／階梯／木樁／船是粗塊 3D 構件（`structures.js`、`three_structures.js`）；測試 `tests/hd2d_surfaces.test.mjs`。筆記 `docs/hd2d/R2_SURFACE_CLASSES.md`。
+- **#40 礦潮穴重做**：基準面當沒判定（岩層岩壁）、沒支撐＝深坑、鷹架與橋是木板構件、穴菇叢；筆記 `R3_DARKCAVE.md`。
+- **#42 霜燧峰重做**：山壁、架子上的矮雪松、深裂縫、冰湖（共用 `terrain_relief.js` 的 `classLook` 多選用的 `relief.flat: "pool"`／`flatReach`，D1 表格已加一列）、首領房欄杆、首領前廳木橋；筆記 `R4_FROSTFLINT.md`。
+- **#41 熔脊重做**：基準面當沒判定（柱狀玄武岩岩脊）、沒支撐＝熔溝（黑殼為主、不發光）、往下的崖不畫熔岩、大岩堆壓進地形；`scenes.json` 只有 crowd 的鍵變；筆記 `R5_KILNRIDGE.md`。
+- **#43 風桅群島重做**：基準面往下（低一層的島台）、沒支撐＝雲海的空隙、拱廊石柱整根、立牌全部重畫（風剪松、風穗草、雲苔墊）、土坡頂改成草皮；筆記 `R6_WINDMAST.md`。
+- 量測：見 `docs/HD2D.md`「每階段的量測紀錄」最後一列（每幀在 1.10 基準以下）。
+- **下一步**：照 `docs/HD2D.md`「暫停點」——#44 寂鐘原、#45 樞光庭與特殊首領的重做做完合併 → 整合它們的「給協調者」→ 重拍演示頁截圖集 → 量測 → `code-review` → 給使用者看。
+
 ## 2026-12-09 HD-2D #44、#45、#59、#60、#61、#62：寂鐘原、樞光庭與特殊首領、房間障礙物、高起來的邊緣（樣本）、螢火蟲與光柱、對照頁說明
 
 - 分支：六張票各自的工作樹分支，已合併進 `hd2d`（票不關、等使用者看）。`src/sim`、`src/run`、`src/net`、`src/vendor`、事件、所有基準都沒動。
