@@ -7,14 +7,14 @@
 
 import { DT, drainEvents, addEntity } from "../src/sim/world.js";
 import { ASSETS_DEFAULT } from "../src/content/assets.js";
-import { createHd2dView } from "../src/render/hd2d/view.js";
+import { createHd2dView, DOOR_RUNE_SPACING } from "../src/render/hd2d/view.js";
 import { PX } from "../src/render/ground.js";
 import { SPAWN_KINDS } from "../src/run/dev_tools.js";
 import { interactables, stones } from "../src/render/interact_marks.js";
 import { sharedContent, runRoom, markedRoom, emptyRoom, advance, idle } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 import { forceClearRoom } from "../src/sim/encounter.js";
-import { pointsAlong, ROOM_FX_NAMES } from "../src/render/room_fx.js";
+import { pointsAlong, ROOM_FX_NAMES, createRoomFx } from "../src/render/room_fx.js";
 import { loadFxModule } from "../src/render/pixelfx_cores.js";
 import { loadFxModules } from "../tools/fx_compare/recorder.mjs";
 import { curseAnchors } from "../src/sim/curses.js";
@@ -119,7 +119,8 @@ export default {
     world.hero.x = sec.pivot.x; world.hero.y = sec.pivot.y;
     const s = stage(world, { fx: true });
     const fxAt = (desc, name) => desc.effects.filter((f) => f.fx === name);
-    const want = sec.doors.flatMap((d) => pointsAlong(d.corners, 3.2)); // 門線上每 3.2 格一個符文圈（同 1.10）
+    const want = sec.doors.flatMap((d) => pointsAlong(d.corners, DOOR_RUNE_SPACING)); // 門線上的符文圈：新畫面比 1.10（3.2 格一個）稀（票 #53，效能）
+    t.ok(DOOR_RUNE_SPACING > 3.2 && want.length < sec.doors.flatMap((d) => pointsAlong(d.corners, 3.2)).length, `新畫面的符文圈比 1.10 少（每 ${DOOR_RUNE_SPACING} 格一個）`);
     const onDoor = (f) => want.some((p) => Math.abs(f.foot.x - p.x) < 1e-3 && Math.abs(f.foot.y - p.y) < 1e-3);
     try {
       let desc = s.frame();
@@ -128,7 +129,8 @@ export default {
       t.ok(world.room.activeSection === sec, "走進區段、門關上（模擬）");
       desc = s.frame();
       const runes = fxAt(desc, "arcane/rune-circle").filter(onDoor);
-      t.eq(runes.length, want.length, "門線上每 3.2 格一個符文圈（同 1.10）");
+      t.eq(runes.length, want.length, `門線上每 ${DOOR_RUNE_SPACING} 格一個符文圈`);
+      for (const d of sec.doors) t.ok(runes.some((f) => pointsAlong(d.corners, DOOR_RUNE_SPACING).some((p) => Math.abs(f.foot.x - p.x) < 1e-3 && Math.abs(f.foot.y - p.y) < 1e-3)), "每一道門都還有符文圈（看得出門線）");
       for (const p of want) t.ok(runes.some((f) => Math.abs(f.foot.x - p.x) < 1e-3 && Math.abs(f.foot.y - p.y) < 1e-3), "符文圈在門線上");
       t.ok(runes.every((f) => f.place === "ground"), "符文圈貼地（特效事實的擺法）");
       let thorns = 0;
@@ -276,5 +278,18 @@ export default {
       for (let i = 0; i < 120; i++) desc = s.frame();
       t.eq(desc.overlay.items.find((i) => i.mark === "delusionEdge").level, 0.5, "兩秒後到 90 層的強度 0.5（同 1.10）");
     } finally { s.done(); }
+  },
+
+  "舊畫面的房門符文圈照舊：沒給間距＝每 3.2 格一個（同 1.10）"(t) {
+    const world = emptyRoom({ room: content.get("zone.duskhusk").params.roomPools.combat[0], seed: 4104 });
+    const sec = world.room.sections.find((x) => x.combat && x.doors.length);
+    const spawned = [];
+    const rc = { fx: { spawn: (name, x, y) => { const inst = { name, x, y, fx: { done: () => false } }; spawned.push(inst); return inst; }, stop() {} }, looping: new Map(), asset: () => null };
+    const roomFx = createRoomFx(rc);
+    roomFx.update(world);
+    world.room.activeSection = sec;
+    roomFx.update(world);
+    const doorRunes = spawned.filter((f) => f.name === "arcane/rune-circle").length - world.room.links.length;
+    t.eq(doorRunes, sec.doors.flatMap((d) => pointsAlong(d.corners, 3.2)).length);
   },
 };

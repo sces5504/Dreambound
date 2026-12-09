@@ -9,10 +9,12 @@
 // - 拆成兩層（票 #35，特效事實 FX_SPLIT，docs/hd2d/S12_FX_COMPARE.md）：一個實例畫成好幾塊（layersOf），每塊各有擺法；
 //   band＝畫兩次，地上那一層前後拉成真的圓、只留原點附近那幾排，立起來那一層照原樣、只留比它高的那幾排；part＝自製模組的選項 part 每次只畫一部分。
 // - 循環特效（房門的符文圈、傳送門、營火…）畫好的格記在 fx_loop_cache.js，同一格直接抄回來（時間切成 30 格／秒、花紋收成 2 種；S13 效能優化）。
+// - hold（新畫面打開；票 #53，使用者同意的效能選項）：其他特效（一次性的打擊、淡出中的循環特效）也照 30 fps 畫——畫面時間切成 1/30 秒一格，
+//   同一格裡第二個畫面幀把上一次畫好的那一塊原樣抄回來、不叫 pixelfx；實例編號單雙錯開半格（不會同一幀全部重畫）；新的實例第一幀一定畫。
 
 import { createFrame, painterFor, Painter } from "../../vendor/pixelfx/core/index.js";
 import { setPaintScale } from "../pixelfx_scale.js";
-import { fxGround, fxTilt, fxFacts, fxSplit } from "../../content/fx_facts.js";
+import { fxGround, fxTilt, fxFacts, fxSplit, fxFlatten } from "../../content/fx_facts.js";
 import { createLoopCache, loopFrameOf } from "./fx_loop_cache.js";
 
 /** 草稿的大小（像素）：原點在正中間，特效能畫到原點外 ±512 像素（32 格；最大的扇形 20 格、光束也在裡面）。 */
@@ -23,6 +25,8 @@ export const PAGE_W = 2048, HALF = PAGE_W / 2, PAGE_H0 = 512, MAX_H = 2048;
 const GAP = 1;
 /** 拆兩層（band）的地上那一層畫的時候前後最多拉幾倍（其餘由貼地那一塊拉長）：成本與像素感的折衷，docs/hd2d/S12_FX_COMPARE.md「成本」。 */
 export const BAND_PAINT = 3;
+/** hold 打開時一次性特效每秒畫幾次（畫面時間切成這麼多格；同一格裡的畫面幀抄上一次畫好的那一塊）。 */
+export const HOLD_FPS = 30;
 
 /**
  * 這個實例畫的時候用的倍率：{ k, ky }（交給 pixelfx_scale.js 的 setPaintScale；band 一律 0）。
@@ -42,8 +46,11 @@ export const groundStretch = (inst, place = inst.place) => (place === "ground" ?
  * 一個實例要畫成哪幾塊：[{ key, place, part?, layer, stretch?, paint? }]。key＝特效頁裡那一塊的鍵（沒拆＝實例 id）；layer＝"back"／"front"；stretch＝貼地那一塊前後拉幾倍（不給＝groundStretch）。
  * 拆兩層（fxSplit）：band＝[地上 ground、往上 rise]，part＝[地上 ground、身後 back、身前 front]。sq＝立起來那幾層把地上的位置壓成多扁（＝sin 俯角：立牌面向鏡頭，地上往北 1 格在畫面上是 sin 俯角 格）。
  * 有旋轉的實例（angle）不拆：band 照「原點上下幾排」切，轉過的圖樣切不準，照暫時的擺法整張擺。
+ * 貼地時模組自己壓平的（fxFlatten）：一塊、stretch 1、畫的時候給 part "ground"＋sq 1。
  */
 export function layersOf(inst, sq = 1) {
+  // 貼地時模組自己壓平（票 #53，fxFlatten）：畫的時候直接畫成真的圓、往上的東西不往上畫，貼地那一塊不再拉長
+  if (inst.place === "ground" && fxFlatten(inst.name)) return [{ key: inst.id, place: "ground", layer: inst.layer, stretch: 1, paint: { opts: { part: "ground", sq: 1 } } }];
   const sp = fxSplit(inst.name);
   if (!sp || (sp.how === "band" && inst.fx.options.angle)) return [{ key: inst.id, place: inst.place, layer: inst.layer }];
   if (sp.how === "part") return [
@@ -61,7 +68,8 @@ export function layersOf(inst, sq = 1) {
   ];
 }
 
-export function createFxPage() {
+/** hold＝一次性特效照 HOLD_FPS 畫（新畫面打開；測試與預設關掉＝每幀都畫）。 */
+export function createFxPage({ hold = false } = {}) {
   let H = PAGE_H0;
   let data = new Uint8Array(PAGE_W * H * 4), words = new Uint32Array(data.buffer);
   const slots = new Map(); // 實例 id → { x, y, w, h, ox, oy }（顏色那一塊在頁裡的位置；光在 x + HALF；ox、oy＝原點在那一塊裡的位置）
@@ -99,7 +107,20 @@ export function createFxPage() {
     }
   }
   const clearRows = (ya, yb, xa, xb) => { const C = scratch.color, L = scratch.light; for (let y = ya; y <= yb; y++) { const s = y * SCRATCH + xa; C.fill(0, s, s + xb - xa + 1); L.fill(0, s, s + xb - xa + 1); } };
-  const stats = { painted: 0, pixels: 0, dropped: 0, ms: 0, cached: 0 };
+  const stats = { painted: 0, pixels: 0, dropped: 0, ms: 0, cached: 0, held: 0, stashed: 0 };
+  // hold：每一塊（layersOf 的 key）上一次畫好的像素原樣記一份（顏色、光兩半各 w×h）＋畫的時候是第幾格；這一幀沒畫到的塊（播完、看不到）丟掉
+  const stash = new Map(), used = new Set();
+  function keep(key, at, w, h, ox, oy, slot) {
+    let e = stash.get(key);
+    if (!e || e.color.length < w * h) e = { color: new Uint32Array(w * h), light: new Uint32Array(w * h) };
+    Object.assign(e, { w, h, ox, oy, slot });
+    for (let r = 0; r < h; r++) { const row = (at.y + r) * PAGE_W + at.x; e.color.set(words.subarray(row, row + w), r * w); e.light.set(words.subarray(row + HALF, row + HALF + w), r * w); }
+    stash.set(key, e);
+  }
+  function putBack(e, at) {
+    const { w, h } = e;
+    for (let r = 0; r < h; r++) { const row = (at.y + r) * PAGE_W + at.x; words.set(e.color.subarray(r * w, r * w + w), row); words.set(e.light.subarray(r * w, r * w + w), row + HALF); }
+  }
   const loops = createLoopCache(); // 循環特效畫好的格（fx_loop_cache.js）：同一格不再叫 pixelfx 畫
   let version = 0, usedH = 0, usedW = 0, paintedKey = null;
   let shelves = [], bottom = 0;
@@ -125,10 +146,23 @@ export function createFxPage() {
    * how（拆兩層的那一塊，layersOf 的 paint）：k、ky、band＝畫的倍率（不給＝paintScaleOf）；rows＝只留原點上下這個範圍的幾排（草稿像素，往上是負的）；
    * blend＝半透明的混色（煙、塵）怎麼辦：skip 不畫、all 不管 rows 都畫；fill＝前後拉開畫留下的縫補幾排（fillGaps）；opts＝畫的時候暫時加的特效選項（自製模組的 part、sq）。
    */
-  function paintOne(inst, how = null) {
+  function paintOne(inst, how = null, key = inst.id, time = null) {
     const base = how?.k !== undefined ? how : paintScaleOf(inst), k = base.k, ky = base.ky, band = how?.band ?? 0;
     // 循環特效（沒拆兩層的）：這一格畫過就直接抄回來；沒畫過照「這一格的正中間、收過的種子」畫，畫完記下來（淡出中的照樣畫、不記）
     const loop = how ? null : loopFrameOf(inst, `${k},${ky},${band}`);
+    // hold：其他的照 HOLD_FPS 畫——同一格（編號單雙錯開半格）已經畫過就把那一塊原樣抄回來
+    const slot = hold && time !== null && !(loop && !inst.stopped) ? Math.floor(time * HOLD_FPS + (inst.id % 2) * 0.5 + 0.25) : null; // +0.25：60 Hz 的畫面時間每幀走半格，落在 .25／.75 才不會被浮點誤差推過格線（變成連畫兩幀或連抄兩幀）
+    if (slot !== null) {
+      used.add(key);
+      const e = stash.get(key);
+      if (e && e.slot === slot) {
+        const at = place(e.w, e.h);
+        if (!at) { stats.dropped++; return null; }
+        putBack(e, at);
+        stats.pixels += e.w * e.h; stats.held++;
+        return { x: at.x, y: at.y, w: e.w, h: e.h, ox: e.ox, oy: e.oy };
+      }
+    }
     if (loop && !inst.stopped) {
       const hit = loops.get(loop.key);
       if (hit) {
@@ -157,7 +191,7 @@ export function createFxPage() {
     if (loop) { o.seed = seed0; inst.fx.update(-loop.shift); }
     if (extra) for (const key of Object.keys(extra)) delete o[key];
     if (!ownPainter || inst.name.startsWith("ext/")) fullScan();
-    if (box.x1 < box.x0) return null;
+    if (box.x1 < box.x0) { if (slot !== null) stash.delete(key); return null; }
     const x0 = Math.max(0, box.x0), y0 = Math.max(0, box.y0), x1 = Math.min(SCRATCH - 1, box.x1), y1 = Math.min(SCRATCH - 1, box.y1);
     const drawn0 = y0, drawn1 = y1;
     const w = x1 - x0 + 1, h = y1 - y0 + 1;
@@ -174,6 +208,7 @@ export function createFxPage() {
     if (!at) { stats.dropped++; return null; }
     if (how?.fill > 0) { fillGaps(at.x, at.y, w, h, how.fill); fillGaps(at.x + HALF, at.y, w, h, how.fill); }
     if (loop && !inst.stopped) loops.put(loop.key, words, PAGE_W, HALF, at, w, h, C0 - x0, C0 - y0);
+    if (slot !== null) keep(key, at, w, h, C0 - x0, C0 - y0, slot);
     stats.pixels += w * h;
     return { x: at.x, y: at.y, w, h, ox: C0 - x0, oy: C0 - y0 };
   }
@@ -182,14 +217,18 @@ export function createFxPage() {
     /**
      * 把這些實例畫進頁（list＝要畫的，順序＝擺放順序）。key＝「特效的時間與實例的組合」：跟上一次一樣就不重畫（version 不變）。
      * 回傳這一幀每一塊（slots，鍵＝layersOf 的 key：沒拆的＝實例 id；沒畫到的不在裡面）。sq＝立起來的那幾層地上位置的壓扁（layersOf）。
+     * time＝畫面時間（秒；hold 打開時拿來切 1/30 秒的格，不給＝每塊都畫）。
      */
-    paint(list, key, sq = 1) {
+    paint(list, key, sq = 1, time = null) {
       if (key === paintedKey) return slots;
       paintedKey = key;
       const t0 = typeof performance !== "undefined" ? performance.now() : 0;
       slots.clear(); shelves = []; bottom = 0;
-      stats.painted = 0; stats.pixels = 0; stats.dropped = 0; stats.cached = 0;
-      for (const inst of list) for (const ly of layersOf(inst, sq)) { const s = paintOne(inst, ly.paint ?? null); if (s) { slots.set(ly.key, s); stats.painted++; } }
+      stats.painted = 0; stats.pixels = 0; stats.dropped = 0; stats.cached = 0; stats.held = 0;
+      used.clear();
+      for (const inst of list) for (const ly of layersOf(inst, sq)) { const s = paintOne(inst, ly.paint ?? null, ly.key, time); if (s) { slots.set(ly.key, s); stats.painted++; } }
+      for (const k of stash.keys()) if (!used.has(k)) stash.delete(k);
+      stats.stashed = stash.size;
       // 用過的那幾排之下、上一次畫過的部分不用清：沒有任何一塊指向那裡
       usedH = bottom;
       usedW = shelves.reduce((m, sh) => Math.max(m, sh.x), 0);
@@ -198,7 +237,7 @@ export function createFxPage() {
       return slots;
     },
     /** 換房間：下一幀一定重畫。 */
-    reset() { paintedKey = null; slots.clear(); },
+    reset() { paintedKey = null; slots.clear(); stash.clear(); },
     get data() { return data; },
     get width() { return PAGE_W; },
     get height() { return H; },

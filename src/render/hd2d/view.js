@@ -41,6 +41,12 @@ const PHANTOM_WORLD = { tick: 0, enemyClock: Infinity };
  * 量測頁可以用 renderW: Infinity 量裝置的全解析度、&res=1240 量原本的內部解析度。
  */
 export const RENDER_W = 2480;
+/**
+ * 關著的房門線上每幾格一個符文圈（room_fx.js）：1.10 是 3.2；新畫面放寬一點、符文圈少一點（使用者 2026-12-09 同意的效能選項，票 #53）。
+ * 門線要看得出來：關門時的荊棘只長一下就收（一次性），之後門線上只有符文圈。符文圈約 3.75 格寬，暮穗林的門 20 格長：
+ * 每 5 格一個＝4 個、圈與圈之間空約 1.25 格，還連得成一條線（6 格＝3 個、空 2.9 格，看起來是三個點）。
+ */
+export const DOOR_RUNE_SPACING = 5;
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : 0);
 
@@ -49,9 +55,10 @@ const now = () => (typeof performance !== "undefined" ? performance.now() : 0);
  * renderW＝內部解析度的寬（預設 RENDER_W；Infinity＝照裝置像素，量測頁比較用）；atlas＝貼圖集（測試可以給一份暖好的）。
  * quality＝畫面品質 { dof, shadows }（玩家設定的景深、影子；不給＝都開）。
  * overlayLayer＝覆蓋層的畫布（hd2d/overlay_canvas.js；疊在 #game 上面、畫在後製之後）；不給＝不畫（node 的測試），覆蓋層的資料照樣進場景描述。
+ * fxHold＝一次性特效照 30 fps 畫（fx_paint.js 的 hold；預設打開，票 #53）；false＝每幀都畫（量測頁 &fxhold=0 對照、逐幀比像素的測試）。
  * three.js 的後端要先載入：用 create_view.js 的 createView（會先 import three_scene.js 再交給這裡）。
  */
-export function createHd2dView(canvas, { assets, content = null, backend, renderW = RENDER_W, atlas = createAtlas(), quality: q0 = {}, overlayLayer = null, fxModules = null }) {
+export function createHd2dView(canvas, { assets, content = null, backend, renderW = RENDER_W, atlas = createAtlas(), quality: q0 = {}, overlayLayer = null, fxModules = null, fxHold = true }) {
   if (!backend) throw new Error("createHd2dView 要給 backend（瀏覽器裡用 create_view.js 的 createView）");
   const director = createCameraDirector({ dom: true }); // 過場的電影黑邊、首領名稱字卡（DOM 疊層）
   const rig = createCameraRig({ director });
@@ -77,8 +84,8 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
     return scenery;
   }
   // 戰鬥特效（#34，fx_layer.js）：事件 → 配方 → 播放器 → 特效頁。fxModules＝已載入的特效模組（node 測試給；不給＝用到才載入，讀取畫面 preloadAllFx 先載好）
-  const effects = createFxLayer({ assets, content, atlas, spriteAsset: (id) => spriteAsset(id), poseOf: (e) => poses.get(e.id) ?? null, time: () => rig.time, modules: fxModules });
-  const roomFx = createRoomFx(effects.rc); // 房門、出口、傳送祭壇的 pixelfx（跟舊畫面同一份 room_fx.js，畫進新畫面的特效層；#38）
+  const effects = createFxLayer({ assets, content, atlas, spriteAsset: (id) => spriteAsset(id), poseOf: (e) => poses.get(e.id) ?? null, time: () => rig.time, modules: fxModules, hold: fxHold }); // fxHold：一次性特效照 30 fps 畫（票 #53；量測頁 &fxhold=0 可以關掉對照）
+  const roomFx = createRoomFx(effects.rc, { runeSpacing: DOOR_RUNE_SPACING }); // 房門、出口、傳送祭壇的 pixelfx（跟舊畫面同一份 room_fx.js，畫進新畫面的特效層；#38）
   let size = { W: 0, H: 0, scale: 1 };
   const stats = { update: 0, describe: 0, paint: 0, uploads: 0, uploadBytes: 0, upload: 0, billboards: 0, submit: 0, cards: 0, overlay: 0, fx: 0, fxPaint: 0, fxPixels: 0 };
 

@@ -1,6 +1,7 @@
 // 特效的擺法（HD-2D，票 #34）：每個用到的特效在新畫面裡怎麼放進場景——形狀在地面上的「貼地」（ground）、往上長的「立起來」（stand）。
 // 這是特效事實的一部分（每個特效自己的事）：從 src/content/fx_facts.js 拿（fxPlace、placeOf、fxMixed）；配方可以用 place 蓋掉單一用法。
-// 舊畫面不讀它（只有 ?view=hd2d 的新畫面照它擺）。做法、判斷原則與混合型的清單：docs/hd2d/S6_FX_PLACEMENT.md；拆成兩層（FX_SPLIT）：docs/hd2d/S12_FX_COMPARE.md。
+// 舊畫面不讀它（只有 ?view=hd2d 的新畫面照它擺）。做法、判斷原則與混合型的清單：docs/hd2d/S6_FX_PLACEMENT.md；拆成兩層（FX_SPLIT）：docs/hd2d/S12_FX_COMPARE.md；
+// 貼地時模組自己壓平（FX_FLATTEN）：docs/hd2d/F3_QUAKE_FX_PERF.md。
 // 新增一個特效：在下面兩張表挑一張登記（漏寫 tests/fx_placement.test.mjs 會指出是哪一個）。
 
 /**
@@ -73,6 +74,14 @@ const SPLIT = {
   "custom/earth-spike": { how: "part" }, // 地上發光的裂縫貼地；岩刺、碎石、塵土（後面、前面兩層）立起來
 };
 
+/**
+ * 貼地時模組自己壓平（票 #53）：貼地的自製模組裡，畫的那一刻認得選項 part: "ground"＋sq 的——地上的位置照 sq 重新壓（新畫面給 1＝真的圓），
+ * 「往上」的東西（震起來的石塊、跳起來的碎石）不往上畫。新畫面就不用把整塊前後拉長 1 ÷ tilt（拉長的像素看起來像立著的方塊、往上跳變成往北飄）。
+ * 只有新畫面的特效頁讀（src/render/hd2d/fx_paint.js 的 layersOf）；舊畫面不給 part，模組照舊。
+ */
+const FLATTEN = ["custom/quake-ring"];
+
 export const FX_PLACEMENT = { ground: GROUND, stand: STAND };
 export const FX_MIXED = MIXED;
 export const FX_SPLIT = SPLIT;
+export const FX_FLATTEN = FLATTEN;

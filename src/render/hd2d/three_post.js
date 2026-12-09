@@ -1,11 +1,13 @@
 // HD-2D 的光影與後製（three.js 那一層）：場景先畫到一張有深度的貼圖，再照場景描述的 post（post_desc.js）做——
+//   0. 場景畫兩次（同一個鏡頭、同一份深度）：一般那一層（立牌、地形、特效的顏色那一半、預警的底色）畫到有深度的貼圖；
+//      自發光那一層（EMISSIVE_LAYER：特效的光那一半、預警的外框、地面記號的光）畫到另一張「自發光」貼圖——同 1.10 的 emissive 畫布（issue #51）。
 //   1. 合成（全解析度）：從深度還原每個像素在世界裡的位置（地形與樹存的是「地面深度」，depth_rule.js pointFromDepth）→ 找「腳底」（post_desc.js 的 footOf，同一個算法）→
-//      光＝環境光（影子裡剩 shadowDark）＋光照圖（three_lights.js）→ 1.10 的柔性上限 → 乘上顏色；霧（離鏡頭遠、低於地面）；景深的模糊程度寫在 alpha。
+//      光＝環境光（影子裡剩 shadowDark）＋光照圖（three_lights.js）→ 1.10 的柔性上限 → 乘上顏色；霧（離鏡頭遠、低於地面）；再加自發光（post_desc.js composePixel）；景深的模糊程度寫在 alpha。
 //   2. 景深：一半解析度的模糊畫面（橫、直各一次），最後照模糊程度混合（玩家設定關掉＝這兩步不做）。
-//   3. 泛光：四分之一解析度取亮部、模糊，再往下一半模糊一次，兩張照 1.10 的比例加回去（1.10 的 620 寬畫面的一半／四分之一＝這裡 1240 寬的四分之一／八分之一）。
+//   3. 泛光：四分之一解析度取亮部（真的很亮的地方＋自發光，post_desc.js bloomSource）、模糊，再往下一半模糊一次，兩張照 1.10 的比例加回去（1.10 的 620 寬畫面的一半／四分之一＝這裡 1240 寬的四分之一／八分之一）。
 //   2、3 的「一半／四分之一／八分之一」都照參考寬 POST_REF_W（1240）算，畫面再寬也一樣（S13）。
 //   4. 最後（畫到螢幕）：衝擊波扭曲、色差、泛光、調色、褪色、柔和色調映射、暈影、白閃、顆粒——數字照 1.10 的 src/render/post.js FINAL。
-// 「不受光」的東西（預警、之後的特效）：材質用 markUnlit，畫的時候把 alpha 往下壓，合成時那裡不乘光（1.10 是另外畫進自發光那一張）。
+// 手感常數（泛光門檻、強度、影子深淺）在 post_desc.js 的 LOOK，這裡只照著用。
 // 覆蓋層（#37：血條、傷害數字…）畫在這一切之後，不會被景深、泛光弄糊。
 // 呼叫者：three_scene.js（resize、每幀 render）。docs/hd2d/S8_LIGHT_POST.md。
 
@@ -13,18 +15,17 @@ import * as THREE from "../../vendor/three/three.module.min.js";
 import { createLightMap } from "./three_lights.js";
 import { TREE_PULL } from "./depth_rule.js";
 import { TREE_LEAN } from "./scenery.js";
+import { LOOK } from "./post_desc.js";
 
-/** 不受光的材質：顏色照原本的混合，alpha 改成「把底下的 alpha 壓低」（clear 的 alpha＝1＝受光）。three_scene.js 的預警、之後的特效用。 */
-export function markUnlit(material) {
-  const additive = material.blending === THREE.AdditiveBlending;
-  material.blending = THREE.CustomBlending;
-  material.blendEquation = THREE.AddEquation;
-  material.blendSrc = THREE.SrcAlphaFactor;
-  material.blendDst = additive ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor;
-  material.blendEquationAlpha = THREE.AddEquation;
-  material.blendSrcAlpha = THREE.ZeroFactor;
-  material.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
-  return material;
+/** 自發光那一層的編號（three.js 的 layers）：鏡頭平常只看第 0 層，自發光那一次畫才看這一層。 */
+export const EMISSIVE_LAYER = 1;
+/**
+ * 自發光的網格（同 1.10 畫進 emissive 畫布的東西：特效的光那一半、預警的外框、地面記號的光）：只放在自發光那一層——
+ * 不畫進受光的畫面、不乘光照圖，合成時加上去，泛光照 1.10 的比例取它。材質用加亮混色（fx_mesh.js、three_scene.js 呼叫）。
+ */
+export function markEmissive(mesh) {
+  mesh.layers.set(EMISSIVE_LAYER);
+  return mesh;
 }
 
 /**
@@ -41,7 +42,7 @@ const COMPOSITE = /* glsl */ `
 #define TREE_PULL ${TREE_PULL.toFixed(4)}
 #define TREE_SIN ${Math.sin((TREE_LEAN * Math.PI) / 180).toFixed(6)}
 #define TREE_COS ${Math.cos((TREE_LEAN * Math.PI) / 180).toFixed(6)}
-uniform sampler2D tScene, tDepth, tLight, tTerrain;
+uniform sampler2D tScene, tDepth, tLight, tTerrain, tGlow;
 uniform mat4 uInvViewProj;
 uniform vec3 uEye, uUp, uFwd, uLightRect, uAmbient, uFogColor;
 uniform vec4 uTerrain;      // (x0, y0, cell, 0)
@@ -56,8 +57,9 @@ vec4 terr(vec2 p) { return texture2D(tTerrain, ((p - uTerrain.xy) / uTerrain.z +
 float blurAt(vec4 t) { return max(smoothstep(uDof.z, uDof.w, -t.x), smoothstep(uDof.x, uDof.y, t.y)); }
 void main() {
   vec4 s = texture2D(tScene, vUv);
+  vec3 glow = texture2D(tGlow, vUv).rgb; // 自發光：不乘光、不進霧，最後加上去（1.10 的 s × l ＋ e）
   float depth = texture2D(tDepth, vUv).x;
-  if (depth >= 0.99999) { gl_FragColor = vec4(uFogColor, 1.0); return; }
+  if (depth >= 0.99999) { gl_FragColor = vec4(uFogColor + glow, 1.0); return; }
   vec4 w = uInvViewProj * vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
   vec3 pv = w.xyz / w.w; // 視線上「真的深度」＝存的值的那一點：角色的立牌（整片＝腳底的深度、面向鏡頭）就是立牌上那一點
   // 地面深度（depth_rule.js，issue #52）：地形與樹存的是「正下方地面那一點」的深度 → 換成世界 y → 同一條視線上世界 y 一樣的點（地形：就是地形上那一點）
@@ -108,11 +110,11 @@ void main() {
   vec3 raw = uAmbient * mix(uShadowDark, 1.0, lit) + texture2D(tLight, (foot - uLightRect.xy) / uLightRect.z * 0.5 + 0.5).rgb;
   raw = min(raw, vec3(1.0));
   vec3 l = raw * 2.0 * 1.6 / (1.0 + 1.2 * raw);
-  vec3 col = s.rgb * mix(vec3(1.0), l, s.a);
+  vec3 col = s.rgb * l;
   // 霧：離鏡頭遠的、低於地面的（斷崖下面）
   float f = smoothstep(uFog.x, uFog.y, distance(p, uEye)) * uFog.z;
   f = max(f, smoothstep(uFogBelow.x, uFogBelow.y, -min(p.y, ft.x)) * uFog.w);
-  col = mix(col, uFogColor, f);
+  col = mix(col, uFogColor, f) + glow;
   gl_FragColor = vec4(col, uMarch.w > 0.5 ? coc : 0.0);
 }`;
 
@@ -128,28 +130,28 @@ void main() {
   gl_FragColor = c;
 }`;
 
-// 取亮部（同 1.10 的 BRIGHT：亮的 ×0.45＋不受光的部分 ×0.75）
+// 取亮部（同 1.10 的 BRIGHT：真的很亮的地方 × bloomBright＋自發光 × bloomEmissive；post_desc.js bloomSource）
 // spread＝0：四分之一解析度剛好是畫面的 1/4（畫面 ≤ 參考寬）→ 四個雙線性取樣＝16 個像素，同 #36。
 // spread > 0：畫面比參考寬大，一格泛光蓋住畫面 4 格以上 → 4×4 個雙線性取樣、間隔 spread 個畫面像素，整格都取到（小亮點才不會時有時無；S13）。
 const BRIGHT = /* glsl */ `
-uniform sampler2D tLit, tScene; uniform vec2 texel; uniform float spread; varying vec2 vUv;
+uniform sampler2D tLit, tGlow; uniform vec2 texel; uniform float spread; uniform vec4 uLook; varying vec2 vUv; // uLook＝(門檻, knee, 很亮的取幾成, 自發光取幾成)
 void main() {
-  vec3 c = vec3(0.0); float un = 0.0;
+  vec3 c = vec3(0.0), e = vec3(0.0);
   if (spread <= 0.0) {
     for (int i = 0; i < 4; i++) { // 四分之一解析度：四個雙線性取樣＝16 個像素
       vec2 o = vec2(i == 1 || i == 3 ? 1.0 : -1.0, i >= 2 ? 1.0 : -1.0) * texel;
-      c += texture2D(tLit, vUv + o).rgb; un += 1.0 - texture2D(tScene, vUv + o).a;
+      c += texture2D(tLit, vUv + o).rgb; e += texture2D(tGlow, vUv + o).rgb;
     }
-    c *= 0.25; un *= 0.25;
+    c *= 0.25; e *= 0.25;
   } else {
     for (int i = 0; i < 16; i++) {
       vec2 o = (vec2(float(i - (i / 4) * 4), float(i / 4)) - 1.5) * spread * texel;
-      c += texture2D(tLit, vUv + o).rgb; un += 1.0 - texture2D(tScene, vUv + o).a;
+      c += texture2D(tLit, vUv + o).rgb; e += texture2D(tGlow, vUv + o).rgb;
     }
-    c *= 0.0625; un *= 0.0625;
+    c *= 0.0625; e *= 0.0625;
   }
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
-  gl_FragColor = vec4(c * smoothstep(0.72, 1.07, lum) * 0.45 + c * un * 0.75, 1.0);
+  gl_FragColor = vec4(c * smoothstep(uLook.x, uLook.x + uLook.y, lum) * uLook.z + e * uLook.w, 1.0);
 }`;
 
 // 最後：照 1.10 的 FINAL
@@ -157,6 +159,7 @@ const FINAL = /* glsl */ `
 uniform sampler2D tLit, tBlur, tBloomA, tBloomB;
 uniform vec2 res;
 uniform float time, aberration, flash, bloomStrength, desat, dofOn;
+uniform vec2 bloomMix; // 四分之一、八分之一那兩張各乘多少（post_desc.js LOOK）
 uniform vec3 flashColor;
 uniform vec4 wave;
 varying vec2 vUv;
@@ -181,7 +184,7 @@ void main() {
     vec2 off = c * aberration * 0.012;
     col = vec3(sharpOrSoft(q + off).r, sharpOrSoft(q).g, sharpOrSoft(q - off).b);
   } else col = sharpOrSoft(q);
-  col += (texture2D(tBloomA, q).rgb * 0.65 + texture2D(tBloomB, q).rgb * 0.8) * bloomStrength;
+  col += (texture2D(tBloomA, q).rgb * bloomMix.x + texture2D(tBloomB, q).rgb * bloomMix.y) * bloomStrength;
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
   col *= mix(vec3(0.86, 0.98, 1.08), vec3(1.08, 1.0, 0.86), smoothstep(0.15, 0.8, lum)); // 暗部偏青藍、亮部偏暖金
   col = mix(col, vec3(lum), desat);
@@ -216,17 +219,17 @@ export function createPost(renderer) {
   const lightMap = createLightMap(renderer);
   const v2 = () => new THREE.Vector2(), v3 = () => new THREE.Vector3(), v4 = () => new THREE.Vector4();
   const composite = mat(COMPOSITE, {
-    tScene: { value: null }, tDepth: { value: null }, tLight: { value: lightMap.target.texture }, tTerrain: { value: null },
+    tScene: { value: null }, tDepth: { value: null }, tLight: { value: lightMap.target.texture }, tTerrain: { value: null }, tGlow: { value: null },
     uInvViewProj: { value: new THREE.Matrix4() }, uEye: { value: v3() }, uUp: { value: v3() }, uFwd: { value: v3() }, uLightRect: { value: lightMap.rect }, uAmbient: { value: v3() }, uFogColor: { value: v3() },
     uTerrain: { value: v4() }, uTerrainSize: { value: v2() }, uDof: { value: v4() }, uMarch: { value: v4() }, uFog: { value: v4() }, uFogBelow: { value: v2() },
     uShadows: { value: 1 }, uShadowDark: { value: 0.6 }, uHasTerrain: { value: 0 },
   });
   const blur = mat(BLUR, { tMap: { value: null }, dir: { value: v2() } });
-  const bright = mat(BRIGHT, { tLit: { value: null }, tScene: { value: null }, texel: { value: v2() }, spread: { value: 0 } });
+  const bright = mat(BRIGHT, { tLit: { value: null }, tGlow: { value: null }, texel: { value: v2() }, spread: { value: 0 }, uLook: { value: new THREE.Vector4(LOOK.bloomThreshold, LOOK.bloomKnee, LOOK.bloomBright, LOOK.bloomEmissive) } });
   const final = mat(FINAL, {
     tLit: { value: null }, tBlur: { value: null }, tBloomA: { value: null }, tBloomB: { value: null }, res: { value: v2() },
     time: { value: 0 }, aberration: { value: 0 }, flash: { value: 0 }, bloomStrength: { value: 0.85 }, desat: { value: 0 }, dofOn: { value: 1 },
-    flashColor: { value: v3() }, wave: { value: v4() },
+    flashColor: { value: v3() }, wave: { value: v4() }, bloomMix: { value: new THREE.Vector2(LOOK.bloomNear, LOOK.bloomFar) },
   });
 
   let rt = null, w = 0, h = 0, rw = 0, rh = 0; // rw×rh＝模糊用的「參考大小」：畫面比 POST_REF_W 寬時照 POST_REF_W 算（S13）
@@ -238,8 +241,10 @@ export function createPost(renderer) {
     if (rt) for (const t of Object.values(rt)) t.dispose();
     const lin = { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, depthBuffer: false };
     const hw = Math.max(2, rw >> 1), hh = Math.max(2, rh >> 1), qw = Math.max(2, rw >> 2), qh = Math.max(2, rh >> 2), ew = Math.max(2, rw >> 3), eh = Math.max(2, rh >> 3);
+    const depth = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     rt = {
-      scene: new THREE.WebGLRenderTarget(w, h, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) }),
+      scene: new THREE.WebGLRenderTarget(w, h, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, depthTexture: depth }),
+      glow: new THREE.WebGLRenderTarget(w, h, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, depthTexture: depth }), // 自發光：跟場景共用同一份深度（被前面的東西擋住的光不畫），只測不寫
       lit: new THREE.WebGLRenderTarget(w, h, lin),
       halfA: new THREE.WebGLRenderTarget(hw, hh, lin), halfB: new THREE.WebGLRenderTarget(hw, hh, lin),
       qA: new THREE.WebGLRenderTarget(qw, qh, lin), qB: new THREE.WebGLRenderTarget(qw, qh, lin),
@@ -264,7 +269,20 @@ export function createPost(renderer) {
     composite.uniforms.uTerrainSize.value.set(t.cols, t.rows);
   }
 
-  const size = new THREE.Vector2(), inv = new THREE.Matrix4();
+  const size = new THREE.Vector2(), inv = new THREE.Matrix4(), black = new THREE.Color(0, 0, 0), keepColor = new THREE.Color();
+  /** 自發光那一次：只畫 EMISSIVE_LAYER，畫到 rt.glow（先清成黑色；深度是場景剛畫好的那一份，不清）。 */
+  function drawGlow(scene, camera) {
+    const mask = camera.layers.mask, autoClear = renderer.autoClear, keepAlpha = renderer.getClearAlpha();
+    renderer.getClearColor(keepColor);
+    renderer.setRenderTarget(rt.glow);
+    renderer.setClearColor(black, 1);
+    renderer.clear(true, false, false);
+    renderer.autoClear = false;
+    camera.layers.set(EMISSIVE_LAYER);
+    renderer.render(scene, camera);
+    camera.layers.mask = mask; renderer.autoClear = autoClear;
+    renderer.setClearColor(keepColor, keepAlpha);
+  }
   return {
     /**
      * 畫一幀：scene 用 camera 畫到有深度的貼圖，再照 desc.post 做光影與後製、畫到螢幕。
@@ -278,9 +296,10 @@ export function createPost(renderer) {
       lightMap.draw(desc, groundLights);
       renderer.setRenderTarget(rt.scene);
       renderer.render(scene, camera);
+      drawGlow(scene, camera);
       // 合成
       syncTerrain(desc.scenery, desc.sceneShadow);
-      cu.tScene.value = rt.scene.texture; cu.tDepth.value = rt.scene.depthTexture; cu.tTerrain.value = terrTex; cu.uHasTerrain.value = terrTex ? 1 : 0;
+      cu.tScene.value = rt.scene.texture; cu.tDepth.value = rt.scene.depthTexture; cu.tGlow.value = rt.glow.texture; cu.tTerrain.value = terrTex; cu.uHasTerrain.value = terrTex ? 1 : 0;
       inv.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
       cu.uInvViewProj.value.copy(inv);
       cu.uEye.value.set(...desc.camera.eye); cu.uUp.value.set(...desc.camera.up); cu.uFwd.value.set(...desc.camera.forward);
@@ -294,7 +313,7 @@ export function createPost(renderer) {
       if (P.dof.on) { blurPass(rt.lit, rt.halfA, 1.5, 0, rw, rh); blurPass(rt.halfA, rt.halfB, 0, 1.5); }
       // 泛光：四分之一解析度
       // 畫面 ≤ 參考寬：同 #36（±1 個畫面像素、四個取樣）；更寬：4×4 個取樣、間隔 寬÷參考寬 個畫面像素，蓋滿一格泛光（＝畫面的 4 × 寬÷參考寬 格）
-      bright.uniforms.tLit.value = rt.lit.texture; bright.uniforms.tScene.value = rt.scene.texture;
+      bright.uniforms.tLit.value = rt.lit.texture; bright.uniforms.tGlow.value = rt.glow.texture;
       bright.uniforms.texel.value.set(1 / w, 1 / h); bright.uniforms.spread.value = w > rw ? w / rw : 0;
       pass(bright, rt.qA);
       blurPass(rt.qA, rt.qB, 1, 0); blurPass(rt.qB, rt.qA, 0, 1); // 同 1.10 的 halfA
