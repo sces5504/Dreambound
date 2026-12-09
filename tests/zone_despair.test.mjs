@@ -5,10 +5,11 @@ import { stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { AZURAK_MOVES } from "../src/sim/batches/zone_despair_boss.js";
 import { safeZoneOf } from "../src/sim/batches/zone_despair_boss_hard.js";
-import { pointInPoly, hitsArcDonut } from "../src/sim/batches/zone_despair_kit.js";
+import { pointInPoly, hitsArcDonut, arcDonutTelegraph, screenAngle } from "../src/sim/batches/zone_despair_kit.js";
+import { shapeHits } from "../src/sim/areas.js";
 import { PAINTERS } from "../src/render/draw_world.js";
 import despairPack from "../src/render/zone_packs/zone_despair.js";
-import { sharedContent, idle, enemyArena, bossArena } from "./arena.mjs";
+import { sharedContent, idle, enemyArena, bossArena, emptyRoom, placeEnemy } from "./arena.mjs";
 
 const content = sharedContent();
 const BOSS = "enemy.despair_azurak";
@@ -330,7 +331,97 @@ const tests = {
     t.ok(!hitsArcDonut(0, 0, 8, 23, up, 45, 15, 0, 0.3), "扇環外");
     t.ok(pointInPoly(0.5, 0.5, [[0, 0], [1, 0], [1, 1], [0, 1]]) && !pointInPoly(2, 0.5, [[0, 0], [1, 0], [1, 1], [0, 1]]), "多邊形");
   },
+
+  // 票 #57（使用者決定 2026-12-09，跟規格不同）：環弧踐踏的命中把英雄當成一個點；怪物照舊算自己的半徑。
+  "環弧踐踏：英雄當成一個點——站在兩圈之間、身體邊緣蓋到環（不到英雄半徑）不會被打，腳進到環裡會"(t) {
+    // 圖案 2：環 8–12、14–18、20–24（南邊量），12–14 是兩圈之間的空隙
+    const r = sharedContent().get("hero.verdedge").params.radius ?? 0.46;
+    const cases = [
+      { d: 12 + r * 0.6, hit: false, what: "離內圈外緣 0.6 個英雄半徑（身體蓋到環）" },
+      { d: 14 - r * 0.6, hit: false, what: "離外圈內緣 0.6 個英雄半徑（身體蓋到環）" },
+      { d: 13, hit: false, what: "空隙正中間" },
+      { d: 11.9, hit: true, what: "腳在 8–12 的環裡" },
+      { d: 14.1, hit: true, what: "腳在 14–18 的環裡" },
+    ];
+    for (const c of cases) {
+      const evs = stompOnce(2, (w, b) => ({ x: b.x, y: b.y + c.d }));
+      const got = evs.some((e) => e.kind === "hit" && e.targetType === "hero" && e.tag === "azurakGlobal");
+      t.eq(got, c.hit, `${c.what}（離中心 ${c.d.toFixed(2)}）`);
+    }
+  },
+
+  "環弧踐踏：怪物照舊算自己的半徑（身體邊緣蓋到環就被打）"(t) {
+    let rat = null, boss = null;
+    const evs = stompOnce(2, (w, b) => ({ x: b.x - 13, y: b.y }), (w, b) => {
+      boss = b;
+      rat = placeEnemy(w, "enemy.despair_rat", 0, 0, { scale: { hp: 1000, damage: 0 } });
+      rat.spawning = false;
+    }, (w, b) => { rat.x = b.x; rat.y = b.y + 12 + rat.r * 0.6; rat.action = null; rat.ai.nextThink = Infinity; });
+    const hit = evs.find((e) => e.kind === "hit" && e.targetId === rat.id && e.tag === "azurakGlobal");
+    t.ok(hit, `怪物（半徑 ${rat.r}）離環 0.6 個半徑也被打`);
+    const d = hit ? Math.hypot(hit.x - boss.x, hit.y - boss.y) : 0;
+    t.ok(d > 12.05 && d < 12 + rat.r, `被打的那一刻腳在環外、身體蓋到環（離中心 ${d.toFixed(2)}）`);
+  },
+
+  "環弧踐踏的預警＝真正的判定（腳的位置）：圖案 0、1（反向半徑）、4（斜向扇環）、5、10（100° 扇環）、12（30 塊小扇環）"(t) {
+    const pats = content.get(BOSS).params.moves.stompGlobal.patterns;
+    for (const idx of [0, 1, 4, 5, 10, 12]) {
+      const w = emptyRoom({ room: "room.despair_greatbell", seed: 7 });
+      const cx = 0, cy = 0;
+      const before = new Set(w.entities.map((e) => e.id));
+      for (const [base, arc, inner, outer] of pats[idx]) arcDonutTelegraph(w, null, cx, cy, inner, outer, screenAngle(base), arc, 1.2, "boss");
+      const shapes = w.entities.filter((e) => e.type === "area" && !before.has(e.id)).map((e) => e.shape);
+      const bad = [];
+      let checked = 0;
+      for (let x = -30; x <= 30; x += 0.5) for (let y = -30; y <= 30; y += 0.5) {
+        if (nearArcDonutEdge(pats[idx], cx, cy, x, y, 0.5)) continue; // 小矩形拼圓的鋸齒（±0.2 格內外）
+        checked++;
+        const drawn = shapes.some((s) => shapeHits(s, x, y, 0));
+        const real = pats[idx].some(([base, arc, inner, outer]) => hitsArcDonut(cx, cy, inner, outer, screenAngle(base), arc, x, y, 0));
+        if (drawn !== real) bad.push(`(${x}, ${y}) ${real ? "會被打但沒畫" : "畫了但打不到"}`);
+      }
+      t.ok(checked > 10000, `圖案 ${idx} 量了 ${checked} 點`);
+      t.eq(bad.length, 0, `圖案 ${idx}：${bad.slice(0, 4).join("、")}`);
+    }
+  },
 };
+
+/** 點 (x, y) 離圖案裡任何一塊扇環的邊（內外圈、扇形兩側）不到 margin 格。 */
+function nearArcDonutEdge(pattern, cx, cy, x, y, margin) {
+  const d = Math.hypot(x - cx, y - cy);
+  return pattern.some(([base, arc, inner, outer]) => {
+    const lo = Math.min(inner, outer), hi = Math.max(inner, outer);
+    if (Math.abs(d - hi) < margin || (lo > 0.01 && Math.abs(d - lo) < margin)) return true;
+    if (arc >= 359 || d > hi + margin || d < lo - margin) return false;
+    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(y - cy, x - cx) - screenAngle(base)), Math.cos(Math.atan2(y - cy, x - cx) - screenAngle(base))));
+    return Math.abs(Math.sin(Math.abs(off - (arc / 2) * Math.PI / 180)) * d) < margin && Math.abs(off - (arc / 2) * Math.PI / 180) < Math.PI / 2;
+  });
+}
+
+/**
+ * 首領房：放一次環弧踐踏、固定第 idx 個圖案、只打一波（同對照頁 demos/hd2d_despair/scene.js 的做法），英雄每個 tick 釘在 place(w, 首領) 的位置。
+ * setup(w, 首領)＝施放前做的事；each(w, 首領)＝每個 tick 做的事。拿掉這一招開頭推鏡給英雄的無敵（不然第一波落在無敵裡）。回傳這一招期間的事件。
+ */
+function stompOnce(idx, place, setup = null, each = null) {
+  const w = arena(BOSS, { boss: true });
+  const b = bossReady(w);
+  untilIdle(w, b);
+  setup?.(w, b);
+  const m = b.moves.stompGlobal;
+  b.moves = { ...b.moves, stompGlobal: { ...m, patterns: [m.patterns[idx], m.patterns[idx]], waveCount: 1, waveCountMagnitude: 0 } }; // 複本：共用的內容資料不動
+  const from = w.seq;
+  AZURAK_MOVES.stompGlobal(w, b);
+  for (const h of w.heroes) h.cameraInvulnUntil = 0;
+  for (let i = 0; i < 60 * 6; i++) {
+    const p = place(w, b);
+    w.hero.x = p.x; w.hero.y = p.y;
+    each?.(w, b);
+    stepWorld(w, idle());
+    heal(w);
+    b.ai.nextThink = Infinity;
+  }
+  return w.eventLog.filter((e) => e.seq > from);
+}
 
 // 每種一般敵人（含小頭目版本）：放進房間打 20 秒，要出招、打到英雄、不出錯
 for (const id of REGULAR) {

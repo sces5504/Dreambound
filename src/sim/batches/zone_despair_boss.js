@@ -268,13 +268,17 @@ function guardShell(world, e, m) {
   spawnArea(world, { source: e, shape: { kind: "circle", x: p.x, y: p.y, r: m.shellRadius }, delay: landT + m.shellDelay, ...dmgOf(e, m.shellCoef, m.shellStat), style: "heavy", tags: { skill: "azurakShell", unblockable: true }, knockback: m.shellKnockback, onResolve: (w) => emit(w, "bomb.explode", { x: p.x, y: p.y, r: m.shellRadius }) });
 }
 
-/** 環弧踐踏的命中：所有圖案的聯集，每個單位每波一次（英雄 2 AP＋緩速＋暈眩；怪物＝最大生命 25–50%）。 */
+/**
+ * 環弧踐踏的命中：所有圖案的聯集，每個單位每波一次（英雄 2 AP＋緩速＋暈眩；怪物＝最大生命 25–50%）。
+ * m.heroAsPoint（使用者決定 2026-12-09，跟規格不同；票 #57）：英雄當成一個點（腳在環裡才算）；怪物照規格算自己的半徑。
+ */
 function globalStompHit(world, e, m, pats) {
   emit(world, "boss.land", { x: e.x, y: e.y });
   emit(world, "area.hit", { areaId: 0, shape: { kind: "circle", x: e.x, y: e.y, r: 8 }, style: "boss", team: "enemy", tag: "azurakGlobal" });
   for (const t of world.entities.slice()) {
     if (!t.alive || t === e || !t.hittable || t.spawning || !(t.type === "hero" || t.type === "enemy")) continue;
-    if (!pats.some(([base, arc, inner, outer]) => hitsArcDonut(e.x, e.y, inner, outer, screenAngle(base), arc, t.x, t.y, t.r))) continue;
+    const tr = t.type === "hero" && m.heroAsPoint ? 0 : t.r;
+    if (!pats.some(([base, arc, inner, outer]) => hitsArcDonut(e.x, e.y, inner, outer, screenAngle(base), arc, t.x, t.y, tr))) continue;
     if (t.type === "hero") {
       const r = dealDamage(world, { source: e, target: t, base: enemyDamage(e, m.coef, m.stat), type: "magic", tags: { skill: "azurakGlobal", unblockable: true }, knockup: m.knockup, origin: { x: e.x, y: e.y }, hitstop: 0.05 });
       if (r) { applyStatus(world, t, "slow", { duration: m.slowTime, amount: m.slow, source: e }); applyStatus(world, t, "stun", { duration: m.heroStun, source: e }); }
