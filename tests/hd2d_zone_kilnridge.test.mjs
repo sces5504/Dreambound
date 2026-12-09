@@ -173,8 +173,8 @@ export default {
     t.ok(moss / n < 70, `升高的岩脊頂平均亮度 ${Math.round(moss / n)}（暗玄武岩）`);
   },
 
-  "北、東、西的岩脊比地板明顯高（決定 24）：往上的牆多的 0047、0048、首領房，以及補充包八成是基準面（內外量到同一個低的面）的 0037 也照沒判定高起來；地板外 1.5–3 單位升高那一側的頂點，七成以上高 ≥ 1.6": (t) => {
-    for (const room of ["room.spec_0047", "room.spec_0048", BOSS_ROOM, "room.spec_0037"]) {
+  "往上的牆多的 0047、0048、首領房岩脊比地板明顯高（決定 24）：地板外 1.5–3 單位升高那一側的頂點，七成以上高 ≥ 1.6；補充包八成是基準面的 0037 照補充包往下（使用者 2026-12-10，BASE_PLANE \"down\"）": (t) => {
+    for (const room of ["room.spec_0047", "room.spec_0048", BOSS_ROOM]) {
       const ter = sceneryOf(room).sc.terrain;
       let n = 0, high = 0;
       for (let i = 0; i < ter.heights.length; i++) {
@@ -184,11 +184,11 @@ export default {
       }
       t.ok(n > 100 && high / n > 0.7, `${room}：岩脊 ${high}／${n} 個頂點高 ≥ 1.6`);
     }
-    // 0037 的基準面當沒判定（BASE_PLANE）：地板外 1.5–3 單位升高那一側只有少數是「低一層的地面」（照往下畫的話將近六成）
+    // 0037 的基準面照補充包往下：地板外 1.5–3 單位那一圈將近六成是「低一層的地面」（當沒判定的話不到兩成五）
     const ter = sceneryOf("room.spec_0037").sc.terrain;
     let n = 0, low = 0;
     for (let i = 0; i < ter.heights.length; i++) { if (!ter.rise[i] || ter.dist[i] < 1.5 || ter.dist[i] > 3) continue; n++; if (ter.surf[i] === SURF.FLOOR_LOW) low++; }
-    t.ok(low / n < 0.25, `0037：低一層的地面 ${low}／${n}`);
+    t.ok(low / n > 0.45, `0037：低一層的地面 ${low}／${n}`);
   },
 
   "大岩堆壓進地形（第五輪決定 27）：規格的大岩堆（SlicedRocksGath…）是地形的一部分（mat＝1、高出地面），不再是一片寬的立牌；也不蓋住熔溝": (t) => {

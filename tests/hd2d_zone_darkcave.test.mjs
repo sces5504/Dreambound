@@ -139,8 +139,17 @@ export default {
     for (const room of ["room.spec_0111", "room.spec_0113"]) t.eq(sceneryOf(room).sc.terrain.surf.filter((v) => v === SURF.FOG).length, 0, `${room} 沒有沒支撐的邊：不該有深坑`);
   },
 
-  "北、東、西的岩壁比地板明顯高（決定 24）：補充包八成以上是基準面（內外量到同一個低的面）的 0114、0120 也照沒判定高起來；地板外 1.5–3 單位升高那一側的頂點，七成以上高 ≥ 1.6": (t) => {
-    for (const room of ["room.spec_0114", "room.spec_0120", BOSS_ROOM]) {
+  "基準面的往下的崖照補充包往下（使用者 2026-12-10，BASE_PLANE \"down\"）：基準面多的 0114、0120 地板外 1.5–3 單位那一圈多半是低一層的洞底": (t) => {
+    for (const [room, min] of [["room.spec_0114", 0.6], ["room.spec_0120", 0.5]]) {
+      const ter = sceneryOf(room).sc.terrain;
+      let n = 0, low = 0;
+      for (let i = 0; i < ter.heights.length; i++) { if (!ter.rise[i] || ter.dist[i] < 1.5 || ter.dist[i] > 3) continue; n++; if (ter.surf[i] === SURF.FLOOR_LOW) low++; }
+      t.ok(n > 100 && low / n > min, `${room}：低一層的洞底 ${low}／${n}`);
+    }
+  },
+
+  "往上的牆多的首領房仍比地板明顯高（決定 24）：地板外 1.5–3 單位升高那一側的頂點，七成以上高 ≥ 1.6": (t) => {
+    for (const room of [BOSS_ROOM]) {
       const ter = sceneryOf(room).sc.terrain;
       let n = 0, high = 0;
       for (let i = 0; i < ter.heights.length; i++) {
