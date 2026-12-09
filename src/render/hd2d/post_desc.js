@@ -4,7 +4,7 @@
 //   從那個像素在世界裡的位置沿著「鏡頭的上方」往下走，第一次碰到地形的地方。角色的立牌（英雄、敵人、首領）的深度一律是腳底的深度，
 //   所以整張立牌找到的都是自己的腳底；地形的像素找到的就是自己。
 //   地形與樹寫的是「地面深度」（depth_rule.js，issue #52）：著色器先照它還原出地形上那一點（地形的像素）；
-//   找到的腳底不在深度說的那一排＝樹的像素 → 改成沿視線往後、它後面的那一點地形（treeFootOf）。景深＝腳底離戰鬥範圍（可走的地板）多遠＋低於地面多深：
+//   找到的腳底不在深度說的那一排＝樹的像素 → 改用視線跟樹的立牌平面（後仰 TREE_LEAN、腳底那一排）的交點，找回樹自己的腳底。景深＝腳底離戰鬥範圍（可走的地板）多遠＋低於地面多深：
 //   地板上的東西不管多高、離英雄多遠都不糊；土坡深處的樹、斷崖下面才糊。光與影子也照腳底那一點取，一張立牌整張一樣亮。
 // 白閃、色差、褪色、衝擊波：fx_layer.js 的 rc.juice（數字跟 1.10 一樣），畫法照 1.10 的 src/render/post.js FINAL。
 
@@ -80,31 +80,13 @@ export function footOf(t, up, p, dof = DOF) {
 }
 
 /**
- * 樹的像素的腳底（地面深度不是真的深度，沿鏡頭上方找不到自己的腳底）：從那一點沿視線往後（遠離鏡頭）每 0.5 單位一步、最多 16 步，第一次到地形下面的那一點。
- * eye＝鏡頭的位置；p＝像素在世界裡的位置 [x, 高度, y]。找不到＝地形自己。著色器 three_post.js 照同一個算法。
- */
-export function treeFootOf(t, eye, p) {
-  const d = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]], n = Math.hypot(...d);
-  for (let k = 1; k <= 16; k++) {
-    const q = [p[0] + (d[0] / n) * 0.5 * k, p[1] + (d[1] / n) * 0.5 * k, p[2] + (d[2] / n) * 0.5 * k];
-    const h = sampleTerrain(t, "heights", q[0], q[2]);
-    if (q[1] <= h) return { x: q[0], y: q[2], h };
-  }
-  return { x: p[0], y: p[2], h: sampleTerrain(t, "heights", p[0], p[2]) };
-}
-
-/**
  * 景深的模糊程度（0 清楚 … 1 最糊）。sample＝{ foot: { x, y }, footH?, height }（立牌上離腳底 height 單位高的像素）或 { ground: { x, y, h } }（地形的像素）。
  * dof＝describePost 的 dof；t＝這間房的地形（terrain.js）；pose＝鏡頭。
  */
 export function cocAt(dof, t, pose, sample) {
   if (!dof.on) return 0;
   const up = pose.up;
-  if (sample.footH) { // 樹（站在土坡上或斷崖下）：沿視線往後找它後面的地形（three_post.js 同一個算法）
-    const q = [sample.foot.x + up[0] * sample.height, sample.footH + up[1] * sample.height, sample.foot.y + up[2] * sample.height];
-    const f = treeFootOf(t, pose.eye, q);
-    return r4(blurAt(dof, t, f.x, f.y, f.h));
-  }
+  if (sample.footH) return r4(blurAt(dof, t, sample.foot.x, sample.foot.y, sample.footH)); // 樹（站在土坡上或斷崖下）：著色器用視線跟樹的立牌平面的交點找回自己的腳底（three_post.js）
   const p = sample.ground ? [sample.ground.x, sample.ground.h, sample.ground.y]
     : [sample.foot.x + up[0] * sample.height, (sample.footH ?? 0) + up[1] * sample.height, sample.foot.y + up[2] * sample.height];
   return r4(footOf(t, up, p, dof).coc);

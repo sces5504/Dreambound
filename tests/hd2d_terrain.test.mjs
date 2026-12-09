@@ -365,8 +365,8 @@ export default {
         const half = (b.size.w * Math.max(b.anchor.x, 1 - b.anchor.x));
         const near = walk.reduce((m, p) => Math.min(m, Math.hypot(p.x - b.foot.x, p.y - b.foot.y)), 1e9);
         const k = Math.round((b.foot.y - ter.y0) / ter.cell) * ter.cols + Math.round((b.foot.x - ter.x0) / ter.cell);
-        const need = ter.inner[k] ? half * 0.6 + 0.5 : half + 0.5; // 被可走範圍包在中間的土丘：只要樹幹離地板夠遠（樹冠蓋到角色時照 #46 淡出）
-        if (near < need) bad.push(`${id}：樹 ${b.id} 離可走格 ${near.toFixed(2)}（半棵樹寬 ${half.toFixed(2)}${ter.inner[k] ? "，中間的土丘" : ""}）`);
+        const need = ter.enclosed[k] ? half * 0.6 + 0.5 : half + 0.5; // 被可走範圍包在中間的土丘：只要樹幹離地板夠遠（樹冠蓋到角色時照 #46 淡出）
+        if (near < need) bad.push(`${id}：樹 ${b.id} 離可走格 ${near.toFixed(2)}（半棵樹寬 ${half.toFixed(2)}${ter.enclosed[k] ? "，中間的土丘" : ""}）`);
         const ground = ter.heightAt(b.foot.x, b.foot.y);
         if (Math.abs(b.footH - ground) > 0.01) bad.push(`${id}：樹 ${b.id} 腳底高 ${b.footH.toFixed(2)}，地形高 ${ground.toFixed(2)}`);
         if (b.footH < 0) {

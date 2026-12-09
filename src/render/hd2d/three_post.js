@@ -11,6 +11,8 @@
 
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { createLightMap } from "./three_lights.js";
+import { TREE_PULL } from "./depth_rule.js";
+import { TREE_LEAN } from "./scenery.js";
 
 /** 不受光的材質：顏色照原本的混合，alpha 改成「把底下的 alpha 壓低」（clear 的 alpha＝1＝受光）。three_scene.js 的預警、之後的特效用。 */
 export function markUnlit(material) {
@@ -36,6 +38,9 @@ const VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position =
 
 // 合成：光、影子、霧、景深的模糊程度
 const COMPOSITE = /* glsl */ `
+#define TREE_PULL ${TREE_PULL.toFixed(4)}
+#define TREE_SIN ${Math.sin((TREE_LEAN * Math.PI) / 180).toFixed(6)}
+#define TREE_COS ${Math.cos((TREE_LEAN * Math.PI) / 180).toFixed(6)}
 uniform sampler2D tScene, tDepth, tLight, tTerrain;
 uniform mat4 uInvViewProj;
 uniform vec3 uEye, uUp, uFwd, uLightRect, uAmbient, uFogColor;
@@ -85,14 +90,17 @@ void main() {
       prevQ = q; prevD = dq;
     }
     if (best <= 1.0) coc = best; else foot = p.xz;
-    if (!onT && abs(foot.y - gy) > 0.35) { // 找到的腳底不在深度說的那一排＝樹（地面深度不是真的深度）：沿視線往後找它後面的地形
-      vec3 dir = normalize(rd);
-      for (int k = 1; k <= 16; k++) {
-        vec3 q = pf + dir * (0.5 * float(k));
-        vec4 tq = terr(q.xz);
-        if (q.y <= tq.x) { foot = q.xz; ft = tq; coc = blurAt(tq); break; }
+    if (!onT && abs(foot.y - gy) > 0.35) { // 找到的腳底不在深度說的那一排＝樹（地面深度不是真的深度）：視線跟樹的立牌平面（後仰 TREE_LEAN、腳底那一排）的交點
+      float ty = gy + TREE_PULL / uFwd.z; // 樹的深度往鏡頭拉了 TREE_PULL：腳底那一排再往北一點（uFwd.z < 0）
+      float fh = terr(vec2(pf.x, ty)).x;
+      vec3 q = pf;
+      for (int k = 0; k < 2; k++) { // 腳底的高度照交點的 x 再取一次
+        float kk = -(TREE_SIN * (uEye.y - fh) + TREE_COS * (uEye.z - ty)) / (TREE_SIN * rd.y + TREE_COS * rd.z);
+        q = uEye + rd * kk;
+        fh = terr(vec2(q.x, ty)).x;
       }
-      p = pf;
+      foot = vec2(q.x, ty); ft = terr(foot); coc = blurAt(ft);
+      p = q;
     }
   }
   // 光：環境光（影子裡剩幾成）＋光照圖，1.10 的柔性上限（0.5 → 原色）

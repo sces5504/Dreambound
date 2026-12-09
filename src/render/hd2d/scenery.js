@@ -63,7 +63,7 @@ function plantTrees(ter, seed, atlas, trees, used) {
     const x = gx + (hash2(i, j, seed + 2) - 0.5) * STEP * 0.8, y = gy + (hash2(i, j, seed + 3) - 0.5) * STEP * 0.8;
     const c = Math.round((x - x0) / cell), r = Math.round((y - y0) / cell), k = r * cols + c;
     const d = ter.dist[k];
-    const mid = ter.inner[k] === 1; // 被可走範圍包在中間的土丘（issue #52）
+    const mid = ter.enclosed[k] === 1; // 被可走範圍包在中間的土丘（issue #52）
     const pool = mid ? narrow : variants;
     const f = pool[Math.floor(hash2(i, j, seed + 9) * pool.length)];
     const w = f.w / PX, h = f.h / PX, half = w * Math.max(f.ax / f.w, 1 - f.ax / f.w);

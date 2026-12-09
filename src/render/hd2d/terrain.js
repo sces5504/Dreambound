@@ -25,7 +25,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
  * room＝world.room（有 grid＝原版房間；沒有＝手做矩形房間，整個矩形都可走）；seed＝房間種子（只影響起伏的雜訊）。
  * 回傳 { cell, x0, y0, cols, rows, heights, shade, rise, dist, heightAt(x, y) }：頂點排成 cols × rows 的格子，
  * 第 (c, r) 個頂點在世界 (x0 + c·cell, y0 + r·cell)、高度 heights[r·cols + c]；shade＝頂點的明暗（給 three.js 乘在貼圖上，>1 變亮）；
- * walk＝這個頂點是不是可走格的中心；rise＝1 升高／0 下沉（不可走的地方）；inner＝1：升高是因為南邊還有可走格（被可走範圍包在中間的區塊、隔開兩條路的牆）；
+ * walk＝這個頂點是不是可走格的中心；rise＝1 升高／0 下沉（不可走的地方）；enclosed＝1：被可走範圍包在中間的區塊（連不到地形外緣；scenery.js 在上面種窄的樹）；
  * dist＝離最近可走格中心的距離（單位，近似）。
  */
 export function buildTerrain(room, seed = 1) {
@@ -46,7 +46,8 @@ export function buildTerrain(room, seed = 1) {
   }
 
   const dist = chamferDistance(walk, cols, rows, cell);
-  const { rise, inner } = riseMask(walk, cols, rows, cell);
+  const rise = riseMask(walk, cols, rows, cell);
+  const enclosed = enclosedMask(walk, cols, rows);
   const cone = coneDistance(walk, cols, rows, cell);
 
   const heights = new Float32Array(N);
@@ -75,7 +76,7 @@ export function buildTerrain(room, seed = 1) {
     return (at(c0, r0) * (1 - tx) + at(c0 + 1, r0) * tx) * (1 - ty) + (at(c0, r0 + 1) * (1 - tx) + at(c0 + 1, r0 + 1) * tx) * ty;
   }
 
-  return { cell, x0, y0, cols, rows, heights, shade, walk, rise, inner, dist, heightAt };
+  return { cell, x0, y0, cols, rows, heights, shade, walk, rise, enclosed, dist, heightAt };
 }
 
 /**
@@ -107,7 +108,7 @@ function chamferDistance(walk, cols, rows, cell) {
  */
 function riseMask(walk, cols, rows, cell) {
   const band = Math.round(BAND / cell), reach = Math.round(REACH / cell);
-  const out = new Uint8Array(cols * rows), inner = new Uint8Array(cols * rows);
+  const out = new Uint8Array(cols * rows);
   const rowHas = (c, r) => { for (let k = -band; k <= band; k++) { const cc = c + k; if (cc >= 0 && cc < cols && walk[r * cols + cc]) return 1; } return 0; };
   for (let c = 0; c < cols; c++) {
     let south = rows; // 這一欄最南邊的可走列（沒有＝rows）
@@ -116,10 +117,26 @@ function riseMask(walk, cols, rows, cell) {
     for (let r = 0; r < rows; r++) {
       since = rowHas(c, r) ? 0 : since + 1;
       out[r * cols + c] = since > reach || r < south ? 1 : 0;
-      inner[r * cols + c] = r < south && since > 0 && since <= reach ? 1 : 0; // 北邊（REACH 內）也有可走格：夾在中間
     }
   }
-  return { rise: out, inner };
+  return out;
+}
+
+/** 被可走範圍包在中間的不可走區塊（1）：從地形外緣沿不可走的頂點走不到的地方（四個方向相連）。 */
+function enclosedMask(walk, cols, rows) {
+  const out = new Uint8Array(cols * rows).fill(1), stack = [];
+  const push = (i) => { if (out[i] && !walk[i]) { out[i] = 0; stack.push(i); } };
+  for (let c = 0; c < cols; c++) { push(c); push((rows - 1) * cols + c); }
+  for (let r = 0; r < rows; r++) { push(r * cols); push(r * cols + cols - 1); }
+  while (stack.length) {
+    const i = stack.pop(), c = i % cols;
+    if (c > 0) push(i - 1);
+    if (c < cols - 1) push(i + 1);
+    if (i >= cols) push(i - cols);
+    if (i < (rows - 1) * cols) push(i + cols);
+  }
+  for (let i = 0; i < out.length; i++) if (walk[i]) out[i] = 0;
+  return out;
 }
 
 /**
