@@ -59,6 +59,7 @@ export function reliefHeights(m, flat, seed, relief) {
   }
   if (field) drownIslands(m, R, heights, low, surf);
   for (const s of relief.stamps ?? []) stamp(heights, mat, low, m, flat, s);
+  if (field && R.ragged) raggedPoolEdge(m, R, flat, seed, heights, low, surf, mat);
   // 壓在視線下面、切成一階一階（只有高出地板的部分；架子上的石塊頂端本來就在地板以下）
   for (let i = 0; i < N; i++) {
     let h = heights[i];
@@ -101,6 +102,31 @@ function wallStarts(m, flat) {
     out[i] = sum / n;
   }
   return out;
+}
+
+/**
+ * relief.ragged（{ reach（單位）, far（離地板多遠以外才改）}）：離地板遠的地方，比水面（熔溝）高的地形（岩脊、架子、架子上的岩塊）跟水面的交界是兩段邊的分類換手的線，
+ * 常常是一條長的直線（熔脊 0053 右邊架子的底；審查修正 R9 #9）。交界外 reach 單位內的水面照雜訊長出參差的岩塊（高度照旁邊的、越遠越接近水面；大石的材質也跟著），直線就斷掉。
+ * 在壓大石（stamps）之後做：架子上的岩塊也是照那條線切的。
+ */
+function raggedPoolEdge(m, R, flat, seed, heights, low, surf, mat) {
+  const { cols, rows, cell, dist, walk } = m, { reach: reachU = 2.5, far = 3.5 } = R.ragged, reach = Math.round(reachU / cell);
+  const h0 = heights.slice(), low0 = low.slice(), surf0 = surf.slice(), mat0 = mat.slice(), above = 0.6 - R.pool;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const i = r * cols + c;
+    if (!low0[i] || dist[i] <= flat + far) continue;
+    let best = Infinity, hn = 0, sn = 0, mn = 0;
+    for (let dr = -reach; dr <= reach; dr++) for (let dc = -reach; dc <= reach; dc++) {
+      const rr = r + dr, cc = c + dc, j = rr * cols + cc, dd = Math.hypot(dr, dc);
+      if (rr < 0 || cc < 0 || rr >= rows || cc >= cols || dd > reach || dd >= best) continue;
+      if (low0[j] || walk[j] || h0[j] <= above) continue;
+      best = dd; hn = h0[j]; sn = surf0[j]; mn = mat0[j];
+    }
+    if (best === Infinity) continue;
+    const k = best / reach, n = fbm(c * 0.5, r * 0.5, seed + 71, 2);
+    if (n < 0.36 + 0.5 * k) continue;
+    low[i] = 0; surf[i] = sn; mat[i] = mn; heights[i] = hn - (hn + R.pool) * 0.55 * k;
+  }
 }
 
 /** 四周全是水面（low）的一小塊高起來的地形（頂點數 < ISLAND_MAX）沉進水裡：相鄰幾段邊的分類不同時（往上的牆夾在沒支撐的邊中間）會長出浮在墨池裡的石板（審查修正 R9 #13）。 */

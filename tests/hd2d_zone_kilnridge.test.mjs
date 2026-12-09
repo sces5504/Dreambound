@@ -7,7 +7,7 @@ import { sceneOf } from "../src/render/hd2d/scene_theme.js";
 import { themeOf } from "../src/render/ground.js";
 import PLACEMENTS from "../src/content/scene_placements/kilnridge.js";
 import { sharedContent, emptyRoom, bossArena, bossReady, advance, idle } from "./arena.mjs";
-import { zoneRuleTests, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
+import { zoneRuleTests, zoneRoomIds, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { SURF } from "../src/render/hd2d/surface_field.js";
 
 const content = sharedContent();
@@ -24,6 +24,28 @@ const inside = (o, x, y, margin = 0) => {
 };
 
 export default {
+  "離地板遠的岩脊跟熔溝的交界不是一條長的直線（兩段邊的分類在那裡換手：0053 右邊岩脊的底是一道水平的直邊；審查修正 R9 #9）": (t) => {
+    const bad = [];
+    for (const id of zoneRoomIds("zone.kilnridge")) {
+      const ter = zoneScenery(id, 4100).sc.terrain, { cols, rows, heights, low, walk, dist, cell } = ter;
+      const raised = (i) => heights[i] > -1.8 && !low[i] && !walk[i]; // 比熔溝的岩漿面（-2.4）高的：岩脊、架子、架子上的岩塊
+      const longest = (step, across, n, m) => { // 沿 step 方向數「這一格高、across 那一格是熔溝」連續幾格
+        let worst = 0;
+        for (let a = 0; a < m; a++) {
+          let run = 0;
+          for (let b = 0; b < n; b++) {
+            const i = step(a, b), j = i + across;
+            if (j >= 0 && j < heights.length && raised(i) && low[j] && dist[i] > 4) worst = Math.max(worst, ++run); else run = 0;
+          }
+        }
+        return worst * cell;
+      };
+      const row = longest((r, c) => r * cols + c, cols, cols, rows - 1), col = longest((c, r) => r * cols + c, 1, rows, cols - 1);
+      if (Math.max(row, col) >= 8) bad.push(`${id}：一條直的交界 ${Math.max(row, col)} 單位（${row >= col ? "水平" : "垂直"}）`);
+    }
+    t.ok(!bad.length, `${bad.length} 間：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
   ...zoneRuleTests("zone.kilnridge", { minBillboards: 10 }), // 幾乎整圈都是熔溝的商人房 0049 只剩 16 個（熔溝裡不種東西）
 
   "照規格包的擺放資料放：戰鬥房有玄武岩與尖柱、枯樹房有燒焦的枯樹、火棘叢房有火棘叢、商人房 0049 有木桶與木箱；擺放資料以外的土坡也補滿了": (t) => {

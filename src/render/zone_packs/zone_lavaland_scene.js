@@ -104,6 +104,7 @@ const FILL = [
 const KR_RELIEF = {
   lip: 2.6, climb: 2.4, step: 0.8, drop: 2.2, shelf: 5, pool: 2.4,
   shelfMasses: { step: 2.6, size: [2.2, 4.4], top: [-0.2, -0.85], density: 0.75 },
+  ragged: { reach: 2.5, far: 2 }, // 離地板遠的岩脊與熔溝的交界照雜訊長出參差的岩塊，不是一條直線（terrain_relief.js；審查修正 R9 #9）
 };
 /**
  * 補充包的「往下的崖」裡內外量到同一個低的面（基準面）在熔脊很少（多數房間 0–8%；0037 八成、0038 三成多、0039 一成多），其他房間怎麼選畫面幾乎一樣。
