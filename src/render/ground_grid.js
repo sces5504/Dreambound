@@ -1,6 +1,6 @@
 // 原版房間（規格佈局）的地面預繪：可走格畫成該區域主題的地面（中央乾土／石板、邊緣苔地），
 // 不可走的地方畫成區域邊界（深色地形＋沿邊排列的樹冠／岩柱／雲，用主題的 paintCanopy），邊緣有描邊與陰影。
-// 回傳格式同 ground.js buildGround：{ canvas, tufts, canopies, lights, W, H }。
+// 回傳格式同 ground.js buildGround：{ canvas, tufts, canopies, lights, W, H }，再加 floorMask（每個像素：2 地板、1 描邊、0 邊界；HD-2D 的地形貼圖用）。
 // 呼叫者：ground.js（room.grid 存在時改走這裡）、ui/room_minimap.js（圖鑑的房間小地圖，px 較小）。
 
 import { makeCanvas, fbm, hash2, createVisualRng } from "./pixel.js";
@@ -53,6 +53,7 @@ export function buildGridGround(room, seed, T, { PX = 16, BORDER = 7, details = 
   const depthAt = (c, r) => (c >= 0 && r >= 0 && c < cols && r < rows ? depth[r * cols + c] : 99);
 
   const n2 = (px, py) => fbm(px / 40, py / 40, seed, 3);
+  const floorMask = new Uint8Array(W * H); // 每個像素是什麼：2 地板、1 描邊、0 邊界（HD-2D 的地形貼圖用，three_scenery.js；舊畫面不用）
   for (let py = 0; py < H; py++) {
     for (let px = 0; px < W; px++) {
       const x = px / PX - BORDER, y = py / PX - BORDER;
@@ -87,12 +88,13 @@ export function buildGridGround(room, seed, T, { PX = 16, BORDER = 7, details = 
       }
       const i = (py * W + px) * 4;
       data[i] = rgb[0]; data[i + 1] = rgb[1]; data[i + 2] = rgb[2]; data[i + 3] = 255;
+      floorMask[py * W + px] = v > 0.5 ? 2 : v > 0.4 ? 1 : 0;
     }
   }
   ctx.putImageData(img, 0, 0);
   const toPx = (x, y) => [(x + BORDER) * PX, (y + BORDER) * PX];
   T.paintFloor?.(ctx, room, toPx, PX); // 區域主題的地面紋（樞光庭首領房：同心石板與片塊接縫）
-  if (!details) return { canvas, tufts: [], canopies: [], lights: [], W, H };
+  if (!details) return { canvas, tufts: [], canopies: [], lights: [], W, H, floorMask };
 
   const isFloor = (x, y) => sample(x / cell - 0.5, y / cell - 0.5) > 0.55;
   const nearEdge = (x, y, k) => clearAt(Math.floor(x / cell), Math.floor(y / cell)) <= k;
@@ -164,7 +166,7 @@ export function buildGridGround(room, seed, T, { PX = 16, BORDER = 7, details = 
   const spots = room.sections?.length ? room.sections.map((s) => s.goal ?? s.pivot) : [{ x: room.w / 2, y: room.h / 2 }];
   for (const p of spots) lights.push({ x: p.x, y: p.y, r: boss ? 15 : rng.range(7, 10), color: T.sun?.color ?? [1.0, 0.78, 0.45], intensity: (boss ? 0.42 : 0.5) * (T.sun?.intensity ?? 1), flicker: 0, sun: true });
   for (const m of mushrooms) lights.push({ x: m.x, y: m.y, r: 1.6, color: glow.light, intensity: 0.45, flicker: 0.1 });
-  return { canvas, tufts, canopies, lights, W, H };
+  return { canvas, tufts, canopies, lights, W, H, floorMask };
 }
 
 const mix = (a, b, k) => [a[0] * (1 - k) + b[0] * k, a[1] * (1 - k) + b[1] * k, a[2] * (1 - k) + b[2] * k];

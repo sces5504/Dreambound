@@ -124,15 +124,16 @@ export function createThreeBackend(canvas) {
   const post = createPost(renderer); // 光影與後製（three_post.js）
 
   // 地面
-  let ground = null, groundKey = null, groundCanvas = null, room = null;
+  let ground = null, groundKey = null, groundCanvas = null, groundMask = null, room = null;
   let groundLights = []; // 地面圖自己的光（陽光光池、發光菇；ground.js 畫地面時一起決定的）：光照圖跟場景描述的 lights 一起畫
   const scenery = createSceneryLayer(scene, renderer);
   function setWorld(world) {
-    scenery.clear(); groundCanvas = null; groundLights = []; room = world?.room ?? null;
+    scenery.clear(); groundCanvas = null; groundMask = null; groundLights = []; room = world?.room ?? null;
     if (ground) { scene.remove(ground); ground.geometry.dispose(); ground.material.map.dispose(); ground.material.dispose(); ground = null; groundKey = null; }
     if (!world?.room) return;
     const g = buildGround(world);
     groundCanvas = g.canvas;
+    groundMask = g.floorMask ?? null; // 每個像素是地板、描邊還是邊界（地形貼圖把地板外的暗邊換成苔地，three_scenery.js）
     groundLights = g.lights ?? [];
     const tex = new THREE.CanvasTexture(g.canvas);
     tex.magFilter = THREE.NearestFilter;
@@ -311,7 +312,7 @@ export function createThreeBackend(canvas) {
       if (ground) ground.visible = false;
       scenery.clear(); // 沒有房間：景物也收掉
     } else {
-      scenery.sync(desc.scenery, { groundCanvas, room, atlas });
+      scenery.sync(desc.scenery, { groundCanvas, groundMask, room, atlas });
       scenery.setFades(desc.sceneryFade); // 擋住角色而變淡的樹（#46）
       if (ground) { ground.visible = !scenery.active; if (groundKey !== desc.ground.key) placeGround(desc); }
       applyPose(camera, desc.camera);

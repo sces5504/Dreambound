@@ -1,15 +1,18 @@
 // HD-2D 的景物在 three.js 裡的那一層（薄的一層）：把 scenery.js 的地形與樹變成網格。規則不寫在這裡。
 // 呼叫者：three_scene.js（每幀 sync：景物換了才重建，同一間房只建一次）。
 // 地形：一張網格，頂點照高度圖；貼圖＝進房時畫好的整張地面圖（ground.js）放在中間，外圍用同一個主題的深色地面圖樣補滿；頂點明暗乘上去。
-// 樹：全部放在一個 InstancedMesh（一次畫完），格從貼圖集抄到一張自己的小貼圖、只上傳一次（樹全部同一張貼圖才能一次畫完；貼圖集可能分好幾頁）；著色器同英雄的立牌：後仰、深度用腳底的深度（前後順序照腳底）。
+// 樹：全部放在一個 InstancedMesh（一次畫完），格從貼圖集抄到一張自己的小貼圖、只上傳一次（樹全部同一張貼圖才能一次畫完；貼圖集可能分好幾頁）；著色器同英雄的立牌：後仰、整片一個深度。
+// 深度（issue #52，depth_rule.js）：地形與樹都寫「正下方地面那一點」的深度（地面深度），前後只看南北，跟角色的立牌（站在高度 0）同一套。
 // 淡出（#46）：每棵樹一個 aFade（每幀只在數字變了才更新這一個屬性，不重建、不傳貼圖）。同一份網格畫兩次：不透明的那次只畫沒淡的樹（照常寫深度）；
 //   半透明的那次只畫變淡的樹，排在角色的立牌之後、不寫深度——被擋住的英雄先畫好，淡掉的樹再疊上去，才看得到他。
 
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { PX, themeOf } from "../ground.js";
 import { makeCanvas, hash2 } from "../pixel.js";
+import { TREE_PULL } from "./depth_rule.js";
 
 const TREE_VERT = /* glsl */ `
+#define TREE_PULL ${TREE_PULL.toFixed(4)}
 attribute vec3 aFoot; attribute vec2 aSize; attribute vec2 aAnchor; attribute float aLean; attribute float aFlip; attribute float aShade; attribute vec4 aRect; attribute float aFade;
 varying vec2 vUv; varying float vShade; varying float vFade;
 void main() {
@@ -18,14 +21,30 @@ void main() {
   float ly = (c.y - (1.0 - aAnchor.y)) * aSize.y;
   vec3 p = aFoot + vec3(lx, ly * cos(aLean), -ly * sin(aLean));
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-  vec4 fv = viewMatrix * vec4(aFoot, 1.0);
-  fv.z += 0.3; // 腳底往鏡頭拉一點：斜坡上的樹根不會被地形咬掉
+  vec4 fv = viewMatrix * vec4(aFoot.x, 0.0, aFoot.z, 1.0); // 地面深度（depth_rule.js treeDepth）：腳底正下方地面那一點——前後只看南北，樹牆一層一層疊、不擋站在南邊的角色
+  fv.z += TREE_PULL; // 再往鏡頭拉一點：樹根在腳底以下的幾個像素不會被南邊一點點的地形咬掉
   vec4 foot = projectionMatrix * fv;
   gl_Position.z = foot.z / foot.w * gl_Position.w;
   float u = aFlip > 0.5 ? 1.0 - c.x : c.x;
   vUv = vec2(aRect.x + u * aRect.z, aRect.y + (1.0 - c.y) * aRect.w);
   vShade = aShade; vFade = aFade;
 }`;
+// 地形：貼圖 × 頂點明暗；深度用「正下方地面那一點」的深度（depth_rule.js terrainDepth）——站在地板上的角色永遠畫在後面（北邊）的土坡之上，
+// 斷崖下的樹不會被它後面的崖壁切掉。同一條視線上越遠的地形一定越北，地形自己的遮擋不變。
+const TERRAIN_VERT = /* glsl */ `
+attribute vec3 color;
+varying vec2 vUv; varying vec3 vColor;
+void main() {
+  vUv = uv; vColor = color;
+  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+  vec4 g = projectionMatrix * viewMatrix * vec4(position.x, 0.0, position.z, 1.0);
+  gl_Position.z = g.z / g.w * gl_Position.w;
+}`;
+const TERRAIN_FRAG = /* glsl */ `
+uniform sampler2D uMap;
+varying vec2 vUv; varying vec3 vColor;
+void main() { gl_FragColor = vec4(texture2D(uMap, vUv).rgb * vColor, 1.0); }`;
+
 // FADED＝半透明那次（只畫變淡的樹）；沒有＝不透明那次（只畫沒淡的樹）
 const TREE_FRAG = /* glsl */ `
 uniform sampler2D uMap;
@@ -61,10 +80,10 @@ export function createSceneryLayer(scene, renderer) {
     current = null;
   }
 
-  function buildTerrainMesh(t, groundCanvas, room) {
+  function buildTerrainMesh(t, groundCanvas, groundMask, room) {
     const { cell, x0, y0, cols, rows, heights, shade } = t;
     const tx0 = x0 - cell / 2, ty0 = y0 - cell / 2, tw = cols * cell, th = rows * cell; // 貼圖涵蓋的範圍（單位）
-    const tex = new THREE.CanvasTexture(terrainCanvas(groundCanvas, room, t, tx0, ty0, tw, th));
+    const tex = new THREE.CanvasTexture(terrainCanvas(groundCanvas, groundMask, room, t, tx0, ty0, tw, th));
     tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.magFilter = THREE.NearestFilter; // 靠近看是一格一格的像素
     tex.minFilter = THREE.LinearMipmapLinearFilter; // 遠處用縮小圖，不會閃
@@ -88,7 +107,7 @@ export function createSceneryLayer(scene, renderer) {
     geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
     geo.setIndex(new THREE.BufferAttribute(index, 1));
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, vertexColors: true }));
+    const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: TERRAIN_VERT, fragmentShader: TERRAIN_FRAG, uniforms: { uMap: { value: tex } } }));
     mesh.renderOrder = -10;
     mesh.frustumCulled = false;
     return mesh;
@@ -140,12 +159,15 @@ export function createSceneryLayer(scene, renderer) {
   }
 
   return {
-    /** 每幀：scenery 跟上次不同（換房）才重建。groundCanvas＝這間房的地面圖（ground.js buildGround）；room＝world.room（主題）；atlas＝立牌的貼圖集（樹的格）。 */
-    sync(scenery, { groundCanvas, room, atlas }) {
+    /**
+     * 每幀：scenery 跟上次不同（換房）才重建。groundCanvas＝這間房的地面圖（ground.js buildGround）；groundMask＝地面圖每個像素是地板（2）、描邊（1）還是邊界（0）
+     * （ground_grid.js 的 floorMask；手做房間沒有）；room＝world.room（主題）；atlas＝立牌的貼圖集（樹的格）。
+     */
+    sync(scenery, { groundCanvas, groundMask = null, room, atlas }) {
       if (scenery === current) return;
       clear();
       if (!scenery || !groundCanvas) return;
-      terrainMesh = buildTerrainMesh(scenery.terrain, groundCanvas, room);
+      terrainMesh = buildTerrainMesh(scenery.terrain, groundCanvas, groundMask, room);
       scene.add(terrainMesh);
       if (scenery.trees.length) {
         const t = buildTreeMesh(scenery, atlas);
@@ -175,9 +197,10 @@ export function createSceneryLayer(scene, renderer) {
 /**
  * 地形的貼圖：外圍先用主題的深色地面補滿，整張地面圖（房間＋外圍 BORDER 格）放在中間，
  * 再把升高的頂點那一格蓋上苔地、下沉的那一格蓋上土崖（地面圖的牆是給 2D 畫面用的近黑色，立體以後看不出坡）。
- * 平的地方（可走格往外 1.5 單位）照原本的地面圖，地板的邊跟 1.10 一樣。tx0／ty0／tw／th＝貼圖涵蓋的世界範圍（單位）。
+ * 平的地方（可走格往外 1.5 單位）照原本的地面圖，地板的邊跟 1.10 一樣；只有升高那一側、地板外的近黑色邊界換成苔地（groundMask，issue #52）。
+ * tx0／ty0／tw／th＝貼圖涵蓋的世界範圍（單位）。
  */
-function terrainCanvas(groundCanvas, room, t, tx0, ty0, tw, th) {
+function terrainCanvas(groundCanvas, groundMask, room, t, tx0, ty0, tw, th) {
   const W = Math.round(tw * PX), H = Math.round(th * PX);
   const { canvas, ctx } = makeCanvas(W, H);
   const T = themeOf(room);
@@ -203,13 +226,33 @@ function terrainCanvas(groundCanvas, room, t, tx0, ty0, tw, th) {
   const dAt = (c, r) => dist[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, c))];
   for (const i of edge) {
     const c = i % cols, r = (i / cols) | 0, p = heights[i] > 0 ? src.moss : src.cliff;
-    for (let py = Math.round((r - 0.5) * s); py < Math.round((r + 0.5) * s); py++) for (let px = Math.round((c - 0.5) * s); px < Math.round((c + 0.5) * s); px++) {
+    // 第 (c, r) 個頂點那一格＝像素 [c·s, (c+1)·s)（同上面的 fillRect；頂點在格的正中間）。#32 原本差了半格，每個交界格的右下四分之一沒蓋到、露出底下近黑的底色（破圖，issue #52）
+    for (let py = Math.round(r * s); py < Math.round((r + 1) * s); py++) for (let px = Math.round(c * s); px < Math.round((c + 1) * s); px++) {
       if (px < 0 || py < 0 || px >= W || py >= H) continue;
       const fx = px / s - 0.5, fy = py / s - 0.5, c0 = Math.floor(fx), r0 = Math.floor(fy), ax = fx - c0, ay = fy - r0; // 像素中心在頂點格子裡的位置
       const d = (dAt(c0, r0) * (1 - ax) + dAt(c0 + 1, r0) * ax) * (1 - ay) + (dAt(c0, r0 + 1) * (1 - ax) + dAt(c0 + 1, r0 + 1) * ax) * ay;
       if (d < 1.55 + (hash2(px >> 1, py >> 1, 29) - 0.5) * 0.35) continue;
       const o = (py * W + px) * 4, q = ((py & 63) * 64 + (px & 63)) * 4;
       data[o] = p[q]; data[o + 1] = p[q + 1]; data[o + 2] = p[q + 2];
+    }
+  }
+  // 地板外、土坡起來之前那一圈平地：地面圖畫的是 2D 畫面的近黑色邊界，立體之後像地板跟土坡中間有一條溝（站在北邊地板邊的角色看起來像被牆擋住）。
+  // 升高那一側換成苔地（地板的描邊照舊）；斷崖那一側不動（崖邊的暗色照舊）。issue #52。
+  if (groundMask) {
+    const gw = groundCanvas.width, gh = groundCanvas.height, ox = Math.round((-border - tx0) * PX), oy = Math.round((-border - ty0) * PX);
+    for (let gy = 0; gy < gh; gy++) {
+      const py = gy + oy;
+      if (py < 0 || py >= H) continue;
+      const r = Math.min(rows - 1, Math.floor(py / s));
+      for (let gx = 0; gx < gw; gx++) {
+        if (groundMask[gy * gw + gx] !== 0) continue;
+        const px = gx + ox;
+        if (px < 0 || px >= W) continue;
+        const k = r * cols + Math.min(cols - 1, Math.floor(px / s));
+        if (!t.rise[k] || heights[k] < 0) continue;
+        const o = (py * W + px) * 4, q = ((py & 63) * 64 + (px & 63)) * 4;
+        data[o] = src.moss[q]; data[o + 1] = src.moss[q + 1]; data[o + 2] = src.moss[q + 2];
+      }
     }
   }
   ctx.putImageData(img, 0, 0);

@@ -1,11 +1,12 @@
 // HD-2D 景物擋住角色時淡出（issue #46；施工筆記 docs/hd2d/S9_OCCLUSION_FADE.md）：高的景物立牌（樹）在畫面上蓋到英雄或敵人時慢慢淡掉，離開再慢慢回來。
 // 呼叫者：view.js（更新步驟每幀 update；畫的時候把淡出值放進場景描述）、tests/hd2d_occlusion.test.mjs。純資料，不用 three.js，node 裡可以跑。
-// 判斷：景物畫在角色前面（深度照著色器：腳底的深度，樹再往鏡頭拉 0.3），兩者的框投到畫面上（camera.js pointToScreen）有重疊，
+// 判斷：景物畫在角色前面（深度照著色器的規則 depth_rule.js：地面深度——樹在角色南邊才會在前面），兩者的框投到畫面上（camera.js pointToScreen）有重疊，
 //       而且角色身上的取樣點從鏡頭看過去落在景物不透明的像素上（樹冠是圓的、格的四角是空的：只碰到框的角不算；像素從貼圖集讀，atlasMask）。
 // 淡到多少、多快照舊畫面的樹冠（draw_world.js fadeCanopies）：蓋到英雄 0.22、只蓋到敵人 0.45，每 1/60 秒追上 18%。
 // 景物（scenery.js）進房建一次、不改它；每棵樹這一刻的淡出值另外放一個小陣列（跟 scenery.trees 同順序）。
 
 import { PITCH, pointToScreen } from "./camera.js";
+import { treeDepth, cardDepth } from "./depth_rule.js";
 
 /** 蓋到英雄時淡到多少（同舊畫面的樹冠）。 */
 export const FADE_HERO = 0.22;
@@ -13,8 +14,6 @@ export const FADE_HERO = 0.22;
 export const FADE_ENEMY = 0.45;
 /** 每 1/60 秒追上目標的比例（同舊畫面的樹冠；這裡照真的經過時間換算，幀數不同也一樣快）。 */
 export const FADE_RATE = 0.18;
-/** 景物的深度往鏡頭拉多少（同 three_scenery.js 樹的著色器：斜坡上的樹根不會被地形咬掉）。 */
-const TREE_DEPTH_BIAS = 0.3;
 const RAD = Math.PI / 180;
 
 /**
@@ -44,13 +43,13 @@ export function coverTargets(trees, units, pose, { solid = () => true } = {}) {
   if (!units.length) return out;
   const boxes = units.map((u) => {
     const r = cardRect(pose, u.x, u.y, 0, u.w, u.h, 0.5, 1, PITCH, 0); // 角色的立牌整片面向鏡頭（後仰＝俯角）
-    r.depth = pointToScreen(pose, u.x, 0, u.y).depth;
+    r.depth = cardDepth(pose, u.x, u.y);
     r.unit = u;
     return r;
   });
   const deepest = Math.max(...boxes.map((b) => b.depth));
   trees.forEach((t, i) => {
-    const depth = pointToScreen(pose, t.foot.x, t.footH ?? 0, t.foot.y).depth - TREE_DEPTH_BIAS;
+    const depth = treeDepth(pose, t);
     if (depth >= deepest) return; // 畫在每個角色後面（大部分的樹：遠離鏡頭那一側的土坡）
     const r = cardRect(pose, t.foot.x, t.foot.y, t.footH ?? 0, t.size.w, t.size.h, t.anchor.x, t.anchor.y, t.lean, 0);
     if (r.x1 < 0 || r.x0 > 1 || r.y1 < 0 || r.y0 > 1) return; // 畫面外

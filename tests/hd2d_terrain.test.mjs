@@ -8,7 +8,8 @@
 
 import { createCameraDirector } from "../src/render/camera_director.js";
 import { createCameraRig } from "../src/render/hd2d/camera_rig.js";
-import { cameraPose, groundToScreen } from "../src/render/hd2d/camera.js";
+import { cameraPose, groundToScreen, pointToScreen } from "../src/render/hd2d/camera.js";
+import { terrainDepth, treeDepth, cardDepth, pointFromDepth } from "../src/render/hd2d/depth_rule.js";
 import { buildTerrain } from "../src/render/hd2d/terrain.js";
 import { buildScenery } from "../src/render/hd2d/scenery.js";
 import { createHd2dView } from "../src/render/hd2d/view.js";
@@ -80,6 +81,72 @@ function marchToTerrain(pose, ter, nx, ny, lo, hi) {
 
 const roomIds = duskhuskRoomIds();
 
+/** 靠牆的可走格（8 單位內有不可走的格；跳著取）：立牌會不會被牆擋住只要看這些。 */
+function edgeCells(room) {
+  const g = room.grid, k = Math.round(8 / g.cell), out = [];
+  for (const p of walkCells(room, 2)) {
+    let near = false;
+    for (let dr = -k; dr <= 2 && !near; dr += 2) for (let dc = -6; dc <= 6; dc += 2) {
+      const r = p.r + dr, c = p.c + dc;
+      if (r < 0 || c < 0 || r >= g.rows || c >= g.cols || !g.walk[r * g.cols + c]) { near = true; break; }
+    }
+    if (near) out.push(p);
+  }
+  return out;
+}
+
+/** 螢幕比例 (nx, ny) 那條視線第一次碰到地形的點 { x, h, y }（maxH＝地形最高多高，視線在那之上的部分跳過）。 */
+function rayHit(pose, ter, nx, ny, maxH) {
+  const ndcX = nx * 2 - 1, ndcY = 1 - ny * 2, { forward: f, right: r, up: u, eye: E } = pose;
+  const d = [0, 1, 2].map((i) => f[i] + r[i] * ndcX * pose.tanX + u[i] * ndcY * pose.tanY);
+  const step = 0.05 / Math.hypot(d[0], d[2]);
+  let k = Math.max(0, (E[1] - maxH - 0.1) / -d[1]);
+  let prev = null;
+  for (let i = 0; i < 4000; i++, k += step) {
+    const x = E[0] + d[0] * k, h = E[1] + d[1] * k, y = E[2] + d[2] * k, th = ter.heightAt(x, y);
+    if (h <= th) {
+      if (!prev) return { x, h: th, y };
+      const a = prev.h - prev.th, b = h - th, w = a / (a - b); // 兩步之間內插到地形表面
+      const kx = prev.k + (k - prev.k) * w;
+      const X = E[0] + d[0] * kx, Y = E[2] + d[2] * kx;
+      return { x: X, h: ter.heightAt(X, Y), y: Y };
+    }
+    prev = { k, h, th };
+  }
+  return null;
+}
+
+/** 立牌（腳底 fx, fy、腳底高 h0、大小 w×h、腳底在格裡的比例 ax, ay、後仰 lean 度）在畫面上的框 { x0, x1, y0, y1 }（螢幕比例）。 */
+function screenBox(pose, fx, fy, h0, w, h, ax, ay, lean) {
+  const c = Math.cos(lean * Math.PI / 180), s = Math.sin(lean * Math.PI / 180), r = { x0: 9, x1: -9, y0: 9, y1: -9 };
+  for (const lx of [-ax * w, (1 - ax) * w]) for (const ly of [ay * h, -(1 - ay) * h]) {
+    const p = pointToScreen(pose, fx + lx, h0 + ly * c, fy - ly * s);
+    r.x0 = Math.min(r.x0, p.nx); r.x1 = Math.max(r.x1, p.nx); r.y0 = Math.min(r.y0, p.ny); r.y1 = Math.max(r.y1, p.ny);
+  }
+  return r;
+}
+
+/** 被可走格包圍的不可走區塊（模擬的格；連到格子外緣的不算）：[{ cells: [格的序號], box }]。 */
+function enclosedPatches(room) {
+  const g = room.grid, N = g.cols * g.rows, seen = new Uint8Array(N), out = [];
+  for (let i = 0; i < N; i++) {
+    if (g.walk[i] || seen[i]) continue;
+    const cells = [], stack = [i]; seen[i] = 1;
+    let edge = false;
+    while (stack.length) {
+      const j = stack.pop(), c = j % g.cols, r = (j / g.cols) | 0;
+      cells.push(j);
+      if (c === 0 || r === 0 || c === g.cols - 1 || r === g.rows - 1) edge = true;
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const cc = c + dc, rr = r + dr, q = rr * g.cols + cc;
+        if (cc >= 0 && rr >= 0 && cc < g.cols && rr < g.rows && !g.walk[q] && !seen[q]) { seen[q] = 1; stack.push(q); }
+      }
+    }
+    if (!edge) out.push({ cells });
+  }
+  return out;
+}
+
 const sceneries = new Map();
 /** 這個世界的景物（fresh＝不用快取，重建一份）。 */
 function sceneryOf(world, fresh = false) {
@@ -96,12 +163,15 @@ export default {
     t.ok(types.size >= 3, `房間種類 ${[...types].join("、")}`);
   },
 
-  "鏡頭那一側沒有升高的地形：每個可走格正南方 30 單位內，不可走的地方都沒有高過地面（往下掉成斷崖）": (t) => {
+  "鏡頭那一側的外緣沒有升高的地形：南邊再也沒有可走格的可走格，正南方 30 單位內都沒有高過地面（往下掉成斷崖）": (t) => {
     const bad = [];
     for (const id of roomIds) {
-      const world = worldOf(id), ter = terrainOf(id);
+      const world = worldOf(id), ter = terrainOf(id), g = world.room.grid;
       let below = 0;
       for (const p of walkCells(world.room)) {
+        let inner = false; // 南邊（左右各 1 單位）還有可走格：中間的區塊、隔開兩條路的牆，可以升高（issue #52）
+        for (let r = p.r + 1; r < g.rows && !inner; r++) for (let c = Math.max(0, p.c - 2); c <= Math.min(g.cols - 1, p.c + 2); c++) if (g.walk[r * g.cols + c]) { inner = true; break; }
+        if (inner) continue;
         for (let dy = 0.5; dy <= 30; dy += 0.5) {
           const h = ter.heightAt(p.x, p.y + dy);
           if (h > 1e-6) { bad.push(`${id}：可走格 (${p.x}, ${p.y}) 南邊 ${dy} 單位高 ${h.toFixed(2)}`); break; }
@@ -112,6 +182,34 @@ export default {
       t.ok(below > 0, `${id}：鏡頭那一側應該有往下掉的斷崖`);
     }
     t.ok(!bad.length, `${bad.length} 處升高：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
+  "被可走範圍包在中間的不可走區塊長成升高的地形（不是往下的懸崖），大的區塊上有樹（issue #52）": (t) => {
+    const bad = [];
+    let patches = 0, wooded = 0;
+    for (const id of roomIds) {
+      const world = worldOf(id), ter = terrainOf(id), g = world.room.grid;
+      for (const p of enclosedPatches(world.room)) {
+        let inner = 0, low = 0;
+        for (const j of p.cells) {
+          const x = ((j % g.cols) + 0.5) * g.cell, y = (((j / g.cols) | 0) + 0.5) * g.cell;
+          if (ter.dist[ter.cols * (Math.round((y - ter.y0) / ter.cell)) + Math.round((x - ter.x0) / ter.cell)] < 2.5) continue; // 邊上平的那一圈
+          inner++;
+          if (ter.heightAt(x, y) < 0.3) { low++; if (low === 1) bad.push(`${id}：包在中間的區塊 (${x}, ${y}) 高 ${ter.heightAt(x, y).toFixed(2)}`); }
+        }
+        if (!inner) continue;
+        patches++;
+        if (p.cells.length > 150) { // 大區塊（例：room.spec_0171、room.spec_0173 中間）：要種樹
+          const xs = p.cells.map((j) => ((j % g.cols) + 0.5) * g.cell), ys = p.cells.map((j) => (((j / g.cols) | 0) + 0.5) * g.cell);
+          const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+          const n = sceneryOf(world).trees.filter((b) => b.foot.x > box[0] && b.foot.x < box[2] && b.foot.y > box[1] && b.foot.y < box[3]).length;
+          if (n) wooded++; else bad.push(`${id}：中間的大區塊 ${box.join(",")} 沒有樹`);
+        }
+      }
+    }
+    t.ok(patches >= 2, `暮穗林有夠大的中間區塊可以測（${patches}）`);
+    t.ok(wooded >= 2, `大區塊上有樹（${wooded}）`);
+    t.ok(!bad.length, `${bad.length} 處：\n    ${bad.slice(0, 8).join("\n    ")}`);
   },
 
   "從每個看得到的可走點往鏡頭的視線都不被地形擋住（真的鏡頭：三種寬高比、縮放 0.8／1；畫面角落的視線是斜的）": (t) => {
@@ -141,6 +239,71 @@ export default {
       }
     }
     t.ok(!bad.length, `${bad.length} 處被擋住：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
+  "角色的立牌畫在牆之上：站在可走範圍裡任何位置、多高的立牌（到首領的 6 單位），那些像素上的地形與北邊的樹都排在它後面（深度照 depth_rule.js；issue #52）": (t) => {
+    const bad = [];
+    const H = 6, RAD = Math.PI / 180;
+    for (const id of roomIds) {
+      const world = worldOf(id), ter = terrainOf(id), sc = sceneryOf(world);
+      let maxH = 0;
+      for (const h of ter.heights) maxH = Math.max(maxH, h);
+      for (const p of edgeCells(world.room)) for (const off of [[0, 0], [9, 7]]) {
+        const pose = cameraPose({ focus: { x: p.x + off[0], y: p.y + off[1] }, aspect: 16 / 9, zoom: 0.8 });
+        const mine = cardDepth(pose, p.x, p.y);
+        for (let u = 0.25; u <= H; u += 0.5) { // 立牌上的一點（後仰＝俯角）
+          const s = pointToScreen(pose, p.x, u * Math.cos(pose.pitch * RAD), p.y - u * Math.sin(pose.pitch * RAD));
+          const hit = rayHit(pose, ter, s.nx, s.ny, maxH);
+          if (hit && terrainDepth(pose, hit.x, hit.h, hit.y) < mine - 1e-6) { bad.push(`${id}：(${p.x}, ${p.y}) 的立牌高 ${u} 被 (${hit.x.toFixed(1)}, ${hit.y.toFixed(1)}) 高 ${hit.h.toFixed(2)} 的地形蓋住`); break; }
+        }
+        const box = screenBox(pose, p.x, p.y, 0, 2, H, 0.5, 1, pose.pitch);
+        for (const b of sc.trees) {
+          if (b.foot.y >= p.y - 0.3 || treeDepth(pose, b) >= mine) continue; // 南邊（與同一排 0.3 單位內）的樹本來就在前面（蓋到時照 #46 淡出）；排在後面的不管
+          const r = screenBox(pose, b.foot.x, b.foot.y, b.footH, b.size.w, b.size.h, b.anchor.x, b.anchor.y, b.lean);
+          if (r.x1 > box.x0 && r.x0 < box.x1 && r.y1 > box.y0 && r.y0 < box.y1) { bad.push(`${id}：(${p.x}, ${p.y}) 的立牌被北邊的樹 ${b.id}（${b.foot.x.toFixed(1)}, ${b.foot.y.toFixed(1)}）蓋住`); break; }
+        }
+        if (bad.length > 20) break;
+      }
+    }
+    t.ok(!bad.length, `${bad.length} 處：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
+  "樹牆整齊：畫面上疊在一起的兩棵樹，南邊那棵一定畫在前面（樹冠蓋住北邊的樹幹，不會北邊的樹幹插在南邊的樹冠上；issue #52）": (t) => {
+    const bad = [];
+    for (const id of roomIds) {
+      const world = worldOf(id), sc = sceneryOf(world), trees = sc.trees;
+      const g = world.room.grid;
+      const pose = cameraPose({ focus: { x: world.room.w / 2, y: world.room.h / 2 }, aspect: 16 / 9, zoom: 0.8 });
+      const boxes = trees.map((b) => screenBox(pose, b.foot.x, b.foot.y, b.footH, b.size.w, b.size.h, b.anchor.x, b.anchor.y, b.lean));
+      for (let i = 0; i < trees.length && bad.length < 20; i++) for (let j = 0; j < trees.length; j++) {
+        const a = trees[i], b = trees[j], ra = boxes[i], rb = boxes[j];
+        if (b.foot.y <= a.foot.y + 0.01 || ra.x1 <= rb.x0 || ra.x0 >= rb.x1 || ra.y1 <= rb.y0 || ra.y0 >= rb.y1) continue; // b 在 a 南邊、畫面上疊在一起
+        if (treeDepth(pose, b) >= treeDepth(pose, a)) { bad.push(`${id}：南邊的樹 ${b.id}（y ${b.foot.y.toFixed(1)}、高 ${b.footH.toFixed(1)}）排在北邊的樹 ${a.id}（y ${a.foot.y.toFixed(1)}、高 ${a.footH.toFixed(1)}）後面`); break; }
+      }
+      t.ok(g, id);
+    }
+    t.ok(!bad.length, `${bad.length} 處：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
+  "後製從深度還原位置（depth_rule.js pointFromDepth，three_post.js 照同一個算法）：地形的像素還原到地形上那一點，立牌的像素還原到同一條視線上腳底那一排": (t) => {
+    const id = roomIds[1], world = worldOf(id), ter = terrainOf(id);
+    const pose = cameraPose({ focus: { x: world.room.w / 2, y: world.room.h / 3 }, aspect: 16 / 9, zoom: 1 });
+    let maxH = 0, n = 0;
+    for (const h of ter.heights) maxH = Math.max(maxH, h);
+    for (let nx = 0.05; nx < 1; nx += 0.1) for (let ny = 0.05; ny < 1; ny += 0.1) {
+      const hit = rayHit(pose, ter, nx, ny, maxH);
+      const p = pointFromDepth(pose, nx, ny, terrainDepth(pose, hit.x, hit.h, hit.y));
+      t.ok(Math.abs(p[0] - hit.x) < 0.02 && Math.abs(p[1] - hit.h) < 0.02 && Math.abs(p[2] - hit.y) < 1e-6, // 高度差一點點＝視線碰到地形的內插誤差
+         `畫面 (${nx.toFixed(2)}, ${ny.toFixed(2)})：地形 (${hit.x.toFixed(2)}, ${hit.h.toFixed(2)}, ${hit.y.toFixed(2)}) 還原成 ${p.map((v) => v.toFixed(2))}`);
+      n++;
+    }
+    t.ok(n > 50 && ter.heights.some((h) => h > 1) && ter.heights.some((h) => h < -1), "取樣涵蓋土坡與斷崖");
+    // 立牌：腳底 (20, 10)，高 3 的那一點的像素 → 同一條視線上、腳底那一排（世界 y 一樣）的點（後製在這種像素改用「真的深度」的舊算法找腳底，three_post.js）
+    const P = [20, 3 * Math.cos(pose.pitch * Math.PI / 180), 10 - 3 * Math.sin(pose.pitch * Math.PI / 180)];
+    const s = pointToScreen(pose, P[0], P[1], P[2]);
+    const q = pointFromDepth(pose, s.nx, s.ny, pointToScreen(pose, 20, 0, 10).depth);
+    const back = pointToScreen(pose, q[0], q[1], q[2]);
+    t.ok(Math.abs(q[2] - 10) < 1e-6 && Math.abs(back.nx - s.nx) < 1e-6 && Math.abs(back.ny - s.ny) < 1e-6, `立牌的像素還原成 ${q.map((v) => v.toFixed(2))}`);
   },
 
   "可走範圍的邊界跟模擬的碰撞一致：可走格與畫出來的地板（多一格）是平的，離可走格 3 單位以上的地方看得出不能走": (t) => {
@@ -190,7 +353,7 @@ export default {
     t.ok(!bad.length, `${bad.length} 處露出地形外：\n    ${bad.slice(0, 8).join("\n    ")}`);
   },
 
-  "景物擺法：暮穗林每間房都有樹；樹不站在可走範圍上（離可走格至少半棵樹寬＋半格）、腳底貼著地形；斷崖下的樹整棵在地面高度以下": (t) => {
+  "景物擺法：暮穗林每間房都有樹；樹不站在可走範圍上（離可走格至少半棵樹寬＋半格；中間的土丘是樹寬的六成＋半格）、腳底貼著地形；斷崖下的樹整棵在地面高度以下": (t) => {
     const bad = [];
     for (const id of roomIds) {
       const world = worldOf(id), sc = sceneryOf(world), ter = sc.terrain;
@@ -201,7 +364,9 @@ export default {
       for (const b of trees) {
         const half = (b.size.w * Math.max(b.anchor.x, 1 - b.anchor.x));
         const near = walk.reduce((m, p) => Math.min(m, Math.hypot(p.x - b.foot.x, p.y - b.foot.y)), 1e9);
-        if (near < half + 0.5) bad.push(`${id}：樹 ${b.id} 離可走格 ${near.toFixed(2)}（半棵樹寬 ${half.toFixed(2)}）`);
+        const k = Math.round((b.foot.y - ter.y0) / ter.cell) * ter.cols + Math.round((b.foot.x - ter.x0) / ter.cell);
+        const need = ter.inner[k] ? half * 0.6 + 0.5 : half + 0.5; // 被可走範圍包在中間的土丘：只要樹幹離地板夠遠（樹冠蓋到角色時照 #46 淡出）
+        if (near < need) bad.push(`${id}：樹 ${b.id} 離可走格 ${near.toFixed(2)}（半棵樹寬 ${half.toFixed(2)}${ter.inner[k] ? "，中間的土丘" : ""}）`);
         const ground = ter.heightAt(b.foot.x, b.foot.y);
         if (Math.abs(b.footH - ground) > 0.01) bad.push(`${id}：樹 ${b.id} 腳底高 ${b.footH.toFixed(2)}，地形高 ${ground.toFixed(2)}`);
         if (b.footH < 0) {

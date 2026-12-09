@@ -1,5 +1,5 @@
 // HD-2D 的光影與後製（three.js 那一層）：場景先畫到一張有深度的貼圖，再照場景描述的 post（post_desc.js）做——
-//   1. 合成（全解析度）：從深度還原每個像素在世界裡的位置 → 找「腳底」（post_desc.js 的 footOf，同一個算法）→
+//   1. 合成（全解析度）：從深度還原每個像素在世界裡的位置（地形與樹存的是「地面深度」，depth_rule.js pointFromDepth）→ 找「腳底」（post_desc.js 的 footOf，同一個算法）→
 //      光＝環境光（影子裡剩 shadowDark）＋光照圖（three_lights.js）→ 1.10 的柔性上限 → 乘上顏色；霧（離鏡頭遠、低於地面）；景深的模糊程度寫在 alpha。
 //   2. 景深：一半解析度的模糊畫面（橫、直各一次），最後照模糊程度混合（玩家設定關掉＝這兩步不做）。
 //   3. 泛光：四分之一解析度取亮部、模糊，再往下一半模糊一次，兩張照 1.10 的比例加回去（1.10 的 620 寬畫面的一半／四分之一＝這裡 1240 寬的四分之一／八分之一）。
@@ -38,7 +38,7 @@ const VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position =
 const COMPOSITE = /* glsl */ `
 uniform sampler2D tScene, tDepth, tLight, tTerrain;
 uniform mat4 uInvViewProj;
-uniform vec3 uEye, uUp, uLightRect, uAmbient, uFogColor;
+uniform vec3 uEye, uUp, uFwd, uLightRect, uAmbient, uFogColor;
 uniform vec4 uTerrain;      // (x0, y0, cell, 0)
 uniform vec2 uTerrainSize;  // (cols, rows)
 uniform vec4 uDof;          // (near, far, pitNear, pitFar)
@@ -54,7 +54,13 @@ void main() {
   float depth = texture2D(tDepth, vUv).x;
   if (depth >= 0.99999) { gl_FragColor = vec4(uFogColor, 1.0); return; }
   vec4 w = uInvViewProj * vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
-  vec3 p = w.xyz / w.w;
+  vec3 pv = w.xyz / w.w; // 視線上「真的深度」＝存的值的那一點：角色的立牌（整片＝腳底的深度、面向鏡頭）就是立牌上那一點
+  // 地面深度（depth_rule.js，issue #52）：地形與樹存的是「正下方地面那一點」的深度 → 換成世界 y → 同一條視線上世界 y 一樣的點（地形：就是地形上那一點）
+  vec3 rd = pv - uEye;
+  float gy = uEye.z + (dot(rd, uFwd) + uFwd.y * uEye.y) / uFwd.z;
+  vec3 pf = uEye + rd * ((gy - uEye.z) / rd.z);
+  bool onT = uHasTerrain > 0.5 && abs(pf.y - terr(pf.xz).x) < uMarch.z;
+  vec3 p = onT ? pf : pv; // 地形的像素用 pf；角色的立牌（與沒有地形時）照舊
   // 腳底（post_desc.js footOf）：沿鏡頭上方往下走，每次從上面碰到地形都是候選，取最清楚的
   vec2 foot = p.xz; vec4 ft = vec4(0.0, 0.0, 1.0, 0.0); float coc = 0.0;
   if (uHasTerrain > 0.5) {
@@ -79,6 +85,15 @@ void main() {
       prevQ = q; prevD = dq;
     }
     if (best <= 1.0) coc = best; else foot = p.xz;
+    if (!onT && abs(foot.y - gy) > 0.35) { // 找到的腳底不在深度說的那一排＝樹（地面深度不是真的深度）：沿視線往後找它後面的地形
+      vec3 dir = normalize(rd);
+      for (int k = 1; k <= 16; k++) {
+        vec3 q = pf + dir * (0.5 * float(k));
+        vec4 tq = terr(q.xz);
+        if (q.y <= tq.x) { foot = q.xz; ft = tq; coc = blurAt(tq); break; }
+      }
+      p = pf;
+    }
   }
   // 光：環境光（影子裡剩幾成）＋光照圖，1.10 的柔性上限（0.5 → 原色）
   float lit = mix(1.0, ft.z, uShadows);
@@ -194,7 +209,7 @@ export function createPost(renderer) {
   const v2 = () => new THREE.Vector2(), v3 = () => new THREE.Vector3(), v4 = () => new THREE.Vector4();
   const composite = mat(COMPOSITE, {
     tScene: { value: null }, tDepth: { value: null }, tLight: { value: lightMap.target.texture }, tTerrain: { value: null },
-    uInvViewProj: { value: new THREE.Matrix4() }, uEye: { value: v3() }, uUp: { value: v3() }, uLightRect: { value: lightMap.rect }, uAmbient: { value: v3() }, uFogColor: { value: v3() },
+    uInvViewProj: { value: new THREE.Matrix4() }, uEye: { value: v3() }, uUp: { value: v3() }, uFwd: { value: v3() }, uLightRect: { value: lightMap.rect }, uAmbient: { value: v3() }, uFogColor: { value: v3() },
     uTerrain: { value: v4() }, uTerrainSize: { value: v2() }, uDof: { value: v4() }, uMarch: { value: v4() }, uFog: { value: v4() }, uFogBelow: { value: v2() },
     uShadows: { value: 1 }, uShadowDark: { value: 0.6 }, uHasTerrain: { value: 0 },
   });
@@ -260,7 +275,7 @@ export function createPost(renderer) {
       cu.tScene.value = rt.scene.texture; cu.tDepth.value = rt.scene.depthTexture; cu.tTerrain.value = terrTex; cu.uHasTerrain.value = terrTex ? 1 : 0;
       inv.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
       cu.uInvViewProj.value.copy(inv);
-      cu.uEye.value.set(...desc.camera.eye); cu.uUp.value.set(...desc.camera.up);
+      cu.uEye.value.set(...desc.camera.eye); cu.uUp.value.set(...desc.camera.up); cu.uFwd.value.set(...desc.camera.forward);
       cu.uAmbient.value.set(...P.ambient); cu.uFogColor.value.set(...P.fog.color);
       cu.uDof.value.set(P.dof.near, P.dof.far, P.dof.pitNear, P.dof.pitFar);
       cu.uMarch.value.set(P.dof.step, P.dof.steps, 0.06, P.dof.on ? 1 : 0);

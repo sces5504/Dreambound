@@ -2,7 +2,8 @@
 // 呼叫者：scenery.js（buildScenery）；three_scenery.js 照它建網格；tests/hd2d_terrain.test.mjs 驗規則。
 // 規則（issue #32、docs/HD2D.md 決定 4／15／18、施工筆記 docs/hd2d/S4_DUSKHUSK_TERRAIN.md）：
 //   - 可走格（模擬的 grid.walk，不看會開關的房門）＋外面一圈（畫出來的地板比可走格大一格、投射物飛進牆一格才消散）是平的，高度 0；
-//   - 其他地方：往鏡頭反方向（北邊）REACH 內沒有可走格才升高成土坡，否則往下掉成斷崖——鏡頭那一側不會有東西擋住玩的地方；
+//   - 其他地方：只有「靠鏡頭那一側的外緣」（北邊 REACH 內有可走格、南邊再也沒有可走格）往下掉成斷崖，其餘升高成土坡——
+//     被可走範圍包在中間的區塊、隔開兩條路的牆也升高（issue #52）；
 //   - 升高的地形再壓在「從可走點往鏡頭的視線」下面（透視鏡頭畫面角落的視線是斜的，側邊的土坡也不能擋）。
 
 import { fbm } from "../pixel.js";
@@ -24,7 +25,8 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
  * room＝world.room（有 grid＝原版房間；沒有＝手做矩形房間，整個矩形都可走）；seed＝房間種子（只影響起伏的雜訊）。
  * 回傳 { cell, x0, y0, cols, rows, heights, shade, rise, dist, heightAt(x, y) }：頂點排成 cols × rows 的格子，
  * 第 (c, r) 個頂點在世界 (x0 + c·cell, y0 + r·cell)、高度 heights[r·cols + c]；shade＝頂點的明暗（給 three.js 乘在貼圖上，>1 變亮）；
- * walk＝這個頂點是不是可走格的中心；rise＝1 升高／0 下沉（不可走的地方）；dist＝離最近可走格中心的距離（單位，近似）。
+ * walk＝這個頂點是不是可走格的中心；rise＝1 升高／0 下沉（不可走的地方）；inner＝1：升高是因為南邊還有可走格（被可走範圍包在中間的區塊、隔開兩條路的牆）；
+ * dist＝離最近可走格中心的距離（單位，近似）。
  */
 export function buildTerrain(room, seed = 1) {
   const g = room.grid ?? null;
@@ -44,7 +46,7 @@ export function buildTerrain(room, seed = 1) {
   }
 
   const dist = chamferDistance(walk, cols, rows, cell);
-  const rise = riseMask(walk, cols, rows, cell);
+  const { rise, inner } = riseMask(walk, cols, rows, cell);
   const cone = coneDistance(walk, cols, rows, cell);
 
   const heights = new Float32Array(N);
@@ -73,7 +75,7 @@ export function buildTerrain(room, seed = 1) {
     return (at(c0, r0) * (1 - tx) + at(c0 + 1, r0) * tx) * (1 - ty) + (at(c0, r0 + 1) * (1 - tx) + at(c0 + 1, r0 + 1) * tx) * ty;
   }
 
-  return { cell, x0, y0, cols, rows, heights, shade, walk, rise, dist, heightAt };
+  return { cell, x0, y0, cols, rows, heights, shade, walk, rise, inner, dist, heightAt };
 }
 
 /**
@@ -99,20 +101,25 @@ function chamferDistance(walk, cols, rows, cell) {
   return d;
 }
 
-/** 升高（1）或下沉（0）：這一格往北 REACH 內（左右各 BAND）有沒有可走格。有＝鏡頭那一側＝下沉。 */
+/**
+ * 升高（1）或下沉（0）：只有房間「靠鏡頭那一側的外緣」下沉——這一格往北 REACH 內（左右各 BAND）有可走格，而且往南一路到底都沒有可走格。
+ * 被可走範圍包在中間的區塊、隔開兩條路的牆（南邊還有可走格）都升高（issue #52；高度再壓在視線下面，北邊的地板看得到）。
+ */
 function riseMask(walk, cols, rows, cell) {
   const band = Math.round(BAND / cell), reach = Math.round(REACH / cell);
-  const out = new Uint8Array(cols * rows);
+  const out = new Uint8Array(cols * rows), inner = new Uint8Array(cols * rows);
+  const rowHas = (c, r) => { for (let k = -band; k <= band; k++) { const cc = c + k; if (cc >= 0 && cc < cols && walk[r * cols + cc]) return 1; } return 0; };
   for (let c = 0; c < cols; c++) {
+    let south = rows; // 這一欄最南邊的可走列（沒有＝rows）
+    for (let r = rows - 1; r >= 0; r--) if (rowHas(c, r)) { south = r; break; }
     let since = 1e9;
     for (let r = 0; r < rows; r++) {
-      let any = 0;
-      for (let k = -band; k <= band && !any; k++) { const cc = c + k; if (cc >= 0 && cc < cols && walk[r * cols + cc]) any = 1; }
-      since = any ? 0 : since + 1;
-      out[r * cols + c] = since > reach ? 1 : 0;
+      since = rowHas(c, r) ? 0 : since + 1;
+      out[r * cols + c] = since > reach || r < south ? 1 : 0;
+      inner[r * cols + c] = r < south && since > 0 && since <= reach ? 1 : 0; // 北邊（REACH 內）也有可走格：夾在中間
     }
   }
-  return out;
+  return { rise: out, inner };
 }
 
 /**

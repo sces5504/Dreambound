@@ -15,8 +15,8 @@ import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 
 const content = sharedContent();
 const ROOM = "room.spec_0162", SEED = 4106; // 暮穗林的一間原版房
-const BEHIND = { x: 31.25, y: 15.25 }; // 地板上的一格：北邊土坡上的一棵樹的樹冠在畫面上蓋住站在這裡的人（掃過暮穗林全部原版房找到的 26 格之一；S4 的擺法讓這種位置很少）
-const OPEN = { x: 31.25, y: 19 }; // 往南 3.75 單位：沒有樹蓋得到，跟上面那格在同一個畫面裡
+const BEHIND = { x: 27.75, y: 21.25 }; // 地板上的一格：南邊隔開兩條路的土丘（#52 起升高、種樹）上的樹，樹冠在畫面上蓋住站在這裡的人（#52 起只有南邊的樹蓋得到人）
+const OPEN = { x: 24.25, y: 17.25 }; // 往西北約 5 單位：沒有樹蓋得到，跟上面那格在同一個畫面裡
 
 /** 真的畫面＋假的繪製後端；heroes＝幾位英雄；enemies＝另外放的敵人（emptyRoom 的格式）。回傳 { world, view, backend, frames(n), fadeOf(desc) }。 */
 function setup(heroes = 1, enemies = []) {
@@ -74,10 +74,11 @@ export default {
     }
   },
 
-  "判斷：前後照畫出來的深度——土坡上的樹腳底比較高、離鏡頭比較近，蓋得到站在它南邊的高個子": (t) => {
+  "判斷：前後照畫出來的深度（地面深度，depth_rule.js；issue #52）——樹只蓋得到它北邊的人；土坡上的樹腳底再高也不會蓋到站在它南邊的人": (t) => {
     const tall = { x: 20, y: 15, w: 1, h: 4, hero: true }; // 樹的腳底南邊 1 單位、4 單位高（首領的大小）
     t.eq(coverTargets([TREE], [tall], POSE)[0], 1, "平地的樹：他在樹前面");
-    t.eq(coverTargets([{ ...TREE, footH: 3 }], [tall], POSE)[0], FADE_HERO, "土坡上 3 單位高的樹：畫的深度比較近，蓋得到");
+    t.eq(coverTargets([{ ...TREE, footH: 3 }], [tall], POSE)[0], 1, "土坡上 3 單位高的樹：還是在他後面（#52 之前用真的深度，會蓋到）");
+    t.eq(coverTargets([{ ...TREE, footH: 3 }], [unit(20, 12)], POSE)[0], FADE_HERO, "土坡上的樹南邊……反過來：人在樹的北邊、被樹冠蓋到");
   },
 
   "畫面：英雄走到樹後面 → 場景描述裡那個立牌的淡出值慢慢降到 0.22；沒蓋到的立牌不變；離開後慢慢回到 1": (t) => {
