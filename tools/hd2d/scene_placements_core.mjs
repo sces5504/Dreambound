@@ -83,6 +83,7 @@ export function baseName(name) {
  */
 export const KIND_RULES = [
   ["stalactite", /stalact|stalag/i],
+  ["stalactite", /^stal\d/i], // 礦潮穴、熔脊的石筍 Stal1–Stal9C（#40）
   ["crystal", /crystal|gem|ore(?!st)|quartz|shard/i],
   ["ice", /\bice|icicle|frozen|glacier|snow/i],
   ["bridge", /bridge|plank|walkway/i],
