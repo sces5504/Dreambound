@@ -1,18 +1,19 @@
-// 霜燧峰（Zone_SnowMountain，主題 "snowmountain"）的 HD-2D 場景主題（issue #42）：積雪的山脊。
-//   景物：先照規格包碰撞物件的擺放資料放（src/content/scene_placements/frostflint.js：碎岩、冰晶、黑曜石晶簇、圖騰柱、浮冰、雪崖、柵欄、木桶、柴堆），
-//         再在土坡上補滿一層（積雪雪松、積雪岩、小冰晶；避開已經放了東西的地方），斷崖底下稀稀落落幾棵暗的雪松（看下去的山谷）；
-//         規格的地標：首領房外圍一圈冰岩冠、起點房出生點旁的矮石避風牆。
-//   地形貼圖：土坡＝低對比的雪面夾短短的藍灰石脊（比可走的壓實雪暗）；斷崖＝深裂縫（深藍的冰壁、幾道直的冰紋）；外圍深處更暗。
-//   地面小物：草叢用區域主題的覆雪枯草（不另給）＋地板外那一圈平地的小雪堆與冰屑。光：大的冰晶發淡淡的冷光；霧＝冷的藍灰。
-// 呼叫者：zone_snowmountain.js（區域包的 scenes 表）→ ZONE_SCENES → src/render/hd2d/scene_theme.js。介面見 scene_theme.js 檔頭；做法 docs/hd2d/D1_ZONE_RECIPE.md、筆記 docs/hd2d/E3_FROSTFLINT.md。
+// 霜燧峰（Zone_SnowMountain，主題 "snowmountain"）的 HD-2D 場景主題（issue #42；2026-12-09 照新做法重做：docs/hd2d/R4_FROSTFLINT.md）：積雪的山脊。
+//   地形（#60 高起來的邊緣＋#63 地形補充包 V2 的逐邊分類）：往上的牆＝一層層斜的藍灰岩層、上緣積雪的山壁；往下的崖＝鏡頭那一側一層架子塞滿矮雪松、其他方向是低一層的雪地；
+//         沒支撐的邊＝規格的「深裂縫」（往下到冷霧裡、不種東西）；同高不可走＝淺 0.3 的冰湖（relief.flat）；沒判定照決定 24–26；大的碎岩、雪崖壓進地形變成積雪的 3D 大石。
+//   景物：照規格包碰撞物件的擺放資料放（src/content/scene_placements/frostflint.js：冰晶、黑曜石晶簇、圖騰柱、浮冰、石碑、柵欄、木桶、柴堆、木板堆），
+//         再補滿一層（積雪的雪松、覆雪的矮杜松、小石頭、小冰晶）；構件：首領前廳的木橋、首領房場地邊一圈欄杆、木樁、階梯；
+//         規格的地標：首領房外圍一圈冰岩冠、起點房的矮石避風牆、商人的暖布包。
+//   地形貼圖：土坡＝低對比的雪面夾短短的藍灰石脊；低處＝暗的藍灰雪；冰湖＝藍灰的冰、長裂紋。地面小物：覆雪枯草＋地板外的小雪堆與冰屑。光：大的冰晶發冷光；霧＝冷的藍灰。
+// 呼叫者：zone_snowmountain.js（區域包的 scenes 表）→ ZONE_SCENES → src/render/hd2d/scene_theme.js。介面見 scene_theme.js 檔頭；做法 docs/hd2d/D1_ZONE_RECIPE.md。
 
 import { hash2, createVisualRng, PixelBuffer } from "../pixel.js";
 import { placeObjects, onFloor } from "../hd2d/placed.js";
 import { fillScenery } from "../hd2d/scenery_fill.js";
-import { paintStele, paintColumn, paintFence } from "../sprites/scenery_kit.js";
+import { paintColumn, paintFence } from "../sprites/scenery_kit.js";
 import {
   paintSnowPine, paintShelfPine, paintJuniper, paintSnowRock, paintCrystal, paintTotem, paintIceFloe, paintBarrel, paintLogs, paintPlankPile,
-  paintIceCrown, paintWindbreak, paintClothBundle, withSnow,
+  paintIceCrown, paintWindbreak, paintClothBundle, paintSnowStele, withSnow,
   FROST_KIT, FROST_ICE, FROST_OBSIDIAN, FROST_SNOW, FROST_WOOD, FROST_OUTLINE,
 } from "./zone_snowmountain_scene_sprites.js";
 import PLACEMENTS from "../../content/scene_placements/frostflint.js";
@@ -42,7 +43,7 @@ function look(o) {
   if (o.h < 0.5) return null; // 平貼在地上的碎石、冰屑
   if (stampOf(o)) return null; // 大石壓進地形（relief 的 stamps；issue #60）
   if (o.k === "other") {
-    if (/^Pedestal/.test(name)) return { kind: "stele", key: "snow|pedestal", paint: (w, h, v) => withSnow(paintStele(w, h, v, FROST_KIT, "flat"), 2, v), minW: 1.2, maxW: 2, minH: 1.5, maxH: 3.6, top: 0.3, center: true };
+    if (/^Pedestal/.test(name)) return { kind: "stele", key: "snow|pedestal", paint: (w, h, v) => paintSnowStele(w, h, v, "flat"), minW: 1.2, maxW: 2, minH: 1.5, maxH: 3.6, top: 0.3, center: true };
     return null; // 碰撞小方塊、矛、晾魚架、看不出是什麼的
   }
   if (o.k === "crystal") {
@@ -55,7 +56,7 @@ function look(o) {
     };
   }
   if (o.k === "ice") {
-    if (/floe/i.test(name)) return { kind: "ice", key: "snow|floe", paint: (w, h, v) => paintIceFloe(w, h, v), maxPiece: 3.5, minW: 1, maxW: 4, minH: 0.6, maxH: 1.6, top: 0.5 };
+    if (/floe/i.test(name)) return { kind: "ice", key: "snow|floe", paint: (w, h, v) => paintIceFloe(w, h, v), maxPiece: 3.5, minW: 1, maxW: 4, minH: 0.5, maxH: 1, top: 0.6 };
     // 雪崖、冰屑堆：大塊的積雪岩
     return { kind: "rock", key: "snow|cliffrock", paint: (w, h, v) => paintSnowRock(w, h, v), maxPiece: 5, minW: 1, maxW: 5.5, minH: 0.8, maxH: 4.5, top: 0.55 };
   }
@@ -76,7 +77,7 @@ function look(o) {
     if (o.b > 1) return null; // 浮在空中的那截牆角
     return { kind: "logs", key: "snow|logs", paint: (w, h, v) => paintLogs(w, h, v), maxPiece: 3, minW: 1, maxW: 3, minH: 0.8, maxH: 2.4, top: 0.35 };
   }
-  if (/runestone/i.test(name) && o.h >= 1.2) return { kind: "stele", key: "snow|rune", paint: (w, h, v) => withSnow(paintStele(w, h, v, FROST_KIT, "round"), 2, v), minW: 1, maxW: 2.4, minH: 1.2, maxH: 3.2, top: 0.25 };
+  if (/runestone/i.test(name) && o.h >= 1.2) return { kind: "stele", key: "snow|rune", paint: (w, h, v) => paintSnowStele(w, h, v, "round"), minW: 1, maxW: 2.4, minH: 1.2, maxH: 3.2, top: 0.25 };
   // 岩石（碎岩、礫石）
   return { kind: "rock", key: "snow|rock", paint: (w, h, v) => paintSnowRock(w, h, v), maxPiece: 5, minW: 0.8, maxW: 5.5, minH: 0.6, maxH: 4, top: 0.55 };
 }
@@ -224,7 +225,9 @@ const stampOf = (o) => (!["rock", "ice", "cliff", "wall"].includes(o.k) || /floe
  *   沒支撐的邊＝規格的「深裂縫」（往下到冷霧裡、不種東西）；沒判定照決定 24–26（北、東、西高起來，南邊架子）。
  */
 const SNOW_RELIEF = {
-  lip: 2.6, climb: 2.6, step: 0.8, drop: 2.2, shelf: 5, pool: 0.3, flat: "pool", // flat＝同高不可走畫成淺 0.3 的冰面（不畫成跟地板同高的雪：補充包「覆雪不能把不可走格偽裝成連續雪路」）
+  lip: 2.6, climb: 2.6, step: 0.8, drop: 2.2, shelf: 5, pool: 0.3, flat: "pool", flatReach: 7,
+  // flat＝同高不可走（補充包：外面量到跟地板一樣高的地面＝冰原 0095–0097 那一片結冰的湖）畫成淺 0.3 的冰面、鋪到離邊 7 單位，再往外照最近的牆；
+  // 不畫成跟地板同高的雪（補充包「覆雪不能把不可走格偽裝成連續雪路」）
   colors: {
     rockface: [[30, 36, 54], [50, 61, 86], [76, 92, 118], [112, 130, 154]], // 大石的側面：藍灰石
     rock: [[150, 170, 190], [182, 198, 212], [210, 222, 230]], // 大石的頂面：積雪
@@ -247,14 +250,7 @@ function terrainPixel(T, kind, x, y) {
     const k = 0.84 + n * 0.1 + fine * 0.06;
     return [96 * k, 114 * k, 138 * k];
   }
-  if (kind === "pool") { // 冰面（同高不可走；relief.flat）：淺的藍灰冰，幾道直的白裂紋與斜的反光，偶爾一小塊薄雪
-    const crack = ((x * 3 + y * 7) % 41 === 0) || ((x + (y >> 1)) % 29 === 0 && hash2(x >> 3, y >> 3, 71) > 0.55);
-    if (crack) return [176, 198, 214];
-    if (hash2(x >> 3, y >> 2, 73) > 0.88) return fine > 0.5 ? [150, 170, 190] : [134, 154, 176];
-    const sheen = ((x - y + 64) & 31) < 2 ? 14 : 0;
-    const k = 0.92 + n * 0.08;
-    return [(70 + sheen) * k, (100 + sheen) * k, (124 + sheen) * k];
-  }
+  if (kind === "pool") return icePixel(x, y, n, fine); // 冰湖（同高不可走；relief.flat）
   if (kind === "face") return facePixel(x, y); // 山壁：一層層斜的藍灰岩層，每一層的上緣積雪（issue #60 起；不是方石塊）
   if (kind === "cliff") { // 低處的雪地（低一層的地面、架子、裂縫底）：比土坡暗的藍灰雪，偶爾露出一塊岩石
     if (hash2(x >> 3, y >> 3, 31) > 0.86 && fine > 0.25) return fine > 0.7 ? [44, 54, 76] : [36, 44, 64];
@@ -263,6 +259,24 @@ function terrainPixel(T, kind, x, y) {
   }
   const k = 0.6 + fine * 0.15;
   return [12 * k, 15 * k, 26 * k];
+}
+
+/** 冰湖的冰（64×64 重複）：大塊的深淺（冰下的暗影）、三道長長的折線裂紋（白的一條＋右下一排暗）、偶爾一小片薄雪。 */
+const ICE_CRACKS = [[[0, 9], [14, 15], [27, 11], [41, 22], [64, 18]], [[6, 64], [12, 47], [24, 40], [30, 26], [27, 11]], [[41, 22], [49, 38], [62, 44], [70, 52]]];
+function icePixel(x, y, n, fine) {
+  for (const line of ICE_CRACKS) for (let i = 0; i + 1 < line.length; i++) {
+    const [ax, ay] = line[i], [bx, by] = line[i + 1], dx = bx - ax, dy = by - ay;
+    for (const [ox, oy] of [[0, 0], [-64, 0], [0, -64], [64, 0], [0, 64]]) {
+      const t = Math.max(0, Math.min(1, ((x - ox - ax) * dx + (y - oy - ay) * dy) / (dx * dx + dy * dy)));
+      const d = Math.hypot(x - ox - ax - dx * t, y - oy - ay - dy * t);
+      if (d < 0.6) return [168, 192, 210];
+      if (d < 1.4 && (x - ox - ax - dx * t) + (y - oy - ay - dy * t) > 0) return [48, 70, 92];
+    }
+  }
+  const snow = hash2((x + 8) >> 4, (y + 4) >> 4, 77) > 0.8 && hash2(x >> 1, y >> 1, 79) > 0.35 && (x & 15) > 3 && (y & 15) > 5;
+  if (snow) return fine > 0.6 ? [150, 170, 188] : [132, 152, 172];
+  const k = 0.88 + n * 0.1 + (fine > 0.92 ? 0.06 : 0);
+  return [72 * k, 102 * k, 126 * k];
 }
 
 /** 山壁的岩層（64×64 重複；x＝沿著崖、y＝往下）：每層 16 像素、層線每 16 像素斜一段（鋸齒），上緣 2 像素積雪＋1 像素雪下的影子，岩面三階藍灰＋直的裂縫。 */
@@ -308,12 +322,13 @@ export const SNOW_SCENE = {
   // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
   about: {
     title: "霜燧峰",
-    text: "雪山：積雪的雪松、冰晶、圖騰柱，東西頂上都鋪一層雪。鏡頭那一側是深裂縫，裂縫底下是霧裡的暗色雪松（像山谷）。",
+    text: "雪山：不能走的邊緣是一層層斜的藍灰岩層、上緣積雪的山壁，往裡一階一階高起來，大的碎岩壓進地形變成積雪的 3D 大石。鏡頭那一側往下一層架子，塞滿頂端接近地板的矮雪松；照地形補充包，「沒支撐的邊」是規格的深裂縫（往下到冷霧裡），「同高不可走」是一片淺淺的冰湖。雪松、矮杜松、冰晶、圖騰柱都是這一區自己的，頂上一團一團的積雪。",
     notes: [
-      "土坡上的雪畫得比可走的雪暗，戰場才分得出來（沒有畫成全白）。",
-      "首領房外圍一圈發冷光的冰岩冠，只有北半圈；起點加避風石牆。",
-      "首領房與起點房南半邊幾乎都是裂縫，畫面下半是一大片糊掉的雪松。",
-      "往下走的樓梯兩旁的欄杆不畫（遊戲裡沒有樓梯）。",
+      "補充包說首領房的場地邊是一圈欄杆（獨立障礙）、外面往下：場地畫成一塊圓台，邊上一圈木欄杆（南半圈壓矮），冰岩冠站在欄杆外那一圈平地上，只有北半圈與東西兩側。",
+      "冰原（0095–0097）的「同高不可走」鋪成離地板 7 單位以內的冰湖（比地板低 0.3、藍灰的冰與長裂紋），浮冰立在冰上；再往外照最近的牆高起來。",
+      "起點、兩間商人房幾乎四周都是深裂縫：是霧裡的一座島；避風牆、暖布包站在地板外那一圈平地上。",
+      "首領前廳的走道是一座木橋（規格 BridgeMiddle）；往下走的樓梯欄杆照舊不畫（遊戲裡沒有樓梯）。",
+      "往下的崖照補充包往下（basePlane \"down\"，同暮穗林）；換成 \"unresolved\" 就是北、東、西都高起來。",
     ],
   },
   plant(ctx) {

@@ -89,12 +89,13 @@ export default {
     t.ok(walls.every((b) => start.sc.terrain.rise[vtx(start.sc.terrain, b.foot.x, b.foot.y)] && b.footH >= -0.05 && b.foot.y < spawn.y && Math.hypot(b.foot.x - spawn.x, b.foot.y - spawn.y) < 22), `避風牆在出生點北邊、不在鏡頭那一側、不在裂縫裡（${walls.map((b) => `(${b.foot.x.toFixed(1)}, ${b.foot.y.toFixed(1)}) 高 ${b.footH.toFixed(2)}`)}；出生點 (${spawn.x}, ${spawn.y})）`);
   },
 
-  "同高不可走（冰原 0095／0096／0097、商人 0103）＝淺的冰面：低處、深 0.3，補滿不種在上面": (t) => {
+  "同高不可走（冰原 0095／0096／0097、商人 0103）＝一片淺的冰湖：低處、深 0.3、鋪到離地板 5 單位以上，補滿不種在上面": (t) => {
     for (const room of ["room.spec_0095", "room.spec_0096", "room.spec_0097", "room.spec_0103"]) {
       const { sc } = sceneryOf(room), ter = sc.terrain;
-      let pool = 0, deep = 0;
-      for (let i = 0; i < ter.surf.length; i++) if (ter.surf[i] === SURF.POOL) { pool++; if (ter.dist[i] > 2 && Math.abs(ter.heights[i] + 0.3) > 0.02) deep++; }
+      let pool = 0, deep = 0, far = 0;
+      for (let i = 0; i < ter.surf.length; i++) if (ter.surf[i] === SURF.POOL) { pool++; if (ter.dist[i] > 2 && Math.abs(ter.heights[i] + 0.3) > 0.02) deep++; far = Math.max(far, ter.dist[i]); }
       t.ok(pool >= 150, `${room}：冰面頂點 ${pool} 個`);
+      t.ok(far >= 5, `${room}：冰面鋪到離地板 ${far.toFixed(1)} 單位（一片冰湖，不是一條細邊）`);
       t.eq(deep, 0, `${room}：冰面離地板 2 單位以外都是 −0.3`);
       const onIce = sc.trees.filter((b) => b.id.startsWith("tree:") && ter.low[vtx(ter, b.foot.x, b.foot.y)]); // 規格擺在那裡的浮冰、晶簇可以立在冰面上；補滿的不種
       t.eq(onIce.length, 0, `${room}：冰面上補滿的立牌 ${onIce.map((b) => b.id).join("、")}`);

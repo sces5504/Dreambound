@@ -244,10 +244,10 @@ export function paintCrystal(w, h, variant, pal = FROST_ICE) {
  */
 export function paintIceFloe(w, h, variant) {
   const b = new PixelBuffer(w + 2, h + 2), x0 = 1, base = h, I = FROST_ICE;
-  const thick = Math.max(4, Math.round(h * 0.42)), topH = h - thick - 1, cy = 1 + topH / 2, n = 8;
+  const thick = Math.max(3, Math.round(h * 0.28)), topH = h - thick - 1, cy = 1 + topH / 2, n = 9;
   const pts = [];
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + 0.2, k = 0.82 + hash2(i, variant, 98) * 0.18;
+  for (let i = 0; i < n; i++) { // 不規則的板子（每個角各自往內縮一點，不是圓的）
+    const a = (i / n) * Math.PI * 2 + 0.2, k = 0.62 + hash2(i, variant, 98) * 0.38;
     pts.push([x0 + w / 2 + Math.cos(a) * (w / 2 - 1) * k, cy + Math.sin(a) * (topH / 2) * k]);
   }
   const frontY = (x) => { // 頂面前緣（下半圈）在 x 的 y
@@ -438,6 +438,38 @@ export function paintClothBundle(w, h, variant) {
   b.outline(FROST_OUTLINE);
   snowCap(b, 1, variant);
   return { buf: b, ax: Math.round(x0 + w / 2), ay: base + 1 };
+}
+
+/**
+ * 積雪的石碑（規格的 Pedestal＝平頂、RuneStone＝圓頂）：一塊微微收窄的立石（左邊一條受光的側面、正面兩階、右邊暗），邊角崩掉幾處，
+ * 正面刻一列符文（刻痕暗、下緣一排亮），一兩道裂縫；頂上積雪、腳下一團雪。w、h＝格的像素；style＝"flat"／"round"。
+ */
+export function paintSnowStele(w, h, variant, style = "flat") {
+  const b = new PixelBuffer(w + 2, h + 2), x0 = 1, base = h, S = FROST_STONE;
+  const sw = Math.max(8, Math.round(w * 0.8)), sx0 = x0 + Math.round((w - sw) / 2), top = 2, taper = Math.max(1, Math.round(sw * 0.08));
+  const left = (y) => sx0 + Math.round(taper * (1 - (y - top) / (base - top))), right = (y) => sx0 + sw - 1 - Math.round(taper * (1 - (y - top) / (base - top)));
+  for (let y = top; y < base; y++) {
+    const l = left(y), r = right(y), span = r - l;
+    for (let x = l; x <= r; x++) {
+      if (style === "round") { const dx = (x - (l + r) / 2) / (span / 2), dy = (y - top) / (span / 2); if (dy < 1 && dx * dx + (1 - dy) * (1 - dy) > 1) continue; }
+      else if ((y - top < 2 && (x - l < 2 - (y - top) || r - x < 2 - (y - top))) || (hash2(x, y, variant) > 0.985 && (x === l || x === r))) continue; // 崩掉的角
+      const u = (x - l) / Math.max(1, span), chip = hash2(x >> 1, y >> 1, variant + 5) > 0.9;
+      b.set(x, y, u < 0.14 ? S[5] : u < 0.5 ? (chip ? S[3] : S[4]) : u < 0.86 ? (chip ? S[2] : S[3]) : S[1]);
+    }
+  }
+  const gx0 = sx0 + Math.round(sw * 0.3), gx1 = sx0 + sw - Math.round(sw * 0.3);
+  for (let y = top + Math.round(sw * 0.45), k = 0; y < base - 6; y += 6, k++) { // 一列符文：每個字是幾條短刻痕（暗）＋下緣亮一排
+    for (let x = gx0; x < gx1; x++) {
+      const bit = hash2(x - gx0, k, variant + 11) > 0.45;
+      if (bit) { b.set(x, y, S[0]); b.set(x, y + 1, S[5]); }
+      if (hash2(k, x, variant + 13) > 0.7) { b.set(x, y - 1, S[0]); b.set(x, y - 2, S[0]); }
+    }
+  }
+  if (hash2(variant, 2, 15) > 0.4) for (let y = top + 3, x = sx0 + Math.round(sw * 0.75); y < base - 3; y++) { if (hash2(y >> 2, variant, 17) > 0.5) x += hash2(y, variant, 19) > 0.5 ? 1 : -1; if (b.get(x, y)) b.set(x, y, S[0]); } // 一道裂縫
+  snowLump(b, x0 + w / 2, base - 1, sw * 0.65, 1.8, variant);
+  b.outline(FROST_OUTLINE);
+  snowCap(b, Math.max(2, Math.round(sw * 0.14)), variant);
+  return padOutline({ buf: b, ax: Math.round(x0 + w / 2), ay: base + 1 });
 }
 
 /** 色盤（給共用的 scenery_kit.js）。 */
