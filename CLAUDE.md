@@ -154,7 +154,7 @@ src/render/                ── 畫面（只讀模擬）──
                            atlas.js 精靈貼圖集（2048² 的頁、架子擺法、一個姿勢畫一次、只排新格的上傳；node 可跑）、frames.js 每種東西這一刻用哪一格（英雄、出手的武器 48 個角度格、敵人與召喚物、地上物品、回復球、暫代的投射物）、
                            scene_desc.js 場景描述（給 three.js 之前的純資料：立牌、影子、預警、特效、替身；node 可跑、有快照）、view.js 新畫面本體（介面同 renderer.js；stats＝量測頁的拆解）、three_scene.js three.js 後端（薄的一層：每頁一個實例化網格、只傳新格、WebGL 上傳計數）、
                            telegraphs.js 預警（敵人招式、持續區域、蓄力範圍：出現與收掉的時機同舊畫面、場景描述的 telegraphs＝模擬真正的判定形狀，不壓扁）、telegraph_mesh.js 預警 → 貼地三角形的純函式（圓、扇、矩形、橢圓）、
-                           景物（#32，進房建一次）：terrain.js 地形（從可走格長出高度圖：鏡頭那一側往下掉、壓在視線下面）、scenery.js 景物（地形＋樹的擺法，純資料；樹的格在貼圖集裡）、tree_sprites.js 樹的像素圖（用 sprites/props.js 的樹幹＋樹冠拼）、three_scenery.js 地形網格與樹的 InstancedMesh（three.js 那一層；淡掉的樹第二次畫、排在角色之後）
+                           景物（#32，進房建一次）：terrain.js 地形（從可走格長出高度圖：只有鏡頭那一側的外緣往下掉、壓在視線下面；被可走範圍包住的區塊 enclosed 升高，#52）、scenery.js 景物（地形＋樹的擺法，純資料；樹的格在貼圖集裡；包住的區塊種窄的樹）、tree_sprites.js 樹的像素圖（用 sprites/props.js 的樹幹＋樹冠拼）、three_scenery.js 地形網格與樹的 InstancedMesh（three.js 那一層；淡掉的樹第二次畫、排在角色之後；地形貼圖把升高那一側的暗邊換成苔地，用 ground_grid.js 的 floorMask）、depth_rule.js 地面深度（#52：地形與樹寫進深度的是正下方地面那一點的深度、立牌照舊是腳底，前後只看南北＝1.10 的 sortY；pointFromDepth＝後製從深度還原世界位置；docs/hd2d/F2_TERRAIN_FIXES.md）
                            覆蓋層（#37，docs/hd2d/S7_OVERLAY.md；畫在後製之後、不被景深與泛光弄糊）：overlay.js 狀態＋場景描述的 overlay（錨點用畫出來的鏡頭投影）＋畫、overlay_marks.js 記號表＝接口（頭上記號 HEAD_MARKS 自動往上疊、釘在世界的 WORLD_MARKS、固定在畫面的 SCREEN_MARKS；其他票加一筆就好）、
                            overlay_events.js 事件 → 傷害數字、浮空字、準星、橫幅、overlay_canvas.js 疊在 #game 上面的 2D 畫布（CSS .hd2d-overlay）
                            景物淡出（#46）：occlusion.js 高的景物立牌在畫面上蓋到英雄或敵人時淡出（判斷＝投到畫面的框＋著色器的深度＋樹的不透明像素；每棵樹的淡出值在更新步驟算、不改景物；場景描述的 sceneryFade）
@@ -188,7 +188,7 @@ src/render/                ── 畫面（只讀模擬）──
   room_object_art.js       房間物件的畫法（兩套畫面共用；從 draw_world.js 搬出）：遺魂與修飾器的不動實體、修飾器的祭壇、燃燒的樹、地上的影子
   lighting.js / overlay.js / post.js 光照圖／不受光覆蓋層（血條、浮空字…的畫法 paint* 兩套畫面共用）／WebGL 後製
   ground.js / ambient.js / vfx.js / fx_bridge.js 地面預繪／螢火蟲光柱／預警與傷害數字（不能畫特效；reconcile＝範圍已經不在的預警自動收掉；drawChargePreview＝蓄力記憶的放出範圍；ZONE_TELEGRAPH_STYLE＝持續區域的外框顏色，HD-2D 共用）／pixelfx 橋接（名稱由 fx_recipes.allFxNames 自動預載）
-  ground_grid.js / room_fx.js 原版房間的地面與邊界預繪／房門、出口、傳送祭壇的 pixelfx（兩套畫面共用；propFireFx 營火與火盆、altarBeamFx 祭壇光柱）
+  ground_grid.js / room_fx.js 原版房間的地面與邊界預繪（另外回傳 floorMask：每個像素是地板、描邊還是邊界，新畫面的地形貼圖用）／房門、出口、傳送祭壇的 pixelfx（兩套畫面共用；propFireFx 營火與火盆、altarBeamFx 祭壇光柱）
   icons.js / pixel.js      程式像素圖示／像素繪圖工具
   sprites/                 characters.js（女武神舊圖（?assets=alt 用））、heroes.js（舊的人形：伊芮、選角畫面鎖住角色的剪影）、props.js（場景物件、地上物品、祭壇晶核）、summons.js（英雄召喚物：芒童、熔心幼龍）、summons_styled.js（新風格的英雄召喚物：輕語的葉犬、月契躍的狼人 paintMoonWolf）、merchant_styled.js（新風格的商人與商人的貓）
                            新風格（外觀翻新，docs/VISUAL_STYLE.md；逐隻進度 docs/VISUAL_UNITS.md）：style.js 風格設定、style_kit.js 共用繪圖工具（Sheet、motion、finishSprite）、creature_kit.js 敵人共用的肢體畫法（節肢腿、四足、人形的腿與手臂、袍子、尾巴、直刃、錐刺、浮空飄動）、forest.js 暮穗林的新繪製器（五隻小怪＋裂冠）、ink.js 靛痕庭的新繪製器（五隻＋兩位首領）
