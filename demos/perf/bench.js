@@ -6,6 +6,8 @@
 // 以及 WebGL 層的貼圖上傳次數（每幀、量測期間、最後 300 幀）。&res=full＝內部解析度用裝置的全解析度（不給＝RENDER_W：全解析度、最寬 2480）；&res=1240＝指定寬度（S13 之前的預設）。
 // &dof=0、&shadows=0＝關掉 HD-2D 的景深、影子（不給＝預設都開；#36）。
 // &fxhold=0＝HD-2D 的一次性特效每幀都畫（不給＝預設照 30 fps 畫；票 #53，對照用）。
+// &zone=zone.inkcourt&room=room.spec_0183＝只量指定的那一間（#39：各區的場景；不給 room＝那一區第一間戰鬥房）；再加 &look=1＝不量、只把那一間畫出來（英雄站著，
+//   window.__look.at(x, y) 把英雄搬過去、__look.frames(n) 推幾幀；給截圖看場景用）。
 // 拆解不在中間插 gl.finish：顯示卡的時間全算在「場景」那一段（畫完之後的 settle），各段加起來就是畫一幀的時間。
 
 import { createContent } from "../../src/content/index.js";
@@ -13,7 +15,7 @@ import { ASSET_SETS } from "../../src/content/assets_alt.js";
 import { stepWorld, drainEvents, DT } from "../../src/sim/world.js";
 import { createView, loadView } from "../../src/render/create_view.js";
 import { autopilot } from "../../src/bot/autopilot.js";
-import { SCENES, buildWorld, stat } from "./scenes.js"; // 固定場景（HD-2D 試作也用同一份）
+import { SCENES, buildWorld, stat, sceneFromParams } from "./scenes.js"; // 固定場景（HD-2D 試作也用同一份）
 
 const TICKS = 900, WARMUP = 120; // 前 120 個 tick 不算（第一次用到的精靈與特效在建快取）
 const content = createContent({ assets: ASSET_SETS.default });
@@ -79,10 +81,12 @@ function runScene(s) {
   return r;
 }
 
+const custom = sceneFromParams(content, params); // 網址指定的房間（&zone=…&room=…）
+
 async function run() {
   await renderer.preloadAllFx();
   const results = [];
-  for (const s of SCENES) {
+  for (const s of custom ? [custom] : SCENES) {
     out.textContent = `量測中：${s.label}…`;
     await new Promise((r) => setTimeout(r, 30));
     results.push(runScene(s));
@@ -99,6 +103,20 @@ function gpuName() {
   const ext = gl?.getExtension("WEBGL_debug_renderer_info");
   return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "（顯示卡名稱讀不到）";
 }
+/** &look=1：不量，只把指定的房間畫出來（英雄站著、敵人不動）。 */
+function look(s) {
+  const w = buildWorld(content, s);
+  w.entities = w.entities.filter((e) => e.type !== "enemy");
+  renderer.setWorld(w);
+  const frames = (n = 1) => { for (let i = 0; i < n; i++) { renderer.tickCamera(w); renderer.render(w, DT, "game"); } };
+  window.__look = { world: w, renderer, frames, at(x, y) { w.hero.x = x; w.hero.y = y; renderer.setWorld(w); frames(30); } };
+  out.textContent = `${s.label}  ${w.roomId}（只畫、不量）`;
+  const loop = () => { frames(1); requestAnimationFrame(loop); };
+  if (params.get("still") !== "1") requestAnimationFrame(loop);
+  else frames(30);
+}
+
 window.__bench = run;
 document.getElementById("run").onclick = run;
-if (new URLSearchParams(location.search).get("auto") === "1") run();
+if (custom && params.get("look") === "1") look(custom);
+else if (params.get("auto") === "1") run();

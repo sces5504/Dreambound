@@ -10,8 +10,9 @@ import zonesky from "./zone_sky.js";
 import zonedespair from "./zone_despair.js";
 import zonespecial from "./zone_special.js";
 import zoneforest from "./zone_forest.js";
+import zoneink from "./zone_ink.js";
 
-const ALL = [zonedarkcave, zonelavaland, zonesnowmountain, zonesky, zonedespair, zonespecial, zoneforest];
+const ALL = [zonedarkcave, zonelavaland, zonesnowmountain, zonesky, zonedespair, zonespecial, zoneforest, zoneink];
 export const ZONE_PAINTERS = Object.assign({}, ...ALL.map((p) => p.painters ?? {}));
 // 新風格（外觀翻新，docs/VISUAL_STYLE.md）的繪製器：區域包在 styled 列出「繪製器名稱 → 設定」，draw_world.js 才會給它動畫姿勢（state／t／cycle／move）。
 //   設定＝{ moves: 招式名稱 → 動作樣式（選用）, phases: 這隻自己的階段分類（選用，見 enemy_anim.js）, looks: 外觀旗標的所有值（選用，檢查工具逐一畫） }

@@ -10,7 +10,7 @@ import fs from "node:fs";
 import { DT } from "../src/sim/world.js";
 import { ASSETS_DEFAULT } from "../src/content/assets.js";
 import { createHd2dView } from "../src/render/hd2d/view.js";
-import { buildSceneSnapshot, diffSnapshot, BASELINE_URL } from "./hd2d_scene.mjs";
+import { buildSceneSnapshot, diffSnapshot, BASELINE_URL, buildZoneSnapshot, zoneSnapshotThemes, zoneBaselineUrl } from "./hd2d_scene.mjs";
 import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { sharedContent, emptyRoom, enemyArena, bossArena, startingGear, advance, idle, foesOf } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
@@ -43,6 +43,18 @@ export default {
     const baseline = JSON.parse(fs.readFileSync(BASELINE_URL, "utf8"));
     const diff = diffSnapshot(baseline, snapshot());
     t.ok(!diff.length, `場景描述跟基準不一樣（${diff.length} 個鍵）：\n    ${diff.slice(0, 10).join("\n    ")}`);
+  },
+
+  "各區的固定房間（場景主題的 snapshot；#39）跟各自的基準 tests/hd2d_scene/zone_<主題>.json 完全一樣，而且真的有景物與光": (t) => {
+    const themes = zoneSnapshotThemes();
+    t.ok(themes.includes("ink"), `有固定房間的主題：${themes.join("、")}`);
+    for (const theme of themes) {
+      const url = zoneBaselineUrl(theme);
+      if (!fs.existsSync(url)) { t.ok(false, `${theme}：還沒有基準檔（node tests/hd2d_scene.mjs --write）`); continue; }
+      const snap = buildZoneSnapshot(theme), diff = diffSnapshot(JSON.parse(fs.readFileSync(url, "utf8")), snap);
+      t.ok(!diff.length, `${theme} 跟基準不一樣（${diff.length} 個鍵）：\n    ${diff.slice(0, 6).join("\n    ")}`);
+      t.ok(snap.entries.get("scenery").n > 100 && snap.counts.frames === 3, `${theme}：景物 ${snap.entries.get("scenery").n} 個、${snap.counts.frames} 幀`);
+    }
   },
 
   "快照真的涵蓋到：三個場景（敵人多的跟量測頁同一間）、首領登場的拉近、英雄四個方向（含左右翻）、出手中的姿勢與武器、敵人立牌、預警": (t) => {

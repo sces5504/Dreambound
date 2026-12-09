@@ -12,9 +12,21 @@ export const SCENES = [
   { key: "crowd", label: "敵人多的戰鬥（熔脊）", zone: "zone.kilnridge", boss: false, seed: 4103, cleared: 8, zoneIndex: 5, tough: 12 },
 ];
 
+/**
+ * 網址指定的場景（任何一區的任何一間房；#39，給各區的場景量建畫面與每幀時間）：&zone=zone.inkcourt&room=room.spec_0183（不給 room＝那一區的第一間戰鬥房；
+ * 首領房自動當首領戰）。沒有 zone＝null（照三個固定場景量）。區域索引 3、已清 3 房（假設：中段的難度）。
+ */
+export function sceneFromParams(content, params) {
+  const zone = params.get("zone");
+  if (!zone || !content.has(zone)) return null;
+  const room = params.get("room") || content.get(zone).params.roomPools.combat[0];
+  const boss = content.get(room).params.type === "boss";
+  return { key: "custom", label: `指定的房間（${zone}）`, zone, room, boss, seed: Number(params.get("seed")) || 4100, cleared: 3, zoneIndex: 3 };
+}
+
 export function buildWorld(content, s) {
   const zone = content.get(s.zone), pools = zone.params.roomPools;
-  const roomId = s.boss ? pools.boss[0] : pools.combat[0];
+  const roomId = s.room ?? (s.boss ? pools.boss[0] : pools.combat[0]);
   const opts = { nodeType: s.boss ? "boss" : "combat", roomSeed: s.seed, clearedCount: s.cleared, difficulty: "normal", zoneIndex: s.zoneIndex };
   let encounter = generateEncounter(content, zone, opts);
   encounter = withSectionWaves(content, zone, encounter, opts, content.get(roomId).params.combatSections ?? 0);

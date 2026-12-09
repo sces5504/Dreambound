@@ -6,8 +6,6 @@
 //   5. 進房時建一次：戰鬥中每一幀拿到的是同一份場景（同一個物件），換房才重建。
 // 紅燈時：訊息寫哪一間房、哪一點被擋住／露出來。
 
-import { createCameraDirector } from "../src/render/camera_director.js";
-import { createCameraRig } from "../src/render/hd2d/camera_rig.js";
 import { cameraPose, groundToScreen, pointToScreen } from "../src/render/hd2d/camera.js";
 import { terrainDepth, treeDepth, cardDepth, pointFromDepth } from "../src/render/hd2d/depth_rule.js";
 import { buildTerrain } from "../src/render/hd2d/terrain.js";
@@ -18,50 +16,20 @@ import { ASSETS_DEFAULT } from "../src/content/assets.js";
 import { DT } from "../src/sim/world.js";
 import { sharedContent, emptyRoom, advance, idle } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
+import { walkCells, edgeCells, focusFor, standSpots, rayHit, screenBox, zoneRoomIds } from "./hd2d_zone_rules.mjs"; // 看畫面的幾何工具（各區共用，#39）
 
 const content = sharedContent();
 const zone = content.get("zone.duskhusk");
 
 /** 暮穗林的每一間原版房＋首領前廳。 */
-function duskhuskRoomIds() {
-  const ids = new Set(Object.values(zone.params.roomPools).flat());
-  for (const id of [...ids]) { const ante = content.get(id).params.antechamber; if (ante) ids.add(ante); }
-  return [...ids];
-}
+const duskhuskRoomIds = () => zoneRoomIds("zone.duskhusk", content);
 const worlds = new Map();
 const worldOf = (id) => { if (!worlds.has(id)) worlds.set(id, emptyRoom({ room: id, seed: 4100 + worlds.size, encounter: "none" })); return worlds.get(id); };
 const terrains = new Map();
 const terrainOf = (id) => { if (!terrains.has(id)) { const w = worldOf(id); terrains.set(id, buildTerrain(w.room, w.roomSeed)); } return terrains.get(id); };
 
-/** 模擬的可走格中心（跳著取，stride 格一個）。 */
-function walkCells(room, stride = 1) {
-  const g = room.grid, out = [];
-  for (let r = 0; r < g.rows; r += stride) for (let c = 0; c < g.cols; c += stride) if (g.walk[r * g.cols + c]) out.push({ c, r, x: (c + 0.5) * g.cell, y: (r + 0.5) * g.cell });
-  return out;
-}
-
 const ASPECTS = [4 / 3, 16 / 9, 21 / 9];
 const ZOOMS = [0.8, 1];
-
-/** 真的鏡頭跟隨規則（camera_rig.js）：英雄站在 (x, y) 時鏡頭停在哪裡（含房間邊界的限制）。 */
-function focusFor(world, aspect, x, y) {
-  const rig = createCameraRig({ director: createCameraDirector({ dom: false }) });
-  rig.aspect = aspect;
-  const h = world.hero, saved = { x: h.x, y: h.y };
-  h.x = x; h.y = y;
-  rig.setWorld(world);
-  h.x = saved.x; h.y = saved.y;
-  return rig.focus;
-}
-
-/** 英雄可能站的幾個位置：可走範圍的最左、最右、最上、最下、中間，再加幾個散開的點。 */
-function standSpots(room) {
-  const cells = walkCells(room);
-  const by = (f) => cells.reduce((a, b) => (f(b) < f(a) ? b : a));
-  const spots = [by((p) => p.x), by((p) => -p.x), by((p) => p.y), by((p) => -p.y), by((p) => p.x + p.y), by((p) => p.x - p.y), by((p) => -p.x + p.y), by((p) => -p.x - p.y)];
-  for (let i = 0; i < 6; i++) spots.push(cells[Math.floor(((i + 0.5) / 6) * cells.length)]);
-  return spots;
-}
 
 /** 從鏡頭沿螢幕比例 (nx, ny) 的視線往前走，直到碰到地形；回傳碰到的點、碰到之前有沒有一直在地形範圍裡。 */
 function marchToTerrain(pose, ter, nx, ny, lo, hi) {
@@ -80,51 +48,6 @@ function marchToTerrain(pose, ter, nx, ny, lo, hi) {
 }
 
 const roomIds = duskhuskRoomIds();
-
-/** 靠牆的可走格（8 單位內有不可走的格；跳著取）：立牌會不會被牆擋住只要看這些。 */
-function edgeCells(room) {
-  const g = room.grid, k = Math.round(8 / g.cell), out = [];
-  for (const p of walkCells(room, 2)) {
-    let near = false;
-    for (let dr = -k; dr <= 2 && !near; dr += 2) for (let dc = -6; dc <= 6; dc += 2) {
-      const r = p.r + dr, c = p.c + dc;
-      if (r < 0 || c < 0 || r >= g.rows || c >= g.cols || !g.walk[r * g.cols + c]) { near = true; break; }
-    }
-    if (near) out.push(p);
-  }
-  return out;
-}
-
-/** 螢幕比例 (nx, ny) 那條視線第一次碰到地形的點 { x, h, y }（maxH＝地形最高多高，視線在那之上的部分跳過）。 */
-function rayHit(pose, ter, nx, ny, maxH) {
-  const ndcX = nx * 2 - 1, ndcY = 1 - ny * 2, { forward: f, right: r, up: u, eye: E } = pose;
-  const d = [0, 1, 2].map((i) => f[i] + r[i] * ndcX * pose.tanX + u[i] * ndcY * pose.tanY);
-  const step = 0.05 / Math.hypot(d[0], d[2]);
-  let k = Math.max(0, (E[1] - maxH - 0.1) / -d[1]);
-  let prev = null;
-  for (let i = 0; i < 4000; i++, k += step) {
-    const x = E[0] + d[0] * k, h = E[1] + d[1] * k, y = E[2] + d[2] * k, th = ter.heightAt(x, y);
-    if (h <= th) {
-      if (!prev) return { x, h: th, y };
-      const a = prev.h - prev.th, b = h - th, w = a / (a - b); // 兩步之間內插到地形表面
-      const kx = prev.k + (k - prev.k) * w;
-      const X = E[0] + d[0] * kx, Y = E[2] + d[2] * kx;
-      return { x: X, h: ter.heightAt(X, Y), y: Y };
-    }
-    prev = { k, h, th };
-  }
-  return null;
-}
-
-/** 立牌（腳底 fx, fy、腳底高 h0、大小 w×h、腳底在格裡的比例 ax, ay、後仰 lean 度）在畫面上的框 { x0, x1, y0, y1 }（螢幕比例）。 */
-function screenBox(pose, fx, fy, h0, w, h, ax, ay, lean) {
-  const c = Math.cos(lean * Math.PI / 180), s = Math.sin(lean * Math.PI / 180), r = { x0: 9, x1: -9, y0: 9, y1: -9 };
-  for (const lx of [-ax * w, (1 - ax) * w]) for (const ly of [ay * h, -(1 - ay) * h]) {
-    const p = pointToScreen(pose, fx + lx, h0 + ly * c, fy - ly * s);
-    r.x0 = Math.min(r.x0, p.nx); r.x1 = Math.max(r.x1, p.nx); r.y0 = Math.min(r.y0, p.ny); r.y1 = Math.max(r.y1, p.ny);
-  }
-  return r;
-}
 
 /** 被可走格包圍的不可走區塊（模擬的格；連到格子外緣的不算）：[{ cells: [格的序號], box }]。 */
 function enclosedPatches(room) {

@@ -1,3 +1,13 @@
+## 2026-12-09 HD-2D #39：區域場景的固定做法＋靛痕庭
+
+- 分支：工作樹分支（從 `hd2d` 6c11c4a 開，待協調者合併；票不關）。`src/sim`、`src/run`、`src/net`、`src/vendor`、事件、所有基準與快照都沒動；`tests/hd2d_scene/scenes.json` 一個鍵都沒變，靛痕庭的快照是新檔 `tests/hd2d_scene/zone_ink.json`。
+- **擺放工具**：`tools/hd2d/scene_placements.mjs`（＋`scene_placements_core.mjs` 純函式）把規格包任何一區的碰撞物件轉成 `src/content/scene_placements/<區>.js`（種類、佔地、朝向、頂端／底部高度；不轉網格多邊形）；8 區的分類統計寫到 `sod_hd2d_notes/zone_objects_<區>.md`。測試 `tests/hd2d_placements.test.mjs`。
+- **場景主題**：`src/render/zone_packs/` 的區域包多一個 `scenes` 表（`ZONE_SCENES`）；`src/render/hd2d/scene_theme.js`（介面、`sceneOf`、預設地形貼圖）、`scenery_fill.js`（原本的種樹，變成通用的補滿）、`placed.js`（擺放資料 → 立牌）。暮穗林搬到 `zone_forest.js`＋`zone_forest_scene.js`，畫面不變。測試 `tests/hd2d_scene_theme.test.mjs`。
+- **靛痕庭**：`zone_ink.js`、`zone_ink_scene.js`、`zone_ink_scene_sprites.js`＋通用畫法 `src/render/sprites/scenery_kit.js`（岩石、石碑、柱子、柵欄；`PixelBuffer.polygon`）。`atlas_strip.js` 一排放不下時換排。測試 `tests/hd2d_zone_ink.test.mjs`＋各區共用規則 `tests/hd2d_zone_rules.mjs`（`hd2d_terrain.test.mjs` 的幾何工具搬過去共用）；`tests/arena.mjs` 的 `zoneArena` 多 `room`。
+- 量測頁 `demos/perf/` 多 `&zone=&room=`（任何一區的任何一間）與 `&look=1`（只看）；`tools/hd2d/zone_scene_bench.mjs` 量每間房建景物的時間。
+- 加一區的步驟、做法、坑、數字：`docs/hd2d/D1_ZONE_RECIPE.md`；截圖 `docs/img/hd2d/d39/`；回報的決定在 `docs/HD2D.md`「D、E 段要回報的決定」。
+- **下一步**：協調者合併後 E 段（#40–#45）照 D1 的步驟，一次兩區。
+
 ## 2026-12-09 HD-2D #58：草叢回來了（新畫面不見的草叢）
 
 - 分支：工作樹分支（從 `hd2d` c0fb167 開，待協調者合併）。`src/sim`、`src/run`、`src/net`、`src/vendor`、事件、所有基準與快照（除了 `tests/hd2d_scene/scenes.json` 多 5 個鍵）都沒動。

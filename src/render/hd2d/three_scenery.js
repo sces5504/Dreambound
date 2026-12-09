@@ -124,7 +124,7 @@ export function createSceneryLayer(scene, renderer) {
   }
 
   function buildTreeMesh(sc, atlas) {
-    const { tex, rect } = stripTexture(sc.frames, atlas); // 樹的格擠在一張自己的小貼圖上（橫排；atlas_strip.js）
+    const { tex, rect } = stripTexture(sc.frames, atlas); // 景物立牌的格擠在一張自己的小貼圖上（atlas_strip.js）
 
     const n = sc.trees.length;
     const geo = new THREE.InstancedBufferGeometry();
@@ -141,8 +141,8 @@ export function createSceneryLayer(scene, renderer) {
       size.set([b.size.w, b.size.h], i * 2);
       anchor.set([b.anchor.x, b.anchor.y], i * 2);
       lean[i] = (b.lean * Math.PI) / 180; flip[i] = b.flipX ? 1 : 0; shade[i] = b.shade;
-      const [u, , w, h] = rect.get(b.frame);
-      rects.set([u, 0, w, h], i * 4);
+      rects.set(rect.get(b.frame), i * 4); // [u, v（從上往下數）, 寬, 高]：一排放不下時 atlas_strip.js 會換排
+
     });
     geo.instanceCount = n;
     const uniforms = { uMap: { value: tex } };

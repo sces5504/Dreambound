@@ -1,0 +1,116 @@
+// HD-2D 靛痕庭的場景（issue #39；做法 docs/hd2d/D1_ZONE_RECIPE.md）：
+//   1. 各區共用的規則（tests/hd2d_zone_rules.mjs）：每間房建得出景物、不站在可走格上、鏡頭那一側沒有冒出來的東西、角色不被蓋住、視線不被擋；
+//   2. 照規格包的擺放資料放：碑林那幾間有石燈籠、石塔、石像、石碑、柱子、柵欄、岩石；石燈籠會發光；
+//   3. 規格的地標：首領房外圍一圈斷續的墨柱、起點房的清洗石盆；
+//   4. 兩位首領（燧印、摺鋒）都在首領房（room.spec_0183）裡畫得出來、首領前廳也是；手做的舊靛痕庭房間（沒有原版可走格）不會出錯；
+//   5. 同一個畫風：靛痕庭的每一格景物都有深色外框、顏色是低飽和的靛灰（跟暮穗林的樹同一套畫法）。
+// 紅燈時：訊息寫哪一間房、哪一個立牌。
+
+import { DT } from "../src/sim/world.js";
+import { ASSETS_DEFAULT } from "../src/content/assets.js";
+import { createHd2dView } from "../src/render/hd2d/view.js";
+import { buildScenery } from "../src/render/hd2d/scenery.js";
+import { createAtlas } from "../src/render/hd2d/atlas.js";
+import { describeLights } from "../src/render/hd2d/lights.js";
+import { sharedContent, emptyRoom, bossArena, bossReady, advance, idle } from "./arena.mjs";
+import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
+import { zoneRuleTests } from "./hd2d_zone_rules.mjs";
+
+const content = sharedContent();
+const zone = content.get("zone.inkcourt");
+const BOSS_ROOM = zone.params.roomPools.boss[0];
+
+/** 搭好的世界交給新畫面畫幾幀，回傳最後一幀的場景描述。 */
+function describe(world, ticks = 1) {
+  const fake = installFakeWindow({ innerWidth: 1280, innerHeight: 720 });
+  try {
+    const backend = fakeBackend();
+    const view = createHd2dView(new FakeCanvas({ width: 1280, height: 720 }), { assets: ASSETS_DEFAULT, content, backend });
+    view.setWorld(world);
+    for (let i = 0; i < ticks; i++) { view.tickCamera(world); view.render(world, DT, "game"); }
+    return backend.last;
+  } finally { fake.restore(); }
+}
+const sceneryOf = (room, seed = 4139) => { const atlas = createAtlas(); return { atlas, sc: buildScenery(emptyRoom({ room, seed, encounter: "none" }), { atlas }) }; };
+
+export default {
+  ...zoneRuleTests("zone.inkcourt"),
+
+  "照規格包的擺放資料放（碑林 room.spec_0009、首領前廳）：石燈籠、石塔、石像、柱子、岩石、柵欄都有": (t) => {
+    const { sc } = sceneryOf("room.spec_0009");
+    const placed = sc.trees.filter((b) => b.id.startsWith("prop:"));
+    const kinds = new Set(placed.map((b) => b.kind));
+    for (const k of ["lantern", "pagoda", "statue", "pillar", "rock"]) t.ok(kinds.has(k), `少了 ${k}（有：${[...kinds].join("、")}）`);
+    t.ok(sceneryOf(content.get(BOSS_ROOM).params.antechamber).sc.trees.some((b) => b.kind === "fence"), "首領前廳的柵欄");
+    t.ok(sc.trees.some((b) => b.id.startsWith("tree:")), "擺放資料以外的土坡也補滿了（松、櫻、岩石）");
+    t.ok(placed.every((b) => b.lean === sc.trees[0].lean), "擺放的立牌跟補滿的同一個後仰（決定 17：淡出、影子、後製同一套）");
+  },
+
+  "石燈籠會發光：景物立牌帶 light，光源清單裡多了暖色的景物光": (t) => {
+    const w = emptyRoom({ room: "room.spec_0009", seed: 4139, encounter: "none" });
+    const sc = buildScenery(w, { atlas: createAtlas() });
+    const lanterns = sc.trees.filter((b) => b.kind === "lantern");
+    t.ok(lanterns.length >= 3 && lanterns.every((b) => b.light), `石燈籠 ${lanterns.length} 個，都要帶 light`);
+    const lights = describeLights(w, { time: 1, scenery: sc }).filter((l) => l.source === "scenery");
+    t.eq(lights.length, lanterns.length, "每個石燈籠一個光源");
+    t.ok(lights.every((l) => l.color[0] > l.color[2]), "暖色（紅 > 藍）");
+  },
+
+  "規格的地標：首領房外圍一圈斷續的墨柱（不站在場地上）；起點房有清洗石盆": (t) => {
+    const { sc } = sceneryOf(BOSS_ROOM);
+    const pillars = sc.trees.filter((b) => b.kind === "pillar");
+    t.ok(pillars.length >= 8, `首領房的墨柱 ${pillars.length} 根`);
+    const start = zone.params.roomPools.start?.[0] ?? zone.params.roomPools.rest?.[0];
+    t.ok(start, "靛痕庭有起點房");
+    t.ok(sceneryOf(start).sc.trees.some((b) => b.kind === "basin"), `${start} 要有清洗石盆`);
+  },
+
+  "兩位首領（燧印、摺鋒）在首領房都畫得出來（首領是立牌、景物是靛痕庭的），首領前廳也是": (t) => {
+    for (const boss of ["enemy.flintseal", "enemy.foldedge"]) {
+      const w = bossArena(boss, { room: BOSS_ROOM, seed: 4139, scale: { hp: 1, damage: 0 } });
+      bossReady(w, boss, { walk: 40, keepAlive: true });
+      advance(w, 30, idle());
+      const d = describe(w, 3);
+      t.ok(d.billboards.some((b) => b.frame.startsWith(`${boss}|`)), `${boss} 要是立牌`);
+      t.ok(d.scenery.trees.some((b) => b.frame.startsWith("ink|")), `${boss} 的房間要是靛痕庭的景物`);
+    }
+    const ante = content.get(BOSS_ROOM).params.antechamber;
+    const d = describe(emptyRoom({ room: ante, seed: 4139, encounter: "none" }), 2);
+    t.ok(d.scenery.trees.filter((b) => b.id.startsWith("prop:")).length >= 10, `首領前廳 ${ante} 照擺放資料放了東西`);
+  },
+
+  "手做的舊靛痕庭房間（沒有原版可走格）畫得出來、不會出錯": (t) => {
+    for (const id of content.all("room").map((r) => r.id).filter((id) => id.startsWith("room.ink_"))) {
+      const d = describe(emptyRoom({ room: id, seed: 1, encounter: "none" }), 2);
+      t.ok(d && d.scenery, `${id}`);
+    }
+  },
+
+  "同一個畫風：靛痕庭每一格景物的外緣是深色外框、顏色是低飽和的靛灰（不是亮的純色）": (t) => {
+    const bad = [];
+    for (const room of ["room.spec_0009", "room.spec_0013", BOSS_ROOM, "room.spec_0025"]) {
+      const { atlas, sc } = sceneryOf(room);
+      for (const key of sc.frames.keys()) {
+        if (!key.startsWith("ink|")) continue;
+        const f = atlas.peek(key), page = atlas.pages[f.page], S = atlas.pageSize;
+        const px = (x, y) => (x < 0 || y < 0 || x >= f.w || y >= f.h ? null : page.data.subarray(((f.y + y) * S + f.x + x) * 4, ((f.y + y) * S + f.x + x) * 4 + 4));
+        let edge = 0, dark = 0, opaque = 0, sat = 0;
+        for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+          const p = px(x, y);
+          if (!p || p[3] < 128) continue;
+          opaque++;
+          const mx = Math.max(p[0], p[1], p[2]), mn = Math.min(p[0], p[1], p[2]);
+          if (mx > 60 && (mx - mn) / mx > 0.75) sat++; // 很飽和的亮色（燈籠的火、櫻花例外：只算比例）
+          const isEdge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const q = px(x + dx, y + dy); return !q || q[3] < 128; });
+          if (!isEdge) continue;
+          edge++;
+          if (p[0] + p[1] + p[2] < 3 * 48) dark++;
+        }
+        if (!opaque) continue;
+        if (dark / edge < 0.85) bad.push(`${room} ${key}：外緣只有 ${Math.round((dark / edge) * 100)}% 是深色外框`);
+        if (sat / opaque > 0.08) bad.push(`${room} ${key}：${Math.round((sat / opaque) * 100)}% 是很飽和的亮色`);
+      }
+    }
+    t.ok(!bad.length, `${bad.length} 格：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+};

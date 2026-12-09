@@ -62,6 +62,21 @@ export class PixelBuffer {
     }
   }
 
+  /** 實心多邊形（verts＝[[x, y]…]，逐像素中心判斷在不在裡面）。shade(x, y) 可回傳每個像素的顏色。 */
+  polygon(verts, color, shade = null) {
+    const xs = verts.map((v) => v[0]), ys = verts.map((v) => v[1]);
+    for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++) {
+      for (let x = Math.floor(Math.min(...xs)); x <= Math.ceil(Math.max(...xs)); x++) {
+        let inside = false;
+        for (let i = 0, j = verts.length - 1; i < verts.length; j = i++) {
+          const [xi, yi] = verts[i], [xj, yj] = verts[j];
+          if ((yi > y + 0.5) !== (yj > y + 0.5) && x + 0.5 < ((xj - xi) * (y + 0.5 - yi)) / (yj - yi) + xi) inside = !inside;
+        }
+        if (inside) this.set(x, y, shade ? shade(x, y) : color);
+      }
+    }
+  }
+
   line(x0, y0, x1, y1, color, width = 1) {
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 1.5));
     for (let i = 0; i <= steps; i++) {

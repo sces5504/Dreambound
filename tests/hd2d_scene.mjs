@@ -6,6 +6,8 @@
 // 景物（#32：地形＋樹）每一幀都是同一份：不記在每一幀裡，整份（樹的立牌、地形的摘要）在「scenery:場景」記一次（同一份的檢查在 tests/hd2d_terrain.test.mjs）。
 // #58：景物多了地面小物（草叢），整份的摘要在「clutter:場景」記一次。
 // #36：每一幀多了 lights（光源）與 post（後製參數）；景物的影子 sceneShadow 跟景物一樣每一幀同一份，整份的摘要在「shade:場景」記一次。
+// #39：各區的場景主題（src/render/zone_packs/ 的 scenes）各有一間固定的房間（主題的 snapshot 欄位），基準各放一個檔 tests/hd2d_scene/zone_<主題>.json
+//   （不放進 scenes.json：各區平行開發時不會改到同一個檔；加一區＝主題寫 snapshot、--write 產生那一區的檔）。
 // 呼叫者：tests/hd2d_scene.test.mjs（比對）；重寫基準：node tests/hd2d_scene.mjs --write（畫面本來就該變的票才重寫，並在票上列出差異）。
 
 import fs from "node:fs";
@@ -17,6 +19,7 @@ import { autopilot } from "../src/bot/autopilot.js";
 import { SCENES as PERF_SCENES } from "../demos/perf/scenes.js";
 import { sharedContent, skillArena, bossArena, zoneArena, runRoom, markedRoom, advance, idle, foesOf } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
+import { ZONE_SCENES } from "../src/render/zone_packs/index.js";
 
 export const BASELINE_URL = new URL("./hd2d_scene/scenes.json", import.meta.url);
 
@@ -128,6 +131,54 @@ export function buildSceneSnapshot() {
   return { entries, counts };
 }
 
+/** 各區固定房間的基準檔（#39）。 */
+export const zoneBaselineUrl = (theme) => new URL(`./hd2d_scene/zone_${theme}.json`, import.meta.url);
+/** 有固定房間的場景主題（主題寫了 snapshot：{ room, seed }）。 */
+export const zoneSnapshotThemes = () => Object.entries(ZONE_SCENES).filter(([, sc]) => sc.snapshot).map(([theme]) => theme);
+
+/** 一區的景物摘要：地形同 scenerySummary；景物立牌太多（上千個），記每一種幾個＋全部的雜湊，照擺放資料放的（id 不是 tree:）整份照記。 */
+function zoneScenerySummary(sc) {
+  const { trees, ...rest } = scenerySummary(sc);
+  let hash = 2166136261;
+  for (const b of trees) for (const v of [b.foot.x, b.foot.y, b.footH, b.size.w, b.size.h, b.shade ?? 1]) hash = Math.imul(hash ^ Math.round(v * 1e4), 16777619) >>> 0;
+  for (const b of trees) for (let i = 0; i < b.frame.length; i++) hash = Math.imul(hash ^ b.frame.charCodeAt(i), 16777619) >>> 0;
+  const kinds = {};
+  for (const b of trees) { const k = `${b.id.split(":")[0]}/${b.kind}`; kinds[k] = (kinds[k] ?? 0) + 1; }
+  return { ...rest, n: trees.length, kinds, hash, placed: trees.filter((b) => !b.id.startsWith("tree:")) };
+}
+
+/** 一區的固定房間（#39）：英雄往右、上、左、下各走 30 tick，每 40 tick 記一幀；景物、草叢、影子的摘要各記一次。回傳 { entries, counts }（格式同 buildSceneSnapshot）。 */
+export function buildZoneSnapshot(theme) {
+  const { room, seed } = ZONE_SCENES[theme].snapshot;
+  const zoneId = content.all("zone").find((z) => Object.values(z.params.roomPools ?? {}).some((p) => p.includes(room)))?.id;
+  if (!zoneId) throw new Error(`主題 ${theme} 的固定房間 ${room} 不在任何區域的房間池裡`);
+  const fake = installFakeWindow({ innerWidth: 1280, innerHeight: 720 });
+  const entries = new Map(), counts = { frames: 0, billboards: 0, lights: 0 };
+  try {
+    const world = zoneArena(zoneId, { room, seed, boss: content.get(room).params.type === "boss" });
+    const backend = fakeBackend();
+    const view = createHd2dView(new FakeCanvas({ width: 1280, height: 720 }), { assets: ASSETS_DEFAULT, content, backend });
+    view.setWorld(world);
+    const dirs = [[1, 0], [0, -1], [-1, 0], [0, 1]];
+    for (let i = 0; i < 120; i++) {
+      const [mx, my] = dirs[Math.floor(i / 30)];
+      advance(world, 1, idle({ mx, my, ax: world.hero.x + mx * 3, ay: world.hero.y + my * 3 }));
+      world.hero.hp = world.hero.maxHp;
+      view.tickCamera(world);
+      view.handleEvents(drainEvents(world), world);
+      view.render(world, DT, "game");
+      if (i % 40 !== 39) continue;
+      const { scenery, sceneShadow, ...desc } = backend.last;
+      entries.set(`${theme}@${String(i + 1).padStart(4, "0")}`, plain(desc));
+      if (!entries.has("scenery")) entries.set("scenery", plain(zoneScenerySummary(scenery)));
+      if (!entries.has("clutter")) entries.set("clutter", plain(clutterSummary(scenery.clutter)));
+      if (sceneShadow && !entries.has("shade")) entries.set("shade", plain(shadeSummary(sceneShadow)));
+      counts.frames++; counts.billboards += desc.billboards.length; counts.lights += desc.lights?.length ?? 0;
+    }
+  } finally { fake.restore(); }
+  return { entries, counts };
+}
+
 /** 快照 → 基準檔的文字（一行一個鍵，照字母排）。 */
 export function snapshotText({ entries, counts }) {
   const lines = [...entries.keys()].sort().map((k) => `${JSON.stringify(k)}: ${JSON.stringify(entries.get(k))}`);
@@ -149,6 +200,11 @@ export function diffSnapshot(baseline, { entries, counts }) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  for (const theme of zoneSnapshotThemes()) { // 各區的固定房間（#39）：各寫各的檔
+    const zs = buildZoneSnapshot(theme), url = zoneBaselineUrl(theme);
+    if (process.argv.includes("--write")) { fs.writeFileSync(url, snapshotText(zs)); console.log(`已寫入 ${fileURLToPath(url)}`); }
+    else { const diff = fs.existsSync(url) ? diffSnapshot(JSON.parse(fs.readFileSync(url, "utf8")), zs) : ["還沒有基準檔（加 --write 建立）"]; console.log(`${theme}：${diff.length ? diff.join("\n") : "跟基準完全一樣"}`); }
+  }
   const snap = buildSceneSnapshot();
   const text = snapshotText(snap);
   if (process.argv.includes("--write")) { fs.mkdirSync(new URL("./", BASELINE_URL), { recursive: true }); fs.writeFileSync(BASELINE_URL, text); console.log(`已寫入基準 ${fileURLToPath(BASELINE_URL)}`); }

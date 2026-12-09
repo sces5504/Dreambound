@@ -150,8 +150,8 @@ export function bossArena(bossId, { scale = { hp: 1, damage: 0.3 }, initialDelay
  * seed＝房間種子（也是起始配裝的種子）；cleared＝已清房數；zoneIndex＝區域索引（越高波數與人口越多）；tough＝敵人生命再乘幾倍（場上才會累積很多隻）；
  * 首領房：首領 6 倍血、0.2 秒開戰。英雄 5 級、不會倒（devGod）；戰鬥房的英雄放在第一個戰鬥區段的中心。其餘選項見 build（heroId…）。
  */
-export function zoneArena(zoneId, { boss = false, seed = 1, cleared = 0, zoneIndex = 0, tough = 0, heroId = "hero.verdedge", content = sharedContent(), ...rest } = {}) {
-  const zone = content.get(zoneId), room = boss ? zone.params.roomPools.boss[0] : zone.params.roomPools.combat[0];
+export function zoneArena(zoneId, { boss = false, room: roomId = null, seed = 1, cleared = 0, zoneIndex = 0, tough = 0, heroId = "hero.verdedge", content = sharedContent(), ...rest } = {}) {
+  const zone = content.get(zoneId), room = roomId ?? (boss ? zone.params.roomPools.boss[0] : zone.params.roomPools.combat[0]); // room＝指定那一區的哪一間（#39；不給＝第一間）
   const opts = { nodeType: boss ? "boss" : "combat", roomSeed: seed, clearedCount: cleared, difficulty: "normal", zoneIndex };
   let enc = withSectionWaves(content, zone, generateEncounter(content, zone, opts), opts, content.get(room).params.combatSections ?? 0);
   if (boss) enc = { ...enc, initialDelay: 0.2, scale: { ...enc.scale, bossHp: (enc.scale.bossHp ?? 1) * 6 } };
