@@ -20,6 +20,7 @@ import { sceneOf } from "../src/render/hd2d/scene_theme.js";
 import { themeOf } from "../src/render/ground.js";
 import PLACEMENTS from "../src/content/scene_placements/hushbell.js";
 import { zoneRuleTests, zoneRoomIds } from "./hd2d_zone_rules.mjs";
+import { SURF } from "../src/render/hd2d/surface_field.js";
 
 const content = sharedContent();
 const zone = content.get("zone.hushbell");
@@ -182,6 +183,33 @@ export default {
     t.ok(d.scenery.trees.some((b) => b.kind === "greatBell"), "首領房有巨鐘");
     const da = describe(worldOf(ANTE), 2);
     t.ok(da.scenery.trees.some((b) => b.frame.startsWith("despair|")), `首領前廳 ${ANTE} 是寂鐘原的景物`);
+  },
+
+  "北、東、西比地板明顯高（決定 24；地形補充包 V2 的往上的牆＋沒判定）：0130、0140、0154、首領房地板外 1.5–3 單位升高那一側的頂點，七成以上高 ≥ 1.6": (t) => {
+    for (const room of ["room.spec_0130", "room.spec_0140", START_ROOM, BOSS_ROOM]) {
+      const ter = sceneryOf(room).sc.terrain;
+      t.ok(ter.surf, `${room}：地形照逐邊分類長（terrain.surf）`);
+      if (!ter.surf) continue;
+      let n = 0, high = 0;
+      for (let i = 0; i < ter.heights.length; i++) {
+        if (!ter.rise[i] || ter.dist[i] < 1.5 || ter.dist[i] > 3 || [SURF.POOL, SURF.FOG, SURF.FLOOR_LOW, SURF.RIM, SURF.FLAT].includes(ter.surf[i])) continue;
+        n++;
+        if (ter.heights[i] >= 1.6 || ter.heights[i] >= ter.cap[i] - 0.81) high++; // 視線上限壓到一階以下的地方除外（同 hd2d_terrain.test.mjs）
+      }
+      t.ok(n > 100 && high / n > 0.7, `${room}：升高 ${high}／${n} 個頂點高 ≥ 1.6`);
+    }
+  },
+
+  "補充包「沒支撐的邊」是深色的空洞（規格「空洞保留清楚深色邊界及暗底」）：往下沉進霧裡（不是水面）、空洞裡不種東西": (t) => {
+    for (const room of ["room.spec_0140", "room.spec_0144", "room.spec_0153"]) {
+      const { sc } = sceneryOf(room), ter = sc.terrain;
+      let fog = 0, deep = 0;
+      for (let i = 0; i < ter.heights.length; i++) if (ter.surf?.[i] === SURF.FOG) { fog++; if (ter.heights[i] < -1.5) deep++; }
+      t.ok(fog > 200 && deep / fog > 0.7, `${room}：空洞 ${fog} 個頂點、低 1.5 以上 ${deep}`);
+      t.eq(ter.surf.filter((v) => v === SURF.POOL).length, 0, `${room}：沒有水面`);
+      const inVoid = sc.trees.filter((b) => { const k = vertexOf(ter, b.foot.x, b.foot.y); return ter.surf[k] === SURF.FOG && ter.dist[k] > 2 && !ter.walk[k]; });
+      t.eq(inVoid.length, 0, `${room}：空洞裡的立牌 ${inVoid.slice(0, 4).map((b) => b.id).join("、")}`);
+    }
   },
 
   "手做的舊寂鐘原房間（沒有原版可走格）畫得出來、不會出錯": (t) => {
