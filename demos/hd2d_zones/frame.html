@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- 區域場景對照頁的一個畫面（index.html 放兩個：?view=2d 舊畫面、?view=hd2d 新畫面）。單獨開也可以：/demos/hd2d_zones/frame.html?view=hd2d&zone=zone.darkcave&mute=1
+     程式在 frame.js；對外的函式 window.__frame（page.js 直接呼叫，同一個網站）。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Dreambound 區域場景（單一畫面）</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0e1213; overflow: hidden; }
+  #game { position: fixed; inset: 0; width: 100vw; height: 100vh; cursor: crosshair; }
+  .hd2d-overlay { position: fixed; pointer-events: none; } /* 同 src/ui/style.css：HD-2D 的覆蓋層疊在 #game 上面 */
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script type="module" src="frame.js"></script>
+</body>
+</html>

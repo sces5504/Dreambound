@@ -1,7 +1,8 @@
 // 本機靜態伺服器：npm start → http://localhost:5173
 // 只提供專案資料夾內的檔案（瀏覽器的 ES module 不能從 file:// 載入，所以需要它）。
+// 開發用的存檔（預設關）：node tools/serve.mjs --save（或 SAVE_CAPTURES=1）→ POST /__save/<檔名> 把內容寫進 docs/img/hd2d/zones_compare/（區域場景對照頁的截圖，demos/hd2d_zones/README.md）。
 import { createServer } from "node:http";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, writeFile, mkdir } from "node:fs/promises";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -10,12 +11,29 @@ const PREFERRED_PORT = Number(process.env.PORT) || 5173;
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".png": "image/png",
-  ".svg": "image/svg+xml", ".woff2": "font/woff2", ".wav": "audio/wav", ".ogg": "audio/ogg", ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".ico": "image/x-icon",
+  ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".md": "text/markdown; charset=utf-8", ".woff2": "font/woff2", ".wav": "audio/wav", ".ogg": "audio/ogg", ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".ico": "image/x-icon",
 };
+
+const SAVE = process.argv.includes("--save") || process.env.SAVE_CAPTURES === "1";
+const SAVE_DIR = join(ROOT, "docs/img/hd2d/zones_compare");
+const SAVE_NAME = /^[a-z0-9][a-z0-9_.-]*\.(jpg|json|md)$/i, SAVE_MAX = 8 * 1024 * 1024;
+
+/** POST /__save/<檔名>：只在 --save 時開、只寫進 SAVE_DIR、檔名只能是英數字＋.jpg／.json／.md、最大 8 MB。 */
+async function save(req, res, name) {
+  if (!SAVE || req.method !== "POST" || !SAVE_NAME.test(name)) { res.writeHead(SAVE ? 400 : 403, { "Content-Type": "text/plain; charset=utf-8" }); return res.end(SAVE ? "bad request" : "存檔沒開（node tools/serve.mjs --save）"); }
+  const chunks = [];
+  let size = 0;
+  for await (const c of req) { size += c.length; if (size > SAVE_MAX) { res.writeHead(413); return res.end("too large"); } chunks.push(c); }
+  await mkdir(SAVE_DIR, { recursive: true });
+  await writeFile(join(SAVE_DIR, name), Buffer.concat(chunks));
+  res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+  res.end("ok");
+}
 
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://localhost");
+    if (url.pathname.startsWith("/__save/")) return await save(req, res, decodeURIComponent(url.pathname.slice(8)));
     let path = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, "");
     if (path === "" || path.endsWith("/")) path += "index.html";
     const file = join(ROOT, path);
@@ -41,5 +59,5 @@ server.on("error", (err) => {
     process.exit(1);
   }
 });
-server.on("listening", () => console.log(`\nDreambound 已啟動：用 Chrome 開 http://localhost:${port}\n（按 Ctrl+C 停止）`));
+server.on("listening", () => console.log(`\nDreambound 已啟動：用 Chrome 開 http://localhost:${port}\n（按 Ctrl+C 停止）${SAVE ? "\n存檔開著：POST /__save/<檔名> → docs/img/hd2d/zones_compare/" : ""}`));
 server.listen(port);

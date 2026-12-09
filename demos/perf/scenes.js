@@ -24,12 +24,14 @@ export function sceneFromParams(content, params) {
   return { key: "custom", label: `指定的房間（${zone}）`, zone, room, boss, seed: Number(params.get("seed")) || 4100, cleared: 3, zoneIndex: 3 };
 }
 
+// s.nodeType（選用）："rest"（起點）、"merchant"、"antechamber"＝不打架的房間（沒有敵人、一進來就已清）；不給＝照 s.boss 是首領戰或一般戰鬥（區域場景對照頁 demos/hd2d_zones/ 用）。
 export function buildWorld(content, s) {
   const zone = content.get(s.zone), pools = zone.params.roomPools;
   const roomId = s.room ?? (s.boss ? pools.boss[0] : pools.combat[0]);
-  const opts = { nodeType: s.boss ? "boss" : "combat", roomSeed: s.seed, clearedCount: s.cleared, difficulty: "normal", zoneIndex: s.zoneIndex };
-  let encounter = generateEncounter(content, zone, opts);
-  encounter = withSectionWaves(content, zone, encounter, opts, content.get(roomId).params.combatSections ?? 0);
+  const opts = { nodeType: s.nodeType ?? (s.boss ? "boss" : "combat"), roomSeed: s.seed, clearedCount: s.cleared, difficulty: "normal", zoneIndex: s.zoneIndex };
+  const fight = opts.nodeType === "combat" || opts.nodeType === "boss";
+  let encounter = fight ? generateEncounter(content, zone, opts) : { kind: "none", scale: { hp: 1, damage: 1 } };
+  if (fight) encounter = withSectionWaves(content, zone, encounter, opts, content.get(roomId).params.combatSections ?? 0);
   if (s.boss) encounter = { ...encounter, initialDelay: 0.2, scale: { ...encounter.scale, bossHp: (encounter.scale.bossHp ?? 1) * 6 } }; // 首領 6 倍血：15 秒內打不完
   if (s.tough) encounter = { ...encounter, scale: { ...encounter.scale, hp: (encounter.scale.hp ?? 1) * s.tough } }; // 敵人變耐打：場上才會累積很多隻
   const equipment = s.equipment ?? newRun(content, { seed: s.seed, heroId: s.hero ?? "hero.verdedge" }).equipment; // s.equipment：HD-2D 試作換整組技能用
