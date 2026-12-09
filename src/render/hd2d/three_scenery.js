@@ -240,18 +240,17 @@ function terrainCanvas(groundCanvas, groundMask, room, t, tx0, ty0, tw, th) {
   // 升高那一側換成苔地（地板的描邊照舊）；斷崖那一側不動（崖邊的暗色照舊）。issue #52。
   if (groundMask) {
     const gw = groundCanvas.width, gh = groundCanvas.height, ox = Math.round((-border - tx0) * PX), oy = Math.round((-border - ty0) * PX);
-    for (let gy = 0; gy < gh; gy++) {
-      const py = gy + oy;
-      if (py < 0 || py >= H) continue;
-      const r = Math.min(rows - 1, Math.floor(py / s));
-      for (let gx = 0; gx < gw; gx++) {
-        if (groundMask[gy * gw + gx] !== 0) continue;
+    const up = new Uint8Array(cols * rows); // 這個頂點那一格是不是升高那一側
+    for (let k = 0; k < up.length; k++) up[k] = t.rise[k] && heights[k] >= 0 ? 1 : 0;
+    const gx0 = Math.max(0, -ox), gx1 = Math.min(gw, W - ox), colOf = new Int32Array(Math.max(0, gx1 - gx0));
+    for (let gx = gx0; gx < gx1; gx++) colOf[gx - gx0] = Math.min(cols - 1, Math.floor((gx + ox) / s));
+    const dst = new Uint32Array(data.buffer), mossPx = new Uint32Array(src.moss.buffer.slice(0)); // 一次抄一個像素（四個位元組）
+    for (let gy = Math.max(0, -oy), gyEnd = Math.min(gh, H - oy); gy < gyEnd; gy++) {
+      const py = gy + oy, rowK = Math.min(rows - 1, Math.floor(py / s)) * cols, rowG = gy * gw, rowD = py * W, rowM = (py & 63) * 64;
+      for (let gx = gx0; gx < gx1; gx++) {
+        if (groundMask[rowG + gx] !== 0 || !up[rowK + colOf[gx - gx0]]) continue;
         const px = gx + ox;
-        if (px < 0 || px >= W) continue;
-        const k = r * cols + Math.min(cols - 1, Math.floor(px / s));
-        if (!t.rise[k] || heights[k] < 0) continue;
-        const o = (py * W + px) * 4, q = ((py & 63) * 64 + (px & 63)) * 4;
-        data[o] = src.moss[q]; data[o + 1] = src.moss[q + 1]; data[o + 2] = src.moss[q + 2];
+        dst[rowD + px] = mossPx[rowM + (px & 63)];
       }
     }
   }
