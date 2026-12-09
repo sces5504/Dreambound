@@ -1,17 +1,12 @@
 // 區域包：礦潮穴（Zone_DarkCave，tier 1）的畫面——敵人繪製器（painters，素材清單的 painter 名稱）與地面主題（themes，房間 params.theme）。
 // 主題 darkcave：濕石大面配淺礦脈（色盤 zone_briefs.json zone.0002：#222C3A #374C57 #6B8A8B #D7B779）、
 //   樹冠換成「鐘乳石懸岩」（前景遮擋層，英雄在下面會淡出）、撒點的樹／石畫成石筍與礦石塊、自創地標（採掘棚、礦車、晶簇、黃銅秤、塌陷礦井、高石柱）。
-// 敵人繪製器在 zone_darkcave_sprites.js。規則見 docs/ZONE_PACK_GUIDE.md。
+// 敵人繪製器在 zone_darkcave_sprites.js；色盤、採掘棚、黃銅秤在 zone_darkcave_scene_sprites.js（新畫面的景物立牌也在那裡）；HD-2D 的場景主題在 zone_darkcave_scene.js。規則見 docs/ZONE_PACK_GUIDE.md。
 
 import { PixelBuffer, mix, hash2 } from "../pixel.js";
+import { OUTLINE, ROCK, ORE, WOOD, IRON, CRYSTAL, poly, paintMineShed, paintBrassScale } from "./zone_darkcave_scene_sprites.js";
+import { DARKCAVE_SCENE } from "./zone_darkcave_scene.js";
 import { paintAshwing, paintCragclaw, paintGloomshard, paintMisttail, paintBellwarden, paintLampseer, paintEchoshade, DC_STYLED } from "./zone_darkcave_sprites.js";
-
-const OUTLINE = "#0a0d14";
-const ROCK = ["#0f141c", "#18202b", "#222c3a", "#2e3c4a", "#3e5160", "#6b8a8b"]; // 暗 → 亮
-const ORE = ["#8a7044", "#b89a5e", "#d7b779", "#f4e2b0"];
-const WOOD = ["#2a1f18", "#46342a", "#6a503c", "#8a6c50"];
-const IRON = ["#23272e", "#3b424b", "#5c656e", "#8a949c"];
-const CRYSTAL = ["#1c3a44", "#2f6a74", "#5fb4ba", "#a8ecea"];
 
 /** 鐘乳石懸岩（取代樹冠）：上方一團暗岩，下緣垂著尖錐，偶有礦脈亮點。size 為半徑（像素）。 */
 function paintStalactites(size, variant = 0) {
@@ -118,29 +113,6 @@ function paintFireBasket() {
   return { buf: b, ax: 11, ay: 24 };
 }
 
-/** 採掘棚：木樑撐起的棚頂、掛一盞銅燈、靠著鎬與木箱。p.w×p.h 格。 */
-function paintMineShed(p) {
-  const w = Math.round(p.w * 16), d = Math.round(p.h * 16), tall = 34;
-  const b = new PixelBuffer(w + 8, tall + d + 6);
-  const x0 = 4, ground = tall + d + 2;
-  // 支柱
-  for (const x of [x0 + 2, x0 + w - 5, x0 + Math.round(w / 2) - 1]) b.rect(x, 10, 3, ground - 10, WOOD[1]);
-  // 棚頂（斜木板）
-  for (let y = 4; y < 14; y++) for (let x = x0 - 2 + (14 - y) * 0.3; x < x0 + w + 2 - (14 - y) * 0.3; x++) b.set(x, y, (Math.floor(x / 5) + y) % 5 === 0 ? WOOD[0] : y < 7 ? WOOD[3] : WOOD[2]);
-  b.line(x0 - 2, 14, x0 + w + 2, 14, WOOD[0], 1);
-  // 地板與木箱、鎬
-  // 棚下的木板地（橫向木板、縫隙較暗）
-  for (let y = ground - d + 4; y < ground - 1; y++) for (let x = x0 + 1; x < x0 + w - 1; x++) b.set(x, y, y % 4 === 0 ? WOOD[1] : (x + y * 3) % 23 === 0 ? WOOD[1] : mix(WOOD[2], ROCK[3], 0.35));
-  b.rect(x0, ground - d + 2, w, 2, WOOD[0]);
-  b.rect(x0 + 6, ground - 12, 10, 9, WOOD[2]); b.line(x0 + 6, ground - 12, x0 + 16, ground - 3, WOOD[0], 1);
-  b.line(x0 + w - 14, ground - 4, x0 + w - 8, ground - 20, WOOD[3], 1); b.line(x0 + w - 12, ground - 20, x0 + w - 4, ground - 18, IRON[3], 1);
-  // 銅燈
-  const lx = x0 + Math.round(w / 2);
-  b.line(lx, 14, lx, 18, IRON[1]); b.rect(lx - 2, 18, 5, 5, ORE[1]); b.rect(lx - 1, 19, 3, 3, ORE[3]);
-  b.outline(OUTLINE);
-  return { buf: b, ax: Math.round(x0 + w / 2), ay: ground, lights: [{ x: lx, y: 20, r: 3, c: [255, 220, 150] }] };
-}
-
 /** 礦車：鐵軌上裝滿礦石的鐵斗車。 */
 function paintMinecart(p) {
   const w = Math.round(p.w * 16), d = Math.round(p.h * 16);
@@ -173,24 +145,6 @@ function paintOreCrystal(p) {
   }
   b.outline(OUTLINE);
   return { buf: b, ax: Math.round(cx), ay: ground, lights: [{ x: cx, y: ground - 14, r: 6, c: [120, 220, 230] }] };
-}
-
-/** 黃銅秤（商人房）：木箱上的雙盤秤。 */
-function paintBrassScale(p) {
-  const w = Math.round(p.w * 16);
-  const b = new PixelBuffer(w + 20, 46);
-  const cx = (w + 20) / 2, ground = 42;
-  b.rect(cx - w / 2, ground - 12, w, 12, WOOD[2]); b.rect(cx - w / 2, ground - 12, w, 2, WOOD[3]); b.line(cx - w / 2, ground - 6, cx + w / 2, ground - 6, WOOD[0], 1);
-  b.rect(cx - 1, ground - 32, 3, 20, ORE[1]); // 立柱
-  b.line(cx - 14, ground - 31, cx + 14, ground - 29, ORE[2], 1); // 橫樑（微傾）
-  for (const [x, y] of [[cx - 14, ground - 31], [cx + 14, ground - 29]]) {
-    b.line(x, y, x - 3, y + 8, ORE[0], 1); b.line(x, y, x + 3, y + 8, ORE[0], 1);
-    b.ellipse(x, y + 9, 5, 1.6, ORE[2], (dx, dy) => (dy < 0 ? ORE[3] : ORE[1]));
-  }
-  b.ellipse(cx + 14, ground - 21, 2, 1.5, ORE[3]); // 秤盤上的金塊
-  b.set(cx, ground - 33, ORE[3]);
-  b.outline(OUTLINE);
-  return { buf: b, ax: Math.round(cx), ay: ground, lights: [{ x: cx, y: ground - 30, r: 3, c: [255, 220, 150] }] };
 }
 
 /** 塌陷礦井：木框井口、斷裂的支架與黑色深坑（首領房的輪廓地標）。 */
@@ -235,26 +189,12 @@ function paintStoneColumn(p) {
   return { buf: b, ax: Math.round(x0 + w / 2), ay: ground };
 }
 
-/** 實心多邊形（掃描線）。 */
-function poly(b, pts, color, shade = null) {
-  const ys = pts.map((q) => q[1]);
-  const y0 = Math.floor(Math.min(...ys)), y1 = Math.ceil(Math.max(...ys));
-  for (let y = y0; y <= y1; y++) {
-    const xs = [];
-    for (let i = 0; i < pts.length; i++) {
-      const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
-      if ((ay <= y + 0.5 && by > y + 0.5) || (by <= y + 0.5 && ay > y + 0.5)) xs.push(ax + ((y + 0.5 - ay) / (by - ay)) * (bx - ax));
-    }
-    xs.sort((a, c) => a - c);
-    for (let k = 0; k + 1 < xs.length; k += 2) for (let x = Math.round(xs[k]); x < Math.round(xs[k + 1]); x++) b.set(x, y, shade ? shade(x, y) : color);
-  }
-}
-
 export default {
   painters: {
     dcAshwing: paintAshwing, dcCragclaw: paintCragclaw, dcGloomshard: paintGloomshard, dcMisttail: paintMisttail,
     dcBellwarden: paintBellwarden, dcLampseer: paintLampseer, dcEchoshade: paintEchoshade,
   },
+  scenes: { darkcave: DARKCAVE_SCENE }, // HD-2D 的場景主題（只給新畫面；舊畫面不讀；issue #40）
   styled: DC_STYLED, // 新風格（外觀翻新）：這幾個繪製器會拿到動畫姿勢
   themes: {
     darkcave: {
