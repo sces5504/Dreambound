@@ -1,58 +1,63 @@
-# D1：區域場景的固定做法＋靛痕庭（issue #39）
+# D1：區域場景的固定做法（issue #39 起；#60 改成「高起來的邊緣」）
 
-HD-2D 新畫面每一區的「場景」（地形上的景物立牌、地形貼圖、地面小物、景物的光、霧）都照同一套做法。暮穗林（#32、#52、#58）搬上這套做法，畫面一點都沒變；靛痕庭是第一個用它做的新區。E 段（#40–#45）每一區照這份文件做。
+HD-2D 新畫面每一區的「場景」（地形、景物立牌、地形貼圖、地面小物、景物的光、霧）都照這一份做。
+**2026-12-09 #60 改版**：照 `docs/HD2D.md` 第五輪決定 24–27，暮穗林與靛痕庭是樣本（施工筆記 `docs/hd2d/R1_RAISED_TERRAIN.md`）。其他六區還是 #39 的舊地形（場景主題沒有 `relief`），使用者看過樣本說可以之後，一區一張票照這份重做。
 
-## 加一區要做的事（E 段的步驟）
+## 一區的樣子由什麼決定（全部是場景主題的資料，共用的程式不寫任何一區的東西）
 
-1. **擺放資料**：`node tools/hd2d/scene_placements.mjs --write <區>`（區名＝`src/content/room_layouts/<區>.js` 的檔名，例 `inkcourt`、`darkcave`）→ `src/content/scene_placements/<區>.js`。
-   - 不加參數＝重寫全部 8 區的分類統計 `/Users/roy/Documents/ChatGPT/sod_hd2d_notes/zone_objects_<區>.md`（先看這份：這一區有哪些物件、名字、多高、有幾個在可走格上）。
-   - 資料一個物件 `{ k 種類, n 名字, x, y 佔地中心, w, d 長寬, a 朝向, h 頂端離地, b 底部離地 }`；種類由名字分（`tools/hd2d/scene_placements_core.mjs` 的 `KIND_RULES`，新區的名字分錯就補規則）。
-2. **像素圖**：`src/render/zone_packs/zone_<區>_scene_sprites.js`。通用的岩石、石碑、柱子、柵欄用 `src/render/sprites/scenery_kit.js`（換色盤就好）；樹用 `sprites/props.js` 的 `paintTrunk`＋`paintCanopy(大小, 種子, 色盤)`。1 單位＝16 像素、深色外框、左上受光（跟暮穗林的樹同一套）。
-3. **場景主題**：`src/render/zone_packs/zone_<區>_scene.js` export 一個物件（介面寫在 `src/render/hd2d/scene_theme.js` 檔頭）：
-   - `plant(ctx)`：先 `placeObjects(ctx, 這間房的擺放資料, look)`（`src/render/hd2d/placed.js`），再 `fillScenery(ctx, 補滿的格, { avoid: placed.avoid })`（`scenery_fill.js`）。`look(物件)` 回傳怎麼畫（`null`＝不畫）。
-   - `terrainPixel(T, kind, x, y)`（選用）：土坡 moss、斷崖 cliff、外圍深處 deep 的顏色。
-   - `clutter: { tufts, extra }`（選用）：草叢的 4 組顏色；`extra(ctx)` 多放的小物（用自己的種子，**不要**在 `ground_plan.js` 那一串亂數裡插東西）。
-   - `light: { ambient, ambientBoss, fog: { color, max, belowMax } }`（選用）；景物立牌帶 `light: { r, color, intensity, lift }` 就會發光。
-   - `snapshot: { room, seed }`：這一區的固定房間（場景描述快照）。
-4. **登記**：區域包 `src/render/zone_packs/zone_<區>.js` 加一行 `scenes: { <主題>: <區>_SCENE }`（已有區域包的區就加在原本那個檔；沒有的新開一個並在 `zone_packs/index.js` 的 `ALL` 加一個）。主題名＝房間的 `theme`（`zone.params.theme`）。
-5. **測試**：`tests/hd2d_zone_<區>.test.mjs`，`export default { ...zoneRuleTests("zone.<區>"), …這一區自己的… }`（共用規則在 `tests/hd2d_zone_rules.mjs`）。
-6. **快照**：`node tests/hd2d_scene.mjs --write` → 只多一個檔 `tests/hd2d_scene/zone_<主題>.json`（`scenes.json` 不變；確認 `git status` 只有新檔）。
-7. **看畫面**：`/demos/perf/?view=hd2d&zone=zone.<區>&room=<房>&look=1&mute=1`（英雄站著、敵人拿掉；`__look.at(x, y)` 把英雄搬過去）。量時間：同一個網址拿掉 `&look=1`、加 `&auto=1`；建景物的時間 `node tools/hd2d/zone_scene_bench.mjs zone.<區>`。
+| 要決定的事 | 寫在哪裡（`src/render/zone_packs/zone_<區>_scene.js` 的場景主題） | 共用的程式 |
+|---|---|---|
+| 不能走的邊緣多高、台階多高、南邊架子多深、真的低處多深 | `relief: { lip, climb, step, drop, shelf, pool }`（單位；省略＝`terrain_relief.js` 的 `RELIEF_DEFAULTS`） | `src/render/hd2d/terrain_relief.js` |
+| 哪裡是真的低處（墨池、熔溝、雲海…） | `relief.low(x, y, edge)`；常用 `relief_kit.js` 的 `lowNear(dropHints(擺放資料, 判斷函式))` | `src/render/hd2d/relief_kit.js` |
+| 逐段覆寫升高／下沉（之後照「地圖外觀補充包」的方向資料） | `relief.dir(x, y)` → `"up"`／`"down"`／`null` | `terrain_relief.js` |
+| 哪些規格物件壓進地形變成 3D 大石／石牆 | `relief.stamps`：`placedStamps(擺放資料, pick)` | `relief_kit.js`、`terrain_relief.js` 的 `stamp` |
+| 南邊架子上塞什麼 | 樹冠：`fillScenery(ctx, 立牌, { shelf: true })`；岩塊：`relief.stamps` 加 `shelfMasses(m, {...})` | `scenery_fill.js`、`relief_kit.js` |
+| 崖面、大石側面、大石頂面、水面的顏色 | `relief.colors: { face, rockface（4 階）, rock（3 階）, pool（2 色）, moss }`（[r, g, b]） | `scene_theme.js` 的 `rockFacePixel`、`rockTopPixel`、`reliefPixel` |
+| 崖面的花紋本身（不只換色） | `terrainPixel(T, kind, x, y)` 處理 `"face"`／`"rockface"`／`"rock"`／`"pool"`（`relief.colors` 沒寫的那幾種才問它） | `three_scenery.js` 的 `pattern` |
+| 土坡、斷崖底、外圍深處的地面圖樣 | `terrainPixel` 的 `"moss"`／`"cliff"`／`"deep"` | 同上 |
+| 樹、草、燈籠、小物的像素圖 | `zone_<區>_scene_sprites.js`（色盤放在檔案上面的常數；每區用自己的植物，不共用別區的樹） | `sprites/scenery_kit.js`、`sprites/props.js` |
+| 規格物件畫成什麼立牌 | `look(物件)`（`placed.js`；`null`＝不畫；壓進地形的大石要回 `null`） | `src/render/hd2d/placed.js` |
+| 草叢顏色、其他地面小物 | `clutter: { tufts, extra }` | `clutter.js` |
+| 環境光、霧、景深 | `light: { ambient, ambientBoss, fog: { color, max, belowMax }, dof: { pitNear, pitFar, … } }` | `post_desc.js` |
+| 地標（首領房的柱圈、起點的石盆…） | 主題自己的函式，產生擺放資料一樣的物件交給 `placeObjects` | `placed.js` |
 
-共用的檔只動：`zone_packs/index.js` 一行（新區域包才要）。兩區平行做不會改到同一個檔。
+## 地形的規則（`terrain.js` → `terrain_relief.js`；場景主題寫了 `relief` 才走這一套）
 
-**例外：熔脊（Kilnridge）**。`tests/hd2d_scene/scenes.json` 的 `crowd` 場景是熔脊的戰鬥房（跟量測頁同一間），熔脊有了場景主題後 `scenery:crowd`、`clutter:crowd`、`shade:crowd` 與 `crowd@*` 幾幀一定會變——做熔脊的那張票要重寫 `scenes.json`，在票上列出只有 `crowd` 的鍵變了（其他四個場景的鍵一個都不能變）。
+1. **可走範圍＋外面一圈（`FLAT` 1.5 單位）是平的**，高度 0（同 #32）。
+2. **升高的地方**（北邊、側邊、被包住的區塊）：過了平的那一圈 0.45 單位內一道崖面（`lip`），再往裡慢慢爬高（`climb`），高度切成 `step` 一階一階——粗塊面的台地。
+3. **鏡頭那一側的外緣**（南邊再也沒有可走格）：一道往下的崖面（`drop`）→ 一層架子（`shelf`，約一棵樹／一塊大石高），**架子上塞滿頂端接近地板（−0.9～−0.08）的樹冠或岩塊**。平面上頂端一定落在下沉處（後仰往北的那一段也算），所以從上面看是一片接到地板邊的森林或岩山，又不蓋到地板與角色（決定 25、暮穗林・戰鬥 7）。
+4. **真的低處**（`low`）：一道崖面往下到一片平的水面（`pool`）。只照區域特色、只在規格房間有落差的跡象的地方（決定 26）；被包住的地方（橋的兩邊）也可以是低處。
+5. **大石壓進地形**（`stamps`）：佔地裡照超橢圓＋粗塊的雜訊分三階升高（頂、肩、腳），材質記成 `mat`＝1（頂面貼 `rock`、側面貼 `rockface`）。鏡頭那一側的大石頂端一律壓在 −0.12 以下。
+6. **升高的地形一律壓在視線下面**（`cap`：從可走點往鏡頭的視線，同 #32）——地形不會淡出，所以靠它保證角色永遠看得到；北邊沒有可走格擋視線，台地可以很高。
+7. 結果多三個陣列：`low`（低處）、`mat`（大石）、`cap`（每個頂點最高能多高）。沒有 `relief` 的區域照舊，一個位元組都不變。
 
-## 做法
+## 畫法（`three_scenery.js`）
 
-- **一條立牌管線**：岩石、石燈籠、石塔、柱子……全部放在 `scenery.trees`（每個帶 `kind`），後仰同樹（`SCENERY_LEAN`＝俯角的一半，決定 17）。所以景物淡出（#46）、影子（#36）、樹的網格、後製的「樹平面還原」不用改就適用。
-- **擺放資料只決定位置、大小、高度**（決定 15）：格寬＝佔地在畫面上的寬，格高＝高度＋前後深度 × `top`（微俯視看得到的頂面）；長的物件沿長邊切成幾塊（`maxPiece`）。格的大小對齊到 8 像素（96 以上 16 像素），同大小同變體共用一格——靛痕庭 31 間房共 254 格、1 頁。
-- **腳底在佔地的南緣**（石燈籠、柱子、石像這種直立的在中心），所以站在它北邊的角色排在後面（地面深度 #52）。
-- **不放的**：橋、階梯、沒分類的（能走或看不出是什麼）；高度 < 0.5 的平石；佔地中心或腳底在可走的地板上（規格的碰撞器沒挖掉導航網格，角色會穿過去）；鏡頭那一側（不是土坡也不是地板）會冒出地面的（決定 18）。
-- **補滿**：擺放資料只蓋到房間附近；離地板遠的土坡照暮穗林的做法補滿（避開已經放了東西的佔地）。靛痕庭的鏡頭那一側是墨池，不補（`pit: false`）。
-- **規格的地標**（`portable/art/zone_briefs.json`）：靛痕庭首領房外圍一圈斷續的墨柱（每 4 根缺一根，站在土坡上離地板 1.8–4 單位）、起點房出生點旁的清洗石盆。
+- 地形一張網格；**陡的面（法線高度分量 < 0.57）不用由上往下的貼圖**（會拉長），改用世界座標貼崖面圖樣（沿著崖 × 高度，1 格像素＝1/16 單位，跟立牌一樣大、最近點取樣），明暗只分三階（光從左前上方照：面向鏡頭的崖面看得清楚）。平緩的地方照舊（地面圖＋土坡苔地＋頂點明暗）。
+- 深度照 #52 的地面深度（每一點寫正下方地面那一點的深度）：站在地板上的角色永遠畫在北邊的崖面、台地、大石之上。大石是地形的一部分，後製的「這個像素在不在地形上」、影子、景深都不用改。
+- 景物立牌（樹、燈籠、柱子、小石頭）照舊走 `scenery.trees` 一條管線（後仰、淡出 #46、影子、後製）。
 
-## 靛痕庭的樣子
+## 加一區（或重做一區）的步驟
 
-- 夜色的石庭：低飽和的靛灰石（規格色盤 #272741 #48436C #796590 #DBB2AC），松（藍綠）、櫻（#DBB2AC 的粉）、枯樹；石燈籠發暖光（半徑 3.2、強度 0.55）。
-- 土坡＝靛色苔地夾一小塊一小塊的灰白碎石；斷崖＝墨池（近黑的靛色、淡淡的波光）；霧＝壓低亮度的靛色。草叢是靛紫色；地板外那一圈平地多一些小石子。
-- 地板照舊是舊畫面 `ground.js` 的 ink 主題（石板）；舊畫面一點都沒動。
+1. **擺放資料**：`node tools/hd2d/scene_placements.mjs --write <區>` → `src/content/scene_placements/<區>.js`（不加參數＝重寫 8 區的分類統計 `/Users/roy/Documents/ChatGPT/sod_hd2d_notes/zone_objects_<區>.md`，先看這份）。
+2. **場景主題** `zone_<區>_scene.js`：
+   - `relief`：形狀數字＋`colors`；這一區有真的低處就寫 `low`（先決定「落差的跡象」是哪些規格物件，寫成一個判斷函式，記成假設）；大石用 `placedStamps`；南邊用樹冠（`shelf: true`）或岩塊（`shelfMasses`）。
+   - `plant(ctx)`：`placeObjects(ctx, 這間房的擺放資料, look)` → `fillScenery(ctx, 補滿的立牌, { avoid, shelf: true })`。`avoid` 要避開大石（`terrain.mat`）與低處（`terrain.low`）。
+   - `look(o)`：壓進地形的大石回 `null`；其餘照種類回立牌的畫法。
+   - `light.dof: { pitNear: 3, pitFar: 10 }`（架子上的東西不糊；兩個樣本都用這個數字）。
+3. **登記**：區域包 `zone_<區>.js` 的 `scenes: { <主題>: <區>_SCENE }`（同 #39）。
+4. **測試** `tests/hd2d_zone_<區>.test.mjs`：`...zoneRuleTests("zone.<區>")`（共用規則：立牌不站在可走格、鏡頭那一側的立牌頂端在地板以下而且平面上不落在地板上、角色不被地形與北邊的景物蓋住、視線不被擋）＋這一區自己的（低處只在有跡象的房間、大石是地形、南邊塞滿、植物的顏色）。
+5. **快照**：`node tests/hd2d_scene.mjs --write`，`git diff --stat tests/hd2d_scene/` 只能有這一區的檔（暮穗林在 `scenes.json` 的 combat／boss／merchant／marked；熔脊是 `crowd`）。逐鍵比對、在票上列出改了哪些鍵。
+6. **看畫面**：`/demos/hd2d_zones/?mute=1`（舊 ↔ 新）或 `/demos/perf/?view=hd2d&zone=zone.<區>&room=<房>&look=1&mute=1`；量時間拿掉 `&look=1`、加 `&auto=1`。
 
-## 踩過的坑
+## 踩過的坑（#39 與 #60）
 
-- 規格包的碰撞器很多**站在導航網格裡**（踏石、矮牆、石堆的一截）：只看中心不夠，長的物件切塊後每塊的腳底也要檢查（不然石堆有一截插進地板）。
-- 地板外那一圈平地（`dist` 小、不升高也不下沉）也算鏡頭那一側：一開始只擋「往下掉」的，柱子在南邊的平地上冒出來擋住地板。
-- `createVisualRng` 回傳的是 `{ next, … }`，不是函式。
-- 一排放不下：`atlas_strip.js` 原本把格排成一排，靛痕庭一間房 40 幾格會超過貼圖上限；改成超過 2048 寬就換排（只有一排時跟之前一模一樣，暮穗林的快照沒變）。
-- 首領房的場地資料沒有半徑（`room.layout.arena.r` 是 null），墨柱的圈用房間大小估。
-
-## 量測（非正式；M3 Pro、1024×768、dpr 2、畫布 2048×1536、景深影子都開）
-
-- 建景物（node，`zone_scene_bench.mjs`）：每間 3–68 ms（第一次畫到的格算在那一間；平均約 15 ms）；暮穗林一間約 5–10 ms。
-- 量測頁 `&zone=zone.inkcourt`：碑林 `room.spec_0009` 每幀平均 5.2 ms（95% 7.4）、進房建畫面 203 ms；首領房 `room.spec_0183` 每幀 3.9 ms、進房 425 ms（冷的貼圖集與特效）。暮穗林三個場景（S13）是 5.1–6.6／4.1／5.4 ms。
-
-## 截圖
-
-`docs/img/hd2d/d39/`：01 第一版（地板上還有石頭、柱子）、02–04 戰鬥房、05 起點的石盆、06 商人房、07 戰鬥房（長石堆切塊後每塊的腳底也檢查之後）、10 首領房的墨柱、11 首領前廳、12 首領戰（燧印）。摺鋒只有 node 的測試（畫得出來），沒有截圖。02–06 是「切塊的腳底檢查」之前截的（差別只在少數長石堆的一截）。
-
-**用來檢查換排**：`atlas_strip.js` 的 `MAX_W` 暫時改成 256，碑林與暮穗林的畫面跟沒換排時一樣（只在瀏覽器確認過一次；node 的測試在 `tests/hd2d_atlas.test.mjs`）。
+- 規格的碰撞器很多站在導航網格裡：只看中心不夠，長的物件切塊後每塊的腳底也要檢查。
+- 地板外那一圈平地也算鏡頭那一側。
+- `createVisualRng` 回傳 `{ next, … }`，不是函式。
+- 貼圖集一排放不下會換排（`atlas_strip.js`）。
+- 首領房的場地資料沒有半徑（`room.layout.arena.r` 是 null）。
+- #60：崖面很陡，測試裡「視線碰到地形」的內插誤差變大（`hd2d_terrain.test.mjs` 的還原測試容許 0.06）。
+- #60：台階用「四捨五入到一階」再壓在視線上限以下（無條件捨去會讓第一道崖面常常只剩兩階）。
+- #60：舊的「鏡頭那一側的立牌頂端 ≤ −0.2」只看高度、沒看後仰往北的那一段；架子的樹冠可以到 −0.08，但平面上不能落在地板上（共用規則對有 relief 的區域多檢查這一條）。
+- #60：規格包沒有水面物件，「落差的跡象」只能用船、橋、底部很深的大岩代替（假設）。地圖外觀補充包（`sodrecomp/deliverables/terrain_hd2d_supplement_2026-12-09 2`）的逐段方向之後可以接到 `relief.dir`。
