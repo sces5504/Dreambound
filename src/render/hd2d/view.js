@@ -43,9 +43,10 @@ const PHANTOM_WORLD = { tick: 0, enemyClock: Infinity };
 export const RENDER_W = 2480;
 /**
  * 關著的房門線上每幾格一個符文圈（room_fx.js）：1.10 是 3.2；新畫面放寬一點、符文圈少一點（使用者 2026-12-09 同意的效能選項，票 #53）。
- * 門線還看得出來：每道門至少一個，荊棘立牌（room_objects.js）照舊沿整條門線。
+ * 門線要看得出來：關門時的荊棘只長一下就收（一次性），之後門線上只有符文圈。符文圈約 3.75 格寬，暮穗林的門 20 格長：
+ * 每 5 格一個＝4 個、圈與圈之間空約 1.25 格，還連得成一條線（6 格＝3 個、空 2.9 格，看起來是三個點）。
  */
-export const DOOR_RUNE_SPACING = 6;
+export const DOOR_RUNE_SPACING = 5;
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : 0);
 

@@ -27,7 +27,7 @@ const TAIL = 90; // 腳本跑完再等幾個 tick（讓特效播完）才從頭
 // ---- 新畫面：特效模組先全部載好（給 view 一份模組表 → 不偷偷載入，同樣的輸入畫出同樣的東西） ----
 const canvas = $("game");
 const modules = new Map();
-const view = createHd2dView(canvas, { assets: ASSETS_DEFAULT, content, backend: createThreeBackend(canvas), overlayLayer: createOverlayCanvas(canvas), fxModules: modules });
+const view = createHd2dView(canvas, { assets: ASSETS_DEFAULT, content, backend: createThreeBackend(canvas), overlayLayer: createOverlayCanvas(canvas), fxModules: modules, fxHold: false }); // fxHold: false：這一頁要逐 tick 看特效（走一格、¼ 速），一次性特效每幀都畫（遊戲裡照 30 fps，票 #53）
 $("status").textContent = "載入特效…";
 await view.preloadAllFx((done, total) => { $("status").textContent = `載入特效 ${done}/${total}`; });
 
