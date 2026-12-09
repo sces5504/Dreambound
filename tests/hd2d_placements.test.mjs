@@ -9,6 +9,8 @@ import { LAYOUTS_BY_ZONE, EXTRA_LAYOUTS } from "../src/content/room_layouts/inde
 import { decodeMask } from "../src/sim/room_grid.js";
 import { PAD } from "../src/render/hd2d/terrain.js";
 import inkcourt from "../src/content/scene_placements/inkcourt.js";
+import frostflint from "../src/content/scene_placements/frostflint.js";
+import darkcave from "../src/content/scene_placements/darkcave.js";
 
 /** 繞 Y 軸轉 deg 度、縮放 s、平移 t 的列優先矩陣（Unity 的世界：X/Z 是地面）。 */
 function trs(deg, s, t) {
@@ -17,7 +19,7 @@ function trs(deg, s, t) {
 }
 const near = (a, b, e = 0.11) => Math.abs(a - b) <= e;
 const KINDS = new Set([...KIND_RULES.map(([k]) => k), "other"]);
-const COMMITTED = { inkcourt: { data: inkcourt, zoneId: "zone.inkcourt" } };
+const COMMITTED = { inkcourt: { data: inkcourt, zoneId: "zone.inkcourt" }, frostflint: { data: frostflint, zoneId: "zone.frostflint" }, darkcave: { data: darkcave, zoneId: "zone.darkcave" } };
 
 function layoutsOf(zoneId) {
   const rooms = { ...LAYOUTS_BY_ZONE[zoneId] };
@@ -84,6 +86,7 @@ export default {
           const r = Math.hypot(o.w, o.d) / 2;
           t.ok(o.x + r >= -PAD && o.x - r <= l.w + PAD && o.y + r >= -PAD && o.y - r <= l.h + PAD, `${zone} ${id} ${o.n}：在地形範圍（房間外 ${PAD} 單位）裡`);
           if (o.h < 1.5 || o.k === "bridge" || o.k === "stairs" || o.k === "other") continue;
+          if (Math.max(o.w, o.d) < l.cell) continue; // 比一格還細的桿子（霜燧峰的 prop_pillar_03）：導航網格不會為它挖洞
           tall++;
           const c = Math.floor(o.x / l.cell), rr = Math.floor(o.y / l.cell);
           if (c >= 0 && rr >= 0 && c < l.cols && rr < l.rows && walk[rr * l.cols + c]) onWalk++;
