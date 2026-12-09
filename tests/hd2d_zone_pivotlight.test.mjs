@@ -72,6 +72,13 @@ export default {
     }
   },
 
+  "地板中間的小洞（模擬的圓形障礙，門廊的兩棵山毛櫸）上有立牌：不會被看不見的東西擋住": (t) => {
+    const { world, sc } = sceneryOf(PORCH);
+    const holes = world.room.circleObstacles.filter((c) => c.hole);
+    t.ok(holes.length >= 2, `門廊的小洞 ${holes.length} 個`);
+    for (const c of holes) t.ok(sc.trees.some((b) => Math.hypot(b.foot.x - c.x, b.foot.y - c.y) < 0.05), `小洞 @(${c.x.toFixed(1)}, ${c.y.toFixed(1)}) 沒有立牌`);
+  },
+
   "虛空：鏡頭那一側往下看是漂浮的折面石板碎塊（只在斷崖底、整塊在地面 0.4 以下）、霧是暗靛色而且往下幾乎蓋滿": (t) => {
     for (const room of [START, PORCH, BOSS]) {
       const { sc } = sceneryOf(room), ter = sc.terrain, cos = Math.cos((sc.trees[0].lean * Math.PI) / 180);
@@ -112,11 +119,14 @@ export default {
     t.ok(lights.length >= along.length / 2 && lights.every((l) => l.color[0] >= l.color[2]), `刻度柱的淡金光 ${lights.length} 盞`);
   },
 
-  "門廊：門（敲門的地方）兩旁各一面折面石屏（站在土坡上）": (t) => {
+  "門廊：門（敲門的地方）兩旁各一面折面石屏（站在土坡上）、門後一排石屏當門面，門前沒有景物擋住門": (t) => {
     const { world, sc } = sceneryOf(PORCH), ter = sc.terrain, door = world.room.exitAt;
     const near = sc.trees.filter((b) => b.kind === "porchFold" && Math.hypot(b.foot.x - door.x, b.foot.y - door.y) < 7);
     t.ok(near.some((b) => b.foot.x < door.x) && near.some((b) => b.foot.x > door.x), `門 (${door.x}, ${door.y}) 兩旁的石屏 ${near.length} 面`);
     for (const b of near) t.ok(!ter.walk[vertexOf(ter, b.foot.x, b.foot.y)] && b.footH > 0.2, `${b.id} 站在土坡上`);
+    const front = sc.trees.filter((b) => b.foot.y > door.y - 0.3 && b.foot.y < door.y + 4 && Math.abs(b.foot.x - door.x) < 3);
+    t.ok(!front.length, `門前（門的南邊、左右 3 單位內）不能有景物擋住門：${front.map((b) => `${b.id}(${b.kind})`).join(", ")}`);
+    t.ok(sc.trees.some((b) => b.kind === "screen" && b.foot.y < door.y && Math.abs(b.foot.x - door.x) < 6), "門後有一排折面石屏（門面）");
   },
 
   "首領（三誓斷界者）在首領房畫得出來（首領是立牌、景物是樞光庭的）": (t) => {

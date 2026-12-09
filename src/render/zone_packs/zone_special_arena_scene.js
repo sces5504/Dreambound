@@ -52,6 +52,20 @@ function stonePal(theme) {
   return c.map(([r, g, b], i) => { const k = 1.25 + i * 0.08; return `#${[r, g, b].map((v) => Math.min(255, Math.round(v * k + 6)).toString(16).padStart(2, "0")).join("")}`; });
 }
 
+const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const toHex = (c) => `#${c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("")}`;
+/**
+ * 草叢的顏色（只給新畫面）：主題有 tufts 就照它；沒有的（舊畫面照預設是暮穗林的綠草，在煤黑燼土、星砂地上很突兀）用主題的 grass 三色各做一組暗／中／亮，
+ * 陽光下那一組用 litter 的第一色。
+ */
+function tuftsOf(theme) {
+  const T = THEMES[theme];
+  if (T.tufts) return T.tufts;
+  const set = (h) => { const c = hex(h); return [toHex(c.map((v) => v * 0.7)), h, toHex(c.map((v) => v * 1.45 + 10))]; };
+  const lit = hex(T.litter[0]);
+  return [set(T.grass[0]), set(T.grass[1]), set(T.grass[2]), [toHex(lit.map((v) => v * 0.45)), toHex(lit.map((v) => v * 0.7)), T.litter[0]]];
+}
+
 /**
  * 一位特殊首領的場景主題。theme＝地面主題；lights＝地標種類 → 光源；accent＝岩石裂紋色；fog＝霧；mini＝補滿時偶爾放的縮小地標 { type, w, h }（選用）。
  */
@@ -66,6 +80,7 @@ function arenaScene(theme, { lights, accent, fog, mini = null }) {
       if (mini) { const paint = THEMES[theme].props[mini.type]; near.push({ key: `arena|${theme}|mini|${mini.type}`, paint: () => paint({ kind: mini.type, w: mini.w, h: mini.h, variant: 1 }), kind: mini.type }); }
       fillScenery(ctx, near, { avoid: (x, y, half) => (ter.dist[vertex(ter, x, y)] ?? 0) > 8 || hash2(Math.round(x * 2), Math.round(y * 2), 467) > 0.5 || marks.avoid(x, y, half) });
     },
+    clutter: { tufts: tuftsOf(theme) },
     light: { fog }, // 沒有快照房間：特殊首領房不在任何區域的房間池裡（tests/hd2d_scene.mjs 只收房間池的房間）；測試在 tests/hd2d_zone_special_arenas.test.mjs
   };
 }

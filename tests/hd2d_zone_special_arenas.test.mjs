@@ -12,6 +12,7 @@ import { describeLights } from "../src/render/hd2d/lights.js";
 import { buildScenery } from "../src/render/hd2d/scenery.js";
 import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { ZONE_THEMES } from "../src/render/zone_packs/index.js";
+import { sceneOf } from "../src/render/hd2d/scene_theme.js";
 import { sharedContent, emptyRoom, bossArena, advance, idle } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 
@@ -72,6 +73,14 @@ export default {
       t.ok(lights.length >= 2, `${id}：地標的光 ${lights.length} 盞`);
       const fog = describe(world, 1).post.fog;
       t.ok(Math.max(...fog.color) < 0.3, `${id}：霧 ${fog.color}`);
+    }
+  },
+
+  "草叢照主題的顏色（不是暮穗林的綠草：綠不比紅、藍都亮一截）": (t) => {
+    for (const id of ROOMS) {
+      const theme = content.get(id).params.theme, sets = sceneOf(theme).clutter?.tufts;
+      t.ok(sets?.length === 4, `${id}：草叢 4 組顏色`);
+      for (const c of sets.slice(0, 3).flat()) { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); t.ok(g < Math.max(r, b) + 24, `${id}：${c} 太綠`); }
     }
   },
 

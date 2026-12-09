@@ -32,7 +32,7 @@ function look(o) {
   if (o.k === "bush") return SCREEN; // 樹籬
   if (o.k === "pillar") return POST; // 拱廊柱
   if (o.k === "statue") return STELE;
-  if (o.k === "wall" || (o.k === "structure" && Math.max(o.w, o.d) > 6)) return BLOCK; // 木屋
+  if (o.k === "wall" || (o.k === "structure" && Math.max(o.w, o.d) > 6)) return BLOCK; // 大的建築（門廊的木屋另外處理：porchFacade）
   if (o.k === "other") return /^fi_vil_container_sack/.test(o.n) ? PRISM : null; // 麻袋堆照石稜畫；碰撞小方塊、膠囊、告示牌、長椅、樹的球不畫
   return PRISM; // 石堆、箱桶、推車、原木、柵欄
 }
@@ -107,6 +107,25 @@ function porchFolds(ctx) {
   }
   return out;
 }
+/**
+ * 門廊的門面：規格的門廊是一棟木屋（CommonHouse，門開在它的南面），照佔地畫會是一大塊石稜擋在門前；改成門後一排折面石屏（門面），腳底在門的北邊一點，
+ * 所以門的符文圈與站在門口的角色都在它前面。
+ */
+function porchFacade(ctx) {
+  const { room } = ctx;
+  if (room.exitKind !== "primusDoor") return [];
+  return [{ k: "facade", n: "PorchFacade", x: room.exitAt.x, y: room.exitAt.y - 1.2, w: 11, d: 1, a: 0, h: 4, b: 0 }];
+}
+const FACADE = { kind: "screen", key: "pivot|facade", paint: (w, h, v) => paintScreen(w, h, v), variants: 2, maxPiece: 3, minW: 2, maxW: 3, minH: 3.4, maxH: 4.2, top: 0.1 };
+const isHouse = (o) => /^CommonHouse/.test(o.n);
+
+/**
+ * 地板中間的小洞（導航網格為規格的樹挖的洞：門廊的兩棵山毛櫸，碰撞器是埋在地下的球）：模擬把它們當成圓形障礙（room.circleObstacles 的 hole），
+ * 擺放資料裡那兩個物件太矮（h < 0.5）照規則不畫——不畫就是被看不見的東西擋住。照洞的大小立一塊直角石稜（腳底在洞的中心）。
+ */
+const holes = (ctx) => (ctx.room.circleObstacles ?? []).filter((c) => c.hole).map((c) => ({ k: "hole", n: "Hole", x: c.x, y: c.y, w: Math.max(1, c.r * 2), d: Math.max(1, c.r * 2), a: 0, h: 1.6, b: 0 }));
+const HOLE = { ...PRISM, key: "pivot|hole", maxPiece: 4, center: true };
+
 const FOLD = { kind: "porchFold", fixed: { key: "pivot|fold", paint: () => paintScreen(40, 72, 1) } }; // 舊畫面的 paintPorchFold 貼著格邊畫、左右沒有外框：新畫面用同樣樣子的折面石屏（高一點）
 
 // ---------------------------------------------------------------- 地形
@@ -142,8 +161,8 @@ const TUFTS = [
 export const PIVOT_SCENE = {
   plant(ctx) {
     const ter = ctx.terrain, room = ctx.room;
-    const objects = [...(PLACEMENTS[room.specRoom?.slice(5)] ?? []), ...openRing(ctx), ...endingPosts(ctx), ...porchFolds(ctx)];
-    const placed = placeObjects(ctx, objects, (o) => (o.k === "ringStone" ? RINGS[o.v] : o.k === "post" ? ENDING_POST : o.k === "porchFold" ? FOLD : look(o)));
+    const objects = [...(PLACEMENTS[room.specRoom?.slice(5)] ?? []).filter((o) => !isHouse(o)), ...openRing(ctx), ...endingPosts(ctx), ...porchFolds(ctx), ...porchFacade(ctx), ...holes(ctx)];
+    const placed = placeObjects(ctx, objects, (o) => (o.k === "ringStone" ? RINGS[o.v] : o.k === "post" ? ENDING_POST : o.k === "porchFold" ? FOLD : o.k === "facade" ? FACADE : o.k === "hole" ? HOLE : look(o)));
     const marks = landmarkCards(ctx, { pivotPillar: POST_LIGHT }); // 房間的碰撞障礙（起點房的多面刻度柱，淡金光）
     const taken = (x, y, half) => placed.avoid(x, y, half) || marks.avoid(x, y, half);
     const distAt = (x, y) => ter.dist[vertex(ter, x, y)] ?? 0;
