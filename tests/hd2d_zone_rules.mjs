@@ -218,6 +218,15 @@ export function roomRuleTests(name, ids, { minBillboards = 20, sight = true, min
       t.ok(!bad.length, `${bad.length} 處：\n    ${bad.slice(0, 8).join("\n    ")}`);
     },
 
+    [`${name}：建景物只改畫面——每間房建景物前後，模擬的世界（可走格、房間、旗標、出生點、亂數）一個位元組都不變（ACCEPTANCE 第 2、7 條）`]: (t) => {
+      for (const id of ids) {
+        worldOf(id);
+        const sc = sceneryOf(id);
+        t.ok(sc.terrain, `${id} 建得出地形`);
+        t.ok(simSnap(worldOf(id)) === pristine.get(id), `${id}：建景物動到了模擬的世界或亂數`);
+      }
+    },
+
     [`${name}：16:9 與 21:9、最遠與最近的縮放（${ZOOM_RANGE.join("／")}），英雄站在房間各處時畫面四邊都看得到地形（沒有破洞、沒有亮縫；ACCEPTANCE 第 5 條）`]: (t) => {
       const bad = [];
       for (const id of ids) {

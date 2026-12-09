@@ -169,16 +169,7 @@ export default {
     t.ok(tops.length >= 3 && steps.every((b) => b.z1 <= 0), `一階一階往下（${tops.join("、")}）`);
   },
 
-  "建景物只改畫面：同一間房建景物前後，模擬的世界（可走格、碰撞、門、出口、出生點、亂數）一個位元組都不變（補充包 ACCEPTANCE 第 2、7 條）": (t) => {
-    const snap = (w) => JSON.stringify({ rng: w.rng, walk: [...w.room.grid.walk], room: { ...w.room, grid: undefined }, hero: [w.hero.x, w.hero.y], tick: w.tick });
-    for (const id of ["room.spec_0156", "room.spec_0005", "room.spec_0183", "room.spec_0183a"]) {
-      const w = emptyRoom({ room: id, seed: 4321, encounter: "none" }), before = snap(w), r0 = nextU32(w.rng);
-      const w2 = emptyRoom({ room: id, seed: 4321, encounter: "none" });
-      const sc = buildScenery(w2, { atlas: createAtlas() });
-      t.ok(sc.terrain && sc.trees.length > 0, `${id} 建得出景物`);
-      t.eq(snap(w2), before, `${id}：建景物前後的世界一樣`);
-      t.eq(nextU32(w2.rng), r0, `${id}：模擬的亂數沒被動到`);
-    }
+  "建景物只改畫面：同一個種子、同樣的輸入跑一段戰鬥，中間建一次景物結果跟沒建一樣（補充包 ACCEPTANCE 第 2、7 條；每一區、每間房建景物前後世界不變的檢查在共用規則 tests/hd2d_zone_rules.mjs，八區＋五間特殊首領房都跑）": (t) => {
     // 同一個種子跑一段戰鬥：中間建一次景物，結果跟沒建一樣
     const run = (build) => { const w = zoneArena("zone.inkcourt", { room: "room.spec_0009", seed: 77 }); if (build) buildScenery(w, { atlas: createAtlas() }); advance(w, 240, () => idle({ mx: 0.5, ax: w.hero.x + 3, ay: w.hero.y })); return JSON.stringify({ hero: [w.hero.x, w.hero.y, w.hero.hp], foes: w.entities.map((e) => [e.id, e.x, e.y, e.hp]), r: nextU32(w.rng) }); };
     t.eq(run(true), run(false), "同一個種子、同樣的輸入：建不建景物結果一樣");
