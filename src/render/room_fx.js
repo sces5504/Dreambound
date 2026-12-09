@@ -43,7 +43,11 @@ export function altarBeamFx(rc, world) {
   }
 }
 
-export function createRoomFx(rc) {
+/**
+ * rc＝共用畫面狀態（fx、asset、looping）。runeSpacing＝關著的房門線上每幾格一個符文圈（舊畫面 3.2，同 1.10；
+ * HD-2D 新畫面給大一點、符文圈少一點：效能，票 #53，hd2d/view.js 的 DOOR_RUNE_SPACING）。
+ */
+export function createRoomFx(rc, { runeSpacing = 3.2 } = {}) {
   let world = null, doorLoops = new Map(), exitLoop = null, linkLoops = [], warpSeen = null;
   rc.fx.preload?.(ROOM_FX_NAMES);
 
@@ -79,7 +83,7 @@ export function createRoomFx(rc) {
         const list = [];
         for (const d of s.doors) {
           for (const p of pointsAlong(d.corners, 7)) rc.fx.spawn("nature/thorns", p.x * PX, p.y * PX, { count: 4 }, { layer: "front" });
-          for (const p of pointsAlong(d.corners, 3.2)) { const inst = rc.fx.spawn("arcane/rune-circle", p.x * PX, p.y * PX, {}, { layer: "back" }); if (inst) list.push(inst); }
+          for (const p of pointsAlong(d.corners, runeSpacing)) { const inst = rc.fx.spawn("arcane/rune-circle", p.x * PX, p.y * PX, {}, { layer: "back" }); if (inst) list.push(inst); }
         }
         doorLoops.set(s.index, list);
       } else if (!closed && has) {

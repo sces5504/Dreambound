@@ -41,6 +41,11 @@ const PHANTOM_WORLD = { tick: 0, enemyClock: Infinity };
  * 量測頁可以用 renderW: Infinity 量裝置的全解析度、&res=1240 量原本的內部解析度。
  */
 export const RENDER_W = 2480;
+/**
+ * 關著的房門線上每幾格一個符文圈（room_fx.js）：1.10 是 3.2；新畫面放寬一點、符文圈少一點（使用者 2026-12-09 同意的效能選項，票 #53）。
+ * 門線還看得出來：每道門至少一個，荊棘立牌（room_objects.js）照舊沿整條門線。
+ */
+export const DOOR_RUNE_SPACING = 6;
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : 0);
 
@@ -78,7 +83,7 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
   }
   // 戰鬥特效（#34，fx_layer.js）：事件 → 配方 → 播放器 → 特效頁。fxModules＝已載入的特效模組（node 測試給；不給＝用到才載入，讀取畫面 preloadAllFx 先載好）
   const effects = createFxLayer({ assets, content, atlas, spriteAsset: (id) => spriteAsset(id), poseOf: (e) => poses.get(e.id) ?? null, time: () => rig.time, modules: fxModules });
-  const roomFx = createRoomFx(effects.rc); // 房門、出口、傳送祭壇的 pixelfx（跟舊畫面同一份 room_fx.js，畫進新畫面的特效層；#38）
+  const roomFx = createRoomFx(effects.rc, { runeSpacing: DOOR_RUNE_SPACING }); // 房門、出口、傳送祭壇的 pixelfx（跟舊畫面同一份 room_fx.js，畫進新畫面的特效層；#38）
   let size = { W: 0, H: 0, scale: 1 };
   const stats = { update: 0, describe: 0, paint: 0, uploads: 0, uploadBytes: 0, upload: 0, billboards: 0, submit: 0, cards: 0, overlay: 0, fx: 0, fxPaint: 0, fxPixels: 0 };
 
