@@ -12,6 +12,7 @@ import inkcourt from "../src/content/scene_placements/inkcourt.js";
 import frostflint from "../src/content/scene_placements/frostflint.js";
 import darkcave from "../src/content/scene_placements/darkcave.js";
 import windmast from "../src/content/scene_placements/windmast.js";
+import kilnridge from "../src/content/scene_placements/kilnridge.js";
 import hushbell from "../src/content/scene_placements/hushbell.js";
 
 /** 繞 Y 軸轉 deg 度、縮放 s、平移 t 的列優先矩陣（Unity 的世界：X/Z 是地面）。 */
@@ -24,6 +25,7 @@ const KINDS = new Set([...KIND_RULES.map(([k]) => k), "other"]);
 const COMMITTED = {
   inkcourt: { data: inkcourt, zoneId: "zone.inkcourt" }, frostflint: { data: frostflint, zoneId: "zone.frostflint" }, darkcave: { data: darkcave, zoneId: "zone.darkcave" },
   windmast: { data: windmast, zoneId: "zone.windmast", minTall: 90 }, // minTall：風桅群島的物件大多是天空的裝飾與浮空碎石，貼地的高物件只有 99 個
+  kilnridge: { data: kilnridge, zoneId: "zone.kilnridge" },
   hushbell: { data: hushbell, zoneId: "zone.hushbell" },
 };
 
