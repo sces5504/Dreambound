@@ -351,12 +351,16 @@ const tests = {
   },
 
   "環弧踐踏：怪物照舊算自己的半徑（身體邊緣蓋到環就被打）"(t) {
-    let rat = null;
+    let rat = null, boss = null;
     const evs = stompOnce(2, (w, b) => ({ x: b.x - 13, y: b.y }), (w, b) => {
+      boss = b;
       rat = placeEnemy(w, "enemy.despair_rat", 0, 0, { scale: { hp: 1000, damage: 0 } });
       rat.spawning = false;
     }, (w, b) => { rat.x = b.x; rat.y = b.y + 12 + rat.r * 0.6; rat.action = null; rat.ai.nextThink = Infinity; });
-    t.ok(evs.some((e) => e.kind === "hit" && e.targetId === rat.id && e.tag === "azurakGlobal"), `怪物（半徑 ${rat.r}）離環 0.6 個半徑也被打`);
+    const hit = evs.find((e) => e.kind === "hit" && e.targetId === rat.id && e.tag === "azurakGlobal");
+    t.ok(hit, `怪物（半徑 ${rat.r}）離環 0.6 個半徑也被打`);
+    const d = hit ? Math.hypot(hit.x - boss.x, hit.y - boss.y) : 0;
+    t.ok(d > 12.05 && d < 12 + rat.r, `被打的那一刻腳在環外、身體蓋到環（離中心 ${d.toFixed(2)}）`);
   },
 
   "環弧踐踏的預警＝真正的判定（腳的位置）：圖案 0、1（反向半徑）、4（斜向扇環）、5、10（100° 扇環）、12（30 塊小扇環）"(t) {
