@@ -296,8 +296,11 @@ export function createThreeBackend(canvas) {
 
   const fxMeshes = createFxMeshes({ renderer, scene });
 
-  /** 畫一幀（fxPage＝特效頁，fx_paint.js）。回傳這一幀每一段的毫秒數與貼圖上傳的次數（量測頁的拆解）。 */
-  function draw(desc, atlas, fxPage = null) {
+  /**
+   * 畫一幀（fxPage＝特效頁，fx_paint.js；live＝{ time（畫面時間）, hero（焦點英雄）}，只給草叢擺動用、不在場景描述裡）。
+   * 回傳這一幀每一段的毫秒數與貼圖上傳的次數（量測頁的拆解）。
+   */
+  function draw(desc, atlas, fxPage = null, live = null) {
     const calls0 = uploads.calls, bytes0 = uploads.bytes;
     let t = now();
     flushUploads(atlas);
@@ -315,6 +318,7 @@ export function createThreeBackend(canvas) {
     } else {
       scenery.sync(desc.scenery, { groundCanvas, groundMask, room, atlas });
       scenery.setFades(desc.sceneryFade); // 擋住角色而變淡的樹（#46）
+      scenery.setSway(live?.time ?? 0, live?.hero ?? null); // 草叢的擺動（#58：只改 uniform）
       if (ground) { ground.visible = !scenery.active; if (groundKey !== desc.ground.key) placeGround(desc); }
       applyPose(camera, desc.camera);
       fillBillboards(desc, atlas);

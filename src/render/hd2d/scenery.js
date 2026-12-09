@@ -1,4 +1,4 @@
-// HD-2D 的景物：一間房不會動的部分——地形（terrain.js）＋景物立牌（暮穗林＝樹）。純資料，node 裡可以跑。
+// HD-2D 的景物：一間房不會動的部分——地形（terrain.js）＋景物立牌（暮穗林＝樹）＋地面小物（clutter.js：草叢）。純資料，node 裡可以跑。
 // 呼叫者：view.js（進房時建一次，照「房間＋種子」記住；每幀的場景描述帶同一份）；tests/hd2d_terrain.test.mjs、tests/hd2d_scene.mjs。
 // 樹的像素圖放進立牌的貼圖集（atlas.js），跟會動的東西同一套格。
 // 擺法（issue #32、docs/hd2d/S4_DUSKHUSK_TERRAIN.md）：樹只種在升高的土坡上（離可走格至少半棵樹寬＋半格，樹冠才不會蓋到地板的邊）、
@@ -9,6 +9,7 @@ import { hash2 } from "../pixel.js";
 import { PITCH } from "./camera.js";
 import { buildTerrain } from "./terrain.js";
 import { paintTree, treeKey, TREE_VARIANTS } from "./tree_sprites.js";
+import { buildClutter } from "./clutter.js";
 
 /** 樹後仰的角度：俯角的一半（docs/HD2D.md 決定 17：高的景物後仰一半）。 */
 export const TREE_LEAN = PITCH / 2;
@@ -23,9 +24,9 @@ const TREE_THEMES = new Set(["forest", undefined]);
 
 /**
  * world＝房間；atlas＝立牌的貼圖集（atlas.js；樹的像素圖放進去，後端照鍵拿）。
- * 回傳 { key, terrain, trees, frames }：
+ * 回傳 { key, terrain, trees, frames, clutter }：
  *   trees＝景物立牌，欄位跟英雄的立牌一樣（id、kind、frame、foot、size、anchor、flipX、lean、fade、sortY）再加 footH（腳底的地形高度）與 shade（明暗）；
- *   frames＝這份景物用到的格（鍵 → { w, h, ax, ay }）。
+ *   frames＝樹用到的格（鍵 → { w, h, ax, ay }）；clutter＝地面小物（草叢，clutter.js 的 { items, frames }；不跟樹混在一起：影子、淡出只看樹）。
  */
 export function buildScenery(world, { atlas }) {
   const room = world.room, seed = world.roomSeed >>> 0;
@@ -33,7 +34,8 @@ export function buildScenery(world, { atlas }) {
   const trees = [], used = new Map();
   if (TREE_THEMES.has(room.theme)) plantTrees(terrain, seed, atlas, trees, used);
   trees.sort((a, b) => a.sortY - b.sortY || (a.id < b.id ? -1 : 1));
-  return { key: `${world.roomId}|${seed}`, terrain, trees, frames: used };
+  const clutter = buildClutter(world, terrain, { atlas }); // 地面小物（草叢；每個區域都有，顏色照主題）：clutter.js，issue #58
+  return { key: `${world.roomId}|${seed}`, terrain, trees, frames: used, clutter };
 }
 
 /** (x, y) 半徑 r 以內有沒有可走格的中心。 */

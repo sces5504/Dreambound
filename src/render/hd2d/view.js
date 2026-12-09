@@ -4,7 +4,7 @@
 // 不碰舊畫面的任何內部狀態。這一版（#31）：立牌都在貼圖集（atlas.js）裡；預警（#33，telegraphs.js）；特效（#34，fx_layer.js：照擺法貼地或立起來）；光影在之後的票。
 // stats＝這一幀每一段花了多久（量測頁拆解用）。
 // 覆蓋層（#37，overlay.js）：血條、傷害數字、互動提示、頭上的記號；資料放進場景描述的 overlay，畫在 three.js 之後的另一張 2D 畫布（overlayLayer）。
-// #32：進房時建這間房的景物（scenery.js：地形＋樹，樹的格也在貼圖集裡），之後每幀的場景描述帶同一份。
+// #32：進房時建這間房的景物（scenery.js：地形＋樹，樹的格也在貼圖集裡），之後每幀的場景描述帶同一份。#58：景物多了地面小物（草叢，clutter.js）。
 // #36：光影與後製——畫面回饋（fx_layer.js 的 rc：白閃、色差、震動、暫時光源，數字同 1.10；震動與推近交給鏡頭）、光源清單（lights.js → 描述的 lights）、
 //   後製參數（post_desc.js → 描述的 post：景深、影子、霧、泛光…）、景物的影子（shadows.js，進房算一次 → 描述的 sceneShadow）；
 //   畫面品質（玩家設定的景深、影子開關）：quality 選項＋setQuality，立刻生效。docs/hd2d/S8_LIGHT_POST.md。
@@ -169,7 +169,7 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
     stats.fx = desc?.effects.length ?? 0;
     stats.fxPaint = effects.page.version !== fxPainted ? effects.page.stats.ms : 0; // 這一幀重畫特效頁花的時間（沒重畫＝0）
     stats.fxPixels = effects.page.version !== fxPainted ? effects.page.stats.pixels : 0;
-    const b = backend.draw(desc, atlas, effects.page) ?? {};
+    const b = backend.draw(desc, atlas, effects.page, desc ? { time: rig.time, hero: w.hero } : null) ?? {}; // 草叢擺動用的畫面時間與焦點英雄（不在場景描述裡，快照不變）
     stats.upload = b.upload ?? 0; stats.billboards = b.billboards ?? 0; stats.submit = b.submit ?? 0;
     stats.uploads = b.uploads ?? 0; stats.uploadBytes = b.uploadBytes ?? 0;
     const t1 = now();

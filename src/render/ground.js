@@ -1,10 +1,11 @@
 // 房間地面預繪：進房時依房間佈局＋房間種子畫一張大圖（之後每幀直接貼）。
 // 暮穗林：暗苔林地、中央乾土空地、石徑、落葉、小花、發光菇；外圍是密林（樹冠在前景層）。
-// 同時回傳：草叢位置（會擺動）、邊界樹冠、靜態光源（陽光光池、發光菇）。
+// 同時回傳：草叢位置（會擺動）、邊界樹冠、靜態光源（陽光光池、發光菇）。這些「放在哪裡」由 ground_plan.js 算（純資料，HD-2D 也用），這裡只負責畫。
 
-import { makeCanvas, fbm, hash2, createVisualRng } from "./pixel.js";
+import { makeCanvas, fbm, hash2 } from "./pixel.js";
 import { ZONE_THEMES } from "./zone_packs/index.js";
-import { buildGridGround } from "./ground_grid.js";
+import { buildGridGround, paintMarks } from "./ground_grid.js";
+import { planGround } from "./ground_plan.js";
 
 export const PX = 16; // 1 格 = 16 像素
 export const BORDER = 7; // 牆外多畫幾格密林
@@ -36,9 +37,9 @@ export function themeOf(room) {
 export function buildGround(world) {
   const room = world.room;
   const seed = world.roomSeed >>> 0;
-  const rng = createVisualRng(seed ^ 0x51ed);
   const T = themeOf(room);
   if (room.grid) return buildGridGround(room, seed, T, { PX, BORDER }); // 原版房間：照可走格畫（src/render/ground_grid.js）
+  const plan = planGround(room, seed, T, { BORDER }); // 細節、草叢、樹冠、光放在哪裡（純資料，HD-2D 也用同一份：src/render/ground_plan.js）
   const W = (room.w + BORDER * 2) * PX, H = (room.h + BORDER * 2) * PX;
   const { canvas, ctx } = makeCanvas(W, H);
   const img = ctx.createImageData(W, H);
@@ -46,24 +47,8 @@ export function buildGround(world) {
   const toWorld = (px, py) => [px / PX - BORDER, py / PX - BORDER];
   const cx = room.w / 2, cy = room.h / 2;
   const boss = room.type === "boss";
-  const rest = room.type === "rest" || room.type === "event";
+  const { pathDist } = plan; // 小路：入口→出口，蜿蜒
 
-  // 小路：入口→出口，蜿蜒
-  const pathPts = [];
-  for (let i = 0; i <= 20; i++) {
-    const t = i / 20;
-    pathPts.push({ x: cx + Math.sin(t * Math.PI * 2 + (seed % 7)) * 3 * Math.sin(t * Math.PI), y: room.h + 3 - t * (room.h + 6) });
-  }
-  const pathDist = (x, y) => {
-    let best = Infinity;
-    for (let i = 0; i < pathPts.length - 1; i++) {
-      const a = pathPts[i], b = pathPts[i + 1];
-      const vx = b.x - a.x, vy = b.y - a.y, len2 = vx * vx + vy * vy;
-      const t = Math.max(0, Math.min(1, ((x - a.x) * vx + (y - a.y) * vy) / len2));
-      best = Math.min(best, Math.hypot(a.x + vx * t - x, a.y + vy * t - y));
-    }
-    return best;
-  };
 
   for (let py = 0; py < H; py++) {
     for (let px = 0; px < W; px++) {
@@ -103,16 +88,11 @@ export function buildGround(world) {
   ctx.putImageData(img, 0, 0);
 
   const toPx = (x, y) => [(x + BORDER) * PX, (y + BORDER) * PX];
-  const blocked = (x, y, pad = 0.6) =>
-    room.circleObstacles.some((c) => Math.hypot(c.x - x, c.y - y) < c.r + pad) ||
-    room.rectObstacles.some((r) => x > r.x - pad && x < r.x + r.w + pad && y > r.y - pad && y < r.y + r.h + pad);
 
   // 石徑踏石
-  for (let i = 0; i < 26; i++) {
-    const t = i / 26;
-    const p = pathPts[Math.floor(t * (pathPts.length - 1))];
-    const [sx, sy] = toPx(p.x + rng.range(-1, 1), p.y + rng.range(-0.4, 0.4));
-    const w = rng.range(6, 11), h = rng.range(4, 7);
+  for (const s of plan.stones) {
+    const [sx, sy] = toPx(s.x, s.y);
+    const { w, h } = s;
     ctx.fillStyle = "#4d4b45";
     ctx.beginPath(); ctx.ellipse(sx, sy, w, h, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#6a6860";
@@ -134,88 +114,7 @@ export function buildGround(world) {
     }
   }
 
-  // 細節：落葉、小石、根、小花、苔斑
-  const flowers = [];
-  const mushrooms = [];
-  const count = Math.round(room.w * room.h * 1.6);
-  for (let i = 0; i < count; i++) {
-    const x = rng.range(-2, room.w + 2), y = rng.range(-2, room.h + 2);
-    const [sx, sy] = toPx(x, y);
-    const r = rng.next();
-    if (r < 0.45) {
-      ctx.fillStyle = rng.pick(T.litter);
-      ctx.fillRect(Math.round(sx), Math.round(sy), rng.next() > 0.5 ? 2 : 1, 1);
-    } else if (r < 0.6) {
-      ctx.fillStyle = "#57534b";
-      ctx.fillRect(Math.round(sx), Math.round(sy), 2, 1);
-      ctx.fillStyle = "#2a2824";
-      ctx.fillRect(Math.round(sx), Math.round(sy) + 1, 2, 1);
-    } else if (r < 0.68) {
-      ctx.strokeStyle = "#2a1f18";
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(Math.round(sx) + 0.5, Math.round(sy) + 0.5);
-      ctx.lineTo(Math.round(sx + rng.range(-8, 8)) + 0.5, Math.round(sy + rng.range(-3, 3)) + 0.5); ctx.stroke();
-    } else if (r < 0.74 && !blocked(x, y)) {
-      flowers.push({ x, y, c: rng.pick(T.flowers) });
-    } else if (r < 0.745 && !blocked(x, y, 0.9)) {
-      mushrooms.push({ x, y });
-    } else if (r < 0.9) {
-      ctx.fillStyle = rng.pick(T.grass);
-      ctx.fillRect(Math.round(sx), Math.round(sy), rng.int(3) + 2, rng.int(2) + 1);
-    }
-  }
-  for (const f of flowers) {
-    const [sx, sy] = toPx(f.x, f.y);
-    ctx.fillStyle = "#2b4a2a"; ctx.fillRect(Math.round(sx), Math.round(sy) + 1, 1, 2);
-    ctx.fillStyle = f.c; ctx.fillRect(Math.round(sx) - 1, Math.round(sy), 3, 1); ctx.fillRect(Math.round(sx), Math.round(sy) - 1, 1, 3);
-  }
-  // 發光菇（主題 glow：{ stem, cap, light:[r,g,b] }；null＝這個區域沒有，例：熔脊改成熔岩裂點也可以用這個）
-  const glow = T.glow === undefined ? { stem: "#c8d8c8", cap: "#6fe0d0", light: [0.4, 1, 0.9] } : T.glow;
-  if (!glow) mushrooms.length = 0;
-  for (const m of mushrooms) {
-    const [sx, sy] = toPx(m.x, m.y);
-    ctx.fillStyle = glow.stem; ctx.fillRect(Math.round(sx), Math.round(sy), 1, 2);
-    ctx.fillStyle = glow.cap; ctx.fillRect(Math.round(sx) - 1, Math.round(sy) - 1, 3, 1);
-  }
-
-  // 草叢（擺動，畫在角色下方）：空地外圍密、中央疏
-  const tufts = [];
-  for (let i = 0; i < room.w * room.h * 0.95; i++) {
-    const x = rng.range(-1.5, room.w + 1.5), y = rng.range(-1, room.h + 1.5);
-    const ex = (x - cx) / (room.w * 0.36), ey = (y - cy) / (room.h * 0.36);
-    const centerness = 1 - Math.sqrt(ex * ex + ey * ey);
-    if (centerness > 0.15 && rng.next() < 0.85) continue;
-    if (pathDist(x, y) < 1.2 || blocked(x, y, 0.4)) continue;
-    tufts.push({ x, y, size: rng.int(3) + (centerness < -0.3 ? 1 : 0), phase: rng.range(0, 6.28), tint: rng.int(3) });
-  }
-
-  // 邊界密林：沿牆排列大樹冠（前景）
-  const canopies = [];
-  const edge = (x, y) => canopies.push({ x, y, size: rng.range(36, 56), variant: rng.int(1000) });
-  for (let x = -2; x <= room.w + 2; x += rng.range(3, 4.5)) {
-    if (Math.abs(x - cx) > 3.2) edge(x, -1.4 - rng.range(0, 1.5));
-    if (Math.abs(x - cx) > 3.2) edge(x, room.h + 1.8 + rng.range(0, 1.5));
-  }
-  for (let y = 0; y <= room.h; y += rng.range(3, 4.5)) {
-    edge(-1.6 - rng.range(0, 1.4), y);
-    edge(room.w + 1.6 + rng.range(0, 1.4), y);
-  }
-  // 房內大樹的樹冠
-  for (const c of room.circleObstacles) {
-    if (c.type === "tree") canopies.push({ x: c.x, y: c.y - 1.5, size: 20 + c.r * 12, variant: c.variant * 37 + 11, tree: c });
-    if (c.type === "bigTree") canopies.push({ x: c.x, y: c.y - 2, size: 32 + c.r * 12, variant: Math.round(c.x * 13 + c.y), tree: c });
-  }
-
-  // 靜態光源：陽光光池（穿過樹冠的暖光）、發光菇
-  const lights = [];
-  const pools = boss ? 1 : rest ? 1 : 2 + rng.int(2);
-  for (let i = 0; i < pools; i++) {
-    const x = boss || rest ? cx : cx + rng.range(-room.w * 0.25, room.w * 0.25);
-    const y = boss || rest ? cy : cy + rng.range(-room.h * 0.2, room.h * 0.2);
-    // 主題 sun：{ color, intensity }（光池顏色；洞窟用冷光、熔脊用紅光）
-    lights.push({ x, y, r: boss ? 15 : rng.range(7, 10), color: T.sun?.color ?? [1.0, 0.78, 0.45], intensity: (boss ? 0.42 : 0.5) * (T.sun?.intensity ?? 1), flicker: 0, sun: true });
-  }
-  for (const m of mushrooms) lights.push({ x: m.x, y: m.y, r: 1.6, color: glow.light, intensity: 0.45, flicker: 0.1 });
-
-  return { canvas, tufts, canopies, lights, W, H };
+  // 細節：落葉、小石、根、苔斑、小花、發光菇（位置與顏色在擺法裡）
+  paintMarks(ctx, plan, toPx);
+  return { canvas, tufts: plan.tufts, canopies: plan.canopies, lights: plan.lights, W, H };
 }

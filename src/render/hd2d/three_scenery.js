@@ -1,6 +1,7 @@
 // HD-2D 的景物在 three.js 裡的那一層（薄的一層）：把 scenery.js 的地形與樹變成網格。規則不寫在這裡。
 // 呼叫者：three_scene.js（每幀 sync：景物換了才重建，同一間房只建一次）。
 // 地形：一張網格，頂點照高度圖；貼圖＝進房時畫好的整張地面圖（ground.js）放在中間，外圍用同一個主題的深色地面圖樣補滿；頂點明暗乘上去。
+// 地面小物（草叢，issue #58）：three_clutter.js 的一個 InstancedMesh，跟著景物一起建、一起收。
 // 樹：全部放在一個 InstancedMesh（一次畫完），格從貼圖集抄到一張自己的小貼圖、只上傳一次（樹全部同一張貼圖才能一次畫完；貼圖集可能分好幾頁）；著色器同英雄的立牌：後仰、整片一個深度。
 // 深度（issue #52，depth_rule.js）：地形與樹都寫「正下方地面那一點」的深度（地面深度），前後只看南北，跟角色的立牌（站在高度 0）同一套。
 // 淡出（#46）：每棵樹一個 aFade（每幀只在數字變了才更新這一個屬性，不重建、不傳貼圖）。同一份網格畫兩次：不透明的那次只畫沒淡的樹（照常寫深度）；
@@ -10,6 +11,8 @@ import * as THREE from "../../vendor/three/three.module.min.js";
 import { PX, themeOf } from "../ground.js";
 import { makeCanvas, hash2 } from "../pixel.js";
 import { TREE_PULL, TREE_MARK } from "./depth_rule.js";
+import { stripTexture } from "./atlas_strip.js";
+import { createClutterMesh } from "./three_clutter.js";
 
 const TREE_VERT = /* glsl */ `
 #define TREE_PULL ${TREE_PULL.toFixed(4)}
@@ -67,7 +70,7 @@ void main() {
 
 /** scene＝three.js 的場景；renderer＝WebGLRenderer（拿非等向過濾的上限）。 */
 export function createSceneryLayer(scene, renderer) {
-  let current = null, terrainMesh = null, treeMesh = null, fadedMesh = null;
+  let current = null, terrainMesh = null, treeMesh = null, fadedMesh = null, clutter = null; // clutter＝地面小物（草叢，three_clutter.js）
   let fadeAttr = null, fadedList = []; // 淡出：每棵樹的 aFade、上一幀列出來（不是 1）的序號
 
   function clear() {
@@ -80,6 +83,7 @@ export function createSceneryLayer(scene, renderer) {
       m.material.map?.dispose();
       m.material.dispose();
     }
+    if (clutter) { scene.remove(clutter.mesh); clutter.dispose(); clutter = null; }
     terrainMesh = treeMesh = fadedMesh = null;
     fadeAttr = null; fadedList = [];
     current = null;
@@ -119,20 +123,7 @@ export function createSceneryLayer(scene, renderer) {
   }
 
   function buildTreeMesh(sc, atlas) {
-    // 樹的格擠在一張貼圖上（橫排）
-    const keys = [...sc.frames.keys()];
-    const W = keys.reduce((s, k) => s + sc.frames.get(k).w + 2, 0), H = Math.max(...keys.map((k) => sc.frames.get(k).h));
-    const data = new Uint8Array(W * H * 4), rect = new Map();
-    let ox = 0;
-    for (const key of keys) {
-      const f = atlas.peek(key), page = atlas.pages[f.page], S = atlas.pageSize; // 從貼圖集的頁抄出來（樹全部用一張自己的小貼圖、一次畫完）
-      for (let y = 0; y < f.h; y++) data.set(page.data.subarray(((f.y + y) * S + f.x) * 4, ((f.y + y) * S + f.x + f.w) * 4), (y * W + ox) * 4);
-      rect.set(key, [ox / W, 0, f.w / W, f.h / H]); // 第 0 列在貼圖的 v＝0（著色器用 1 − 列）
-      ox += f.w + 2;
-    }
-    const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
-    tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
-    tex.needsUpdate = true;
+    const { tex, rect } = stripTexture(sc.frames, atlas); // 樹的格擠在一張自己的小貼圖上（橫排；atlas_strip.js）
 
     const n = sc.trees.length;
     const geo = new THREE.InstancedBufferGeometry();
@@ -179,6 +170,8 @@ export function createSceneryLayer(scene, renderer) {
         treeMesh = t.mesh; fadedMesh = t.faded; fadeAttr = t.fadeAttr;
         scene.add(treeMesh); scene.add(fadedMesh);
       }
+      clutter = createClutterMesh(scenery.clutter, atlas); // 草叢（每個區域都有；沒有樹的區域也要建）
+      if (clutter) scene.add(clutter.mesh);
       current = scenery;
     },
     /** 每幀：變淡的樹（場景描述的 sceneryFade：[{ tree, fade }]，沒有＝全部 1）。只在數字變了才更新 aFade。 */
@@ -194,6 +187,8 @@ export function createSceneryLayer(scene, renderer) {
       if (changed) fadeAttr.needsUpdate = true;
       fadedMesh.visible = fadedList.length > 0;
     },
+    /** 每幀：草叢的擺動（畫面時間、焦點英雄的位置；只改 uniform）。 */
+    setSway(time, hero) { clutter?.setSway(time, hero); },
     clear,
     get active() { return !!current; },
   };

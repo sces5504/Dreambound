@@ -46,7 +46,7 @@ export default {
   },
 
   "快照真的涵蓋到：三個場景（敵人多的跟量測頁同一間）、首領登場的拉近、英雄四個方向（含左右翻）、出手中的姿勢與武器、敵人立牌、預警": (t) => {
-    const entries = [...snapshot().entries].filter(([k]) => !k.startsWith("frame:") && !k.startsWith("scenery:") && !k.startsWith("shade:"));
+    const entries = [...snapshot().entries].filter(([k]) => !k.startsWith("frame:") && !k.startsWith("scenery:") && !k.startsWith("shade:") && !k.startsWith("clutter:"));
     const descs = entries.map(([, v]) => v);
     const rooms = (name) => [...new Set(entries.filter(([k]) => k.startsWith(`${name}@`)).map(([, v]) => v.room))];
     t.eq(rooms("combat"), ["room.spec_0156"]); t.eq(rooms("boss"), ["room.spec_0155"]); t.eq(rooms("crowd"), ["room.spec_0027"], "敵人多＝量測頁的熔脊戰鬥房");
@@ -67,6 +67,11 @@ export default {
     }
     const crowd = snapshot().entries.get("scenery:crowd");
     t.ok(crowd && crowd.trees.length === 0 && crowd.terrain.max > 0, "熔脊只有地形、不種樹（之後的區域票再做）");
+    for (const name of ["combat", "boss", "crowd"]) { // #58：草叢（每個區域都有，熔脊用自己的顏色）
+      const cl = snapshot().entries.get(`clutter:${name}`);
+      t.ok(cl && cl.n > 0 && cl.first.every((c) => c.kind === "tuft" && cl.frames[c.frame]), `${name} 有草叢`);
+    }
+    t.ok(snapshot().entries.get("clutter:crowd").first.every((c) => c.frame.startsWith("clutter|tuft|lavaland")), "熔脊的草叢用熔脊主題的格");
   },
 
   "立牌的前後順序照腳底位置（遠的先畫）；倒地的隊友半透明": (t) => {

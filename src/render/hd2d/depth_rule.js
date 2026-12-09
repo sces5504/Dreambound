@@ -23,6 +23,17 @@ export const TREE_MARK_MAX = 0.9;
 /** 角色立牌的腳底離地多高算深度（three_scene.js 的立牌著色器：腳底往上 0.02，跟地板同一點時排在地板前面）。 */
 export const CARD_LIFT = 0.02;
 
+/**
+ * 地面小物（草叢…，clutter.js）的腳底離地多高算深度：比地板（0）高一點、比角色（CARD_LIFT）低——
+ * 畫在地板上面，站在同一點的角色蓋住它；南邊一點點的草叢照樣蓋住北邊角色的腳（地面深度只看南北，issue #58）。
+ */
+export const CLUTTER_LIFT = 0.01;
+
+/** 地面小物整片的深度：腳底往上 CLUTTER_LIFT 那一點（three_clutter.js 的著色器同一個規則）。 */
+export function clutterDepth(pose, x, y) {
+  return pointToScreen(pose, x, CLUTTER_LIFT, y).depth;
+}
+
 /** 地形上的一點（世界 x、高度 h、世界 y）寫進深度的值（沿鏡頭正前方的距離）：它正下方地面那一點的深度。 */
 export function terrainDepth(pose, x, h, y) {
   return pointToScreen(pose, x, 0, y).depth;

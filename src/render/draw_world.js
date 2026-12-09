@@ -3,6 +3,7 @@
 // 兩段：update(world, c)＝更新這些東西的畫面狀態（殘影、受擊彈性到期、投射物本體、祭壇光柱、敵人姿勢、樹冠淡出；renderer.update 每幀呼叫一次）；
 // draw*＝只讀畫面狀態、畫出來（renderer.drawFrame）。畫的函式不能改畫面狀態（docs/hd2d/S1_UPDATE_DRAW_SPLIT.md）。
 import { drawOre } from "./interact_marks.js";
+import { tuftColors, tuftSet, isSunlit, eachTuftPixel } from "./tuft_look.js"; // 草叢的顏色、陽光、草葉畫法（兩套畫面共用）
 import { PX } from "./ground.js";
 import { HERO_LOOKS } from "./sprites/heroes.js";
 import { STYLED_HEROES } from "./sprites/hero_styled.js";
@@ -42,27 +43,18 @@ export function createWorldDrawer(rc) {
     if (!rc.ground.tuftsLit) {
       rc.ground.tuftsLit = true;
       const suns = rc.ground.lights.filter((l) => l.sun);
-      for (const tf of rc.ground.tufts) tf.sunlit = suns.some((l) => Math.hypot(tf.x - l.x, tf.y - l.y) < l.r * 0.75);
+      for (const tf of rc.ground.tufts) tf.sunlit = isSunlit(tf, suns);
     }
     const t = juice.time;
+    const sets = tuftColors(world.room.theme); // 區域包主題可換草叢色（4 組 × 3 階：暗、中、亮，第 4 組是光照下；tuft_look.js，HD-2D 也用）
     for (const tf of rc.ground.tufts) {
       const sx = tf.x * PX - c.x, sy = tf.y * PX - c.y;
       if (sx < -8 || sy < -8 || sx > rc.W + 8 || sy > rc.H + 8) continue;
       const dh = Math.hypot(tf.x - h.x, tf.y - h.y);
       const push = dh < 1.2 ? (tf.x < h.x ? -1 : 1) * (1.2 - dh) * 3 : 0;
       const sway = Math.sin(t * 1.6 + tf.phase) * 1.2 + push;
-      const themeTufts = ZONE_THEMES[world.room.theme]?.tufts; // 區域包主題可換草叢色（4 組 × 3 階：暗、中、亮，第 4 組是光照下）
-      const cols = (themeTufts ?? [["#2a4a2c", "#3f6a3a", "#5f8a48"], ["#2f4f2a", "#4a7038", "#7a9a4a"], ["#26402a", "#355c34", "#4f7a3e"], ["#3f5a2a", "#6f8f3a", "#b4c25a"]])[tf.sunlit ? 3 : tf.tint];
-      const blades = 3 + tf.size;
-      for (let i = 0; i < blades; i++) {
-        const bx = Math.round(sx + (i - blades / 2) * 1.6);
-        const hgt = 4 + tf.size * 2 + (i % 2) * 2;
-        for (let j = 0; j < hgt; j++) {
-          const k = j / hgt;
-          ctx.fillStyle = cols[k < 0.4 ? 0 : k < 0.8 ? 1 : 2];
-          ctx.fillRect(Math.round(bx + sway * k * k + (i - blades / 2) * k * 0.6), Math.round(sy - j), 1, 1);
-        }
-      }
+      const cols = sets[tuftSet(tf, tf.sunlit)];
+      eachTuftPixel(sx, sy, tf.size, sway, (x, y, band) => { ctx.fillStyle = cols[band]; ctx.fillRect(x, y, 1, 1); });
     }
   }
 
