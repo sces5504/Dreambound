@@ -10,6 +10,7 @@ import { decodeMask } from "../src/sim/room_grid.js";
 import { PAD } from "../src/render/hd2d/terrain.js";
 import inkcourt from "../src/content/scene_placements/inkcourt.js";
 import frostflint from "../src/content/scene_placements/frostflint.js";
+import darkcave from "../src/content/scene_placements/darkcave.js";
 
 /** 繞 Y 軸轉 deg 度、縮放 s、平移 t 的列優先矩陣（Unity 的世界：X/Z 是地面）。 */
 function trs(deg, s, t) {
@@ -18,7 +19,7 @@ function trs(deg, s, t) {
 }
 const near = (a, b, e = 0.11) => Math.abs(a - b) <= e;
 const KINDS = new Set([...KIND_RULES.map(([k]) => k), "other"]);
-const COMMITTED = { inkcourt: { data: inkcourt, zoneId: "zone.inkcourt" }, frostflint: { data: frostflint, zoneId: "zone.frostflint" } };
+const COMMITTED = { inkcourt: { data: inkcourt, zoneId: "zone.inkcourt" }, frostflint: { data: frostflint, zoneId: "zone.frostflint" }, darkcave: { data: darkcave, zoneId: "zone.darkcave" } };
 
 function layoutsOf(zoneId) {
   const rooms = { ...LAYOUTS_BY_ZONE[zoneId] };
