@@ -1,7 +1,7 @@
 // 礦潮穴（Zone_DarkCave，主題 "darkcave"）的 HD-2D 場景主題（issue #40）：濕冷的礦坑。
 //   景物：先照規格包碰撞物件的擺放資料放（src/content/scene_placements/darkcave.js：石筍、礦晶簇、岩石與岩壁、礦架、鐵籠、岩柱），
 //         再在土坡與中間的土丘上補滿一層（石筍、礦石塊、小晶簇；避開已經放了東西的地方）。
-//   規格的地標（zone_briefs.json zone.0002）：起點房出生點旁的採掘棚、商人房的黃銅秤、首領房外圍一圈「塌陷礦井」（斷掉的坑道支架與高岩柱，斷續）。
+//   規格的地標（zone_briefs.json zone.0002）：起點房出生點旁的採掘棚、商人房的黃銅秤、首領房外圍一圈「塌陷礦井」（斷掉的坑道支架與高岩柱，斷續；南邊鏡頭那一段不放）。
 //   地形貼圖：土坡＝濕石夾一小段一小段的淺礦脈；斷崖＝黑色深坑（近黑、偶爾一點礦晶的反光）；外圍深處更暗。
 //   地面小物：暗青苔的草叢（同舊畫面的主題）＋地板外那一圈的小碎石。光：青、紫、白的礦晶發冷光、採掘棚與黃銅秤的銅燈發暖光；霧＝壓暗的青灰。
 // 呼叫者：zone_darkcave.js（區域包的 scenes 表）→ ZONE_SCENES → src/render/hd2d/scene_theme.js。介面見 scene_theme.js 檔頭；做法 docs/hd2d/D1_ZONE_RECIPE.md。
@@ -58,7 +58,7 @@ function look(o) {
   return null; // other：MESH、木板、書堆（擺在礦架上的）…
 }
 
-/** 首領房：場地外圍一圈「塌陷礦井」的輪廓（規格「首領房用塌陷礦井作輪廓」）——斷掉的坑道支架與高岩柱輪流，站在土坡上、離可走格 1.8–4 單位，每 4 個缺一個。 */
+/** 首領房：場地外圍一圈「塌陷礦井」的輪廓（規格「首領房用塌陷礦井作輪廓」）——斷掉的坑道支架與高岩柱輪流，站在土坡上、離可走格 1.8–4 單位，每 4 個缺一個；南邊那一段（鏡頭那一側）不放。 */
 function bossShaft(ctx) {
   const { room, terrain: ter } = ctx;
   const arena = room.layout?.arena; // 原版佈局的首領場地 { at: [x, y], r }（礦潮穴的 r 是 null）
@@ -68,6 +68,7 @@ function bossShaft(ctx) {
   for (let i = 0; i < 28; i++) {
     if (i % 4 === 3) continue; // 斷續
     const a = (i / 28) * Math.PI * 2;
+    if (Math.sin(a) > 0.45) continue; // 南邊那一段（鏡頭那一側、入口走道）不放：高的支架會擋住場地
     for (let r = R * 0.6; r < R * 1.6; r += 0.5) { // 從場地往外找第一個「土坡上、離地板夠遠」的點
       const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
       const c = Math.round((x - ter.x0) / ter.cell), rr = Math.round((y - ter.y0) / ter.cell), k = rr * ter.cols + c;

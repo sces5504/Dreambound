@@ -170,20 +170,26 @@ export function paintOreRack(w, h, variant) {
 
 /** 鐵籠（礦工關東西的籠子）：底板、一排鐵條、頂框；有的門半開。w、h＝格的像素。 */
 export function paintCage(w, h, variant) {
-  const b = new PixelBuffer(w + 2, h + 2), x0 = 1, base = h, top = 1 + Math.round(h * 0.12);
-  const depth = Math.max(2, Math.round(h * 0.18)); // 微俯視看到的頂框深度
-  // 頂框（平行四邊形的一圈）與底板
-  for (let x = x0; x < x0 + w; x++) { b.set(x, top, IRON[3]); b.set(x, top + depth, IRON[2]); b.set(x, base, IRON[1]); b.set(x, base - 1, IRON[2]); }
-  for (let y = top; y <= top + depth; y++) { b.set(x0, y, IRON[2]); b.set(x0 + w - 1, y, IRON[1]); }
-  // 籠裡的暗影（後面的鐵條看得到一點）
-  for (let y = top + depth + 1; y < base - 1; y++) for (let x = x0 + 1; x < x0 + w - 1; x++) if ((x - x0) % 4 === 2 && y % 2 === 0) b.set(x, y, IRON[0]);
-  // 前面的鐵條
-  const open = hash2(variant, 1, 89) > 0.5, gap = open ? [Math.round(w * 0.55), Math.round(w * 0.85)] : [-1, -1];
-  for (let x = x0; x < x0 + w; x += 3) {
-    if (x - x0 > gap[0] && x - x0 < gap[1]) continue;
-    for (let y = top + depth; y < base; y++) b.set(x, y, x === x0 ? IRON[3] : IRON[2]);
+  const b = new PixelBuffer(w + 2, h + 2), x0 = 1, base = h, top = 1;
+  const depth = Math.max(3, Math.round(h * 0.22)); // 微俯視看到的頂面深度
+  const front = top + depth, back = x0 + 2, BAR = 5;
+  // 籠裡（暗）＋地上的稻草
+  for (let y = front; y < base - 1; y++) for (let x = x0 + 1; x < x0 + w - 1; x++) b.set(x, y, y > base - 4 && hash2(x, y, variant + 94) > 0.55 ? WOOD[1] : "#0d1015");
+  // 後面那排鐵條（暗、往上錯開一點：看得出籠子有深度）
+  for (let x = back + 2; x < x0 + w - 1; x += BAR) for (let y = top + 1; y < base - 2; y++) b.set(x, y, IRON[1]);
+  // 頂面：一圈鐵框＋中間的格子
+  for (let x = x0; x < x0 + w; x++) { b.set(x, top, IRON[3]); b.set(x, front, IRON[3]); }
+  for (let y = top; y <= front; y++) { b.set(x0, y, IRON[3]); b.set(x0 + w - 1, y, IRON[1]); }
+  for (let x = x0 + BAR; x < x0 + w - 1; x += BAR) for (let y = top + 1; y < front; y++) b.set(x, y, IRON[2]);
+  // 前面的鐵條（亮、粗一點）、底框
+  const open = hash2(variant, 1, 89) > 0.5, g0 = Math.round(w * 0.5), g1 = Math.round(w * 0.8);
+  for (let x = x0; x < x0 + w; x += BAR) {
+    if (open && x - x0 > g0 && x - x0 < g1) continue;
+    for (let y = front; y < base; y++) { b.set(x, y, x === x0 ? IRON[3] : IRON[2]); if (x + 1 < x0 + w) b.set(x + 1, y, IRON[1]); }
   }
-  if (open) for (let y = top + depth; y < base; y += 1) b.set(x0 + gap[1] + Math.round((y - top) * 0.15), y, IRON[3]); // 半開的門
+  for (let x = x0; x < x0 + w; x++) { b.set(x, base - 1, IRON[2]); b.set(x, base, IRON[1]); b.set(x, Math.round((front + base) / 2), IRON[2]); }
+  if (open) for (let y = front; y < base; y++) b.set(Math.min(x0 + w - 2, x0 + g1 + Math.round((y - front) * 0.3)), y, IRON[3]); // 半開的門
+  else { const lx = x0 + Math.round(w * 0.62), ly = Math.round((front + base) / 2); b.rect(lx, ly - 1, 3, 3, ORE[1]); b.set(lx + 1, ly, ORE[3]); } // 鎖
   b.outline(OUTLINE);
   return { buf: b, ax: Math.round(x0 + w / 2), ay: base + 1 };
 }
@@ -208,7 +214,8 @@ export function paintShoring(w, h, variant, broken = false) {
     b.line(x0 + 1, 1, ex, ey - 1, WOOD[3], 1);
     b.line(ex - 2, ey + 1, ex + 1, base - 1, IRON[2], 1); // 垂下的鐵鏈
   }
-  for (let i = 0; i < 3; i++) b.ellipse(x0 + w * (0.25 + i * 0.25), base - 1, 2.5, 1.6, i % 2 ? ROCK[3] : ROCK[4]); // 崩落的碎石
+  // 崩落的碎石：靠著柱腳的一小堆（連成一片，不是一顆一顆）
+  for (const px of [x0 + post / 2, x0 + w - post / 2]) for (let i = 0; i < 3; i++) b.ellipse(px + (i - 1) * 2.5, base - 1 - (i === 1 ? 1 : 0), 2.4, 1.6, i === 1 ? ROCK[4] : ROCK[3]);
   b.outline(OUTLINE);
   return { buf: b, ax: Math.round(x0 + w / 2), ay: base + 1 };
 }

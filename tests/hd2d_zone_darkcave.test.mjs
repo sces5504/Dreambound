@@ -2,7 +2,7 @@
 //   1. 各區共用的規則（tests/hd2d_zone_rules.mjs）：每間房建得出景物、不站在可走格上、鏡頭那一側沒有冒出來的東西、角色不被蓋住、視線不被擋；
 //   2. 擺放資料的名字分對：規格包的石筍叫 Stal1–Stal9（分成 stalactite，不是 other）；
 //   3. 照規格包的擺放資料放：戰鬥房有石筍、礦晶簇、岩石；青／紫／白的礦晶發冷光；掛在洞頂的鐘乳石（底部離地 > 2.5）不畫；首領房與前廳有礦架、鐵籠；
-//   4. 規格的地標：首領房外圍一圈斷續的「塌陷礦井」（斷掉的支架與岩柱）、起點房的採掘棚、商人房的黃銅秤；
+//   4. 規格的地標：首領房外圍一圈斷續的「塌陷礦井」（斷掉的支架與岩柱；南邊鏡頭那一段不放）、起點房的採掘棚、商人房的黃銅秤；
 //   5. 首領（提燈探者）在首領房畫得出來、首領前廳也是；手做的舊房間（沒有原版可走格）不會出錯；
 //   6. 同一個畫風：每一格景物都有深色外框、顏色不是亮的純色（跟暮穗林的樹、靛痕庭的石頭同一套畫法）。
 // 紅燈時：訊息寫哪一間房、哪一個立牌。
@@ -84,6 +84,8 @@ export default {
     const ring = sceneryOf(BOSS_ROOM).sc.trees.filter((b) => b.id.startsWith("shaft:"));
     t.ok(ring.length >= 10, `首領房的塌陷礦井 ${ring.length} 個`);
     t.ok(ring.some((b) => b.kind === "shoring") && ring.some((b) => b.kind === "pillar"), "支架與岩柱都有");
+    const br = content.get(BOSS_ROOM).params, cy = emptyRoom({ room: BOSS_ROOM, seed: 1, encounter: "none" }).room.layout.arena.at[1], R = Math.min(br.w, br.h) * 0.4;
+    t.ok(ring.every((b) => b.foot.y < cy + R * 0.75), "南邊那一段（鏡頭那一側、入口走道）沒有支架與岩柱");
     const start = zone.params.roomPools.start[0];
     const shed = sceneryOf(start).sc.trees.find((b) => b.kind === "shed");
     t.ok(shed && shed.light, `${start} 要有採掘棚（銅燈發光）`);
