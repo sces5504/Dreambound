@@ -1,5 +1,5 @@
 // 礦潮穴（Zone_DarkCave，主題 "darkcave"）的共用色盤與 HD-2D 景物立牌的像素圖：石筍、礦晶簇、濕石岩塊、穴菇叢、礦架、鐵籠、坑道支架、岩柱、木梯，以及舊畫面也用的採掘棚、黃銅秤。
-// #40 重做（2026-12-09）：立牌重畫得精緻一點（滴水環、晶面、岩層紋）；岩石不再借 scenery_kit.js 的 paintRock，改用這一區自己的 paintCaveRock。
+// #40 重做（2026-12-09）：立牌重畫得精緻一點（滴水環、晶面、岩層紋；礦架的背板與鐵片、鐵籠的鏽與木底座）；岩石不再借 scenery_kit.js 的 paintRock，改用這一區自己的 paintCaveRock。
 // 呼叫者：zone_darkcave_scene.js（新畫面：照擺放資料或補滿時挑一格）；zone_darkcave.js（舊畫面的地面主題：色盤、採掘棚、黃銅秤從這裡拿）。node 裡可以跑（只用 PixelBuffer）。
 // 色盤照規格 portable/art/zone_briefs.json 的 zone.0002：#222C3A #374C57 #6B8A8B #D7B779（「濕石大面配淺礦脈」「黑色深坑保留粗淺的邊線」「高石柱可淡出前景遮擋層」
 //   「起點有採掘棚，商人掛黃銅秤，首領房用塌陷礦井作輪廓」）。畫法同暮穗林的樹（sprites/props.js）：1 單位＝16 像素、深色外框、左上受光。
@@ -220,57 +220,66 @@ export function paintFungus(w, h, variant) {
   return { buf: b, ax: Math.round(1 + w / 2), ay: base + 1 };
 }
 
-/** 礦架（規格包那幾座高架子）：木框、三四層隔板上放礦石塊、木箱與小燈。w、h＝格的像素。 */
+/** 礦架（規格包那幾座高架子）：直木板的背板、木紋的直柱與隔板、角上的鐵片與釘；每層放礦石塊（帶淺金礦脈或晶點）、木箱、小油燈、金塊。w、h＝格的像素。 */
 export function paintOreRack(w, h, variant) {
   const b = new PixelBuffer(w + 2, h + 2), x0 = 1, base = h, top = 1;
   const post = Math.max(2, Math.round(w * 0.1)), levels = Math.max(3, Math.min(5, Math.round(h / 18)));
-  // 背板（暗）
-  b.rect(x0 + post, top + 2, w - post * 2, base - top - 2, WOOD[0]);
-  for (let y = top + 2; y < base; y += 3) for (let x = x0 + post; x < x0 + w - post; x++) if (hash2(x >> 2, y, variant) > 0.8) b.set(x, y, mix(WOOD[0], ROCK[1], 0.5));
+  // 背板：直的木板（每 5 像素一塊、縫暗、偶爾一塊顏色不一樣）
+  for (let y = top + 2; y < base; y++) for (let x = x0 + post; x < x0 + w - post; x++) {
+    const plank = Math.floor((x - x0) / 5), seam = (x - x0) % 5 === 0;
+    b.set(x, y, seam ? "#100c0a" : hash2(plank, variant, 85) > 0.7 ? mix(WOOD[0], WOOD[1], 0.5) : (y + plank * 3) % 11 === 0 ? "#100c0a" : WOOD[0]);
+  }
   // 隔板與上面的東西
   for (let i = 0; i < levels; i++) {
-    const y = Math.round(top + 3 + ((base - top - 4) * (i + 1)) / levels);
-    for (let x = x0; x < x0 + w; x++) { b.set(x, y, WOOD[3]); b.set(x, y + 1, WOOD[1]); }
+    const y = Math.round(top + 3 + ((base - top - 4) * (i + 1)) / levels), room = Math.round((base - top) / levels) - 3;
     let x = x0 + post + 1;
     while (x < x0 + w - post - 3) {
       const kind = hash2(i, x, variant + 86), sw = 3 + Math.floor(hash2(x, i, variant + 87) * 4);
-      const sh = Math.min(Math.round((base - top) / levels) - 3, 2 + Math.floor(hash2(i, x, variant + 88) * 5));
-      if (kind < 0.45) b.ellipse(x + sw / 2, y - sh / 2, sw / 2, sh / 2, ROCK[3], (dx, dy) => (dx + dy < -0.5 ? ROCK[5] : dx + dy < 0.3 ? ROCK[4] : ROCK[2])); // 礦石塊
-      else if (kind < 0.7) { b.rect(x, y - sh, sw, sh, WOOD[2]); b.rect(x, y - sh, sw, 1, WOOD[3]); } // 木箱
-      else if (kind < 0.8) { b.rect(x, y - 3, 2, 3, ORE[1]); b.set(x, y - 2, ORE[3]); } // 小燈
-      else if (kind < 0.9) b.set(x + 1, y - 1, ORE[2]); // 金塊
+      const sh = Math.min(room, 2 + Math.floor(hash2(i, x, variant + 88) * 5));
+      if (kind < 0.45) { // 礦石塊：濕石，一半帶礦
+        b.ellipse(x + sw / 2, y - sh / 2, sw / 2, sh / 2, ROCK[3], (dx, dy) => (dx + dy < -0.5 ? ROCK[5] : dx + dy < 0.3 ? ROCK[4] : ROCK[2]));
+        if (hash2(x, i, variant + 89) > 0.5) b.set(Math.round(x + sw / 2), Math.round(y - sh / 2), hash2(i, x, 90) > 0.5 ? ORE[2] : CRYSTAL[2]);
+      } else if (kind < 0.7) { b.rect(x, y - sh, sw, sh, WOOD[2]); b.rect(x, y - sh, sw, 1, WOOD[3]); if (sh > 3) b.line(x, y - sh + 1, x + sw - 1, y - 1, WOOD[1], 1); } // 木箱（一道斜撐）
+      else if (kind < 0.8) { b.rect(x, y - 4, 3, 4, IRON[1]); b.set(x + 1, y - 3, ORE[3]); b.set(x + 1, y - 2, ORE[2]); b.set(x + 1, y - 5, IRON[2]); } // 小油燈
+      else if (kind < 0.9) { b.set(x + 1, y - 1, ORE[2]); b.set(x + 2, y - 1, ORE[1]); b.set(x + 1, y - 2, ORE[3]); } // 金塊
       x += sw + 1;
     }
+    for (let xx = x0; xx < x0 + w; xx++) { b.set(xx, y, (xx * 7 + i) % 13 === 0 ? WOOD[2] : WOOD[3]); b.set(xx, y + 1, WOOD[1]); } // 隔板（受光的上緣）
   }
-  // 兩根直柱、頂樑
-  for (const px of [x0, x0 + w - post]) for (let x = 0; x < post; x++) for (let y = top; y < base + 1; y++) b.set(px + x, y, x === 0 ? WOOD[3] : x === post - 1 ? WOOD[0] : WOOD[2]);
-  for (let x = x0 - 1; x < x0 + w + 1; x++) { b.set(x, top, WOOD[3]); b.set(x, top + 1, WOOD[2]); }
+  // 兩根直柱（木紋）、頂樑、角上的鐵片與釘
+  for (const px of [x0, x0 + w - post]) for (let x = 0; x < post; x++) for (let y = top; y < base + 1; y++) b.set(px + x, y, x === 0 ? WOOD[3] : x === post - 1 ? WOOD[0] : (y + x * 4 + px) % 7 === 0 ? WOOD[1] : WOOD[2]);
+  for (let x = x0 - 1; x < x0 + w + 1; x++) { b.set(x, top, WOOD[3]); b.set(x, top + 1, WOOD[2]); b.set(x, top + 2, WOOD[1]); }
+  for (const px of [x0, x0 + w - post]) for (const py of [top + 1, base - 3]) { for (let x = 0; x < post; x++) b.set(px + x, py + 1, IRON[2]); b.set(px + Math.floor(post / 2), py + 1, IRON[3]); }
   b.outline(OUTLINE);
   return { buf: b, ax: Math.round(x0 + w / 2), ay: base + 1 };
 }
 
-/** 鐵籠（礦工關東西的籠子）：底板、一排鐵條、頂框；有的門半開。w、h＝格的像素。 */
+/** 鐵籠（礦工關東西的籠子）：木頭底座、四角的粗柱（鉚釘）、一排鐵條（帶鏽）、頂框與頂面的格子；有的門半開，關著的掛一個鎖、頂上一段鐵鏈。w、h＝格的像素。 */
 export function paintCage(w, h, variant) {
   const b = new PixelBuffer(w + 2, h + 2), x0 = 1, base = h, top = 1;
   const depth = Math.max(3, Math.round(h * 0.22)); // 微俯視看到的頂面深度
-  const front = top + depth, back = x0 + 2, BAR = 5;
+  const front = top + depth, back = x0 + 2, BAR = 5, plinth = Math.max(2, Math.round(h * 0.1));
+  const rust = (x, y) => (hash2(x, y, variant + 98) > 0.88 ? "#5a3a2a" : null);
   // 籠裡（暗）＋地上的稻草
-  for (let y = front; y < base - 1; y++) for (let x = x0 + 1; x < x0 + w - 1; x++) b.set(x, y, y > base - 4 && hash2(x, y, variant + 94) > 0.55 ? WOOD[1] : "#0d1015");
+  for (let y = front; y < base - plinth; y++) for (let x = x0 + 1; x < x0 + w - 1; x++) b.set(x, y, y > base - plinth - 3 && hash2(x, y, variant + 94) > 0.55 ? WOOD[1] : "#0d1015");
   // 後面那排鐵條（暗、往上錯開一點：看得出籠子有深度）
-  for (let x = back + 2; x < x0 + w - 1; x += BAR) for (let y = top + 1; y < base - 2; y++) b.set(x, y, IRON[1]);
+  for (let x = back + 2; x < x0 + w - 1; x += BAR) for (let y = top + 1; y < base - plinth - 1; y++) b.set(x, y, IRON[1]);
   // 頂面：一圈鐵框＋中間的格子
   for (let x = x0; x < x0 + w; x++) { b.set(x, top, IRON[3]); b.set(x, front, IRON[3]); }
   for (let y = top; y <= front; y++) { b.set(x0, y, IRON[3]); b.set(x0 + w - 1, y, IRON[1]); }
   for (let x = x0 + BAR; x < x0 + w - 1; x += BAR) for (let y = top + 1; y < front; y++) b.set(x, y, IRON[2]);
-  // 前面的鐵條（亮、粗一點）、底框
+  // 前面的鐵條（亮、粗一點、帶鏽）
   const open = hash2(variant, 1, 89) > 0.5, g0 = Math.round(w * 0.5), g1 = Math.round(w * 0.8);
   for (let x = x0; x < x0 + w; x += BAR) {
     if (open && x - x0 > g0 && x - x0 < g1) continue;
-    for (let y = front; y < base; y++) { b.set(x, y, x === x0 ? IRON[3] : IRON[2]); if (x + 1 < x0 + w) b.set(x + 1, y, IRON[1]); }
+    for (let y = front; y < base - plinth; y++) { b.set(x, y, rust(x, y) ?? (x === x0 ? IRON[3] : IRON[2])); if (x + 1 < x0 + w) b.set(x + 1, y, IRON[1]); }
   }
-  for (let x = x0; x < x0 + w; x++) { b.set(x, base - 1, IRON[2]); b.set(x, base, IRON[1]); b.set(x, Math.round((front + base) / 2), IRON[2]); }
-  if (open) for (let y = front; y < base; y++) b.set(Math.min(x0 + w - 2, x0 + g1 + Math.round((y - front) * 0.3)), y, IRON[3]); // 半開的門
-  else { const lx = x0 + Math.round(w * 0.62), ly = Math.round((front + base) / 2); b.rect(lx, ly - 1, 3, 3, ORE[1]); b.set(lx + 1, ly, ORE[3]); } // 鎖
+  for (let x = x0; x < x0 + w; x++) b.set(x, Math.round((front + base - plinth) / 2), IRON[2]); // 中間的橫條
+  for (const cx of [x0, x0 + w - 2]) for (let y = front; y < base - plinth; y += 4) b.set(cx + (cx === x0 ? 1 : 0), y, IRON[3]); // 角柱的鉚釘
+  // 木頭底座
+  for (let y = base - plinth; y <= base; y++) for (let x = x0; x < x0 + w; x++) b.set(x, y, y === base - plinth ? WOOD[3] : y === base ? WOOD[0] : (x + y * 3) % 8 === 0 ? WOOD[1] : WOOD[2]);
+  if (open) for (let y = front; y < base - plinth; y++) b.set(Math.min(x0 + w - 2, x0 + g1 + Math.round((y - front) * 0.3)), y, IRON[3]); // 半開的門
+  else { const lx = x0 + Math.round(w * 0.62), ly = Math.round((front + base - plinth) / 2); b.rect(lx, ly - 1, 3, 3, ORE[1]); b.set(lx + 1, ly, ORE[3]); } // 鎖
   b.outline(OUTLINE);
   return { buf: b, ax: Math.round(x0 + w / 2), ay: base + 1 };
 }
