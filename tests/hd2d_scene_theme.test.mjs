@@ -41,7 +41,7 @@ export default {
     };
     const atlas = createAtlas();
     const sc = buildScenery(worldFor(duskRoom), { atlas, scene });
-    t.eq(sc.trees.map((b) => b.id), ["rock:0"], "景物立牌＝主題種的");
+    t.eq(sc.trees.map((b) => b.id).filter((id) => !id.startsWith("obstacle:")), ["rock:0"], "景物立牌＝主題種的（加上房間自己的障礙物，#59）");
     t.ok(sc.frames.has("test|rock"), "格登記在 frames");
     const tuft = sc.clutter.items[0], cell = atlas.peek(tuft.frame), page = atlas.pages[cell.page], seen = new Set();
     for (let y = 0; y < cell.h; y++) for (let x = 0; x < cell.w; x++) { const v = page.words[(cell.y + y) * page.size + cell.x + x]; if (v) seen.add(v); }
@@ -49,9 +49,9 @@ export default {
     t.ok(seen.size && [...seen].every((v) => want.has(v)), "草叢的像素是主題給的顏色");
   },
 
-  "沒有登記場景的主題：只有地形與草叢，沒有景物立牌": (t) => {
+  "沒有登記場景的主題：只有地形、草叢與房間自己的障礙物，沒有其他景物立牌": (t) => {
     const sc = buildScenery(worldFor(kilnRoom), { atlas: createAtlas(), scene: {} }); // 注入「沒有場景」（不靠熔脊還沒做：E 段做熔脊時這一條不用改）
-    t.eq(sc.trees.length, 0, "沒有景物立牌");
+    t.eq(sc.trees.filter((b) => !b.id.startsWith("obstacle:")).length, 0, "沒有景物立牌（房間自己的障礙物照畫，#59）");
     t.ok(sc.clutter.items.length > 0, "有草叢");
   },
 

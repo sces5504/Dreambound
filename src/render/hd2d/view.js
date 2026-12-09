@@ -31,7 +31,6 @@ import { createOverlay, headTopOf } from "./overlay.js";
 import { createSceneryFade } from "./occlusion.js";
 import { updateSpecialMarks } from "./marks_special.js";
 import { createRoomFx, propFireFx, altarBeamFx } from "../room_fx.js";
-import { shopFire } from "../light_sources.js";
 import { updateZoneDraws } from "./zone_marks.js";
 
 /** 遙憶的幻影不跟著房間的時鐘（同 1.10 draw_world.js 的 PHANTOM_WORLD）。 */
@@ -124,8 +123,7 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
     overlay.clear();
     effects.clear();
     roomFx.reset(world);
-    const fire = world ? shopFire(world) : null; // 商人房攤位中間的營火：火焰是 pixelfx（同 1.10 renderer.setWorld）
-    if (fire) propFireFx(effects.rc, world, { kind: "campfire", ...fire });
+    for (const p of lightProps) propFireFx(effects.rc, world, p); // 營火、火盆（起點房的障礙物、商人房攤位中間的營火）的火焰：pixelfx（同 1.10 renderer.setWorld 的 props；#59）
     backend.setWorld(world);
   }
 

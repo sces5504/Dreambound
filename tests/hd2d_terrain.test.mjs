@@ -285,6 +285,7 @@ export default {
       t.ok(trees.some((b) => b.footH > 0) && trees.some((b) => b.footH < 0), `${id}：土坡上與斷崖下都要有樹`);
       const walk = walkCells(world.room);
       for (const b of trees) {
+        if (b.id.startsWith("obstacle:")) continue; // 房間自己的障礙物（小洞補的樹，#59）：站在模擬的碰撞圓上，不照種樹的距離規則（tests/hd2d_room_obstacles.test.mjs）
         const half = (b.size.w * Math.max(b.anchor.x, 1 - b.anchor.x));
         const near = walk.reduce((m, p) => Math.min(m, Math.hypot(p.x - b.foot.x, p.y - b.foot.y)), 1e9);
         const k = Math.round((b.foot.y - ter.y0) / ter.cell) * ter.cols + Math.round((b.foot.x - ter.x0) / ter.cell);
@@ -309,7 +310,7 @@ export default {
     t.ok(JSON.stringify(sceneryOf(worldOf(roomIds[2])).trees) !== JSON.stringify(a.trees), "換一間房");
     const kiln = emptyRoom({ room: content.get("zone.kilnridge").params.roomPools.combat[0], encounter: "none" });
     const ks = buildScenery(kiln, { atlas: createAtlas(), scene: {} }); // 注入「沒有場景」（熔脊之後有自己的場景時這一條不用改，#39）
-    t.eq(ks.trees.length, 0, "沒有場景主題不種樹");
+    t.eq(ks.trees.filter((b) => !b.id.startsWith("obstacle:")).length, 0, "沒有場景主題不種樹（只有房間自己的障礙物，#59）");
     t.ok(ks.terrain.heights.some((h) => h > 0) && ks.terrain.heights.some((h) => h < 0), "熔脊也有地形");
   },
 

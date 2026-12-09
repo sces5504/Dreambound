@@ -9,6 +9,8 @@ const BARK = ["#1f1a17", "#3b2e25", "#5a4636", "#7a6048"];
 const LEAF = ["#132520", "#1d3a2c", "#2b5236", "#3f6b3e", "#5f8a48", "#8fae5a"];
 const STONE = ["#22282e", "#3c444b", "#5d666c", "#848c8a", "#a9ad9f"];
 const MOSS = ["#2f4a2e", "#4b6b3a", "#6f8e47"];
+/** 靛痕庭的墨色樹冠（舊畫面 draw_world.js 的樹冠、HD-2D 的房間障礙物 hd2d/room_obstacles.js 共用）。 */
+export const INK_LEAF = ["#0e1020", "#181a34", "#242650", "#333468", "#4b4886", "#7a70b0"];
 
 /** 樹幹（含根）。r = 碰撞半徑（格）。 */
 export function paintTrunk(r, variant = 0) {

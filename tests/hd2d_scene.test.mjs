@@ -78,7 +78,7 @@ export default {
       t.ok(sc.terrain.min < 0 && sc.terrain.max > 0, `${name} 的地形有高有低`);
     }
     const crowd = snapshot().entries.get("scenery:crowd");
-    t.ok(crowd && crowd.trees.length > 0 && crowd.trees.every((b) => b.frame.startsWith("kr|") && crowd.frames[b.frame]) && crowd.terrain.max > 0, "熔脊的景物立牌（#41：熔脊的場景主題）與地形");
+    t.ok(crowd && crowd.trees.length > 0 && crowd.trees.every((b) => (b.frame.startsWith("kr|") || b.id.startsWith("obstacle:")) && crowd.frames[b.frame]) && crowd.terrain.max > 0, "熔脊的景物立牌（#41：熔脊的場景主題）與地形");
     for (const name of ["combat", "boss", "crowd"]) { // #58：草叢（每個區域都有，熔脊用自己的顏色）
       const cl = snapshot().entries.get(`clutter:${name}`);
       t.ok(cl && cl.n > 0 && cl.first.every((c) => c.kind === "tuft" && cl.frames[c.frame]), `${name} 有草叢`);

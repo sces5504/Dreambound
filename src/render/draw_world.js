@@ -11,7 +11,7 @@ import { heroFacing, styledHeroPose } from "./hero_pose.js"; // 英雄的朝向�
 import { ZONE_THEMES, ZONE_PROJECTILES } from "./zone_packs/index.js";
 import { paintStyledHero } from "./sprites/hero_styled.js";
 import { paintMerchant, paintMerchantCat } from "./sprites/merchant_styled.js";
-import { paintTrunk, paintCanopy, paintRock, paintPillar, paintCampfireBase, paintShrine, paintBrazier, paintBrokenBough, paintAltar, paintGroundItem, paintShrineCore, RARITY_COLOR } from "./sprites/props.js";
+import { paintTrunk, paintCanopy, paintRock, paintPillar, paintCampfireBase, paintShrine, paintBrazier, paintBrokenBough, paintAltar, paintGroundItem, paintShrineCore, RARITY_COLOR, INK_LEAF } from "./sprites/props.js";
 import { drawHunterMark } from "./hunter_fx.js";
 import { paintModLookArt, paintRoomPropArt, paintTreeFireArt } from "./room_object_art.js"; // 房間物件的畫法（HD-2D 也用）
 import { altarBeamFx } from "./room_fx.js"; // 祭壇光柱的特效（HD-2D 也用）
@@ -21,8 +21,6 @@ import { WEAPONS, weaponPose } from "./hero_weapon.js"; // 出手時的武器（
 
 export { PAINTERS, STYLED };
 
-/** 靛痕庭樹冠色（墨藍紫，亮部帶淡紫）。 */
-const INK_LEAF = ["#0e1020", "#181a34", "#242650", "#333468", "#4b4886", "#7a70b0"];
 
 export function createWorldDrawer(rc) {
   const { recoil, fx, juice, markers, flashUntil, afterimages, ghosts, looping, sprite, fallbackSprite, asset } = rc;

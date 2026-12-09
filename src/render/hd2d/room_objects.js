@@ -10,7 +10,9 @@
 
 import { PX } from "../ground.js";
 import { paintCanvasCell } from "./canvas_cell.js";
-import { paintAltar, paintShrineCore, paintCampfireBase } from "../sprites/props.js";
+import { paintAltar, paintShrineCore, paintCampfireBase, paintBrazier } from "../sprites/props.js";
+import { ZONE_THEMES } from "../zone_packs/index.js";
+import { FIRE_OBSTACLES, obstacleProps } from "./room_obstacles.js";
 import { paintMerchant, paintMerchantCat } from "../sprites/merchant_styled.js";
 import { paintModLookArt, paintRoomPropArt, paintTreeFireArt } from "../room_object_art.js";
 import { drawOre, drawChaosVortex, chaosVortices } from "../interact_marks.js";
@@ -132,6 +134,15 @@ export function roomObjects(world, env) {
   if (fire) {
     card("campfire", "campfire", atlas.cell("room:campfire", paintCampfireBase), fire.x, fire.y, { offset: offset(0, 4) }); // 火焰是 pixelfx（room_fx.js propFireFx，view.js 接在特效層）
   }
+  // 房間自己的營火、火盆（起點房的障礙物；#59）：底座同 1.10 drawProp（區域主題有自己的畫法就用它），火焰是 pixelfx（view.js 照同一份 obstacleProps 接 propFireFx）
+  obstacleProps(room).forEach((p, i) => {
+    if (!FIRE_OBSTACLES.has(p.kind)) return;
+    const themeProp = ZONE_THEMES[room.theme]?.props?.[p.kind];
+    if (themeProp) { // 同 drawProp：錨點在中心往南 3 像素、帶一個影子
+      card(`fire${i}`, p.kind, atlas.cell(`room:obstacle|${room.theme}|${p.kind}|${p.r}|${p.variant}`, () => themeProp(p)), p.x, p.y, { offset: offset(0, 3) });
+      shadow(p.x, p.y + 1 / PX, (p.r * 1.2), (p.r * 0.55), 0.3);
+    } else card(`fire${i}`, p.kind, atlas.cell(`room:${p.kind}`, p.kind === "campfire" ? paintCampfireBase : paintBrazier), p.x, p.y, { offset: offset(0, 4) });
+  });
 
   // 房間修飾器的道具與祭壇（同 1.10 drawRoomProp）、選項珠
   (loot.props ?? []).forEach((p, i) => {
