@@ -12,7 +12,7 @@
 - `src/render/zone_packs/zone_special.js`：區域包加 `scenes: { pivotlight, ...ARENA_SCENES }`（特殊首領的區域包本來就合併六個檔，場景主題登記在這個合併的地方，不在各首領的檔：避免循環載入）。
 - `src/render/zone_packs/zone_special_primus.js`：`paintPivotPillar`／`paintPorchFold`／`paintRingPrism`／`paintPivotCanopy` 加 export；流程畫面的改動見下面。
 - 流程畫面：`src/render/hd2d/zone_marks.js`（新檔）、`src/render/hd2d/view.js`（一行）、`src/render/hd2d/fx_store.js`（一行）。
-- 測試：`tests/hd2d_zone_pivotlight.test.mjs`、`tests/hd2d_zone_special_arenas.test.mjs`、`tests/hd2d_primus_flow.test.mjs`；快照 `tests/hd2d_scene/zone_pivotlight.json`（`room.spec_0057`、種子 4145）。
+- 測試：`tests/hd2d_zone_pivotlight.test.mjs`、`tests/hd2d_zone_special_arenas.test.mjs`、`tests/hd2d_primus_flow.test.mjs`；快照 `tests/hd2d_scene/zone_pivotlight.json`（門廊 `room.spec_0055`、種子 4145：樞光庭只有這一間 combat，hd2d 的區域頁面要求「第一間戰鬥房＝快照」）。
 - 截圖 `docs/img/hd2d/e45/`。
 
 ## 樣子：懸在虛空裡的同心石庭
@@ -89,6 +89,7 @@
 - `tests/hd2d_placements.test.mjs`：`COMMITTED` 加 `pivotlight` 一行（`minTall: 50`）。
 - `scenes.json` 與別區的 `zone_*.json` 沒變（`git status` 只多 `zone_pivotlight.json`）。
 - **影響寂鐘原（#44）的畫面**：「初始之夢」裂隙（寂鐘原首領房清房後出口旁，`world.loot.dreamRift`）的特效也是三誓斷界者那一份 `draws.update` 生成的，現在新畫面也會出現（白金傳送門＋地面符文圈＋光源）。#44 的快照房間如果剛好是清完的首領房才會受影響（應該不是）。
+- 合併 `hd2d` 時：`tests/hd2d_placements.test.mjs` 的 `COMMITTED` 跟熔脊那一行衝突過（兩個都留）；hd2d 新的區域頁面（`demos/hd2d_zones/`）要求「第一間戰鬥房＝快照」，快照房間因此從起點 0057 改成門廊 0055。`demos/hd2d_zones/captions.js` 沒有加樞光庭的說明（測試允許沒有；協調者要加的話照筆記「樣子」那一節寫）。特殊首領房不在區域頁面裡（不在任何區域的房間池）。
 - 別區也有的問題、這張票沒修：**`room.circleObstacles`（導航網格的小洞，模擬當成圓形障礙）與起點房的火盆／營火 landmark 在新畫面都沒畫**（樞光庭自己的小洞、刻度柱這張票畫了）。各區的擺放資料多半已經蓋住小洞，但沒有逐區驗。火盆的火焰特效（`propFireFx`）新畫面也只接了商人房的營火。
 
 ### 進度（給 docs/PROGRESS.md）

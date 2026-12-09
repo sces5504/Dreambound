@@ -172,5 +172,5 @@ export const PIVOT_SCENE = {
   terrainPixel,
   clutter: { tufts: TUFTS },
   light: { fog: { color: [0.1, 0.11, 0.22], max: 0.3, belowMax: 0.88 } },
-  snapshot: { room: "room.spec_0057", seed: 4145 },
+  snapshot: { room: "room.spec_0055", seed: 4145 }, // 門廊（房間池裡唯一一間 combat；樞光庭頁面的「第一間戰鬥房＝快照」）
 };
