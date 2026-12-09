@@ -1,3 +1,13 @@
+## 2026-12-09 HD-2D #57：絕望首領環弧踐踏——預警＝真正判定、英雄當成一個點（使用者核准的模擬改動）
+
+- 分支 `hd2d`（工作樹，待協調者合併）。使用者看過 `/demos/hd2d_despair/` 後決定「1+A」：**使用者決定（2026-12-09，跟規格不同）**。
+- `src/sim/batches/zone_despair_kit.js` `arcDonutTelegraph`：不再壓扁 0.8，小矩形放在真正的環上（補了外緣接縫、層與層之間、扇環兩端的縫；塊數沒變）。整個 `src/sim` 只有 `stompGlobal` 呼叫它。
+- `src/content/batches/zone_despair.js` `stompGlobal.heroAsPoint: true`＋`zone_despair_boss.js` `globalStompHit`：英雄用半徑 0 判定（腳在環裡才算）；**怪物照舊算自己的半徑**（怪物不躲，改了會動到首領戰節奏）。
+- 重寫的基準：`tests/event_snapshots/feedback.json`、`sound.json`、`tests/fx_snapshot/resolved.json`，每個檔只差 `enemy:enemy.despair_azurak` 一個鍵（加 `#counts` 的同額總數）。圖鑑預覽世界改前改後逐 tick 比：10 個情境 8 個一樣；另外 2 個第一個不同是這一招的預警形狀、第一個非畫面的不同是這一招少打到英雄一次（之後是連鎖）。單人基準、goldens、事件樣本、場景描述快照沒變。
+- 對照頁：預設就對得上；英雄站在「身體蓋到環、腳在環外」；開關改成「看改之前的預警」。截圖 `docs/img/hd2d/fix57/despair_stomp_pattern2.jpg`。
+- 測試：`zone_despair` 多 3 個（站在兩圈之間、腳進環、怪物照舊、預警＝判定 6 個圖案），`hd2d_despair_page` 改成新擺法。筆記 `docs/hd2d/F6_DESPAIR_STOMP.md`；`docs/zones/despair.md` 標了偏離規格。
+- 舊畫面：這一招的環看起來變成真的圓（舊畫面圓形預警自己壓扁、矩形不壓），記著不處理（舊畫面 G 段刪）。
+
 ## 2026-12-09 HD-2D #53：quake-ring 貼地＋特效 30 fps＋門線符文圈改少（使用者看過 C 段的回饋 2、3）
 
 - 分支 `hd2d`（工作樹，待協調者合併）。只動新畫面；舊畫面、`src/sim`、`src/run`、`src/net`、`src/vendor`、事件、特效解析快照與所有基準都沒動。
