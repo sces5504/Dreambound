@@ -1,27 +1,17 @@
 // HD-2D 風桅群島（Zone_Sky，區域檔名 windmast，主題 "sky"）的場景（issue #43；做法 docs/hd2d/D1_ZONE_RECIPE.md；重做 docs/hd2d/R6_WINDMAST.md，舊做法 E4_WINDMAST.md）：
-//   1. 各區共用的規則（tests/hd2d_zone_rules.mjs）：每間房建得出景物、不站在可走格上、鏡頭那一側沒有冒出來的東西、角色不被蓋住、視線不被擋；
-//   2. 地形照補充包的逐邊分類（#60＋#63）：「基準面」的往下的崖＝低一層的島台（往下，basePlane "down"）、往上的牆＝明顯高、沒支撐的邊＝雲海的空隙（往下到霧裡、只有深處的雲）、
-//      鏡頭那一側的架子塞滿頂端接近地板的岩塊與風剪松；大岩（Cliff_Formation、Rock_00x）壓進地形；
-//   3. 使用者點名的兩件事：樹不長在石頭／磚牆上（土坡頂是草皮、不是石板的格子）、樹是這一區自己的（風剪松，青藍的針葉，不是別區的樹）；
-//   4. 照擺放資料放：拱廊石柱整根（碰撞器只剩上面幾節的也畫）、浮在半空的碎石不畫、擋路的球＝星石、貼地的高柱＝風蝕立石；
-//   5. 規格的地標：首領房外圍一圈斷桅（站得住的地方）、起點房的風旗與風燈；首領（暮織者）畫得出來；舊房間不會出錯；
-//   6. 同一個畫風：每一格景物（雲除外）都有深色外框、不是亮的純色。
 // 紅燈時：訊息寫哪一間房、哪一個立牌。測試的接縫＝buildScenery(world) 回傳的地形陣列（heights、surf、mat、walk、dist）與立牌、場景描述（同 #63 的測試）。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「tests/hd2d_zone_sky.test.mjs」。
 
-import { DT } from "../src/sim/world.js";
-import { ASSETS_DEFAULT } from "../src/content/assets.js";
-import { createHd2dView } from "../src/render/hd2d/view.js";
 import { describeLights } from "../src/render/hd2d/lights.js";
 import { sharedContent, emptyRoom, bossArena, advance, idle } from "./arena.mjs";
-import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
+import { vertexAt as vertexOf } from "../src/render/hd2d/relief_kit.js";
 import { buildScenery } from "../src/render/hd2d/scenery.js";
-import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { extents } from "../src/render/hd2d/placed.js";
 import { SURF } from "../src/render/hd2d/surface_field.js";
 import { themeOf } from "../src/render/ground.js";
 import { SKY_SCENE } from "../src/render/zone_packs/zone_sky_scene.js";
 import PLACEMENTS from "../src/content/scene_placements/windmast.js";
-import { zoneRuleTests } from "./hd2d_zone_rules.mjs";
+import { zoneRuleTests, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 
 const content = sharedContent();
 const zone = content.get("zone.windmast");
@@ -29,25 +19,8 @@ const BOSS_ROOM = zone.params.roomPools.boss[0];
 const START_ROOM = zone.params.roomPools.start[0];
 const ANTE = content.get(BOSS_ROOM).params.antechamber;
 
-/** 搭好的世界交給新畫面畫幾幀，回傳最後一幀的場景描述。 */
-function describe(world, ticks = 1) {
-  const fake = installFakeWindow({ innerWidth: 1280, innerHeight: 720 });
-  try {
-    const backend = fakeBackend();
-    const view = createHd2dView(new FakeCanvas({ width: 1280, height: 720 }), { assets: ASSETS_DEFAULT, content, backend });
-    view.setWorld(world);
-    for (let i = 0; i < ticks; i++) { view.tickCamera(world); view.render(world, DT, "game"); }
-    return backend.last;
-  } finally { fake.restore(); }
-}
-const vertexOf = (ter, x, y) => Math.round((y - ter.y0) / ter.cell) * ter.cols + Math.round((x - ter.x0) / ter.cell);
 const worldOf = (room, seed = 4143) => emptyRoom({ room, seed, encounter: "none" });
-const cache = new Map();
-const sceneryOf = (room, seed = 4143) => {
-  const key = `${room}|${seed}`;
-  if (!cache.has(key)) { const atlas = createAtlas(), world = worldOf(room, seed); cache.set(key, { atlas, world, sc: buildScenery(world, { atlas }) }); }
-  return cache.get(key);
-};
+const sceneryOf = (room, seed = 4143) => zoneScenery(room, seed, { cached: true });
 /** 照擺放資料放的立牌（補滿的是 tree:／cloud:…）。 */
 const placedOf = (sc) => sc.trees.filter((b) => b.id.startsWith("prop:"));
 /** 立牌頂端的高度（腳底＋後仰之後的高度）。 */
@@ -192,7 +165,7 @@ export default {
   },
 
   "往下的霧是天空的淡藍（藍 > 紅），架子上的東西不糊（景深 pitNear ≥ 3）": (t) => {
-    const d = describe(worldOf("room.spec_0065"), 1);
+    const d = describeView(worldOf("room.spec_0065"), 1);
     t.ok(d.post.fog.color[2] > d.post.fog.color[0] && d.post.fog.color[2] > 0.4, `霧的顏色 ${d.post.fog.color}`);
     t.ok(SKY_SCENE.light.dof?.pitNear >= 3, `景深 ${JSON.stringify(SKY_SCENE.light.dof)}`);
   },
@@ -220,10 +193,10 @@ export default {
     const w = bossArena(boss, { room: BOSS_ROOM, seed: 4143, scale: { hp: 1, damage: 0 } });
     advance(w, 400, idle({ my: 1 })); // 出生點在場地北邊的入口：往南走進場地，首領才開始（bossReady 只會往北走、等的 ai.init 暮織者沒有）
     t.ok(w.entities.some((e) => e.alive && e.contentId === boss), `${boss} 出場了`);
-    const d = describe(w, 3);
+    const d = describeView(w, 3);
     t.ok(d.billboards.some((b) => b.frame.startsWith(`${boss}|`)), `${boss} 要是立牌`);
     t.ok(d.scenery.trees.some((b) => b.kind === "mast" && b.id.startsWith("prop:")), `${boss} 的房間有斷桅`);
-    const da = describe(worldOf(ANTE), 2);
+    const da = describeView(worldOf(ANTE), 2);
     t.ok(da.scenery.trees.some((b) => b.frame.startsWith("sky|")), `首領前廳 ${ANTE} 是風桅群島的景物`);
   },
 
@@ -231,7 +204,7 @@ export default {
     const ids = content.all("room").map((r) => r.id).filter((id) => id.startsWith("room.sky_"));
     t.ok(ids.length >= 5, `舊房間 ${ids.length} 間`);
     for (const id of ids) {
-      const d = describe(emptyRoom({ room: id, seed: 1, encounter: "none" }), 2);
+      const d = describeView(emptyRoom({ room: id, seed: 1, encounter: "none" }), 2);
       t.ok(d && d.scenery, `${id}`);
     }
   },

@@ -1,19 +1,16 @@
 // 靛痕庭（Zone_Ink，主題 "ink"）的 HD-2D 場景主題（issue #39）：夜色的石庭。
-//   景物：先照規格包碰撞物件的擺放資料放（src/content/scene_placements/inkcourt.js：岩石、松與櫻、石燈籠、石塔、石像、石碑、柱、柵欄），
-//         再在土坡與中間的土丘上補滿一層（松、櫻、岩石；避開已經放了東西的地方）；首領房另外在場地外圍立一圈斷續的墨柱（規格的地標描述）。
-//   地形貼圖：土坡＝靛色苔地夾灰白碎石；斷崖＝墨池（近黑的靛色，淡淡的波光）；外圍深處更暗。
-//   地面小物：靛紫色的草叢（只給新畫面）＋地板邊上的小石子。光：石燈籠發暖光；霧＝壓低亮度的靛色（「霧光壓低亮度」）。
 // 呼叫者：zone_ink.js（區域包的 scenes 表）→ ZONE_SCENES → src/render/hd2d/scene_theme.js。介面見 scene_theme.js 檔頭；做法 docs/hd2d/D1_ZONE_RECIPE.md。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_ink_scene.js」。
 
 import { hash2, createVisualRng, PixelBuffer } from "../pixel.js";
-import { placeObjects } from "../hd2d/placed.js";
+import { placeObjects, arenaRing } from "../hd2d/placed.js";
 import { fillScenery } from "../hd2d/scenery_fill.js";
 import { paintRock, paintStele, paintColumn, paintFence } from "../sprites/scenery_kit.js";
 import { paintPine, paintSakura, paintDeadTree, paintStoneLantern, paintPagoda, paintStatue, paintBasin, INK_KIT, INK_PILLAR_KIT, INK_STONE, INK_OUTLINE } from "./zone_ink_scene_sprites.js";
 import PLACEMENTS from "../../content/scene_placements/inkcourt.js";
 import { PITCH } from "../hd2d/camera.js";
 import { structures } from "../hd2d/structures.js";
-import { dropHints, lowNear, placedStamps, shelfMasses, surfacesOf } from "../hd2d/relief_kit.js";
+import { dropHints, lowNear, placedStamps, shelfMasses, surfacesOf, stampRule, vertexAt } from "../hd2d/relief_kit.js";
 import SURFACES from "../../content/scene_surfaces/inkcourt.js";
 
 const PINES = [0, 1, 2].map((v) => ({ key: `ink|pine|${v}`, paint: () => paintPine(v), kind: "tree" }));
@@ -73,7 +70,7 @@ const STRUCTURE_COLORS = {
 const BRIDGE_SIGN = (o) => (/boat/i.test(o.n) || o.k === "bridge" ? "inner" : null);
 const DROP_SIGN = (o) => (/boat/i.test(o.n) || o.k === "bridge" ? "inner" : /darkrock/i.test(o.n) && o.b <= -4 ? "edge" : null);
 /** 壓進地形的大石：岩石類、佔地長邊 ≥ 2.2、高 ≥ 0.5（小的照舊是立牌）；高度 0.9–5.5。 */
-const stampOf = (o) => (!["rock", "cliff", "wall"].includes(o.k) || Math.max(o.w, o.d) < 2.2 || o.h < 0.5 ? null : { h: Math.min(Math.max(o.h, 0.9), 5.5) });
+const stampOf = stampRule({ kinds: ["rock", "cliff", "wall"], long: 2.2, high: 0.5, clamp: [0.9, 5.5] });
 const INK_RELIEF = {
   lip: 2.6, climb: 2.2, step: 0.8, drop: 1.8, shelf: 4.6, pool: 1.6,
   colors: {
@@ -99,26 +96,11 @@ function inkRelief(room) {
   return { ...INK_RELIEF, surfaces, open: "pool", low, stamps: (m) => [...placed, ...shelfMasses(m, { ...INK_RELIEF.shelfMasses, seed: Math.round(room.w * 31 + room.h), low })] };
 }
 
-/** 首領房：場地外圍立一圈斷續的墨柱（規格「首領房用斷續的墨柱框住中心」）；站在土坡上、離可走格 1.8–4 單位，每隔一段缺一根。 */
+/** 首領房：場地外圍立一圈斷續的墨柱（規格「首領房用斷續的墨柱框住中心」）；站在土坡上、離可走格 1.8–4 單位，每隔一段缺一根（#63：首領房整圈是墨池，墨柱立在水裡）。 */
 function bossPillars(ctx) {
-  const { room, terrain: ter } = ctx;
-  const arena = room.layout?.arena; // 原版佈局的首領場地 { at: [x, y], r }
-  if (room.type !== "boss" || !arena) return [];
-  const [cx, cy] = arena.at, out = [];
-  const R = arena.r ?? Math.min(room.w, room.h) * 0.4;
-  for (let i = 0; i < 28; i++) {
-    if (i % 4 === 3) continue; // 斷續
-    const a = (i / 28) * Math.PI * 2;
-    for (let r = R * 0.8; r < R * 1.6; r += 0.5) { // 從場地往外找第一個「土坡上、離地板夠遠」的點
-      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
-      const c = Math.round((x - ter.x0) / ter.cell), rr = Math.round((y - ter.y0) / ter.cell), k = rr * ter.cols + c;
-      if (k < 0 || k >= ter.dist.length || !ter.rise[k] || ter.dist[k] < 1.8) continue; // 土坡上，或墨池裡（#63：首領房整圈是墨池，墨柱立在水裡）
-      if (ter.dist[k] > 4) break;
-      out.push({ k: "pillar", n: "InkPillar", x, y, w: 1.1, d: 1.1, a: 0, h: 3.2 + hash2(i, 5, 77) * 1.6, b: 0 });
-      break;
-    }
-  }
-  return out;
+  const ter = ctx.terrain;
+  return arenaRing(ctx, { count: 28, south: null, from: 0.8 }, (x, y, k) => (!ter.rise[k] || ter.dist[k] < 1.8 ? null : ter.dist[k] > 4 ? "stop" : "here"))
+    .map(({ i, x, y }) => ({ k: "pillar", n: "InkPillar", x, y, w: 1.1, d: 1.1, a: 0, h: 3.2 + hash2(i, 5, 77) * 1.6, b: 0 }));
 }
 
 /** 起點房：英雄出生點旁的清洗石盆（規格「起點使用清洗石盆」）：離出生點最近的「土坡上、離地板 1.2–2.5 單位」的點（北邊優先）。 */
@@ -200,7 +182,7 @@ export const INK_SCENE = {
     const placed = placeObjects(ctx, objects, look);
     structures(ctx.terrain, objects, ctx.structures, { pool: -INK_RELIEF.pool }); // 橋、階梯、木樁、船（issue #63）
     const basin = placeObjects(ctx, startBasin(ctx), () => BASIN, { idPrefix: "basin" });
-    const onRock = (x, y) => { const t = ctx.terrain, k = Math.round((y - t.y0) / t.cell) * t.cols + Math.round((x - t.x0) / t.cell); return t.mat?.[k] === 1 || t.low?.[k] === 1; }; // 大石上、墨池裡不種
+    const onRock = (x, y) => { const t = ctx.terrain, k = vertexAt(t, x, y); return t.mat?.[k] === 1 || t.low?.[k] === 1; }; // 大石上、墨池裡不種
     fillScenery(ctx, FILL, { avoid: (x, y, half) => placed.avoid(x, y, half) || basin.avoid(x, y, half) || onRock(x, y), shelf: true }); // 鏡頭那一側：岩塊之間的空隙種頂端接近地板的松與櫻
   },
   terrainPixel,

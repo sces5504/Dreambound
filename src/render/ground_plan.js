@@ -16,6 +16,21 @@ export function planGround(room, seed, T, { BORDER }) {
   return room.grid ? planGrid(room, seed, T, gridField(room), { BORDER }) : planHand(room, seed, T, { BORDER });
 }
 
+/** 房內小障礙（room_build.js 把小洞變成樹）的樹冠：{ size, variant, lift（樹冠中心在障礙中心以北幾單位） }；不是樹＝null。raw＝障礙物自己的變體。兩套畫面共用。 */
+export function obstacleCanopy(kind, r, x, y, raw) {
+  if (kind === "tree") return { size: 20 + r * 12, variant: (raw ?? 1) * 37 + 11, lift: 1.5 };
+  if (kind === "bigTree") return { size: 32 + r * 12, variant: Math.round(x * 13 + y), lift: 2 };
+  return null;
+}
+
+/** 房間的碰撞障礙 → 場景物件清單（舊畫面 renderer.js setWorld 的 props、新畫面 hd2d/room_obstacles.js）：同一份欄位與變體；raw＝障礙物自己的變體、circle＝圓形。 */
+export function obstacleProps(room) {
+  return [
+    ...(room.circleObstacles ?? []).map((c) => ({ kind: c.type, x: c.x, y: c.y, r: c.r, variant: c.variant ?? Math.round(c.x * 7 + c.y * 3), raw: c.variant, circle: true })),
+    ...(room.rectObstacles ?? []).map((r) => ({ kind: r.type, x: r.x, y: r.y, w: r.w, h: r.h, variant: Math.round(r.x * 5 + r.y * 11), circle: false })),
+  ];
+}
+
 // ── 原版房間（照可走格） ──
 
 /** 原版房間的地板範圍：地板遮罩（可走格往外 1 格）、模糊過的遮罩、牆離地板幾格，以及取樣函式。畫地面像素與擺細節共用。 */
@@ -104,8 +119,8 @@ export function planGrid(room, seed, T, field, { BORDER }) {
   }
   // 房內小障礙（room_build.js 把小洞變成樹／石頭）的樹冠
   for (const c of room.circleObstacles) {
-    if (c.type === "tree") canopies.push({ x: c.x, y: c.y - 1.5, size: 20 + c.r * 12, variant: (c.variant ?? 1) * 37 + 11, tree: c });
-    if (c.type === "bigTree") canopies.push({ x: c.x, y: c.y - 2, size: 32 + c.r * 12, variant: Math.round(c.x * 13 + c.y), tree: c });
+    const cp = obstacleCanopy(c.type, c.r, c.x, c.y, c.variant);
+    if (cp) canopies.push({ x: c.x, y: c.y - cp.lift, size: cp.size, variant: cp.variant, tree: c });
   }
 
   // 靜態光源：每個區段中心一片暖光、發光菇

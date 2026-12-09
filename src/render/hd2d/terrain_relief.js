@@ -1,15 +1,10 @@
 // HD-2D 地形的「高起來的邊緣」（issue #60，docs/HD2D.md 第五輪決定 24–27）：場景主題寫了 relief 的區域，terrain.js 用這裡的規則算高度（純資料，node 裡可以跑）。
 // 呼叫者：terrain.js（buildTerrain 的第三個參數 relief；沒有 relief 的區域照 #32 的舊規則，一個位元組都不變）。做法 docs/hd2d/D1_ZONE_RECIPE.md、施工筆記 docs/hd2d/R1_RAISED_TERRAIN.md。
-// 規則：
-//   - 升高的地方（北邊、側邊、被包住的區塊）：過了平的那一圈馬上一道崖面（lip），再往裡慢慢爬高（climb），高度切成一階一階（step）——粗塊面的台地；
-//   - 鏡頭那一側的外緣：先一道往下的崖面（drop），再往下到一層「架子」（shelf，約一棵樹／一塊大石的高度），架子上塞滿頂端接近地板高的樹冠或岩塊（場景主題種）；
-//   - 真的低處（墨池這種區域特色，low）：一道崖面往下到一片平的水面（pool）；被包住的地方（橋的兩邊）也可以是低處；
-//   - 大石、石牆壓進地形（stamps）：一塊粗塊面的凸起（三階），材質記成 mat＝1（貼圖換成岩石）；
-//   - 升高的地形一律壓在「從可走點往鏡頭的視線」下面（cap，同 #32；地形不會淡出，角色永遠看得到）。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/hd2d/terrain_relief.js」。
 
 import { fbm, hash2 } from "../pixel.js";
 import { SURF } from "./surface_field.js";
-import { CLS } from "./surface_codec.js";
+import { CLS, dropOf, obstacleHeightOf } from "./surface_codec.js";
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -97,13 +92,13 @@ function classLook(field, i, notCamera, R) {
   const { far, farP, farD, band, bandP, bandD } = field;
   const lowBand = band[i] - 1 === CLS.low_obstacle, reach = !lowBand && R.flat === "pool" ? (R.flatReach ?? BAND_W) : BAND_W; // 主題的 flat: "pool" 可以把冰面鋪遠一點（flatReach）
   if (band[i] && bandD[i] <= reach && bandD[i] <= farD[i]) { // 低障礙／同高不可走比任何「決定遠處」的邊都近才算
-    if (lowBand) return { surf: SURF.RIM, h: Math.min(1.6, Math.max(R.step, Math.round(bandP[i] / 10 / R.step) * R.step)) };
+    if (lowBand) return { surf: SURF.RIM, h: Math.min(1.6, Math.max(R.step, Math.round(obstacleHeightOf(bandP[i]) / R.step) * R.step)) };
     return R.flat === "pool" ? { surf: SURF.POOL } : { surf: SURF.FLAT }; // 主題的 flat: "pool"＝同高不可走畫成淺淺的一片水面／冰面（霜燧峰的冰湖，issue #42）
   }
   const cls = far[i] - 1;
   if (cls === CLS.upward_wall) return { surf: SURF.UP };
   if (cls === CLS.downward_cliff) {
-    const depth = Math.min(DEPTH_MAX, Math.max(DEPTH_MIN, farP[i] / 10));
+    const depth = Math.min(DEPTH_MAX, Math.max(DEPTH_MIN, dropOf(farP[i])));
     return notCamera ? { surf: SURF.FLOOR_LOW, depth } : { surf: SURF.SHELF, depth };
   }
   if (cls === CLS.unsupported_edge) return R.open === "pool" ? { surf: SURF.POOL } : { surf: SURF.FOG, depth: R.drop };

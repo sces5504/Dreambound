@@ -1,9 +1,5 @@
 // HD-2D 的螢火蟲與光柱（丁達爾光；issue #61）：1.10 的 src/render/ambient.js 有、新畫面原本沒有。
-// 驗的是對外行為（真的新畫面＋假的後端 → 場景描述）：
-//   1. 出現在哪裡、幾隻、什麼顏色＝1.10（同一份 ambient.js 的產生法、同一個種子；區域主題的 motes／rays 照舊）；靈薄獄的裝飾房間關掉螢火蟲（含它們的光）；
-//   2. 螢火蟲的光進光源清單（同 1.10 的 addLights：亮到 0.5 以上才發光、半徑 1.3、強度 0.25 × 亮度）；
-//   3. 光柱是 3D 場景裡斜照的光：底邊貼地在陽光光池上、頂端在空中（往太陽那一邊斜上去）。
-// 房間一律從 tests/arena.mjs 搭；施工筆記 docs/hd2d/F9_FIREFLIES_SHAFTS.md。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「tests/hd2d_ambient.test.mjs」。
 
 import { DT, drainEvents } from "../src/sim/world.js";
 import { ASSETS_DEFAULT } from "../src/content/assets.js";

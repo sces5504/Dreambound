@@ -1,22 +1,11 @@
 // HD-2D 霜燧峰（Zone_SnowMountain，主題 "snowmountain"）的場景（issue #42；做法 docs/hd2d/D1_ZONE_RECIPE.md、筆記 docs/hd2d/E3_FROSTFLINT.md，重做 docs/hd2d/R4_FROSTFLINT.md）：
-//   1. 各區共用的規則（tests/hd2d_zone_rules.mjs）：每間房建得出景物、不站在可走格上、鏡頭那一側沒有冒出來的東西、角色不被蓋住、視線不被擋；
-//   2. 照規格包的擺放資料放：冰晶、黑曜石晶簇、圖騰柱、浮冰（大的碎岩、雪崖壓進地形）；往下走的樓梯欄杆不畫；大的冰晶發冷光；
-//   2b. 地形照補充包的逐邊分類（重做，#60＋#63）：同高不可走＝淺的冰面、沒支撐的邊＝裂縫（不種東西）、鏡頭那一側的架子塞滿頂端接近地板的雪松；
-//       構件：首領前廳的橋（BridgeMiddle）、首領房場地邊的一圈欄杆、木樁；木板堆是立牌不是橋面；
-//   3. 規格的地標：首領房外圍一圈冰岩冠（不在鏡頭那一側）、起點房出生點北邊的矮石避風牆；
-//   4. 首領（冬王）在首領房（room.spec_0087）裡畫得出來、首領前廳也是；手做的舊霜燧峰房間（沒有原版可走格）不會出錯；
-//   5. 同一個畫風：每一格景物都有深色外框、不是亮的純色，石頭與冰是冷色（藍 ≥ 紅）。
 // 紅燈時：訊息寫哪一間房、哪一個立牌。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「tests/hd2d_zone_snowmountain.test.mjs」。
 
-import { DT } from "../src/sim/world.js";
-import { ASSETS_DEFAULT } from "../src/content/assets.js";
-import { createHd2dView } from "../src/render/hd2d/view.js";
-import { buildScenery } from "../src/render/hd2d/scenery.js";
-import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { describeLights } from "../src/render/hd2d/lights.js";
 import { sharedContent, emptyRoom, bossArena, bossReady, advance, idle } from "./arena.mjs";
-import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
-import { zoneRuleTests } from "./hd2d_zone_rules.mjs";
+import { vertexAt as vertexOf } from "../src/render/hd2d/relief_kit.js";
+import { zoneRuleTests, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { SURF } from "../src/render/hd2d/surface_field.js";
 import { MATS } from "../src/render/hd2d/structures.js";
 
@@ -26,21 +15,9 @@ const BOSS_ROOM = zone.params.roomPools.boss[0];
 const START_ROOM = zone.params.roomPools.start[0];
 const ANTE = content.get(BOSS_ROOM).params.antechamber;
 
-/** 搭好的世界交給新畫面畫幾幀，回傳最後一幀的場景描述。 */
-function describe(world, ticks = 1) {
-  const fake = installFakeWindow({ innerWidth: 1280, innerHeight: 720 });
-  try {
-    const backend = fakeBackend();
-    const view = createHd2dView(new FakeCanvas({ width: 1280, height: 720 }), { assets: ASSETS_DEFAULT, content, backend });
-    view.setWorld(world);
-    for (let i = 0; i < ticks; i++) { view.tickCamera(world); view.render(world, DT, "game"); }
-    return backend.last;
-  } finally { fake.restore(); }
-}
 const worldOf = (room, seed = 4142) => emptyRoom({ room, seed, encounter: "none" });
-const sceneryOf = (room, seed = 4142) => { const atlas = createAtlas(), world = worldOf(room, seed); return { atlas, world, sc: buildScenery(world, { atlas }) }; };
+const sceneryOf = (room, seed = 4142) => zoneScenery(room, seed);
 const placedOf = (sc) => sc.trees.filter((b) => !b.id.startsWith("tree:"));
-const vtx = (ter, x, y) => Math.round((y - ter.y0) / ter.cell) * ter.cols + Math.round((x - ter.x0) / ter.cell);
 
 export default {
   ...zoneRuleTests("zone.frostflint", { minBillboards: 3 }), // 補充包說起點 0106、商人 0104／0105 幾乎四周都是「沒支撐的邊」（裂縫）：島上能種東西的地很少
@@ -80,13 +57,13 @@ export default {
     const crowns = sc.trees.filter((b) => b.kind === "crown"), ter = sc.terrain;
     t.ok(crowns.length >= 6, `首領房的冰岩冠 ${crowns.length} 個`);
     for (const b of crowns) {
-      const k = vtx(ter, b.foot.x, b.foot.y);
+      const k = vertexOf(ter, b.foot.x, b.foot.y);
       t.ok(ter.rise[k] && !ter.walk[k] && b.footH >= -0.05, `${b.id} 不在鏡頭那一側、不在場地上、不在低處（腳底高 ${b.footH.toFixed(2)}）`);
     }
     const start = sceneryOf(START_ROOM), spawn = start.world.room.heroSpawn;
     const walls = start.sc.trees.filter((b) => b.frame.startsWith("snow|windbreak|"));
     t.eq(walls.length, 1, `${START_ROOM} 一道避風牆`);
-    t.ok(walls.every((b) => start.sc.terrain.rise[vtx(start.sc.terrain, b.foot.x, b.foot.y)] && b.footH >= -0.05 && b.foot.y < spawn.y && Math.hypot(b.foot.x - spawn.x, b.foot.y - spawn.y) < 22), `避風牆在出生點北邊、不在鏡頭那一側、不在裂縫裡（${walls.map((b) => `(${b.foot.x.toFixed(1)}, ${b.foot.y.toFixed(1)}) 高 ${b.footH.toFixed(2)}`)}；出生點 (${spawn.x}, ${spawn.y})）`);
+    t.ok(walls.every((b) => start.sc.terrain.rise[vertexOf(start.sc.terrain, b.foot.x, b.foot.y)] && b.footH >= -0.05 && b.foot.y < spawn.y && Math.hypot(b.foot.x - spawn.x, b.foot.y - spawn.y) < 22), `避風牆在出生點北邊、不在鏡頭那一側、不在裂縫裡（${walls.map((b) => `(${b.foot.x.toFixed(1)}, ${b.foot.y.toFixed(1)}) 高 ${b.footH.toFixed(2)}`)}；出生點 (${spawn.x}, ${spawn.y})）`);
   },
 
   "同高不可走（冰原 0095／0096／0097、商人 0103）＝一片淺的冰湖：低處、深 0.3、鋪到離地板 5 單位以上，補滿不種在上面": (t) => {
@@ -97,7 +74,7 @@ export default {
       t.ok(pool >= 150, `${room}：冰面頂點 ${pool} 個`);
       t.ok(far >= 5, `${room}：冰面鋪到離地板 ${far.toFixed(1)} 單位（一片冰湖，不是一條細邊）`);
       t.eq(deep, 0, `${room}：冰面離地板 2 單位以外都是 −0.3`);
-      const onIce = sc.trees.filter((b) => b.id.startsWith("tree:") && ter.low[vtx(ter, b.foot.x, b.foot.y)]); // 規格擺在那裡的浮冰、晶簇可以立在冰面上；補滿的不種
+      const onIce = sc.trees.filter((b) => b.id.startsWith("tree:") && ter.low[vertexOf(ter, b.foot.x, b.foot.y)]); // 規格擺在那裡的浮冰、晶簇可以立在冰面上；補滿的不種
       t.eq(onIce.length, 0, `${room}：冰面上補滿的立牌 ${onIce.map((b) => b.id).join("、")}`);
     }
   },
@@ -109,7 +86,7 @@ export default {
       for (let i = 0; i < ter.surf.length; i++) if (ter.surf[i] === SURF.FOG) { fog++; if (ter.dist[i] > 3 && ter.heights[i] > -2) shallow++; }
       t.ok(fog >= 300, `${room}：裂縫的頂點 ${fog} 個`);
       t.ok(shallow <= fog * 0.02, `${room}：離地板 3 單位以外還不到 −2 的有 ${shallow} 個`);
-      const inside = sc.trees.filter((b) => ter.surf[vtx(ter, b.foot.x, b.foot.y)] === SURF.FOG);
+      const inside = sc.trees.filter((b) => ter.surf[vertexOf(ter, b.foot.x, b.foot.y)] === SURF.FOG);
       t.eq(inside.length, 0, `${room}：裂縫裡的立牌 ${inside.map((b) => b.id).join("、")}`);
     }
   },
@@ -126,7 +103,7 @@ export default {
   "鏡頭那一側的架子（往下的崖）塞滿頂端接近地板的雪松：南邊外緣往南 4 單位內六成以上有頂端 −0.9～−0.05 的立牌": (t) => {
     for (const room of ["room.spec_0102", "room.spec_0101", "room.spec_0098"]) { // 南邊是往下的崖的房間（0088 的南邊大多是裂縫，不種）
       const { sc } = sceneryOf(room), ter = sc.terrain, g = sc.terrain;
-      const shelf = sc.trees.filter((b) => ter.surf[vtx(ter, b.foot.x, b.foot.y)] === SURF.SHELF);
+      const shelf = sc.trees.filter((b) => ter.surf[vertexOf(ter, b.foot.x, b.foot.y)] === SURF.SHELF);
       t.ok(shelf.some((b) => b.frame.startsWith("snow|pine")), `${room}：架子上有雪松`);
       // 南邊外緣：每一欄最南的可走格往南 1.5–5.5 單位（架子上）有沒有立牌的頂端
       let cols = 0, hit = 0;
@@ -135,7 +112,7 @@ export default {
         for (let r = g.rows - 1; r >= 0; r--) if (g.walk[r * g.cols + c]) { r0 = r; break; }
         if (r0 < 0) continue;
         const x = g.x0 + c * g.cell, y = g.y0 + r0 * g.cell;
-        const k = vtx(ter, x, y + 3);
+        const k = vertexOf(ter, x, y + 3);
         if (ter.surf[k] !== SURF.SHELF) continue;
         cols++;
         if (sc.trees.some((b) => { const up = b.size.h * b.anchor.y, rad = (b.lean * Math.PI) / 180, top = b.footH + up * Math.cos(rad), ty = b.foot.y - up * Math.sin(rad); return top > -0.9 && top < -0.05 && Math.abs(b.foot.x - x) < 1.6 && ty > y && ty < y + 5.5; })) hit++;
@@ -153,7 +130,7 @@ export default {
     const rails = (boss.structures ?? []).filter((s) => s.mat === MATS.wood && s.z0 >= -0.1);
     t.ok(rails.length >= 40, `${BOSS_ROOM}：場地邊的欄杆與柱 ${rails.length} 個`);
     for (const s of rails) {
-      const k = vtx(ter, s.x, s.y);
+      const k = vertexOf(ter, s.x, s.y);
       t.ok(!ter.walk[k], `欄杆 (${s.x.toFixed(1)}, ${s.y.toFixed(1)}) 不在場地上`);
       if (!ter.rise[k]) t.ok(s.z1 <= Math.max(0.2, ter.cap[k]) + 1e-6, `鏡頭那一側的欄杆 (${s.x.toFixed(1)}, ${s.y.toFixed(1)}) 高 ${s.z1.toFixed(2)}、視線上限 ${ter.cap[k].toFixed(2)}`);
     }
@@ -169,11 +146,11 @@ export default {
     const w = bossArena(boss, { room: BOSS_ROOM, seed: 4142, scale: { hp: 1, damage: 0 } });
     bossReady(w, boss, { walk: 160, keepAlive: true }); // 出生點在場地南邊的入口：要往北走一段才進場地
     advance(w, 30, idle());
-    const d = describe(w, 3);
+    const d = describeView(w, 3);
     t.ok(d.billboards.some((b) => b.frame.startsWith(`${boss}|`)), `${boss} 要是立牌`);
     t.ok(d.scenery.trees.some((b) => b.kind === "crown"), `${boss} 的房間有冰岩冠`);
     const ante = content.get(BOSS_ROOM).params.antechamber;
-    const da = describe(worldOf(ante), 2);
+    const da = describeView(worldOf(ante), 2);
     t.ok(da.scenery.trees.some((b) => b.frame.startsWith("snow|")), `首領前廳 ${ante} 是霜燧峰的景物`);
   },
 
@@ -181,7 +158,7 @@ export default {
     const ids = content.all("room").map((r) => r.id).filter((id) => id.startsWith("room.snow_"));
     t.ok(ids.length >= 5, `舊房間 ${ids.length} 間`);
     for (const id of ids) {
-      const d = describe(emptyRoom({ room: id, seed: 1, encounter: "none" }), 2);
+      const d = describeView(emptyRoom({ room: id, seed: 1, encounter: "none" }), 2);
       t.ok(d && d.scenery, `${id}`);
     }
   },

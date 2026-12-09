@@ -1,16 +1,11 @@
 // 礦潮穴（Zone_DarkCave，主題 "darkcave"）的 HD-2D 場景主題（issue #40；2026-12-09 照 #60／#63 的新做法重做）：濕冷的礦坑。
-//   地形（relief）：逐邊表面分類（地形補充包 V2，src/content/scene_surfaces/darkcave.js）——往上的牆＝冷色岩層的岩壁；往下的崖裡內外量到同一個低的面（基準面，約七成）當沒判定（BASE_PLANE）、
-//         其餘往下的崖＝低一層的洞底（石筍從那裡長上來）、
-//         「沒支撐的邊」＝深坑（往下＋霧，不種東西；規格「黑色深坑」，決定 26 的區域特色）、低障礙＝一圈矮岩；沒判定照決定 24–26（北、東、西高起來，南邊架子上塞岩塊與石筍）。
-//         大的規格岩石（ShattRocks、Cliff Cave…）壓進地形變成粗塊面的 3D；能走的鷹架（Scaffolding）與橋是木板的構件，下面是坑底。
-//   景物：照規格包碰撞物件的擺放資料放（src/content/scene_placements/darkcave.js：石筍、礦晶簇、小岩石、礦架、鐵籠、岩柱、木梯），再在岩壁上、洞底、架子上補滿（石筍、濕石、穴菇、不發光的晶簇）。
-//   規格的地標（zone_briefs.json zone.0002）：起點房出生點旁的採掘棚、商人房的黃銅秤、首領房外圍一圈「塌陷礦井」（斷掉的坑道支架與高岩柱，斷續；南邊鏡頭那一段不放）。
-//   光：青、紫、白的礦晶發冷光（稀疏的礦光）、採掘棚與黃銅秤的銅燈發暖光；霧＝壓暗的青灰。
 // 呼叫者：zone_darkcave.js（區域包的 scenes 表）→ ZONE_SCENES → src/render/hd2d/scene_theme.js。介面見 scene_theme.js 檔頭；做法 docs/hd2d/D1_ZONE_RECIPE.md、施工筆記 docs/hd2d/R3_DARKCAVE.md。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_darkcave_scene.js」。
 
 import { hash2, createVisualRng } from "../pixel.js";
-import { placeObjects } from "../hd2d/placed.js";
-import { fillScenery, SCENERY_LEAN } from "../hd2d/scenery_fill.js";
+import { placeObjects, dropUnfit, nearSlope, arenaRing } from "../hd2d/placed.js";
+import { fillScenery, rimFill } from "../hd2d/scenery_fill.js";
+import { slantBlockPixel } from "../hd2d/scene_theme.js";
 import { paintStele } from "../sprites/scenery_kit.js";
 import {
   paintStalagmite, paintCrystal, paintCaveRock, paintFungus, paintOreRack, paintCage, paintShoring, paintRockColumn, paintLadder, paintGravel, paintMineShed, paintBrassScale,
@@ -20,7 +15,7 @@ import PLACEMENTS from "../../content/scene_placements/darkcave.js";
 import SURFACES from "../../content/scene_surfaces/darkcave.js";
 import { PITCH } from "../hd2d/camera.js";
 import { structures } from "../hd2d/structures.js";
-import { dropHints, lowNear, placedStamps, shelfMasses, surfacesOf } from "../hd2d/relief_kit.js";
+import { dropHints, lowNear, placedStamps, shelfMasses, surfacesOf, stampRule, vertexAt } from "../hd2d/relief_kit.js";
 import { SURF } from "../hd2d/surface_field.js";
 
 /** 掛在洞頂的東西（底部離地板超過這個高度的石筍＝鐘乳石）：俯視的新畫面沒有洞頂，不畫。 */
@@ -42,7 +37,7 @@ function crystalPal(name) {
 /** 能走的鷹架（規格的 Scaffolding_01：高 0、底 −3.6，中心在可走格上＝玩家走在木板上）。 */
 const isScaffold = (o) => /scaffold/i.test(o.n);
 /** 壓進地形的大石：岩石類、佔地長邊 ≥ 3、高 ≥ 0.8（小的照舊是立牌）；高出所在地形 1.2–5.5。 */
-const stampOf = (o) => (!["rock", "cliff", "wall", "ice"].includes(o.k) || Math.max(o.w, o.d) < 3 || o.h < 0.8 ? null : { h: Math.min(Math.max(o.h, 1.2), 5.5) });
+const stampOf = stampRule({ kinds: ["rock", "cliff", "wall", "ice"], long: 3, high: 0.8, clamp: [1.2, 5.5] });
 
 const STALAG = { kind: "stalagmite", key: "dc|stalag", paint: (w, h, v) => paintStalagmite(w, h, v), maxPiece: 3, minW: 0.8, maxW: 3, minH: 1.2, maxH: 4.5, top: 0.2, center: true };
 const ROCK = { kind: "rock", key: "dc|caverock", paint: (w, h, v) => paintCaveRock(w, h, v), maxPiece: 3.5, minW: 0.8, maxW: 3.5, minH: 0.6, maxH: 2.6, top: 0.55 };
@@ -69,62 +64,31 @@ function look(o) {
   return null; // other：MESH、木板、書堆（擺在礦架上的）…
 }
 
-/** 這一點的地形格。 */
-const cellOf = (ter, x, y) => Math.round((y - ter.y0) / ter.cell) * ter.cols + Math.round((x - ter.x0) / ter.cell);
-
-/** 首領房：場地外圍一圈「塌陷礦井」的輪廓（規格「首領房用塌陷礦井作輪廓」）——斷掉的坑道支架與高岩柱輪流，站在升高的岩壁上、離可走格 1.8–4 單位，每 4 個缺一個；南邊那一段（鏡頭那一側）不放。 */
+/** 首領房：場地外圍一圈「塌陷礦井」的輪廓（規格「首領房用塌陷礦井作輪廓」）——斷掉的坑道支架與高岩柱輪流，站在升高的岩壁上、離可走格 1.8–4 單位，每 4 個缺一個；南邊那一段（鏡頭那一側）不放；外面是深坑的那幾段退一步站在坑邊（地板外那一圈平地）。 */
 function bossShaft(ctx) {
-  const { room, terrain: ter } = ctx;
-  const arena = room.layout?.arena; // 原版佈局的首領場地 { at: [x, y], r }（礦潮穴的 r 是 null）
-  if (room.type !== "boss" || !arena) return [];
-  const [cx, cy] = arena.at, out = [];
-  const R = arena.r ?? Math.min(room.w, room.h) * 0.4;
-  for (let i = 0; i < 28; i++) {
-    if (i % 4 === 3) continue; // 斷續
-    const a = (i / 28) * Math.PI * 2;
-    if (Math.sin(a) > 0.45) continue; // 南邊那一段（鏡頭那一側、入口走道）不放：高的支架會擋住場地
-    let spot = null, rim = null;
-    for (let r = R * 0.6; r < R * 1.6; r += 0.5) { // 從場地往外找第一個「升高的岩壁上、離地板夠遠」的點；外面是深坑的那幾段退一步站在坑邊（地板外那一圈平地）
-      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, k = cellOf(ter, x, y);
-      if (k < 0 || k >= ter.dist.length || !ter.rise[k]) continue;
-      if (!rim && ter.heights[k] === 0 && ter.dist[k] >= 1 && ter.dist[k] <= 1.4) rim = { x, y };
-      if (ter.dist[k] < 1.8 || ter.heights[k] < 0.3) continue;
-      if (ter.dist[k] <= 4) spot = { x, y };
-      break;
-    }
-    const p = spot ?? rim;
-    if (p) out.push(i % 2 ? { k: "shaftColumn", n: "ShaftColumn", x: p.x, y: p.y, w: 1.4, d: 1.4, a: 0, h: 4 + hash2(i, 5, 78) * 1.5, b: 0 } : { k: "shaftFrame", n: "ShaftFrame", x: p.x, y: p.y, w: 2.6, d: 0.6, a: 0, h: 3 + hash2(i, 6, 78) * 0.8, b: 0 });
-  }
-  return out;
+  const ter = ctx.terrain;
+  return arenaRing(ctx, { count: 28 }, (x, y, k) => {
+    if (!ter.rise[k]) return null;
+    if (ter.heights[k] === 0 && ter.dist[k] >= 1 && ter.dist[k] <= 1.4) return "rim";
+    if (ter.dist[k] < 1.8 || ter.heights[k] < 0.3) return null;
+    return ter.dist[k] <= 4 ? "here" : "stop";
+  }).map(({ i, x, y }) => (i % 2 ? { k: "shaftColumn", n: "ShaftColumn", x, y, w: 1.4, d: 1.4, a: 0, h: 4 + hash2(i, 5, 78) * 1.5, b: 0 } : { k: "shaftFrame", n: "ShaftFrame", x, y, w: 2.6, d: 0.6, a: 0, h: 3 + hash2(i, 6, 78) * 0.8, b: 0 }));
 }
 const SHAFT_LOOK = (o) => (o.k === "shaftColumn"
   ? { kind: "pillar", key: "dc|shaftcol", paint: (w, h, v) => paintRockColumn(w, h, v), variants: 2, minW: 1.2, maxW: 1.6, minH: 4, maxH: 5.5, top: 0.15, center: true }
   : { kind: "shoring", key: "dc|shaftframe", paint: (w, h, v) => paintShoring(w, h, v, true), variants: 3, maxPiece: 3, minW: 2.4, maxW: 2.8, minH: 3, maxH: 4, top: 0.1, center: true });
 
-/**
- * 地標放在 (ax, ay) 附近：最近的「升高的岩壁上（高 ≥ 0.3）、離地板 lo–hi 單位」的點（北邊優先：南邊是鏡頭那一側，算遠一點）；
- * 岩壁比地板外那一圈平地（離地板 0.6–1.4、高 0）遠很多就放在平地上（四周都是深坑的商人房、商人旁邊沒有岩壁的）。
- */
-function nearSlope(ter, ax, ay, lo, hi) {
-  let best = null, flat = null;
-  for (let k = 0; k < ter.dist.length; k++) {
-    if (ter.walk[k]) continue;
-    const x = ter.x0 + (k % ter.cols) * ter.cell, y = ter.y0 + Math.floor(k / ter.cols) * ter.cell;
-    const d = Math.hypot(x - ax, (y - ay) * (y > ay ? 2 : 1));
-    if (ter.rise[k] && ter.heights[k] >= 0.3 && ter.dist[k] >= lo && ter.dist[k] <= hi) { if (!best || d < best.d) best = { x, y, d }; }
-    else if (ter.heights[k] === 0 && ter.dist[k] >= 0.6 && ter.dist[k] <= 1.4 && y <= ay + 1) { if (!flat || d < flat.d) flat = { x, y, d }; }
-  }
-  return best && (!flat || best.d <= flat.d + 2) ? best : flat ?? best; // 岩壁上的點遠很多（> 坑邊的點 + 2）就站在坑邊
-}
+/** 地標放在 (ax, ay) 附近（placed.js nearSlope）：岩壁上離地板 lo–hi 單位的點；遠很多就站在坑邊的平地上（不比錨點南邊 1 單位以上：四周都是深坑的商人房）。 */
+const landmarkSpot = (ter, ax, ay, lo, hi) => nearSlope(ter, ax, ay, lo, hi, { flat: (k, x, y) => ter.heights[k] === 0 && ter.dist[k] >= 0.6 && ter.dist[k] <= 1.4 && y <= ay + 1 });
 /** 起點房的採掘棚（出生點旁）、商人房的黃銅秤（商人旁）。 */
 function landmarks(ctx) {
   const { room, terrain: ter } = ctx;
   if (room.type === "rest" && room.heroSpawn && !room.specRoom?.endsWith("a")) {
-    const p = nearSlope(ter, room.heroSpawn.x, room.heroSpawn.y, 2.2, 3.5);
+    const p = landmarkSpot(ter, room.heroSpawn.x, room.heroSpawn.y, 2.2, 3.5);
     if (p) return [{ k: "shed", n: "MineShed", x: p.x, y: p.y, w: 3.4, d: 1.8, a: 0, h: 2.5, b: 0 }];
   }
   if (room.type === "merchant" && room.altar) {
-    const p = nearSlope(ter, room.altar.x, room.altar.y, 1.2, 2.5);
+    const p = landmarkSpot(ter, room.altar.x, room.altar.y, 1.2, 2.5);
     if (p) return [{ k: "scale", n: "BrassScale", x: p.x, y: p.y, w: 1.4, d: 0.8, a: 0, h: 1.8, b: 0 }];
   }
   return [];
@@ -168,47 +132,10 @@ function darkcaveRelief(room) {
   };
 }
 
-/**
- * 鏡頭那一側（往下掉的地方）照擺放資料放的立牌：頂端往北推了後仰那一段，平面上落在地板或平的那一圈上的拿掉（共用規則 tests/hd2d_zone_rules.mjs；
- * 礦潮穴的岩棚很窄，規格的石筍、小石頭常站在崖邊，高一點的頂端會蓋到地板邊）；腳底在深坑裡的也拿掉（決定 26：深坑不種東西）。from＝這一批從 ctx.trees 的第幾個開始。
- */
-function dropOverFloor(ctx, from) {
-  const ter = ctx.terrain, keep = ctx.trees.slice(0, from);
-  for (const b of ctx.trees.slice(from)) {
-    const k = cellOf(ter, b.foot.x, b.foot.y);
-    if (ter.surf?.[k] === SURF.FOG) continue; // 深坑裡不放（規格的石筍、礦晶站在坑壁的岩棚上：新畫面的坑壁是一道崖面，沒有岩棚）
-    if (!ter.rise[k] && !ter.walk[k]) {
-      const up = b.size.h * b.anchor.y, rad = (b.lean * Math.PI) / 180, kt = cellOf(ter, b.foot.x, b.foot.y - up * Math.sin(rad));
-      if (ter.walk[kt] || ter.dist[kt] <= 1.5) continue;
-    }
-    keep.push(b);
-  }
-  ctx.trees.length = 0;
-  ctx.trees.push(...keep);
-}
-
-/** 深坑邊上的小東西（穴菇、小晶簇、矮石筍）：外面是深坑的那幾段邊，地板外那一圈平地（北、東、西：鏡頭那一側不放）稀稀地長一點——四周都是深坑的房間才不會是一塊光禿禿的島。 */
-const RIM = [[16, 16, 0, "fungus"], [20, 18, 1, "fungus"], [14, 30, 2, "stalagmite"], [16, 18, 3, "crystal"]];
-function rimFill(ctx, avoid) {
-  const { terrain: ter, atlas, trees, frames, px: PX, seed } = ctx;
-  const cells = RIM.map(([w, h, v, kind]) => {
-    const f = kind === "fungus" ? atlas.cell(`dc|fungus|${w}x${h}|${v}`, () => paintFungus(w, h, v)) : kind === "crystal" ? atlas.cell(`dc|crystal|obsidian|${w}x${h}|${v}`, () => paintCrystal(w, h, v, CRYSTAL_PALS.obsidian)) : atlas.cell(`dc|stalag|${w}x${h}|${v}`, () => paintStalagmite(w, h, v));
-    frames.set(f.key, { w: f.w, h: f.h, ax: f.ax, ay: f.ay });
-    return { f, kind };
-  });
-  const { cols, rows, cell } = ter, reach = Math.round(3 / cell);
-  const nearPit = (c, r) => { for (const [dc, dr] of [[1, 0], [-1, 0], [0, -1], [1, -1], [-1, -1], [1, 1], [-1, 1]]) { const cc = c + dc * reach, rr = r + dr * reach; if (cc >= 0 && rr >= 0 && cc < cols && rr < rows && ter.surf?.[rr * cols + cc] === SURF.FOG) return true; } return false; };
-  let n = 0;
-  for (let r = 0; r < rows; r += 2) for (let c = 0; c < cols; c += 2) {
-    const k = r * cols + c;
-    if (ter.walk[k] || !ter.rise[k] || ter.heights[k] !== 0 || ter.dist[k] < 0.8 || ter.dist[k] > 1.4) continue;
-    if (hash2(c, r, seed + 71) > 0.3 || !nearPit(c, r)) continue;
-    const x = ter.x0 + c * cell + (hash2(c, r, seed + 72) - 0.5) * cell, y = ter.y0 + r * cell + (hash2(c, r, seed + 73) - 0.5) * cell;
-    const { f, kind } = cells[Math.floor(hash2(c, r, seed + 74) * cells.length)];
-    if (avoid(x, y, f.w / PX / 2) || ter.walk[cellOf(ter, x, y)]) continue;
-    trees.push({ id: `rim:${n++}`, kind, frame: f.key, foot: { x, y }, footH: ter.heightAt(x, y), size: { w: f.w / PX, h: f.h / PX }, anchor: { x: f.ax / f.w, y: f.ay / f.h }, flipX: hash2(c, r, seed + 75) > 0.5, lean: SCENERY_LEAN, fade: 1, shade: 1, sortY: y });
-  }
-}
+/** 深坑邊上的小東西（穴菇、小晶簇、矮石筍；scenery_fill.js rimFill）：外面是深坑的那幾段邊，地板外那一圈平地稀稀地長一點。 */
+const RIM = [[16, 16, 0, "fungus"], [20, 18, 1, "fungus"], [14, 30, 2, "stalagmite"], [16, 18, 3, "crystal"]].map(([w, h, v, kind]) => (kind === "fungus"
+  ? { key: `dc|fungus|${w}x${h}|${v}`, paint: () => paintFungus(w, h, v), kind }
+  : kind === "crystal" ? { key: `dc|crystal|obsidian|${w}x${h}|${v}`, paint: () => paintCrystal(w, h, v, CRYSTAL_PALS.obsidian), kind } : { key: `dc|stalag|${w}x${h}|${v}`, paint: () => paintStalagmite(w, h, v), kind }));
 
 /** 能走的橋與鷹架 → 構件（鷹架照「平的橋」畫：木板面貼著地板、往兩邊延伸到地形掉下去的地方、下面插木柱）。 */
 const deckObjects = (objects) => objects.filter((o) => o.k === "bridge" || isScaffold(o)).map((o) => (isScaffold(o) ? { ...o, k: "bridge", h: 0 } : o));
@@ -242,15 +169,8 @@ function strataPixel(x, y) {
   return hash2(x >> 1, y >> 1, 313) > 0.9 ? FACE[Math.max(0, tone - 1)] : FACE[tone];
 }
 
-/** 大石的側面：斜斜碎開的岩塊（跟洞壁的橫岩層分開）。 */
-function rockfacePixel(x, y) {
-  const band = y >> 3, ry = y & 7, u = (x + band * 5 + (ry >> 1) + 64) & 63, bx = u >> 4, rx = u & 15; // 一層 8 像素、一塊 16 像素，塊的縫斜斜的（64 像素接得起來）
-  if (ry === 0 || rx === 0) return ROCKFACE[0];
-  const tone = 1 + Math.floor(hash2(bx, band, 321) * 2);
-  if (ry === 1) return ROCKFACE[Math.min(3, tone + 1)];
-  if (ry === 7) return ROCKFACE[Math.max(0, tone - 1)];
-  return hash2(x >> 1, y >> 1, 323) > 0.93 ? ROCKFACE[3] : ROCKFACE[tone];
-}
+/** 大石的側面：斜斜碎開的岩塊（跟洞壁的橫岩層分開；scene_theme.js slantBlockPixel）。 */
+const rockfacePixel = (x, y) => slantBlockPixel(ROCKFACE, x, y, { toneSalt: 321, fleckSalt: 323 });
 
 /**
  * 地形貼圖（scene_theme.js 的 terrainPixel）：T＝zone_darkcave.js 的 darkcave 主題（floor＝深石、dirt＝可走的濕石）。
@@ -318,14 +238,14 @@ export const DARKCAVE_SCENE = {
     const objects = PLACEMENTS[ctx.room.specRoom?.slice(5)] ?? [];
     structures(ctx.terrain, deckObjects(objects), ctx.structures, { pool: -DC_RELIEF.pool }); // 橋、鷹架（issue #63 的構件）
     const from = ctx.trees.length, placed = placeObjects(ctx, objects, look);
-    dropOverFloor(ctx, from);
+    dropUnfit(ctx, from, { skip: (b, k) => ctx.terrain.surf?.[k] === SURF.FOG }); // 深坑裡不放（規格的石筍、礦晶站在坑壁的岩棚上：新畫面的坑壁是一道崖面）；礦潮穴的岩棚很窄，頂端蓋到地板邊的也拿掉
     const shaft = placeObjects(ctx, bossShaft(ctx), SHAFT_LOOK, { idPrefix: "shaft" });
     const marks = placeObjects(ctx, landmarks(ctx), (o) => (o.k === "shed" ? SHED : SCALE), { idPrefix: "landmark" });
     const ter = ctx.terrain;
-    const blocked = (x, y) => { const k = cellOf(ter, x, y); return ter.mat?.[k] === 1 || ter.low?.[k] === 1 || ter.surf?.[k] === SURF.FOG; }; // 大石上、坑底、深坑裡不種
+    const blocked = (x, y) => { const k = vertexAt(ter, x, y); return ter.mat?.[k] === 1 || ter.low?.[k] === 1 || ter.surf?.[k] === SURF.FOG; }; // 大石上、坑底、深坑裡不種
     const avoid = (x, y, half) => placed.avoid(x, y, half) || shaft.avoid(x, y, half) || marks.avoid(x, y, half) || blocked(x, y);
     fillScenery(ctx, FILL, { avoid, shelf: true });
-    rimFill(ctx, avoid);
+    rimFill(ctx, avoid, { cells: RIM, edge: (k) => ter.surf?.[k] === SURF.FOG });
   },
   terrainPixel,
   relief: darkcaveRelief,

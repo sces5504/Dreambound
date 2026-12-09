@@ -7,6 +7,7 @@ import { createCameraDirector } from "./camera_director.js";
 import { makeCanvas, PixelBuffer } from "./pixel.js";
 import { createPost } from "./post.js";
 import { buildGround, PX, BORDER } from "./ground.js";
+import { obstacleProps } from "./ground_plan.js";
 import { createVfx, drawChargePreview } from "./vfx.js";
 import { chargePreviewOf } from "../sim/skills/charge_preview.js"; // 蓄力記憶的放出範圍（只讀模擬）
 import { createFxBridge } from "./fx_bridge.js";
@@ -139,8 +140,7 @@ export function createRenderer(canvas, { assets, content = null, box = false, po
     roomFx.reset(world);
     if (!world) return;
     const room = world.room;
-    for (const c of room.circleObstacles) props.push({ kind: c.type, x: c.x, y: c.y, r: c.r, variant: c.variant ?? Math.round(c.x * 7 + c.y * 3) });
-    for (const r of room.rectObstacles) props.push({ kind: r.type, x: r.x, y: r.y, w: r.w, h: r.h, variant: Math.round(r.x * 5 + r.y * 11) });
+    props.push(...obstacleProps(room)); // ground_plan.js（HD-2D 的 room_obstacles.js 也用）
     // 商人房：攤位中間放一堆營火（只是外觀，沒有碰撞；取代原本地上的貨，使用者 2026-12-05）
     const fire = shopFire(world);
     if (fire) props.push({ kind: "campfire", x: fire.x, y: fire.y, r: 0.6, variant: 0, decor: true });

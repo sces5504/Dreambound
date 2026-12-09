@@ -3,10 +3,11 @@
 // 開發用的存檔（預設關）：node tools/serve.mjs --save（或 SAVE_CAPTURES=1）→ POST /__save/<檔名> 把內容寫進 docs/img/hd2d/zones_compare/（區域場景對照頁的截圖，demos/hd2d_zones/README.md）。
 // GET /__build：{ commit, dirty, stamp }＝現在的版本與畫面程式的指紋（tools/render_stamp.mjs；截圖記下它、截圖集用它判斷要不要重拍）。
 import { createServer } from "node:http";
-import { readFile, stat, writeFile, mkdir } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildInfo } from "./render_stamp.mjs";
+import { createSaver } from "./serve_save.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const PREFERRED_PORT = Number(process.env.PORT) || 5173;
@@ -17,20 +18,7 @@ const TYPES = {
 };
 
 const SAVE = process.argv.includes("--save") || process.env.SAVE_CAPTURES === "1";
-const SAVE_DIR = join(ROOT, "docs/img/hd2d/zones_compare");
-const SAVE_NAME = /^[a-z0-9][a-z0-9_.-]*\.(jpg|json|md)$/i, SAVE_MAX = 8 * 1024 * 1024;
-
-/** POST /__save/<檔名>：只在 --save 時開、只寫進 SAVE_DIR、檔名只能是英數字＋.jpg／.json／.md、最大 8 MB。 */
-async function save(req, res, name) {
-  if (!SAVE || req.method !== "POST" || !SAVE_NAME.test(name)) { res.writeHead(SAVE ? 400 : 403, { "Content-Type": "text/plain; charset=utf-8" }); return res.end(SAVE ? "bad request" : "存檔沒開（node tools/serve.mjs --save）"); }
-  const chunks = [];
-  let size = 0;
-  for await (const c of req) { size += c.length; if (size > SAVE_MAX) { res.writeHead(413); return res.end("too large"); } chunks.push(c); }
-  await mkdir(SAVE_DIR, { recursive: true });
-  await writeFile(join(SAVE_DIR, name), Buffer.concat(chunks));
-  res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
-  res.end("ok");
-}
+const save = createSaver(ROOT, SAVE);
 
 const server = createServer(async (req, res) => {
   try {

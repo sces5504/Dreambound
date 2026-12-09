@@ -1,17 +1,11 @@
 // 特殊首領房（手做的矩形房間：曙光囚庭 lightJail、噬回燼場 mawden、星軌庭 erebosnight、殼巢 obliviaxNest、無星之庭 polarisStarless）的 HD-2D 場景主題（issue #45），
-// 以及共用的 landmarkCards：房間的碰撞障礙（room.rectObstacles，例：光牢稜柱、甲骨肋、星軌碑；樞光庭起點房的多面刻度柱）照舊畫面主題的畫法（theme.props）立成景物立牌——
-// 不畫就是「被看不見的東西擋住」。舊畫面的錨點是佔地底邊中點（drawProp），這裡的腳底也是。
-//   手做的房間整個矩形都是可走的地板（terrain.js：沒有 grid），障礙站在地板上（模擬的碰撞會擋住角色），所以不經過 placed.js（它跳過站在地板上的物件）。
-//   地形（2026-12-09 重做，docs/hd2d/R8_PIVOTLIGHT.md）：沒有補充包資料，照決定 24–26——北、東、西升高（主題色的崖面與台地），南邊往下一層架子塞頂端接近地板的岩塊（3D）。
-//   補滿：離地板近的土坡種主題色的岩石（scenery_kit 的 paintRock，色盤＝主題的樹冠色往亮推一點）與少數縮小的地標。
-//   光：發光的地標（光牢稜柱淡金、星柱銀白、燼牙暗紅、星軌碑黯紫、殼巢琥珀）帶小光源；霧＝主題的暗色。地形貼圖照預設（主題的地面色）。
-// 另外 arenaExitFx：新畫面的出口傳送門（房門與出口的特效 room_fx.js 只處理原版房間；舊畫面在地面上畫自己的光門，所以只給新畫面：區域包 draws 的 hd2d 欄位）。
 // 呼叫者：zone_special.js（區域包的 scenes 表、draws）→ ZONE_SCENES → src/render/hd2d/scene_theme.js、hd2d/zone_marks.js；zone_special_primus_scene.js（landmarkCards）。介面見 scene_theme.js 檔頭；筆記 docs/hd2d/E6_PIVOTLIGHT.md（舊做法）、R8_PIVOTLIGHT.md（2026-12-09 重做）。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_special_arena_scene.js」。
 
 import { hash2 } from "../pixel.js";
-import { fillScenery, SCENERY_LEAN, PIT_SHADE } from "../hd2d/scenery_fill.js";
+import { fillScenery, PIT_SHADE, billboard, useCell } from "../hd2d/scenery_fill.js";
 import { paintRock } from "../sprites/scenery_kit.js";
-import { shelfMasses } from "../hd2d/relief_kit.js";
+import { shelfMasses, vertexAt } from "../hd2d/relief_kit.js";
 import primus from "./zone_special_primus.js";
 import light from "./zone_special_light.js";
 import maw from "./zone_special_maw.js";
@@ -20,30 +14,23 @@ import obliviax from "./zone_special_obliviax.js";
 import polaris from "./zone_special_polaris.js";
 
 const THEMES = { ...primus.themes, ...light.themes, ...maw.themes, ...erebos.themes, ...obliviax.themes, ...polaris.themes };
-const vertex = (ter, x, y) => Math.round((y - ter.y0) / ter.cell) * ter.cols + Math.round((x - ter.x0) / ter.cell);
 
 /**
  * 房間的碰撞障礙 → 景物立牌（畫法＝這間房主題的 theme.props[種類]；沒有畫法的跳過）。lights＝種類 → 光源（選用）。
  * 回傳 { avoid(x, y, half), count }（同 placed.js：補滿時避開）。
  */
 export function landmarkCards(ctx, lights = {}) {
-  const { room, terrain: ter, atlas, trees, frames, px: PX } = ctx;
+  const { room, terrain: ter, trees, px: PX } = ctx;
   const props = THEMES[room.theme]?.props ?? {}, taken = [];
   let n = 0;
   for (const o of room.rectObstacles ?? []) {
     const paint = props[o.type];
     if (!paint) continue;
-    const f = atlas.cell(`land|${room.theme}|${o.type}|${o.w}x${o.h}`, () => paint({ kind: o.type, x: o.x, y: o.y, w: o.w, h: o.h, variant: 0 }));
-    frames.set(f.key, { w: f.w, h: f.h, ax: f.ax, ay: f.ay });
+    const f = useCell(ctx, `land|${room.theme}|${o.type}|${o.w}x${o.h}`, () => paint({ kind: o.type, x: o.x, y: o.y, w: o.w, h: o.h, variant: 0 }));
     const foot = { x: o.x + o.w / 2, y: o.y + o.h };
-    const k = vertex(ter, foot.x, foot.y), pit = !ter.walk[k] && !ter.rise[k];
+    const k = vertexAt(ter, foot.x, foot.y), pit = !ter.walk[k] && !ter.rise[k];
     taken.push(o);
-    trees.push({
-      id: `land:${n++}`, kind: o.type, frame: f.key, foot, footH: ter.heightAt(foot.x, foot.y),
-      size: { w: f.w / PX, h: f.h / PX }, anchor: { x: f.ax / f.w, y: f.ay / f.h },
-      flipX: false, lean: SCENERY_LEAN, fade: 1, shade: pit ? PIT_SHADE : 1, sortY: foot.y,
-      ...(lights[o.type] ? { light: lights[o.type] } : {}),
-    });
+    trees.push(billboard(f, { id: `land:${n++}`, kind: o.type, foot, footH: ter.heightAt(foot.x, foot.y), px: PX, shade: pit ? PIT_SHADE : 1, light: lights[o.type] }));
   }
   const avoid = (x, y, half = 0) => taken.some((o) => x >= o.x - half - 0.5 && x <= o.x + o.w + half + 0.5 && y >= o.y - 0.5 && y <= o.y + o.h + 0.5);
   return { avoid, count: n };
@@ -96,7 +83,7 @@ function arenaScene(theme, { about, lights, accent, fog, mini = null }) {
       const marks = landmarkCards(ctx, lights);
       const near = [...cells(), ...cells()];
       if (mini) { const paint = THEMES[theme].props[mini.type]; near.push({ key: `arena|${theme}|mini|${mini.type}`, paint: () => paint({ kind: mini.type, w: mini.w, h: mini.h, variant: 1 }), kind: mini.type }); }
-      fillScenery(ctx, near, { avoid: (x, y, half) => (ter.dist[vertex(ter, x, y)] ?? 0) > 8 || ter.mat?.[vertex(ter, x, y)] === 1 || hash2(Math.round(x * 2), Math.round(y * 2), 467) > 0.5 || marks.avoid(x, y, half), pit: false });
+      fillScenery(ctx, near, { avoid: (x, y, half) => (ter.dist[vertexAt(ter, x, y)] ?? 0) > 8 || ter.mat?.[vertexAt(ter, x, y)] === 1 || hash2(Math.round(x * 2), Math.round(y * 2), 467) > 0.5 || marks.avoid(x, y, half), pit: false });
     },
     relief: arenaRelief(theme),
     clutter: { tufts: tuftsOf(theme) },

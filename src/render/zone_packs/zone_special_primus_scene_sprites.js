@@ -1,11 +1,6 @@
 // 樞光庭（Zone_Primus，主題 "pivotlight"）HD-2D 景物立牌的像素圖（issue #45；2026-12-09 重畫：docs/hd2d/R8_PIVOTLIGHT.md）：
-//   直角石稜（小的石塊：頂面是兩三塊方形石板、外緣一圈亮線、正面分受光與背光兩個面＋倒角的亮稜、缺角、細裂縫、淡金刻槽）、
-//   折面石屏（一片片真的往前後折的石板：近的折線亮、遠的折線暗，頂緣亮線、鏤空的方格窗、淡金的嵌條、底座）、
-//   刻度柱（六角柱：柱頭的六角頂面、柱身三個面、每面一排長短交錯的淡金刻度、柱礎）、開口環的環石（高的直角石板、一角斜切、淡金縱槽與刻度）、刻度碑（凹進去的碑面、同心方框）。
-// 這一區沒有植物（規格的美術簡報只寫石板、石稜、亮線；終局區「較少材質種類」）：石縫的藍灰細草是地面小物（clutter.tufts），不是立牌。
 // 呼叫者：zone_special_primus_scene.js（照擺放資料或補滿時挑一格）。node 裡可以跑（只用 PixelBuffer）。
-// 色盤照規格 portable/art/zone_briefs.json 的 zone.0008：#282C47 #505D7D #9BABC1 #F4DDAB（「無反光的方形石板」「亮線留在外框」「深色外環和直角石稜界定可走範圍」
-//   「起點有多面刻度柱，途中以折面門廊辨識，首領房使用大型開口環」）。1 單位＝16 像素、深色外框、左上受光（同暮穗林的樹）。每個函式回傳 { buf, ax, ay }（ax／ay＝腳底）。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_special_primus_scene_sprites.js」。
 
 import { PixelBuffer, hash2 } from "../pixel.js";
 

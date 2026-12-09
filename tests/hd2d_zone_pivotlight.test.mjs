@@ -1,44 +1,22 @@
 // HD-2D 樞光庭（Zone_Primus，區域檔名 pivotlight，主題 "pivotlight"）的場景（issue #45；做法 docs/hd2d/D1_ZONE_RECIPE.md、筆記 docs/hd2d/R8_PIVOTLIGHT.md（2026-12-09 重做）、E6_PIVOTLIGHT.md（舊做法））：
-//   1. 各區共用的規則（tests/hd2d_zone_rules.mjs；樞光庭只有 3 間房：起點 0057、門廊 0055、首領房 0054）；
-//   2. 地形照地形補充包 V2：首領房的場地與終局島四周是虛空（沒支撐的邊）、往上的牆比地板明顯高、終局島走道兩旁是高 0 的平台邊；
-//   3. 虛空裡稀稀的方石柱（壓進地形）、規格的大石堆壓進地形、鏡頭那一側的架子塞頂端接近地板的方石；
-//   4. 照規格包的擺放資料放（換成樞光庭的樣子：直角石稜、折面石屏、刻度柱）；浮在半空的拱頂不畫；起點房的多面刻度柱、門廊地板中間的小洞畫得出來；
-//   5. 規格的地標：首領房的大型開口環（環石站在從虛空升起的石台上，南邊缺口）、終局島平台邊的刻度柱（發淡金光）、門廊的門兩旁的折面石屏與門面；
-//   6. 首領（三誓斷界者）在首領房畫得出來；手做的舊樞光庭房間不會出錯；
-//   7. 同一個畫風：每一格景物的外緣是深色外框。
 // 紅燈時：訊息寫哪一間房、哪一個立牌。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「tests/hd2d_zone_pivotlight.test.mjs」。
 
-import { DT } from "../src/sim/world.js";
-import { ASSETS_DEFAULT } from "../src/content/assets.js";
-import { createHd2dView } from "../src/render/hd2d/view.js";
 import { describeLights } from "../src/render/hd2d/lights.js";
-import { buildScenery } from "../src/render/hd2d/scenery.js";
-import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { extents } from "../src/render/hd2d/placed.js";
 import PLACEMENTS from "../src/content/scene_placements/pivotlight.js";
 import SURFACES from "../src/content/scene_surfaces/pivotlight.js";
 import { SURF } from "../src/render/hd2d/surface_field.js";
 import { sharedContent, emptyRoom, bossArena, bossReady } from "./arena.mjs";
-import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
-import { zoneRuleTests } from "./hd2d_zone_rules.mjs";
+import { vertexAt as vertexOf } from "../src/render/hd2d/relief_kit.js";
+import { zoneRuleTests, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 
 const content = sharedContent();
 const zone = content.get("zone.pivotlight");
 const START = zone.params.roomPools.start[0], PORCH = zone.params.roomPools.combat[0], BOSS = zone.params.roomPools.boss[0];
 
-function describe(world, ticks = 1) {
-  const fake = installFakeWindow({ innerWidth: 1280, innerHeight: 720 });
-  try {
-    const backend = fakeBackend();
-    const view = createHd2dView(new FakeCanvas({ width: 1280, height: 720 }), { assets: ASSETS_DEFAULT, content, backend });
-    view.setWorld(world);
-    for (let i = 0; i < ticks; i++) { view.tickCamera(world); view.render(world, DT, "game"); }
-    return backend.last;
-  } finally { fake.restore(); }
-}
-const vertexOf = (ter, x, y) => Math.round((y - ter.y0) / ter.cell) * ter.cols + Math.round((x - ter.x0) / ter.cell);
 const worldOf = (room, seed = 4145) => emptyRoom({ room, seed, encounter: "none" });
-const sceneryOf = (room, seed = 4145) => { const atlas = createAtlas(), world = worldOf(room, seed); return { atlas, world, sc: buildScenery(world, { atlas }) }; };
+const sceneryOf = (room, seed = 4145) => zoneScenery(room, seed);
 const placedOf = (sc) => sc.trees.filter((b) => b.id.startsWith("prop:"));
 
 export default {
@@ -113,7 +91,7 @@ export default {
     t.ok(spire / fog < 0.3, `空隙看得出來：方石柱 ${spire}／虛空 ${fog} 個頂點`);
     t.eq(bad, 0, "鏡頭那一側的方石柱頂端在地板以下");
     t.ok(!sc.trees.some((b) => ter.surf[vertexOf(ter, b.foot.x, b.foot.y)] === SURF.FOG && !ter.mat[vertexOf(ter, b.foot.x, b.foot.y)]), "虛空裡沒有立牌（沒有地）");
-    const fogLook = describe(worldOf(START), 1).post.fog;
+    const fogLook = describeView(worldOf(START), 1).post.fog;
     t.ok(fogLook.color[2] > fogLook.color[0] && fogLook.color[2] < 0.5, `霧的顏色（暗靛）${fogLook.color}`);
     t.ok(fogLook.belowMax >= 0.8, `belowMax ${fogLook.belowMax}`);
   },
@@ -175,14 +153,14 @@ export default {
   "首領（三誓斷界者）在首領房畫得出來（首領是立牌、景物是樞光庭的）": (t) => {
     const w = bossArena("enemy.trioath", { room: BOSS, seed: 4145, scale: { hp: 1, damage: 0 } });
     bossReady(w, "enemy.trioath", { keepAlive: true });
-    const d = describe(w, 3);
+    const d = describeView(w, 3);
     t.ok(d.billboards.some((b) => b.frame.startsWith("enemy.trioath|")), "三誓斷界者是立牌");
     t.ok(d.scenery.trees.some((b) => b.kind === "ringStone"), "首領房有開口環");
   },
 
   "手做的舊樞光庭房間（沒有原版可走格）畫得出來、不會出錯": (t) => {
     for (const id of ["room.pivot_gate", "room.pivot_porch", "room.pivot_ring"]) {
-      const d = describe(emptyRoom({ room: id, seed: 1, encounter: "none" }), 2);
+      const d = describeView(emptyRoom({ room: id, seed: 1, encounter: "none" }), 2);
       t.ok(d && d.scenery, id);
     }
   },

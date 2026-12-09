@@ -1,14 +1,11 @@
-// HD-2D 景物立牌的「照規格包的擺放資料放」（#39 起；各區的場景主題共用）。純資料，node 裡可以跑。
-// 呼叫者：各區場景主題的 plant（src/render/zone_packs/zone_<區>_scene.js）：先放規格包的物件，再用 scenery_fill.js 補滿（補滿時用這裡回傳的 avoid 避開已經放了東西的地方）。
-// 擺放資料：src/content/scene_placements/<區>.js（tools/hd2d/scene_placements.mjs 產生：種類、佔地中心、長寬、朝向、頂端／底部多高）。
-// 規則（docs/hd2d/D1_ZONE_RECIPE.md）：
-//   - 每個物件的「畫法」由主題的 look(物件) 決定（不畫＝null）；1 單位＝16 像素不縮放，所以格的大小照佔地與高度算、再對齊到 8 像素的級距（同樣大小的共用一格，貼圖集的格數有上限）；
-//   - 佔地在畫面上的寬＝格寬；格高＝高度＋佔地前後深度 × top（微俯視看到的頂面）；長的物件（牆、柵欄、一排石頭）沿長邊切成幾塊，每塊一個立牌；
-//   - 腳底在佔地的南緣（前面），所以站在它北邊的角色排在後面（地面深度，depth_rule.js）；後仰半個俯角（決定 17，跟樹同一套：淡出、影子、後製都照這一份）；
-//   - 鏡頭那一側往下掉的斷崖：整個立牌都在地面高度 −0.4 以下才放（決定 18：靠鏡頭那一側不放高的東西）；佔地中心落在可走的地板上的不放（角色會穿過去）。
+// HD-2D 景物立牌的「照規格包的擺放資料放」（#39 起；各區共用）＋地標與首領房一圈東西的位置、拿掉不合地形的立牌。純資料，node 裡可以跑。
+// 呼叫者：各區場景主題的 plant（src/render/zone_packs/zone_<區>_scene.js）；擺放資料 src/content/scene_placements/<區>.js（tools/hd2d/scene_placements.mjs 產生）。
+// 規則（格的大小、切塊、腳底在南緣、後仰、鏡頭那一側 −0.4、地板上的不放）：docs/hd2d/D1_ZONE_RECIPE.md。
 
 import { hash2 } from "../pixel.js";
-import { SCENERY_LEAN, PIT_SHADE } from "./scenery_fill.js";
+import { SCENERY_LEAN, PIT_SHADE, billboard, useCell } from "./scenery_fill.js";
+import { vertexAt } from "./relief_kit.js";
+import { SURF } from "./surface_field.js";
 
 /** 格的像素對齊：96 以下每 8 像素一級，以上每 16 像素一級。 */
 export const snapPx = (px) => (px <= 96 ? Math.max(8, Math.round(px / 8) * 8) : Math.round(px / 16) * 16);
@@ -47,7 +44,7 @@ export function pieces(o, maxPiece) {
  * 回傳 { avoid(x, y, half), count }：avoid＝補滿的時候要不要避開 (x, y)（落在放了東西的佔地裡，含半個立牌寬）。
  */
 export function placeObjects(ctx, objects, look, { idPrefix = "prop" } = {}) {
-  const { terrain: ter, atlas, trees, frames, px: PX } = ctx;
+  const { terrain: ter, trees, px: PX } = ctx;
   const cos = Math.cos((SCENERY_LEAN * Math.PI) / 180);
   const taken = []; // 放了東西的佔地（補滿時避開）
   let n = 0;
@@ -61,30 +58,22 @@ export function placeObjects(ctx, objects, look, { idPrefix = "prop" } = {}) {
       let f, w, h;
       const variant = Math.floor(hash2(Math.round(p.x * 4), Math.round(p.y * 4), 913) * (lk.variants ?? 3));
       if (lk.fixed) {
-        f = atlas.cell(lk.fixed.key, lk.fixed.paint);
+        f = useCell(ctx, lk.fixed.key, lk.fixed.paint);
       } else {
         const wu = Math.min(lk.maxW ?? 10, Math.max(lk.minW ?? 0.5, ex));
         const hu = Math.min(lk.maxH ?? 10, Math.max(lk.minH ?? 0.5, o.h)) + Math.min(ey, lk.maxW ?? 10) * (lk.top ?? 0.55);
         w = snapPx(wu * PX); h = snapPx(hu * PX);
         const key = `${lk.key}|${w}x${h}|${variant}`;
-        f = atlas.cell(key, () => lk.paint(w, h, variant));
+        f = useCell(ctx, key, () => lk.paint(w, h, variant));
       }
-      frames.set(f.key, { w: f.w, h: f.h, ax: f.ax, ay: f.ay });
       const foot = lk.center || lk.fixed ? { x: p.x, y: p.y } : { x: p.x, y: p.y + ey / 2 * 0.85 };
       if (onFloor(ter, foot.x, foot.y)) continue; // 這一塊的腳底在地板上（長的石堆有一截伸到可走範圍）：這一塊不放
       const footH = ter.heightAt(foot.x, foot.y);
-      const k = Math.round((foot.y - ter.y0) / ter.cell) * ter.cols + Math.round((foot.x - ter.x0) / ter.cell);
+      const k = vertexAt(ter, foot.x, foot.y);
       const pit = !ter.walk[k] && !ter.rise[k]; // 鏡頭那一側（往下掉的斷崖，含地板外那一圈平地）
       const above = (f.ay / PX) * cos;
       if (pit && footH + above > -0.4) continue; // 決定 18：靠鏡頭那一側不放會冒出地面的東西
-      trees.push({
-        id: `${idPrefix}:${n++}`, kind: lk.kind, frame: f.key,
-        foot, footH,
-        size: { w: f.w / PX, h: f.h / PX }, anchor: { x: f.ax / f.w, y: f.ay / f.h },
-        flipX: hash2(Math.round(p.x * 4), Math.round(p.y * 4), 917) > 0.5, lean: SCENERY_LEAN, fade: 1, shade: pit ? PIT_SHADE : 1,
-        sortY: foot.y,
-        ...(lk.light ? { light: lk.light } : {}),
-      });
+      trees.push(billboard(f, { id: `${idPrefix}:${n++}`, kind: lk.kind, foot, footH, px: PX, flipX: hash2(Math.round(p.x * 4), Math.round(p.y * 4), 917) > 0.5, shade: pit ? PIT_SHADE : 1, light: lk.light }));
     }
   }
   const avoid = (x, y, half = 0) => taken.some((o) => {
@@ -92,4 +81,75 @@ export function placeObjects(ctx, objects, look, { idPrefix = "prop" } = {}) {
     return Math.abs(dx * ux + dy * uy) <= o.w / 2 + m && Math.abs(-dx * uy + dy * ux) <= o.d / 2 + m;
   });
   return { avoid, count: n };
+}
+
+/**
+ * 拿掉 ctx.trees 從 from 開始那一批裡不合新地形的立牌（擺放資料是照規格的地形擺的）：skip(b, k)＝這一區自己的（例：腳底在深坑、熔溝、雲海裡；k＝腳底的頂點）；
+ * 鏡頭那一側頂端往北推了後仰那一段、平面上落在地板或離地板 rim 單位以內的也拿掉（共用規則 tests/hd2d_zone_rules.mjs：架子上的東西頂端可以接近地板，但不蓋到地板）。
+ */
+export function dropUnfit(ctx, from, { skip = null, rim = 1.5 } = {}) {
+  const ter = ctx.terrain, keep = ctx.trees.slice(0, from);
+  for (const b of ctx.trees.slice(from)) {
+    const k = vertexAt(ter, b.foot.x, b.foot.y);
+    if (skip?.(b, k)) continue;
+    if (!ter.rise[k] && !ter.walk[k]) {
+      const up = b.size.h * b.anchor.y, rad = (b.lean * Math.PI) / 180, kt = vertexAt(ter, b.foot.x, b.foot.y - up * Math.sin(rad));
+      if (ter.walk[kt] || ter.dist[kt] <= rim) continue;
+    }
+    keep.push(b);
+  }
+  ctx.trees.length = 0;
+  ctx.trees.push(...keep);
+}
+
+/**
+ * 地標放在 (ax, ay) 附近：最近的「slope(k) 為真（預設：升高、高 ≥ 0.3）、離地板 lo–hi 單位」的頂點（北邊優先：南邊是鏡頭那一側，距離乘 north）；
+ * 那種點比 flat(k, x, y)（預設：地板外那一圈平地，離地板 0.6–1.4、高 0）的點遠 slack 單位以上就站在平地上。skip(k)＝不考慮（預設：可走格）。回傳 { x, y, d } 或 null。
+ */
+export function nearSlope(ter, ax, ay, lo, hi, { north = 2, slack = 2, skip = (k) => ter.walk[k], slope = (k) => ter.rise[k] && ter.heights[k] >= 0.3, flat = (k) => ter.heights[k] === 0 && ter.dist[k] >= 0.6 && ter.dist[k] <= 1.4 } = {}) {
+  let best = null, near = null;
+  for (let k = 0; k < ter.dist.length; k++) {
+    if (skip(k)) continue;
+    const x = ter.x0 + (k % ter.cols) * ter.cell, y = ter.y0 + Math.floor(k / ter.cols) * ter.cell;
+    const d = Math.hypot(x - ax, (y - ay) * (y > ay ? north : 1));
+    if (slope(k) && ter.dist[k] >= lo && ter.dist[k] <= hi) { if (!best || d < best.d) best = { x, y, d }; }
+    else if (flat(k, x, y)) { if (!near || d < near.d) near = { x, y, d }; }
+  }
+  return best && (!near || best.d <= near.d + slack) ? best : near ?? best;
+}
+
+/** (x, y) 站得住（地標用）：升高那一側、不在地板上、不在沒支撐的邊（霧）裡、高度不在地板以下；offRock＝也不站在壓進地形的大石上。 */
+export function standable(ter, x, y, { offRock = false } = {}) {
+  const k = vertexAt(ter, x, y);
+  return k >= 0 && k < ter.dist.length && ter.rise[k] && !ter.walk[k] && !(offRock && ter.mat[k]) && ter.surf?.[k] !== SURF.FOG && ter.heightAt(x, y) >= -0.05;
+}
+
+/**
+ * 首領房場地外圍一圈的位置（規格的地標：塌陷礦井、破爐環、墨柱、斷桅、冰岩冠）：count 個方向，每 gap 個缺一個（斷續）；south＝sin(角度) 大於它的（南邊鏡頭那一側）不放（null＝都放）。
+ * 每個方向從場地中心 R × from 往外每 step 走到 R × to，probe(x, y, k) 回 "here"（放這裡）、"stop"（這個方向不放）、"rim"（記成退路、繼續找）、其他（繼續）；沒找到 "here" 用第一個退路。
+ * 場地沒有半徑（room.layout.arena.r 是 null）時照房間大小估。回傳 [{ i, x, y }]（i＝第幾個方向）。不是首領房＝[]。
+ */
+export function arenaRing(ctx, { count, gap = 4, south = 0.45, from = 0.6, to = 1.6, step = 0.5 }, probe) {
+  const { room, terrain: ter } = ctx;
+  const arena = room.layout?.arena;
+  if (room.type !== "boss" || !arena) return [];
+  const [cx, cy] = arena.at, out = [];
+  const R = arena.r ?? Math.min(room.w, room.h) * 0.4;
+  for (let i = 0; i < count; i++) {
+    if (i % gap === gap - 1) continue;
+    const a = (i / count) * Math.PI * 2;
+    if (south != null && Math.sin(a) > south) continue;
+    let spot = null, rim = null;
+    for (let r = R * from; r < R * to; r += step) {
+      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, k = vertexAt(ter, x, y);
+      if (k < 0 || k >= ter.dist.length) continue;
+      const v = probe(x, y, k);
+      if (v === "rim") { rim ??= { x, y }; continue; }
+      if (v === "here") spot = { x, y };
+      if (v === "here" || v === "stop") break;
+    }
+    const p = spot ?? rim;
+    if (p) out.push({ i, x: p.x, y: p.y });
+  }
+  return out;
 }

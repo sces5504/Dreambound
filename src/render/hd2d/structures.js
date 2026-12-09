@@ -1,22 +1,15 @@
 // HD-2D 的「構件」（issue #63，地形補充包 V2）：之前不畫的橋、階梯、木樁、船，照規格包的擺放資料拼成一個一個方塊（純資料，node 裡可以跑）。
 // 呼叫者：各區場景主題的 plant（例 zone_ink_scene.js：structures(ctx, 擺放資料)）→ ctx.structures；three_structures.js 照它建一張網格（粗塊面、貼像素圖樣，同 #60 的地形）。
-// 規則（docs/hd2d/R2_SURFACE_CLASSES.md「橋、階梯」）：
-//   - 模擬是平的：中心落在可走格上的橋＝橋面貼著地板（高 0.06），欄杆在橋的兩側、橋墩往下到下面的地形（墨池的水面）——走在橋上的角色照常畫在橋面上；
-//   - 不在可走格上的橋（例：靛痕庭 0007、0008 墨池上的拱橋）照規格的高度另一層（橋面＝頂端 − 欄杆高），橋墩到水面；高過視線上限的切頂（cap，同地形：不擋角色）；
-//   - 階梯：在可走格上＝平的（模擬沒有坡），只畫踏面的邊（一階一條）；不在可走格上＝真的一階一階往下（靠可走格那一端在上面）；
-//   - 木樁（規格的細柱）、船（墨池上）照位置與大小；浮在半空的（底部離地 > 1）不畫。
-// 一個方塊 { x, y, w, d, a, z0, z1, mat, shadeLow? }：中心、沿朝向 a 的長 w 與垂直方向的長 d、底與頂的高度、材質（MATS 的鍵）；shadeLow＝底部暗一點（沒進水裡）。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/hd2d/structures.js」。
 
 import { onFloor } from "./placed.js";
 import { hash2 } from "../pixel.js";
+import { vertexAt } from "./relief_kit.js";
 
 /** 材質（three_structures.js 的圖樣）：木板（橋面，板子橫過走的方向）、木頭（側面、欄杆、木樁、船身）、石頭（階梯、石墩）、石階的踏面。 */
 export const MATS = Object.freeze({ deck: 0, wood: 1, stone: 2, step: 3 });
 
 const RAIL_H = 0.85, RAIL_T = 0.16, POST_T = 0.26, PIER_T = 0.38, DECK_T = 0.28;
-
-/** 地形 ter 在 (x, y) 的頂點序號。 */
-const vtx = (ter, x, y) => Math.round((y - ter.y0) / ter.cell) * ter.cols + Math.round((x - ter.x0) / ter.cell);
 
 /** 局部座標 (u 沿朝向、v 垂直) → 世界。 */
 function at(o, u, v) {
@@ -42,7 +35,7 @@ export function structures(ter, objects, out, { pool = null } = {}) {
 
 /** 地形高度（下面是水面時用水面）。 */
 function groundAt(ter, x, y, pool) {
-  const k = vtx(ter, x, y), h = ter.heightAt(x, y);
+  const k = vertexAt(ter, x, y), h = ter.heightAt(x, y);
   return pool != null && ter.low?.[k] ? Math.max(h, pool) : h;
 }
 
@@ -56,8 +49,8 @@ function bridge(ter, o, out, pool) {
     ext = [-1, 1].map((side) => { for (let e = 0; e <= MAX_EXT; e += 0.25) if (ter.heightAt(...xy(at(o, side * (o.w / 2 + e), 0))) < -0.3) return e; return 0; });
   } else {
     top = o.h - o.b > 1.8 ? o.h - RAIL_H : o.b + 0.3; // 拱橋（規格的碰撞箱含欄杆）／平的吊橋
-    const cap = ter.cap?.[vtx(ter, o.x, o.y)];
-    if (cap != null && !ter.rise[vtx(ter, o.x, o.y)]) top = Math.min(top, Math.max(0.2, cap)); // 鏡頭那一側：切頂，不擋地板上的角色
+    const cap = ter.cap?.[vertexAt(ter, o.x, o.y)];
+    if (cap != null && !ter.rise[vertexAt(ter, o.x, o.y)]) top = Math.min(top, Math.max(0.2, cap)); // 鏡頭那一側：切頂，不擋地板上的角色
     if (ter.heightAt(o.x, o.y) > top) return; // 埋在地形裡
   }
   const z0 = top - DECK_T, W = o.w + ext[0] + ext[1], c = at(o, (ext[1] - ext[0]) / 2, 0);
@@ -82,7 +75,7 @@ const MAX_EXT = 2.25;
 
 /** 階梯：可走格上＝平的踏面邊（模擬沒有坡）；不在可走格上＝一階一階往下，靠可走格那一端在上面。 */
 function stairs(ter, o, out) {
-  const ends = [-1, 1].map((s) => { const p = at(o, (s * o.w) / 2, 0); return ter.dist[vtx(ter, p.x, p.y)] ?? 1e9; });
+  const ends = [-1, 1].map((s) => { const p = at(o, (s * o.w) / 2, 0); return ter.dist[vertexAt(ter, p.x, p.y)] ?? 1e9; });
   const dir = ends[0] <= ends[1] ? 1 : -1; // 往 +u（dir＝1）走是往下
   if (onFloor(ter, o.x, o.y)) {
     const n = Math.max(3, Math.round(o.w / 0.45));
@@ -109,7 +102,7 @@ function post(ter, o, out, pool) {
 
 /** 船（墨池上）：船身＋兩頭收窄＋船艙的暗面。浮在水面上（水面＝pool；沒有水面的地方不畫）。 */
 function boat(ter, o, out, pool) {
-  const k = vtx(ter, o.x, o.y);
+  const k = vertexAt(ter, o.x, o.y);
   if (pool == null || !ter.low?.[k]) return;
   const long = o.w >= o.d, L = long ? o.w : o.d, W = long ? o.d : o.w, a = long ? o.a : o.a + Math.PI / 2;
   const b = { x: o.x, y: o.y, a };

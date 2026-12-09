@@ -1,25 +1,16 @@
 // HD-2D 寂鐘原（Zone_Despair，區域檔名 hushbell，主題 "despair"）的場景（issue #44；2026-12-09 照 #60／#63 的新做法重做；做法 docs/hd2d/D1_ZONE_RECIPE.md、筆記 docs/hd2d/R7_HUSHBELL.md）：
-//   1. 各區共用的規則（tests/hd2d_zone_rules.mjs）：每間房建得出景物、不站在可走格上、鏡頭那一側沒有冒出來的東西、角色不被蓋住、視線不被擋；
-//   2. 效能的預算（這一區碰撞物件最多）：每間房的景物立牌 ≤ 1800、全區的格放得進一頁貼圖集、3D 石塊每間 ≤ 1500 塊；
-//   3. 照規格包的擺放資料放：大石壓進地形、矮石牆／碎牆／台基／碎地板是 3D 石塊（不擋路、不擋角色）、切片岩／斷柱／拱／骨質尖塔是立牌；
-//      靠地板的擋路物件（導航網格為它挖了洞）一定畫（立牌、石塊或大石）；浮在頭上的牆段、平的網、埋在地下的藤、太大的塔頂不畫；高的拱與柱有上限；
-//   4. 地形照補充包：北、東、西明顯高；「沒支撐的邊」是深色的空洞（沒有水、沒有立牌）；鏡頭那一側的架子塞滿頂端接近地板的東西；霧暗、架子不糊；
-//   5. 使用者點名：植物是這一區自己的（沒有綠色、不長在石頭上）、格都是 despair| 的；台地頂、崖面、大石側面的貼圖不是一排排的磚縫；
-//   6. 規格的地標（巨鐘在北邊台地上、小鐘架、白布旗都站得住）；首領（裂冠地龍）與首領前廳；手做的舊房間；同一個畫風（深色外框、不是亮的純色）。
 // 紅燈時：訊息寫哪一間房、哪一個立牌。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「tests/hd2d_zone_despair.test.mjs」。
 
-import { DT } from "../src/sim/world.js";
-import { ASSETS_DEFAULT } from "../src/content/assets.js";
-import { createHd2dView } from "../src/render/hd2d/view.js";
 import { sharedContent, emptyRoom, bossArena, bossReady, advance, idle } from "./arena.mjs";
-import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
+import { vertexAt as vertexOf } from "../src/render/hd2d/relief_kit.js";
 import { buildScenery } from "../src/render/hd2d/scenery.js";
 import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { extents } from "../src/render/hd2d/placed.js";
 import { sceneOf } from "../src/render/hd2d/scene_theme.js";
 import { themeOf } from "../src/render/ground.js";
 import PLACEMENTS from "../src/content/scene_placements/hushbell.js";
-import { zoneRuleTests, zoneRoomIds } from "./hd2d_zone_rules.mjs";
+import { zoneRuleTests, zoneRoomIds, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { SURF } from "../src/render/hd2d/surface_field.js";
 
 const content = sharedContent();
@@ -30,20 +21,8 @@ const ANTE = content.get(BOSS_ROOM).params.antechamber;
 /** 每間房最多幾個景物立牌（暮穗林最多的一間約 1770；寂鐘原的房間大到暮穗林的四倍，補滿要疏一點）。 */
 const MAX_BILLBOARDS = 1800;
 
-/** 搭好的世界交給新畫面畫幾幀，回傳最後一幀的場景描述。 */
-function describe(world, ticks = 1) {
-  const fake = installFakeWindow({ innerWidth: 1280, innerHeight: 720 });
-  try {
-    const backend = fakeBackend();
-    const view = createHd2dView(new FakeCanvas({ width: 1280, height: 720 }), { assets: ASSETS_DEFAULT, content, backend });
-    view.setWorld(world);
-    for (let i = 0; i < ticks; i++) { view.tickCamera(world); view.render(world, DT, "game"); }
-    return backend.last;
-  } finally { fake.restore(); }
-}
-const vertexOf = (ter, x, y) => Math.round((y - ter.y0) / ter.cell) * ter.cols + Math.round((x - ter.x0) / ter.cell);
 const worldOf = (room, seed = 4144) => emptyRoom({ room, seed, encounter: "none" });
-const sceneryOf = (room, seed = 4144) => { const atlas = createAtlas(), world = worldOf(room, seed); return { atlas, world, sc: buildScenery(world, { atlas }) }; };
+const sceneryOf = (room, seed = 4144) => zoneScenery(room, seed);
 /** 照擺放資料放的立牌（補滿的是 tree:／far:）。 */
 const placedOf = (sc) => sc.trees.filter((b) => b.id.startsWith("prop:"));
 const listOf = (room) => PLACEMENTS[room.replace("room.spec_", "")];
@@ -197,7 +176,7 @@ export default {
     const theme = sceneOf("despair"), T = themeOf({ theme: "despair" });
     const mean = (kind) => { let s = 0; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const p = theme.terrainPixel(T, kind, x, y); s += p[0] + p[1] + p[2]; } return s / 4096 / 3; };
     t.ok(mean("cliff") < mean("moss") * 0.85, `低處 ${mean("cliff").toFixed(0)} 比台地頂 ${mean("moss").toFixed(0)} 暗`);
-    const post = describe(worldOf("room.spec_0130"), 1).post;
+    const post = describeView(worldOf("room.spec_0130"), 1).post;
     t.ok(post.fog.color[2] >= post.fog.color[1] && post.fog.color[0] + post.fog.color[1] + post.fog.color[2] < 0.9, `霧的顏色 ${post.fog.color}`);
     t.ok(theme.light.dof.pitNear >= 3, `景深 pitNear ${theme.light.dof.pitNear}`);
   },
@@ -255,10 +234,10 @@ export default {
     const w = bossArena(boss, { room: BOSS_ROOM, seed: 4144, scale: { hp: 1, damage: 0 } });
     bossReady(w, boss);
     t.ok(w.entities.some((e) => e.alive && e.contentId === boss), `${boss} 出場了`);
-    const d = describe(w, 3);
+    const d = describeView(w, 3);
     t.ok(d.billboards.some((b) => b.frame.startsWith(`${boss}|`)), `${boss} 要是立牌`);
     t.ok(d.scenery.trees.some((b) => b.kind === "greatBell"), "首領房有巨鐘");
-    const da = describe(worldOf(ANTE), 2);
+    const da = describeView(worldOf(ANTE), 2);
     t.ok(da.scenery.trees.some((b) => b.frame.startsWith("despair|")), `首領前廳 ${ANTE} 是寂鐘原的景物`);
   },
 
@@ -293,7 +272,7 @@ export default {
     const ids = content.all("room").map((r) => r.id).filter((id) => id.startsWith("room.despair_"));
     t.ok(ids.length >= 5, `舊房間 ${ids.length} 間`);
     for (const id of ids) {
-      const d = describe(emptyRoom({ room: id, seed: 1, encounter: "none" }), 2);
+      const d = describeView(emptyRoom({ room: id, seed: 1, encounter: "none" }), 2);
       t.ok(d && d.scenery, `${id}`);
     }
   },

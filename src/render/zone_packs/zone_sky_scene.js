@@ -1,15 +1,10 @@
 // 風桅群島（Zone_Sky，區域檔名 windmast，主題 "sky"）的 HD-2D 場景主題（issue #43；2026-12-09 照新做法重做：docs/hd2d/R6_WINDMAST.md，舊做法 E4_WINDMAST.md）：浮在雲上的島。
-//   地形（#60 高起來的邊緣＋#63 地形補充包 V2 的逐邊分類）：往上的牆＝一層層灰藍岩層、帶斜裂面的島岩壁（比地板明顯高）；往下的崖＝低一層的島台（「基準面」照往下，basePlane "down"），
-//         鏡頭那一側往下一層架子、塞滿頂端接近地板的島底岩塊與高的風剪松；沒支撐的邊＝雲海的空隙（往下沉進淡藍的霧、只在深處飄幾朵雲）；
-//         規格的大岩（Rock_00x、Cliff_Formation）壓進地形變成 3D 的島岩。土坡頂是被風吹斜的草皮（不是石板，樹才不會像長在磚牆上）。
-//   景物：照擺放資料放（src/content/scene_placements/windmast.js：拱廊石柱整根、擋路的球＝星石、貼地的高柱＝風蝕立石；浮在半空的碎石不畫），
-//         再補滿這一區自己的植物（風剪松、風穗草、雲苔墊）與小島岩；遠處的雲堤；規格的地標：首領房外圍一圈斷桅掛破帆、起點房的短風旗與風燈。
-//   地面小物：草叢用舊畫面主題的高地青草＋地板外那一圈平地的碎石與帆布屑。光：風燈發暖光；霧＝天空的淡藍；架子上的東西不糊（景深）。
 // 呼叫者：zone_sky.js（區域包的 scenes 表）→ ZONE_SCENES → src/render/hd2d/scene_theme.js。介面見 scene_theme.js 檔頭；做法 docs/hd2d/D1_ZONE_RECIPE.md。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_sky_scene.js」。
 
 import { hash2, createVisualRng } from "../pixel.js";
-import { placeObjects } from "../hd2d/placed.js";
-import { fillScenery, SCENERY_LEAN, PIT_SHADE } from "../hd2d/scenery_fill.js";
+import { placeObjects, dropUnfit, standable, arenaRing } from "../hd2d/placed.js";
+import { fillScenery, SCENERY_LEAN, PIT_SHADE, billboard, useCell } from "../hd2d/scenery_fill.js";
 import {
   paintKrummholz, paintPlumeGrass, paintCushion, paintIsleRock, paintArcadeColumn, paintWindStone, paintOrb,
   paintBossMast, paintStartFlag, paintUnderCloud, paintChip,
@@ -18,7 +13,7 @@ import { paintWindLamp } from "./zone_sky_props.js";
 import PLACEMENTS from "../../content/scene_placements/windmast.js";
 import SURFACES from "../../content/scene_surfaces/windmast.js";
 import { PITCH } from "../hd2d/camera.js";
-import { placedStamps, shelfMasses, surfacesOf } from "../hd2d/relief_kit.js";
+import { placedStamps, shelfMasses, surfacesOf, stampRule, vertexAt } from "../hd2d/relief_kit.js";
 import { SURF } from "../hd2d/surface_field.js";
 
 /** 底部離地板超過這個高度、又不是拱廊石柱的物件＝浮在半空的碎石、月亮、扭曲（規格的浮空裝飾）：立牌的腳底一定貼地，畫出來會是插在地上的細長石片，不畫。 */
@@ -28,9 +23,8 @@ export const CLOUD_BANK_DIST = 10;
 /** 雲海（沒支撐的邊）的雲頂端最高在地板下面多少（空隙要看得出來，雲只在深處）。 */
 const GAP_CLOUD_TOP = -1.8;
 
-const vtx = (ter, x, y) => Math.round((y - ter.y0) / ter.cell) * ter.cols + Math.round((x - ter.x0) / ter.cell);
-const surfAt = (ter, x, y) => ter.surf?.[vtx(ter, x, y)] ?? SURF.NONE;
-const distAt = (ter, x, y) => ter.dist[vtx(ter, x, y)] ?? 0;
+const surfAt = (ter, x, y) => ter.surf?.[vertexAt(ter, x, y)] ?? SURF.NONE;
+const distAt = (ter, x, y) => ter.dist[vertexAt(ter, x, y)] ?? 0;
 
 // ---------------------------------------------------------------- 擺放資料 → 立牌
 
@@ -40,7 +34,7 @@ const ORB = { kind: "orb", key: "sky|orb", minW: 0.6, maxW: 2.5, top: 0, center:
 const STONE = { kind: "stone", key: "sky|windstone", paint: (w, h, v) => paintWindStone(w, h, v), variants: 2, minW: 1.4, maxW: 2.2, minH: 3, maxH: 4.4, top: 0.15, center: true };
 
 /** 壓進地形的大岩（issue #60）：規格的崖岩 Cliff_Formation、大岩 Rock_00x（佔地長邊 ≥ 2.2、高 ≥ 0.6）；高度 0.9–5（再高的照 5：島岩壁本來就高）。 */
-const stampOf = (o) => (!["rock", "cliff"].includes(o.k) || /^rock_001/.test(o.n) || Math.max(o.w, o.d) < 2.2 || o.h < 0.6 ? null : { h: Math.min(Math.max(o.h, 0.9), 5) });
+const stampOf = stampRule({ kinds: ["rock", "cliff"], skip: (o) => /^rock_001/.test(o.n), long: 2.2, high: 0.6, clamp: [0.9, 5] });
 
 /**
  * 拱廊石柱：規格的柱子是一節節疊起來的碰撞器（Column_Arch_Alley_01 底 −0.3／1.9／5.8、_03 是 5.7 的柱頭），很多位置只剩上面幾節有碰撞器。
@@ -96,48 +90,31 @@ const BANK_CLOUDS = [40, 48].map((s, v) => ({ key: `sky|bank|${s}|${v}`, paint: 
  * where(x, y, k)＝這一點可不可以放；top＝雲頂最高多高（null＝不限）；回傳放了幾朵。
  */
 function plantClouds(ctx, cells, { step, keep, cluster = 0, where, top = null, shade = 1, idPrefix, salt }) {
-  const { terrain: ter, seed, atlas, trees, frames, px: PX } = ctx;
-  const fs = cells.map((c) => { const f = atlas.cell(c.key, c.paint); frames.set(f.key, { w: f.w, h: f.h, ax: f.ax, ay: f.ay }); return f; });
+  const { terrain: ter, seed, trees, px: PX } = ctx;
+  const fs = cells.map((c) => useCell(ctx, c.key, c.paint));
   const cos = Math.cos((SCENERY_LEAN * Math.PI) / 180);
   let n = 0;
   for (let gy = ter.y0 + 2, j = 0; gy < ter.y0 + (ter.rows - 1) * ter.cell - 2; gy += step, j++) for (let gx = ter.x0 + 2, i = 0; gx < ter.x0 + (ter.cols - 1) * ter.cell - 2; gx += step, i++) {
     if (hash2(i, j, seed + salt) > keep || hash2(i >> 1, j >> 1, seed + salt + 9) < cluster) continue; // cluster：每 2×2 個候選一起留或一起拿掉（雲一團一團，中間的空隙看得到）
-    const x = gx + (hash2(i, j, seed + salt + 1) - 0.5) * step * 0.8, y = gy + (hash2(i, j, seed + salt + 2) - 0.5) * step * 0.8, k = vtx(ter, x, y);
+    const x = gx + (hash2(i, j, seed + salt + 1) - 0.5) * step * 0.8, y = gy + (hash2(i, j, seed + salt + 2) - 0.5) * step * 0.8, k = vertexAt(ter, x, y);
     if (k < 0 || k >= ter.dist.length || !where(x, y, k)) continue;
     const f = fs[Math.floor(hash2(i, j, seed + salt + 3) * fs.length)], footH = ter.heightAt(x, y);
     if (top != null && footH + (f.ay / PX) * cos > top) continue;
-    trees.push({ id: `${idPrefix}:${n++}`, kind: "cloud", frame: f.key, foot: { x, y }, footH, size: { w: f.w / PX, h: f.h / PX }, anchor: { x: f.ax / f.w, y: f.ay / f.h }, flipX: hash2(i, j, seed + salt + 4) > 0.5, lean: SCENERY_LEAN, fade: 1, shade, sortY: y });
+    trees.push(billboard(f, { id: `${idPrefix}:${n++}`, kind: "cloud", foot: { x, y }, footH, px: PX, flipX: hash2(i, j, seed + salt + 4) > 0.5, shade }));
   }
   return n;
 }
 
 // ---------------------------------------------------------------- 規格的地標
 
-/** 這一點站得住（地標用）：不在地板上、不在鏡頭那一側、不在空隙裡、不在大岩上，高度不在地板以下（升高的土坡或地板外那一圈平地）。 */
-function standable(ter, x, y) {
-  const k = vtx(ter, x, y);
-  return k >= 0 && k < ter.dist.length && ter.rise[k] && !ter.walk[k] && !ter.mat[k] && ter.surf?.[k] !== SURF.FOG && ter.heightAt(x, y) >= -0.05;
-}
+/** 這一點站得住（地標用；placed.js standable）：不在地板上、不在鏡頭那一側、不在空隙裡、不在大岩上，高度不在地板以下。 */
+const standOn = (ter, x, y) => standable(ter, x, y, { offRock: true });
 
-/** 首領房：場地外圍一圈斷桅（規格「首領房環繞斷桅」）：從場地中心往外找第一個「站得住、離地板 1.1–4 單位」的點，每 4 根缺 1 根；南邊鏡頭那一側沒有。 */
+/** 首領房：場地外圍一圈斷桅（規格「首領房環繞斷桅」）：從場地中心往外找第一個「站得住、離地板 1.1–4 單位」的點，每 4 根缺 1 根。 */
 function bossMasts(ctx) {
-  const { room, terrain: ter } = ctx;
-  const arena = room.layout?.arena;
-  if (room.type !== "boss" || !arena) return [];
-  const [cx, cy] = arena.at, out = [];
-  const R = arena.r ?? Math.min(room.w, room.h) * 0.4; // 規格的場地沒有半徑：照房間大小估
-  for (let i = 0; i < 20; i++) {
-    if (i % 4 === 3) continue;
-    const a = (i / 20) * Math.PI * 2;
-    for (let r = R * 0.5; r < R * 1.8; r += 0.25) {
-      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, k = vtx(ter, x, y);
-      if (k < 0 || k >= ter.dist.length || ter.dist[k] < 1.1 || !standable(ter, x, y)) continue;
-      if (ter.dist[k] > 4) break;
-      out.push({ k: "mast", n: "BrokenMast", x, y, w: 1, d: 1, a: 0, h: 5, b: 0 });
-      break;
-    }
-  }
-  return out;
+  const ter = ctx.terrain;
+  return arenaRing(ctx, { count: 20, south: null, from: 0.5, to: 1.8, step: 0.25 }, (x, y, k) => (ter.dist[k] < 1.1 || !standOn(ter, x, y) ? null : ter.dist[k] > 4 ? "stop" : "here"))
+    .map(({ x, y }) => ({ k: "mast", n: "BrokenMast", x, y, w: 1, d: 1, a: 0, h: 5, b: 0 }));
 }
 const BOSS_MAST = { kind: "mast", fixed: { key: "sky|bossmast", paint: () => paintBossMast(0) } };
 
@@ -149,7 +126,7 @@ function startFlag(ctx) {
   for (let k = 0; k < ter.dist.length; k++) {
     if (ter.dist[k] < 0.9 || ter.dist[k] > 2.6) continue;
     const x = ter.x0 + (k % ter.cols) * ter.cell, y = ter.y0 + Math.floor(k / ter.cols) * ter.cell;
-    if (!standable(ter, x, y) || !standable(ter, x - 1.2, y + 0.2)) continue;
+    if (!standOn(ter, x, y) || !standOn(ter, x - 1.2, y + 0.2)) continue;
     const d = Math.hypot((x - room.heroSpawn.x) * 1.4, (y - room.heroSpawn.y) * (y > room.heroSpawn.y ? 2 : 1));
     if (!best || d < best.d) best = { x, y, d };
   }
@@ -162,24 +139,6 @@ function startFlag(ctx) {
 const LAMP_LIGHT = { r: 3, color: [1, 0.82, 0.5], intensity: 0.5, lift: 1.6 };
 const FLAG = { kind: "flag", fixed: { key: "sky|flag", paint: () => paintStartFlag(1) } };
 const LAMP = { kind: "lamp", fixed: { key: "sky|lamp", paint: () => paintWindLamp() }, light: LAMP_LIGHT };
-
-/**
- * 擺放資料放下去的立牌，拿掉不合新地形的（從 from 開始）：腳底在空隙裡的（雲海裡沒有地）、鏡頭那一側頂端往北推了後仰那一段在平面上落在地板上的（#60 的共用規則）。
- */
-function dropUnfit(ctx, from) {
-  const ter = ctx.terrain, keep = ctx.trees.slice(0, from);
-  for (const b of ctx.trees.slice(from)) {
-    const k = vtx(ter, b.foot.x, b.foot.y);
-    if (ter.surf?.[k] === SURF.FOG && b.kind !== "orb") continue;
-    if (!ter.rise[k] && !ter.walk[k]) {
-      const up = b.size.h * b.anchor.y, rad = (b.lean * Math.PI) / 180, kt = vtx(ter, b.foot.x, b.foot.y - up * Math.sin(rad));
-      if (ter.walk[kt] || ter.dist[kt] <= 1.6) continue;
-    }
-    keep.push(b);
-  }
-  ctx.trees.length = 0;
-  ctx.trees.push(...keep);
-}
 
 // ---------------------------------------------------------------- 地形
 
@@ -311,9 +270,9 @@ export const SKY_SCENE = {
     const { columns, rest } = groupColumns(PLACEMENTS[ctx.room.specRoom?.slice(5)] ?? []);
     const placed = placeObjects(ctx, [...rest, ...columns, ...bossMasts(ctx)], (o) => (o.k === "mast" ? BOSS_MAST : look(o)));
     const marks = placeObjects(ctx, startFlag(ctx), (o) => (o.k === "lamp" ? LAMP : FLAG), { idPrefix: "flag" });
-    dropUnfit(ctx, from);
+    dropUnfit(ctx, from, { skip: (b, k) => ter.surf?.[k] === SURF.FOG && b.kind !== "orb", rim: 1.6 }); // 空隙裡沒有地（擋路的星石照放：蓋住地板上的洞）
     const taken = (x, y, half) => placed.avoid(x, y, half) || marks.avoid(x, y, half);
-    const bare = (x, y) => { const k = vtx(ter, x, y); return ter.mat?.[k] === 1 || ter.surf?.[k] === SURF.FOG; }; // 大岩上、空隙裡不種
+    const bare = (x, y) => { const k = vertexAt(ter, x, y); return ter.mat?.[k] === 1 || ter.surf?.[k] === SURF.FOG; }; // 大岩上、空隙裡不種
     const near = (x, y) => distAt(ter, x, y) < CLOUD_BANK_DIST;
     // ①高起來的土坡（往上的牆、沒判定、被包住的土丘）
     let n = fillScenery(ctx, FILL_UP, { avoid: (x, y, half) => !near(x, y) || surfAt(ter, x, y) === SURF.FLOOR_LOW || bare(x, y) || taken(x, y, half), pit: false });

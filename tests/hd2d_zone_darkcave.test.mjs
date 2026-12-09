@@ -1,25 +1,14 @@
 // HD-2D 礦潮穴的場景（issue #40；做法 docs/hd2d/D1_ZONE_RECIPE.md）：
-//   1. 各區共用的規則（tests/hd2d_zone_rules.mjs）：每間房建得出景物、不站在可走格上、鏡頭那一側沒有冒出來的東西、角色不被蓋住、視線不被擋；
-//   2. 擺放資料的名字分對：規格包的石筍叫 Stal1–Stal9（分成 stalactite，不是 other）；
-//   3. 照規格包的擺放資料放：戰鬥房有石筍、礦晶簇、岩石；青／紫／白的礦晶發冷光；掛在洞頂的鐘乳石（底部離地 > 2.5）不畫；首領房與前廳有礦架、鐵籠；
-//   4. 規格的地標：首領房外圍一圈斷續的「塌陷礦井」（斷掉的支架與岩柱；南邊鏡頭那一段不放）、起點房的採掘棚、商人房的黃銅秤；
-//   5. 首領（提燈探者）在首領房畫得出來、首領前廳也是；手做的舊房間（沒有原版可走格）不會出錯；
-//   6. 同一個畫風：每一格景物都有深色外框、顏色不是亮的純色（跟暮穗林的樹、靛痕庭的石頭同一套畫法）；
-//   7. #40 重做（#60／#63 的新做法）：深坑只在補充包有「沒支撐的邊」的房間、深坑裡不種東西；北、東、西的岩壁比地板明顯高（基準面的往下的崖當沒判定）；
-//      大石壓進地形；能走的鷹架與橋是木板構件；地標不站在坑裡；補滿只用這一區自己的東西（石筍、濕石、穴菇、晶簇），折梯不畫成石階。
 // 紅燈時：訊息寫哪一間房、哪一個立牌。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「tests/hd2d_zone_darkcave.test.mjs」。
 
-import { DT } from "../src/sim/world.js";
-import { ASSETS_DEFAULT } from "../src/content/assets.js";
-import { createHd2dView } from "../src/render/hd2d/view.js";
 import { buildScenery } from "../src/render/hd2d/scenery.js";
 import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { describeLights } from "../src/render/hd2d/lights.js";
 import { classify } from "../tools/hd2d/scene_placements_core.mjs";
 import PLACEMENTS from "../src/content/scene_placements/darkcave.js";
 import { sharedContent, emptyRoom, bossArena, bossReady, advance, idle } from "./arena.mjs";
-import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
-import { zoneRuleTests } from "./hd2d_zone_rules.mjs";
+import { zoneRuleTests, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { SURF } from "../src/render/hd2d/surface_field.js";
 import { MATS } from "../src/render/hd2d/structures.js";
 
@@ -28,18 +17,7 @@ const zone = content.get("zone.darkcave");
 const BOSS_ROOM = zone.params.roomPools.boss[0];
 const ANTE = content.get(BOSS_ROOM).params.antechamber;
 
-/** 搭好的世界交給新畫面畫幾幀，回傳最後一幀的場景描述。 */
-function describe(world, ticks = 1) {
-  const fake = installFakeWindow({ innerWidth: 1280, innerHeight: 720 });
-  try {
-    const backend = fakeBackend();
-    const view = createHd2dView(new FakeCanvas({ width: 1280, height: 720 }), { assets: ASSETS_DEFAULT, content, backend });
-    view.setWorld(world);
-    for (let i = 0; i < ticks; i++) { view.tickCamera(world); view.render(world, DT, "game"); }
-    return backend.last;
-  } finally { fake.restore(); }
-}
-const sceneryOf = (room, seed = 4140) => { const atlas = createAtlas(); return { atlas, sc: buildScenery(emptyRoom({ room, seed, encounter: "none" }), { atlas }) }; };
+const sceneryOf = (room, seed = 4140) => zoneScenery(room, seed);
 
 export default {
   ...zoneRuleTests("zone.darkcave", { minBillboards: 5 }), // #40 重做：補充包說商人房 0123、0124、0126 幾乎整圈是「沒支撐的邊」（深坑，不種東西），只剩黃銅秤與坑邊的幾個小東西
@@ -106,17 +84,17 @@ export default {
     w.hero.x = ax; w.hero.y = ay + 6; // 首領房的入口在場地南邊 25 單位外：直接站到場地上
     bossReady(w, boss, { walk: 20, keepAlive: true });
     advance(w, 30, idle());
-    const d = describe(w, 3);
+    const d = describeView(w, 3);
     t.ok(d.billboards.some((b) => b.frame.startsWith(`${boss}|`)), `${boss} 要是立牌`);
     t.ok(d.scenery.trees.some((b) => b.frame.startsWith("dc|")), "首領房要是礦潮穴的景物");
-    const da = describe(emptyRoom({ room: ANTE, seed: 4140, encounter: "none" }), 2);
+    const da = describeView(emptyRoom({ room: ANTE, seed: 4140, encounter: "none" }), 2);
     t.ok(da.scenery.trees.filter((b) => b.id.startsWith("prop:")).length >= 10, `首領前廳 ${ANTE} 照擺放資料放了東西`);
   },
 
   "手做的舊礦潮穴房間（沒有原版可走格）畫得出來、不會出錯": (t) => {
     const ids = content.all("room").filter((r) => r.params.theme === "darkcave" && !r.id.startsWith("room.spec_")).map((r) => r.id);
     for (const id of ids) {
-      const d = describe(emptyRoom({ room: id, seed: 1, encounter: "none" }), 2);
+      const d = describeView(emptyRoom({ room: id, seed: 1, encounter: "none" }), 2);
       t.ok(d && d.scenery, `${id}`);
     }
   },

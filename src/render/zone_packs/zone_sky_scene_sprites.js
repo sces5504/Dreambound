@@ -1,12 +1,6 @@
 // 風桅群島（Zone_Sky，主題 "sky"）HD-2D 景物立牌的像素圖（issue #43；2026-12-09 照新做法重做，docs/hd2d/R6_WINDMAST.md）：
-//   這一區自己的植物——風剪松（被西風削成旗形的矮松：樹幹往東歪、枝葉只長在東邊、一片片扁平往東拖）、風穗草（銀白的穗被風吹斜）、雲苔墊（青藍的苔墊開米白小花）；
-//   島岩（有斷面的灰藍岩塊：受光面、背光面、斜的裂面、上緣一點地衣）、拱廊的石柱（整根：柱礎、有凹槽的柱身、柱頭、裂縫）、風蝕的立石（擺放資料的 galaxyProp）、
-//   星石（擋路的球）、斷桅掛破帆（首領房）、起點的風旗、島下的雲、地上的碎石與帆布屑。
-//   不借別區的樹與岩石（暮穗林的 paintCanopy／paintTrunk、scenery_kit 的 paintRock／paintColumn／paintStele 都不用）；雲、風燈是舊畫面同一區的畫法（zone_sky_props.js）。
 // 呼叫者：zone_sky_scene.js（照擺放資料或補滿時挑一格）。node 裡可以跑（只用 PixelBuffer）。
-// 色盤照規格 portable/art/zone_briefs.json 的 zone.0003：#34415C #769DB2 #BED3CF #ECE3BD（「浮台由灰白石板及青苔接合，雲層用緩慢的深淺面」
-//   「浮台邊使用實線岩壁和落差色」「起點繫短風旗，商人以帆布棚辨識，首領房環繞斷桅」）。1 單位＝16 像素、深色外框、左上受光；風從西邊吹（樹、草、旗都往東）。
-// 每個函式回傳 { buf, ax, ay }（ax／ay＝腳底）。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_sky_scene_sprites.js」。
 
 import { PixelBuffer, hash2 } from "../pixel.js";
 import { paintCloud } from "./zone_sky_props.js";

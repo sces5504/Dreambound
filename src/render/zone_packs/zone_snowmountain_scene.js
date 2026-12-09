@@ -1,14 +1,9 @@
 // 霜燧峰（Zone_SnowMountain，主題 "snowmountain"）的 HD-2D 場景主題（issue #42；2026-12-09 照新做法重做：docs/hd2d/R4_FROSTFLINT.md）：積雪的山脊。
-//   地形（#60 高起來的邊緣＋#63 地形補充包 V2 的逐邊分類）：往上的牆＝一層層斜的藍灰岩層、上緣積雪的山壁；往下的崖＝鏡頭那一側一層架子塞滿矮雪松、其他方向是低一層的雪地；
-//         沒支撐的邊＝規格的「深裂縫」（往下到冷霧裡、不種東西）；同高不可走＝淺 0.3 的冰湖（relief.flat）；沒判定照決定 24–26；大的碎岩、雪崖壓進地形變成積雪的 3D 大石。
-//   景物：照規格包碰撞物件的擺放資料放（src/content/scene_placements/frostflint.js：冰晶、黑曜石晶簇、圖騰柱、浮冰、石碑、柵欄、木桶、柴堆、木板堆），
-//         再補滿一層（積雪的雪松、覆雪的矮杜松、小石頭、小冰晶）；構件：首領前廳的木橋、首領房場地邊一圈欄杆、木樁、階梯；
-//         規格的地標：首領房外圍一圈冰岩冠、起點房的矮石避風牆、商人的暖布包。
-//   地形貼圖：土坡＝低對比的雪面夾短短的藍灰石脊；低處＝暗的藍灰雪；冰湖＝藍灰的冰、長裂紋。地面小物：覆雪枯草＋地板外的小雪堆與冰屑。光：大的冰晶發冷光；霧＝冷的藍灰。
 // 呼叫者：zone_snowmountain.js（區域包的 scenes 表）→ ZONE_SCENES → src/render/hd2d/scene_theme.js。介面見 scene_theme.js 檔頭；做法 docs/hd2d/D1_ZONE_RECIPE.md。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_snowmountain_scene.js」。
 
 import { hash2, createVisualRng, PixelBuffer } from "../pixel.js";
-import { placeObjects, onFloor } from "../hd2d/placed.js";
+import { placeObjects, onFloor, dropUnfit, standable, arenaRing } from "../hd2d/placed.js";
 import { fillScenery } from "../hd2d/scenery_fill.js";
 import { paintColumn, paintFence } from "../sprites/scenery_kit.js";
 import {
@@ -20,7 +15,7 @@ import PLACEMENTS from "../../content/scene_placements/frostflint.js";
 import SURFACES from "../../content/scene_surfaces/frostflint.js";
 import { PITCH } from "../hd2d/camera.js";
 import { structures } from "../hd2d/structures.js";
-import { placedStamps, shelfMasses, surfacesOf } from "../hd2d/relief_kit.js";
+import { placedStamps, shelfMasses, surfacesOf, stampRule, vertexAt } from "../hd2d/relief_kit.js";
 import { SURF } from "../hd2d/surface_field.js";
 import { CLS, DIRS, decodeRuns } from "../hd2d/surface_codec.js";
 
@@ -82,35 +77,14 @@ function look(o) {
   return { kind: "rock", key: "snow|rock", paint: (w, h, v) => paintSnowRock(w, h, v), maxPiece: 5, minW: 0.8, maxW: 5.5, minH: 0.6, maxH: 4, top: 0.55 };
 }
 
-/** 地形頂點的序號、這一點是不是「不在鏡頭那一側、不在地板上、不在低處」（地標站得住的地方：升高的土坡或地板外那一圈平地）。 */
-const vtx = (ter, x, y) => Math.round((y - ter.y0) / ter.cell) * ter.cols + Math.round((x - ter.x0) / ter.cell);
-function standable(ter, x, y) {
-  const k = vtx(ter, x, y);
-  return k >= 0 && k < ter.dist.length && ter.rise[k] && !ter.walk[k] && ter.heightAt(x, y) >= -0.05 && ter.surf?.[k] !== SURF.FOG;
-}
-
 /**
  * 首領房：場地外圍一圈冰岩冠（規格「首領房以冰岩冠環繞」）：從場地中心往外找第一個「站得住、離地板 1–4 單位」的點，每隔一段缺一個。
  * 補充包說冬王的場地是一塊圓台（場地邊一圈欄杆、外面往下），所以冰岩冠多半站在欄杆外那一圈平地上；鏡頭那一側（南半圈）不放。
  */
 function bossCrowns(ctx) {
-  const { room, terrain: ter } = ctx;
-  const arena = room.layout?.arena;
-  if (room.type !== "boss" || !arena) return [];
-  const [cx, cy] = arena.at, out = [];
-  const R = arena.r ?? Math.min(room.w, room.h) * 0.4; // 規格的場地沒有半徑：照房間大小估
-  for (let i = 0; i < 24; i++) {
-    if (i % 3 === 2) continue;
-    const a = (i / 24) * Math.PI * 2;
-    for (let r = R * 0.5; r < R * 1.6; r += 0.25) {
-      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, k = vtx(ter, x, y);
-      if (k < 0 || k >= ter.dist.length || ter.dist[k] < 1.1 || !standable(ter, x, y)) continue;
-      if (ter.dist[k] > 4) break;
-      out.push({ k: "crown", n: "IceCrown", x, y, w: 2.6, d: 1.6, a: 0, h: 2.4 + hash2(i, 5, 79) * 0.8, b: 0 });
-      break;
-    }
-  }
-  return out;
+  const ter = ctx.terrain; // 規格的場地沒有半徑：照房間大小估（arenaRing）
+  return arenaRing(ctx, { count: 24, gap: 3, south: null, from: 0.5, step: 0.25 }, (x, y, k) => (ter.dist[k] < 1.1 || !standable(ter, x, y) ? null : ter.dist[k] > 4 ? "stop" : "here"))
+    .map(({ i, x, y }) => ({ k: "crown", n: "IceCrown", x, y, w: 2.6, d: 1.6, a: 0, h: 2.4 + hash2(i, 5, 79) * 0.8, b: 0 }));
 }
 const CROWN = { kind: "crown", key: "snow|crown", paint: (w, h, v) => paintIceCrown(w, h, v), variants: 2, minW: 2.6, maxW: 2.6, minH: 2.4, maxH: 3.2, top: 0.3, center: true, light: { r: 3, color: [0.55, 0.8, 1], intensity: 0.4, lift: 1.2 } };
 
@@ -130,16 +104,16 @@ function arenaRailing(ctx) {
     bins[s].push(Math.hypot(x - cx, y - cy));
   }
   const at = (s) => { const r = bins[s].reduce((a, v) => a + v, 0) / bins[s].length, a = ((s + 0.5) / SECTORS) * Math.PI * 2; return { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r }; };
-  const capAt = (x, y, z) => { const k = vtx(ter, x, y); return ter.rise[k] ? z : Math.min(z, Math.max(0.2, ter.cap[k])); };
+  const capAt = (x, y, z) => { const k = vertexAt(ter, x, y); return ter.rise[k] ? z : Math.min(z, Math.max(0.2, ter.cap[k])); };
   for (let s = 0; s < SECTORS; s++) {
     if (!bins[s].length) continue;
     const p = at(s), g = ter.heightAt(p.x, p.y);
-    if (ter.walk[vtx(ter, p.x, p.y)]) continue; // 場地入口（樓梯）那一段：欄杆會落在走道上，不立
+    if (ter.walk[vertexAt(ter, p.x, p.y)]) continue; // 場地入口（樓梯）那一段：欄杆會落在走道上，不立
     if (s % 2 === 0) ctx.structures.push({ x: p.x, y: p.y, w: 0.24, d: 0.24, a: 0, z0: g - 0.05, z1: capAt(p.x, p.y, 1.05), mat: 1 }); // 柱子（MATS.wood）
     const n = (s + 1) % SECTORS;
     if (!bins[n].length) continue;
     const q = at(n), mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
-    if (ter.walk[vtx(ter, q.x, q.y)] || ter.walk[vtx(ter, mx, my)]) continue;
+    if (ter.walk[vertexAt(ter, q.x, q.y)] || ter.walk[vertexAt(ter, mx, my)]) continue;
     const len = Math.hypot(q.x - p.x, q.y - p.y) + 0.05, ang = Math.atan2(q.y - p.y, q.x - p.x);
     const top = capAt(mx, my, 0.95);
     ctx.structures.push({ x: mx, y: my, w: len, d: 0.14, a: ang, z0: top - 0.14, z1: top, mat: 1 }); // 上面的橫木
@@ -180,24 +154,6 @@ function merchantCloth(ctx) {
 const CLOTH = { kind: "cloth", key: "snow|cloth", paint: (w, h, v) => paintClothBundle(w, h, v), variants: 2, minW: 1.6, maxW: 1.6, minH: 1, maxH: 1, top: 0.5, center: true };
 
 /**
- * 擺放資料放下去的立牌，拿掉不合新地形的（從 from 開始）：站在裂縫裡的、鏡頭那一側頂端往北推了後仰那一段在平面上落在地板上的（#60 的共用規則：架子上的東西頂端可以接近地板，但不蓋到地板）。
- */
-function dropUnfit(ctx, from) {
-  const ter = ctx.terrain, keep = ctx.trees.slice(0, from);
-  for (const b of ctx.trees.slice(from)) {
-    const k = vtx(ter, b.foot.x, b.foot.y);
-    if (EMPTY_CREVASSE && ter.surf?.[k] === SURF.FOG) continue;
-    if (!ter.rise[k] && !ter.walk[k]) {
-      const up = b.size.h * b.anchor.y, rad = (b.lean * Math.PI) / 180, kt = vtx(ter, b.foot.x, b.foot.y - up * Math.sin(rad));
-      if (ter.walk[kt] || ter.dist[kt] <= 1.6) continue;
-    }
-    keep.push(b);
-  }
-  ctx.trees.length = 0;
-  ctx.trees.push(...keep);
-}
-
-/**
  * 擺放資料裡名字分錯、或構件（structures.js）會認錯的幾種，交給構件之前換成對的種類（KIND_RULES 不動：別區並行時不會撞）：
  *   BridgeMiddle（Bridge「gem」iddle 被分到 crystal）＝真的橋（首領前廳整條走道是一座跨在裂縫上的橋）；
  *   pf_plankpile（木板堆，分到 bridge）＝立牌、不是橋面；BridgePontoon（0.1 寬、分到 bridge）＝木樁；col／collider（看不見的碰撞方塊）不畫。
@@ -217,7 +173,7 @@ const STRUCTURE_COLORS = {
 };
 
 /** 壓進地形的大石（issue #60）：碎岩、雪崖、礫石堆，佔地長邊 ≥ 2.2、高 ≥ 0.6；高度 0.9–5（小的照舊是立牌）。冰晶、浮冰、圖騰不壓（照舊是立牌）。 */
-const stampOf = (o) => (!["rock", "ice", "cliff", "wall"].includes(o.k) || /floe/i.test(o.n) || o.k === "wall" && /log/i.test(o.n) || Math.max(o.w, o.d) < 2.2 || o.h < 0.6 || o.b > 1 ? null : { h: Math.min(Math.max(o.h, 0.9), 5) });
+const stampOf = stampRule({ kinds: ["rock", "ice", "cliff", "wall"], skip: (o) => /floe/i.test(o.n) || (o.k === "wall" && /log/i.test(o.n)), long: 2.2, high: 0.6, maxB: 1, clamp: [0.9, 5] });
 
 /**
  * 高起來的邊緣（issue #60）＋逐邊表面分類（issue #63，地形補充包 V2）：要換樣子只改這一段。
@@ -342,11 +298,11 @@ export const SNOW_SCENE = {
     const from = ctx.trees.length;
     const placed = placeObjects(ctx, [...spec, ...bossCrowns(ctx)], (o) => (o.k === "crown" ? CROWN : look(o)));
     const marks = placeObjects(ctx, [...startWindbreak(ctx), ...merchantCloth(ctx)], (o) => (o.k === "cloth" ? CLOTH : WINDBREAK), { idPrefix: "mark" });
-    dropUnfit(ctx, from);
+    dropUnfit(ctx, from, { skip: (b, k) => EMPTY_CREVASSE && ctx.terrain.surf?.[k] === SURF.FOG, rim: 1.6 }); // 站在裂縫裡的拿掉
     structures(ctx.terrain, spec.map((o) => structureKind(o, ctx.terrain)), ctx.structures); // 橋、木樁、階梯（issue #63）
     arenaRailing(ctx);
     const ter = ctx.terrain;
-    const bare = (x, y) => { const k = vtx(ter, x, y); return ter.mat?.[k] === 1 || ter.low?.[k] === 1 || (EMPTY_CREVASSE && ter.surf?.[k] === SURF.FOG); }; // 大石上、冰面上、裂縫裡（EMPTY_CREVASSE）不種
+    const bare = (x, y) => { const k = vertexAt(ter, x, y); return ter.mat?.[k] === 1 || ter.low?.[k] === 1 || (EMPTY_CREVASSE && ter.surf?.[k] === SURF.FOG); }; // 大石上、冰面上、裂縫裡（EMPTY_CREVASSE）不種
     fillScenery(ctx, FILL, { avoid: (x, y, half) => placed.avoid(x, y, half) || marks.avoid(x, y, half) || bare(x, y), shelf: true });
   },
   terrainPixel,

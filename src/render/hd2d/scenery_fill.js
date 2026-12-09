@@ -1,14 +1,11 @@
-// HD-2D 景物立牌的「照地形密密種一層」（#32 暮穗林種樹的做法，#39 起給每區的場景主題共用）。純資料，node 裡可以跑。
-// 呼叫者：各區的場景主題的 plant（src/render/zone_packs/zone_<區>_scene.js），例：暮穗林只用這個種樹；靛痕庭先放規格包的物件（placed.js）再用這個補滿。
-// 擺法（issue #32、#52；docs/hd2d/S4_DUSKHUSK_TERRAIN.md、F2_TERRAIN_FIXES.md）：每 1.5 單位一個候選位置再抖動，雜湊決定種不種、哪一種、翻不翻（同一間房同一個種子結果一樣）——
-//   升高的土坡：離可走格至少「半個立牌寬＋半格」（左右才不會蓋到地板的邊），靠近地板密、深處疏，不種在土坡跟斷崖的交界；
-//   被可走範圍包在中間的土丘（terrain.enclosed）：只種窄的（半寬 ≤ narrowHalf）、間距放寬；
-//   鏡頭那一側往下掉的斷崖底：整個立牌（含後仰）都在地面高度 −0.4 以下，暗一點（決定 18：靠鏡頭那一側不放高的東西）；
-//   逐邊分類的「低一層的地面」（issue #63，terrain.surf＝FLOOR_LOW：往下的崖、非鏡頭那一側）：同土坡的密度，樹從低處長上來。
+// HD-2D 景物立牌的「照地形密密種一層」（#32 暮穗林種樹的做法，#39 起每區共用）＋立牌的共用零件（billboard、useCell、坑邊稀稀種一點 rimFill）。純資料，node 裡可以跑。
+// 呼叫者：各區場景主題的 plant（src/render/zone_packs/zone_<區>_scene.js）、placed.js、room_obstacles.js。
+// 擺法（土坡、中間的土丘、斷崖底、架子、低一層的地面）：docs/hd2d/S4_DUSKHUSK_TERRAIN.md、F2_TERRAIN_FIXES.md、R1_RAISED_TERRAIN.md、R2_SURFACE_CLASSES.md。
 
 import { hash2 } from "../pixel.js";
 import { PITCH } from "./camera.js";
 import { SURF } from "./surface_field.js";
+import { vertexAt } from "./relief_kit.js";
 
 /** 高的景物立牌後仰的角度：俯角的一半（docs/HD2D.md 決定 17）。後製（three_post.js）照這個角度從深度還原樹上的點。 */
 export const SCENERY_LEAN = PITCH / 2;
@@ -21,6 +18,26 @@ const NARROW_HALF = 2.3, MID_TRUNK = 0.6;
 export const SHELF_SHADE = 0.8;
 /** 低一層的森林地面（issue #63：往下的崖、非鏡頭那一側）上的樹：根在地板下面、樹冠高過地板，暗一點點。 */
 export const LOW_SHADE = 0.86;
+
+/**
+ * 一個景物立牌（欄位與順序同 scenery.js 的樹；場景描述的快照照這個順序記）：f＝貼圖集的格；foot＝腳底；px＝1 單位幾像素；
+ * dropPx＝圖的錨點在腳底往南幾像素（舊畫面 blit 的位置，room_obstacles.js）；light＝會發光（選用）。
+ */
+export function billboard(f, { id, kind, foot, footH, px, flipX = false, shade = 1, dropPx = 0, light = null }) {
+  return {
+    id, kind, frame: f.key, foot, footH,
+    size: { w: f.w / px, h: f.h / px }, anchor: { x: f.ax / f.w, y: (f.ay - dropPx) / f.h },
+    flipX, lean: SCENERY_LEAN, fade: 1, shade, sortY: foot.y,
+    ...(light ? { light } : {}),
+  };
+}
+
+/** 拿貼圖集的一格（第一次才畫）並記進場景用到的格（ctx.frames）。 */
+export function useCell(ctx, key, paint) {
+  const f = ctx.atlas.cell(key, paint);
+  ctx.frames.set(f.key, { w: f.w, h: f.h, ax: f.ax, ay: f.ay });
+  return f;
+}
 
 /** 平面上 (x, y) 在不在鏡頭那一側的下沉處（不是可走格、不在平的那一圈、不是升高那一側）。 */
 function sunken(ter, x, y) {
@@ -67,13 +84,8 @@ export function nearWalk(ter, x, y, r) {
  * idPrefix＝立牌的 id 開頭（預設 "tree"；暮穗林的快照靠它）。種的立牌推進 ctx.trees，用到的格記進 ctx.frames。
  */
 export function fillScenery(ctx, cells, { avoid = null, pit = true, shelf = false, idPrefix = "tree", start = 0 } = {}) {
-  const { terrain: ter, seed, atlas, trees, frames, px: PX } = ctx;
-  const variants = [];
-  for (const c of cells) {
-    const f = atlas.cell(c.key, c.paint);
-    variants.push({ f, kind: c.kind ?? "tree" });
-    frames.set(f.key, { w: f.w, h: f.h, ax: f.ax, ay: f.ay });
-  }
+  const { terrain: ter, seed, trees, px: PX } = ctx;
+  const variants = cells.map((c) => ({ f: useCell(ctx, c.key, c.paint), kind: c.kind ?? "tree" }));
   const narrow = variants.filter((v) => v.f.w / PX / 2 <= NARROW_HALF); // 中間的小土丘只種窄的
   const cos = Math.cos((SCENERY_LEAN * Math.PI) / 180);
   const { cell, x0, y0, cols, rows } = ter;
@@ -91,7 +103,7 @@ export function fillScenery(ctx, cells, { avoid = null, pit = true, shelf = fals
     const pick = pitShelf ? shelfPick(ter, variants, x, y, PX, cos, hash2(i, j, seed + 9)) : pool[Math.floor(hash2(i, j, seed + 9) * pool.length)];
     if (!pick) continue;
     const { f, kind } = pick;
-    const w = f.w / PX, h = f.h / PX, half = w * Math.max(f.ax / f.w, 1 - f.ax / f.w);
+    const w = f.w / PX, half = w * Math.max(f.ax / f.w, 1 - f.ax / f.w);
     const above = (f.ay / PX) * cos; // 腳底以上的高度（後仰之後）
     let shade = 1;
     if (ter.surf?.[k] === SURF.FLOOR_LOW) {
@@ -121,14 +133,29 @@ export function fillScenery(ctx, cells, { avoid = null, pit = true, shelf = fals
       shade = PIT_SHADE;
     }
     if (avoid?.(x, y, half)) continue;
-    const footH = ter.heightAt(x, y);
-    trees.push({
-      id: `${idPrefix}:${n++}`, kind, frame: f.key,
-      foot: { x, y }, footH,
-      size: { w, h }, anchor: { x: f.ax / f.w, y: f.ay / f.h },
-      flipX: hash2(i, j, seed + 17) > 0.5, lean: SCENERY_LEAN, fade: 1, shade,
-      sortY: y,
-    });
+    trees.push(billboard(f, { id: `${idPrefix}:${n++}`, kind, foot: { x, y }, footH: ter.heightAt(x, y), px: PX, flipX: hash2(i, j, seed + 17) > 0.5, shade }));
   }
   return n;
+}
+
+/**
+ * 坑邊稀稀種一點小東西（礦潮穴的深坑、熔脊的熔溝）：外面是坑的那幾段邊，地板外那一圈平地（北、東、西：鏡頭那一側不放）——四周都是坑的房間才不會是一塊光禿禿的島。
+ * cells＝[{ key, paint, kind }]；edge(k)＝頂點 k 是不是坑（往外 3 單位、7 個方向看）；skip(k)＝腳底的頂點不能放（選用）；avoid(x, y, half)＝已經放了東西。立牌的 id＝"rim:序號"。
+ */
+export function rimFill(ctx, avoid, { cells, edge, skip = null }) {
+  const { terrain: ter, trees, px: PX, seed } = ctx;
+  const fs = cells.map((c) => ({ f: useCell(ctx, c.key, c.paint), kind: c.kind }));
+  const { cols, rows, cell } = ter, reach = Math.round(3 / cell);
+  const nearPit = (c, r) => { for (const [dc, dr] of [[1, 0], [-1, 0], [0, -1], [1, -1], [-1, -1], [1, 1], [-1, 1]]) { const cc = c + dc * reach, rr = r + dr * reach; if (cc >= 0 && rr >= 0 && cc < cols && rr < rows && edge(rr * cols + cc)) return true; } return false; };
+  let n = 0;
+  for (let r = 0; r < rows; r += 2) for (let c = 0; c < cols; c += 2) {
+    const k = r * cols + c;
+    if (ter.walk[k] || !ter.rise[k] || ter.heights[k] !== 0 || ter.dist[k] < 0.8 || ter.dist[k] > 1.4) continue;
+    if (hash2(c, r, seed + 71) > 0.3 || !nearPit(c, r)) continue;
+    const x = ter.x0 + c * cell + (hash2(c, r, seed + 72) - 0.5) * cell, y = ter.y0 + r * cell + (hash2(c, r, seed + 73) - 0.5) * cell;
+    const { f, kind } = fs[Math.floor(hash2(c, r, seed + 74) * fs.length)];
+    const kf = vertexAt(ter, x, y);
+    if (avoid(x, y, f.w / PX / 2) || ter.walk[kf] || skip?.(kf)) continue;
+    trees.push(billboard(f, { id: `rim:${n++}`, kind, foot: { x, y }, footH: ter.heightAt(x, y), px: PX, flipX: hash2(c, r, seed + 75) > 0.5 }));
+  }
 }

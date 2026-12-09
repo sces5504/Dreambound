@@ -1,38 +1,19 @@
 // HD-2D 靛痕庭的場景（issue #39；做法 docs/hd2d/D1_ZONE_RECIPE.md）：
-//   1. 各區共用的規則（tests/hd2d_zone_rules.mjs）：每間房建得出景物、不站在可走格上、鏡頭那一側沒有冒出來的東西、角色不被蓋住、視線不被擋；
-//   2. 照規格包的擺放資料放：碑林那幾間有石燈籠、石塔、石像、石碑、柱子、柵欄、岩石；石燈籠會發光；
-//   3. 規格的地標：首領房外圍一圈斷續的墨柱、起點房的清洗石盆；
-//   4. 兩位首領（燧印、摺鋒）都在首領房（room.spec_0183）裡畫得出來、首領前廳也是；手做的舊靛痕庭房間（沒有原版可走格）不會出錯；
-//   5. 同一個畫風：靛痕庭的每一格景物都有深色外框、顏色是低飽和的靛灰（跟暮穗林的樹同一套畫法）。
 // 紅燈時：訊息寫哪一間房、哪一個立牌。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「tests/hd2d_zone_ink.test.mjs」。
 
-import { DT } from "../src/sim/world.js";
-import { ASSETS_DEFAULT } from "../src/content/assets.js";
-import { createHd2dView } from "../src/render/hd2d/view.js";
 import { buildScenery } from "../src/render/hd2d/scenery.js";
 import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { describeLights } from "../src/render/hd2d/lights.js";
 import { sharedContent, emptyRoom, bossArena, bossReady, advance, idle } from "./arena.mjs";
-import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
-import { zoneRuleTests } from "./hd2d_zone_rules.mjs";
+import { zoneRuleTests, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { SURF } from "../src/render/hd2d/surface_field.js";
 
 const content = sharedContent();
 const zone = content.get("zone.inkcourt");
 const BOSS_ROOM = zone.params.roomPools.boss[0];
 
-/** 搭好的世界交給新畫面畫幾幀，回傳最後一幀的場景描述。 */
-function describe(world, ticks = 1) {
-  const fake = installFakeWindow({ innerWidth: 1280, innerHeight: 720 });
-  try {
-    const backend = fakeBackend();
-    const view = createHd2dView(new FakeCanvas({ width: 1280, height: 720 }), { assets: ASSETS_DEFAULT, content, backend });
-    view.setWorld(world);
-    for (let i = 0; i < ticks; i++) { view.tickCamera(world); view.render(world, DT, "game"); }
-    return backend.last;
-  } finally { fake.restore(); }
-}
-const sceneryOf = (room, seed = 4139) => { const atlas = createAtlas(); return { atlas, sc: buildScenery(emptyRoom({ room, seed, encounter: "none" }), { atlas }) }; };
+const sceneryOf = (room, seed = 4139) => zoneScenery(room, seed);
 
 export default {
   ...zoneRuleTests("zone.inkcourt", { minBillboards: 4 }), // #63：補充包說靛痕庭很多房間四周都是墨池（例 0025：238 段邊有 206 段是水；0019 是棧板旁的小島），能種東西的地很少
@@ -71,18 +52,18 @@ export default {
       const w = bossArena(boss, { room: BOSS_ROOM, seed: 4139, scale: { hp: 1, damage: 0 } });
       bossReady(w, boss, { walk: 40, keepAlive: true });
       advance(w, 30, idle());
-      const d = describe(w, 3);
+      const d = describeView(w, 3);
       t.ok(d.billboards.some((b) => b.frame.startsWith(`${boss}|`)), `${boss} 要是立牌`);
       t.ok(d.scenery.trees.some((b) => b.frame.startsWith("ink|")), `${boss} 的房間要是靛痕庭的景物`);
     }
     const ante = content.get(BOSS_ROOM).params.antechamber;
-    const d = describe(emptyRoom({ room: ante, seed: 4139, encounter: "none" }), 2);
+    const d = describeView(emptyRoom({ room: ante, seed: 4139, encounter: "none" }), 2);
     t.ok(d.scenery.trees.filter((b) => b.id.startsWith("prop:")).length >= 10, `首領前廳 ${ante} 照擺放資料放了東西`);
   },
 
   "手做的舊靛痕庭房間（沒有原版可走格）畫得出來、不會出錯": (t) => {
     for (const id of content.all("room").map((r) => r.id).filter((id) => id.startsWith("room.ink_"))) {
-      const d = describe(emptyRoom({ room: id, seed: 1, encounter: "none" }), 2);
+      const d = describeView(emptyRoom({ room: id, seed: 1, encounter: "none" }), 2);
       t.ok(d && d.scenery, `${id}`);
     }
   },

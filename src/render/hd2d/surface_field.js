@@ -1,9 +1,6 @@
 // HD-2D 地形的「逐邊表面分類 → 每個地形頂點用哪一種樣子」（issue #63，地形補充包 V2）。純資料，node 裡可以跑。
 // 呼叫者：terrain.js（場景主題的 relief 有 surfaces＝這間房的逐邊分類時）；結果交給 terrain_relief.js 算高度。
-// 做法（docs/hd2d/R2_SURFACE_CLASSES.md）：
-//   - 每一段邊在「外面那一格」的地形頂點種一個標記，再用兩趟掃描（同 terrain.js 的距離）把最近的標記往外帶——每個不可走的頂點知道離它最近的是哪一種邊；
-//   - 決定遠處樣子的邊（往上的牆、往下的崖、沒支撐的邊、沒判定）帶一份 far；低障礙、同高不可走只管靠近邊的一圈（band，帶距離）；
-//   - 獨立障礙物、地圖淨空／門、懸挑不種標記：樣子照旁邊的邊（物件本身由擺放資料畫，補充包說不要擴成整面牆或補實牆）。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/hd2d/surface_field.js」。
 
 import { CLS, DIRS, FLAG_BASE, decodeRuns } from "./surface_codec.js";
 

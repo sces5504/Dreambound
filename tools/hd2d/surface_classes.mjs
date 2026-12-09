@@ -1,11 +1,6 @@
 // HD-2D 地形補充包 V2 → 遊戲用的逐邊表面分類（issue #63）：每一區一個檔 src/content/scene_surfaces/<區>.js，鍵＝目前房間的 id（runtimeRoomId，例 "room.spec_0156"、首領前廳 "room.spec_0183a"）。
-// 只帶畫面要的東西（分類、落差、牆面位置、低障礙多高、旗標），一段一段合併（格式 src/render/hd2d/surface_codec.js）；模擬不讀、可走格不改。
-// 用法：
-//   node tools/hd2d/surface_classes.mjs                         → 只印每區的統計（不寫檔）
-//   node tools/hd2d/surface_classes.mjs --write duskhusk --write inkcourt   → 寫那幾區的檔
-//   --pack <補充包資料夾>（預設 sodrecomp/deliverables/terrain_hd2d_supplement_2026-12-09_v2 2）
-// 人工覆寫：tools/hd2d/surface_overrides.mjs（房號＋邊的 id → 分類），寫檔前套用。做法與規則：docs/hd2d/R2_SURFACE_CLASSES.md。
 // 誰用：開發者手動執行（結果提交進專案；遊戲執行時不需要補充包）。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「tools/hd2d/surface_classes.mjs」。
 
 import fs from "node:fs";
 import path from "node:path";

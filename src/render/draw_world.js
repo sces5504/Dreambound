@@ -11,7 +11,8 @@ import { heroFacing, styledHeroPose } from "./hero_pose.js"; // 英雄的朝向�
 import { ZONE_THEMES, ZONE_PROJECTILES } from "./zone_packs/index.js";
 import { paintStyledHero } from "./sprites/hero_styled.js";
 import { paintMerchant, paintMerchantCat } from "./sprites/merchant_styled.js";
-import { paintTrunk, paintCanopy, paintRock, paintPillar, paintCampfireBase, paintShrine, paintBrazier, paintBrokenBough, paintAltar, paintGroundItem, paintShrineCore, RARITY_COLOR, INK_LEAF } from "./sprites/props.js";
+import { paintTrunk, paintRock, paintPillar, paintCampfireBase, paintShrine, paintBrazier, paintBrokenBough, paintAltar, paintGroundItem, paintShrineCore, RARITY_COLOR } from "./sprites/props.js";
+import { canopyLook } from "./canopy_look.js"; // 樹冠的葉色與畫法（HD-2D 的 room_obstacles.js 也用）
 import { drawHunterMark } from "./hunter_fx.js";
 import { paintModLookArt, paintRoomPropArt, paintTreeFireArt } from "./room_object_art.js"; // 房間物件的畫法（HD-2D 也用）
 import { altarBeamFx } from "./room_fx.js"; // 祭壇光柱的特效（HD-2D 也用）
@@ -632,13 +633,16 @@ export function createWorldDrawer(rc) {
     for (const l of world.room.links) ring(l.from.x, l.from.y, 0.8, 8, "#7d7890", "#1e1c26");
   }
 
+  /** 樹冠的精靈（canopy_look.js；畫面快取的鍵照舊）。 */
+  function canopySprite(theme, cp) {
+    const look = canopyLook(theme, cp.size, cp.variant);
+    return sprite(`canopy${Math.round(cp.size)}${cp.variant}${look.tag}`, look.paint);
+  }
+
   function drawCanopies(ctx, world, c) {
     const h = world.hero;
     for (const cp of rc.ground.canopies) {
-      const theme = world.room.theme;
-      const zt = ZONE_THEMES[theme];
-      const leaf = theme === "ink" ? INK_LEAF : zt?.canopy; // 靛痕庭：墨色樹冠；區域包主題可給自己的樹冠色，或用 paintCanopy 整個換掉（例：鐘乳石、雪松）
-      const s = sprite(`canopy${Math.round(cp.size)}${cp.variant}${leaf || zt?.paintCanopy ? theme : ""}`, () => (zt?.paintCanopy ? zt.paintCanopy(cp.size, cp.variant) : paintCanopy(cp.size, cp.variant, leaf)));
+      const s = canopySprite(world.room.theme, cp); // 靛痕庭：墨色樹冠；區域包主題可給自己的樹冠色，或用 paintCanopy 整個換掉（例：鐘乳石、雪松）
       const x = cp.x * PX - c.x, y = cp.y * PX - c.y;
       if (x < -s.ax - 10 || y < -s.ay - 10 || x > rc.W + s.ax || y > rc.H + s.ay) continue;
       const sway = Math.sin(juice.time * 0.7 + cp.variant) * 0.8;
@@ -675,10 +679,7 @@ export function createWorldDrawer(rc) {
   function fadeCanopies(world, c) {
     const h = world.hero;
     for (const cp of rc.ground.canopies) {
-      const theme = world.room.theme;
-      const zt = ZONE_THEMES[theme];
-      const leaf = theme === "ink" ? INK_LEAF : zt?.canopy;
-      const s = sprite(`canopy${Math.round(cp.size)}${cp.variant}${leaf || zt?.paintCanopy ? theme : ""}`, () => (zt?.paintCanopy ? zt.paintCanopy(cp.size, cp.variant) : paintCanopy(cp.size, cp.variant, leaf)));
+      const s = canopySprite(world.room.theme, cp);
       const x = cp.x * PX - c.x, y = cp.y * PX - c.y;
       if (x < -s.ax - 10 || y < -s.ay - 10 || x > rc.W + s.ax || y > rc.H + s.ay) continue;
       const isUnder = (e) => Math.abs(e.x * PX - c.x - x) < s.ax * 0.95 && e.y * PX - c.y < y + s.ay * 0.75 && e.y * PX - c.y > y - s.ay * 1.1;

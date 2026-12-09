@@ -1,12 +1,6 @@
 // 霜燧峰（Zone_SnowMountain，主題 "snowmountain"）HD-2D 景物立牌的像素圖（issue #42；重做 2026-12-09，docs/hd2d/R4_FROSTFLINT.md）：
-//   植物用這一區自己的：積雪的雪松（高的長在土坡與低一層的雪地、矮的塞在鏡頭那一側的架子上）、覆雪的矮杜松；
-//   冰晶簇（冰與黑曜石）、圖騰柱、浮冰、木桶、柴堆、木板堆、積雪的小岩石、規格的地標（首領房的冰岩冠、起點的矮石避風牆、商人的暖布包）。
-//   石碑、柵欄、細柱用共用的 sprites/scenery_kit.js（換霜燧峰的色盤），再用 snowCap 在頂上鋪一層雪。大的岩石壓進地形（3D，不在這裡）。
 // 呼叫者：zone_snowmountain_scene.js（照擺放資料或補滿時挑一格）。node 裡可以跑（只用 PixelBuffer）。
-// 色盤照規格 portable/art/zone_briefs.json 的 zone.0004：#303A55 #536C86 #9AB6C7 #E2ECE9（「雪面用低對比顆粒，石脊露出短藍灰片」「深裂縫與冰牆用較深輪廓」
-//   「起點設矮石避風牆，商人使用暖布包，首領房以冰岩冠環繞」）。畫法：1 單位＝16 像素、深色外框、光從左上；面分三到四階、積雪是一團一團的（亮的上緣＋雪下一排影子）。
-// 舊畫面（2D）的同名道具在 zone_snowmountain.js 的 themes.snowmountain.props（那是從上往下看的足跡畫法，新畫面不用）。
-// 每個函式回傳 { buf, ax, ay }（ax／ay＝腳底）。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_snowmountain_scene_sprites.js」。
 
 import { PixelBuffer, hash2, pack } from "../pixel.js";
 

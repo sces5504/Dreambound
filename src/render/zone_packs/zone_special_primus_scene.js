@@ -1,17 +1,11 @@
 // 樞光庭（Zone_Primus，區域檔名 pivotlight，主題 "pivotlight"）的 HD-2D 場景主題（issue #45；2026-12-09 照新做法重做：docs/hd2d/R8_PIVOTLIGHT.md，舊做法 E6_PIVOTLIGHT.md）：懸在虛空裡的同心石庭。
-//   地形（#60 高起來的邊緣＋#63 地形補充包 V2 的逐邊分類）：往上的牆＝深色外環（方形石板的台地，崖面是大塊的切石、亮線留在外框）；補充包「沒支撐的邊」＝虛空
-//         （首領房的場地與終局島四周、起點房南邊的缺口：往下沉進暗靛的霧，只有幾根從虛空升起的方石柱）；往下的崖＝低一層的外環、鏡頭那一側的架子塞頂端接近地板的方石塊；
-//         規格的大石堆（BlockedRocksGathered…）壓進地形變成 3D 的方石。材質只有兩種（石與虛空，補充包「終局：較少材質種類、清楚的平台輪廓」）。
-//   景物：照擺放資料放（src/content/scene_placements/pivotlight.js：規格的場景是村落庭園——石堆、樹籬、箱桶、木屋、石像——只拿位置與大小：
-//         小石堆／箱桶／原木＝直角石稜、樹籬＝折面石屏、拱廊柱＝刻度柱、石像＝刻度碑；浮在半空的拱頂、碰撞小方塊不畫），房間的碰撞障礙（起點房的多面刻度柱）照舊畫面的畫法立起來，
-//         再補滿：深色外環的土坡種直角石稜與少數刻度柱。這一區沒有植物（規格沒寫；石縫的藍灰細草是地面小物）。
-//   規格的地標：首領房的大型開口環（場地外圍、從虛空升起的石台上立高的環石，南邊鏡頭那一側是缺口）、終局島走道兩旁的刻度柱（淡金光，站在平台邊上）、門廊的門面與兩旁的折面石屏。
 // 呼叫者：zone_special.js（區域包的 scenes 表）→ ZONE_SCENES → src/render/hd2d/scene_theme.js。介面見 scene_theme.js 檔頭；做法 docs/hd2d/D1_ZONE_RECIPE.md。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_special_primus_scene.js」。
 
 import { hash2 } from "../pixel.js";
-import { placeObjects } from "../hd2d/placed.js";
+import { placeObjects, dropUnfit, standable as standAt } from "../hd2d/placed.js";
 import { fillScenery } from "../hd2d/scenery_fill.js";
-import { placedStamps, shelfMasses, surfacesOf } from "../hd2d/relief_kit.js";
+import { placedStamps, shelfMasses, surfacesOf, stampRule, vertexAt } from "../hd2d/relief_kit.js";
 import { SURF } from "../hd2d/surface_field.js";
 import { CLS } from "../hd2d/surface_codec.js";
 import { paintPrism, paintScreen, paintPost, paintRingStone, paintPivotStele } from "./zone_special_primus_scene_sprites.js";
@@ -24,7 +18,6 @@ export const FLOATING_B = 1;
 /** 刻度柱的淡金光（終局島走道、起點房的多面刻度柱）。 */
 const POST_LIGHT = { r: 2.6, color: [1, 0.88, 0.62], intensity: 0.42, lift: 2.4 };
 
-const vtx = (ter, x, y) => Math.round((y - ter.y0) / ter.cell) * ter.cols + Math.round((x - ter.x0) / ter.cell);
 const xyOf = (ter, k) => ({ x: ter.x0 + (k % ter.cols) * ter.cell, y: ter.y0 + Math.floor(k / ter.cols) * ter.cell });
 const inside = (ter, k) => k >= 0 && k < ter.dist.length;
 
@@ -37,7 +30,7 @@ const POST = { kind: "pivotPillar", key: "pivot|post", paint: (w, h, v) => paint
 const STELE = { kind: "stele", key: "pivot|stele", paint: (w, h, v) => paintPivotStele(w, h, v), minW: 1.2, maxW: 2, minH: 2, maxH: 3.6, top: 0.3, center: true };
 
 /** 壓進地形的大石堆（issue #60）：規格的 BlockedRocks…（佔地長邊 ≥ 2.2、高 ≥ 1）；高 1–3（直角的方石，不畫成立牌）。 */
-const stampOf = (o) => (o.k !== "rock" || Math.max(o.w, o.d) < 2.2 || o.h < 1 || o.b > FLOATING_B ? null : { h: Math.min(Math.max(o.h, 1), 3) });
+const stampOf = stampRule({ kinds: ["rock"], long: 2.2, high: 1, maxB: FLOATING_B, clamp: [1, 3] });
 
 /** 擺放資料的一個物件 → 怎麼畫（placed.js 的 look；null＝不畫）。 */
 function look(o) {
@@ -62,10 +55,7 @@ const FILL_NEAR = [...PRISMS, ...PRISMS, POSTS[0]];
 const NEAR_DIST = 7;
 
 /** 這一點站得住（地標用）：不在地板、不在鏡頭那一側、不在虛空、不在壓進地形的石上，高度不在地板以下（升高的土坡或地板外那一圈平台邊）。 */
-function standable(ter, x, y) {
-  const k = vtx(ter, x, y);
-  return inside(ter, k) && ter.rise[k] && !ter.walk[k] && !ter.mat[k] && ter.surf?.[k] !== SURF.FOG && ter.heightAt(x, y) >= -0.05;
-}
+const standable = (ter, x, y) => standAt(ter, x, y, { offRock: true });
 
 // ---------------------------------------------------------------- 規格的地標
 
@@ -79,7 +69,7 @@ function ringSpots(room, m) {
   for (let i = 0; i < RING_N; i++) {
     const a = (i / RING_N) * Math.PI * 2;
     for (let r = A.R * 0.8; r < A.R * 1.6; r += 0.25) {
-      const x = A.cx + Math.cos(a) * r, y = A.cy + Math.sin(a) * r, k = vtx(m, x, y);
+      const x = A.cx + Math.cos(a) * r, y = A.cy + Math.sin(a) * r, k = vertexAt(m, x, y);
       if (!inside(m, k) || m.walk[k] || m.dist[k] < RING_GAP) continue;
       if (m.rise[k]) out.push({ x, y, i });
       break;
@@ -101,7 +91,7 @@ function endingPosts(ctx) {
   const ter = ctx.terrain, [px] = E.pillar, lo = Math.min(E.pillar[1], E.threshold[1]), hi = Math.max(E.pillar[1], E.threshold[1]), out = [];
   for (let y = lo + 2; y <= hi; y += 6) for (const side of [-1, 1]) {
     for (let dx = 1; dx < 16; dx += 0.25) {
-      const x = px + side * dx, k = vtx(ter, x, y);
+      const x = px + side * dx, k = vertexAt(ter, x, y);
       if (!inside(ter, k) || ter.dist[k] < 1.8 || ter.dist[k] > 3.4 || !standable(ter, x, y)) continue;
       out.push({ k: "post", n: "EndingPost", x, y, w: 1.4, d: 1.4, a: 0, h: 3.6, b: 0 });
       break;
@@ -150,25 +140,6 @@ const HOLE = { ...PRISM, key: "pivot|hole", maxPiece: 4, center: true };
 
 const FOLD = { kind: "porchFold", fixed: { key: "pivot|fold", paint: () => paintScreen(40, 72, 1) } };
 
-/**
- * 擺放資料放下去的立牌（從 from 開始），拿掉不合新地形的：腳底在虛空裡的（沒支撐的邊：那裡沒有地；環石站在壓進地形的石台上不算）、
- * 鏡頭那一側頂端往北推了後仰那一段在平面上落在地板上的（#60 的共用規則，同 zone_sky_scene.js）。
- */
-function dropUnfit(ctx, from) {
-  const ter = ctx.terrain, keep = ctx.trees.slice(0, from);
-  for (const b of ctx.trees.slice(from)) {
-    const k = vtx(ter, b.foot.x, b.foot.y);
-    if (ter.surf?.[k] === SURF.FOG && !ter.mat[k]) continue;
-    if (!ter.rise[k] && !ter.walk[k]) {
-      const up = b.size.h * b.anchor.y, rad = (b.lean * Math.PI) / 180, kt = vtx(ter, b.foot.x, b.foot.y - up * Math.sin(rad));
-      if (ter.walk[kt] || ter.dist[kt] <= 1.6) continue;
-    }
-    keep.push(b);
-  }
-  ctx.trees.length = 0;
-  ctx.trees.push(...keep);
-}
-
 // ---------------------------------------------------------------- 地形
 
 /**
@@ -190,7 +161,7 @@ function voidSpires(m, room, ring) {
   const out = [], seed = Math.round(room.w * 17 + room.h * 5), step = 3.4;
   if (!m.field) return out;
   for (let gy = m.y0 + 2, j = 0; gy < m.y0 + (m.rows - 1) * m.cell - 2; gy += step, j++) for (let gx = m.x0 + 2, i = 0; gx < m.x0 + (m.cols - 1) * m.cell - 2; gx += step, i++) {
-    const x = gx + (hash2(i, j, seed + 1) - 0.5) * step * 0.6, y = gy + (hash2(i, j, seed + 2) - 0.5) * step * 0.6, k = vtx(m, x, y);
+    const x = gx + (hash2(i, j, seed + 1) - 0.5) * step * 0.6, y = gy + (hash2(i, j, seed + 2) - 0.5) * step * 0.6, k = vertexAt(m, x, y);
     if (!inside(m, k) || m.walk[k] || m.dist[k] < 3 || m.dist[k] > 14 || hash2(i, j, seed + 3) > 0.42) continue;
     const cls = m.field.far[k] - 1;
     if (cls !== CLS.unsupported_edge && !(cls === CLS.downward_cliff && m.rise[k])) continue;
@@ -289,11 +260,11 @@ export const PIVOT_SCENE = {
     const ter = ctx.terrain, room = ctx.room, from = ctx.trees.length;
     const objects = [...(PLACEMENTS[room.specRoom?.slice(5)] ?? []).filter((o) => !isHouse(o)), ...ringStones(ctx), ...endingPosts(ctx), ...porchFolds(ctx), ...porchFacade(ctx), ...holes(ctx)];
     const placed = placeObjects(ctx, objects, (o) => (o.k === "ringStone" ? RINGS[o.v] : o.k === "post" ? ENDING_POST : o.k === "porchFold" ? FOLD : o.k === "facade" ? FACADE : o.k === "hole" ? HOLE : look(o)));
-    dropUnfit(ctx, from);
+    dropUnfit(ctx, from, { skip: (b, k) => ter.surf?.[k] === SURF.FOG && !ter.mat[k], rim: 1.6 }); // 虛空裡沒有地（環石站在壓進地形的石台上不算）
     const marks = landmarkCards(ctx, { pivotPillar: POST_LIGHT }); // 房間的碰撞障礙（起點房的多面刻度柱，淡金光）
     const taken = (x, y, half) => placed.avoid(x, y, half) || marks.avoid(x, y, half);
-    const distAt = (x, y) => ter.dist[vtx(ter, x, y)] ?? 0;
-    const bare = (x, y) => { const k = vtx(ter, x, y); return ter.mat?.[k] === 1 || ter.surf?.[k] === SURF.FOG || ter.surf?.[k] === SURF.FLOOR_LOW; };
+    const distAt = (x, y) => ter.dist[vertexAt(ter, x, y)] ?? 0;
+    const bare = (x, y) => { const k = vertexAt(ter, x, y); return ter.mat?.[k] === 1 || ter.surf?.[k] === SURF.FOG || ter.surf?.[k] === SURF.FLOOR_LOW; };
     fillScenery(ctx, FILL_NEAR, { avoid: (x, y, half) => distAt(x, y) > NEAR_DIST || bare(x, y) || hash2(Math.round(x * 2), Math.round(y * 2), 457) > 0.55 || taken(x, y, half), pit: false });
   },
   terrainPixel,

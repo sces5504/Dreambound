@@ -26,6 +26,26 @@ HD-2D 新畫面每一區的「場景」（地形、景物立牌、地形貼圖�
 | 環境光、霧、景深 | `light: { ambient, ambientBoss, fog: { color, max, belowMax }, dof: { pitNear, pitFar, … } }` | `post_desc.js` |
 | 地標（首領房的柱圈、起點的石盆…） | 主題自己的函式，產生擺放資料一樣的物件交給 `placeObjects` | `placed.js` |
 
+## 共用零件（2026-12-09 審查修正 R9：寫一區之前先看這張表，有的直接用，不要在區域檔裡再寫一份）
+
+| 要做的事 | 用這個 | 在哪個檔 |
+|---|---|---|
+| 離 (x, y) 最近的地形頂點序號 | `vertexAt(ter, x, y)`（地形或它的遮罩都可以） | `relief_kit.js` |
+| 哪些規格物件壓進地形 | `stampRule({ kinds 或 match, skip, long, high, maxB, clamp })` → 給 `placedStamps` | `relief_kit.js` |
+| 很大的岩堆切成幾塊 | `splitBig(objects, isStamp, { big, piece })` | `relief_kit.js` |
+| 一個景物立牌（欄位順序固定，快照照它記） | `billboard(格, { id, kind, foot, footH, px, flipX, shade, dropPx, light })` | `scenery_fill.js` |
+| 拿貼圖集的一格並記進場景的格 | `useCell(ctx, key, paint)` | `scenery_fill.js` |
+| 坑邊（深坑、熔溝）稀稀種一點小東西 | `rimFill(ctx, avoid, { cells, edge, skip })` | `scenery_fill.js` |
+| 擺放資料放下去後拿掉不合地形的 | `dropUnfit(ctx, from, { skip(b, k), rim })` | `placed.js` |
+| 地標放在錨點附近（升高的那一側，遠很多就站平地） | `nearSlope(ter, ax, ay, lo, hi, { north, slack, skip, slope, flat })` | `placed.js` |
+| 這一點站得住（地標用） | `standable(ter, x, y, { offRock })` | `placed.js` |
+| 首領房場地外圍一圈東西的位置 | `arenaRing(ctx, { count, gap, south, from, to, step }, probe)` | `placed.js` |
+| 大石側面「斜斜碎開的岩塊」 | `slantBlockPixel(ramp, x, y, { toneSalt, fleckSalt, seam })` | `scene_theme.js` |
+| 樹冠的葉色與畫法（舊畫面也用） | `canopyLook(theme, size, variant)` | `src/render/canopy_look.js` |
+| 房間碰撞障礙 → 場景物件、小障礙的樹冠（舊畫面也用） | `obstacleProps(room)`、`obstacleCanopy(...)` | `src/render/ground_plan.js` |
+| 補充包一段的參數換成單位 | `dropOf`、`faceOffsetOf`、`obstacleHeightOf` | `surface_codec.js` |
+| 測試：新畫面畫一幀拿場景描述、建一間房的景物 | `describeView(world)`、`zoneScenery(room, seed)` | `tests/hd2d_zone_rules.mjs` |
+
 ## 地形的規則（`terrain.js` → `terrain_relief.js`；場景主題寫了 `relief` 才走這一套）
 
 1. **可走範圍＋外面一圈（`FLAT` 1.5 單位）是平的**，高度 0（同 #32）。
@@ -60,7 +80,7 @@ HD-2D 新畫面每一區的「場景」（地形、景物立牌、地形貼圖�
    - `plant(ctx)`：`placeObjects(ctx, 這間房的擺放資料, look)` → `fillScenery(ctx, 補滿的立牌, { avoid, shelf: true })`。`avoid` 要避開大石（`terrain.mat`）與低處（`terrain.low`）。
    - `look(o)`：壓進地形的大石回 `null`；其餘照種類回立牌的畫法。
    - `light.dof: { pitNear: 3, pitFar: 10 }`（架子上的東西不糊；兩個樣本都用這個數字）。
-   - `about: { title, text, notes }`：給人看的說明（演示頁 `/demos/hd2d_zones/` 與截圖集讀；`src/render/hd2d/scene_theme.js` 檔頭有欄位說明；#62）。外觀改了要一起改這段文字。
+   - `about: { title, text, notes }`：給人看的說明（演示頁 `/demos/hd2d_zones/` 與截圖集讀；`src/render/hd2d/scene_theme.js` 的 THEME_FIELDS 註解有欄位說明；#62）。外觀改了要一起改這段文字。
 3. **登記**：區域包 `zone_<區>.js` 的 `scenes: { <主題>: <區>_SCENE }`（同 #39）。
 4. **測試** `tests/hd2d_zone_<區>.test.mjs`：`...zoneRuleTests("zone.<區>")`（共用規則：立牌不站在可走格、鏡頭那一側的立牌頂端在地板以下而且平面上不落在地板上、角色不被地形與北邊的景物蓋住、視線不被擋）＋這一區自己的（低處只在有跡象的房間、大石是地形、南邊塞滿、植物的顏色）。
 5. **快照**：`node tests/hd2d_scene.mjs --write`，`git diff --stat tests/hd2d_scene/` 只能有這一區的檔（暮穗林在 `scenes.json` 的 combat／boss／merchant／marked；熔脊是 `crowd`）。逐鍵比對、在票上列出改了哪些鍵。

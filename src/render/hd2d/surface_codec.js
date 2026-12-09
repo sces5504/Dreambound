@@ -1,9 +1,6 @@
 // HD-2D 地形補充包 V2 的逐邊表面分類（issue #63）：補充包每一段邊界（可走格的一條邊）→ 精簡的「一段一段」資料的格式（編碼與解碼）。純資料，node 裡可以跑。
 // 誰用：tools/hd2d/surface_classes.mjs（編碼，產生 src/content/scene_surfaces/<區>.js）；surface_field.js（解碼，進房建地形時）；tests/hd2d_surfaces.test.mjs。
-// 一段（run）＝同一條直線上、朝同一邊、分類與參數都一樣的連續幾條格邊：[dir, c, r, len, cls, p, f]——
-//   dir＝不可走那一側的方向（0 北、1 東、2 南、3 西）；(c, r)＝第一條邊「可走那一格」的格座標；len＝幾條（北、南沿 +c，東、西沿 +r）；
-//   cls＝CLASSES 的序號；p＝參數（往下：落差 × 10；往上的牆：實際牆面離格邊多遠 × 100；低障礙：高 × 10；其他 0）；f＝旗標（FLAG_*）。
-// 來源與規則：docs/hd2d/R2_SURFACE_CLASSES.md；補充包的分類表 SURFACE_RULES.md。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/hd2d/surface_codec.js」。
 
 /** 補充包的九種 surfaceClass（序號就是資料裡的 cls；不要改順序，資料檔會對不上）。 */
 export const CLASSES = Object.freeze([
@@ -16,6 +13,11 @@ export const CLS = Object.freeze(Object.fromEntries(CLASSES.map((c, i) => [c, i]
 export const FLAG_BASE = 1;
 /** 旗標：這一段是人工覆寫過的（tools/hd2d/surface_overrides.mjs）。 */
 export const FLAG_OVERRIDE = 2;
+
+/** 一段的參數 p 換成單位：p 的意思每種分類不一樣（編碼見 tools/hd2d/surface_classes.mjs 的 edgeOf）。往下的崖＝落差、往上的牆＝實際牆面在格邊外多遠、低障礙＝多高。 */
+export const dropOf = (p) => p / 10;
+export const faceOffsetOf = (p) => p / 100;
+export const obstacleHeightOf = (p) => p / 10;
 
 /** 方向 → 往外一格的 (dc, dr)。 */
 export const DIRS = Object.freeze([[0, -1], [1, 0], [0, 1], [-1, 0]]);

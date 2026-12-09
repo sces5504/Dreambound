@@ -1,9 +1,6 @@
 // HD-2D 新畫面演得出三誓斷界者的流程畫面（issue #45）：舊畫面靠區域包的 draws（zone_special_primus.js 的 update 生成 pixelfx、overlay 畫白幕與光柱提示），
-// 新畫面原本沒接。這裡用真的模擬跑首領房（原版 room.spec_0054，含平移過來的終局區），每一刻交給新畫面（view.js）畫，看場景描述：
-//   1. 轉階：過場（運鏡導演）開著、適應球的特效（從首領身上升起，在地面之上）出現；
-//   2. 拋離的巨刃：刃的特效跟著投射物飛、有高度（高弧），不再畫暫代的光球；
-//   3. 結局：白幕（覆蓋層固定在畫面上的一筆，4.5 秒起變白、傳送後淡掉）、門檻與光柱的特效、光柱可用時英雄在旁邊有提示、用了光柱光變大、演出結束整個白。
 // 紅燈時：訊息寫哪一段、少了什麼。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「tests/hd2d_primus_flow.test.mjs」。
 
 import { DT, drainEvents, stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";

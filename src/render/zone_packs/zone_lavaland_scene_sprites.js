@@ -1,11 +1,6 @@
 // 熔脊（Zone_LavaLand，主題 "lavaland"）的 HD-2D 景物立牌像素圖（#41；2026-12-09 照 #60／#63 的新做法重畫）：
-//   炭黑的玄武岩塊（paintBasaltRock：頂面積灰、正面柱狀節理、偶爾一道暗橙細裂）、玄武岩柱叢（paintSpire：規格包的石筍 Stal*；六角柱的頂面、三個面、橫的斷口，柱頂平的或斷成尖的）、
-//   熔脊自己的植物：燒焦的枯樹（paintDeadTree：樹皮一片片、裂縫透一點餘燼、枝椏上緣積灰）、火棘叢（paintEmberShrub：黑的刺枝＋暗紅的小葉＋零星的餘燼果）、燒焦的樹樁（paintCharStump）；
-//   兩個地標的 HD-2D 版（paintColdKilnHd 冷灰舊窯、paintFurnaceRuin 破爐環殘段；舊畫面照舊用 zone_lavaland_theme.js 的畫法，那邊不改）、商人房的木桶與木箱、地上的玄武岩小石。
-//   色盤與鐵鉤燈箱照舊在舊畫面的 zone_lavaland_theme.js（這裡 import）。
 // 呼叫者：zone_lavaland_scene.js（照擺放資料或補滿時挑一格）。node 裡可以跑（只用 PixelBuffer）。
-// 色盤照規格 portable/art/zone_briefs.json 的 zone.0001：#29232E #5B4144 #B65E45 #F9B267（「深色玄武岩步道，邊沿露出細橙裂紋」）；補充包 HD2D_ART_GUIDE「熔脊：炭黑岩殼與少量暖色裂光」。
-// 畫法同暮穗林的樹（sprites/props.js）：1 單位＝16 像素、深色外框、左上受光；每個 paint* 回傳 { buf, ax, ay }（ax／ay＝腳底），w、h＝格的像素。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_lavaland_scene_sprites.js」。
 
 import { PixelBuffer, hash2 } from "../pixel.js";
 import { OUTLINE, ROCK, EMBER } from "./zone_lavaland_theme.js";

@@ -1,9 +1,6 @@
 // HD-2D 的螢火蟲與光柱在 three.js 裡的那一層（薄的一層；issue #61）：進房照場景描述的 ambient（ambient_desc.js）建兩個網格，之後每幀只改時間（uniform），不重建、不重傳。
-//   螢火蟲：一個實例化網格，每隻一片面向鏡頭的 3×3 像素（中間亮 0.9 × 亮度、亮到 0.7 以上多一個十字 0.3 × 亮度，同 1.10 drawFireflies）；
-//          怎麼飄、怎麼閃在頂點著色器裡照 1.10 的公式算（src/render/ambient.js fireflyAt，改一邊要改另一邊；螢火蟲的光在 CPU 用 fireflyAt 算，兩邊對不上會看到光跟點分開）。
-//   光柱：每道一片斜在空中的四邊形，底邊貼地在陽光光池上、頂端往 rayTop 斜上去；底下最亮、往上淡到 0（同 1.10 的漸層），亮度照 0.7＋0.3 sin(時間 × 0.6＋相位) 起伏。
-// 兩個都畫在自發光那一層（markEmissive：同 1.10 畫在 emissive 畫布，合成時加上去、泛光取它）、加亮混色、照深度測試（被樹與地形擋住）、不寫深度（景深照後面那個東西）。
 // 呼叫者：three_scene.js（每幀 sync＋setTime）。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/hd2d/three_ambient.js」。
 
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { markEmissive } from "./three_post.js";

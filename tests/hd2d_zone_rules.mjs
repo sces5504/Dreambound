@@ -2,7 +2,7 @@
 // 規則（決定 15–18、docs/hd2d/D1_ZONE_RECIPE.md）：每間房（房間池＋首領前廳）都建得出景物、同一個種子結果一樣；景物立牌不站在可走格上、腳底貼地；
 //   鏡頭那一側（往下掉的斷崖與地板外那一圈平地）沒有冒出地面的立牌；站在可走範圍邊上的角色立牌不被地形、也不被北邊的景物蓋住；從可走點往鏡頭的視線不被地形擋住。
 // 另外放了幾個看畫面的幾何工具（hd2d_terrain.test.mjs 也用）：可走格、靠牆的可走格、視線碰到地形的點、立牌在畫面上的框、鏡頭跟隨。
-// 房間一律從 tests/arena.mjs 搭。
+// 各區測試共用的小工具也在這裡：describeView（一間房交給新畫面畫幾幀、拿場景描述）、zoneScenery（建一間房的景物）。房間一律從 tests/arena.mjs 搭。
 
 import { createCameraDirector } from "../src/render/camera_director.js";
 import { createCameraRig } from "../src/render/hd2d/camera_rig.js";
@@ -11,6 +11,33 @@ import { terrainDepth, treeDepth, cardDepth } from "../src/render/hd2d/depth_rul
 import { buildScenery } from "../src/render/hd2d/scenery.js";
 import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { sharedContent, emptyRoom } from "./arena.mjs";
+import { DT } from "../src/sim/world.js";
+import { ASSETS_DEFAULT } from "../src/content/assets.js";
+import { createHd2dView } from "../src/render/hd2d/view.js";
+import { vertexAt as vertexOf } from "../src/render/hd2d/relief_kit.js";
+import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
+
+/** 搭好的世界交給新畫面（1280×720、假的後端）畫 ticks 幀，回傳最後一幀的場景描述。 */
+export function describeView(world, ticks = 1) {
+  const fake = installFakeWindow({ innerWidth: 1280, innerHeight: 720 });
+  try {
+    const backend = fakeBackend();
+    const view = createHd2dView(new FakeCanvas({ width: 1280, height: 720 }), { assets: ASSETS_DEFAULT, content: sharedContent(), backend });
+    view.setWorld(world);
+    for (let i = 0; i < ticks; i++) { view.tickCamera(world); view.render(world, DT, "game"); }
+    return backend.last;
+  } finally { fake.restore(); }
+}
+
+const zoneCache = new Map();
+/** 一間房（沒有敵人）的景物：{ atlas, world, sc }；cached＝同一間房、同一個種子只建一次（測試不改它時用）。 */
+export function zoneScenery(room, seed, { cached = false } = {}) {
+  const key = `${room}|${seed}`;
+  if (cached && zoneCache.has(key)) return zoneCache.get(key);
+  const atlas = createAtlas(), world = emptyRoom({ room, seed, encounter: "none" }), out = { atlas, world, sc: buildScenery(world, { atlas }) };
+  if (cached) zoneCache.set(key, out);
+  return out;
+}
 
 /** 模擬的可走格中心（跳著取，stride 格一個）。 */
 export function walkCells(room, stride = 1) {
@@ -90,9 +117,6 @@ export function zoneRoomIds(zoneId, content = sharedContent()) {
   for (const id of [...ids]) { const ante = content.get(id).params.antechamber; if (ante) ids.add(ante); }
   return [...ids];
 }
-
-/** 地形頂點的序號（離 (x, y) 最近的那一個）。 */
-const vertexOf = (ter, x, y) => Math.round((y - ter.y0) / ter.cell) * ter.cols + Math.round((x - ter.x0) / ter.cell);
 
 /**
  * 一區的共用測試（決定 15–18）。回傳 { 測試名稱: (t) => … }，各區的測試檔展開進自己的 export default。

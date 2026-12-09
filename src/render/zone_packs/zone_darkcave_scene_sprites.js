@@ -1,9 +1,6 @@
 // 礦潮穴（Zone_DarkCave，主題 "darkcave"）的共用色盤與 HD-2D 景物立牌的像素圖：石筍、礦晶簇、濕石岩塊、穴菇叢、礦架、鐵籠、坑道支架、岩柱、木梯，以及舊畫面也用的採掘棚、黃銅秤。
-// #40 重做（2026-12-09）：立牌重畫得精緻一點（滴水環、晶面、岩層紋；礦架的背板與鐵片、鐵籠的鏽與木底座）；岩石不再借 scenery_kit.js 的 paintRock，改用這一區自己的 paintCaveRock。
 // 呼叫者：zone_darkcave_scene.js（新畫面：照擺放資料或補滿時挑一格）；zone_darkcave.js（舊畫面的地面主題：色盤、採掘棚、黃銅秤從這裡拿）。node 裡可以跑（只用 PixelBuffer）。
-// 色盤照規格 portable/art/zone_briefs.json 的 zone.0002：#222C3A #374C57 #6B8A8B #D7B779（「濕石大面配淺礦脈」「黑色深坑保留粗淺的邊線」「高石柱可淡出前景遮擋層」
-//   「起點有採掘棚，商人掛黃銅秤，首領房用塌陷礦井作輪廓」）。畫法同暮穗林的樹（sprites/props.js）：1 單位＝16 像素、深色外框、左上受光。
-// 每個 paint* 回傳 { buf, ax, ay }（ax／ay＝腳底）；新畫面的 w、h＝格的像素。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_darkcave_scene_sprites.js」。
 
 import { PixelBuffer, mix, hash2 } from "../pixel.js";
 

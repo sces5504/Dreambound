@@ -1,24 +1,13 @@
 // 寂鐘原（Zone_Despair，區域檔名 hushbell，主題 "despair"）的 HD-2D 場景主題（issue #44；2026-12-09 照 #60／#63 的新做法重做）：灰燼荒原上的碎石台、斷牆與粗岩。
-//   地形（relief）：逐邊表面分類（地形補充包 V2，src/content/scene_surfaces/hushbell.js）——往上的牆（這一區最多：41%）與沒判定（24%）＝風化的粗岩台地（比地板明顯高，北、東、西）；
-//         低障礙（15%）＝一圈矮石緣（規格「低矮碎牆形成外緣」）；往下的崖（9%，0134–0143、0151、首領房；量到 1.5–6 單位的真落差、幾乎都不是基準面）＝鏡頭那一側往下一層架子
-//         （塞滿頂端接近地板的粗岩塊、高的切片岩與灰枯樹）、其他方向＝低一層的灰燼地（高的灰枯樹與切片岩從下面長上來）；
-//         「沒支撐的邊」（1%）＝深色的空洞（往下沉進暗霧，不種東西；規格「空洞保留清楚深色邊界及暗底」）。基準面只在首領房有，當沒判定（BASE_PLANE）。
-//         規格包的大石（Rock8A、ShattRocks、SlicedRocksGath_M1，長邊 ≥ 3）壓進地形變成粗塊面的 3D（很大的切成幾塊；低一層的地方只壓離地板 6 單位內的）。
-//   3D 石塊構件（three_structures.js 的方塊，跟橋同一條管線）：矮石牆（Stone_Wall）、碎牆（Broken_Wall、Broken_Entrance：一段段高低不一的斷口）、
-//         破碎石台（Base_Broken：三層往上縮的方石、最上層缺一角）、碎地板（Base_Floor_Broken：幾塊高低不一的鋪石）；頂端壓在視線上限以下（不擋角色）。這一區沒有橋與階梯。
-//   景物立牌：照擺放資料放的切片岩（SlicedRocks_S1）、小的碎岩、斷柱、拱、骨質尖塔（Bio*）；補滿分三次（台地、低一層的灰燼地、架子），只用寂鐘原自己的東西
-//         （灰枯樹、荊棘、灰粉的枯灌木、碎岩、切片岩、斷柱；畫法 zone_despair_scene_sprites.js）；台地離地板 8 單位以外只留一部分（房間大，立牌才不會上千個）。
-//         規格的地標：首領房北邊台地上的無舌巨鐘、起點的歪斜小鐘架、商人房的白布旗。
-//   地形貼圖：台地頂＝乾灰泥夾露出的石片（比崖面亮一階）；崖面＝幾個很大的風化岩面（交界只有一部分是裂縫、灰粉的風化色塊）；大石側面＝小一號的切面；
-//         低一層的地面與架子＝灰燼碎石。都不是砌的石（構件的方石才是人工牆）。霧＝暗的灰紫。
 // 呼叫者：zone_despair.js（區域包的 scenes 表）→ ZONE_SCENES → src/render/hd2d/scene_theme.js。介面見 scene_theme.js 檔頭；做法 docs/hd2d/D1_ZONE_RECIPE.md、施工筆記 docs/hd2d/R7_HUSHBELL.md。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_despair_scene.js」。
 
 import { hash2, createVisualRng } from "../pixel.js";
-import { placeObjects, extents, onFloor } from "../hd2d/placed.js";
+import { placeObjects, extents, onFloor, dropUnfit, nearSlope } from "../hd2d/placed.js";
 import { fillScenery } from "../hd2d/scenery_fill.js";
 import { PITCH } from "../hd2d/camera.js";
 import { MATS } from "../hd2d/structures.js";
-import { placedStamps, shelfMasses, surfacesOf } from "../hd2d/relief_kit.js";
+import { placedStamps, shelfMasses, surfacesOf, stampRule, splitBig, vertexAt } from "../hd2d/relief_kit.js";
 import { SURF } from "../hd2d/surface_field.js";
 import { CLS } from "../hd2d/surface_codec.js";
 import {
@@ -39,22 +28,7 @@ const SKIP = /Webs|Liana|Brick|Tower/;
 // ---------------------------------------------------------------- 壓進地形的大石、3D 石塊構件
 
 /** 壓進地形的大石：Rock8A、ShattRocks、SlicedRocksGath_M1（長邊 ≥ 3、高 ≥ 0.8；小的一堆壓進去從上面看是一片碎）；高出所在地形 1.2–5。小的照舊是立牌。 */
-export const stampOf = (o) => (/^(Rock8A|ShattRocks|SlicedRocksGath_M)/.test(o.n) && Math.max(o.w, o.d) >= 3 && o.h >= 0.8 && o.b <= FLOATING_B ? { h: Math.min(Math.max(o.h, 1.2), 5) } : null);
-/** 很大的岩堆（長邊 > BIG）切成約 PIECE 單位的幾塊、高低不一（Rock8A 最長 15）。 */
-const BIG = 8, PIECE = 5;
-function splitBig(objects) {
-  const out = [];
-  for (const o of objects) {
-    if (!stampOf(o) || Math.max(o.w, o.d) <= BIG) { out.push(o); continue; }
-    const nx = Math.max(1, Math.round(o.w / PIECE)), ny = Math.max(1, Math.round(o.d / PIECE)), ux = Math.cos(o.a), uy = Math.sin(o.a);
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      const s = ((i + 0.5) / nx - 0.5) * o.w, t = ((j + 0.5) / ny - 0.5) * o.d, x = o.x + ux * s - uy * t, y = o.y + uy * s + ux * t;
-      const k = hash2(Math.round(x * 4), Math.round(y * 4), 141);
-      out.push({ ...o, x, y, w: (o.w / nx) * (1.1 + k * 0.25), d: (o.d / ny) * (1.1 + hash2(Math.round(x * 4), Math.round(y * 4), 142) * 0.25), h: Math.max(1.2, o.h * (0.45 + k * 0.55)) });
-    }
-  }
-  return out;
-}
+export const stampOf = stampRule({ match: (o) => /^(Rock8A|ShattRocks|SlicedRocksGath_M)/.test(o.n), long: 3, high: 0.8, maxB: FLOATING_B, clamp: [1.2, 5] });
 
 /** 畫成 3D 石塊構件的規格物件：矮石牆、碎牆、斷口、破碎石台、碎地板。 */
 export const ruinKind = (o) => (o.b > FLOATING_B || o.h < 0.3 ? null
@@ -63,7 +37,6 @@ export const ruinKind = (o) => (o.b > FLOATING_B || o.h < 0.3 ? null
       : /^Base_Floor_Broken/.test(o.n) ? "floorSlab"
         : /^Base_Broken/.test(o.n) ? "plinth" : null);
 
-const vertex = (ter, x, y) => Math.round((y - ter.y0) / ter.cell) * ter.cols + Math.round((x - ter.x0) / ter.cell);
 /** 局部座標 (u 沿朝向 a、v 垂直) → 世界。 */
 const at = (o, a, u, v) => ({ x: o.x + u * Math.cos(a) - v * Math.sin(a), y: o.y + u * Math.sin(a) + v * Math.cos(a) });
 
@@ -74,7 +47,7 @@ const at = (o, a, u, v) => ({ x: o.x + u * Math.cos(a) - v * Math.sin(a), y: o.y
  */
 function stoneBlock(ter, out, c, w, d, a, h, mat = MATS.stone) {
   if (tryBlock(ter, out, c, w, d, a, h, mat)) return true;
-  const g = (dx, dy) => ter.dist[vertex(ter, c.x + dx, c.y + dy)] ?? 0;
+  const g = (dx, dy) => ter.dist[vertexAt(ter, c.x + dx, c.y + dy)] ?? 0;
   let ux = g(0.5, 0) - g(-0.5, 0), uy = g(0, 0.5) - g(0, -0.5);
   const len = Math.hypot(ux, uy);
   if (!len) return false;
@@ -87,14 +60,14 @@ function tryBlock(ter, out, c, w, d, a, h, mat) {
   const pts = [[0, 0], [-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([u, v]) => at(c, a, u * w, v * d));
   let gMin = Infinity, gMax = -Infinity, cap = Infinity;
   for (const p of pts) {
-    const k = vertex(ter, p.x, p.y);
+    const k = vertexAt(ter, p.x, p.y);
     if (k < 0 || k >= ter.heights.length || ter.walk[k]) return false;
     if (ter.surf?.[k] === SURF.FOG && ter.dist[k] > 2) return false;
     const g = ter.heightAt(p.x, p.y);
     gMin = Math.min(gMin, g); gMax = Math.max(gMax, g); cap = Math.min(cap, ter.cap ? ter.cap[k] : Infinity);
   }
   let z1 = Math.min(gMax + h, cap);
-  if (!ter.rise[vertex(ter, c.x, c.y)]) z1 = Math.min(z1, -0.12);
+  if (!ter.rise[vertexAt(ter, c.x, c.y)]) z1 = Math.min(z1, -0.12);
   if (z1 - gMin < 0.3) return false; // 至少露出最低那一角 0.3（靠著土坡的牆腳，上坡那一邊可以埋進去）
   out.push({ x: c.x, y: c.y, w, d, a, z0: gMin - 0.25, z1, mat });
   return true;
@@ -184,7 +157,7 @@ export function look(o) {
 function stamped(ter, o) {
   const { ex, ey } = extents(o.w, o.d, o.a);
   for (let y = o.y - ey / 2; y <= o.y + ey / 2; y += ter.cell) for (let x = o.x - ex / 2; x <= o.x + ex / 2; x += ter.cell) {
-    const k = vertex(ter, x, y);
+    const k = vertexAt(ter, x, y);
     if (k >= 0 && k < ter.mat.length && ter.mat[k]) return true;
   }
   return false;
@@ -203,18 +176,18 @@ function onSlope(ter, o) {
 
 // ---------------------------------------------------------------- 補滿
 
-const cell = (key, paint, kind) => ({ key: `despair|fill|${key}`, paint, kind });
-const BOULDERS = [[40, 34, 0], [46, 38, 1], [30, 26, 2]].map(([w, h, v]) => cell(`rock|${w}x${h}|${v}`, () => paintAshBoulder(w, h, v), "rock"));
-const SHARDS = [[36, 56, 0], [28, 44, 1]].map(([w, h, v]) => cell(`shard|${w}x${h}|${v}`, () => paintShard(w, h, v), "shard"));
-const TREES = [[56, 80, 0], [64, 92, 1], [44, 64, 2]].map(([w, h, v]) => cell(`tree|${w}x${h}|${v}`, () => paintAshenTree(w, h, v), "tree"));
-const COLUMNS = [[20, 56, 0], [20, 40, 1]].map(([w, h, v]) => cell(`column|${w}x${h}|${v}`, () => paintRuinColumn(w, h, v), "column"));
-const BRAMBLES = [[40, 26, 0], [32, 22, 1], [48, 30, 2]].map(([w, h, v]) => cell(`bramble|${w}x${h}|${v}`, () => paintBramble(w, h, v), "bramble"));
-const SHRUBS = [[34, 24, 0], [26, 20, 1]].map(([w, h, v]) => cell(`shrub|${w}x${h}|${v}`, () => paintAshShrub(w, h, v), "shrub"));
-const SPIRES = [[24, 48, 0]].map(([w, h, v]) => cell(`spire|${w}x${h}|${v}`, () => paintSpire(w, h, v), "spire"));
+const fillCell = (key, paint, kind) => ({ key: `despair|fill|${key}`, paint, kind });
+const BOULDERS = [[40, 34, 0], [46, 38, 1], [30, 26, 2]].map(([w, h, v]) => fillCell(`rock|${w}x${h}|${v}`, () => paintAshBoulder(w, h, v), "rock"));
+const SHARDS = [[36, 56, 0], [28, 44, 1]].map(([w, h, v]) => fillCell(`shard|${w}x${h}|${v}`, () => paintShard(w, h, v), "shard"));
+const TREES = [[56, 80, 0], [64, 92, 1], [44, 64, 2]].map(([w, h, v]) => fillCell(`tree|${w}x${h}|${v}`, () => paintAshenTree(w, h, v), "tree"));
+const COLUMNS = [[20, 56, 0], [20, 40, 1]].map(([w, h, v]) => fillCell(`column|${w}x${h}|${v}`, () => paintRuinColumn(w, h, v), "column"));
+const BRAMBLES = [[40, 26, 0], [32, 22, 1], [48, 30, 2]].map(([w, h, v]) => fillCell(`bramble|${w}x${h}|${v}`, () => paintBramble(w, h, v), "bramble"));
+const SHRUBS = [[34, 24, 0], [26, 20, 1]].map(([w, h, v]) => fillCell(`shrub|${w}x${h}|${v}`, () => paintAshShrub(w, h, v), "shrub"));
+const SPIRES = [[24, 48, 0]].map(([w, h, v]) => fillCell(`spire|${w}x${h}|${v}`, () => paintSpire(w, h, v), "spire"));
 /** 架子上（−5）與低一層的地面要高的才冒得到地板邊：高的切片岩、高的焦黑枯樹（腳底到頂 88–104 像素）。 */
 const TALL = [
-  ...[[36, 88, 3], [30, 100, 4], [40, 104, 5]].map(([w, h, v]) => cell(`shard|${w}x${h}|${v}`, () => paintShard(w, h, v), "shard")),
-  ...[[64, 100, 3]].map(([w, h, v]) => cell(`tree|${w}x${h}|${v}`, () => paintAshenTree(w, h, v), "tree")),
+  ...[[36, 88, 3], [30, 100, 4], [40, 104, 5]].map(([w, h, v]) => fillCell(`shard|${w}x${h}|${v}`, () => paintShard(w, h, v), "shard")),
+  ...[[64, 100, 3]].map(([w, h, v]) => fillCell(`tree|${w}x${h}|${v}`, () => paintAshenTree(w, h, v), "tree")),
 ];
 
 /** 這間房補滿台地的樣子（照擺放資料裡有什麼）：近的一份、遠的一份（遠的都是大塊的）。 */
@@ -236,39 +209,16 @@ export function flavorOf(objects) {
   return "thorns"; // 只有埋在地下的藤（規格這幾間的邊界是荊棘）、或手做的舊房間
 }
 
-/** 照擺放資料放的立牌：空洞裡的、鏡頭那一側頂端往北推了後仰那一段落在地板或平的那一圈上的拿掉（共用規則 tests/hd2d_zone_rules.mjs）。from＝這一批從第幾個開始。 */
-function dropBad(ctx, from) {
-  const ter = ctx.terrain, keep = ctx.trees.slice(0, from);
-  for (const b of ctx.trees.slice(from)) {
-    const k = vertex(ter, b.foot.x, b.foot.y);
-    if (ter.surf?.[k] === SURF.FOG && !ter.walk[k]) continue;
-    if (!ter.rise[k] && !ter.walk[k]) {
-      const up = b.size.h * b.anchor.y, rad = (b.lean * Math.PI) / 180, kt = vertex(ter, b.foot.x, b.foot.y - up * Math.sin(rad));
-      if (ter.walk[kt] || ter.dist[kt] <= 1.5) continue;
-    }
-    keep.push(b);
-  }
-  ctx.trees.length = 0;
-  ctx.trees.push(...keep);
-}
-
 // ---------------------------------------------------------------- 規格的地標
 
 /** 站得住的台地（往上的牆、沒判定的升高；不是矮石緣、大石、低一層的地面）。 */
 const onPlateau = (ter, k) => ter.rise[k] && !ter.mat[k] && (ter.surf?.[k] === SURF.UP || !ter.surf?.[k]) && ter.heights[k] >= 0.3;
 
-/** 地標放在 (ax, ay) 附近：最近的「台地上、離地板 lo–hi 單位」的點（北邊優先：南邊是鏡頭那一側，算遠一點）；台地比地板外那一圈平地遠很多就站在平地上。 */
-function nearSlope(ter, ax, ay, lo, hi, north = 2) {
-  let best = null, flat = null;
-  for (let k = 0; k < ter.dist.length; k++) {
-    if (ter.walk[k] || ter.surf?.[k] === SURF.FOG) continue;
-    const x = ter.x0 + (k % ter.cols) * ter.cell, y = ter.y0 + Math.floor(k / ter.cols) * ter.cell;
-    const d = Math.hypot(x - ax, (y - ay) * (y > ay ? north : 1));
-    if (onPlateau(ter, k) && ter.dist[k] >= lo && ter.dist[k] <= hi) { if (!best || d < best.d) best = { x, y, d }; }
-    else if (ter.rise[k] && ter.heights[k] === 0 && ter.dist[k] >= 0.6 && ter.dist[k] <= 1.4) { if (!flat || d < flat.d) flat = { x, y, d }; }
-  }
-  return best && (!flat || best.d <= flat.d + 3) ? best : flat ?? best;
-}
+/** 地標放在 (ax, ay) 附近（placed.js nearSlope）：台地上離地板 lo–hi 單位的點（南邊的距離乘 north）；台地比地板外那一圈平地遠很多（3 單位）就站在平地上。空洞裡不放。 */
+const landmarkSpot = (ter, ax, ay, lo, hi, north = 2) => nearSlope(ter, ax, ay, lo, hi, {
+  north, slack: 3, skip: (k) => ter.walk[k] || ter.surf?.[k] === SURF.FOG, slope: (k) => onPlateau(ter, k),
+  flat: (k) => ter.rise[k] && ter.heights[k] === 0 && ter.dist[k] >= 0.6 && ter.dist[k] <= 1.4,
+});
 
 /** 首領房的無舌巨鐘（場地正北的台地上）、起點的歪斜小鐘架（出生點旁）、商人房的白布旗（商人旁）。 */
 function landmarks(ctx) {
@@ -276,15 +226,15 @@ function landmarks(ctx) {
   const arena = room.layout?.arena;
   if (room.type === "boss" && arena) {
     const R = arena.r ?? Math.min(room.w, room.h) * 0.4;
-    const p = nearSlope(ter, arena.at[0], arena.at[1] - R, 2.5, 5, 6);
+    const p = landmarkSpot(ter, arena.at[0], arena.at[1] - R, 2.5, 5, 6);
     if (p) return [{ k: "greatBell", n: "GreatBell", x: p.x, y: p.y, w: 6, d: 2.5, a: 0, h: 6, b: 0 }];
   }
   if (room.type === "rest" && room.heroSpawn && !room.specRoom?.endsWith("a")) {
-    const p = nearSlope(ter, room.heroSpawn.x, room.heroSpawn.y, 1.6, 3.2);
+    const p = landmarkSpot(ter, room.heroSpawn.x, room.heroSpawn.y, 1.6, 3.2);
     if (p) return [{ k: "bellFrame", n: "BellFrame", x: p.x, y: p.y, w: 3.4, d: 1, a: 0, h: 3, b: 0 }];
   }
   if (room.type === "merchant" && room.altar) {
-    const p = nearSlope(ter, room.altar.x, room.altar.y, 1, 2.4);
+    const p = landmarkSpot(ter, room.altar.x, room.altar.y, 1, 2.4);
     if (p) return [{ k: "banner", n: "WhiteBanner", x: p.x, y: p.y, w: 1, d: 0.6, a: 0, h: 3, b: 0 }];
   }
   return [];
@@ -359,13 +309,13 @@ const LOW_STAMP_REACH = 6;
 
 function despairRelief(room) {
   const objects = PLACEMENTS[room.specRoom?.slice(5)] ?? [];
-  const placed = placedStamps(splitBig(objects), stampOf);
+  const placed = placedStamps(splitBig(objects, stampOf), stampOf);
   const seed = Math.round(room.w * 37 + room.h);
   return {
     ...HB_RELIEF, surfaces: surfacesOf(SURFACES, room), basePlane: BASE_PLANE, // 沒支撐的邊不給 open：往下沉進霧裡（深色的空洞）
     stamps: (m) => {
       const skip = (s) => { // 中心落在空洞那一側的大石不壓（不然一大塊石頭把空洞填掉）；低一層的地方只壓靠近地板的（遠處一片碎石堆會把「比較低」填平，看不出落差）
-        const k = Math.round((s.y - m.y0) / m.cell) * m.cols + Math.round((s.x - m.x0) / m.cell);
+        const k = vertexAt(m, s.x, s.y);
         if (k < 0 || k >= m.dist.length || !m.field) return false;
         const cls = m.field.far[k] - 1;
         return (cls === CLS.unsupported_edge && m.dist[k] > 2) || (cls === CLS.downward_cliff && m.dist[k] > LOW_STAMP_REACH);
@@ -514,14 +464,14 @@ export const DESPAIR_SCENE = {
     const stones = objects.filter((o) => stampOf(o));
     const from = ctx.trees.length;
     const placed = placeObjects(ctx, objects, (o) => onSlope(ter, o));
-    dropBad(ctx, from);
+    dropUnfit(ctx, from, { skip: (b, k) => ter.surf?.[k] === SURF.FOG && !ter.walk[k] }); // 空洞裡的拿掉
     const marks = placeObjects(ctx, landmarks(ctx), (o) => LANDMARK[o.k], { idPrefix: "landmark" });
     const flavorName = flavorOf(objects), flavor = FLAVORS[flavorName];
-    placeObjects(ctx, holeFillers(ctx), (o) => (ter.mat[vertex(ter, o.x, o.y)] ? HOLE.rubble : HOLE_OF[flavorName]), { idPrefix: "hole" }); // 洞邊是矮石緣的放碎石（植物不長在石頭上）
+    placeObjects(ctx, holeFillers(ctx), (o) => (ter.mat[vertexAt(ter, o.x, o.y)] ? HOLE.rubble : HOLE_OF[flavorName]), { idPrefix: "hole" }); // 洞邊是矮石緣的放碎石（植物不長在石頭上）
     const onBlock = footprintAvoid(blocks), onStone = footprintAvoid(stones);
-    const bad = (x, y) => { const k = vertex(ter, x, y); return ter.mat?.[k] === 1 || ter.surf?.[k] === SURF.FOG || ter.surf?.[k] === SURF.RIM; };
+    const bad = (x, y) => { const k = vertexAt(ter, x, y); return ter.mat?.[k] === 1 || ter.surf?.[k] === SURF.FOG || ter.surf?.[k] === SURF.RIM; };
     const taken = (x, y, half) => placed.avoid(x, y, half) || marks.avoid(x, y, half + 1.5) || onBlock(x, y, half) || onStone(x, y, half) || bad(x, y);
-    const distAt = (x, y) => ter.dist[vertex(ter, x, y)] ?? 0, surfAt = (x, y) => ter.surf?.[vertex(ter, x, y)];
+    const distAt = (x, y) => ter.dist[vertexAt(ter, x, y)] ?? 0, surfAt = (x, y) => ter.surf?.[vertexAt(ter, x, y)];
     const farOut = (x, y) => distAt(x, y) >= FAR_DIST && hash2(Math.round(x * 2), Math.round(y * 2), 447) > FAR_KEEP; // 遠的只留一部分
     // ①台地（往上的牆、沒判定的升高）：照這間房的樣子，近的一份、遠的一份
     let n = fillScenery(ctx, flavor.near, { avoid: (x, y, half) => distAt(x, y) >= FAR_DIST || surfAt(x, y) === SURF.FLOOR_LOW || taken(x, y, half), pit: false });

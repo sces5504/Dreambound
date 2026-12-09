@@ -1,13 +1,6 @@
 // 寂鐘原（Zone_Despair，主題 "despair"）HD-2D 景物立牌的像素圖（#44；2026-12-09 照 #60／#63 的新做法重畫，不再借共用的岩石畫法）：
-//   石頭：風化的灰岩（paintAshBoulder：幾個粗的切面、頂面一片灰粉的風化色塊、一道裂）、切片岩（paintShard：幾片斜立的厚岩板，切面一層層、頂上的斷口受光）；
-//   廢墟：斷柱（paintRuinColumn：柱礎、一節節的鼓石、淺的凹槽、斷口的頂面）、拱（paintArch：大塊方石的墩柱、托石、放射縫的拱石、拱頂之前斷掉）；
-//   寂鐘原自己的植物：灰枯樹（paintAshenTree：扭轉的灰白樹幹、樹洞、往下垂的細枝，樹皮上幾片灰粉的地衣——跟熔脊挺直的焦黑枯樹不同）、
-//   灰粉的枯灌木（paintAshShrub：一叢放射的細枝、枝頭乾掉的灰粉葉與穗）、荊棘（paintBramble：幾條拱起又垂下的帶刺黑藤、零星乾掉的花苞）；
-//   骨質尖塔（paintSpire：彎的骨刺、一節一節、尖端亮）、灰屑（paintAshChip：地面小物）。
-//   植物的顏色只用寂鐘原的色盤（灰紫、灰粉、褪色的米灰），沒有綠色。
 // 呼叫者：zone_despair_scene.js（照擺放資料或補滿時挑一格）。node 裡可以跑（只用 PixelBuffer）。
-// 色盤照規格 portable/art/zone_briefs.json 的 zone.0007：#292836 #4E4657 #8A7379 #D3AE9D；補充包 HD2D_ART_GUIDE「荒域：破碎石台、斷牆、粗岩與風化色塊；景物輪廓保持簡單」。
-// 畫法：1 單位＝16 像素、深色外框、左上受光。每個函式回傳 { buf, ax, ay }（ax／ay＝腳底）；w、h＝格的像素。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_despair_scene_sprites.js」。
 
 import { PixelBuffer, hash2 } from "../pixel.js";
 import { OUTLINE, ASH, BRONZE, WOOD } from "./zone_despair_props.js";

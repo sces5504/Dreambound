@@ -1,9 +1,6 @@
 // HD-2D 的螢火蟲與光柱（丁達爾光；issue #61）：場景描述的 ambient——一間房進房算一次的純資料（同一間房每一幀同一個物件，像景物）。
-// 產生法是 1.10 的那一份（src/render/ambient.js 的 planAmbient：同一個種子、同一串亂數、區域主題的 motes／rays／rayColor），光池＝ground_plan.js 的陽光光池。
-// 動的部分不在這裡：螢火蟲怎麼飄、怎麼閃在著色器裡照 1.10 的公式算（three_ambient.js，每幀只改時間）；光柱的明暗起伏也是。
-// 螢火蟲的光（1.10 的 addLights）每幀進光源清單：fireflyLights（lights.js 呼叫）。
-// 靈薄獄的裝飾房間關掉螢火蟲與它們的光（1.10 limbo_fx.js 的 decorated：規格 disableOtherEnvParticles；1.10 只關了點、光還留著，這裡一起關，見筆記）。
 // 呼叫者：view.js（進房時建、每幀放進描述）、lights.js（螢火蟲的光）。node 裡可以跑。筆記 docs/hd2d/F9_FIREFLIES_SHAFTS.md。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/hd2d/ambient_desc.js」。
 
 import { planAmbient, fireflyAt } from "../ambient.js";
 import { planGround } from "../ground_plan.js";

@@ -1,25 +1,13 @@
 // HD-2D 熔脊的場景（issue #41；做法 docs/hd2d/D1_ZONE_RECIPE.md）：
-//   1. 各區共用的規則（tests/hd2d_zone_rules.mjs）：每間房建得出景物、不站在可走格上、鏡頭那一側沒有冒出來的東西、角色不被蓋住、視線不被擋；
-//   2. 照規格包的擺放資料放：玄武岩堆、尖柱（規格的石筍 Stal*）、燒焦的枯樹（TRUNK、SM_DT*）、火棘叢（Plant）、商人房的木桶木箱；熔溝上的熱氣扭曲體積（Distortion）不畫；
-//   3. 規格包的岩堆很大：佔地切成幾塊，不是只有南緣一排；
-//   4. 規格的地標：起點房的冷灰舊窯（不發光）、商人房商人旁的鐵鉤燈箱（發暖光）、首領房一圈斷續的低矮破爐環（南邊鏡頭那一段不放）；地標旁邊的規格岩石讓開；
-//   5. 熔溝（鏡頭那一側的斷崖）：冷卻的黑殼為主、一小部分是壓低亮度的暗橙熔流；
-//   6. 首領（赤燼泰坦）在首領房畫得出來、首領前廳也是；手做的舊熔脊房間不會出錯；
-//   7. 同一個畫風：每一格景物都有深色外框、很飽和的亮色很少（跟暮穗林的樹、靛痕庭的石頭、礦潮穴的礦晶同一套畫法）。
 // 紅燈時：訊息寫哪一間房、哪一個立牌。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「tests/hd2d_zone_kilnridge.test.mjs」。
 
-import { DT } from "../src/sim/world.js";
-import { ASSETS_DEFAULT } from "../src/content/assets.js";
-import { createHd2dView } from "../src/render/hd2d/view.js";
-import { buildScenery } from "../src/render/hd2d/scenery.js";
-import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { describeLights } from "../src/render/hd2d/lights.js";
 import { sceneOf } from "../src/render/hd2d/scene_theme.js";
 import { themeOf } from "../src/render/ground.js";
 import PLACEMENTS from "../src/content/scene_placements/kilnridge.js";
 import { sharedContent, emptyRoom, bossArena, bossReady, advance, idle } from "./arena.mjs";
-import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
-import { zoneRuleTests } from "./hd2d_zone_rules.mjs";
+import { zoneRuleTests, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { SURF } from "../src/render/hd2d/surface_field.js";
 
 const content = sharedContent();
@@ -27,18 +15,7 @@ const zone = content.get("zone.kilnridge");
 const BOSS_ROOM = zone.params.roomPools.boss[0];
 const ANTE = content.get(BOSS_ROOM).params.antechamber;
 
-/** 搭好的世界交給新畫面畫幾幀，回傳最後一幀的場景描述。 */
-function describe(world, ticks = 1) {
-  const fake = installFakeWindow({ innerWidth: 1280, innerHeight: 720 });
-  try {
-    const backend = fakeBackend();
-    const view = createHd2dView(new FakeCanvas({ width: 1280, height: 720 }), { assets: ASSETS_DEFAULT, content, backend });
-    view.setWorld(world);
-    for (let i = 0; i < ticks; i++) { view.tickCamera(world); view.render(world, DT, "game"); }
-    return backend.last;
-  } finally { fake.restore(); }
-}
-const sceneryOf = (room, seed = 4141) => { const atlas = createAtlas(); const world = emptyRoom({ room, seed, encounter: "none" }); return { atlas, world, sc: buildScenery(world, { atlas }) }; };
+const sceneryOf = (room, seed = 4141) => zoneScenery(room, seed);
 const props = (sc) => sc.trees.filter((b) => b.id.startsWith("prop:"));
 /** (x, y) 在擺放資料物件 o 的佔地裡嗎（含 margin）。 */
 const inside = (o, x, y, margin = 0) => {
@@ -118,10 +95,10 @@ export default {
     w.hero.x = ax; w.hero.y = ay + 6; // 首領房的入口在場地南邊很遠：直接站到場地上
     bossReady(w, boss, { walk: 20, keepAlive: true });
     advance(w, 30, idle());
-    const d = describe(w, 3);
+    const d = describeView(w, 3);
     t.ok(d.billboards.some((b) => b.frame.startsWith(`${boss}|`)), `${boss} 要是立牌`);
     t.ok(d.scenery.trees.some((b) => b.frame.startsWith("kr|")), "首領房要是熔脊的景物");
-    const da = describe(emptyRoom({ room: ANTE, seed: 4141, encounter: "none" }), 2);
+    const da = describeView(emptyRoom({ room: ANTE, seed: 4141, encounter: "none" }), 2);
     t.ok(da.scenery.trees.filter((b) => b.frame.startsWith("kr|")).length >= 10, `首領前廳 ${ANTE} 是熔脊的景物`);
     const ta = sceneryOf(ANTE).sc.terrain;
     t.ok(ta.mat.filter((v) => v).length > 200, `首領前廳 ${ANTE} 的規格大岩堆壓進地形`);
@@ -131,7 +108,7 @@ export default {
     const ids = content.all("room").filter((r) => r.params.theme === "lavaland" && !r.id.startsWith("room.spec_")).map((r) => r.id);
     t.ok(ids.length >= 3, `舊房間 ${ids.length} 間`);
     for (const id of ids) {
-      const d = describe(emptyRoom({ room: id, seed: 1, encounter: "none" }), 2);
+      const d = describeView(emptyRoom({ room: id, seed: 1, encounter: "none" }), 2);
       t.ok(d && d.scenery, `${id}`);
     }
   },

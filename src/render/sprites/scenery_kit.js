@@ -1,9 +1,6 @@
 // HD-2D 景物立牌的共用像素畫法（#39 起；每區的場景主題換色盤就能用）：岩石（單顆／一叢）、立石與石碑、柱子、柵欄。
 // 呼叫者：各區的場景主題（src/render/zone_packs/zone_<區>_scene*.js），經 placed.js／scenery_fill.js 畫進立牌的貼圖集。node 裡可以跑（只用 PixelBuffer）。
-// 畫法跟暮穗林的樹同一家（sprites/props.js）：1 單位＝16 像素、深色外框、左上受光的三到五階明暗、雜湊做的細碎紋理；
-// 立牌後仰半個俯角（決定 17），所以畫的是「微俯視的正面」：上面一條是頂面（亮）、下面是正面（暗一點），底部最暗。
-// 每個函式回傳 { buf, ax, ay }：ax／ay＝腳底（格的最下面一排的中間）。w、h 是格的像素大小（立牌的大小＝w／16 × h／16 單位）。
-// 色盤 pal＝6 階由暗到亮的石色；accent＝裂紋、刻字的顏色；outline＝外框色。
+// 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/sprites/scenery_kit.js」。
 
 import { PixelBuffer, hash2, mix } from "../pixel.js";
 
