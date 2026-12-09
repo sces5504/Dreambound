@@ -1,3 +1,12 @@
+## 2026-12-09 HD-2D #40、#42：礦潮穴、霜燧峰的場景
+
+- 分支：兩張票各自的工作樹分支，已合併進 `hd2d`（票不關、等使用者看）。`src/sim`、`src/run`、`src/net`、`src/vendor`、事件、所有基準都沒動；`tests/hd2d_scene/scenes.json`、`zone_ink.json` 沒變，兩區的快照是新檔 `tests/hd2d_scene/zone_darkcave.json`、`zone_snowmountain.json`。
+- **#40 礦潮穴**：照 D1 的固定做法——擺放資料 `src/content/scene_placements/darkcave.js`（28 間）、場景主題 `zone_darkcave_scene.js`＋像素圖 `zone_darkcave_scene_sprites.js`（石筍、礦晶簇（青紫白發冷光）、岩石、礦架、鐵籠、坑道支架；黑色深坑的斷崖、濕石夾礦脈的土坡、暗青灰的霧；地標：起點的採掘棚、商人房的黃銅秤、首領房外圍塌陷礦井（南邊不放））。測試 `tests/hd2d_zone_darkcave.test.mjs`。建景物每間 3–69 ms；量測頁戰鬥房 7.8 ms／進房 477 ms、首領房 6.6 ms／進房 435 ms（非正式）。筆記 `docs/hd2d/E1_DARKCAVE.md`、截圖 `docs/img/hd2d/e40/`。
+- **#42 霜燧峰**：擺放資料 `scene_placements/frostflint.js`、場景主題 `zone_snowmountain_scene.js`＋像素圖 `zone_snowmountain_scene_sprites.js`（積雪岩、冰晶與黑曜石晶簇、圖騰柱、冰塊、柴堆、木桶；土坡補滿積雪雪松、斷崖底下霧裡的雪松；首領房外圍冰岩冠、起點的矮石避風牆）。測試 `tests/hd2d_zone_snowmountain.test.mjs`。建景物每間 3.5–55 ms；量測頁戰鬥房 5.8 ms、首領房 8.1 ms（同時段靛痕庭首領房 5.3）、進房 280／410 ms。筆記 `docs/hd2d/E3_FROSTFLINT.md`、截圖 `docs/img/hd2d/e42/`。
+- 共用檔：`KIND_RULES` 多一條 Stal＋數字＝stalactite（#40）；`tests/hd2d_placements.test.mjs` 的 `COMMITTED` 有 inkcourt、frostflint、darkcave，「高的實心物件站在可走格上」跳過比一格還細的物件（#42）。直方圖 `sod_hd2d_notes/zone_objects_<區>.md` 合併後重跑過。
+- 回報的決定在 `docs/HD2D.md`「D、E 段要回報的決定」。
+- **下一步**：E 段剩下的區（#41、#43–#45）照 D1 的步驟；冰晶／礦晶簇的畫法之後可以收進 `scenery_kit.js`。
+
 ## 2026-12-09 HD-2D #39：區域場景的固定做法＋靛痕庭
 
 - 分支：工作樹分支（從 `hd2d` 6c11c4a 開，待協調者合併；票不關）。`src/sim`、`src/run`、`src/net`、`src/vendor`、事件、所有基準與快照都沒動；`tests/hd2d_scene/scenes.json` 一個鍵都沒變，靛痕庭的快照是新檔 `tests/hd2d_scene/zone_ink.json`。
