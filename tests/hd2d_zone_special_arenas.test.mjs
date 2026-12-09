@@ -1,4 +1,4 @@
-// HD-2D 五位特殊首領的首領房（手做的矩形房間：曙光囚庭、噬回燼場、星軌庭、殼巢、無星之庭）的場景（issue #45；src/render/zone_packs/zone_special_arena_scene.js、筆記 docs/hd2d/E6_PIVOTLIGHT.md）：
+// HD-2D 五位特殊首領的首領房（手做的矩形房間：曙光囚庭、噬回燼場、星軌庭、殼巢、無星之庭）的場景（issue #45；src/render/zone_packs/zone_special_arena_scene.js、筆記 docs/hd2d/E6_PIVOTLIGHT.md、R8_PIVOTLIGHT.md）：
 //   1. 房間的碰撞障礙（光牢稜柱、甲骨肋、燼牙、星軌碑、殼、脊、星柱…）每一個都畫成立牌（腳底＝佔地底邊中點，同舊畫面），不會被看不見的東西擋住；
 //   2. 補滿的岩石不站在地板上、腳底貼地形；鏡頭那一側沒有冒出地面的東西（決定 18）；同一個種子結果一樣；
 //   3. 會發光的地標帶光源；霧是暗的；

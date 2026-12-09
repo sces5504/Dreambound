@@ -1,9 +1,9 @@
-// HD-2D 樞光庭（Zone_Primus，區域檔名 pivotlight，主題 "pivotlight"）的場景（issue #45；做法 docs/hd2d/D1_ZONE_RECIPE.md、筆記 docs/hd2d/E6_PIVOTLIGHT.md）：
+// HD-2D 樞光庭（Zone_Primus，區域檔名 pivotlight，主題 "pivotlight"）的場景（issue #45；做法 docs/hd2d/D1_ZONE_RECIPE.md、筆記 docs/hd2d/R8_PIVOTLIGHT.md（2026-12-09 重做）、E6_PIVOTLIGHT.md（舊做法））：
 //   1. 各區共用的規則（tests/hd2d_zone_rules.mjs；樞光庭只有 3 間房：起點 0057、門廊 0055、首領房 0054）；
-//   2. 照規格包的擺放資料放（換成樞光庭的樣子：直角石稜、折面石屏、刻度柱）；浮在半空的拱頂不畫；
-//   3. 起點房的多面刻度柱（房間的碰撞障礙 pivotPillar）畫得出來（不畫會被看不見的東西擋住）；
-//   4. 虛空：鏡頭那一側往下看是暗靛的霧與漂浮的折面石板碎塊（都在地面以下、只在斷崖底）；
-//   5. 規格的地標：首領房的大型開口環（場地外圍一圈石稜，留一個缺口）、終局區走道兩旁的刻度柱（發淡金光）、門廊的門兩旁的折面石屏；
+//   2. 地形照地形補充包 V2：首領房的場地與終局島四周是虛空（沒支撐的邊）、往上的牆比地板明顯高、終局島走道兩旁是高 0 的平台邊；
+//   3. 虛空裡稀稀的方石柱（壓進地形）、規格的大石堆壓進地形、鏡頭那一側的架子塞頂端接近地板的方石；
+//   4. 照規格包的擺放資料放（換成樞光庭的樣子：直角石稜、折面石屏、刻度柱）；浮在半空的拱頂不畫；起點房的多面刻度柱、門廊地板中間的小洞畫得出來；
+//   5. 規格的地標：首領房的大型開口環（環石站在從虛空升起的石台上，南邊缺口）、終局島平台邊的刻度柱（發淡金光）、門廊的門兩旁的折面石屏與門面；
 //   6. 首領（三誓斷界者）在首領房畫得出來；手做的舊樞光庭房間不會出錯；
 //   7. 同一個畫風：每一格景物的外緣是深色外框。
 // 紅燈時：訊息寫哪一間房、哪一個立牌。
@@ -49,7 +49,7 @@ export default {
     const boss = sceneryOf(BOSS).sc.terrain, b = ring(boss, 4, 8);
     t.ok(b.n > 200 && b.deep / b.n >= 0.9, `${BOSS}：離地板 4–8 單位 ${b.deep}/${b.n} 在 −2 以下（虛空）`);
     t.ok(boss.surf && boss.surf.some((s) => s === SURF.FOG), "首領房有 FOG（沒支撐的邊）");
-    const start = sceneryOf(START).sc.terrain, sf = SURFACES.rooms[START.replace("room.spec_", "room.spec_")];
+    const start = sceneryOf(START).sc.terrain, sf = SURFACES.rooms[START];
     let up = 0, high = 0;
     for (let k = 0; k < start.dist.length; k++) if (start.surf[k] === SURF.UP && start.dist[k] >= 2.2 && start.dist[k] <= 3.5) { up++; if (start.heights[k] >= 1.6) high++; }
     t.ok(sf && up > 40 && high / up >= 0.75, `${START}：往上的牆離地板 2.2–3.5 單位 ${high}/${up} ≥ 1.6`);

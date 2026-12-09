@@ -6,7 +6,7 @@
 //   補滿：離地板近的土坡種主題色的岩石（scenery_kit 的 paintRock，色盤＝主題的樹冠色往亮推一點）與少數縮小的地標。
 //   光：發光的地標（光牢稜柱淡金、星柱銀白、燼牙暗紅、星軌碑黯紫、殼巢琥珀）帶小光源；霧＝主題的暗色。地形貼圖照預設（主題的地面色）。
 // 另外 arenaExitFx：新畫面的出口傳送門（房門與出口的特效 room_fx.js 只處理原版房間；舊畫面在地面上畫自己的光門，所以只給新畫面：區域包 draws 的 hd2d 欄位）。
-// 呼叫者：zone_special.js（區域包的 scenes 表、draws）→ ZONE_SCENES → src/render/hd2d/scene_theme.js、hd2d/zone_marks.js；zone_special_primus_scene.js（landmarkCards）。介面見 scene_theme.js 檔頭；筆記 docs/hd2d/E6_PIVOTLIGHT.md。
+// 呼叫者：zone_special.js（區域包的 scenes 表、draws）→ ZONE_SCENES → src/render/hd2d/scene_theme.js、hd2d/zone_marks.js；zone_special_primus_scene.js（landmarkCards）。介面見 scene_theme.js 檔頭；筆記 docs/hd2d/E6_PIVOTLIGHT.md（舊做法）、R8_PIVOTLIGHT.md（2026-12-09 重做）。
 
 import { hash2 } from "../pixel.js";
 import { fillScenery, SCENERY_LEAN, PIT_SHADE } from "../hd2d/scenery_fill.js";
@@ -109,10 +109,10 @@ export const ARENA_SCENES = {
   lightJail: arenaScene("lightJail", {
     about: {
       title: "曙光囚庭（特殊首領房）",
-      text: "手做的矩形石庭：發淡金光的光牢稜柱、淡青的碎晶簇站在地板上；外圍升高的土坡種主題色的岩石，偶爾一個縮小的碎晶簇，鏡頭那一側是斷崖。",
+      text: "手做的矩形石庭：發淡金光的光牢稜柱、淡青的碎晶簇站在地板上；北、東、西是一道石崖升起的台地（種主題色的岩石，偶爾一個縮小的碎晶簇），南邊（鏡頭那一側）往下一層架子、塞頂端接近地板的岩塊。",
       notes: [
         "房間的碰撞障礙照舊畫面的畫法立起來（不畫就是被看不見的東西擋住）。",
-        "清房後北邊出口立一個傳送門（舊畫面在地面上畫自己的光門）。",
+        "清房後北邊出口立一個傳送門，畫在出口靠房間那一邊的平地上（北邊的石崖從地板外 1.5 單位開始升高；舊畫面在地面上畫自己的光門）。",
       ],
     },
     lights: { lightJailPrism: { r: 2.4, color: [1, 0.9, 0.62], intensity: 0.45, lift: 1.6 }, lightShardCluster: { r: 2, color: [0.7, 0.9, 1], intensity: 0.3, lift: 0.8 } },
@@ -121,7 +121,7 @@ export const ARENA_SCENES = {
   mawden: arenaScene("mawden", {
     about: {
       title: "噬誓窟（特殊首領房）",
-      text: "煤黑燼土上的甲骨肋與發暗紅光的燼牙；外圍土坡種暗紅裂紋的岩石，鏡頭那一側是斷崖。",
+      text: "煤黑燼土上的甲骨肋與發暗紅光的燼牙；北、東、西升起暗紅裂紋的石崖台地，南邊往下一層架子塞岩塊。",
       notes: [
         "草叢用主題的燼土色（舊畫面照預設是綠草）。",
       ],
@@ -132,7 +132,7 @@ export const ARENA_SCENES = {
   erebosnight: arenaScene("erebosnight", {
     about: {
       title: "無晝星庭（特殊首領房）",
-      text: "黯紫的星軌碑發微光、星軌碎片散在土坡上；外圍岩石帶紫色裂紋，鏡頭那一側是斷崖。",
+      text: "黯紫的星軌碑發微光、星軌碎片散在土坡上；北、東、西升起帶紫色裂紋的石崖台地，南邊往下一層架子塞岩塊。",
       notes: [
         "土坡上偶爾放一個縮小的星軌碎片。",
         "草叢用主題的顏色（舊畫面照預設是綠草）。",
@@ -144,7 +144,7 @@ export const ARENA_SCENES = {
   obliviaxNest: arenaScene("obliviaxNest", {
     about: {
       title: "空殼獵巢（特殊首領房）",
-      text: "發琥珀光的空殼與脊骨站在地板上；外圍土坡是青綠裂紋的岩石，鏡頭那一側是斷崖。",
+      text: "發琥珀光的空殼與脊骨站在地板上；北、東、西升起青綠裂紋的石崖台地，南邊往下一層架子塞岩塊。",
       notes: [
         "草叢用主題的顏色（舊畫面照預設是綠草）。",
       ],
@@ -155,7 +155,7 @@ export const ARENA_SCENES = {
   polarisStarless: arenaScene("polarisStarless", {
     about: {
       title: "無星之徑（特殊首領房）",
-      text: "銀白發光的星柱與星碑；外圍土坡是藍灰裂紋的岩石，鏡頭那一側是斷崖。",
+      text: "銀白發光的星柱與星碑；北、東、西升起藍灰裂紋的石崖台地，南邊往下一層架子塞岩塊。",
       notes: [
         "草叢用主題的顏色（舊畫面照預設是綠草）。",
       ],
