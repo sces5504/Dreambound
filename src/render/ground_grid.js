@@ -13,7 +13,7 @@ import { gridField, planGrid } from "./ground_plan.js";
  * @param {object} o { PX, BORDER, details }：details=false 時只畫地面（小地圖）
  */
 export function buildGridGround(room, seed, T, { PX = 16, BORDER = 7, details = true } = {}) {
-  const g = room.grid, cell = g.cell, cols = g.cols, rows = g.rows;
+  const cell = room.grid.cell;
   const W = Math.round((room.w + BORDER * 2) * PX), H = Math.round((room.h + BORDER * 2) * PX);
   const { canvas, ctx } = makeCanvas(W, H);
   const img = ctx.createImageData(W, H);
@@ -21,8 +21,7 @@ export function buildGridGround(room, seed, T, { PX = 16, BORDER = 7, details = 
 
   // 地板範圍（可走格往外 1 格、模糊過的遮罩、牆離地板幾格）：擺細節也用同一份，在 ground_plan.js
   const field = gridField(room);
-  const { sample, depthAt } = field;
-  const clearAt = field.clearAt;
+  const { sample, depthAt, clearAt } = field;
   const clearSmooth = (fx, fy) => { // 離牆距離的雙線性內插（乾土與苔地的分界才不會是一格一格的）
     const c0 = Math.floor(fx), r0 = Math.floor(fy), tx = fx - c0, ty = fy - r0;
     return (clearAt(c0, r0) * (1 - tx) + clearAt(c0 + 1, r0) * tx) * (1 - ty) + (clearAt(c0, r0 + 1) * (1 - tx) + clearAt(c0 + 1, r0 + 1) * tx) * ty;

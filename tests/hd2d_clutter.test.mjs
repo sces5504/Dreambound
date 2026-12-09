@@ -1,5 +1,6 @@
 // HD-2D 的地面小物：草叢（issue #58；施工筆記 docs/hd2d/F7_GRASS.md）。
 //   1. 不用畫布就能算出地面圖的擺法（ground_plan.js）：草叢、陽光光池跟舊畫面 buildGround 算出來的一模一樣（暮穗林每一間原版房、手做房間、別的區域）；
+//      buildGround 現在也照同一份擺法，所以另外把兩間房的數字釘在抽出擺法之前的程式算的值；
 //   2. 新畫面的景物列出草叢（scenery.clutter）：位置、大小、陽光下的那一組顏色跟舊畫面一樣；格在貼圖集裡、顏色照區域主題；
 //   3. 進房建一次：格在進房時畫進貼圖集，之後每一幀同一份；
 //   4. 前後順序（depth_rule.js）：草叢寫腳底地面的深度，比地板前面一點、比站在同一點的角色後面。
@@ -52,6 +53,20 @@ export default {
       t.eq(plan.tufts, g.tufts, `${id}：草叢`);
       t.eq(plan.lights, g.lights, `${id}：光（陽光光池、發光菇）`);
     });
+  },
+
+  "擺法釘在改之前的數字（1.10 的 buildGround 算出來的，種子 5300）：在擺法的亂數裡插一次抽籤，草叢、陽光光池就全部移位、舊畫面也跟著變": (t) => {
+    // 這些數字是抽出 ground_plan.js 之前的程式（hd2d c0fb167 的 buildGround）算的，不是照現在的程式抄的：上面那一項現在兩邊共用同一份擺法，釘不住
+    const PINNED = {
+      "room.spec_0182": { n: 119, first: { x: 7.419212525244802, y: 17.46740143338684, size: 2, phase: 4.59055825425312, tint: 2 }, last: { x: 17.525092836935073, y: 28.447875975631177, size: 2, phase: 2.849568292470649, tint: 0 }, sun: { x: 16.75, y: 16.25, r: 7.061086780857295 } },
+      "room.grove_crossing": { n: 766, first: { x: 4.94130696170032, y: 8.892791657475755, size: 0, phase: 5.481770761245862, tint: 0 }, last: { x: 14.680282642599195, y: 26.27332022599876, size: 0, phase: 3.9825388567335906, tint: 0 }, sun: { x: 16.048470954410732, y: 9.122887393832206, r: 7.1818227036856115 } },
+    };
+    for (const [id, want] of Object.entries(PINNED)) {
+      const w = emptyRoom({ room: id, seed: 5300, encounter: "none" });
+      const p = planGround(w.room, w.roomSeed >>> 0, themeOf(w.room), { BORDER });
+      const sun = p.lights.find((l) => l.sun);
+      t.eq({ n: p.tufts.length, first: p.tufts[0], last: p.tufts.at(-1), sun: { x: sun.x, y: sun.y, r: sun.r } }, want, `${id}（${w.room.grid ? "原版房間" : "手做房間"}）`);
+    }
   },
 
   "新畫面的景物列出草叢：位置、大小、陽光下變亮跟舊畫面一樣，格在貼圖集裡": (t) => {
