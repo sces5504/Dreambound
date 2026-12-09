@@ -1,6 +1,6 @@
 // HD-2D 霜燧峰（Zone_SnowMountain，主題 "snowmountain"）的場景（issue #42；做法 docs/hd2d/D1_ZONE_RECIPE.md、筆記 docs/hd2d/E3_FROSTFLINT.md）：
 //   1. 各區共用的規則（tests/hd2d_zone_rules.mjs）：每間房建得出景物、不站在可走格上、鏡頭那一側沒有冒出來的東西、角色不被蓋住、視線不被擋；
-//   2. 照規格包的擺放資料放：碎岩、冰晶、黑曜石晶簇、圖騰柱、浮冰；名字分錯的（橋、湖岸、繞場地一圈的弧形欄杆）不畫；大的冰晶發冷光；
+//   2. 照規格包的擺放資料放：碎岩、冰晶、黑曜石晶簇、圖騰柱、浮冰；往下走的樓梯欄杆不畫；大的冰晶發冷光；
 //   3. 規格的地標：首領房外圍一圈冰岩冠、起點房出生點北邊的矮石避風牆；
 //   4. 首領（冬王）在首領房（room.spec_0087）裡畫得出來、首領前廳也是；手做的舊霜燧峰房間（沒有原版可走格）不會出錯；
 //   5. 同一個畫風：每一格景物都有深色外框、不是亮的純色，石頭與冰是冷色（藍 ≥ 紅）。
@@ -51,11 +51,11 @@ export default {
     t.ok(placedOf(sceneryOf(ante).sc).length >= 10, `首領前廳 ${ante} 照擺放資料放了東西`);
   },
 
-  "名字分錯的不畫：首領房繞場地一圈的弧形欄杆（佔地是整圈的外框）不會切成一條直線放在場地附近": (t) => {
-    const { sc, world } = sceneryOf(BOSS_ROOM);
-    const [cx, cy] = world.room.layout.arena.at;
-    const near = sc.trees.filter((b) => b.kind === "fence" && Math.hypot(b.foot.x - cx, b.foot.y - cy) < 18);
-    t.eq(near.length, 0, `場地中心 18 單位內的柵欄：${near.map((b) => `${b.id}@(${b.foot.x.toFixed(1)}, ${b.foot.y.toFixed(1)})`).join("、")}`);
+  "往下走的樓梯欄杆不畫（模擬是平的、沒有樓梯；畫出來是斷崖邊上一個個側著的小柵欄）：首領房與首領前廳沒有柵欄": (t) => {
+    for (const room of [BOSS_ROOM, content.get(BOSS_ROOM).params.antechamber]) {
+      const fences = sceneryOf(room).sc.trees.filter((b) => b.kind === "fence");
+      t.eq(fences.length, 0, `${room} 的柵欄：${fences.map((b) => `${b.id}@(${b.foot.x.toFixed(1)}, ${b.foot.y.toFixed(1)})`).join("、")}`);
+    }
   },
 
   "大的冰晶與冰岩冠會發冷光：景物立牌帶 light，光源清單裡是冷色（藍 > 紅）": (t) => {

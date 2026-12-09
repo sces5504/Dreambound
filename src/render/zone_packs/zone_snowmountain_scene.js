@@ -54,7 +54,8 @@ function look(o) {
     return { kind: "post", key: "snow|post", paint: (w, h, v) => withSnow(paintColumn(w, h, v, { ...FROST_KIT, pal: FROST_WOOD }), 2, v), minW: 0.5, maxW: 0.8, minH: 1.5, maxH: 3, top: 0.15, center: true };
   }
   if (o.k === "fence") {
-    if (/Rounded_Big/.test(name)) return null; // 繞場地一大圈的弧形欄杆：佔地是整個圓的外框，切塊會變成一條直線穿過場地
+    if (/Rounded_Big/.test(name)) return null; // 繞場地一大圈的弧形欄杆：佔地是整個圓的外框，切塊會變成一條直線穿過場地（現在的切塊剛好都落在地板或斷崖被擋掉，這一行是保險）
+    if (/Staircase/.test(name)) return null; // 往下走的樓梯兩旁的欄杆：模擬是平的、沒有樓梯，畫出來是斷崖邊上一個個側著的小柵欄
     return { kind: "fence", key: "snow|fence", paint: (w, h, v) => withSnow(paintFence(w, h, v, FROST_KIT), 1, v), maxPiece: 2.2, minW: 1, maxW: 2.4, minH: 0.9, maxH: 1.3, top: 0.1 };
   }
   if (o.k === "structure") {
@@ -94,7 +95,7 @@ function bossCrowns(ctx) {
 const CROWN = { kind: "crown", key: "snow|crown", paint: (w, h, v) => paintIceCrown(w, h, v), variants: 2, minW: 2.6, maxW: 2.6, minH: 2.4, maxH: 3.2, top: 0.3, center: true, light: { r: 3, color: [0.55, 0.8, 1], intensity: 0.4, lift: 1.2 } };
 
 /** 起點房：英雄出生點旁的矮石避風牆（規格「起點設矮石避風牆」）：離出生點最近的「土坡上、離地板 1.2–2.6 單位」的點（北邊優先）。 */
-export function startWindbreak(ctx) {
+function startWindbreak(ctx) {
   const { room, terrain: ter } = ctx;
   if (room.type !== "rest" || !room.heroSpawn || room.specRoom?.endsWith("a")) return [];
   let best = null;
