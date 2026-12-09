@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- 寂鐘原「絕望」首領（裂冠地龍）環形預警的對照頁（票 #54，docs/hd2d/F4_DESPAIR_PAGE.md）：環弧踐踏的預警在新畫面畫出來的樣子、真正的判定範圍（框線）、兩者差多少。
+     開法：npm start 後開 /demos/hd2d_despair/?mute=1（網址加 #<圖案編號 0–13> 直接選那個圖案）。排版在這裡，程式在 page.js（真的模擬＋一個真的新畫面）。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Dreambound HD-2D 絕望首領環形預警對照</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #070d0f; color: #e6e2d4; font: 13px/1.5 "Noto Sans TC", "PingFang TC", system-ui, sans-serif; overflow: hidden; }
+  #game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #outline { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+  .hd2d-overlay { position: fixed; pointer-events: none; }
+  .box { position: fixed; background: rgba(10, 14, 15, 0.88); border: 1px solid #2a3435; border-radius: 6px; }
+  #side { left: 10px; top: 10px; bottom: 10px; width: 330px; display: flex; flex-direction: column; }
+  #side .top { padding: 8px 10px; border-bottom: 1px solid #2a3435; }
+  #side h1 { font-size: 14px; margin: 0 0 6px; color: #ffe2b0; }
+  #side p { margin: 0 0 6px; color: #b9c2ba; font-size: 12px; }
+  #list { overflow-y: auto; flex: 1; padding: 4px 0; }
+  .it { padding: 3px 10px; cursor: pointer; display: flex; gap: 6px; align-items: baseline; }
+  .it:hover { background: #161c1d; }
+  .it.sel { background: #3a2f1c; }
+  .it .n { color: #e8b46a; width: 2em; }
+  .it .d { flex: 1; color: #cfd6cf; font-size: 12px; }
+  .it .f { font-size: 11px; color: #ff9d9d; }
+  .it .f.ok { color: #9fd7ff; }
+  button, select { font: inherit; color: #e6e2d4; background: #161c1d; border: 1px solid #2a3435; padding: 2px 8px; border-radius: 4px; cursor: pointer; }
+  button.on { background: #3a2f1c; border-color: #e8b46a; color: #ffe2b0; }
+  #ctrl { right: 10px; top: 10px; padding: 6px 8px; display: flex; gap: 4px; align-items: center; flex-wrap: wrap; max-width: 560px; }
+  #toggles { right: 10px; top: 52px; padding: 6px 8px; display: flex; gap: 4px; flex-wrap: wrap; max-width: 560px; font-size: 12px; }
+  #info { right: 10px; bottom: 10px; width: 470px; max-height: 58vh; overflow-y: auto; padding: 8px 12px; }
+  #info h2 { margin: 0; font-size: 15px; color: #ffe2b0; }
+  #info .sub { color: #9aa39c; font-size: 12px; margin-bottom: 6px; }
+  #info table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  #info th { text-align: left; color: #9aa39c; font-weight: normal; }
+  #info td, #info th { padding: 1px 4px; border-bottom: 1px solid #1d2627; }
+  #info .bad { color: #ff9d9d; }
+  #info .good { color: #9fd7ff; }
+  #info .note { color: #9aa39c; font-size: 12px; margin-top: 6px; }
+  #hero { margin: 6px 0; padding: 4px 6px; background: #121819; border-radius: 4px; font-size: 12px; }
+  #status { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #b9c2ba; }
+  .k { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 3px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="outline"></canvas>
+<div id="side" class="box">
+  <div class="top">
+    <h1>絕望首領・環弧踐踏的預警 vs 真正判定</h1>
+    <p>寂鐘原首領「裂冠地龍」的<b>環弧踐踏</b>（普通難度的招式池）是唯一用「扇環預警」的招式：模擬為了配合舊畫面的斜視，把環的每一塊預警照 0.8 壓扁擺；<b>真正的判定沒有壓扁</b>（正圓）。新畫面照模擬原樣畫，所以南北方向的預警比真正打到的範圍小一圈。</p>
+    <p>內半徑 0 的實心圓（圖案中心那一塊）走引擎原生的圓，沒有壓扁，畫出來＝真正。</p>
+    <p>點地面＝把英雄移過去（看他會不會被打到）。</p>
+  </div>
+  <div id="list"></div>
+</div>
+<div id="ctrl" class="box">
+  <button id="play" title="暫停／繼續（空白鍵）">暫停</button><button id="step" title="走一個 tick（.）">走一格</button><button id="restart" title="重放這一招（R）">重放</button><button id="mid" title="跳到預警的一半（M）">預警一半</button><button id="hitnow" title="跳到命中前一刻（H）">命中前</button>
+  <select id="speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
+  <span id="status"></span>
+</div>
+<div id="toggles" class="box">
+  <button id="tTrue" class="on"><span class="k" style="background:#ffffff"></span>真正判定（框線）</button>
+  <button id="tDiff" class="on"><span class="k" style="background:#ff4040"></span>會被打但沒畫 <span class="k" style="background:#ffb030"></span>畫了但打不到</button>
+  <button id="tLabels" class="on">半徑標示</button>
+  <button id="tFlat">預警改成不壓扁的樣子（只在這一頁）</button>
+  <button id="tCam" class="on">鏡頭：看整個場地</button>
+</div>
+<div id="info" class="box"></div>
+<script type="module" src="page.js"></script>
+</body>
+</html>
