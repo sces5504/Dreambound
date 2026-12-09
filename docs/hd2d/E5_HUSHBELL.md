@@ -92,6 +92,7 @@
 - `tests/hd2d_placements.test.mjs`：`COMMITTED` 加一行 `hushbell`（多一行 import）。熔脊（#41）大概也會改同一個 `COMMITTED`，合併時兩行都留。
 - `src/render/zone_packs/zone_despair.js`（寂鐘原自己的區域包）：場景物件的畫法搬到新檔 `zone_despair_props.js`（原樣、只加 `export`），多一行 `scenes: { despair: DESPAIR_SCENE }`。
 - 其他共用檔（`scenery_kit.js`、`placed.js`、`scenery_fill.js`、`scene_theme.js`、`KIND_RULES`、`hd2d_zone_rules.mjs`、atlas、terrain）都沒動；`scenes.json` 與別區的 `zone_*.json` 沒變（`--write` 之後 `git status` 只有 `zone_despair.json`）。
+- 合併 `hd2d` 時區域場景對照頁（`demos/hd2d_zones/`）已經進來：`captions.js` 補了寂鐘原的一筆；**對照頁的截圖集沒有重截**（`docs/img/hd2d/zones_compare/`，要用存檔模式的伺服器、會重寫每一區的圖，留給協調者）。
 - 工具 `scene_placements.mjs` 不加參數會重寫全部 8 區的直方圖（在 repo 外面的 `sod_hd2d_notes/`），這次只用 `--write hushbell`。
 
 ### 進度（給 docs/PROGRESS.md）
