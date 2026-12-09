@@ -28,10 +28,11 @@ const r3 = (n) => Math.round(n * 1000) / 1000;
 /**
  * assets＝素材清單（綁在事件上的特效）；content＝內容（技能配方的特效名稱，預載用）；atlas＝立牌的貼圖集（配方寫 actor 的特效拿角色自己的圖當身體）；
  * spriteAsset(contentId)、poseOf(e)＝立牌用的精靈與姿勢（view.js 給）；modules＝已載入的特效模組（node 測試給；不給＝瀏覽器，用到才載入）。
+ * hold＝一次性特效照 30 fps 畫（fx_paint.js 的 HOLD_FPS；使用者同意的效能選項，票 #53）：預設打開；要每幀都畫（量測對照、逐幀比像素的測試）給 false。
  */
-export function createFxLayer({ assets, content = null, atlas, spriteAsset, poseOf = () => null, time = () => 0, modules = null }) {
+export function createFxLayer({ assets, content = null, atlas, spriteAsset, poseOf = () => null, time = () => 0, modules = null, hold = true }) {
   const store = createFxStore({ modules: modules ?? new Map(), autoLoad: !modules });
-  const page = createFxPage();
+  const page = createFxPage({ hold });
   const juice = { flash: 0, flashColor: [1, 1, 1], aberration: 0, wave: null, desat: 0, zoomKick: 0, time: 0 };
   const vfx = createVfx(); // event_fx 自己的預警表（挑範圍命中的特效要看預警在不在；畫預警的是 telegraphs.js，不共用，不然持續區域的外框會畫兩次）
   const cam = { x: 0, y: 0, shake: 0, zoom: 1 };
@@ -138,7 +139,7 @@ export function createFxLayer({ assets, content = null, atlas, spriteAsset, pose
       }
       const sq = r3(Math.sin(((pose?.pitch ?? PITCH) * Math.PI) / 180)); // 立牌面向鏡頭：地上往北 1 格在畫面上是 sin 俯角 格
       const key = `${store.version}|${sq}|${list.map((inst) => inst.id).join(",")}`;
-      const slots = page.paint(list, key, sq);
+      const slots = page.paint(list, key, sq, juice.time); // 畫面時間：hold 照它切 1/30 秒的格
       const out = [];
       for (const inst of list) for (const ly of layersOf(inst, sq)) {
         const s = slots.get(ly.key);

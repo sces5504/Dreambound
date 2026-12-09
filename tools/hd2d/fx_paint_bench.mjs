@@ -1,6 +1,6 @@
 // HD-2D 特效頁的 node 量測（S13 效能優化用的回饋迴圈，docs/hd2d/S13_PERF_PASS.md）：量測頁三個固定場景（demos/perf/scenes.js）
 // 照同樣的自動駕駛跑過新畫面（假的繪製後端、特效模組先載好），量每幀「畫進特效頁」花多久、每個特效名稱各花多久、平均活著幾個、循環快取命中幾次。
-// 用法：node tools/hd2d/fx_paint_bench.mjs [combat|boss|crowd]（約 10 秒；不給＝三個都跑）。瀏覽器的數字會比這裡大（量測頁才是正式量法），這裡用來比改之前／改之後。
+// 用法：node tools/hd2d/fx_paint_bench.mjs [combat|boss|crowd] [--nohold]（約 10 秒；不給＝三個都跑；--nohold＝一次性特效每幀都畫，跟預設的 30 fps 對照，票 #53）。瀏覽器的數字會比這裡大（量測頁才是正式量法），這裡用來比改之前／改之後。
 
 import { createContent } from "../../src/content/index.js";
 import { ASSET_SETS } from "../../src/content/assets_alt.js";
@@ -11,7 +11,8 @@ import { createHd2dView } from "../../src/render/hd2d/view.js";
 import { loadFxModules } from "../fx_compare/recorder.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "../../tests/hd2d_rig.mjs";
 
-const only = process.argv[2];
+const only = process.argv.slice(2).find((a) => !a.startsWith("--"));
+const fxHold = !process.argv.includes("--nohold");
 const TICKS = 900, WARMUP = 120; // 同量測頁
 const content = createContent({ assets: ASSET_SETS.default });
 const modules = await loadFxModules(content);
@@ -23,7 +24,7 @@ for (const s of SCENES) {
   if (only && s.key !== only) continue;
   const backend = fakeBackend();
   backend.draw = (desc, atlas) => { atlas.takeUploads(); };
-  const view = createHd2dView(new FakeCanvas(), { assets: ASSET_SETS.default, content, backend, fxModules: modules });
+  const view = createHd2dView(new FakeCanvas(), { assets: ASSET_SETS.default, content, backend, fxModules: modules, fxHold });
   const w = buildWorld(content, s);
   view.setWorld(w);
   view.render(w, DT, "game");

@@ -17,11 +17,14 @@ import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 const content = sharedContent();
 const modules = await loadFxModules(content);
 
-/** 新畫面（特效模組已載好）接上一個世界；frame(events) 把事件交給畫面、更新、畫一幀，回傳場景描述。 */
+/**
+ * 新畫面（特效模組已載好）接上一個世界；frame(events) 把事件交給畫面、更新、畫一幀，回傳場景描述。
+ * 一次性特效照 30 fps 畫（hold，票 #53）在這裡關掉：這些測試逐幀比特效頁的像素跟判定，要看「這一幀」畫出來的樣子；hold 自己的測試在 hd2d_fx_hold.test.mjs。
+ */
 function hd2d(world) {
   const fake = installFakeWindow();
   const backend = fakeBackend();
-  const view = createHd2dView(new FakeCanvas(), { assets: ASSETS_DEFAULT, content, backend, fxModules: modules });
+  const view = createHd2dView(new FakeCanvas(), { assets: ASSETS_DEFAULT, content, backend, fxModules: modules, fxHold: false });
   view.setWorld(world);
   const frame = (events = drainEvents(world), dt = DT) => { view.tickCamera(world); view.handleEvents(events, world); view.render(world, dt, "game"); return backend.last; };
   return { view, backend, frame, done: () => fake.restore() };
