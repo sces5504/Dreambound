@@ -8,6 +8,9 @@ import { t as tr } from "../content/locale.js";
 
 const DT = 1 / 60;
 
+/** 遊戲裡用到的縮放範圍（運鏡腳本與推鏡的 zoom；平常 1）：最遠 0.8、最近 2.1。HD-2D 的地形與景物要在整個範圍、16:9 與 21:9 都沒有破洞（tests/hd2d_zone_rules.mjs；地形補充包 ACCEPTANCE 第 5 條）。 */
+export const ZOOM_RANGE = Object.freeze([0.8, 2.1]);
+
 export function createCameraDirector({ dom = true } = {}) {
   let scene = null; // { shots, time, letterbox, ending }
   let cue = null; // { focus, zoom, time, seconds }

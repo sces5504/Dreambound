@@ -4,12 +4,14 @@
 // 另外放了幾個看畫面的幾何工具（hd2d_terrain.test.mjs 也用）：可走格、靠牆的可走格、視線碰到地形的點、立牌在畫面上的框、鏡頭跟隨。
 // 各區測試共用的小工具也在這裡：describeView（一間房交給新畫面畫幾幀、拿場景描述）、zoneScenery（建一間房的景物）。房間一律從 tests/arena.mjs 搭。
 
-import { createCameraDirector } from "../src/render/camera_director.js";
+import { createCameraDirector, ZOOM_RANGE } from "../src/render/camera_director.js";
 import { createCameraRig } from "../src/render/hd2d/camera_rig.js";
 import { cameraPose, groundToScreen, pointToScreen } from "../src/render/hd2d/camera.js";
 import { terrainDepth, treeDepth, cardDepth } from "../src/render/hd2d/depth_rule.js";
 import { buildScenery } from "../src/render/hd2d/scenery.js";
+import { SKIRT } from "../src/render/hd2d/terrain.js";
 import { createAtlas } from "../src/render/hd2d/atlas.js";
+import { createSceneryFade, atlasMask, EXIT_BODY } from "../src/render/hd2d/occlusion.js";
 import { sharedContent, emptyRoom } from "./arena.mjs";
 import { DT } from "../src/sim/world.js";
 import { ASSETS_DEFAULT } from "../src/content/assets.js";
@@ -39,16 +41,31 @@ export function zoneScenery(room, seed, { cached = false } = {}) {
   return out;
 }
 
+/** 腳底 (x, y) 在房間的碰撞障礙上（手做房間的 rectObstacles／circleObstacles，邊上 margin 以內也算）：障礙本身畫成立牌，站在那裡是對的。 */
+export function onObstacle(room, x, y, margin = 0.6) {
+  for (const o of room.rectObstacles ?? []) if (x >= o.x - margin && x <= o.x + o.w + margin && y >= o.y - margin && y <= o.y + o.h + margin) return true;
+  for (const o of room.circleObstacles ?? []) if (Math.hypot(x - o.x, y - o.y) <= o.r + margin) return true;
+  return false;
+}
+
+/** 房間的可走格：原版房間＝模擬的 grid；手做的矩形房間（特殊首領房）沒有 grid＝房間矩形裡、不在碰撞障礙上的 0.5 單位格（同 terrain.js 的做法）。 */
+export function gridOf(room) {
+  if (room.grid) return room.grid;
+  const cell = 0.5, cols = Math.ceil(room.w / cell), rows = Math.ceil(room.h / cell), walk = new Uint8Array(cols * rows);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) walk[r * cols + c] = onObstacle(room, (c + 0.5) * cell, (r + 0.5) * cell, 0) ? 0 : 1;
+  return { cell, cols, rows, walk };
+}
+
 /** 模擬的可走格中心（跳著取，stride 格一個）。 */
 export function walkCells(room, stride = 1) {
-  const g = room.grid, out = [];
+  const g = gridOf(room), out = [];
   for (let r = 0; r < g.rows; r += stride) for (let c = 0; c < g.cols; c += stride) if (g.walk[r * g.cols + c]) out.push({ c, r, x: (c + 0.5) * g.cell, y: (r + 0.5) * g.cell });
   return out;
 }
 
 /** 靠牆的可走格（8 單位內有不可走的格；跳著取）：立牌會不會被牆擋住只要看這些。 */
 export function edgeCells(room) {
-  const g = room.grid, k = Math.round(8 / g.cell), out = [];
+  const g = gridOf(room), k = Math.round(8 / g.cell), out = [];
   for (const p of walkCells(room, 2)) {
     let near = false;
     for (let dr = -k; dr <= 2 && !near; dr += 2) for (let dc = -6; dc <= 6; dc += 2) {
@@ -118,15 +135,30 @@ export function zoneRoomIds(zoneId, content = sharedContent()) {
   return [...ids];
 }
 
+/** 畫面的兩種比例（16:9、21:9）× 遊戲裡的縮放範圍的兩端（camera_director.js ZOOM_RANGE）：地形補充包 ACCEPTANCE 第 5 條。 */
+export const VIEWS = [16 / 9, 21 / 9].flatMap((aspect) => ZOOM_RANGE.map((zoom) => ({ aspect, zoom })));
+const viewName = (v) => `${v.aspect > 2 ? "21:9" : "16:9"}／縮放 ${v.zoom}`;
+
+/** 世界裡模擬看得到的部分（建景物前後要一樣：ACCEPTANCE 第 2、7 條）。 */
+const simSnap = (w) => JSON.stringify({ rng: w.rng, walk: w.room.grid ? [...w.room.grid.walk] : null, room: { ...w.room, grid: undefined }, hero: [w.hero.x, w.hero.y], tick: w.tick, flags: w.flags, n: w.entities.length });
+
 /**
- * 一區的共用測試（決定 15–18）。回傳 { 測試名稱: (t) => … }，各區的測試檔展開進自己的 export default。
+ * 一區的共用測試（決定 15–18、地形補充包 ACCEPTANCE 第 2、5、7 條）。回傳 { 測試名稱: (t) => … }，各區的測試檔展開進自己的 export default。
  * 選項：minBillboards＝每間房至少幾個景物立牌（預設 20）；sight＝要不要跑「視線不被地形擋住」（慢一點，預設 true）；minRooms＝這一區至少幾間房（預設 5；樞光庭只有 3 間）。
  */
-export function zoneRuleTests(zoneId, { minBillboards = 20, sight = true, minRooms = 5 } = {}) {
-  const ids = zoneRoomIds(zoneId), name = zoneId.replace("zone.", "");
-  const worlds = new Map(), sceneries = new Map();
-  const worldOf = (id) => { if (!worlds.has(id)) worlds.set(id, emptyRoom({ room: id, seed: 4100 + worlds.size, encounter: "none" })); return worlds.get(id); };
-  const sceneryOf = (id) => { if (!sceneries.has(id)) sceneries.set(id, buildScenery(worldOf(id), { atlas: createAtlas() })); return sceneries.get(id); };
+export function zoneRuleTests(zoneId, opts = {}) {
+  return roomRuleTests(zoneId.replace("zone.", ""), zoneRoomIds(zoneId), { ...opts, zoneId });
+}
+
+/** 一組房間（任何房間 id，例：不在房間池裡的特殊首領房）的共用測試；name＝測試名稱的開頭。選項同 zoneRuleTests。 */
+export function roomRuleTests(name, ids, { minBillboards = 20, sight = true, minRooms = 5, zoneId = null } = {}) {
+  const worlds = new Map(), sceneries = new Map(), pristine = new Map();
+  const worldOf = (id) => {
+    if (!worlds.has(id)) { const w = emptyRoom({ room: id, seed: 4100 + worlds.size, encounter: "none" }); worlds.set(id, w); pristine.set(id, simSnap(w)); }
+    return worlds.get(id);
+  };
+  const atlases = new Map();
+  const sceneryOf = (id) => { if (!sceneries.has(id)) { const atlas = createAtlas(); atlases.set(id, atlas); sceneries.set(id, buildScenery(worldOf(id), { atlas })); } return sceneries.get(id); };
 
   return {
     [`${name}：每間房（房間池＋首領前廳）都建得出景物，同一個種子結果一樣`]: (t) => {
@@ -146,7 +178,7 @@ export function zoneRuleTests(zoneId, { minBillboards = 20, sight = true, minRoo
         const sc = sceneryOf(id), ter = sc.terrain;
         for (const b of sc.trees) {
           const k = vertexOf(ter, b.foot.x, b.foot.y);
-          if (ter.walk[k]) bad.push(`${id}：${b.id}（${b.kind}）站在可走格 (${b.foot.x.toFixed(1)}, ${b.foot.y.toFixed(1)})`);
+          if (ter.walk[k] && !onObstacle(worldOf(id).room, b.foot.x, b.foot.y)) bad.push(`${id}：${b.id}（${b.kind}）站在可走格 (${b.foot.x.toFixed(1)}, ${b.foot.y.toFixed(1)})`);
           if (Math.abs(b.footH - ter.heightAt(b.foot.x, b.foot.y)) > 0.01) bad.push(`${id}：${b.id} 腳底高 ${b.footH.toFixed(2)}，地形高 ${ter.heightAt(b.foot.x, b.foot.y).toFixed(2)}`);
           if (!ter.rise[k] && !ter.walk[k]) {
             // 頂端在地板以下；往北推了後仰那一段，平面上也不能落在地板上（issue #60 的架子：樹冠頂端可以接近地板，但不蓋到地板）
@@ -160,14 +192,14 @@ export function zoneRuleTests(zoneId, { minBillboards = 20, sight = true, minRoo
       t.ok(!bad.length, `${bad.length} 處：\n    ${bad.slice(0, 8).join("\n    ")}`);
     },
 
-    [`${name}：站在可走範圍邊上的角色立牌（高到 6 單位）不被地形、也不被北邊的景物蓋住（深度照 depth_rule.js）`]: (t) => {
+    [`${name}：站在可走範圍邊上的角色立牌（高到 6 單位）不被地形、也不被北邊的景物蓋住（深度照 depth_rule.js；16:9／21:9 × 縮放 ${ZOOM_RANGE.join("／")}）`]: (t) => {
       const bad = [], H = 6, RAD = Math.PI / 180;
       for (const id of ids) {
         const world = worldOf(id), sc = sceneryOf(id), ter = sc.terrain;
         let maxH = 0;
         for (const h of ter.heights) maxH = Math.max(maxH, h);
-        for (const p of edgeCells(world.room)) {
-          const pose = cameraPose({ focus: { x: p.x, y: p.y }, aspect: 16 / 9, zoom: 0.8 });
+        for (const [pi, p] of edgeCells(world.room).entries()) for (const v of pi % 3 ? [VIEWS[0]] : VIEWS) { // 每三個點有一個四種畫面都看（16:9、21:9 × 最遠、最近），其他只看 16:9 最遠
+          const pose = cameraPose({ focus: { x: p.x, y: p.y }, aspect: v.aspect, zoom: v.zoom });
           const mine = cardDepth(pose, p.x, p.y);
           for (let u = 0.25; u <= H; u += 0.5) {
             const s = pointToScreen(pose, p.x, u * Math.cos(pose.pitch * RAD), p.y - u * Math.sin(pose.pitch * RAD));
@@ -184,6 +216,77 @@ export function zoneRuleTests(zoneId, { minBillboards = 20, sight = true, minRoo
         }
       }
       t.ok(!bad.length, `${bad.length} 處：\n    ${bad.slice(0, 8).join("\n    ")}`);
+    },
+
+    [`${name}：16:9 與 21:9、最遠與最近的縮放（${ZOOM_RANGE.join("／")}），英雄站在房間各處時畫面四邊都看得到地形（沒有破洞、沒有亮縫；ACCEPTANCE 第 5 條）`]: (t) => {
+      const bad = [];
+      for (const id of ids) {
+        const world = worldOf(id), ter = sceneryOf(id).terrain;
+        let maxH = 0;
+        for (const h of ter.heights) maxH = Math.max(maxH, h);
+        const X0 = ter.x0 - SKIRT, Y0 = ter.y0 - SKIRT, X1 = ter.x0 + (ter.cols - 1) * ter.cell + SKIRT, Y1 = ter.y0 + (ter.rows - 1) * ter.cell + SKIRT; // 網格＋外面那一圈（three_scenery.js 畫出來的範圍）
+        const border = [];
+        for (let i = 0; i <= 12; i++) border.push([i / 12, 0.002], [i / 12, 0.998]);
+        for (let i = 1; i < 8; i++) border.push([0.002, i / 8], [0.998, i / 8]);
+        const spots = standSpots(world.room).filter((_, i) => i % 2 === 0);
+        for (const v of VIEWS) for (const s of spots) {
+          const pose = cameraPose({ focus: focusFor(world, v.aspect, s.x, s.y), aspect: v.aspect, zoom: v.zoom });
+          for (const [nx, ny] of border) {
+            const hit = rayHit(pose, ter, nx, ny, maxH);
+            if (!hit || hit.x < X0 || hit.x > X1 || hit.y < Y0 || hit.y > Y1) { bad.push(`${id}（${viewName(v)}）：英雄在 (${s.x}, ${s.y}) 時畫面 (${nx.toFixed(2)}, ${ny.toFixed(2)}) 看出地形外面`); break; }
+          }
+          if (bad.length > 20) break;
+        }
+      }
+      t.ok(!bad.length, `${bad.length} 處：\n    ${bad.slice(0, 8).join("\n    ")}`);
+    },
+
+    [`${name}：16:9 與 21:9、最遠與最近的縮放，出口不被地形蓋住；它前面（南邊）冒出地面、畫面上蓋到出口的景物立牌會淡出（ACCEPTANCE 第 5 條：高物件不遮出口，用淡出處理）`]: (t) => {
+      const bad = [], RAD = Math.PI / 180;
+      let faded = 0;
+      for (const id of ids) {
+        const world = worldOf(id), sc = sceneryOf(id), ter = sc.terrain, ex = world.room.exitAt;
+        if (!ex) continue;
+        let maxH = 0;
+        for (const h of ter.heights) maxH = Math.max(maxH, h);
+        const mask = atlasMask(atlases.get(id)), onlyExit = { room: world.room, heroes: [], entities: [] }; // 只看出口：英雄不在，淡出的只會是蓋到出口的
+        for (const v of VIEWS) {
+          const pose = cameraPose({ focus: focusFor(world, v.aspect, ex.x, ex.y), aspect: v.aspect, zoom: v.zoom });
+          const mine = cardDepth(pose, ex.x, ex.y);
+          for (const u of [0.1, 0.8, 1.5]) { // 出口的石環／傳送門：地上到 1.5 單位高
+            const s = pointToScreen(pose, ex.x, u * Math.cos(pose.pitch * RAD), ex.y - u * Math.sin(pose.pitch * RAD));
+            const hit = rayHit(pose, ter, s.nx, s.ny, maxH);
+            if (hit && terrainDepth(pose, hit.x, hit.h, hit.y) < mine - 1e-6) { bad.push(`${id}（${viewName(v)}）：出口 (${ex.x}, ${ex.y}) 高 ${u} 被地形蓋住`); break; }
+          }
+          const fader = createSceneryFade({ atlas: atlases.get(id) });
+          for (let k = 0; k < 90; k++) fader.update(onlyExit, sc, pose, 1 / 60); // 1.5 秒：淡出追得上
+          const fade = new Array(sc.trees.length).fill(1);
+          for (const f of fader.faded() ?? []) fade[f.tree] = f.fade;
+          const box = screenBox(pose, ex.x, ex.y, 0, EXIT_BODY.w, EXIT_BODY.h, 0.5, 1, pose.pitch);
+          // 出口身上的取樣點（左右 11 × 高 6）投到畫面
+          const pts = [];
+          for (let dx = -1; dx <= 1.001; dx += 0.2) for (const up of [0.1, 0.35, 0.6, 0.85, 1.1, 1.35]) pts.push(pointToScreen(pose, ex.x + dx, up * Math.cos(pose.pitch * RAD), ex.y - up * Math.sin(pose.pitch * RAD)));
+          sc.trees.forEach((b, i) => {
+            if (b.foot.y <= ex.y + 0.3 || treeDepth(pose, b) >= mine || b.footH + b.size.h * b.anchor.y * Math.cos(b.lean * RAD) <= 0.05) return; // 前面、而且冒出地面的才算（架子上的頂端在地板以下）
+            const topUp = b.size.h * b.anchor.y, top = pointToScreen(pose, b.foot.x, b.footH + topUp * Math.cos(b.lean * RAD), b.foot.y - topUp * Math.sin(b.lean * RAD));
+            if (top.depth <= 0.5) return; // 頂端在鏡頭後面（鏡頭那一側很遠的高地）：畫不出來，不算
+            const r = screenBox(pose, b.foot.x, b.foot.y, b.footH, b.size.w, b.size.h, b.anchor.x, b.anchor.y, b.lean);
+            if (!(r.x1 > box.x0 && r.x0 < box.x1 && r.y1 > box.y0 && r.y0 < box.y1)) return;
+            // 取樣點落在立牌框裡、照框的比例去讀景物格的像素（近似：透視的梯形當成方框），不透明的有幾個
+            const hid = pts.filter((q) => {
+              if (q.nx < r.x0 || q.nx >= r.x1 || q.ny < r.y0 || q.ny >= r.y1) return false;
+              let u = (q.nx - r.x0) / (r.x1 - r.x0);
+              if (b.flipX) u = 1 - u;
+              return mask(b, u, (q.ny - r.y0) / (r.y1 - r.y0));
+            }).length;
+            if (hid < 2) return;
+            if (fade[i] <= 0.5) faded++;
+            else bad.push(`${id}（${viewName(v)}）：出口被前面的 ${b.id}（${b.kind}）蓋住 ${hid}/${pts.length} 個點、淡出值 ${fade[i]}`);
+          });
+        }
+      }
+      t.ok(!bad.length, `${bad.length} 處：\n    ${bad.slice(0, 8).join("\n    ")}`);
+      if (faded) t.ok(true, `${faded} 個蓋到出口的景物淡出`);
     },
 
     ...(sight ? {

@@ -15,6 +15,8 @@ export const FADE_ENEMY = 0.45;
 /** 每 1/60 秒追上目標的比例（同舊畫面的樹冠；這裡照真的經過時間換算，幀數不同也一樣快）。 */
 export const FADE_RATE = 0.18;
 const RAD = Math.PI / 180;
+/** 出口當成要淡出的目標時的大小（世界單位；出口的石環約 2.2 寬、立起來的部分約 1.5 高）。 */
+export const EXIT_BODY = Object.freeze({ w: 2.2, h: 1.5 });
 
 /**
  * 立牌在畫面上的框（螢幕比例 { x0, x1, y0, y1 }）：fx／fy＝腳底、h0＝腳底的高度、w／h＝大小、ax／ay＝腳底在格裡的比例（從左上）、
@@ -105,7 +107,7 @@ export function atlasMask(atlas) {
 }
 
 /**
- * 這一刻會被景物擋住的角色：每一位英雄（world.heroes，多人時每位都算；已經離開這一局的不算）＋活著、沒有隱身的敵人。
+ * 這一刻會被景物擋住的角色：每一位英雄（world.heroes，多人時每位都算；已經離開這一局的不算）＋活著、沒有隱身的敵人＋出口。
  * 身體的大小（假設）：更新步驟還沒有立牌的格，照判定半徑估——寬 max(0.8, 2.4r)、高 max(1.4, 3.6r)（英雄約 1×1.4、首領更大）。
  */
 export function unitsOf(world) {
@@ -113,6 +115,8 @@ export function unitsOf(world) {
   const body = (e, hero) => out.push({ x: e.x, y: e.y, w: Math.max(0.8, (e.r ?? 0.4) * 2.4), h: Math.max(1.4, (e.r ?? 0.4) * 3.6), hero });
   for (const h of world.heroes ?? (world.hero ? [world.hero] : [])) if (h.alive !== false && !h.left) body(h, true);
   for (const e of world.entities) if (e.alive && e.type === "enemy" && !e.hidden && !e.look) body(e, false);
+  const ex = world.room?.exitAt; // 出口（石環／傳送門，地上到約 1.5 單位高）也不能被高的景物蓋住：跟英雄一樣淡到 FADE_HERO（地形補充包 ACCEPTANCE 第 5 條；審查修正 R9 #4）
+  if (ex) out.push({ x: ex.x, y: ex.y, ...EXIT_BODY, hero: true });
   return out;
 }
 

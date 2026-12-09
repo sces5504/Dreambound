@@ -10,7 +10,7 @@ import { ZONE_THEMES } from "../src/render/zone_packs/index.js";
 import { sceneOf } from "../src/render/hd2d/scene_theme.js";
 import { sharedContent, emptyRoom, bossArena, advance, idle } from "./arena.mjs";
 import { vertexAt as vertexOf } from "../src/render/hd2d/relief_kit.js";
-import { describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
+import { describeView, zoneScenery, roomRuleTests } from "./hd2d_zone_rules.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 import { loadFxModules } from "../tools/fx_compare/recorder.mjs";
 import { loadFxModule } from "../src/render/pixelfx_cores.js";
@@ -24,6 +24,8 @@ const modules = await loadFxModules(content);
 if (!modules.has("arcane/portal")) modules.set("arcane/portal", await loadFxModule("arcane/portal")); // 出口的傳送門（room_fx.js 用，不在配方表裡）
 
 export default {
+  ...roomRuleTests("特殊首領房", ROOMS, { minRooms: 5 }), // 各區共用的規則（同 hd2d_zone_rules.mjs；審查修正 R9 #4、#5）
+
   "五間特殊首領房都有場景主題（掛在區域包 zone_special.js 的 scenes）": (t) => {
     t.eq(ROOMS.length, 5, `特殊首領房 ${ROOMS.join(", ")}`);
     for (const id of ROOMS) t.ok(sceneryOf(id).sc.trees.length >= 20, `${id}：景物立牌 ${sceneryOf(id).sc.trees.length} 個`);

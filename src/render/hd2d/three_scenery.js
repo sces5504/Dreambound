@@ -12,6 +12,7 @@ import { PX, themeOf } from "../ground.js";
 import { makeCanvas, hash2 } from "../pixel.js";
 import { TREE_PULL, TREE_MARK } from "./depth_rule.js";
 import { stripTexture } from "./atlas_strip.js";
+import { SKIRT } from "./terrain.js";
 import { createClutterMesh } from "./three_clutter.js";
 import { createStructureMesh } from "./three_structures.js";
 import { sceneOf, terrainPixel, reliefOf, reliefPixel } from "./scene_theme.js";
@@ -131,20 +132,23 @@ export function createSceneryLayer(scene, renderer) {
     tex.magFilter = THREE.NearestFilter; // 靠近看是一格一格的像素
     tex.minFilter = THREE.LinearMipmapLinearFilter; // 遠處用縮小圖，不會閃
     tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    const n = cols * rows, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
+    // 網格外面多一圈（SKIRT：外圈的高度、貼圖、明暗往外拉 SKIRT 單位）：21:9、縮放 0.8 時畫面的角看得到地形格子外面，不能露出破洞（審查修正 R9 #4；地形的資料不變）
+    const C = cols + 2, R = rows + 2, n = C * R, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3), src = new Uint32Array(n);
     const relief = !!t.cap; // 場景主題寫了 relief（issue #60）
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const i = r * cols + c, x = x0 + c * cell, y = y0 + r * cell, s = shade[i];
-      pos[i * 3] = x; pos[i * 3 + 1] = heights[i]; pos[i * 3 + 2] = y;
-      uv[i * 2] = (x - tx0) / tw; uv[i * 2 + 1] = 1 - (y - ty0) / th; // 畫布的上緣（v＝1）在世界 y 小的那邊
+    const at = (v, n0, o) => (v < 0 ? o - SKIRT : v >= n0 ? o + (n0 - 1) * cell + SKIRT : o + v * cell);
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      const i = r * C + c, j = Math.min(rows - 1, Math.max(0, r - 1)) * cols + Math.min(cols - 1, Math.max(0, c - 1)), x = at(c - 1, cols, x0), y = at(r - 1, rows, y0), s = shade[j];
+      src[i] = j;
+      pos[i * 3] = x; pos[i * 3 + 1] = heights[j]; pos[i * 3 + 2] = y;
+      uv[i * 2] = (x - tx0) / tw; uv[i * 2 + 1] = 1 - (y - ty0) / th; // 畫布的上緣（v＝1）在世界 y 小的那邊（外圈超出 0–1：貼圖照邊上那一排）
       col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = s;
     }
-    const index = new Uint32Array((cols - 1) * (rows - 1) * 6);
+    const index = new Uint32Array((C - 1) * (R - 1) * 6);
     let k = 0;
-    for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) {
-      const a = r * cols + c;
-      index[k++] = a; index[k++] = a + cols; index[k++] = a + 1;
-      index[k++] = a + 1; index[k++] = a + cols; index[k++] = a + cols + 1;
+    for (let r = 0; r < R - 1; r++) for (let c = 0; c < C - 1; c++) {
+      const a = r * C + c;
+      index[k++] = a; index[k++] = a + C; index[k++] = a + 1;
+      index[k++] = a + 1; index[k++] = a + C; index[k++] = a + C + 1;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
@@ -154,7 +158,7 @@ export function createSceneryLayer(scene, renderer) {
     let material;
     if (relief) {
       const mat = new Float32Array(n);
-      for (let i = 0; i < n; i++) mat[i] = t.mat[i];
+      for (let i = 0; i < n; i++) mat[i] = t.mat[src[i]];
       geo.setAttribute("aMat", new THREE.BufferAttribute(mat, 1));
       const T = themeOf(room), tile = (kind) => { const x = new THREE.CanvasTexture(pattern(T, kind, room)); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.magFilter = x.minFilter = THREE.NearestFilter; x.generateMipmaps = false; return x; };
       material = new THREE.ShaderMaterial({ vertexShader: RELIEF_VERT, fragmentShader: RELIEF_FRAG, uniforms: { uMap: { value: tex }, uFace: { value: tile("face") }, uRockFace: { value: tile("rockface") }, uLight: { value: new THREE.Vector3(...FACE_LIGHT) } } });
