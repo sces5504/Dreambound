@@ -17,11 +17,14 @@ import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 const content = sharedContent();
 const modules = await loadFxModules(content);
 
-/** 新畫面（特效模組已載好）接上一個世界；frame(events) 把事件交給畫面、更新、畫一幀，回傳場景描述。 */
+/**
+ * 新畫面（特效模組已載好）接上一個世界；frame(events) 把事件交給畫面、更新、畫一幀，回傳場景描述。
+ * 一次性特效照 30 fps 畫（hold，票 #53）在這裡關掉：這些測試逐幀比特效頁的像素跟判定，要看「這一幀」畫出來的樣子；hold 自己的測試在 hd2d_fx_hold.test.mjs。
+ */
 function hd2d(world) {
   const fake = installFakeWindow();
   const backend = fakeBackend();
-  const view = createHd2dView(new FakeCanvas(), { assets: ASSETS_DEFAULT, content, backend, fxModules: modules });
+  const view = createHd2dView(new FakeCanvas(), { assets: ASSETS_DEFAULT, content, backend, fxModules: modules, fxHold: false });
   view.setWorld(world);
   const frame = (events = drainEvents(world), dt = DT) => { view.tickCamera(world); view.handleEvents(events, world); view.render(world, dt, "game"); return backend.last; };
   return { view, backend, frame, done: () => fake.restore() };
@@ -251,5 +254,30 @@ export default {
         t.ok(top.pts.length > 0 && ext(top.pts, (p) => p.up).lo > floor, `${name}：${top.e.part} 那一層在腳底之上（最低 ${ext(top.pts, (p) => p.up).lo.toFixed(2)}）`);
       } finally { v.done(); }
     }
+  },
+
+  "地裂（quake-ring）真的貼在地上：地上的圓不靠拉長（像素不變高）、震起來的石塊不往北飄"(t) {
+    const world = skillArena({ heroId: "hero.verdedge" });
+    const h = world.hero, r = 3, cx = h.x + 2, cy = h.y + 0.5;
+    const v = hd2d(world);
+    try {
+      let worst = { off: 0, at: -1 }, stretched = [], widest = null;
+      withFixedRandom(() => {
+        v.view.effects.rc.fxp.play([{ fx: "custom/quake-ring", fit: true, speed: 1.5, light: 0.3 }], { x: cx, y: cy, r, shape: { kind: "circle", x: cx, y: cy, r } }, world);
+        for (let i = 0; i < 45; i++) for (const e of v.frame([]).effects.filter((x) => x.fx === "custom/quake-ring")) {
+          const s = v.view.effects.page.slots.get(e.id);
+          if (Math.abs(e.size.h * 16 - s.h) > 1e-6) stretched.push(i);
+          const pts = litPoints(v.view, e, { light: false });
+          if (pts.length < 40) continue;
+          const off = pts.reduce((a, p) => a + p.y - cy, 0) / pts.length / r; // 像素的重心離原點多遠（前後，÷ 判定半徑；負的＝偏北）
+          if (i >= 5 && Math.abs(off) > Math.abs(worst.off)) worst = { off, at: i }; // 前幾幀裂縫還很短、像素少，重心看不準
+          const X = ext(pts, (p) => p.x - cx), Y = ext(pts, (p) => p.y - cy);
+          if (!widest || X.span > widest.X.span) widest = { X, Y, i };
+        }
+      });
+      t.ok(Math.abs(worst.off) < 0.08, `像素的重心前後偏了判定半徑的 ${worst.off.toFixed(3)}（第 ${worst.at} 幀；震起來的石塊畫成往北移就會偏北，改之前 −0.13）`);
+      t.ok(widest.Y.span / widest.X.span > 0.85 && widest.Y.span / widest.X.span < 1.15, `最大那一幀前後 ÷ 左右＝${(widest.Y.span / widest.X.span).toFixed(2)}（真的圓）`);
+      t.eq(stretched, [], "貼地那一塊不前後拉長（模組直接畫成真的圓；拉長的像素看起來像立著的方塊）");
+    } finally { v.done(); }
   },
 };
