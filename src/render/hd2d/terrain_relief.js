@@ -4,7 +4,7 @@
 
 import { fbm, hash2 } from "../pixel.js";
 import { SURF } from "./surface_field.js";
-import { CLS, dropOf, obstacleHeightOf } from "./surface_codec.js";
+import { CLS, dropOf, obstacleHeightOf, faceOffsetOf } from "./surface_codec.js";
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -21,6 +21,7 @@ export function reliefHeights(m, flat, seed, relief) {
   const R = { ...RELIEF_DEFAULTS, ...relief };
   const { cols, rows, cell, x0, y0, dist, rise, cap, field } = m, N = cols * rows;
   const heights = new Float32Array(N), low = new Uint8Array(N), mat = new Uint8Array(N), surf = new Uint8Array(N);
+  const wallAt = field ? wallStarts(m, flat) : null; // 往上的牆從哪裡開始升高（補充包量到的實際牆面，issue #63／審查修正 R9 #3）
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const i = r * cols + c, d = dist[i];
     if (d <= flat) continue;
@@ -34,7 +35,7 @@ export function reliefHeights(m, flat, seed, relief) {
       if (kind.surf === SURF.POOL) { low[i] = 1; heights[i] = -R.pool * smooth(flat, flat + 0.45, d); continue; }
       if (kind.surf === SURF.FLAT) continue; // 同高不可走：中性接邊，高度 0（貼圖不是地板）
       if (kind.surf === SURF.RIM) { heights[i] = kind.h; mat[i] = 1; continue; } // 低障礙：一階矮岩緣（岩石的貼圖）
-      if (kind.surf === SURF.UP) { heights[i] = upHeight(R, flat, d, n, n2); continue; }
+      if (kind.surf === SURF.UP) { heights[i] = upHeight(R, wallAt?.[i] || flat, d, n, n2); continue; } // 格邊到實際牆面之間是平的（SURFACE_RULES：不要直接在可走格的邊上拉一堵牆）
       if (kind.surf === SURF.FLOOR_LOW) { // 低一層的地面（樹從這裡長上來；深度最多到 shelf：再深就落到景深與霧最糊的地方，整片灰掉）；很遠的地方（霧裡）一道牆升回地板以上：畫面上緣的視線才碰得到地形（沒有破洞），中間不會有一圈「跟地板一樣高」的地
         heights[i] = d > flat + FAR_WALL ? FAR_H : -Math.min(kind.depth, R.shelf) * smooth(flat, flat + 0.45, d) + (n - 0.5) * 0.3 * smooth(flat + 1, flat + 3, d);
         continue;
@@ -72,6 +73,33 @@ export function reliefHeights(m, flat, seed, relief) {
 /** 往上的高度（#60）：過了平的那一圈 0.45 單位內一道崖面（lip），再往裡慢慢爬高（climb），遠處再高一點。 */
 function upHeight(R, flat, d, n, n2) {
   return R.lip * smooth(flat, flat + 0.45, d) * (0.95 + n * 0.3) + R.climb * smooth(flat + 1.5, flat + 7, d) * (0.6 + n2 * 0.8) + smooth(flat + 4, flat + 14, d) * 1.6;
+}
+
+/** 實際牆面最遠算到離可走格中心幾單位（再遠就出了往上的牆管的範圍 WALL_REACH，surface_field.js）；平滑的半徑（格）。 */
+const WALL_START_MAX = 3.5, WALL_BLUR = 2;
+
+/**
+ * 每個「往上的牆」頂點的牆從哪裡開始升高（離最近可走格中心的距離，單位）：可走格的邊（中心外半格）＋補充包量到的實際牆面在邊外多遠（sampledFaceAnchor → p），
+ * 至少是平的那一圈 flat（共用規則與視線要它；補充包的牆面比它近的照它開始）、最多 WALL_START_MAX；跟附近的往上的牆平均一下（相鄰兩段量到的牆面差很多時不會一格一格的缺口）。
+ * 不是往上的牆＝0（照 flat）。牆面只往外移，所以永遠不會蓋到可走格。
+ */
+function wallStarts(m, flat) {
+  const { cols, rows, cell, field, walk } = m, { far, farP } = field, N = cols * rows;
+  const raw = new Float32Array(N), out = new Float32Array(N);
+  for (let i = 0; i < N; i++) if (!walk[i] && far[i] - 1 === CLS.upward_wall) raw[i] = Math.min(WALL_START_MAX, Math.max(flat, cell / 2 + faceOffsetOf(farP[i])));
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const i = r * cols + c;
+    if (!raw[i]) continue;
+    let sum = 0, n = 0;
+    for (let dr = -WALL_BLUR; dr <= WALL_BLUR; dr++) for (let dc = -WALL_BLUR; dc <= WALL_BLUR; dc++) {
+      const rr = r + dr, cc = c + dc;
+      if (rr < 0 || cc < 0 || rr >= rows || cc >= cols) continue;
+      const v = raw[rr * cols + cc];
+      if (v) { sum += v; n++; }
+    }
+    out[i] = sum / n;
+  }
+  return out;
 }
 
 /** 低一層的地面離平的那一圈多遠（單位）升回地板以上、升到多高。 */

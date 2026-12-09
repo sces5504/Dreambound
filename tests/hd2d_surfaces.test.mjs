@@ -12,6 +12,7 @@ import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { MATS } from "../src/render/hd2d/structures.js";
 import { onFloor } from "../src/render/hd2d/placed.js";
 import { vertexAt } from "../src/render/hd2d/relief_kit.js";
+import { SURF } from "../src/render/hd2d/surface_field.js";
 import PLACEMENTS from "../src/content/scene_placements/inkcourt.js";
 import { nextU32 } from "../src/sim/rng.js";
 import { sharedContent, emptyRoom, zoneArena, advance, idle } from "./arena.mjs";
@@ -19,6 +20,8 @@ import { zoneRoomIds } from "./hd2d_zone_rules.mjs";
 
 const content = sharedContent();
 const DATA = { "zone.duskhusk": DUSK, "zone.inkcourt": INK };
+/** 八區的逐邊分類檔名（src/content/scene_surfaces/<檔名>.js）。 */
+const ALL_SURFACES = { "zone.duskhusk": "duskhusk", "zone.inkcourt": "inkcourt", "zone.darkcave": "darkcave", "zone.kilnridge": "kilnridge", "zone.frostflint": "frostflint", "zone.windmast": "windmast", "zone.hushbell": "hushbell", "zone.pivotlight": "pivotlight" };
 
 /** 這間房照它的場景主題建的地形（同 scenery.js）＋世界。 */
 function terrainOf(id, seed = 4100) {
@@ -87,6 +90,34 @@ export default {
     t.ok(rim.length > 0 && share(rim, (s) => s.h >= 0.4 && s.h <= 1.7) >= 0.7, `靛痕庭 低障礙是一階矮岩緣：${Math.round(share(rim, (s) => s.h >= 0.4 && s.h <= 1.7) * 100)}%（${rim.length} 處）`);
     const flat = near.flatMap((b) => b.flat_nonwalkable ?? []).filter((s) => s.dist > 2 && !s.mat); // 規格的大石壓在上面的不算
     t.ok(flat.length > 0 && share(flat, (s) => Math.abs(s.h) < 0.05) >= 0.7, `靛痕庭 同高不可走是平的：${Math.round(share(flat, (s) => Math.abs(s.h) < 0.05) * 100)}%（${flat.length} 處）`);
+  },
+
+  "往上的牆的崖面在補充包量到的實際牆面（sampledFaceAnchor，p）：牆面離格邊遠的，格邊到牆面之間是平的、過了牆面才升高（SURFACE_RULES「牆面真正在哪裡」；審查修正 R9 #3）": async (t) => {
+    let far = 0;
+    const bad = [];
+    for (const [zoneId, file] of Object.entries(ALL_SURFACES)) {
+      const data = (await import(`../src/content/scene_surfaces/${file}.js`)).default;
+      for (const id of zoneRoomIds(zoneId)) {
+        const sf = data.rooms[id];
+        if (!sf) continue;
+        const edges = decodeRuns(sf.runs), pAt = new Map(edges.map((e) => [`${e.dir}|${e.c}|${e.r}`, e.cls === CLS.upward_wall ? e.p : -1]));
+        // 牆面離格邊 ≥ 2 單位、前後各兩條邊也是（不是轉角、最近的邊就是這一段）
+        const picks = edges.filter((e) => e.cls === CLS.upward_wall && e.p >= 200 && [-2, -1, 1, 2].every((k) => (pAt.get(`${e.dir}|${e.c + (e.dir % 2 === 0 ? k : 0)}|${e.r + (e.dir % 2 === 0 ? 0 : k)}`) ?? -1) >= 175));
+        if (!picks.length) continue;
+        const { world, ter } = terrainOf(id), g = world.room.grid;
+        for (const e of picks) {
+          const off = e.p / 100, [ox, oy] = DIRS[e.dir], cx = (e.c + 0.5) * g.cell, cy = (e.r + 0.5) * g.cell;
+          const at = (u) => ({ x: cx + ox * (g.cell / 2 + u), y: cy + oy * (g.cell / 2 + u) });
+          const inStrip = at(Math.max(1.4, Math.min(off, 3.2) - 0.5)), past = at(Math.min(off, 3.2) + 1.2), ks = vertexAt(ter, inStrip.x, inStrip.y), kp = vertexAt(ter, past.x, past.y);
+          if (ter.surf[ks] !== SURF.UP || ter.surf[kp] !== SURF.UP || ter.mat[ks] || ter.mat[kp]) continue; // 那一點不是這一段的牆（被別的分類、大石蓋過）就不算
+          far++;
+          const hs = ter.heightAt(inStrip.x, inStrip.y), hp = ter.heightAt(past.x, past.y);
+          if (hs > 0.3 || hp < 0.8) bad.push(`${id} 邊 (${e.c}, ${e.r}) 方向 ${e.dir}、牆面在格邊外 ${off}：牆面前 ${hs.toFixed(2)}、牆面後 ${hp.toFixed(2)}`);
+        }
+      }
+    }
+    t.ok(far >= 12, `取樣到 ${far} 條牆面離格邊遠的往上的牆`);
+    t.ok(bad.length <= far * 0.1, `${bad.length}/${far} 條的牆沒在實際牆面：\n    ${bad.slice(0, 8).join("\n    ")}`);
   },
 
   "沒判定的邊照使用者的決定 24–26（不是補充包的低岩緣）：非鏡頭那一側高起來、鏡頭那一側往下塞量體": (t) => {
