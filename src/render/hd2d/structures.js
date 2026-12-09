@@ -6,8 +6,10 @@ import { onFloor } from "./placed.js";
 import { hash2 } from "../pixel.js";
 import { vertexAt } from "./relief_kit.js";
 
-/** 材質（three_structures.js 的圖樣）：木板（橋面，板子橫過走的方向）、木頭（側面、欄杆、木樁、船身）、石頭（階梯、石墩）、石階的踏面。 */
-export const MATS = Object.freeze({ deck: 0, wood: 1, stone: 2, step: 3 });
+/** 材質（three_structures.js 的圖樣）：木板（橋面，板子橫過走的方向）、木頭（側面、欄杆柱、木樁、船身）、石頭（階梯、石墩）、石階的踏面、扶手（亮一階的木頭：從上面看跟橋面分得開，審查修正 R9 #7）。 */
+export const MATS = Object.freeze({ deck: 0, wood: 1, stone: 2, step: 3, rail: 4 });
+/** 圖樣有幾種（three_structures.js 的貼圖排成一排）。 */
+export const MAT_COUNT = 5;
 
 const RAIL_H = 0.85, RAIL_T = 0.16, POST_T = 0.26, PIER_T = 0.38, DECK_T = 0.28;
 
@@ -60,7 +62,7 @@ function bridge(ter, o, out, pool) {
     const edge = o.w / 2 + ext[si];
     if (railed) {
       const p = at(o, side * (edge - RAIL_T / 2 - 0.04), 0);
-      out.push({ x: p.x, y: p.y, w: RAIL_T, d: o.d, a: o.a, z0: top, z1: top + RAIL_H * 0.82, mat: MATS.wood }); // 扶手
+      out.push({ x: p.x, y: p.y, w: RAIL_T, d: o.d, a: o.a, z0: top, z1: top + RAIL_H * 0.82, mat: MATS.rail }); // 扶手
       for (const v of [-o.d / 2 + POST_T / 2, o.d / 2 - POST_T / 2]) { const q = at(o, side * (edge - RAIL_T / 2 - 0.04), v); out.push({ x: q.x, y: q.y, w: POST_T, d: POST_T, a: o.a, z0: top, z1: top + RAIL_H, mat: MATS.wood }); }
     }
     // 橋墩：橋面的邊下面離橋面夠遠才有（下面是墨池的地方看得到）
@@ -133,6 +135,10 @@ export function structurePixel(colors, mat, x, y) {
   if (mat === MATS.wood) {
     const grain = Math.floor((y + Math.sin(x * 0.2) * 1.5) / 3), tone = 1 + (hash2(grain, x >> 4, 65) > 0.6 ? 1 : 0);
     return y % 16 === 0 ? W[0] : hash2(x >> 2, grain, 67) > 0.92 ? W[tone - 1] : W[tone];
+  }
+  if (mat === MATS.rail) { // 扶手：亮的兩階木頭，接縫一條暗線
+    if (x % 32 === 0) return W[1];
+    return hash2(x >> 2, y >> 1, 73) > 0.7 ? W[2] : W[3];
   }
   if (mat === MATS.step) {
     if (y % 16 < 2) return S[3];

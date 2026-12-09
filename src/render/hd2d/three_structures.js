@@ -6,7 +6,7 @@
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { makeCanvas } from "../pixel.js";
 import { STRUCT_MARK } from "./depth_rule.js";
-import { MATS, structurePixel } from "./structures.js";
+import { MATS, MAT_COUNT, structurePixel } from "./structures.js";
 
 const VERT = /* glsl */ `
 attribute vec3 color; attribute float aTile;
@@ -22,7 +22,7 @@ uniform sampler2D uMap;
 varying vec2 vUv; varying vec3 vColor; varying float vTile;
 void main() {
   vec2 f = (floor(fract(vUv) * 64.0) + 0.5) / 64.0;
-  vec3 t = texture2D(uMap, vec2((vTile + f.x) / 4.0, f.y)).rgb;
+  vec3 t = texture2D(uMap, vec2((vTile + f.x) / ${MAT_COUNT.toFixed(1)}, f.y)).rgb;
   gl_FragColor = vec4(t * vColor, ${STRUCT_MARK.toFixed(4)});
 }`;
 
@@ -76,13 +76,13 @@ function addBox(b, pos, uv, col, tile) {
   face([P(-hw, hd, b.z1), P(hw, hd, b.z1), P(hw, hd, b.z0), P(-hw, hd, b.z0)], nrm(0, 1), [[-hw * K, h0], [hw * K, h0], [hw * K, h1], [-hw * K, h1]], side);
 }
 
-/** 四種圖樣排成一張 256×64 的貼圖（MATS 的順序）。 */
+/** 每種圖樣 64×64 排成一排（MATS 的順序，MAT_COUNT 種）。 */
 function patterns(colors) {
-  const { canvas, ctx } = makeCanvas(256, 64);
-  const img = ctx.createImageData(256, 64);
-  for (let m = 0; m < 4; m++) for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+  const W = 64 * MAT_COUNT, { canvas, ctx } = makeCanvas(W, 64);
+  const img = ctx.createImageData(W, 64);
+  for (let m = 0; m < MAT_COUNT; m++) for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
     const rgb = structurePixel(colors, m, x, y);
-    img.data.set([rgb[0], rgb[1], rgb[2], 255], (y * 256 + m * 64 + x) * 4);
+    img.data.set([rgb[0], rgb[1], rgb[2], 255], (y * W + m * 64 + x) * 4);
   }
   ctx.putImageData(img, 0, 0);
   return canvas;

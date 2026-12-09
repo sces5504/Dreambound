@@ -9,14 +9,15 @@ import { buildTerrain } from "../src/render/hd2d/terrain.js";
 import { sceneOf, reliefOf } from "../src/render/hd2d/scene_theme.js";
 import { buildScenery } from "../src/render/hd2d/scenery.js";
 import { createAtlas } from "../src/render/hd2d/atlas.js";
-import { MATS } from "../src/render/hd2d/structures.js";
+import { MATS, structurePixel } from "../src/render/hd2d/structures.js";
 import { onFloor } from "../src/render/hd2d/placed.js";
 import { vertexAt } from "../src/render/hd2d/relief_kit.js";
 import { SURF } from "../src/render/hd2d/surface_field.js";
 import PLACEMENTS from "../src/content/scene_placements/inkcourt.js";
 import { nextU32 } from "../src/sim/rng.js";
 import { sharedContent, emptyRoom, zoneArena, advance, idle } from "./arena.mjs";
-import { zoneRoomIds } from "./hd2d_zone_rules.mjs";
+import { zoneRoomIds, zoneScenery } from "./hd2d_zone_rules.mjs";
+import { INK_SCENE } from "../src/render/zone_packs/zone_ink_scene.js";
 
 const content = sharedContent();
 const DATA = { "zone.duskhusk": DUSK, "zone.inkcourt": INK };
@@ -155,6 +156,15 @@ export default {
       t.ok(b.z1 > 0.15, `拱橋的橋面在地板以上（${b.z1.toFixed(2)}）`);
       if (!t7.rise[k]) t.ok(b.z1 <= Math.max(0.2, t7.cap[k]) + 1e-6, `鏡頭那一側切在視線上限以下（${b.z1.toFixed(2)} ≤ ${t7.cap[k].toFixed(2)}）`);
     }
+  },
+
+  "橋的扶手看得出來：扶手用亮一階的木頭（MATS.rail），從上面看跟橋面分得開（平均亮度高一截）；每段有欄杆的橋兩側都有扶手（審查修正 R9 #7，0008 的橋只看到橋面）": (t) => {
+    const lum = (m) => { let s = 0; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const c = structurePixel(INK_SCENE.structureColors, m, x, y); s += 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; } return s / 4096; };
+    t.ok(MATS.rail != null, "有扶手的材質");
+    t.ok(lum(MATS.rail) > lum(MATS.deck) * 1.25, `扶手 ${lum(MATS.rail).toFixed(1)}、橋面 ${lum(MATS.deck).toFixed(1)}`);
+    const sc = zoneScenery("room.spec_0008", 4100).sc, rails = sc.structures.filter((b) => b.mat === MATS.rail);
+    const railed = PLACEMENTS["0008"].filter((o) => o.k === "bridge" && o.h >= 0.5);
+    t.ok(rails.length >= railed.length * 2 - 2, `0008 扶手 ${rails.length} 條（有欄杆的橋 ${railed.length} 段）`);
   },
 
   "階梯畫出來：首領前廳可走的階梯是平的踏面邊（模擬沒有坡）；首領房外面的階梯一階一階往下": (t) => {
