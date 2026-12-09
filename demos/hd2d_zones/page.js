@@ -3,7 +3,7 @@
 // 分頁「截圖集」在 gallery.js；「重截截圖」在 capture.js（?capture=1 一進來就重截；window.__zonesCapture() 給代理呼叫）。
 
 import { createContent } from "../../src/content/index.js";
-import { sceneZones, aboutOf } from "./rooms.js";
+import { sceneZones, aboutOf, buildZoneOf } from "./rooms.js";
 import { showGallery } from "./gallery.js";
 import { captureAll } from "./capture.js";
 
@@ -18,7 +18,7 @@ const frameApi = (el) => new Promise((ok) => { const poll = () => (el.contentWin
 const frames = await Promise.all(panes.map(frameApi));
 
 const zone = () => zones[zi], room = () => zone().rooms[ri];
-const roomOpts = (z, r, extra = {}) => ({ zone: z.id, room: r.id, nodeType: r.nodeType, group: r.group, ...extra });
+const roomOpts = (z, r, extra = {}) => ({ zone: buildZoneOf(z, r), room: r.id, nodeType: r.nodeType, group: r.group, ...extra });
 
 function renderZones() {
   $("zones").replaceChildren(...zones.map((z, i) => {

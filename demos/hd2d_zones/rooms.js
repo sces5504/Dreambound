@@ -1,5 +1,5 @@
 // 區域場景對照頁的房間清單：哪些區有 HD-2D 場景（從區域包的登記 ZONE_SCENES 讀，之後合併進來的區自動出現）、每區有哪些房間（分起點／戰鬥／商人／首領前廳／首領房）、
-// 英雄站哪裡（兩個畫面同一個點）、截圖要截哪幾間（起點、2 間戰鬥、商人、前廳、首領房）、每區／每間房的說明（場景主題的 about，#62：不用另外手寫清單）。
+// 英雄站哪裡（兩個畫面同一個點）、截圖要截哪幾間（起點、2 間戰鬥、商人、前廳、首領房；特殊首領房五間）、每區／每間房的說明（場景主題的 about，#62：不用另外手寫清單）。
 // 呼叫者：page.js（選單、截圖）、frame.js（建房間、英雄的位置）。node 也能載入（tests/hd2d_zones_page.test.mjs）。
 
 import { t } from "../../src/content/locale.js";
@@ -22,7 +22,18 @@ const themeOfZone = (content, z) => {
   return first ? content.get(first).params.theme : null;
 };
 
-/** 有 HD-2D 場景的區（照 tier、order 排；樞光庭 tier −1 排最後）：[{ id, name, theme, scene, rooms: [{ id, name, group, nodeType }] }]。all＝還沒有場景的區也列（測試看之後的區建得起來）。 */
+/**
+ * 特殊首領房（params.specialBoss；不在任何區域的房間池）：清單最後一組，五間都列、都截。建房間借 SPECIAL_BUILD_ZONE 的遭遇與難度（假設：最後一區），首領照 buildWorld 換成那位特殊首領。
+ */
+export const SPECIAL_ID = "special", SPECIAL_BUILD_ZONE = "zone.hushbell";
+function specialZone(content) {
+  const rooms = content.all("room").filter((d) => d.params.specialBoss && ZONE_SCENES[d.params.theme])
+    .map((d) => ({ id: d.id, name: t(d.nameKey), group: "boss", groupLabel: "首領房", nodeType: "boss", zone: SPECIAL_BUILD_ZONE }));
+  const about = { title: "特殊首領房", text: "五位特殊首領的手做房間（不在任何區域的房間池裡）：每間的說明照它自己的場景主題。", notes: [] };
+  return rooms.length ? { id: SPECIAL_ID, name: "特殊首領房", theme: null, scene: {}, about, rooms, special: true } : null;
+}
+
+/** 有 HD-2D 場景的區（照 tier、order 排；樞光庭 tier −1 排最後；最後一組＝特殊首領房）：[{ id, name, theme, scene, rooms: [{ id, name, group, nodeType, zone? }] }]。all＝還沒有場景的區也列（測試看之後的區建得起來）。 */
 export function sceneZones(content, { all = false } = {}) {
   const zones = content.all("zone").filter((z) => all || ZONE_SCENES[themeOfZone(content, z)]);
   const rank = (z) => (z.params.tier < 0 ? 99 : z.params.tier) * 100 + (z.params.order ?? 0);
@@ -31,8 +42,11 @@ export function sceneZones(content, { all = false } = {}) {
     const lists = { ...pools, antechamber: (pools.boss ?? []).map((id) => content.get(id).params.antechamber).filter((id) => id && content.has(id)) };
     const rooms = GROUPS.flatMap((g) => (lists[g.key] ?? []).filter((id) => content.has(id)).map((id) => ({ id, name: t(content.get(id).nameKey), group: g.key, groupLabel: g.label, nodeType: g.nodeType })));
     return { id: z.id, name: t(z.nameKey), theme, scene: ZONE_SCENES[theme] ?? {}, about: aboutOfTheme(theme), rooms };
-  });
+  }).concat(specialZone(content) ?? []);
 }
+
+/** 建這間房要用哪一區（buildWorld 的 zone）：特殊首領房借 SPECIAL_BUILD_ZONE，其他＝它所在的區。 */
+export const buildZoneOf = (zone, room) => room.zone ?? zone.id;
 
 /** 場景主題給人看的說明（主題的 about：{ title, text, notes }；沒有場景＝提示）。 */
 export const aboutOfTheme = (theme) => ZONE_SCENES[theme]?.about ?? { title: theme ?? "（沒有主題）", text: `這個地面主題（${theme}）還沒有 HD-2D 場景主題：照 docs/hd2d/D1_ZONE_RECIPE.md 做，主題寫 about 就會出現在這裡。`, notes: [] };
@@ -41,6 +55,7 @@ export const aboutOf = (content, roomId, { theme = content.get(roomId).params.th
 
 /** 截圖要截的房間：起點、2 間戰鬥（第一間＝場景快照的那一間）、商人、首領前廳、首領房（那一區沒有的種類就跳過）。 */
 export function captureRooms(zone) {
+  if (zone.special) return zone.rooms; // 特殊首領房：五間都截
   const of = (g) => zone.rooms.filter((r) => r.group === g);
   const combat = of("combat"), snap = zone.scene.snapshot?.room;
   const first = combat.find((r) => r.id === snap) ?? combat[0];

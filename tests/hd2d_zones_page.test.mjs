@@ -1,7 +1,7 @@
 // 區域場景對照頁（demos/hd2d_zones/）的房間清單：有場景的區都在（從區域包的登記讀）、每區的截圖清單（起點、2 間戰鬥、商人、前廳、首領房；沒有的跳過）、英雄站的點走得到（還沒有場景的區也建得起來）、
 // 量測頁的 buildWorld 多了不打架的房間（nodeType）。頁面本身（兩個畫面、點地板、截圖）在瀏覽器裡跑：demos/hd2d_zones/README.md。
 import { sharedContent } from "./arena.mjs";
-import { sceneZones, captureRooms, heroSpot, aboutOf } from "../demos/hd2d_zones/rooms.js";
+import { sceneZones, captureRooms, heroSpot, aboutOf, buildZoneOf } from "../demos/hd2d_zones/rooms.js";
 import { buildNote } from "../demos/hd2d_zones/build_note.js";
 import { renderStamp } from "../tools/render_stamp.mjs";
 import { buildWorld } from "../demos/perf/scenes.js";
@@ -9,7 +9,7 @@ import { ZONE_SCENES } from "../src/render/zone_packs/index.js";
 import { isWalkable } from "../src/sim/room_grid.js";
 
 const content = sharedContent();
-const worldOf = (z, r) => buildWorld(content, { zone: z.id, room: r.id, nodeType: r.nodeType, boss: r.nodeType === "boss", seed: 4100, cleared: 3, zoneIndex: 3 });
+const worldOf = (z, r) => buildWorld(content, { zone: buildZoneOf(z, r), room: r.id, nodeType: r.nodeType, boss: r.nodeType === "boss", seed: 4100, cleared: 3, zoneIndex: 3 });
 
 export default {
   "每個場景主題（各區＋特殊首領房）都有給人看的說明 about：{ title, text, notes[] }（演示頁與截圖集從這裡讀；#62）"(t) {
@@ -42,7 +42,7 @@ export default {
     t.ok(a.files > 100 && a.dirs.includes("src/render"), `${a.files} 個檔：${a.dirs.join("、")}`);
   },
   "有場景主題的區都列出來（每個登記的主題各一區），有中文名字與說明"(t) {
-    const zones = sceneZones(content);
+    const zones = sceneZones(content).filter((z) => !z.special); // 特殊首領房那一組另外測（R9 #14）
     const withScene = content.all("zone").filter((z) => ZONE_SCENES[content.get(z.params.roomPools.start[0]).params.theme]).map((z) => z.id);
     t.eq(zones.map((z) => z.id).sort(), withScene.sort(), "起點房的主題有登記場景的區＝清單");
     t.ok(zones.length >= 6, `${zones.length} 區`);
@@ -51,7 +51,7 @@ export default {
     for (const z of zones) t.ok(z.about === ZONE_SCENES[z.theme].about && z.about.title, `${z.id} 的說明＝它的場景主題的 about（${z.about?.title}）`);
   },
   "截圖清單：起點、2 間戰鬥（第一間＝場景快照的房間）、商人、首領前廳、首領房；那一區沒有的種類跳過（樞光庭只有 1 間戰鬥、沒有商人與前廳）"(t) {
-    for (const z of sceneZones(content, { all: true })) {
+    for (const z of sceneZones(content, { all: true }).filter((x) => !x.special)) {
       const list = captureRooms(z), has = (g) => z.rooms.filter((r) => r.group === g).length;
       const want = ["start", ...Array(Math.min(2, has("combat"))).fill("combat"), "merchant", "antechamber", "boss"].filter((g) => has(g));
       t.eq(list.map((r) => r.group), want, z.id);
@@ -67,7 +67,7 @@ export default {
     for (const z of sceneZones(content, { all: true })) {
       for (const r of captureRooms(z)) {
         const w = worldOf(z, r), p = heroSpot(w, r.group);
-        t.ok(isWalkable(w.room.grid, p.x, p.y), `${r.id} (${p.x}, ${p.y}) 走得到`);
+        t.ok(w.room.grid ? isWalkable(w.room.grid, p.x, p.y) : p.x > 0 && p.y > 0 && p.x < w.room.w && p.y < w.room.h, `${r.id} (${p.x}, ${p.y}) 走得到`); // 手做的特殊首領房沒有可走格：整個矩形都是地板
         if (r.group !== "combat" && r.group !== "boss") {
           t.eq(w.entities.filter((e) => e.type === "enemy").length, 0, `${r.id} 沒有敵人`);
           t.ok(w.flags.cleared && w.flags.exitOpen, `${r.id} 已清、出口開`);
@@ -79,6 +79,21 @@ export default {
     for (const z of sceneZones(content, { all: true })) {
       const r = captureRooms(z).find((x) => x.group === "boss"), c = r && content.get(r.id).params.arena?.center;
       if (c) t.ok(heroSpot(worldOf(z, r), "boss").y <= c.y + 3.5, `${r.id}`);
+    }
+  },
+  "五間特殊首領房（不在任何區域的房間池）也在清單裡，截圖清單五間都有；建得起來、打一場的首領是那位特殊首領（審查修正 R9 #14）"(t) {
+    const special = content.all("room").filter((d) => d.params.specialBoss).map((d) => d.id).sort();
+    t.eq(special.length, 5, "registry 裡五間特殊首領房");
+    const zones = sceneZones(content), z = zones.find((x) => x.rooms.some((r) => special.includes(r.id)));
+    t.ok(z, "有一組列出特殊首領房");
+    t.eq(z.rooms.map((r) => r.id).sort(), special, "五間都在");
+    t.eq(captureRooms(z).map((r) => r.id).sort(), special, "截圖清單五間都有");
+    for (const r of z.rooms) {
+      t.eq(r.group, "boss", `${r.id} 是首領房`);
+      const w = buildWorld(content, { zone: r.zone ?? z.id, room: r.id, nodeType: r.nodeType, boss: true, seed: 4100, cleared: 3, zoneIndex: 3 });
+      t.eq(w.roomId, r.id, `${r.id} 建得起來`);
+      t.ok(w.encounter?.boss === content.get(r.id).params.specialBoss || JSON.stringify(w.encounter ?? {}).includes(content.get(r.id).params.specialBoss), `${r.id} 的首領＝${content.get(r.id).params.specialBoss}`);
+      t.eq(aboutOf(content, r.id).title, ZONE_SCENES[content.get(r.id).params.theme].about.title, `${r.id} 的說明照它自己的主題`);
     }
   },
   "商人房的英雄不站在攤位中間的營火上"(t) {

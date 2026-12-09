@@ -3,7 +3,7 @@
 // 每張圖記下拍的時候的版本（伺服器的 /__build：commit＋畫面程式的指紋 tools/render_stamp.mjs），截圖集照它提示要不要重拍（build_note.js）；說明＝每區場景主題的 about（#62）。
 // 不用 requestAnimationFrame 也不等計時器：分頁在背景也照樣截（每張直接推幾十幀再抄畫面）。呼叫者：page.js（按鈕、?capture=1、window.__zonesCapture）。
 
-import { captureRooms } from "./rooms.js";
+import { captureRooms, buildZoneOf } from "./rooms.js";
 
 const OUT_W = 1600, HALF = OUT_W / 2, PANE_H = 560, HEAD = 40;
 const GROUP_NAME = { start: "起點", combat: "戰鬥", merchant: "商人", antechamber: "首領前廳", boss: "首領房" };
@@ -61,7 +61,7 @@ export async function captureAll({ zones, frames, panes, onProgress = () => {} }
       if (missing.length) warnings.push(`${z.name}沒有${missing.map((g) => GROUP_NAME[g]).join("、")}`);
       for (const [i, r] of list.entries()) {
         onProgress(`截圖中：${z.name} ${i + 1}/${list.length}　${r.name}…`);
-        const opts = { zone: z.id, room: r.id, nodeType: r.nodeType, group: r.group };
+        const opts = { zone: buildZoneOf(z, r), room: r.id, nodeType: r.nodeType, group: r.group };
         let p, a, b;
         try { // 建不起來、畫不出來的房間跳過（列在 warnings），其他照截
           p = frames[1].load(opts);
@@ -69,7 +69,7 @@ export async function captureAll({ zones, frames, panes, onProgress = () => {} }
           [a, b] = [frames[0].capture(HALF, PANE_H), frames[1].capture(HALF, PANE_H)];
         } catch (err) { warnings.push(`${r.name}（${r.id}）沒截到：${err.message}`); continue; }
         if (blank(a) || blank(b)) throw new Error(`${r.name}（${r.id}）的${blank(a) ? "舊" : "新"}畫面是一片空白：沒截到畫面`);
-        const file = `${z.id.slice(5)}_${String(i + 1).padStart(2, "0")}_${r.group}_${r.id.slice(5)}.jpg`;
+        const file = `${z.id.replace(/^zone\./, "")}_${String(i + 1).padStart(2, "0")}_${r.group}_${r.id.slice(5)}.jpg`;
         const blob = await new Promise((ok) => compose(`${r.name}（${r.id.slice(5)}）　英雄在 (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`, a, b).toBlob(ok, "image/jpeg", 0.88));
         await post(file, blob);
         entry.images.push({ file, room: r.id, name: r.name, group: r.group, hero: [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10], ...(stamp ? { build: stamp } : {}) });

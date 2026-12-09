@@ -32,6 +32,8 @@ export function buildWorld(content, s) {
   const fight = opts.nodeType === "combat" || opts.nodeType === "boss";
   let encounter = fight ? generateEncounter(content, zone, opts) : { kind: "none", scale: { hp: 1, damage: 1 } };
   if (fight) encounter = withSectionWaves(content, zone, encounter, opts, content.get(roomId).params.combatSections ?? 0);
+  const special = content.get(roomId).params.specialBoss; // 特殊首領房：首領換成那位特殊首領（同 src/run/run.js）
+  if (special && encounter.kind === "boss") encounter = { ...encounter, boss: special };
   if (s.boss) encounter = { ...encounter, initialDelay: 0.2, scale: { ...encounter.scale, bossHp: (encounter.scale.bossHp ?? 1) * 6 } }; // 首領 6 倍血：15 秒內打不完
   if (s.tough) encounter = { ...encounter, scale: { ...encounter.scale, hp: (encounter.scale.hp ?? 1) * s.tough } }; // 敵人變耐打：場上才會累積很多隻
   const equipment = s.equipment ?? newRun(content, { seed: s.seed, heroId: s.hero ?? "hero.verdedge" }).equipment; // s.equipment：HD-2D 試作換整組技能用
