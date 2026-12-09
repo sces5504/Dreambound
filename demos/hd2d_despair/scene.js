@@ -36,7 +36,7 @@ export function castPattern(world, boss, idx) {
   boss.moves = { ...boss.moves, stompGlobal: { ...m, patterns: [pattern, pattern], waveCount: 1, waveCountMagnitude: 0 } }; // 複本：共用的內容資料不動
   AZURAK_MOVES.stompGlobal(world, boss);
   lockBoss(boss);
-  // 這一招開頭的推鏡（cameraCue，2.4 秒）給英雄 3 秒無敵，第一波 2.9 秒就命中＝第一波一定打不到英雄（模擬原本就這樣）。
+  // 這一招開頭的推鏡（cameraCue，2.4 秒）給英雄 3 秒無敵，第一波在敵方時鐘 2.9 秒命中：英雄沒打出停頓時，第一波落在無敵裡（已知的設計，docs/PROGRESS.md 推鏡無敵那一條）。
   // 頁面只打一波，要看得到「真的被打到」，所以把這次推鏡的無敵拿掉（只改這一頁的世界）。
   for (const h of world.heroes) h.cameraInvulnUntil = 0;
   return pattern;
