@@ -19,7 +19,8 @@ export const ZONE_PAINTERS = Object.assign({}, ...ALL.map((p) => p.painters ?? {
 export const ZONE_STYLED = Object.assign({}, ...ALL.map((p) => p.styled ?? {}));
 export const ZONE_THEMES = Object.assign({}, ...ALL.map((p) => p.themes ?? {}));
 // 選用：projectiles＝投射物 style → 畫法 (ctx, em, p, c, world)（draw_world.js drawProjectile）；
-//   draws＝每幀額外的東西 [{ update(world, rc)?, top(sctx, ectx, c, world, rc)?, overlay(octx, world, rc)? }]（renderer.js：update 在更新步驟裡（生成特效、加光源；不能畫）、top 在前景特效之後、overlay 在覆蓋層最後；top／overlay 只能畫、不能改畫面狀態）。
+//   draws＝每幀額外的東西 [{ update(world, rc)?, top(sctx, ectx, c, world, rc)?, overlay(octx, world, rc)? }]（renderer.js：update 在更新步驟裡（生成特效、加光源；不能畫）、top 在前景特效之後、overlay 在覆蓋層最後；top／overlay 只能畫、不能改畫面狀態）；
+//   HD-2D 新畫面（hd2d/view.js、hd2d/zone_marks.js）照樣呼叫 update（rc＝特效層的 rc，spawn 的 extra 給 lift＝y 裡往上抬的像素），top／overlay 不用，覆蓋層改給 marks＝{ screen, world }（記號表 hd2d/overlay_marks.js 的格式）。
 export const ZONE_PROJECTILES = Object.assign({}, ...ALL.map((p) => p.projectiles ?? {}));
 export const ZONE_DRAWS = ALL.flatMap((p) => p.draws ?? []);
 // 選用：scenes＝HD-2D 的場景主題（地面主題名稱 → 主題：地形貼圖、景物立牌、地面小物、光與霧），只給新畫面（src/render/hd2d/scene_theme.js 的 sceneOf）。

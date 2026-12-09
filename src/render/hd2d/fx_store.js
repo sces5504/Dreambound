@@ -35,7 +35,7 @@ export function createFxStore({ modules = new Map(), autoLoad = false } = {}) {
 
     /**
      * 播放特效（介面同 fx_bridge.spawn）。x、y＝世界像素（1 格 16 像素，y 已經含 lift）；opts 交給 pixelfx；
-     * extra：follow、until、layer、scale、scaleY、band、speed、skip（同舊橋接），place（擺法；沒給看特效事實）、lift（y 裡往上抬的像素）。
+     * extra：follow、until、layer、scale、scaleY、band、speed、skip（同舊橋接），place（擺法；沒給看特效事實）、lift（y 裡往上抬的像素；follow 回傳的 lift 會換掉它，例：拋離的刃沿高弧飛）。
      */
     spawn(name, x, y, opts = {}, extra = {}) {
       const mod = modules.get(name);
@@ -65,7 +65,7 @@ export function createFxStore({ modules = new Map(), autoLoad = false } = {}) {
         const inst = live[i];
         if (inst.follow) {
           const p = inst.follow();
-          if (p) { inst.x = p.x; inst.y = p.y; if (p.angle !== undefined) inst.fx.options.angle = p.angle; if (p.opts) Object.assign(inst.fx.options, p.opts); } else inst.fx.stop();
+          if (p) { inst.x = p.x; inst.y = p.y; if (p.lift !== undefined) inst.lift = p.lift; if (p.angle !== undefined) inst.fx.options.angle = p.angle; if (p.opts) Object.assign(inst.fx.options, p.opts); } else inst.fx.stop();
         }
         if (inst.until?.()) inst.fx.stop();
         inst.fx.update(dt * inst.speed);
