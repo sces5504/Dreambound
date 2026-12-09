@@ -25,7 +25,7 @@ const r3 = (n) => Math.round(n * 1000) / 1000;
 
 /**
  * 這間房的螢火蟲與光柱。terrain＝景物的地形（scenery.js；螢火蟲浮在地面上方：底下是土坡就跟著抬高，斷崖就照地板高度）；不給＝都在高度 0。
- * 回傳 { key, fireflies: [{ x, y, phase, speed, hue, h }], rise, roomH, rays: [{ x, y, w, phase, alpha }], rayColor, rayTop }。
+ * 回傳 { key, fireflies: [{ x, y, phase, speed, hue, h }], hideDots?（靈薄獄：不畫光點、光照舊）, rise, roomH, rays: [{ x, y, w, phase, alpha }], rayColor, rayTop }。
  */
 export function describeAmbient(world, terrain = null) {
   const room = world.room;
@@ -34,7 +34,8 @@ export function describeAmbient(world, terrain = null) {
   const base = (x, y) => (terrain ? Math.max(0, terrain.heightAt(Math.min(Math.max(x, 0), room.w), Math.min(Math.max(y, 0), room.h))) : 0);
   return {
     key: `${world.roomId}|${world.roomSeed >>> 0}|${off ? 1 : 0}`,
-    fireflies: off ? [] : plan.fireflies.map((f) => ({ ...f, h: r3(base(f.x, f.y) + FIREFLY_LIFT) })),
+    fireflies: plan.fireflies.map((f) => ({ ...f, h: r3(base(f.x, f.y) + FIREFLY_LIFT) })),
+    ...(off ? { hideDots: true } : {}), // 靈薄獄的裝飾房間：只藏起光點、光照舊（同 1.10：renderer.js 跳過 drawFireflies、lighting.js 照樣 addLights；審查修正 R9 #8）
     rise: plan.rise, roomH: room.h,
     rays: plan.rays,
     rayColor: plan.zt.rayColor ?? [255, 214, 150],

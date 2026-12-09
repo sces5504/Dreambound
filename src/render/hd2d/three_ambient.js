@@ -53,7 +53,7 @@ const additive = (extra) => ({ transparent: true, depthWrite: false, depthTest: 
 
 /** 螢火蟲的網格（沒有螢火蟲＝null）。 */
 function fireflyMesh(amb, uniforms) {
-  const n = amb.fireflies.length;
+  const n = amb.hideDots ? 0 : amb.fireflies.length; // 靈薄獄：光點不畫（光照舊，ambient_desc.js）
   if (!n) return null;
   const quad = new THREE.PlaneGeometry(1, 1).translate(0.5, 0.5, 0);
   const geo = new THREE.InstancedBufferGeometry();

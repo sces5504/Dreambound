@@ -51,13 +51,19 @@ export default {
     t.ok(fireflyAt(old.fireflies[0], time, old.rise, world.room.h).blink >= 0, "1.10 的位置算法有 export（新畫面的著色器照同一份）");
   },
 
-  "靈薄獄的裝飾房間：關掉螢火蟲與它們的光（規格 disableOtherEnvParticles）；首領房照舊有"(t) {
+  "靈薄獄的裝飾房間：只藏起螢火蟲的光點（規格 disableOtherEnvParticles），它們的光照舊（同 1.10：lighting.js 照樣 addLights、只有 drawFireflies 跳過；審查修正 R9 #8）；首領房照舊有"(t) {
     const limbo = emptyRoom({ room: room("zone.duskhusk"), seed: 11, encounter: "none", world: { limbo: { depth: 2 } } });
-    const { desc } = frames(limbo, 30);
-    t.eq(desc.ambient.fireflies.length, 0, "靈薄獄戰鬥房沒有螢火蟲");
-    t.ok(!desc.lights.some((l) => l.source === "ambient"), "也沒有螢火蟲的光");
+    const { desc, time } = frames(limbo, 30);
+    t.ok(desc.ambient.hideDots, "靈薄獄戰鬥房藏起螢火蟲的光點");
+    const old = oldAmbient(limbo), want = [];
+    old.addLights(time, (x, y, r, color, intensity) => want.push([x, y, r, intensity]));
+    const got = desc.lights.filter((l) => l.source === "ambient").map((l) => [l.x, l.y, l.r, l.intensity]);
+    t.ok(want.length > 0, `1.10 這一刻有 ${want.length} 隻的光`);
+    t.eq(got.length, want.length, "螢火蟲的光的數量同 1.10");
+    for (let i = 0; i < want.length; i++) t.ok(got[i].every((v, k) => Math.abs(v - want[i][k]) < 2e-3), `第 ${i} 隻：${got[i]} ≈ ${want[i]}`);
     const boss = emptyRoom({ room: room("zone.duskhusk", "boss"), seed: 11, encounter: "none", nodeType: "boss", world: { limbo: { depth: 2 } } });
-    t.ok(frames(boss).desc.ambient.fireflies.length > 0, "靈薄獄的首領房（沒有裝飾）有螢火蟲");
+    const bd = frames(boss).desc.ambient;
+    t.ok(bd.fireflies.length > 0 && !bd.hideDots, "靈薄獄的首領房（沒有裝飾）有螢火蟲");
   },
 
   "光柱：每個陽光光池 3 道（首領房 5 道）、顏色同 1.10；主題關掉光柱的區（礦潮穴）沒有；是 3D 的斜光：底邊貼地、頂端在空中"(t) {
