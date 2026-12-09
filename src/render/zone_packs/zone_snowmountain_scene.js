@@ -186,7 +186,7 @@ function dropUnfit(ctx, from) {
   const ter = ctx.terrain, keep = ctx.trees.slice(0, from);
   for (const b of ctx.trees.slice(from)) {
     const k = vtx(ter, b.foot.x, b.foot.y);
-    if (ter.surf?.[k] === SURF.FOG) continue;
+    if (EMPTY_CREVASSE && ter.surf?.[k] === SURF.FOG) continue;
     if (!ter.rise[k] && !ter.walk[k]) {
       const up = b.size.h * b.anchor.y, rad = (b.lean * Math.PI) / 180, kt = vtx(ter, b.foot.x, b.foot.y - up * Math.sin(rad));
       if (ter.walk[kt] || ter.dist[kt] <= 1.6) continue;
@@ -235,6 +235,12 @@ const SNOW_RELIEF = {
   },
   shelfMasses: { step: 2.8, size: [2.2, 3.8], top: [-0.25, -0.8], density: 0.3 }, // 架子上一些頂端接近地板的積雪岩塊（雪松種在空隙）
 };
+/**
+ * 深裂縫（「沒支撐的邊」）裡不種東西（規格「深裂縫與冰牆用較深輪廓」；起點、商人 0104／0105 因此是霧裡的島）。
+ * 改成 false：鏡頭那一側的裂縫照架子種矮雪松（同「往下的崖」的樣子，決定 25），擺放資料站在裂縫裡的也留著。
+ */
+const EMPTY_CREVASSE = true;
+
 function snowRelief(room) {
   const objects = PLACEMENTS[room.specRoom?.slice(5)] ?? [];
   const placed = placedStamps(objects, stampOf);
@@ -326,7 +332,7 @@ export const SNOW_SCENE = {
     notes: [
       "補充包說首領房的場地邊是一圈欄杆（獨立障礙）、外面往下：場地畫成一塊圓台，邊上一圈木欄杆（南半圈壓矮），冰岩冠站在欄杆外那一圈平地上，只有北半圈與東西兩側。",
       "冰原（0095–0097）的「同高不可走」鋪成離地板 7 單位以內的冰湖（比地板低 0.3、藍灰的冰與長裂紋），浮冰立在冰上；再往外照最近的牆高起來。",
-      "起點、兩間商人房幾乎四周都是深裂縫：是霧裡的一座島；避風牆、暖布包站在地板外那一圈平地上。",
+      "起點、兩間商人房幾乎四周都是深裂縫：是霧裡的一座島；避風牆、暖布包站在地板外那一圈平地上。裂縫裡不種東西是一個開關（EMPTY_CREVASSE）：關掉就照架子種矮雪松。",
       "首領前廳的走道是一座木橋（規格 BridgeMiddle）；往下走的樓梯欄杆照舊不畫（遊戲裡沒有樓梯）。",
       "往下的崖照補充包往下（basePlane \"down\"，同暮穗林）；換成 \"unresolved\" 就是北、東、西都高起來。",
     ],
@@ -340,7 +346,7 @@ export const SNOW_SCENE = {
     structures(ctx.terrain, spec.map((o) => structureKind(o, ctx.terrain)), ctx.structures); // 橋、木樁、階梯（issue #63）
     arenaRailing(ctx);
     const ter = ctx.terrain;
-    const bare = (x, y) => { const k = vtx(ter, x, y); return ter.mat?.[k] === 1 || ter.low?.[k] === 1 || ter.surf?.[k] === SURF.FOG; }; // 大石上、冰面上、裂縫裡不種
+    const bare = (x, y) => { const k = vtx(ter, x, y); return ter.mat?.[k] === 1 || ter.low?.[k] === 1 || (EMPTY_CREVASSE && ter.surf?.[k] === SURF.FOG); }; // 大石上、冰面上、裂縫裡（EMPTY_CREVASSE）不種
     fillScenery(ctx, FILL, { avoid: (x, y, half) => placed.avoid(x, y, half) || marks.avoid(x, y, half) || bare(x, y), shelf: true });
   },
   terrainPixel,
