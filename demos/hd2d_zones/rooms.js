@@ -1,5 +1,5 @@
 // 區域場景對照頁的房間清單：哪些區有 HD-2D 場景（從區域包的登記 ZONE_SCENES 讀，之後合併進來的區自動出現）、每區有哪些房間（分起點／戰鬥／商人／首領前廳／首領房）、
-// 英雄站哪裡（兩個畫面同一個點）、截圖要截哪幾間（起點、2 間戰鬥、商人、前廳、首領房）。
+// 英雄站哪裡（兩個畫面同一個點）、截圖要截哪幾間（起點、2 間戰鬥、商人、前廳、首領房）、每區／每間房的說明（場景主題的 about，#62：不用另外手寫清單）。
 // 呼叫者：page.js（選單、截圖）、frame.js（建房間、英雄的位置）。node 也能載入（tests/hd2d_zones_page.test.mjs）。
 
 import { t } from "../../src/content/locale.js";
@@ -30,9 +30,14 @@ export function sceneZones(content, { all = false } = {}) {
     const theme = themeOfZone(content, z), pools = z.params.roomPools;
     const lists = { ...pools, antechamber: (pools.boss ?? []).map((id) => content.get(id).params.antechamber).filter((id) => id && content.has(id)) };
     const rooms = GROUPS.flatMap((g) => (lists[g.key] ?? []).filter((id) => content.has(id)).map((id) => ({ id, name: t(content.get(id).nameKey), group: g.key, groupLabel: g.label, nodeType: g.nodeType })));
-    return { id: z.id, name: t(z.nameKey), theme, scene: ZONE_SCENES[theme] ?? {}, rooms };
+    return { id: z.id, name: t(z.nameKey), theme, scene: ZONE_SCENES[theme] ?? {}, about: aboutOfTheme(theme), rooms };
   });
 }
+
+/** 場景主題給人看的說明（主題的 about：{ title, text, notes }；沒有場景＝提示）。 */
+export const aboutOfTheme = (theme) => ZONE_SCENES[theme]?.about ?? { title: theme ?? "（沒有主題）", text: `這個地面主題（${theme}）還沒有 HD-2D 場景主題：照 docs/hd2d/D1_ZONE_RECIPE.md 做，主題寫 about 就會出現在這裡。`, notes: [] };
+/** 一間房的說明：照它自己的地面主題（特殊首領房用自己的）。theme＝測試用，蓋掉房間的主題。 */
+export const aboutOf = (content, roomId, { theme = content.get(roomId).params.theme ?? "forest" } = {}) => aboutOfTheme(theme);
 
 /** 截圖要截的房間：起點、2 間戰鬥（第一間＝場景快照的那一間）、商人、首領前廳、首領房（那一區沒有的種類就跳過）。 */
 export function captureRooms(zone) {

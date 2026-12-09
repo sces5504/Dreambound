@@ -1,10 +1,9 @@
 // 區域場景對照頁的即時對照（index.html 載入）：選區、選房間（分起點／戰鬥／商人／首領前廳／首領房），兩個畫面（frame.html：舊畫面、新畫面）建同一間房、英雄站同一個點；
-// 點任一邊的地板 → 兩邊的英雄一起搬過去；上一間／下一間、打一場（自動駕駛）、每區的說明（captions.js）。網址的 #<區域 id>/<房間 id> 記住看到哪裡。
+// 點任一邊的地板 → 兩邊的英雄一起搬過去；上一間／下一間、打一場（自動駕駛）、說明（這間房的場景主題的 about，rooms.js aboutOf；#62）。網址的 #<區域 id>/<房間 id> 記住看到哪裡。
 // 分頁「截圖集」在 gallery.js；「重截截圖」在 capture.js（?capture=1 一進來就重截；window.__zonesCapture() 給代理呼叫）。
 
 import { createContent } from "../../src/content/index.js";
-import { sceneZones } from "./rooms.js";
-import { captionOf } from "./captions.js";
+import { sceneZones, aboutOf } from "./rooms.js";
 import { showGallery } from "./gallery.js";
 import { captureAll } from "./capture.js";
 
@@ -36,8 +35,9 @@ function renderZones() {
     return g;
   }));
   sel.value = ri;
-  const c = captionOf(zone().id);
-  $("caption").innerHTML = `<b>${zone().name}</b>　${c.look}` + (c.decisions.length ? `<ul>${c.decisions.map((d) => `<li>${d}</li>`).join("")}</ul>` : "");
+  const a = aboutOf(content, room().id); // 這間房的場景主題（特殊首領房用自己的）；新區照 docs/hd2d/D1_ZONE_RECIPE.md 在主題寫 about 就會出現
+  const esc = (v) => String(v).replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[ch]);
+  $("caption").innerHTML = `<b>${esc(a.title)}</b>　${esc(a.text)}` + (a.notes.length ? `<ul>${a.notes.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>` : "");
 }
 
 const defaultRoom = (z) => Math.max(0, z.rooms.findIndex((r) => r.group === "combat"));

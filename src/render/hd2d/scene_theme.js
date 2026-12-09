@@ -3,6 +3,8 @@
 // 新增一區的場景：docs/hd2d/D1_ZONE_RECIPE.md（寫一個 zone_<區>_scene.js，在那一區的區域包加一行 scenes）。
 //
 // 一份主題（每一欄都可以省略；省略＝跟 #32 的暮穗林以外的區域一樣：只有地形與草叢）：
+//   about           給人看的說明 { title（區名）, text（這一區新畫面長什麼樣子，一兩句）, notes（代理自己決定、還沒給使用者看過的，一條一句） }：
+//                   區域場景對照頁 /demos/hd2d_zones/ 與它的截圖集直接讀（#62；每個主題都要有，tests/hd2d_zones_page.test.mjs）。
 //   plant(ctx)      進房時種景物立牌（純資料、不碰畫布）：ctx＝{ world, room, seed, terrain（terrain.js）, atlas（貼圖集）, trees（推進去）, frames（格的鍵 → { w, h, ax, ay }）, px（1 單位幾像素） }。
 //                   立牌的欄位同 scenery.js 的樹（id、kind、frame、foot、footH、size、anchor、flipX、lean、fade、shade、sortY）；選用 light＝{ r, color: [r, g, b], intensity, lift }（會發光的景物，例：石燈籠）。
 //                   常用的做法：scenery_fill.js（照地形密密種一層）、placed.js（照規格包碰撞物件的擺放資料放）。

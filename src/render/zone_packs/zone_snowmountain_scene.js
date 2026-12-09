@@ -153,6 +153,17 @@ function paintLump(v) {
 }
 
 export const SNOW_SCENE = {
+  // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
+  about: {
+    title: "霜燧峰",
+    text: "雪山：積雪的雪松、冰晶、圖騰柱，東西頂上都鋪一層雪。鏡頭那一側是深裂縫，裂縫底下是霧裡的暗色雪松（像山谷）。",
+    notes: [
+      "土坡上的雪畫得比可走的雪暗，戰場才分得出來（沒有畫成全白）。",
+      "首領房外圍一圈發冷光的冰岩冠，只有北半圈；起點加避風石牆。",
+      "首領房與起點房南半邊幾乎都是裂縫，畫面下半是一大片糊掉的雪松。",
+      "往下走的樓梯兩旁的欄杆不畫（遊戲裡沒有樓梯）。",
+    ],
+  },
   plant(ctx) {
     const objects = [...(PLACEMENTS[ctx.room.specRoom?.slice(5)] ?? []), ...bossCrowns(ctx)];
     const placed = placeObjects(ctx, objects, (o) => (o.k === "crown" ? CROWN : look(o)));

@@ -1,16 +1,46 @@
 // 區域場景對照頁（demos/hd2d_zones/）的房間清單：有場景的區都在（從區域包的登記讀）、每區的截圖清單（起點、2 間戰鬥、商人、前廳、首領房；沒有的跳過）、英雄站的點走得到（還沒有場景的區也建得起來）、
 // 量測頁的 buildWorld 多了不打架的房間（nodeType）。頁面本身（兩個畫面、點地板、截圖）在瀏覽器裡跑：demos/hd2d_zones/README.md。
 import { sharedContent } from "./arena.mjs";
-import { sceneZones, captureRooms, heroSpot } from "../demos/hd2d_zones/rooms.js";
+import { sceneZones, captureRooms, heroSpot, aboutOf } from "../demos/hd2d_zones/rooms.js";
+import { buildNote } from "../demos/hd2d_zones/build_note.js";
+import { renderStamp } from "../tools/render_stamp.mjs";
 import { buildWorld } from "../demos/perf/scenes.js";
 import { ZONE_SCENES } from "../src/render/zone_packs/index.js";
 import { isWalkable } from "../src/sim/room_grid.js";
-import { CAPTIONS } from "../demos/hd2d_zones/captions.js";
 
 const content = sharedContent();
 const worldOf = (z, r) => buildWorld(content, { zone: z.id, room: r.id, nodeType: r.nodeType, boss: r.nodeType === "boss", seed: 4100, cleared: 3, zoneIndex: 3 });
 
 export default {
+  "每個場景主題（各區＋特殊首領房）都有給人看的說明 about：{ title, text, notes[] }（演示頁與截圖集從這裡讀；#62）"(t) {
+    const themes = Object.keys(ZONE_SCENES);
+    t.ok(themes.length >= 13, `${themes.length} 個場景主題`);
+    for (const theme of themes) {
+      const a = ZONE_SCENES[theme].about;
+      t.ok(a && typeof a.title === "string" && a.title.length > 1 && typeof a.text === "string" && a.text.length > 10, `${theme} 有 about.title 與 about.text`);
+      t.ok(Array.isArray(a?.notes) && a.notes.every((n) => typeof n === "string" && n.length > 0), `${theme} 的 about.notes 是一串字`);
+      t.ok(!/規格|本作|假設/.test(a?.title ?? ""), `${theme} 的標題是給人看的`);
+    }
+  },
+  "一間房的說明照它自己的地面主題（特殊首領房用自己的；沒有場景的主題＝提示還沒有場景）"(t) {
+    t.eq(aboutOf(content, "room.light_jail").title, ZONE_SCENES.lightJail.about.title, "曙光囚庭");
+    t.eq(aboutOf(content, content.get("zone.duskhusk").params.roomPools.combat[0]), ZONE_SCENES.forest.about, "暮穗林的戰鬥房");
+    t.ok(/還沒有/.test(aboutOf(content, "room.grove_crossing", { theme: "no_such_theme" }).text), "沒有場景主題的房間");
+  },
+  "截圖的版本：拍的時候記下 commit 與畫面程式的指紋；指紋跟現在不一樣＝要重拍，沒記＝不知道是哪一版"(t) {
+    const now = { commit: "abc1234", stamp: "s2" };
+    t.eq(buildNote({ commit: "abc1234", stamp: "s2" }, now).stale, false, "同一份畫面程式");
+    t.eq(buildNote({ commit: "0ff1ce0", stamp: "s1", date: "2026-12-09" }, now).stale, true, "畫面程式改過");
+    t.ok(/0ff1ce0/.test(buildNote({ commit: "0ff1ce0", stamp: "s1" }, now).text), "顯示拍的時候的 commit");
+    t.eq(buildNote(undefined, now).stale, true, "舊的截圖沒記版本：當成要重拍");
+    t.eq(buildNote({ commit: "abc1234", stamp: "s2" }, null).stale, null, "伺服器不給現在的指紋（例：線上版）：不知道");
+  },
+  "畫面程式的指紋：同一份程式兩次一樣、是一串十六進位；只看畫面相關的資料夾"(t) {
+    const a = renderStamp(), b = renderStamp();
+    t.eq(a.stamp, b.stamp, "兩次一樣");
+    t.ok(/^[0-9a-f]{12,}$/.test(a.stamp), a.stamp);
+    t.ok(a.files > 100 && a.dirs.includes("src/render"), `${a.files} 個檔：${a.dirs.join("、")}`);
+  },
   "有場景主題的區都列出來（每個登記的主題各一區），有中文名字與說明"(t) {
     const zones = sceneZones(content);
     const withScene = content.all("zone").filter((z) => ZONE_SCENES[content.get(z.params.roomPools.start[0]).params.theme]).map((z) => z.id);
@@ -18,7 +48,7 @@ export default {
     t.ok(zones.length >= 6, `${zones.length} 區`);
     t.ok(zones.some((z) => z.id === "zone.duskhusk") && zones.some((z) => z.id === "zone.windmast"));
     for (const z of zones) t.ok(!z.name.startsWith("zone."), `${z.id} 有名字：${z.name}`);
-    for (const z of zones) t.ok(CAPTIONS[z.id] || z.id === "zone.hushbell" || z.id === "zone.pivotlight", `${z.id} 有說明（captions.js）`);
+    for (const z of zones) t.ok(z.about === ZONE_SCENES[z.theme].about && z.about.title, `${z.id} 的說明＝它的場景主題的 about（${z.about?.title}）`);
   },
   "截圖清單：起點、2 間戰鬥（第一間＝場景快照的房間）、商人、首領前廳、首領房；那一區沒有的種類跳過（樞光庭只有 1 間戰鬥、沒有商人與前廳）"(t) {
     for (const z of sceneZones(content, { all: true })) {

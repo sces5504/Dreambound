@@ -68,12 +68,13 @@ function tuftsOf(theme) {
 }
 
 /**
- * 一位特殊首領的場景主題。theme＝地面主題；lights＝地標種類 → 光源；accent＝岩石裂紋色；fog＝霧；mini＝補滿時偶爾放的縮小地標 { type, w, h }（選用）。
+ * 一位特殊首領的場景主題。theme＝地面主題；about＝給人看的說明（演示頁讀，#62）；lights＝地標種類 → 光源；accent＝岩石裂紋色；fog＝霧；mini＝補滿時偶爾放的縮小地標 { type, w, h }（選用）。
  */
-function arenaScene(theme, { lights, accent, fog, mini = null }) {
+function arenaScene(theme, { about, lights, accent, fog, mini = null }) {
   let rocks = null;
   const cells = () => rocks ??= [[40, 32, 0], [56, 40, 1], [28, 24, 2]].map(([w, h, v]) => ({ key: `arena|${theme}|rock|${w}x${h}|${v}`, paint: () => paintRock(w, h, v, { pal: stonePal(theme), accent, outline: "#05050a" }), kind: "rock" }));
   return {
+    about,
     plant(ctx) {
       const ter = ctx.terrain;
       const marks = landmarkCards(ctx, lights);
@@ -89,22 +90,59 @@ function arenaScene(theme, { lights, accent, fog, mini = null }) {
 /** 特殊首領房的場景主題（地面主題 → 主題）。 */
 export const ARENA_SCENES = {
   lightJail: arenaScene("lightJail", {
+    about: {
+      title: "曙光囚庭（特殊首領房）",
+      text: "手做的矩形石庭：發淡金光的光牢稜柱、淡青的碎晶簇站在地板上；外圍升高的土坡種主題色的岩石，偶爾一個縮小的碎晶簇，鏡頭那一側是斷崖。",
+      notes: [
+        "房間的碰撞障礙照舊畫面的畫法立起來（不畫就是被看不見的東西擋住）。",
+        "清房後北邊出口立一個傳送門（舊畫面在地面上畫自己的光門）。",
+      ],
+    },
     lights: { lightJailPrism: { r: 2.4, color: [1, 0.9, 0.62], intensity: 0.45, lift: 1.6 }, lightShardCluster: { r: 2, color: [0.7, 0.9, 1], intensity: 0.3, lift: 0.8 } },
     accent: "#a8915a", fog: { color: [0.08, 0.1, 0.14], max: 0.3, belowMax: 0.85 }, mini: { type: "lightShardCluster", w: 2, h: 1.6 },
   }),
   mawden: arenaScene("mawden", {
+    about: {
+      title: "噬誓窟（特殊首領房）",
+      text: "煤黑燼土上的甲骨肋與發暗紅光的燼牙；外圍土坡種暗紅裂紋的岩石，鏡頭那一側是斷崖。",
+      notes: [
+        "草叢用主題的燼土色（舊畫面照預設是綠草）。",
+      ],
+    },
     lights: { mawFang: { r: 2.2, color: [0.9, 0.3, 0.22], intensity: 0.35, lift: 1 } },
     accent: "#8a1e26", fog: { color: [0.09, 0.06, 0.1], max: 0.3, belowMax: 0.85 },
   }),
   erebosnight: arenaScene("erebosnight", {
+    about: {
+      title: "無晝星庭（特殊首領房）",
+      text: "黯紫的星軌碑發微光、星軌碎片散在土坡上；外圍岩石帶紫色裂紋，鏡頭那一側是斷崖。",
+      notes: [
+        "土坡上偶爾放一個縮小的星軌碎片。",
+        "草叢用主題的顏色（舊畫面照預設是綠草）。",
+      ],
+    },
     lights: { erebosMonolith: { r: 2.4, color: [0.7, 0.6, 1], intensity: 0.35, lift: 2 } },
     accent: "#4b3a78", fog: { color: [0.07, 0.06, 0.13], max: 0.3, belowMax: 0.85 }, mini: { type: "erebosShard", w: 1.2, h: 2.4 },
   }),
   obliviaxNest: arenaScene("obliviaxNest", {
+    about: {
+      title: "空殼獵巢（特殊首領房）",
+      text: "發琥珀光的空殼與脊骨站在地板上；外圍土坡是青綠裂紋的岩石，鏡頭那一側是斷崖。",
+      notes: [
+        "草叢用主題的顏色（舊畫面照預設是綠草）。",
+      ],
+    },
     lights: { obliviaxHusk: { r: 2.2, color: [1, 0.66, 0.28], intensity: 0.3, lift: 0.8 } },
     accent: "#357068", fog: { color: [0.06, 0.08, 0.08], max: 0.3, belowMax: 0.85 },
   }),
   polarisStarless: arenaScene("polarisStarless", {
+    about: {
+      title: "無星之徑（特殊首領房）",
+      text: "銀白發光的星柱與星碑；外圍土坡是藍灰裂紋的岩石，鏡頭那一側是斷崖。",
+      notes: [
+        "草叢用主題的顏色（舊畫面照預設是綠草）。",
+      ],
+    },
     lights: { polarisStarPillar: { r: 2.6, color: [0.86, 0.9, 1], intensity: 0.4, lift: 2 } },
     accent: "#9aa6c2", fog: { color: [0.06, 0.07, 0.16], max: 0.3, belowMax: 0.85 },
   }),

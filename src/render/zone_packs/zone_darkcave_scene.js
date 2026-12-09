@@ -153,6 +153,16 @@ function gravel({ seed, terrain: ter, atlas, px: PX }) {
 }
 
 export const DARKCAVE_SCENE = {
+  // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
+  about: {
+    title: "礦潮穴",
+    text: "濕冷的礦坑：石筍、會發冷光的青紫白礦晶、岩石。鏡頭那一側是黑色深坑，地板邊保留原本的描邊。",
+    notes: [
+      "首領房與前廳原本的書架畫成礦架、籠子畫成鐵籠，前廳變成兩邊排滿礦架的走道。",
+      "從洞頂垂下來的鐘乳石不畫（新畫面看不到洞頂）。",
+      "首領房外圍一圈塌陷礦井（斷掉的支架、高岩柱），南邊入口那一段不放；起點加採掘棚、商人旁加黃銅秤。",
+    ],
+  },
   plant(ctx) {
     const placed = placeObjects(ctx, PLACEMENTS[ctx.room.specRoom?.slice(5)] ?? [], look);
     const shaft = placeObjects(ctx, bossShaft(ctx), SHAFT_LOOK, { idPrefix: "shaft" });

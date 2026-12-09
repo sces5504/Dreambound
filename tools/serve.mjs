@@ -1,10 +1,12 @@
 // 本機靜態伺服器：npm start → http://localhost:5173
 // 只提供專案資料夾內的檔案（瀏覽器的 ES module 不能從 file:// 載入，所以需要它）。
 // 開發用的存檔（預設關）：node tools/serve.mjs --save（或 SAVE_CAPTURES=1）→ POST /__save/<檔名> 把內容寫進 docs/img/hd2d/zones_compare/（區域場景對照頁的截圖，demos/hd2d_zones/README.md）。
+// GET /__build：{ commit, dirty, stamp }＝現在的版本與畫面程式的指紋（tools/render_stamp.mjs；截圖記下它、截圖集用它判斷要不要重拍）。
 import { createServer } from "node:http";
 import { readFile, stat, writeFile, mkdir } from "node:fs/promises";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildInfo } from "./render_stamp.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const PREFERRED_PORT = Number(process.env.PORT) || 5173;
@@ -34,6 +36,7 @@ const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://localhost");
     if (url.pathname.startsWith("/__save/")) return await save(req, res, decodeURIComponent(url.pathname.slice(8)));
+    if (url.pathname === "/__build") { res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }); return res.end(JSON.stringify(buildInfo(ROOT))); }
     let path = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, "");
     if (path === "" || path.endsWith("/")) path += "index.html";
     const file = join(ROOT, path);

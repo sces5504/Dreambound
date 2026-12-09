@@ -132,6 +132,16 @@ function paintPebble(v) {
 }
 
 export const INK_SCENE = {
+  // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
+  about: {
+    title: "靛痕庭",
+    text: "夜色的石庭：靛灰的石頭、松、粉色的櫻、枯樹，石燈籠發暖光。鏡頭那一側是黑色的墨池，有淡淡的波光。",
+    notes: [
+      "墨池那一側不種東西（暮穗林的崖下有樹）。",
+      "首領房外圍加了一圈斷斷續續的墨柱；起點房加了清洗石盆。",
+      "首領房場地中間被包住的那一塊升高、種了高的櫻與岩石；南半邊是一整片墨池。",
+    ],
+  },
   plant(ctx) {
     const objects = [...(PLACEMENTS[ctx.room.specRoom?.slice(5)] ?? []), ...bossPillars(ctx)];
     const placed = placeObjects(ctx, objects, look);

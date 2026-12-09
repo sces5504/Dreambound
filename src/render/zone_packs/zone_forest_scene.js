@@ -9,5 +9,14 @@ import { paintTree, treeKey, TREE_VARIANTS } from "../hd2d/tree_sprites.js";
 const TREES = Array.from({ length: TREE_VARIANTS }, (_, v) => ({ key: treeKey(v), paint: () => paintTree(v), kind: "tree" }));
 
 export const FOREST_SCENE = {
+  // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
+  about: {
+    title: "暮穗林",
+    text: "暗色森林。地板外的土坡升高、長滿像素樹；鏡頭那一側往下掉成土崖，崖下只露出樹頂。草叢會隨風擺、英雄走過會被推開。",
+    notes: [
+      "被地板包在中間的那一塊不是懸崖，而是升高的坡、種窄一點的樹。",
+      "樹擋到英雄時會淡掉（擋到敵人淡得少一點）。",
+    ],
+  },
   plant(ctx) { fillScenery(ctx, TREES); },
 };

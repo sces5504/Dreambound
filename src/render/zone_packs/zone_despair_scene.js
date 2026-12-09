@@ -230,6 +230,16 @@ function chips({ seed, terrain: ter, atlas, px: PX }) {
 }
 
 export const DESPAIR_SCENE = {
+  // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
+  about: {
+    title: "寂鐘原",
+    text: "灰燼荒原：亂石峽谷（大石、切片岩）、矮石牆圍出的石牆房、斷柱與斷拱的廢墟、只有荊棘與焦黑枯樹的荊棘地。鏡頭那一側是深色的空洞，底下什麼都沒有。",
+    notes: [
+      "這一區原本的東西最多：遠一點的坡只留四成、只放大塊的（不然大房間會有三千多個）。",
+      "地板中間被包住的小洞蓋上矮的骨刺、荊棘或碎石（原本是平的網，不蓋會是黑洞）；原本的巨獸頭骨都在空洞那一側，所以看不到。",
+      "首領房北邊加了無舌的巨鐘（鐘前面的碎牆讓開）；起點加歪斜的小鐘架、商人旁加白布旗。高的拱與柱有高度上限。",
+    ],
+  },
   plant(ctx) {
     const ter = ctx.terrain, objects = PLACEMENTS[ctx.room.specRoom?.slice(5)] ?? [];
     const placed = placeObjects(ctx, objects, (o) => onSlope(ter, o));

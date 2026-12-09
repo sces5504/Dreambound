@@ -177,6 +177,16 @@ function pebbles({ seed, terrain: ter, atlas, px: PX }) {
 }
 
 export const LAVALAND_SCENE = {
+  // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
+  about: {
+    title: "熔脊",
+    text: "玄武岩與熔溝：深色岩堆、尖柱、燒焦的枯樹與火棘叢。鏡頭那一側是冷卻的黑殼，縫裡有彎彎的暗橙熔流，霧帶一點暖色。",
+    notes: [
+      "很大的岩堆切成一塊塊 3 格寬的石頭，避免看起來像巨大的蛋。",
+      "只有商人房的鐵鉤燈箱發光；起點的舊窯是熄的，戰鬥房沒有發光的景物。",
+      "首領房外圍一圈破爐環殘段，南邊那一段不放。",
+    ],
+  },
   plant(ctx) {
     const segs = furnaceRing(ctx), spots = landmarks(ctx);
     const ring = placeObjects(ctx, segs, (o) => FURNACE[o.v], { idPrefix: "furnace" });

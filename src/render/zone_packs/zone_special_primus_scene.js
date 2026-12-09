@@ -159,6 +159,17 @@ const TUFTS = [
 ];
 
 export const PIVOT_SCENE = {
+  // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
+  about: {
+    title: "樞光庭",
+    text: "懸在虛空裡的同心石庭：方形石板、直角石稜、斜折的石屏、帶淡金刻度的六角柱。土坡是深色的外環，鏡頭那一側是近黑的虛空，漂著折面石板的碎塊、零星星點。",
+    notes: [
+      "原本的資料是村落庭園（石堆、樹籬、木箱、木屋），只拿位置與大小，換成樞光庭的樣子；平貼在地上的鋪石、浮在半空的拱頂不畫。",
+      "起點房的多面刻度柱帶淡金光；門廊的木屋不畫，改成門後一排折面石屏，門的兩旁再各一面。",
+      "首領房外圍一圈高的環石，南邊（鏡頭那一側）是缺口＝規格的「開口環」；終局走道兩旁每 6 單位一對發光的刻度柱。",
+      "石縫裡的草是藍灰色（舊畫面照預設是綠草）。",
+    ],
+  },
   plant(ctx) {
     const ter = ctx.terrain, room = ctx.room;
     const objects = [...(PLACEMENTS[room.specRoom?.slice(5)] ?? []).filter((o) => !isHouse(o)), ...openRing(ctx), ...endingPosts(ctx), ...porchFolds(ctx), ...porchFacade(ctx), ...holes(ctx)];

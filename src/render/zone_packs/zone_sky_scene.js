@@ -145,6 +145,16 @@ function chips({ seed, terrain: ter, atlas, px: PX }) {
 }
 
 export const SKY_SCENE = {
+  // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
+  about: {
+    title: "風桅群島",
+    text: "浮在雲上的島：灰白島岩、青苔、被風吹斜的高地樹、斷桅。鏡頭那一側是島的岩壁沒進雲海，遠處的坡也慢慢變成雲堤。",
+    notes: [
+      "原本的資料幾乎沒有東西，樣子主要靠地形、霧、雲與自己加的景物。",
+      "擋路的大圓球畫成貼地的星石（不畫的話地板上會有看不見的牆）；浮在半空的石片不畫。",
+      "風從西邊吹：樹冠、旗子都往東偏。首領房外圍一圈掛破帆的斷桅；起點加風旗與風燈。",
+    ],
+  },
   plant(ctx) {
     const ter = ctx.terrain;
     const objects = [...(PLACEMENTS[ctx.room.specRoom?.slice(5)] ?? []), ...bossMasts(ctx)];
