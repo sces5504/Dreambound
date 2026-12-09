@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "dreambound", "runtimeExecutable": "node", "runtimeArgs": ["tools/serve.mjs"], "port": 5173 }
+    { "name": "dreambound", "runtimeExecutable": "node", "runtimeArgs": ["tools/serve.mjs"], "port": 5173 },
+    { "name": "dreambound-save", "runtimeExecutable": "node", "runtimeArgs": ["tools/serve.mjs", "--save"], "port": 5288, "env": { "PORT": "5288" } }
   ]
 }

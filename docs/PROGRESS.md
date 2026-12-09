@@ -1,3 +1,9 @@
+## 2026-12-10 HD-2D 審查修正（R9）＋基準面一律往下（決定 34）
+
+- 分支 `review-fix-r9` 合併進 `hd2d`（818acec）；決定 34（6e576a6，協調者直接改）：礦潮穴、熔脊、寂鐘原首領房的基準面照補充包往下。`src/sim`、`src/run`、`src/net`、`src/vendor`、事件、所有基準都沒動；`npm test` 1761 通過。
+- 程式審查（`/code-review`，從 6c11c4a 起）兩軸：標準＝八區各寫一份共用的輔助函式（頂點索引、splitBig、nearSlope、首領房的一圈、丟掉不合的立牌、rimFill…）、新檔檔頭太長；規格＝牆沒照補充包量到的位置、21:9 與縮放範圍沒自動測、「建場景不動模擬」只測兩區、暮穗林的樹沒重畫、拱橋看不出是橋、靈薄獄螢火蟲光。全部修了（逐項在 `docs/hd2d/R9_REVIEW_FIXES.md`），除了五間特殊首領房的補滿岩石與地標卡沒重畫。
+- 截圖集重拍見 `docs/img/hd2d/zones_compare/`；修正前後截圖 `docs/img/hd2d/review_fix/`。
+
 ## 2026-12-10 HD-2D 重做：#44、#45
 
 - 分支：`hd2d-r44-hushbell`（#45 的工作樹分支先合進它），一起合併進 `hd2d`（083c102；票不關、等使用者看）。`src/sim`、`src/run`、`src/net`、`src/vendor`、事件、所有基準、共用的 `src/render/hd2d/` 與 `tools/` 都沒動；這一筆只把兩份筆記結尾的「給協調者」整合進 `docs/HD2D.md`（進度、「重做（第五輪決定之後）」的決定、「暫停點」標成做完）與 `CLAUDE.md` 檔案地圖。
