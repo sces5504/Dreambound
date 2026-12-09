@@ -8,15 +8,15 @@ import * as THREE from "../../vendor/three/three.module.min.js";
 /** 一排最寬幾個像素（顯示卡至少支援 4096；留一半）。 */
 export const MAX_W = 2048;
 
-/** frames＝鍵 → { w, h }；回傳 { tex, rect（鍵 → [u, v, 寬, 高]，0–1，v 從上往下數）, W, H }。 */
-export function stripTexture(frames, atlas) {
+/** frames＝鍵 → { w, h }；回傳 { tex, rect（鍵 → [u, v, 寬, 高]，0–1，v 從上往下數）, W, H, data }。maxW＝一排最寬幾個像素（測試換排用）。 */
+export function stripTexture(frames, atlas, { maxW = MAX_W } = {}) {
   const keys = [...frames.keys()];
   // 先排位置：一排一排
   const at = new Map(), rows = [];
   let row = { y: 0, h: 0, x: 0 };
   for (const key of keys) {
     const f = frames.get(key);
-    if (row.x > 0 && row.x + f.w > MAX_W) { rows.push(row); row = { y: row.y + row.h + 2, h: 0, x: 0 }; }
+    if (row.x > 0 && row.x + f.w > maxW) { rows.push(row); row = { y: row.y + row.h + 2, h: 0, x: 0 }; }
     at.set(key, { x: row.x, y: row.y });
     row.x += f.w + 2; row.h = Math.max(row.h, f.h);
   }
@@ -31,5 +31,5 @@ export function stripTexture(frames, atlas) {
   const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
   tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
   tex.needsUpdate = true;
-  return { tex, rect, W, H };
+  return { tex, rect, W, H, data };
 }

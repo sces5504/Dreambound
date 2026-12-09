@@ -1,7 +1,7 @@
 // HD-2D 的區域場景主題（issue #39；做法 docs/hd2d/D1_ZONE_RECIPE.md）：每區一份場景主題（地形貼圖、景物立牌、地面小物、光與霧），掛在區域包的畫面登記上（src/render/zone_packs/）。
 //   1. 登記：ZONE_SCENES 是各區域包 scenes 欄位合起來的；暮穗林（forest）有一份、會種景物；
 //   2. 主題決定一間房的景物：給一份測試用的主題，buildScenery 照它種、照它的草叢顏色、照它的地形貼圖；
-//   3. 沒有登記場景的主題（熔脊）：只有地形與草叢，沒有景物立牌（跟 #32 一樣）；
+//   3. 沒有登記場景的主題：只有地形與草叢，沒有景物立牌（跟 #32 一樣；用熔脊的房間、注入「沒有場景」，熔脊之後有自己的場景時這一條不用改）；
 //   4. 地形貼圖的預設算法＝#32 的（數字釘在搬到主題之前的程式算的值）。
 // 暮穗林搬到主題登記之後畫面不變：場景描述快照（tests/hd2d_scene/scenes.json）每一個鍵都一樣（hd2d_scene.test.mjs）。
 
@@ -49,8 +49,8 @@ export default {
     t.ok(seen.size && [...seen].every((v) => want.has(v)), "草叢的像素是主題給的顏色");
   },
 
-  "沒有登記場景的主題（熔脊）：只有地形與草叢，沒有景物立牌": (t) => {
-    const sc = buildScenery(worldFor(kilnRoom), { atlas: createAtlas() });
+  "沒有登記場景的主題：只有地形與草叢，沒有景物立牌": (t) => {
+    const sc = buildScenery(worldFor(kilnRoom), { atlas: createAtlas(), scene: {} }); // 注入「沒有場景」（不靠熔脊還沒做：E 段做熔脊時這一條不用改）
     t.eq(sc.trees.length, 0, "沒有景物立牌");
     t.ok(sc.clutter.items.length > 0, "有草叢");
   },

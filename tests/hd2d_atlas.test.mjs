@@ -4,6 +4,7 @@
 
 import { PixelBuffer } from "../src/render/pixel.js";
 import { createAtlas } from "../src/render/hd2d/atlas.js";
+import { stripTexture } from "../src/render/hd2d/atlas_strip.js";
 
 /** 畫一張 w×h、每個像素都是 color 的圖（腳底在下緣中間）。 */
 const solid = (w, h, color = "#ff0000") => () => { const b = new PixelBuffer(w, h); b.rect(0, 0, w, h, color); return { buf: b, ax: w >> 1, ay: h - 1, top: h - 2, hand: { x: 3, y: -5 } }; };
@@ -59,5 +60,24 @@ export default {
     t.eq(atlas.pages.length, 0); t.eq(atlas.size, 0);
     t.eq(atlas.peek("a"), undefined);
     t.eq(atlas.generation, 1, "清過一次：後端看到世代變了就丟掉顯示卡上的頁");
+  },
+
+  "抄成小貼圖（atlas_strip.js，#39）：一排放得下時全部在第一排（v＝0）；放不下就換排，每一格抄過去的像素跟貼圖集那一格一模一樣": (t) => {
+    const atlas = createAtlas({ pageSize: 256 }), frames = new Map();
+    ["#ff0000", "#00ff00", "#0000ff", "#ffff00", "#00ffff"].forEach((c, i) => { const f = atlas.cell(`c${i}`, solid(10 + i * 3, 12 + i, c)); frames.set(f.key, { w: f.w, h: f.h }); });
+    const one = stripTexture(frames, atlas);
+    t.ok([...one.rect.values()].every((r) => r[1] === 0), "一排：每一格的 v 都是 0（跟換排之前一樣）");
+    t.eq(one.H, 16, "一排：高＝最高的那一格");
+    const wrapped = stripTexture(frames, atlas, { maxW: 40 });
+    t.ok(new Set([...wrapped.rect.values()].map((r) => r[1])).size > 1, "換排了");
+    t.ok(wrapped.W <= 40, `寬 ${wrapped.W}`);
+    for (const strip of [one, wrapped]) for (const [key, [u, v]] of strip.rect) {
+      const f = atlas.peek(key), page = atlas.pages[f.page], ox = Math.round(u * strip.W), oy = Math.round(v * strip.H);
+      for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+        const a = page.data.subarray(((f.y + y) * atlas.pageSize + f.x + x) * 4, ((f.y + y) * atlas.pageSize + f.x + x) * 4 + 4);
+        const b = strip.data.subarray(((oy + y) * strip.W + ox + x) * 4, ((oy + y) * strip.W + ox + x) * 4 + 4);
+        if (a.join() !== b.join()) { t.ok(false, `${key} (${x}, ${y})：${a.join()} ≠ ${b.join()}`); return; }
+      }
+    }
   },
 };

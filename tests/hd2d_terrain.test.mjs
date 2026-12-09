@@ -303,13 +303,13 @@ export default {
     t.ok(!bad.length, `${bad.length} 處：\n    ${bad.slice(0, 8).join("\n    ")}`);
   },
 
-  "景物擺法照房間資料決定：同一間房同一個種子結果一樣，換一間房就不一樣；不是森林的區域（熔脊）只長地形、不種樹": (t) => {
+  "景物擺法照房間資料決定：同一間房同一個種子結果一樣，換一間房就不一樣；沒有場景主題的區域只長地形、不種樹": (t) => {
     const id = roomIds[1], a = sceneryOf(worldOf(id), true), b = sceneryOf(worldOf(id), true);
     t.eq(JSON.stringify(a.trees), JSON.stringify(b.trees), "同一間房、同一個種子");
     t.ok(JSON.stringify(sceneryOf(worldOf(roomIds[2])).trees) !== JSON.stringify(a.trees), "換一間房");
     const kiln = emptyRoom({ room: content.get("zone.kilnridge").params.roomPools.combat[0], encounter: "none" });
-    const ks = sceneryOf(kiln);
-    t.eq(ks.trees.length, 0, "熔脊不種樹（之後的區域票再做它的景物）");
+    const ks = buildScenery(kiln, { atlas: createAtlas(), scene: {} }); // 注入「沒有場景」（熔脊之後有自己的場景時這一條不用改，#39）
+    t.eq(ks.trees.length, 0, "沒有場景主題不種樹");
     t.ok(ks.terrain.heights.some((h) => h > 0) && ks.terrain.heights.some((h) => h < 0), "熔脊也有地形");
   },
 
