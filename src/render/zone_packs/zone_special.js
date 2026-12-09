@@ -7,7 +7,7 @@ import obliviax from "./zone_special_obliviax.js";
 import erebos from "./zone_special_erebos.js";
 import lightElemental from "./zone_special_light.js";
 import { PIVOT_SCENE } from "./zone_special_primus_scene.js";
-import { ARENA_SCENES } from "./zone_special_arena_scene.js";
+import { ARENA_SCENES, arenaExitFx } from "./zone_special_arena_scene.js";
 
 const PARTS = [primus, polaris, maw, obliviax, erebos, lightElemental];
 
@@ -16,7 +16,7 @@ export default {
   styled: Object.assign({}, ...PARTS.map((p) => p.styled ?? {})), // 新風格登記（docs/VISUAL_STYLE.md）
   themes: Object.assign({}, ...PARTS.map((p) => p.themes ?? {})),
   projectiles: Object.assign({}, ...PARTS.map((p) => p.projectiles ?? {})),
-  draws: PARTS.flatMap((p) => p.draws ?? []),
+  draws: [...PARTS.flatMap((p) => p.draws ?? []), { hd2d: arenaExitFx }], // hd2d＝只給新畫面的更新步驟（特殊首領房的出口傳送門）
   // HD-2D 的場景主題（issue #45）：樞光庭 zone_special_primus_scene.js、五位特殊首領的手做首領房 zone_special_arena_scene.js
   scenes: { pivotlight: PIVOT_SCENE, ...ARENA_SCENES },
 };

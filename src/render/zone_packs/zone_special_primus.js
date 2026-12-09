@@ -187,7 +187,7 @@ function endingFx(world, rc) {
   const st = world.primusEnding;
   if (!st || !SHOWN.has(st.stage) || !st.pillar) return;
   const alive = () => world.primusEnding === st && st.stage !== "done";
-  once(rc, st, "threshold", () => rc.fx.spawn(FX.threshold, st.threshold.x * PX, st.threshold.y * PX, { palette: CYAN_PAL }, { until: () => !alive(), layer: "back" }));
+  once(rc, st, "threshold", () => rc.fx.spawn(FX.threshold, st.threshold.x * PX, st.threshold.y * PX, { palette: CYAN_PAL }, { until: () => !alive(), layer: "back", behind: 3 })); // behind：新畫面排前後時當成往北 3 單位（剛傳送到門檻 1.5 單位內的英雄排在門前；舊畫面的 back 層本來就在角色後面）
   once(rc, st, "pillarBase", () => rc.fx.spawn(FX.pillarBase, st.pillar.x * PX, st.pillar.y * PX, { palette: CYAN_PAL }, { until: () => !alive(), layer: "back" }));
   once(rc, st, "pillarGlow", () => rc.fx.spawn(FX.pillarGlow, st.pillar.x * PX, st.pillar.y * PX - 40, {}, { until: () => !alive(), lift: -40 }));
   if (st.pillarUsed) once(rc, st, "pillarUse", () => { const fx = rc.fx.spawn(FX.pillarGlow, st.pillar.x * PX, st.pillar.y * PX - 40, { rays: 14 }, { until: () => !alive(), lift: -40 }); if (fx) { rc.flash?.(0.7, [1, 0.96, 0.85]); rc.shake?.(0.4); } return fx; }); // 使用：再疊一層光芒＋閃光（不用柱狀光，FX_PIPELINE 禁用）

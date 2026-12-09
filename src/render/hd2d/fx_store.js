@@ -35,7 +35,8 @@ export function createFxStore({ modules = new Map(), autoLoad = false } = {}) {
 
     /**
      * 播放特效（介面同 fx_bridge.spawn）。x、y＝世界像素（1 格 16 像素，y 已經含 lift）；opts 交給 pixelfx；
-     * extra：follow、until、layer、scale、scaleY、band、speed、skip（同舊橋接），place（擺法；沒給看特效事實）、lift（y 裡往上抬的像素；follow 回傳的 lift 會換掉它，例：拋離的刃沿高弧飛）。
+     * extra：follow、until、layer、scale、scaleY、band、speed、skip（同舊橋接），place（擺法；沒給看特效事實）、lift（y 裡往上抬的像素；follow 回傳的 lift 會換掉它，例：拋離的刃沿高弧飛）、
+     * behind（立起來的特效排前後時當成腳底往北幾個世界單位：畫的位置不變，站在它附近的角色排在它前面；舊畫面 back 層一律在角色後面的大特效用，例：三誓斷界者終局的門檻）。
      */
     spawn(name, x, y, opts = {}, extra = {}) {
       const mod = modules.get(name);
@@ -45,7 +46,7 @@ export function createFxStore({ modules = new Map(), autoLoad = false } = {}) {
       const inst = {
         id: ++seq, name, fx, x, y, follow: extra.follow ?? null, until: extra.until ?? null, layer: extra.layer ?? "front",
         scale: extra.scale ?? 1, scaleY: extra.scaleY ?? extra.scale ?? 1, band: extra.band ?? 0, speed: extra.speed ?? 1,
-        place: extra.place ?? fxPlace(name) ?? "stand", lift: extra.lift ?? 0, projectileId: extra.projectileId ?? null,
+        place: extra.place ?? fxPlace(name) ?? "stand", lift: extra.lift ?? 0, projectileId: extra.projectileId ?? null, behind: extra.behind ?? 0,
         // 循環特效（畫面只看循環裡的時間＋選項）：特效頁可以把畫好的格記下來重用（fx_loop_cache.js）。stopped＝播放器叫了停（開始淡出），淡出的幀不記
         pure: isPureLoop(name, mod, fx.options), stopped: false,
       };

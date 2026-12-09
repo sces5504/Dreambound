@@ -4,7 +4,8 @@
 //   手做的房間整個矩形都是可走的地板（terrain.js：沒有 grid），障礙站在地板上（模擬的碰撞會擋住角色），所以不經過 placed.js（它跳過站在地板上的物件）。
 //   補滿：離地板近的土坡種主題色的岩石（scenery_kit 的 paintRock，色盤＝主題的樹冠色往亮推一點）與少數縮小的地標；斷崖底下照 fillScenery 的規則種一樣的岩石（暗一點）。
 //   光：發光的地標（光牢稜柱淡金、星柱銀白、燼牙暗紅、星軌碑黯紫、殼巢琥珀）帶小光源；霧＝主題的暗色。地形貼圖照預設（主題的地面色）。
-// 呼叫者：zone_special.js（區域包的 scenes 表）→ ZONE_SCENES → src/render/hd2d/scene_theme.js；zone_special_primus_scene.js（landmarkCards）。介面見 scene_theme.js 檔頭；筆記 docs/hd2d/E6_PIVOTLIGHT.md。
+// 另外 arenaExitFx：新畫面的出口傳送門（房門與出口的特效 room_fx.js 只處理原版房間；舊畫面在地面上畫自己的光門，所以只給新畫面：區域包 draws 的 hd2d 欄位）。
+// 呼叫者：zone_special.js（區域包的 scenes 表、draws）→ ZONE_SCENES → src/render/hd2d/scene_theme.js、hd2d/zone_marks.js；zone_special_primus_scene.js（landmarkCards）。介面見 scene_theme.js 檔頭；筆記 docs/hd2d/E6_PIVOTLIGHT.md。
 
 import { hash2 } from "../pixel.js";
 import { fillScenery, SCENERY_LEAN, PIT_SHADE } from "../hd2d/scenery_fill.js";
@@ -108,3 +109,21 @@ export const ARENA_SCENES = {
     accent: "#9aa6c2", fog: { color: [0.06, 0.07, 0.16], max: 0.3, belowMax: 0.85 },
   }),
 };
+
+const exits = new WeakMap(); // 房間（world）→ 出口的傳送門實例
+
+/**
+ * 新畫面的更新步驟（hd2d/zone_marks.js 呼叫，rc＝特效層的 rc）：特殊首領房（手做的矩形房間）清房、出口開了以後，在出口的觸發區中心（房間北邊的缺口外）立一個傳送門，
+ * 同原版房間的出口（room_fx.js）；出口關了收掉。舊畫面不呼叫（它在地面上畫自己的光門）。
+ */
+export function arenaExitFx(world, rc) {
+  const room = world.room;
+  if (room.grid || !THEMES[room.theme] || !ARENA_THEMES.has(room.theme) || !room.exitTrigger) return;
+  let inst = exits.get(world) ?? null;
+  if (world.flags.exitOpen && !inst) {
+    const t = room.exitTrigger;
+    inst = rc.fx.spawn("arcane/portal", (t.x + t.w / 2) * 16, (t.y + t.h / 2) * 16, {}, { layer: "back" });
+    if (inst) exits.set(world, inst);
+  } else if (!world.flags.exitOpen && inst) { rc.fx.stop(inst); exits.delete(world); }
+}
+const ARENA_THEMES = new Set(Object.keys(ARENA_SCENES));

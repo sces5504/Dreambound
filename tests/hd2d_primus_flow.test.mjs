@@ -93,6 +93,8 @@ export default {
       t.ok(fadeOf(d) < 0.05, `傳送到門檻後白幕淡掉（${fadeOf(d)}）`);
       const near = (list, p, r) => list.some((e) => Math.hypot(e.foot.x - p.x, e.foot.y - p.y) < r);
       t.ok(near(fxOf(d, "arcane/portal"), st.threshold, 1), "門檻（傳送門）在終局區的門檻");
+      const portal = fxOf(d, "arcane/portal")[0];
+      t.ok(portal.sortY < s.w.hero.y - 0.5 && portal.shift >= 1.5, `剛傳送到門檻的英雄排在傳送門前面（門 sortY ${portal.sortY}、英雄 y ${s.w.hero.y.toFixed(2)}；舊畫面門在角色後面）`);
       s.w.hero.x = st.pillar.x; s.w.hero.y = st.pillar.y + 2; // 光柱在終局區的另一頭（離門檻 50 單位）：走過去才看得到（鏡頭跟過去要一點時間）
       d = s.step(120);
       t.ok(near(fxOf(d, "arcane/rune-circle"), st.pillar, 1), "光柱底座的符文圈");
