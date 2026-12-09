@@ -227,17 +227,19 @@ function rimFill(ctx, avoid) {
   }
 }
 
-/** 柱狀玄武岩的崖面（岩脊、熔溝壁）：直的六角柱一根根（每根 6–9 像素寬、受光的左緣、背光的右緣）、橫的斷口錯開，偶爾一小段暗橙的裂光、灰。x＝沿著崖、y＝往下。 */
+/** 柱狀玄武岩的崖面（岩脊、熔溝壁）：直的六角柱一根根（每根 6–9 像素寬、受光的左緣、背光的右緣）、很少的橫斷口（每根錯開，不像磚）、偶爾一小段暗橙的裂光、灰。x＝沿著崖、y＝往下。 */
 const FACE = [[22, 17, 22], [36, 28, 34], [52, 41, 46], [72, 57, 60], [96, 78, 78]];
 function facePixel(x, y) {
   let col = 0, x0 = 0;
   while (x0 + 6 + Math.floor(hash2(col, 0, 401) * 4) <= x) { x0 += 6 + Math.floor(hash2(col, 0, 401) * 4); col++; } // 柱的寬照雜湊（64 像素內幾根）
   const cw = 6 + Math.floor(hash2(col, 0, 401) * 4), rx = x - x0, tone = 1 + Math.floor(hash2(col, 1, 401) * 2);
   if (x0 + cw > 64 && rx >= 64 - x0) return FACE[0]; // 最後一根被 64 切掉：縫
-  const jy = (y + Math.floor(hash2(col, 2, 401) * 12)) % 13; // 橫的斷口（每根錯開）
+  const yy = y + Math.floor(hash2(col, 2, 401) * 32), seg = Math.floor(yy / 32), jy = yy % 32; // 橫的斷口：每根錯開、32 像素才一道、有的不斷（直的長柱，不像磚）
+  const brk = jy === 0 && hash2(col, seg, 402) > 0.35;
   if (rx === 0) return FACE[0]; // 柱與柱的縫
-  if (jy === 0) return hash2(col, y >> 4, 403) > 0.88 ? [118, 52, 34] : FACE[0]; // 斷口；偶爾透一點暗橙（少量暖色裂光）
-  if (jy === 1) return FACE[Math.min(4, tone + 1)]; // 斷口下緣受光
+  if (brk) return hash2(col, seg, 403) > 0.8 ? [118, 52, 34] : FACE[0]; // 斷口；偶爾透一點暗橙（少量暖色裂光）
+  if (jy === 1 && hash2(col, seg, 402) > 0.35) return FACE[Math.min(4, tone + 1)]; // 斷口下緣受光
+  if (rx === 2 && (yy >> 3) % 3 === 0 && hash2(col, yy >> 3, 404) > 0.6) return FACE[Math.max(0, tone - 1)]; // 柱面上細細的節理
   if (rx === 1) return FACE[Math.min(4, tone + 1)]; // 受光的左緣
   if (rx === cw - 1) return FACE[Math.max(0, tone - 1)]; // 背光的右緣
   if (hash2(x, y, 405) > 0.985) return [88, 82, 86]; // 灰
@@ -277,7 +279,7 @@ function terrainPixel(T, kind, x, y) {
     return [[46, 36, 41], [60, 47, 51], [76, 60, 63]][Math.min(2, Math.floor(n * 2 + fine * 0.8))];
   }
   if (kind === "moss") { // 岩脊頂：主題的暗玄武岩＋灰燼點＋很少的一小段細橙裂紋
-    const crack = Math.abs(((x * 0.8 + y + hash2(x >> 4, y >> 4, 23) * 26) % 24) - 12) < 0.6 && hash2(x >> 3, y >> 3, 29) > 0.88;
+    const crack = Math.abs(((x * 0.8 + y + hash2(x >> 4, y >> 4, 23) * 26) % 24) - 12) < 0.6 && hash2(x >> 3, y >> 3, 29) > 0.93;
     if (crack) return fine > 0.5 ? [132, 64, 40] : [86, 40, 28];
     if (fine > 0.93) return [92, 82, 84]; // 灰燼
     const b = T.dirt[Math.min(4, Math.floor(n * 2.4 + fine * 0.6))];
