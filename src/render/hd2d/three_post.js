@@ -125,6 +125,7 @@ void main() {
   float f = smoothstep(uFog.x, uFog.y, distance(p, uEye)) * uFog.z;
   f = max(f, smoothstep(uFogBelow.x, uFogBelow.y, -min(p.y, ft.x)) * uFog.w);
   col = mix(col, uFogColor, f) + glow;
+  if (abs(s.a - STRUCT_MARK) < 0.04) coc = 0.0; // 構件（橋、階梯、木樁）不糊（post_desc.js cocAt；審查修正 R9 #7）
   gl_FragColor = vec4(col, uMarch.w > 0.5 ? coc : 0.0);
 }`;
 

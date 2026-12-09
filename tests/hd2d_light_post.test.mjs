@@ -85,6 +85,19 @@ function hd2dFrames(world, ticks, input = () => idle(), { follow = null } = {}) 
 }
 
 export default {
+  "構件（橋、階梯、木樁）不被景深弄糊：靛痕庭 0007、0008 墨池上的拱橋離地板 15–20 單位，地形照景深最糊，橋照舊清楚（橋面、欄杆、橋墩看得出是橋；審查修正 R9 #7）": (t) => {
+    for (const room of ["room.spec_0007", "room.spec_0008"]) {
+      const { sc } = zoneScenery(room, 4100), ter = sc.terrain, pose = cameraPose({ focus: { x: 20, y: 30 }, aspect: 16 / 9 });
+      const decks = sc.structures.filter((b) => b.mat === 0 && b.cx == null && ter.dist[Math.round((b.y - ter.y0) / ter.cell) * ter.cols + Math.round((b.x - ter.x0) / ter.cell)] > 12);
+      t.ok(decks.length >= 3, `${room} 離地板遠的拱橋 ${decks.length} 段`);
+      for (const b of decks.slice(0, 4)) {
+        const g = { x: b.x, y: b.y, h: b.z1 };
+        t.ok(cocAt({ ...DOF, on: true }, ter, pose, { ground: g }) > 0.5, `${room} (${b.x.toFixed(1)}, ${b.y.toFixed(1)}) 那裡的地形是糊的`);
+        t.eq(cocAt({ ...DOF, on: true }, ter, pose, { ground: g, structure: true }), 0, `${room} (${b.x.toFixed(1)}, ${b.y.toFixed(1)}) 的橋是清楚的`);
+      }
+    }
+  },
+
   "光與影子取哪一點：地形自己的像素就取自己那一點（高的大石頂不會去拿南邊很遠的地板的光：寂鐘原商人房 0150 的大石被出口的青光照到；審查修正 R9 #12）；立牌照舊取腳底": (t) => {
     const { sc, world } = zoneScenery("room.spec_0150", 4100), ter = sc.terrain, up = cameraPose({ focus: { x: 14, y: 30 }, aspect: 16 / 9 }).up;
     let far = 0, n = 0;

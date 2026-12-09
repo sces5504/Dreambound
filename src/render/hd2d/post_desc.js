@@ -113,11 +113,11 @@ export function lightSpot(t, up, p, dof = DOF, onTerrain = false) {
 }
 
 /**
- * 景深的模糊程度（0 清楚 … 1 最糊）。sample＝{ foot: { x, y }, footH?, height }（立牌上離腳底 height 單位高的像素）或 { ground: { x, y, h } }（地形的像素）。
+ * 景深的模糊程度（0 清楚 … 1 最糊）。sample＝{ foot: { x, y }, footH?, height }（立牌上離腳底 height 單位高的像素）或 { ground: { x, y, h } }（地形的像素）；structure: true＝構件的像素（一律 0）。
  * dof＝describePost 的 dof；t＝這間房的地形（terrain.js）；pose＝鏡頭。
  */
 export function cocAt(dof, t, pose, sample) {
-  if (!dof.on) return 0;
+  if (!dof.on || sample.structure) return 0; // 構件（橋、階梯、木樁…）不糊：墨池上離地板很遠的拱橋要看得出是橋（著色器同；審查修正 R9 #7）
   const up = pose.up;
   if (sample.footH) return r4(blurAt(dof, t, sample.foot.x, sample.foot.y, sample.footH)); // 樹（站在土坡上或斷崖下）：著色器用視線跟樹的立牌平面的交點找回自己的腳底（three_post.js）
   const p = sample.ground ? [sample.ground.x, sample.ground.h, sample.ground.y]
