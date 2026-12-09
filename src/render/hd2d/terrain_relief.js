@@ -40,8 +40,8 @@ export function reliefHeights(m, flat, seed, relief) {
       if (kind.surf === SURF.FLAT) continue; // 同高不可走：中性接邊，高度 0（貼圖不是地板）
       if (kind.surf === SURF.RIM) { heights[i] = kind.h; mat[i] = 1; continue; } // 低障礙：一階矮岩緣（岩石的貼圖）
       if (kind.surf === SURF.UP) { heights[i] = upHeight(R, flat, d, n, n2); continue; }
-      if (kind.surf === SURF.FLOOR_LOW) { // 低一層的地面（樹從這裡長上來）；很遠的地方（霧裡）一道牆升回地板以上：畫面上緣的視線才碰得到地形（沒有破洞），中間不會有一圈「跟地板一樣高」的地
-        heights[i] = d > flat + FAR_WALL ? FAR_H : -kind.depth * smooth(flat, flat + 0.45, d) + (n - 0.5) * 0.3 * smooth(flat + 1, flat + 3, d);
+      if (kind.surf === SURF.FLOOR_LOW) { // 低一層的地面（樹從這裡長上來；深度最多到 shelf：再深就落到景深與霧最糊的地方，整片灰掉）；很遠的地方（霧裡）一道牆升回地板以上：畫面上緣的視線才碰得到地形（沒有破洞），中間不會有一圈「跟地板一樣高」的地
+        heights[i] = d > flat + FAR_WALL ? FAR_H : -Math.min(kind.depth, R.shelf) * smooth(flat, flat + 0.45, d) + (n - 0.5) * 0.3 * smooth(flat + 1, flat + 3, d);
         continue;
       }
       // 鏡頭那一側往下（SHELF）、沒有水面的沒支撐的邊（FOG）：先照落差往下、過了證據的範圍再一層架子（決定 25：架子上塞頂端接近地板的樹冠／岩塊）
