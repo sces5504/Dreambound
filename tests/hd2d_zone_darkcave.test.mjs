@@ -4,7 +4,9 @@
 //   3. 照規格包的擺放資料放：戰鬥房有石筍、礦晶簇、岩石；青／紫／白的礦晶發冷光；掛在洞頂的鐘乳石（底部離地 > 2.5）不畫；首領房與前廳有礦架、鐵籠；
 //   4. 規格的地標：首領房外圍一圈斷續的「塌陷礦井」（斷掉的支架與岩柱；南邊鏡頭那一段不放）、起點房的採掘棚、商人房的黃銅秤；
 //   5. 首領（提燈探者）在首領房畫得出來、首領前廳也是；手做的舊房間（沒有原版可走格）不會出錯；
-//   6. 同一個畫風：每一格景物都有深色外框、顏色不是亮的純色（跟暮穗林的樹、靛痕庭的石頭同一套畫法）。
+//   6. 同一個畫風：每一格景物都有深色外框、顏色不是亮的純色（跟暮穗林的樹、靛痕庭的石頭同一套畫法）；
+//   7. #40 重做（#60／#63 的新做法）：深坑只在補充包有「沒支撐的邊」的房間、深坑裡不種東西；北、東、西的岩壁比地板明顯高（基準面的往下的崖當沒判定）；
+//      大石壓進地形；能走的鷹架與橋是木板構件；地標不站在坑裡；補滿只用這一區自己的東西（石筍、濕石、穴菇、晶簇），折梯不畫成石階。
 // 紅燈時：訊息寫哪一間房、哪一個立牌。
 
 import { DT } from "../src/sim/world.js";
@@ -18,6 +20,8 @@ import PLACEMENTS from "../src/content/scene_placements/darkcave.js";
 import { sharedContent, emptyRoom, bossArena, bossReady, advance, idle } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 import { zoneRuleTests } from "./hd2d_zone_rules.mjs";
+import { SURF } from "../src/render/hd2d/surface_field.js";
+import { MATS } from "../src/render/hd2d/structures.js";
 
 const content = sharedContent();
 const zone = content.get("zone.darkcave");
@@ -38,7 +42,7 @@ function describe(world, ticks = 1) {
 const sceneryOf = (room, seed = 4140) => { const atlas = createAtlas(); return { atlas, sc: buildScenery(emptyRoom({ room, seed, encounter: "none" }), { atlas }) }; };
 
 export default {
-  ...zoneRuleTests("zone.darkcave"),
+  ...zoneRuleTests("zone.darkcave", { minBillboards: 5 }), // #40 重做：補充包說商人房 0123、0124、0126 幾乎整圈是「沒支撐的邊」（深坑，不種東西），只剩黃銅秤與坑邊的幾個小東西
 
   "擺放資料的名字：規格包的石筍 Stal1–Stal9C 分成 stalactite（不是 other）": (t) => {
     for (const name of ["Stal1", "Stal7", "Stal9C", "Stal9A"]) t.eq(classify(name), "stalactite", name);
@@ -143,5 +147,72 @@ export default {
       }
     }
     t.ok(!bad.length, `${bad.length} 格：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
+  "深坑照地形補充包（#40 重做，決定 26：礦潮穴的深坑）：「沒支撐的邊」多的房間（0109、0123）有一大片往下沉的深坑、坑裡沒有立牌；補充包沒有這種邊的房間（0111、0113）沒有深坑": (t) => {
+    for (const room of ["room.spec_0109", "room.spec_0123"]) {
+      const { sc } = sceneryOf(room), ter = sc.terrain;
+      let pit = 0, deep = 0;
+      for (let i = 0; i < ter.surf.length; i++) if (ter.surf[i] === SURF.FOG) { pit++; if (ter.heights[i] < -2) deep++; }
+      t.ok(pit > 5000 && deep / pit > 0.9, `${room}：深坑 ${pit} 個頂點、往下 2 單位以上的 ${deep}`);
+      const inPit = sc.trees.filter((b) => { const k = Math.round((b.foot.y - ter.y0) / ter.cell) * ter.cols + Math.round((b.foot.x - ter.x0) / ter.cell); return ter.surf[k] === SURF.FOG; });
+      t.eq(inPit.length, 0, `${room}：深坑裡不種東西（${inPit.slice(0, 4).map((b) => b.id).join("、")}）`);
+    }
+    for (const room of ["room.spec_0111", "room.spec_0113"]) t.eq(sceneryOf(room).sc.terrain.surf.filter((v) => v === SURF.FOG).length, 0, `${room} 沒有沒支撐的邊：不該有深坑`);
+  },
+
+  "北、東、西的岩壁比地板明顯高（決定 24）：補充包八成以上是基準面（內外量到同一個低的面）的 0114、0120 也照沒判定高起來；地板外 1.5–3 單位升高那一側的頂點，七成以上高 ≥ 1.6": (t) => {
+    for (const room of ["room.spec_0114", "room.spec_0120", BOSS_ROOM]) {
+      const ter = sceneryOf(room).sc.terrain;
+      let n = 0, high = 0;
+      for (let i = 0; i < ter.heights.length; i++) {
+        if (!ter.rise[i] || ter.dist[i] < 1.5 || ter.dist[i] > 3 || ter.surf[i] === SURF.FOG || ter.surf[i] === SURF.FLOOR_LOW || ter.surf[i] === SURF.RIM || ter.surf[i] === SURF.FLAT) continue;
+        n++;
+        if (ter.heights[i] >= 1.6 || ter.heights[i] >= ter.cap[i] - 0.81) high++; // 視線上限壓到一階以下的地方除外（同 hd2d_terrain.test.mjs）
+      }
+      t.ok(n > 100 && high / n > 0.7, `${room}：岩壁 ${high}／${n} 個頂點高 ≥ 1.6`);
+    }
+  },
+
+  "大石壓進地形（第五輪決定 27）：規格的大岩石（ShattRocks、Cliff Cave…）是地形的一部分（mat＝1、高出地面），不再是寬的立牌": (t) => {
+    for (const room of ["room.spec_0117", "room.spec_0127"]) {
+      const { sc } = sceneryOf(room), ter = sc.terrain;
+      let rock = 0;
+      for (let i = 0; i < ter.mat.length; i++) if (ter.mat[i] && ter.heights[i] > 0.5) rock++;
+      t.ok(rock > 40, `${room}：大石的頂點 ${rock}`);
+      const big = sc.trees.filter((b) => b.kind === "rock" && b.size.w > 3.8);
+      t.eq(big.length, 0, `${room}：大石不再畫成立牌（還有 ${big.map((b) => b.id).join("、")}）`);
+    }
+  },
+
+  "能走的鷹架（規格 Scaffolding_01）與橋（0118 Module23_Bridge）是木板構件：橋面貼著地板（高 0.06），鷹架的木板延伸到崖外、下面有木柱；0118 的橋有欄杆": (t) => {
+    const scaf = sceneryOf("room.spec_0119").sc.structures ?? [];
+    const decks = scaf.filter((s) => s.mat === MATS.deck);
+    t.ok(decks.length >= 8 && decks.every((s) => Math.abs(s.z1 - 0.06) < 1e-9), `0119 的鷹架木板 ${decks.length} 塊（每塊高 0.06）`);
+    t.ok(scaf.some((s) => s.mat === MATS.wood && s.z0 < -1), "鷹架下面有插到坑底的木柱");
+    const br = sceneryOf("room.spec_0118").sc.structures ?? [];
+    t.ok(br.some((s) => s.mat === MATS.deck) && br.filter((s) => s.mat === MATS.wood && s.z1 > 0.5).length >= 4, `0118 的橋：橋面＋扶手與欄杆柱（${br.length} 個方塊）`);
+  },
+
+  "地標不站在坑裡：採掘棚、黃銅秤、塌陷礦井的腳底都不低於地板（四周都是深坑的商人房 0124、0126 的黃銅秤站在坑邊）": (t) => {
+    const marks = [];
+    for (const room of [zone.params.roomPools.start[0], ...zone.params.roomPools.merchant, BOSS_ROOM]) {
+      for (const b of sceneryOf(room).sc.trees) if (["shed", "scale"].includes(b.kind) || b.id.startsWith("shaft:")) marks.push([room, b]);
+    }
+    t.ok(marks.length >= 15, `地標 ${marks.length} 個`);
+    const low = marks.filter(([, b]) => b.footH < -0.1); // 坑邊的平地內插起來可能低一點點（−0.02）；坑底在 −2 以下
+    t.eq(low.length, 0, low.map(([r, b]) => `${r} ${b.id} 腳底 ${b.footH.toFixed(2)}`).join("；"));
+  },
+
+  "補滿只用這一區自己的東西（決定 27：每區自己的植物）：景物的格都是 dc| 開頭（不借別區的樹）、有洞窟的穴菇；折梯畫成木梯、不是石階": (t) => {
+    for (const room of ["room.spec_0117", "room.spec_0115"]) {
+      const { sc } = sceneryOf(room);
+      const other = [...sc.frames.keys()].filter((k) => !k.startsWith("dc|"));
+      t.eq(other.length, 0, `${room}：別區的格 ${other.slice(0, 4).join("、")}`);
+      t.ok(sc.trees.some((b) => b.kind === "fungus"), `${room}：有穴菇`);
+    }
+    const ante = sceneryOf(ANTE).sc;
+    t.ok(ante.trees.some((b) => b.kind === "ladder"), "首領前廳的折梯是木梯立牌");
+    t.ok(!(ante.structures ?? []).some((s) => s.mat === MATS.step), "折梯不畫成石階");
   },
 };
