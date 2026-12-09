@@ -89,7 +89,10 @@ export default {
     const start = zone.params.roomPools.start[0];
     const shed = sceneryOf(start).sc.trees.find((b) => b.kind === "shed");
     t.ok(shed && shed.light, `${start} 要有採掘棚（銅燈發光）`);
-    for (const room of zone.params.roomPools.merchant) t.ok(sceneryOf(room).sc.trees.some((b) => b.kind === "scale"), `${room} 要有黃銅秤`);
+    for (const room of zone.params.roomPools.merchant) { // 商人站在 room.altar（src/run/session.js 的 loot.merchant）
+      const scale = sceneryOf(room).sc.trees.find((b) => b.kind === "scale"), at = content.get(room).params.altar;
+      t.ok(scale && Math.hypot(scale.foot.x - at.x, scale.foot.y - at.y) < 6, `${room} 要有黃銅秤、在商人旁邊的土坡上（6 單位內）`);
+    }
   },
 
   "首領（提燈探者）在首領房畫得出來（首領是立牌、景物是礦潮穴的），首領前廳也是": (t) => {

@@ -1,6 +1,6 @@
 // 礦潮穴（Zone_DarkCave，主題 "darkcave"）的 HD-2D 場景主題（issue #40）：濕冷的礦坑。
 //   景物：先照規格包碰撞物件的擺放資料放（src/content/scene_placements/darkcave.js：石筍、礦晶簇、岩石與岩壁、礦架、鐵籠、岩柱），
-//         再在土坡與中間的土丘上補滿一層（石筍、礦石塊、小晶簇；避開已經放了東西的地方）。
+//         再在土坡與中間的土丘上補滿一層（石筍、礦石塊、不發光的金礦與黑曜小晶簇；避開已經放了東西的地方）。
 //   規格的地標（zone_briefs.json zone.0002）：起點房出生點旁的採掘棚、商人房的黃銅秤、首領房外圍一圈「塌陷礦井」（斷掉的坑道支架與高岩柱，斷續；南邊鏡頭那一段不放）。
 //   地形貼圖：土坡＝濕石夾一小段一小段的淺礦脈；斷崖＝黑色深坑（近黑、偶爾一點礦晶的反光）；外圍深處更暗。
 //   地面小物：暗青苔的草叢（同舊畫面的主題）＋地板外那一圈的小碎石。光：青、紫、白的礦晶發冷光、採掘棚與黃銅秤的銅燈發暖光；霧＝壓暗的青灰。
@@ -115,7 +115,7 @@ const SCALE = { kind: "scale", fixed: { key: "dc|brassscale", paint: () => paint
 const FILL = [
   ...[[24, 56, 0], [16, 40, 1], [32, 64, 2], [20, 48, 3]].map(([w, h, v]) => ({ key: `dc|stalag|${w}x${h}|${v}`, paint: () => paintStalagmite(w, h, v), kind: "stalagmite" })),
   ...[[40, 32, 0], [56, 40, 1], [28, 24, 2]].map(([w, h, v]) => ({ key: `dc|rock|${w}x${h}|${v}`, paint: () => paintRock(w, h, v, DC_KIT), kind: "rock" })),
-  { key: "dc|crystal|blue|24x32|0", paint: () => paintCrystal(24, 32, 0, CRYSTAL_PALS.blue), kind: "crystal" },
+  { key: "dc|crystal|mineral|24x32|0", paint: () => paintCrystal(24, 32, 0, CRYSTAL_PALS.mineral), kind: "crystal" }, // 補滿的不發光：只用本來就不發光的金礦、黑曜（青紫白的發光晶簇只照擺放資料放）
   { key: "dc|crystal|obsidian|24x24|1", paint: () => paintCrystal(24, 24, 1, CRYSTAL_PALS.obsidian), kind: "crystal" },
 ];
 

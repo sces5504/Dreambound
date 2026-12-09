@@ -3,7 +3,7 @@
 //   樹冠換成「鐘乳石懸岩」（前景遮擋層，英雄在下面會淡出）、撒點的樹／石畫成石筍與礦石塊、自創地標（採掘棚、礦車、晶簇、黃銅秤、塌陷礦井、高石柱）。
 // 敵人繪製器在 zone_darkcave_sprites.js；色盤、採掘棚、黃銅秤在 zone_darkcave_scene_sprites.js（新畫面的景物立牌也在那裡）；HD-2D 的場景主題在 zone_darkcave_scene.js。規則見 docs/ZONE_PACK_GUIDE.md。
 
-import { PixelBuffer, mix, hash2 } from "../pixel.js";
+import { PixelBuffer, hash2 } from "../pixel.js";
 import { OUTLINE, ROCK, ORE, WOOD, IRON, CRYSTAL, poly, paintMineShed, paintBrassScale } from "./zone_darkcave_scene_sprites.js";
 import { DARKCAVE_SCENE } from "./zone_darkcave_scene.js";
 import { paintAshwing, paintCragclaw, paintGloomshard, paintMisttail, paintBellwarden, paintLampseer, paintEchoshade, DC_STYLED } from "./zone_darkcave_sprites.js";
