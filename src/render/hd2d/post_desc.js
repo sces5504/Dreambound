@@ -104,6 +104,15 @@ export function footOf(t, up, p, dof = DOF) {
 }
 
 /**
+ * 光與影子取哪一點（著色器 three_post.js 照同一個規則）：地形自己的像素（onTerrain）＝自己那一點；立牌＝footOf 的腳底（整張一樣亮）。
+ * 景深可以去找更清楚的地板（footOf 取最清楚的候選），光不行：高的大石頂往下走會碰到南邊很遠的地板，拿到那裡的光（寂鐘原商人房 0150 的大石被出口的青光照到；審查修正 R9 #12）。
+ */
+export function lightSpot(t, up, p, dof = DOF, onTerrain = false) {
+  if (onTerrain) return { x: p[0], y: p[2], h: sampleTerrain(t, "heights", p[0], p[2]) };
+  return footOf(t, up, p, dof);
+}
+
+/**
  * 景深的模糊程度（0 清楚 … 1 最糊）。sample＝{ foot: { x, y }, footH?, height }（立牌上離腳底 height 單位高的像素）或 { ground: { x, y, h } }（地形的像素）。
  * dof＝describePost 的 dof；t＝這間房的地形（terrain.js）；pose＝鏡頭。
  */

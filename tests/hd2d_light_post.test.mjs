@@ -11,7 +11,8 @@ import { createRenderer } from "../src/render/renderer.js";
 import { createHd2dView } from "../src/render/hd2d/view.js";
 import { eachWorldLight } from "../src/render/light_sources.js";
 import { cameraPose } from "../src/render/hd2d/camera.js";
-import { cocAt } from "../src/render/hd2d/post_desc.js";
+import { cocAt, footOf, lightSpot, DOF } from "../src/render/hd2d/post_desc.js";
+import { zoneScenery } from "./hd2d_zone_rules.mjs";
 import { withFixedRandom } from "../tools/fx_compare/recorder.mjs";
 import { createRenderRig } from "./render_rig.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
@@ -84,6 +85,22 @@ function hd2dFrames(world, ticks, input = () => idle(), { follow = null } = {}) 
 }
 
 export default {
+  "光與影子取哪一點：地形自己的像素就取自己那一點（高的大石頂不會去拿南邊很遠的地板的光：寂鐘原商人房 0150 的大石被出口的青光照到；審查修正 R9 #12）；立牌照舊取腳底": (t) => {
+    const { sc, world } = zoneScenery("room.spec_0150", 4100), ter = sc.terrain, up = cameraPose({ focus: { x: 14, y: 30 }, aspect: 16 / 9 }).up;
+    let far = 0, n = 0;
+    for (let x = 7; x <= 12; x += 0.5) for (let y = 27.5; y <= 29.5; y += 0.5) {
+      const h = ter.heightAt(x, y);
+      if (h < 3) continue;
+      n++;
+      const p = [x, h, y], f = footOf(ter, up, p, DOF), l = lightSpot(ter, up, p, DOF, true);
+      if (Math.hypot(f.x - x, f.y - y) > 4) far++;
+      t.ok(l.x === x && l.y === y, `(${x}, ${y}) 高 ${h.toFixed(1)} 的地形取自己那一點的光（拿到 (${l.x.toFixed(1)}, ${l.y.toFixed(1)})）`);
+    }
+    t.ok(n >= 10 && far >= 1, `大石頂 ${n} 點，景深的腳底跑到 4 單位外的有 ${far} 點（這就是之前拿錯光的原因）`);
+    const hero = world.hero, head = [hero.x + up[0] * 1.2, up[1] * 1.2, hero.y + up[2] * 1.2], l = lightSpot(ter, up, head, DOF, false);
+    t.ok(Math.hypot(l.x - hero.x, l.y - hero.y) < 0.3, "立牌（英雄的頭）照舊取腳底的光");
+  },
+
   async "畫面回饋跟 1.10 一樣：暮穗林一般戰鬥（白閃、色差、震動、暫時光源每個 tick 都一樣）"(t) {
     const { out, seen } = await feedbackRun("combat", 600);
     t.ok(seen.shake > 0 && seen.lights > 0, `這個場景應該有震動與暫時光源（${JSON.stringify(seen)}）`);

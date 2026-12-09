@@ -114,9 +114,10 @@ void main() {
     }
     if (best <= 1.0) coc = best; else foot = p.xz;
   }
-  // 光：環境光（影子裡剩幾成）＋光照圖，1.10 的柔性上限（0.5 → 原色）
-  float lit = mix(1.0, ft.z, uShadows);
-  vec3 raw = uAmbient * mix(uShadowDark, 1.0, lit) + texture2D(tLight, (foot - uLightRect.xy) / uLightRect.z * 0.5 + 0.5).rgb;
+  // 光：環境光（影子裡剩幾成）＋光照圖，1.10 的柔性上限（0.5 → 原色）。地形自己的像素取自己那一點的光與影子（post_desc.js lightSpot；景深的腳底可能跑到南邊很遠的地板，審查修正 R9 #12）
+  vec2 lf = onT ? p.xz : foot; vec4 lt = onT ? terr(p.xz) : ft;
+  float lit = mix(1.0, lt.z, uShadows);
+  vec3 raw = uAmbient * mix(uShadowDark, 1.0, lit) + texture2D(tLight, (lf - uLightRect.xy) / uLightRect.z * 0.5 + 0.5).rgb;
   raw = min(raw, vec3(1.0));
   vec3 l = raw * 2.0 * 1.6 / (1.0 + 1.2 * raw);
   vec3 col = s.rgb * l;
