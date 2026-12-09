@@ -8,7 +8,7 @@
 // 預警（#33）：每幀把場景描述的 telegraphs 換成貼地的三角形（telegraph_mesh.js），兩個網格：底色＋內層一般混色、外框＋閃白加亮。
 // 地面記號（#38，ground_marks.js）：獵人與幻膚腳下的環、靈薄獄首領的光環、心錨的圈；兩個網格（一般混色、加亮混色），沒有記號時不畫。
 // 景物（#32）：有景物（地形＋樹，three_scenery.js）時用地形取代平的地面；景物換了才重建。擋住角色的樹變淡（#46）：每幀只更新淡出值。
-// 光影與後製（#36）：不直接畫到螢幕，交給 three_post.js（先畫到有深度的貼圖 → 光、影子、霧、景深、泛光、白閃…）；預警是「不受光」的（markUnlit）。
+// 光影與後製（#36）：不直接畫到螢幕，交給 three_post.js（先畫到有深度的貼圖 → 光、影子、霧、景深、泛光、白閃…）；預警的底色受光、外框是自發光（markEmissive，同 1.10）。
 // 特效（#34）：fx_mesh.js（特效頁一張貼圖，貼地／立起來各兩個實例化網格；重畫過才上傳）。
 
 import * as THREE from "../../vendor/three/three.module.min.js";
@@ -16,7 +16,7 @@ import { buildGround } from "../ground.js";
 import { telegraphMesh } from "./telegraph_mesh.js";
 import { groundMarksMesh } from "./ground_marks.js";
 import { createSceneryLayer } from "./three_scenery.js";
-import { createPost, markUnlit } from "./three_post.js";
+import { createPost, markEmissive } from "./three_post.js";
 import { createFxMeshes } from "./fx_mesh.js";
 
 /** 把鏡頭姿態（camera.js）交給 three.js 的透視鏡頭。 */
@@ -239,7 +239,8 @@ export function createThreeBackend(canvas) {
   // 預警（#33）：兩個網格、每幀換頂點（容量不夠才重新配置）；畫在地面之後、影子與立牌之前，不寫深度
   function meshLayer(blending, order) {
     const geo = new THREE.BufferGeometry();
-    const mesh = new THREE.Mesh(geo, markUnlit(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending, side: THREE.DoubleSide }))); // 預警不受光（1.10 也畫進自發光）
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending, side: THREE.DoubleSide }));
+    if (blending === THREE.AdditiveBlending) markEmissive(mesh); // 同 1.10：底色畫進受光的畫面、外框與光畫進自發光（#51）
     mesh.frustumCulled = false;
     mesh.renderOrder = order;
     scene.add(mesh);

@@ -13,10 +13,31 @@ import { ambientStyle } from "../light_sources.js";
 export const DOF = { near: 3, far: 9, pitNear: 0.5, pitFar: 4, step: 1, steps: 16 };
 /** 地形像素的容許誤差（單位）：世界位置離地形表面這麼近就算「地形自己」。 */
 export const ON_GROUND = 0.06;
-/** 影子裡的環境光剩幾成（1.10 的樹冠陰影是 0.35 的深色疊上去，約剩 0.65）。 */
-export const SHADOW_DARK = 0.6;
-/** 泛光強度（同 1.10 的 bloom 0.85）、暈影（同 1.10：邊緣剩 0.55）。 */
-export const BLOOM = 0.85;
+/**
+ * 光與泛光的手感常數（要調亮暗、泛光多寡只改這裡；three_post.js 的著色器從這裡拿）。數字全部同 1.10 的 src/render/post.js（issue #51 量過：
+ * 不受光的地方也拿去泛光才是太亮的原因，常數本身不用改；docs/hd2d/F1_LIGHTING.md）。
+ * - shadowDark：影子裡的環境光剩幾成（1.10 的樹冠陰影是 0.35 的深色疊上去，約剩 0.65）。
+ * - bloom：泛光加回去的強度；bloomNear／bloomFar：四分之一、八分之一那兩張各乘多少。
+ * - bloomThreshold／bloomKnee：亮度從門檻開始泛光、門檻＋knee 全部泛光；bloomBright：很亮的地方取幾成；bloomEmissive：自發光（特效的光那一半、預警的外框）取幾成。
+ */
+export const LOOK = Object.freeze({ shadowDark: 0.6, bloom: 0.85, bloomNear: 0.65, bloomFar: 0.8, bloomThreshold: 0.72, bloomKnee: 0.35, bloomBright: 0.45, bloomEmissive: 0.75 });
+export const SHADOW_DARK = LOOK.shadowDark;
+export const BLOOM = LOOK.bloom;
+
+/** 1.10 的柔性上限：光照圖的值（0.5＝原色）→ 乘在顏色上的倍率；疊很多光也只到 1（＝1.45 倍）。 */
+const softLight = (raw) => { const r = Math.min(raw, 1); return (r * 2 * 1.6) / (1 + 1.2 * r); };
+/**
+ * 合成一個像素（著色器 three_post.js COMPOSITE 照同一個算法；測試用）：受光的顏色 × 光＋自發光。
+ * color＝場景畫出來的顏色（立牌、地形、特效的顏色那一半）；light＝那一點的光（環境光×影子＋光照圖）；emissive＝自發光那一張（特效的光那一半、預警的外框）。
+ */
+export function composePixel(color, light, emissive) {
+  return color.map((c, i) => c * softLight(light[i]) + emissive[i]);
+}
+/** 泛光取哪些亮（著色器 three_post.js BRIGHT 照同一個算法）：c＝合成後的顏色、e＝自發光。真的很亮的地方 × bloomBright＋自發光 × bloomEmissive（同 1.10）。 */
+export function bloomSource(c, e) {
+  const lum = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+  return c.map((v, i) => v * smooth(LOOK.bloomThreshold, LOOK.bloomThreshold + LOOK.bloomKnee, lum) * LOOK.bloomBright + e[i] * LOOK.bloomEmissive);
+}
 
 const r4 = (n) => Math.round(n * 1e4) / 1e4;
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

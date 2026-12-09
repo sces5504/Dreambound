@@ -1,7 +1,7 @@
 // 共用的「測試場地」：把房間、英雄、敵人擺好、準備開打。測試只說要哪一種場景、有什麼不同。
 // 負責：建房間（七種場景：emptyRoom／skillArena／enemyArena／bossArena＋bossReady／zoneArena／markedRoom（幻膚、獵人、小頭目、靈薄獄）／runRoom（從真的一局走進某種節點，例：商人房）；技能特效的施放場 castWorld＋castTick＋castScript）、「什麼都不按」的輸入 idle、推進 N 個 tick 的 advance、
 // 配裝與擺敵人的小工具（startingGear／equip／fullStars／foesOf／lineUp／placeEnemy）。別的測試檔不直接呼叫 createWorld（例外清單在 tests/arena_guard.mjs）。
-// 呼叫者：tests/*.test.mjs；施放場也給特效工具與 HD-2D 的技能對照頁（demos/hd2d_fx/，瀏覽器裡跑：這個檔不能 import node 的模組）。整局流程的測試走 tests/harness.mjs／multi_harness.mjs，不經過這裡。
+// 呼叫者：tests/*.test.mjs；施放場也給特效工具與 HD-2D 的技能對照頁（demos/hd2d_fx/）；首領場也給絕望首領環形預警的對照頁（demos/hd2d_despair/）——兩頁都在瀏覽器裡跑：這個檔不能 import node 的模組。整局流程的測試走 tests/harness.mjs／multi_harness.mjs，不經過這裡。
 // 缺場景或缺選項就擴充這個檔，不要在測試檔裡另外建房間（tests/arena.test.mjs 是它自己的測試）。
 
 import { createContent } from "../src/content/index.js";
