@@ -8,6 +8,8 @@
 //   - 升高的地形一律壓在「從可走點往鏡頭的視線」下面（cap，同 #32；地形不會淡出，角色永遠看得到）。
 
 import { fbm, hash2 } from "../pixel.js";
+import { SURF } from "./surface_field.js";
+import { CLS } from "./surface_codec.js";
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -16,25 +18,41 @@ export const RELIEF_DEFAULTS = Object.freeze({ lip: 2.4, climb: 2.4, step: 0.8, 
 
 /**
  * m＝terrain.js 算好的遮罩 { cols, rows, cell, x0, y0, walk, dist, rise, enclosed, cap }；flat＝平的範圍；seed＝房間種子；
- * relief＝場景主題的 relief（形狀數字＋選用的 low(x, y, edge)、dir(x, y)（"up"／"down"／null：逐段覆寫升高或下沉）、stamps：[{ x, y, w, d, a, h?, top? }]，已經照這間房算好）。
- * 回傳 { heights, low, mat }：low＝1 真的低處（墨池）；mat＝1 壓進地形的大石。
+ * relief＝場景主題的 relief（形狀數字＋選用的 low(x, y, edge)、dir(x, y)（"up"／"down"／null：逐段覆寫升高或下沉）、stamps：[{ x, y, w, d, a, h?, top? }]，已經照這間房算好；
+ *   open＝沒支撐的邊畫成什麼（"pool" 水面、其他＝往下＋霧；issue #63））；m.field＝逐邊分類的場（surface_field.js；沒有＝全部照 #60）。
+ * 回傳 { heights, low, mat, surf }：low＝1 真的低處（墨池）；mat＝1 壓進地形的大石；surf＝每個頂點的樣子（surface_field.js 的 SURF）。
  */
 export function reliefHeights(m, flat, seed, relief) {
   const R = { ...RELIEF_DEFAULTS, ...relief };
-  const { cols, rows, cell, x0, y0, dist, rise, cap } = m, N = cols * rows;
-  const heights = new Float32Array(N), low = new Uint8Array(N), mat = new Uint8Array(N);
+  const { cols, rows, cell, x0, y0, dist, rise, cap, field } = m, N = cols * rows;
+  const heights = new Float32Array(N), low = new Uint8Array(N), mat = new Uint8Array(N), surf = new Uint8Array(N);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const i = r * cols + c, d = dist[i];
     if (d <= flat) continue;
     const x = x0 + c * cell, y = y0 + r * cell;
     const n = fbm(c * 0.11, r * 0.11, seed, 3), n2 = fbm(c * 0.31, r * 0.31, seed + 5, 2);
+    const kind = field ? classLook(field, i, rise[i], R) : null; // 逐邊表面分類（issue #63）；沒判定、沒資料＝null，照下面 #60 的規則（決定 24–26）
+    if (kind) {
+      surf[i] = kind.surf;
+      if (kind.surf === SURF.POOL) { low[i] = 1; heights[i] = -R.pool * smooth(flat, flat + 0.45, d); continue; }
+      if (kind.surf === SURF.FLAT) continue; // 同高不可走：中性接邊，高度 0（貼圖不是地板）
+      if (kind.surf === SURF.RIM) { heights[i] = kind.h; mat[i] = 1; continue; } // 低障礙：一階矮岩緣（岩石的貼圖）
+      if (kind.surf === SURF.UP) { heights[i] = upHeight(R, flat, d, n, n2); continue; }
+      if (kind.surf === SURF.FLOOR_LOW) { heights[i] = -kind.depth * smooth(flat, flat + 0.45, d) + (n - 0.5) * 0.3 * smooth(flat + 1, flat + 3, d) - smooth(flat + 12, flat + 24, d) * 3; continue; }
+      // 鏡頭那一側往下（SHELF）、沒有水面的沒支撐的邊（FOG）：先照落差往下、過了證據的範圍再一層架子（決定 25：架子上塞頂端接近地板的樹冠／岩塊）
+      const D = kind.depth, S = Math.max(D, R.shelf);
+      heights[i] = -(D * smooth(flat, flat + 0.45, d) + (S - D) * smooth(flat + LEDGE, flat + LEDGE + 2, d)) + (n - 0.5) * 0.9 * smooth(flat + LEDGE, flat + LEDGE + 2, d) - smooth(flat + 12, flat + 24, d) * 3;
+      continue;
+    }
     const dir = R.dir ? R.dir(x, y) : null; // 逐段的方向（"up"／"down"；之後照地圖外觀規格逐房覆寫用）：蓋過「鏡頭那一側往下、其他往上」
     const up = dir === "up" ? 1 : dir === "down" ? 0 : rise[i];
     const isLow = R.low ? R.low(x, y, !up) : false;
-    if (isLow) { low[i] = 1; heights[i] = -R.pool * smooth(flat, flat + 0.45, d); continue; }
+    if (isLow) { low[i] = 1; surf[i] = SURF.POOL; heights[i] = -R.pool * smooth(flat, flat + 0.45, d); continue; }
     if (up) {
-      heights[i] = R.lip * smooth(flat, flat + 0.45, d) * (0.95 + n * 0.3) + R.climb * smooth(flat + 1.5, flat + 7, d) * (0.6 + n2 * 0.8) + smooth(flat + 4, flat + 14, d) * 1.6;
+      surf[i] = SURF.UP;
+      heights[i] = upHeight(R, flat, d, n, n2);
     } else {
+      surf[i] = SURF.SHELF;
       heights[i] = -(R.drop * smooth(flat, flat + 0.45, d) + (R.shelf - R.drop) * smooth(flat + 0.6, flat + 2.6, d)) + (n - 0.5) * 0.9 - smooth(flat + 12, flat + 24, d) * 3;
     }
   }
@@ -48,7 +66,40 @@ export function reliefHeights(m, flat, seed, relief) {
     h = Math.max(0.4, h);
     heights[i] = h;
   }
-  return { heights, low, mat };
+  return { heights, low, mat, surf };
+}
+
+/** 往上的高度（#60）：過了平的那一圈 0.45 單位內一道崖面（lip），再往裡慢慢爬高（climb），遠處再高一點。 */
+function upHeight(R, flat, d, n, n2) {
+  return R.lip * smooth(flat, flat + 0.45, d) * (0.95 + n * 0.3) + R.climb * smooth(flat + 1.5, flat + 7, d) * (0.6 + n2 * 0.8) + smooth(flat + 4, flat + 14, d) * 1.6;
+}
+
+/** 往下的崖：補充包量到的落差（外側 0.5–3 單位的落點）。鏡頭那一側照這個落差畫到這麼遠，再往下一層架子。 */
+const LEDGE = 1.5;
+/** 畫出來的落差的範圍（單位）：太淺看不出是崖、太深的（暮穗林量到 13、17）沒進霧裡就好。 */
+const DEPTH_MIN = 0.8, DEPTH_MAX = 9;
+/** 低障礙、同高不可走只管靠近邊的這一圈（單位，從邊外面那一格算）。 */
+const BAND_W = 1.4;
+
+/**
+ * 逐邊分類 → 這個頂點的樣子（issue #63，SURFACE_RULES.md 的表＋使用者的決定 32）：{ surf, depth?, h? }；沒判定、沒資料＝null（照 #60 的規則）。
+ *   往上的牆＝UP；往下的崖＝鏡頭那一側 SHELF、其他 FLOOR_LOW（深度＝量到的落差）；沒支撐的邊＝主題的 open（"pool" 水面／"fog" 往下＋霧）；
+ *   低障礙＝RIM（一階）、同高不可走＝FLAT，只在靠近邊的那一圈，再往外照最近的「決定遠處」的邊。
+ */
+function classLook(field, i, notCamera, R) {
+  const { far, farP, band, bandP, bandD } = field;
+  if (band[i] && bandD[i] <= BAND_W) {
+    if (band[i] - 1 === CLS.low_obstacle) return { surf: SURF.RIM, h: Math.min(1.6, Math.max(R.step, Math.round(bandP[i] / 10 / R.step) * R.step)) };
+    return { surf: SURF.FLAT };
+  }
+  const cls = far[i] - 1;
+  if (cls === CLS.upward_wall) return { surf: SURF.UP };
+  if (cls === CLS.downward_cliff) {
+    const depth = Math.min(DEPTH_MAX, Math.max(DEPTH_MIN, farP[i] / 10));
+    return notCamera ? { surf: SURF.FLOOR_LOW, depth } : { surf: SURF.SHELF, depth };
+  }
+  if (cls === CLS.unsupported_edge) return R.open === "pool" ? { surf: SURF.POOL } : { surf: SURF.FOG, depth: R.drop };
+  return null;
 }
 
 /** 一塊大石壓進地形：佔地（中心 x, y、長寬 w×d、朝向 a）裡照「超橢圓＋粗塊的雜訊」分三階升高到 top（絕對高度）或 所在地形＋h。 */

@@ -8,6 +8,7 @@
 
 import { fbm } from "../pixel.js";
 import { reliefHeights } from "./terrain_relief.js";
+import { surfaceField } from "./surface_field.js";
 
 /** 地形比房間每一邊多出幾個單位（鏡頭在房間角落、縮放 0.8、4:3～21:9 的畫面也看不到地形外；測試「沒有破洞」量到 15 就夠，留餘裕）。 */
 export const PAD = 20;
@@ -30,6 +31,8 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
  * dist＝離最近可走格中心的距離（單位，近似）。
  * relief＝場景主題的「高起來的邊緣」（issue #60，terrain_relief.js；不給＝#32 的舊規則，結果一個位元組都不變）：
  *   形狀數字＋選用的 low(x, y, edge)（真的低處）與 stamps（壓進地形的大石：陣列，或 (遮罩) → 陣列）。有 relief 時多回傳 low、mat（1＝大石）、cap（每個頂點最高能多高）。
+ *   relief.surfaces＝這間房的逐邊表面分類（地形補充包 V2，issue #63：src/content/scene_surfaces/<區>.js 的 runs；surface_field.js）：有它時每個頂點照最近的邊的分類長，
+ *   多回傳 surf（每個頂點的樣子，surface_field.js 的 SURF）；rise 的意思不變（0＝鏡頭那一側的外緣），往下的崖在非鏡頭那一側是 rise＝1、高度 < 0 的「低一層的地面」。
  */
 export function buildTerrain(room, seed = 1, relief = null) {
   const g = room.grid ?? null;
@@ -58,10 +61,11 @@ export function buildTerrain(room, seed = 1, relief = null) {
     const cap = new Float32Array(N);
     for (let i = 0; i < N; i++) cap[i] = Math.max(0, cone[i] - 0.5) * TAN_LOS;
     const m = { cols, rows, cell, x0, y0, walk, dist, rise, enclosed, cap };
+    if (relief.surfaces) m.field = surfaceField(m, relief.surfaces, pad, { basePlane: relief.basePlane });
     const stamps = typeof relief.stamps === "function" ? relief.stamps(m) : relief.stamps;
     const out = reliefHeights(m, FLAT, seed, { ...relief, stamps });
     heights = out.heights;
-    extra = { low: out.low, mat: out.mat, cap };
+    extra = { low: out.low, mat: out.mat, cap, surf: out.surf };
   }
   if (!relief) for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const i = r * cols + c, d = dist[i];
