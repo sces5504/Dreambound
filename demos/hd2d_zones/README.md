@@ -24,4 +24,4 @@
 
 - `index.html` 排版；`page.js` 即時對照（選單、點地板、打一場）；`gallery.js` 截圖集；`capture.js` 重截（拼圖、存檔、README）。
 - `frame.html`＋`frame.js` 一個畫面（`?view=hd2d`＝新畫面，其他＝舊畫面）：建房間用量測頁的 `demos/perf/scenes.js` `buildWorld`（`nodeType` 選用：起點、商人、前廳不打架）；對外 `window.__frame`。也可以單獨開：`frame.html?view=hd2d&zone=zone.darkcave&room=room.spec_0117&mute=1`。
-- `rooms.js` 區與房間的清單、英雄的位置（首領房＝場地北邊邊緣往南 6 單位、商人房＝商人往南 3、戰鬥房＝第一個戰鬥區段中心、其他＝出生點）、截圖清單。測試 `tests/hd2d_zones_page.test.mjs`。
+- `rooms.js` 區與房間的清單、英雄的位置（首領房＝場地北邊邊緣往南 6 單位、商人房＝攤位中間的營火往東 2.5、往南 1.5、戰鬥房＝第一個戰鬥區段中心、其他＝出生點）、截圖清單。測試 `tests/hd2d_zones_page.test.mjs`。

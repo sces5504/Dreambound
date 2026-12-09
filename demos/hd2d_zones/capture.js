@@ -59,9 +59,12 @@ export async function captureAll({ zones, frames, panes, onProgress = () => {} }
       for (const [i, r] of list.entries()) {
         onProgress(`截圖中：${z.name} ${i + 1}/${list.length}　${r.name}…`);
         const opts = { zone: z.id, room: r.id, nodeType: r.nodeType, group: r.group };
-        const p = frames[1].load(opts);
-        frames[0].load({ ...opts, ...p });
-        const [a, b] = [frames[0].capture(HALF, PANE_H), frames[1].capture(HALF, PANE_H)];
+        let p, a, b;
+        try { // 建不起來、畫不出來的房間跳過（列在 warnings），其他照截
+          p = frames[1].load(opts);
+          frames[0].load({ ...opts, ...p });
+          [a, b] = [frames[0].capture(HALF, PANE_H), frames[1].capture(HALF, PANE_H)];
+        } catch (err) { warnings.push(`${r.name}（${r.id}）沒截到：${err.message}`); continue; }
         if (blank(a) || blank(b)) throw new Error(`${r.name}（${r.id}）的${blank(a) ? "舊" : "新"}畫面是一片空白：沒截到畫面`);
         const file = `${z.id.slice(5)}_${String(i + 1).padStart(2, "0")}_${r.group}_${r.id.slice(5)}.jpg`;
         const blob = await new Promise((ok) => compose(`${r.name}（${r.id.slice(5)}）　英雄在 (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`, a, b).toBlob(ok, "image/jpeg", 0.88));

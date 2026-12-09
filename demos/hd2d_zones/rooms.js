@@ -5,6 +5,7 @@
 import { t } from "../../src/content/locale.js";
 import { ZONE_SCENES } from "../../src/render/zone_packs/index.js";
 import { nearestOpen, isWalkable } from "../../src/sim/room_grid.js";
+import { shopFire } from "../../src/render/light_sources.js";
 
 /** 房間的種類：pool＝區域 roomPools 的欄位；nodeType＝建房間用的節點種類（demos/perf/scenes.js buildWorld）。 */
 export const GROUPS = [
@@ -21,15 +22,15 @@ const themeOfZone = (content, z) => {
   return first ? content.get(first).params.theme : null;
 };
 
-/** 有 HD-2D 場景的區（照 tier、order 排；樞光庭 tier −1 排最後）：[{ id, name, theme, scene, rooms: [{ id, name, group, nodeType }] }]。 */
-export function sceneZones(content) {
-  const zones = content.all("zone").filter((z) => ZONE_SCENES[themeOfZone(content, z)]);
+/** 有 HD-2D 場景的區（照 tier、order 排；樞光庭 tier −1 排最後）：[{ id, name, theme, scene, rooms: [{ id, name, group, nodeType }] }]。all＝還沒有場景的區也列（測試看之後的區建得起來）。 */
+export function sceneZones(content, { all = false } = {}) {
+  const zones = content.all("zone").filter((z) => all || ZONE_SCENES[themeOfZone(content, z)]);
   const rank = (z) => (z.params.tier < 0 ? 99 : z.params.tier) * 100 + (z.params.order ?? 0);
   return zones.sort((a, b) => rank(a) - rank(b)).map((z) => {
     const theme = themeOfZone(content, z), pools = z.params.roomPools;
     const lists = { ...pools, antechamber: (pools.boss ?? []).map((id) => content.get(id).params.antechamber).filter((id) => id && content.has(id)) };
     const rooms = GROUPS.flatMap((g) => (lists[g.key] ?? []).filter((id) => content.has(id)).map((id) => ({ id, name: t(content.get(id).nameKey), group: g.key, groupLabel: g.label, nodeType: g.nodeType })));
-    return { id: z.id, name: t(z.nameKey), theme, scene: ZONE_SCENES[theme], rooms };
+    return { id: z.id, name: t(z.nameKey), theme, scene: ZONE_SCENES[theme] ?? {}, rooms };
   });
 }
 
@@ -44,13 +45,16 @@ export function captureRooms(zone) {
 
 /**
  * 英雄一開始站哪裡（都對齊到最近的可走格）：首領房＝場地北邊邊緣往南 6 單位（看得到外圍那一圈地標；出生點在場地南邊很遠的走道）、
- * 商人房＝商人往南 3 單位、戰鬥房＝第一個戰鬥區段的中心、其他＝出生點。
+ * 商人房＝攤位中間的營火往東 2.5、往南 1.5 單位（不站在火上；沒有攤位＝商人往南 3）、戰鬥房＝第一個戰鬥區段的中心、其他＝出生點。
  */
 export function heroSpot(world, group) {
   const p = world.room.def?.params ?? world.content.get(world.roomId).params;
   let x = world.hero.x, y = world.hero.y;
   if (group === "boss" && p.arena?.center) ({ x, y } = { x: p.arena.center.x, y: Math.min(p.arena.center.y + 3, northEdge(world, p.arena.center) + 6) });
-  else if (group === "merchant" && world.room.altar) ({ x, y } = { x: world.room.altar.x, y: world.room.altar.y + 3 });
+  else if (group === "merchant" && world.room.altar) {
+    const fire = shopFire({ room: world.room, roomId: world.roomId, content: world.content, loot: { merchant: world.room.altar } }); // 商人站在祭壇（同 src/run/session.js 的 loot.merchant）
+    ({ x, y } = fire ? { x: fire.x + 2.5, y: fire.y + 1.5 } : { x: world.room.altar.x, y: world.room.altar.y + 3 });
+  }
   else if (group === "combat") { const sec = world.room.sections?.find((s) => s.combat); if (sec?.pivot) ({ x, y } = sec.pivot); }
   return snapWalkable(world, x, y) ?? { x: world.hero.x, y: world.hero.y };
 }
