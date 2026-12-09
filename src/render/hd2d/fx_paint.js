@@ -12,7 +12,7 @@
 
 import { createFrame, painterFor, Painter } from "../../vendor/pixelfx/core/index.js";
 import { setPaintScale } from "../pixelfx_scale.js";
-import { fxGround, fxTilt, fxFacts, fxSplit } from "../../content/fx_facts.js";
+import { fxGround, fxTilt, fxFacts, fxSplit, fxFlatten } from "../../content/fx_facts.js";
 import { createLoopCache, loopFrameOf } from "./fx_loop_cache.js";
 
 /** 草稿的大小（像素）：原點在正中間，特效能畫到原點外 ±512 像素（32 格；最大的扇形 20 格、光束也在裡面）。 */
@@ -42,8 +42,11 @@ export const groundStretch = (inst, place = inst.place) => (place === "ground" ?
  * 一個實例要畫成哪幾塊：[{ key, place, part?, layer, stretch?, paint? }]。key＝特效頁裡那一塊的鍵（沒拆＝實例 id）；layer＝"back"／"front"；stretch＝貼地那一塊前後拉幾倍（不給＝groundStretch）。
  * 拆兩層（fxSplit）：band＝[地上 ground、往上 rise]，part＝[地上 ground、身後 back、身前 front]。sq＝立起來那幾層把地上的位置壓成多扁（＝sin 俯角：立牌面向鏡頭，地上往北 1 格在畫面上是 sin 俯角 格）。
  * 有旋轉的實例（angle）不拆：band 照「原點上下幾排」切，轉過的圖樣切不準，照暫時的擺法整張擺。
+ * 貼地時模組自己壓平的（fxFlatten）：一塊、stretch 1、畫的時候給 part "ground"＋sq 1。
  */
 export function layersOf(inst, sq = 1) {
+  // 貼地時模組自己壓平（票 #53，fxFlatten）：畫的時候直接畫成真的圓、往上的東西不往上畫，貼地那一塊不再拉長
+  if (inst.place === "ground" && fxFlatten(inst.name)) return [{ key: inst.id, place: "ground", layer: inst.layer, stretch: 1, paint: { opts: { part: "ground", sq: 1 } } }];
   const sp = fxSplit(inst.name);
   if (!sp || (sp.how === "band" && inst.fx.options.angle)) return [{ key: inst.id, place: inst.place, layer: inst.layer }];
   if (sp.how === "part") return [

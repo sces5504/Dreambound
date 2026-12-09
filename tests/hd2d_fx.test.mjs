@@ -252,4 +252,29 @@ export default {
       } finally { v.done(); }
     }
   },
+
+  "地裂（quake-ring）真的貼在地上：地上的圓不靠拉長（像素不變高）、震起來的石塊不往北飄"(t) {
+    const world = skillArena({ heroId: "hero.verdedge" });
+    const h = world.hero, r = 3, cx = h.x + 2, cy = h.y + 0.5;
+    const v = hd2d(world);
+    try {
+      let worst = { off: 0, at: -1 }, stretched = [], widest = null;
+      withFixedRandom(() => {
+        v.view.effects.rc.fxp.play([{ fx: "custom/quake-ring", fit: true, speed: 1.5, light: 0.3 }], { x: cx, y: cy, r, shape: { kind: "circle", x: cx, y: cy, r } }, world);
+        for (let i = 0; i < 45; i++) for (const e of v.frame([]).effects.filter((x) => x.fx === "custom/quake-ring")) {
+          const s = v.view.effects.page.slots.get(e.id);
+          if (Math.abs(e.size.h * 16 - s.h) > 1e-6) stretched.push(i);
+          const pts = litPoints(v.view, e, { light: false });
+          if (pts.length < 40) continue;
+          const off = pts.reduce((a, p) => a + p.y - cy, 0) / pts.length / r; // 像素的重心離原點多遠（前後，÷ 判定半徑；負的＝偏北）
+          if (i >= 5 && Math.abs(off) > Math.abs(worst.off)) worst = { off, at: i }; // 前幾幀裂縫還很短、像素少，重心看不準
+          const X = ext(pts, (p) => p.x - cx), Y = ext(pts, (p) => p.y - cy);
+          if (!widest || X.span > widest.X.span) widest = { X, Y, i };
+        }
+      });
+      t.ok(Math.abs(worst.off) < 0.08, `像素的重心前後偏了判定半徑的 ${worst.off.toFixed(3)}（第 ${worst.at} 幀；震起來的石塊畫成往北移就會偏北，改之前 −0.13）`);
+      t.ok(widest.Y.span / widest.X.span > 0.85 && widest.Y.span / widest.X.span < 1.15, `最大那一幀前後 ÷ 左右＝${(widest.Y.span / widest.X.span).toFixed(2)}（真的圓）`);
+      t.eq(stretched, [], "貼地那一塊不前後拉長（模組直接畫成真的圓；拉長的像素看起來像立著的方塊）");
+    } finally { v.done(); }
+  },
 };

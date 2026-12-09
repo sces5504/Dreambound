@@ -7,7 +7,7 @@
 
 import { fxFromExt, fxFile } from "./fx_files.js";
 import { FX_MEASURED } from "./fx_measured.js"; // 量測工具產生的：有哪些特效、大小選項的預設值、實際畫到的範圍
-import { FX_PLACEMENT, FX_MIXED, FX_SPLIT } from "./fx_placement.js"; // 擺法（HD-2D 新畫面：貼地／立起來；混合型；拆成兩層）
+import { FX_PLACEMENT, FX_MIXED, FX_SPLIT, FX_FLATTEN } from "./fx_placement.js"; // 擺法（HD-2D 新畫面：貼地／立起來；混合型；拆成兩層；貼地時自己壓平）
 
 /**
  * 每個特效的事實（沒列的特效＝全部用預設）。欄位：
@@ -265,6 +265,9 @@ export const SPLIT_HOW = ["band", "part"];
 /** 這個特效在新畫面要不要拆成兩層：{ how }，沒拆＝null（docs/hd2d/S12_FX_COMPARE.md）。 */
 export const fxSplit = (name) => FX_SPLIT[name] ?? null;
 
+/** 貼地時模組自己壓平（票 #53）：新畫面畫的時候給 part: "ground"＋sq: 1，不再前後拉長 1 ÷ tilt（docs/hd2d/F3_QUAKE_FX_PERF.md）。 */
+export const fxFlatten = (name) => FX_FLATTEN.includes(name);
+
 /** 一個特效的擺法（沒登記＝null）。混合型回傳暫時的那一種。 */
 export const fxPlace = (name) => PLACE_OF.get(name) ?? null;
 
@@ -281,8 +284,13 @@ export const fxMixed = (name) => Object.hasOwn(FX_MIXED, name);
  * 擺法登記的問題（測試與載入時檢查用；空陣列＝沒問題）。table＝{ 擺法: [名稱…] }、mixed＝{ 名稱: 暫時的擺法 }、used＝會用到的特效名稱（給了才檢查漏寫）。
  * 每一條訊息都寫出是哪一個特效。
  */
-export function placementProblems(table = FX_PLACEMENT, mixed = FX_MIXED, used = null, split = FX_SPLIT) {
+export function placementProblems(table = FX_PLACEMENT, mixed = FX_MIXED, used = null, split = FX_SPLIT, flatten = FX_FLATTEN) {
   const out = [], seen = new Map();
+  for (const name of flatten) {
+    if (!(table.ground ?? []).includes(name)) out.push(`貼地時自己壓平的 ${name} 要登記在貼地（GROUND）`);
+    if (!name.startsWith("custom/")) out.push(`貼地時自己壓平的 ${name} 只給自製模組（custom/…；模組要認得 part "ground" 與 sq）`);
+    if (!(fxFacts(name).tilt > 0)) out.push(`貼地時自己壓平的 ${name} 要有特效事實 tilt（模組自己壓扁多少）`);
+  }
   for (const [name, s] of Object.entries(split)) {
     if (!Object.hasOwn(mixed, name)) out.push(`拆兩層的 ${name} 不是混合型（先登記在 FX_MIXED）`);
     if (!SPLIT_HOW.includes(s?.how)) out.push(`拆兩層的 ${name} 做法「${s?.how}」不認得（只有 ${SPLIT_HOW.join("、")}）`);

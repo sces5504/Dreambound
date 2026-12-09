@@ -12,7 +12,7 @@ import { fxNamesIn } from "../src/render/skill_fx.js";
 import { fxNamesOf } from "../src/render/fx_player.js";
 import { checkContentRules, placeRuleProblem } from "../src/content/content_rules.js";
 import { allRecipeLists } from "./fx_snapshot.mjs";
-import { fxKnown, directFx, fxPlace, placeOf, fxMixed, fxSplit, PLACES, placementProblems } from "../src/content/fx_facts.js";
+import { fxKnown, directFx, fxPlace, placeOf, fxMixed, fxSplit, fxFlatten, PLACES, placementProblems } from "../src/content/fx_facts.js";
 
 const content = createContent();
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -100,5 +100,15 @@ export default {
     t.ok(has("holy/heal", "cut"), `不認得的做法要報：${probs}`);
     t.ok(has("holy/smite", "flat"), `band 要有特效事實 flat：${probs}`);
     t.ok(has("nature/thorns", "custom/"), `part 只給自製模組：${probs}`);
+  },
+
+  "貼地時模組自己壓平（票 #53）：地裂登記在表裡；寫錯的（不是貼地、不是自製模組、沒有 tilt）要指出是哪一個"(t) {
+    t.ok(fxFlatten("custom/quake-ring"), "地裂：新畫面畫成真的圓、石塊不往上跳");
+    t.eq(fxFlatten("custom/toxic-pool"), false);
+    const probs = placementProblems(undefined, undefined, null, undefined, ["custom/earth-spike", "melee/sword-slash", "custom/jaw-chomp"]);
+    const has = (name, frag) => probs.some((p) => p.includes(name) && p.includes(frag));
+    t.ok(has("custom/earth-spike", "貼地"), `不是貼地的要報：${probs}`);
+    t.ok(has("melee/sword-slash", "custom/"), `只給自製模組：${probs}`);
+    t.ok(has("custom/jaw-chomp", "tilt"), `要有特效事實 tilt：${probs}`);
   },
 };

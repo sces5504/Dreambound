@@ -4,6 +4,8 @@
 // vendor 的 nature/quake 是側視的：整道裂縫排在一條水平線上，只看得出左右多寬，看不出前後打到哪（使用者 2026-12-08：
 // 「冰殼爆裂、碎骨衝撞這類特效本身是水平線的…變成類似聖土庇護、迴響法陣這種有垂直軸的」）。
 // 選項：radius（像素）、palette（石頭 8 色）、glow（熱光 5 色）、seed。使用者：碎骨衝撞 skill.bone_crusher（src/content/batches/memories_common_rare_a.js）。
+// HD-2D 新畫面（票 #53，docs/hd2d/F3_QUAKE_FX_PERF.md）：貼地時畫的那一刻暫時加 part: "ground"＋sq（地上的位置前後壓多扁；1＝真的圓）——
+// 裂縫、熱光、塵土照 sq 重新壓，震起來的石塊、碎石、沙礫不往上畫（平鋪在地上時「往上」會變成「往北」），離地越高畫大一點。不是 meta 的選項；沒有 part（舊畫面）一切照舊。
 import { Lights, Rng, fit, clamp, smooth, ease, rand, TAU, WHITE, hex, mix } from "../../vendor/pixelfx/core/index.js";
 import { stoneShape, drawRock } from "../../vendor/pixelfx/fx/nature/_lib.js";
 
@@ -26,6 +28,8 @@ export const meta = {
 const SQUASH = 0.6; // 前後壓扁成橢圓（斜視角：使用者 2026-12-08「不要這麼正圓」；跟 ice-spike-ring 一樣）
 const JOLTS = [0.04, 0.34]; // 兩次震動
 const OPEN = 0.22, CLOSE = 1.15; // 裂縫裂到底的時間、開始合上的時間
+/** 畫的那一刻的選項 → { ky：地上的位置前後再乘多少（舊畫面 1）, flat：新畫面平鋪在地上（part "ground"） }。 */
+const flatK = (opt) => (opt?.part === "ground" ? { ky: (opt.sq ?? SQUASH) / SQUASH, flat: true } : { ky: 1, flat: false });
 
 export function create(o) {
   const S = fit(o.palette, 8), G = fit(o.glow, 5), R = new Rng(o.seed), RAD = clamp(o.radius ?? 70, 12, 150), lights = new Lights();
@@ -93,7 +97,8 @@ export function create(o) {
         }
         for (let i = 0, n = (big ? 16 : 6) * k; i < n; i++) {
           const a = R.range(0, TAU), d = RAD * R.range(0.75, 1), sp = R.range(14, 40);
-          dust.push({ x: Math.cos(a) * d, y: Math.sin(a) * d * SQUASH, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * SQUASH - R.range(4, 12), r: R.range(2.5, 5) * (big ? 1 : 0.7), life: R.range(0.6, 1), age: -R.range(0, 0.08), c: R.chance(0.5) ? DUST : DUST2 });
+          let rise = 0; // 塵土往上飄的速度（另外記一份：新畫面平鋪在地上時扣掉，不然變成往北飄）
+          dust.push({ x: Math.cos(a) * d, y: Math.sin(a) * d * SQUASH, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * SQUASH - (rise = R.range(4, 12)), vr: rise, ry: 0, r: R.range(2.5, 5) * (big ? 1 : 0.7), life: R.range(0.6, 1), age: -R.range(0, 0.08), c: R.chance(0.5) ? DUST : DUST2 });
         }
       }
       for (const s of slabs) {
@@ -107,44 +112,47 @@ export function create(o) {
       }
       for (const g of grit) { g.age += dt; g.x += g.vx * dt; g.y += g.vy * dt; g.vz += 520 * dt; g.z += g.vz * dt; if (g.z > 0) (g.z = 0), (g.vz *= -0.3), (g.vx *= 0.5), (g.vy *= 0.5); }
       for (const b of stones) { b.age += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vz += 620 * dt; b.z += b.vz * dt; b.a += b.va * dt; if (b.z > 0) (b.z = 0), (b.vz *= -0.3), (b.vx *= 0.45), (b.vy *= 0.45), (b.va *= 0.4); }
-      for (const d of dust) { d.age += dt; if (d.age > 0) { d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 1 - 2.2 * dt; d.vy *= 1 - 2.2 * dt; } }
+      for (const d of dust) { d.age += dt; if (d.age > 0) { d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 1 - 2.2 * dt; d.vy *= 1 - 2.2 * dt; d.ry += d.vr * dt; d.vr *= 1 - 2.2 * dt; } }
       lights.update(dt);
     },
-    drawBack(p) {
+    drawBack(p, _t, opt) {
       // 裂縫：上緣亮、裡面黑、深處透熱光；從圓心往外裂開，最後合上
       const L = open(), hk = heat(), fade = 1 - smooth(CLOSE + 0.25, CLOSE + 0.6, t);
       if (t <= JOLTS[0] || fade <= 0) return;
+      const ky = flatK(opt).ky;
       for (const pts of rifts) for (let i = 1; i < pts.length; i++) {
-        const q0 = pts[i - 1], q1 = pts[i];
+        const q0 = pts[i - 1], q1 = pts[i], y0 = q0.y * ky, y1 = q1.y * ky;
         if (q1.d > L) break;
-        const n = Math.max(1, Math.ceil(Math.max(Math.abs(q1.x - q0.x), Math.abs(q1.y - q0.y))));
+        const n = Math.max(1, Math.ceil(Math.max(Math.abs(q1.x - q0.x), Math.abs(y1 - y0))));
         for (let s = 0; s < n; s++) {
-          const u = s / n, x = Math.round(q0.x + (q1.x - q0.x) * u), y = Math.round(q0.y + (q1.y - q0.y) * u), w = gapAt(q1);
+          const u = s / n, x = Math.round(q0.x + (q1.x - q0.x) * u), y = Math.round(y0 + (y1 - y0) * u), w = gapAt(q1);
           if (w < 0.5) { p.dot(x, y, S[1], fade); continue; }
           p.dot(x, y - 1, S[6], fade); // 上緣受光
           const deep = rand(Math.floor((x + y * 7) / 3), 41) + (w - 1.5) * 0.35, hot = hk * clamp(deep - 0.3, 0, 1) * 1.6;
           for (let k = 0; k < w; k++) p.dot(x, y + k, k > w / 2 - 1 && hot > 0.25 ? (hot > 0.9 && rand(x + y, Math.floor(t * 12)) < 0.6 ? G[3] : G[2]) : k > w / 2 - 1 && hot > 0.08 ? G[1] : S[0], fade);
           p.dot(x, y + Math.ceil(w), S[2], fade);
         }
-        if (i % 4 === 0 && hk > 0 && !q1.rim) p.glow(q1.x, q1.y + 1, 8, G[2], 0.3 * hk * (1 - q1.d / (RAD * 1.2)));
+        if (i % 4 === 0 && hk > 0 && !q1.rim) p.glow(q1.x, y1 + 1, 8, G[2], 0.3 * hk * (1 - q1.d / (RAD * 1.2)));
       }
     },
-    draw(p) {
+    draw(p, _t, opt) {
+      const { ky, flat } = flatK(opt), up = flat ? 0 : 1; // up＝高度（z）畫成往上移多少：新畫面平鋪在地上時不往上畫
+      const lifted = (z) => (flat ? 1 - z / 90 : 1); // 新畫面：離地越高畫大一點（z 是負的＝往上）
       // 塵土（遞色的小圓，越滾越大越淡）
       for (const d of dust) {
         const u = d.age / d.life;
         if (u <= 0 || u >= 1) continue;
-        p.circle(d.x, d.y, d.r * (0.6 + u * 0.9), d.c, 0.55 * (1 - u));
+        p.circle(d.x, flat ? (d.y + d.ry) * ky : d.y, d.r * (0.6 + u * 0.9), d.c, 0.55 * (1 - u));
       }
-      // 被震起來的地板石塊：歪著落回去，裂縫合上時沉下去
+      // 被震起來的地板石塊：歪著落回去，裂縫合上時沉下去（新畫面平鋪在地上：翻滾的角度收在落地時的範圍，不然翻到 90° 的石板看起來像立著的碎片）
       const sink = shut();
-      for (const s of slabs) if (s.moved && sink < 1) drawRock(p, s.x, s.y + s.z - 1.5 + sink * 3, s.s, s.a, s.pts, S, 1 - sink);
-      for (const b of stones) if (b.age < b.life) drawRock(p, b.x, b.y + b.z, b.s, b.a, b.pts, S, Math.min(1, (b.life - b.age) / 0.3));
+      for (const s of slabs) if (s.moved && sink < 1) drawRock(p, s.x, flat ? s.y * ky : s.y + s.z - 1.5 + sink * 3, s.s * lifted(s.z), flat ? clamp(s.a, -0.45, 0.45) : s.a, s.pts, S, 1 - sink);
+      for (const b of stones) if (b.age < b.life) drawRock(p, b.x, b.y * ky + b.z * up, b.s * lifted(b.z), b.a, b.pts, S, Math.min(1, (b.life - b.age) / 0.3));
       for (const g of grit) {
         const u = g.age / g.life;
         if (u >= 1) continue;
-        p.dot(g.x, g.y + g.z, g.c, 1 - u * 0.6);
-        if (g.w === 2) p.dot(g.x + 1, g.y + g.z, g.c, 0.8 * (1 - u));
+        p.dot(g.x, g.y * ky + g.z * up, g.c, 1 - u * 0.6);
+        if (g.w === 2) p.dot(g.x + 1, g.y * ky + g.z * up, g.c, 0.8 * (1 - u));
       }
       lights.draw(p);
     },
