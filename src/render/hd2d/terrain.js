@@ -7,6 +7,7 @@
 //   - 升高的地形再壓在「從可走點往鏡頭的視線」下面（透視鏡頭畫面角落的視線是斜的，側邊的土坡也不能擋）。
 
 import { fbm } from "../pixel.js";
+import { reliefHeights } from "./terrain_relief.js";
 
 /** 地形比房間每一邊多出幾個單位（鏡頭在房間角落、縮放 0.8、4:3～21:9 的畫面也看不到地形外；測試「沒有破洞」量到 15 就夠，留餘裕）。 */
 export const PAD = 20;
@@ -27,8 +28,10 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
  * 第 (c, r) 個頂點在世界 (x0 + c·cell, y0 + r·cell)、高度 heights[r·cols + c]；shade＝頂點的明暗（給 three.js 乘在貼圖上，>1 變亮）；
  * walk＝這個頂點是不是可走格的中心；rise＝1 升高／0 下沉（不可走的地方）；enclosed＝1：被可走範圍包在中間的區塊（連不到地形外緣；scenery.js 在上面種窄的樹）；
  * dist＝離最近可走格中心的距離（單位，近似）。
+ * relief＝場景主題的「高起來的邊緣」（issue #60，terrain_relief.js；不給＝#32 的舊規則，結果一個位元組都不變）：
+ *   形狀數字＋選用的 low(x, y, edge)（真的低處）與 stamps（壓進地形的大石：陣列，或 (遮罩) → 陣列）。有 relief 時多回傳 low、mat（1＝大石）、cap（每個頂點最高能多高）。
  */
-export function buildTerrain(room, seed = 1) {
+export function buildTerrain(room, seed = 1, relief = null) {
   const g = room.grid ?? null;
   const cell = g?.cell ?? 0.5;
   const pad = Math.round(PAD / cell);
@@ -50,8 +53,17 @@ export function buildTerrain(room, seed = 1) {
   const enclosed = enclosedMask(walk, cols, rows);
   const cone = coneDistance(walk, cols, rows, cell);
 
-  const heights = new Float32Array(N);
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+  let heights = new Float32Array(N), extra = {};
+  if (relief) {
+    const cap = new Float32Array(N);
+    for (let i = 0; i < N; i++) cap[i] = Math.max(0, cone[i] - 0.5) * TAN_LOS;
+    const m = { cols, rows, cell, x0, y0, walk, dist, rise, enclosed, cap };
+    const stamps = typeof relief.stamps === "function" ? relief.stamps(m) : relief.stamps;
+    const out = reliefHeights(m, FLAT, seed, { ...relief, stamps });
+    heights = out.heights;
+    extra = { low: out.low, mat: out.mat, cap };
+  }
+  if (!relief) for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const i = r * cols + c, d = dist[i];
     if (d <= FLAT) continue;
     const n = fbm(c * 0.11, r * 0.11, seed, 3);
@@ -76,7 +88,7 @@ export function buildTerrain(room, seed = 1) {
     return (at(c0, r0) * (1 - tx) + at(c0 + 1, r0) * tx) * (1 - ty) + (at(c0, r0 + 1) * (1 - tx) + at(c0 + 1, r0 + 1) * tx) * ty;
   }
 
-  return { cell, x0, y0, cols, rows, heights, shade, walk, rise, enclosed, dist, heightAt };
+  return { cell, x0, y0, cols, rows, heights, shade, walk, rise, enclosed, dist, heightAt, ...extra };
 }
 
 /**

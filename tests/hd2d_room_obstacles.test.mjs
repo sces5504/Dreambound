@@ -78,6 +78,22 @@ export default {
     t.ok(!bad.length, `${bad.length} 個小洞沒有東西：\n    ${bad.slice(0, 8).join("\n    ")}`);
   },
 
+  "有高起來的邊緣（relief，#60）的區（暮穗林、靛痕庭）：障礙物的立牌都種上了，腳底在地板高度（沒有被台地或架子吃掉）"(t) {
+    const atlas = createAtlas(), bad = [];
+    let n = 0;
+    for (const def of content.all("room")) {
+      if (!def.params.layout) continue;
+      const world = emptyRoom({ room: def.id, seed: 1, encounter: "none" });
+      if (world.room.theme !== "forest" && world.room.theme !== "ink") continue;
+      for (const b of buildScenery(world, { atlas }).trees.filter((b) => String(b.id).startsWith("obstacle:"))) {
+        n++;
+        if (Math.abs(b.footH) > 0.1) bad.push(`${def.id} ${b.kind} (${b.foot.x.toFixed(1)}, ${b.foot.y.toFixed(1)}) 腳底高度 ${b.footH.toFixed(2)}`);
+      }
+    }
+    t.ok(n >= 30, `兩區的障礙物立牌 ${n} 個（暮穗林 13＋靛痕庭 26）`);
+    t.ok(!bad.length, `${bad.length} 個不在地板高度：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
   "暮穗林 起點 0182 的小洞 (10.8, 21.8)：是一棵樹（樹幹＋樹冠，同 1.10 的畫法）"(t) {
     const world = emptyRoom({ room: "room.spec_0182", seed: 1, encounter: "none" });
     const hole = world.room.circleObstacles.find((o) => o.hole && near(o, 10.8, 21.8, 0.6));

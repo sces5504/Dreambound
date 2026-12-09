@@ -12,12 +12,13 @@ import { paintRock, paintStele, paintColumn, paintFence } from "../sprites/scene
 import { paintPine, paintSakura, paintDeadTree, paintStoneLantern, paintPagoda, paintStatue, paintBasin, INK_KIT, INK_PILLAR_KIT, INK_STONE, INK_OUTLINE } from "./zone_ink_scene_sprites.js";
 import PLACEMENTS from "../../content/scene_placements/inkcourt.js";
 import { PITCH } from "../hd2d/camera.js";
+import { dropHints, lowNear, placedStamps, shelfMasses } from "../hd2d/relief_kit.js";
 
 const PINES = [0, 1, 2].map((v) => ({ key: `ink|pine|${v}`, paint: () => paintPine(v), kind: "tree" }));
 const SAKURAS = [0, 1].map((v) => ({ key: `ink|sakura|${v}`, paint: () => paintSakura(v), kind: "tree" }));
 const DEAD = { key: "ink|deadtree|0", paint: () => paintDeadTree(0), kind: "tree" };
-const FILL_ROCKS = [[40, 34, 0], [56, 40, 1], [30, 26, 2]].map(([w, h, v]) => ({ key: `ink|rock|${w}x${h}|${v}`, paint: () => paintRock(w, h, v, INK_KIT), kind: "rock" }));
-/** 補滿用的立牌（照雜湊平均挑：松多、櫻與岩石少一點）。 */
+const FILL_ROCKS = [[30, 26, 2]].map(([w, h, v]) => ({ key: `ink|rock|${w}x${h}|${v}`, paint: () => paintRock(w, h, v, INK_KIT), kind: "rock" })); // 小石頭（大的岩塊壓進地形：relief 的 stamps，issue #60）
+/** 補滿用的立牌（照雜湊平均挑：松多、櫻與小石頭少一點）。 */
 const FILL = [...PINES, PINES[0], ...SAKURAS, ...FILL_ROCKS];
 const LANTERN_LIGHT = { r: 3.2, color: [1, 0.72, 0.42], intensity: 0.55, lift: 1.4 };
 
@@ -43,8 +44,36 @@ function look(o) {
     return { kind: "pillar", key: "ink|column", paint: (w, h, v) => paintColumn(w, h, v, INK_PILLAR_KIT, v === 2), minW: 0.7, maxW: 1.4, minH: 2.5, maxH: 5, top: 0.15, center: true };
   }
   if (o.k === "fence") return { kind: "fence", key: "ink|fence", paint: (w, h, v) => paintFence(w, h, v, INK_KIT), maxPiece: 2.2, minW: 1, maxW: 2.4, minH: 0.9, maxH: 1.3, top: 0.1 };
-  // 岩石（含 rock、cliff、wall、其他石頭類）
+  if (stampOf(o)) return null; // 大石壓進地形（relief 的 stamps；issue #60）
+  // 岩石（含 rock、cliff、wall、其他石頭類）：小的照舊是立牌
   return { kind: "rock", key: "ink|rock", paint: (w, h, v) => paintRock(w, h, v, INK_KIT), maxPiece: 5, minW: 0.8, maxW: 5.5, minH: 0.6, maxH: 4, top: 0.55 };
+}
+
+/**
+ * 高起來的邊緣（issue #60）的資料：哪些規格物件是「落差的跡象」、哪些岩石壓進地形、架子上的岩塊、崖面與水面的顏色。要換樣子只改這一段。
+ * 落差的跡象（假設：規格包沒有水面物件，用船、橋、底部沉到地板下 4 單位以下的大岩代替；docs/hd2d/R1_RAISED_TERRAIN.md）。
+ */
+const DROP_SIGN = (o) => (/boat/i.test(o.n) || o.k === "bridge" ? "inner" : /darkrock/i.test(o.n) && o.b <= -4 ? "edge" : null);
+/** 壓進地形的大石：岩石類、佔地長邊 ≥ 2.2、高 ≥ 0.5（小的照舊是立牌）；高度 0.9–5.5。 */
+const stampOf = (o) => (!["rock", "cliff", "wall"].includes(o.k) || Math.max(o.w, o.d) < 2.2 || o.h < 0.5 ? null : { h: Math.min(Math.max(o.h, 0.9), 5.5) });
+const INK_RELIEF = {
+  lip: 2.6, climb: 2.2, step: 0.8, drop: 1.8, shelf: 4.6, pool: 1.6,
+  colors: {
+    face: [[23, 22, 42], [39, 38, 62], [61, 59, 87], [90, 87, 115]], // 靛灰的石壁（INK_STONE）
+    rockface: [[23, 22, 42], [45, 43, 70], [72, 69, 100], [110, 106, 136]],
+    rock: [[52, 50, 78], [74, 71, 102], [100, 96, 126]],
+    pool: [[14, 12, 28], [52, 46, 86]], // 墨池：近黑的靛色＋淡淡的波光
+    moss: [44, 48, 82],
+  },
+  shelfMasses: { step: 2.4, size: [2.4, 4.4], top: [-0.2, -0.8], density: 0.85 }, // 鏡頭那一側的架子：一片頂端接近地板的岩塊
+};
+
+/** 這間房的 relief：規格物件 → 低處（墨池）與大石；架子上補岩塊。 */
+function inkRelief(room) {
+  const objects = PLACEMENTS[room.specRoom?.slice(5)] ?? [];
+  const low = lowNear(dropHints(objects, DROP_SIGN));
+  const placed = placedStamps(objects, stampOf);
+  return { ...INK_RELIEF, low, stamps: (m) => [...placed, ...shelfMasses(m, { ...INK_RELIEF.shelfMasses, seed: Math.round(room.w * 31 + room.h), low })] };
 }
 
 /** 首領房：場地外圍立一圈斷續的墨柱（規格「首領房用斷續的墨柱框住中心」）；站在土坡上、離可走格 1.8–4 單位，每隔一段缺一根。 */
@@ -135,21 +164,23 @@ export const INK_SCENE = {
   // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
   about: {
     title: "靛痕庭",
-    text: "夜色的石庭：靛灰的石頭、松、粉色的櫻、枯樹，石燈籠發暖光。鏡頭那一側是黑色的墨池，有淡淡的波光。",
+    text: "夜色的石庭：靛灰的石頭、靛紫的松、粉色的櫻、枯樹，石燈籠發暖光。過了地板是一道靛灰石壁、往裡升高成台地，大石壓進地形變成粗塊面的 3D；鏡頭那一側往下一層架子，塞滿頂端接近地板的岩塊與松、櫻。",
     notes: [
-      "墨池那一側不種東西（暮穗林的崖下有樹）。",
+      "黑色的墨池只在有船、橋或深處大岩的房間（落差的跡象），是一片平的墨水＋石砌的岸。",
       "首領房外圍加了一圈斷斷續續的墨柱；起點房加了清洗石盆。",
-      "首領房場地中間被包住的那一塊升高、種了高的櫻與岩石；南半邊是一整片墨池。",
+      "首領房南半邊沒有落差的跡象：是架子上的岩塊＋松與櫻（不再是整片墨池）。",
     ],
   },
   plant(ctx) {
     const objects = [...(PLACEMENTS[ctx.room.specRoom?.slice(5)] ?? []), ...bossPillars(ctx)];
     const placed = placeObjects(ctx, objects, look);
     const basin = placeObjects(ctx, startBasin(ctx), () => BASIN, { idPrefix: "basin" });
-    fillScenery(ctx, FILL, { avoid: (x, y, half) => placed.avoid(x, y, half) || basin.avoid(x, y, half), pit: false }); // 鏡頭那一側是墨池：不種東西
+    const onRock = (x, y) => { const t = ctx.terrain, k = Math.round((y - t.y0) / t.cell) * t.cols + Math.round((x - t.x0) / t.cell); return t.mat?.[k] === 1 || t.low?.[k] === 1; }; // 大石上、墨池裡不種
+    fillScenery(ctx, FILL, { avoid: (x, y, half) => placed.avoid(x, y, half) || basin.avoid(x, y, half) || onRock(x, y), shelf: true }); // 鏡頭那一側：岩塊之間的空隙種頂端接近地板的松與櫻
   },
   terrainPixel,
+  relief: inkRelief,
   clutter: { tufts: TUFTS, extra: pebbles },
-  light: { fog: { color: [0.075, 0.07, 0.14], max: 0.5, belowMax: 0.82 } },
+  light: { fog: { color: [0.075, 0.07, 0.14], max: 0.5, belowMax: 0.82 }, dof: { pitNear: 3, pitFar: 10 } }, // dof：架子上的岩塊頂端接近地板，不糊（issue #60）
   snapshot: { room: "room.spec_0009", seed: 4139 },
 };

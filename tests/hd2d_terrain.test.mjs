@@ -10,6 +10,8 @@ import { cameraPose, groundToScreen, pointToScreen } from "../src/render/hd2d/ca
 import { terrainDepth, treeDepth, cardDepth, pointFromDepth } from "../src/render/hd2d/depth_rule.js";
 import { buildTerrain } from "../src/render/hd2d/terrain.js";
 import { buildScenery } from "../src/render/hd2d/scenery.js";
+import { sceneOf, reliefOf } from "../src/render/hd2d/scene_theme.js";
+import { FLAT } from "../src/render/hd2d/terrain.js";
 import { createHd2dView } from "../src/render/hd2d/view.js";
 import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { ASSETS_DEFAULT } from "../src/content/assets.js";
@@ -26,7 +28,7 @@ const duskhuskRoomIds = () => zoneRoomIds("zone.duskhusk", content);
 const worlds = new Map();
 const worldOf = (id) => { if (!worlds.has(id)) worlds.set(id, emptyRoom({ room: id, seed: 4100 + worlds.size, encounter: "none" })); return worlds.get(id); };
 const terrains = new Map();
-const terrainOf = (id) => { if (!terrains.has(id)) { const w = worldOf(id); terrains.set(id, buildTerrain(w.room, w.roomSeed)); } return terrains.get(id); };
+const terrainOf = (id) => { if (!terrains.has(id)) { const w = worldOf(id); terrains.set(id, buildTerrain(w.room, w.roomSeed, reliefOf(sceneOf(w.room.theme), w.room))); } return terrains.get(id); };
 
 const ASPECTS = [4 / 3, 16 / 9, 21 / 9];
 const ZOOMS = [0.8, 1];
@@ -105,6 +107,48 @@ export default {
       t.ok(below > 0, `${id}：鏡頭那一側應該有往下掉的斷崖`);
     }
     t.ok(!bad.length, `${bad.length} 處升高：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
+  "不能走的邊緣明顯比地板高（第五輪決定 24）：北邊外緣的地板再往北，過了平的那一圈 1.5 單位內就高到 1.8 以上（視線上限壓得比較低的地方除外）": (t) => {
+    const bad = [];
+    let checked = 0;
+    for (const id of roomIds) {
+      const world = worldOf(id), ter = terrainOf(id), g = world.room.grid;
+      for (const p of walkCells(world.room, 2)) {
+        let north = false; // 北邊 6 單位內（左右各 1 單位）還有可走格：不是北邊的外緣
+        for (let r = p.r - 1; r >= Math.max(0, p.r - 12) && !north; r--) for (let c = Math.max(0, p.c - 2); c <= Math.min(g.cols - 1, p.c + 2); c++) if (g.walk[r * g.cols + c]) { north = true; break; }
+        if (north) continue;
+        let y = p.y; while (ter.dist[ter.cols * Math.round((y - 0.5 - ter.y0) / ter.cell) + Math.round((p.x - ter.x0) / ter.cell)] <= FLAT + 1e-6) y -= 0.5; // 走到平的那一圈外面
+        const x = p.x, yy = y - 1, k = ter.cols * Math.round((yy - ter.y0) / ter.cell) + Math.round((x - ter.x0) / ter.cell);
+        if (!ter.cap || ter.cap[k] < 2.4) continue; // 視線上限壓到一階以下的地方（側邊、被包住的區塊）不算
+        checked++;
+        const h = Math.max(ter.heightAt(x, yy), ter.heightAt(x, yy - 0.5));
+        if (h < 1.8) bad.push(`${id}：北邊外緣 (${x}, ${p.y}) 往北到 (${x}, ${yy}) 只有 ${h.toFixed(2)} 高`);
+      }
+    }
+    t.ok(checked > 100, `量了 ${checked} 處北邊外緣`);
+    t.ok(!bad.length, `${bad.length} 處不夠高：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
+  "鏡頭那一側照暮穗林・戰鬥 7（第五輪決定 25）：南邊外緣往南 4 單位內，七成以上有一棵頂端接近地板（−0.6 以上）的樹冠（沒有架子的舊種法約三成）": (t) => {
+    let edges = 0, packed = 0;
+    const thin = [];
+    for (const id of roomIds) {
+      const world = worldOf(id), g = world.room.grid, trees = sceneryOf(world).trees.filter((b) => b.footH < 0);
+      const tops = trees.map((b) => { const up = b.size.h * b.anchor.y, rad = (b.lean * Math.PI) / 180; return { x: b.foot.x, y: b.foot.y - up * Math.sin(rad), top: b.footH + up * Math.cos(rad), r: b.size.w * 0.45 }; }).filter((q) => q.top >= -0.6);
+      let e = 0, p = 0;
+      for (const c of walkCells(world.room, 4)) {
+        let south = false;
+        for (let r = c.r + 1; r < g.rows && !south; r++) if (g.walk[r * g.cols + c.c]) south = true;
+        if (south) continue;
+        e++;
+        if (tops.some((q) => Math.abs(q.x - c.x) <= q.r + 0.5 && q.y > c.y && q.y - c.y <= 4)) p++;
+      }
+      edges += e; packed += p;
+      if (e >= 4 && p / e < 0.5) thin.push(`${id}：${p}／${e}`);
+    }
+    t.ok(edges > 100, `量了 ${edges} 個南邊外緣`);
+    t.ok(packed / edges >= 0.7, `${Math.round((packed / edges) * 100)}% 的南邊外緣前面有接近地板的樹冠（稀的房間：${thin.join("、")}）`);
   },
 
   "被可走範圍包在中間的不可走區塊長成升高的地形（不是往下的懸崖），大的區塊上有樹（issue #52）": (t) => {
@@ -216,7 +260,7 @@ export default {
     for (let nx = 0.05; nx < 1; nx += 0.1) for (let ny = 0.05; ny < 1; ny += 0.1) {
       const hit = rayHit(pose, ter, nx, ny, maxH);
       const p = pointFromDepth(pose, nx, ny, terrainDepth(pose, hit.x, hit.h, hit.y));
-      t.ok(Math.abs(p[0] - hit.x) < 0.02 && Math.abs(p[1] - hit.h) < 0.02 && Math.abs(p[2] - hit.y) < 1e-6, // 高度差一點點＝視線碰到地形的內插誤差
+      t.ok(Math.abs(p[0] - hit.x) < 0.02 && Math.abs(p[1] - hit.h) < 0.06 && Math.abs(p[2] - hit.y) < 1e-6, // 高度差一點點＝視線碰到地形的內插誤差（#60 的崖面很陡，內插誤差大一點）
          `畫面 (${nx.toFixed(2)}, ${ny.toFixed(2)})：地形 (${hit.x.toFixed(2)}, ${hit.h.toFixed(2)}, ${hit.y.toFixed(2)}) 還原成 ${p.map((v) => v.toFixed(2))}`);
       n++;
     }
@@ -261,7 +305,7 @@ export default {
     const rooms = [...roomIds, "room.grove_crossing"]; // 加上沒有原版可走格的手做房間（標題的示範戰鬥）
     for (const id of rooms) {
       const world = id === "room.grove_crossing" ? emptyRoom({ room: id, encounter: "none" }) : worldOf(id);
-      const ter = id === "room.grove_crossing" ? buildTerrain(world.room, world.roomSeed) : terrainOf(id);
+      const ter = id === "room.grove_crossing" ? buildTerrain(world.room, world.roomSeed, reliefOf(sceneOf(world.room.theme), world.room)) : terrainOf(id); // 手做房間也是暮穗林的主題：照它的 relief（#60）
       const lo = { x: ter.x0, y: ter.y0 }, hi = { x: ter.x0 + (ter.cols - 1) * ter.cell, y: ter.y0 + (ter.rows - 1) * ter.cell };
       const spots = world.room.grid ? standSpots(world.room) : [{ x: 0, y: 0 }, { x: world.room.w, y: world.room.h }, { x: 0, y: world.room.h }, { x: world.room.w, y: 0 }];
       for (const aspect of ASPECTS) for (const zoom of ZOOMS) for (const s of spots) {
@@ -276,7 +320,7 @@ export default {
     t.ok(!bad.length, `${bad.length} 處露出地形外：\n    ${bad.slice(0, 8).join("\n    ")}`);
   },
 
-  "景物擺法：暮穗林每間房都有樹；樹不站在可走範圍上（離可走格至少半棵樹寬＋半格；中間的土丘是樹寬的六成＋半格）、腳底貼著地形；斷崖下的樹整棵在地面高度以下": (t) => {
+  "景物擺法：暮穗林每間房都有樹；樹不站在可走範圍上（離可走格至少半棵樹寬＋半格；中間的土丘是樹寬的六成＋半格）、腳底貼著地形；鏡頭那一側的樹頂端在地板以下、平面上不落在地板上（issue #60 的架子）": (t) => {
     const bad = [];
     for (const id of roomIds) {
       const world = worldOf(id), sc = sceneryOf(world), ter = sc.terrain;
@@ -293,9 +337,11 @@ export default {
         if (near < need) bad.push(`${id}：樹 ${b.id} 離可走格 ${near.toFixed(2)}（半棵樹寬 ${half.toFixed(2)}${ter.enclosed[k] ? "，中間的土丘" : ""}）`);
         const ground = ter.heightAt(b.foot.x, b.foot.y);
         if (Math.abs(b.footH - ground) > 0.01) bad.push(`${id}：樹 ${b.id} 腳底高 ${b.footH.toFixed(2)}，地形高 ${ground.toFixed(2)}`);
-        if (b.footH < 0) {
-          const top = b.footH + b.size.h * b.anchor.y * Math.cos((b.lean * Math.PI) / 180);
-          if (top > -0.2) bad.push(`${id}：斷崖下的樹 ${b.id} 樹頂高 ${top.toFixed(2)}，會冒出地面`);
+        if (b.footH < 0) { // 鏡頭那一側的架子（issue #60）：頂端在地板以下，往北推了後仰那一段也還在下沉處（不蓋到地板）
+          const up = b.size.h * b.anchor.y, rad = (b.lean * Math.PI) / 180, top = b.footH + up * Math.cos(rad), ty = b.foot.y - up * Math.sin(rad);
+          const kt = Math.round((ty - ter.y0) / ter.cell) * ter.cols + Math.round((b.foot.x - ter.x0) / ter.cell);
+          if (top > -0.05) bad.push(`${id}：斷崖下的樹 ${b.id} 樹頂高 ${top.toFixed(2)}，會冒出地面`);
+          if (ter.dist[kt] <= FLAT || ter.walk[kt]) bad.push(`${id}：斷崖下的樹 ${b.id} 樹頂在平面上 (${b.foot.x.toFixed(1)}, ${ty.toFixed(1)}) 落在地板上`);
         }
         if (!sc.frames.has(b.frame)) bad.push(`${id}：樹 ${b.id} 的格 ${b.frame} 不在場景的格清單裡`);
         if (bad.length > 20) break;

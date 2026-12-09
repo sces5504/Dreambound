@@ -189,7 +189,8 @@ export default {
     let pit = 0, deep = 0;
     for (let i = 0; i < ter.heights.length; i++) {
       const x = ter.x0 + (i % ter.cols) * ter.cell, y = ter.y0 + Math.floor(i / ter.cols) * ter.cell;
-      if (ter.heights[i] < -3 && !pit) { t.ok(cocAt(dof, ter, pose, { ground: { x, y, h: ter.heights[i] } }) > 0.5, `斷崖下 (${x}, ${y}) 應該糊`); pit++; }
+      // #60：暮穗林的架子（−5、緊貼地板）照場景主題的景深數字不糊，離地板遠的才糊
+      if (ter.heights[i] < -3 && ter.dist[i] > 9 && !pit) { t.ok(cocAt(dof, ter, pose, { ground: { x, y, h: ter.heights[i] } }) > 0.5, `斷崖下 (${x}, ${y}) 應該糊`); pit++; }
       if (ter.heights[i] > 0.5 && ter.dist[i] > 8 && !deep) { t.ok(cocAt(dof, ter, pose, { foot: { x, y }, footH: ter.heights[i], height: 4 }) > 0.5, `土坡深處 (${x}, ${y}) 的樹應該糊`); deep++; }
     }
     t.ok(pit && deep, "房間裡找得到斷崖下與土坡深處");

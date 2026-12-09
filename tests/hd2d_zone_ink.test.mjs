@@ -113,4 +113,51 @@ export default {
     }
     t.ok(!bad.length, `${bad.length} 格：\n    ${bad.slice(0, 8).join("\n    ")}`);
   },
+
+  "墨池只在規格房間真的有落差的地方（第五輪決定 26：有船、橋、往下沉的大岩的房間；其他房間的鏡頭那一側是架子）": (t) => {
+    const lowOf = (room) => { const n = sceneryOf(room).sc.terrain.low; return n ? n.reduce((a, v) => a + v, 0) : -1; };
+    for (const room of ["room.spec_0005", "room.spec_0006"]) t.ok(lowOf(room) > 200, `${room} 有船與橋：墨池 ${lowOf(room)} 個頂點`);
+    for (const room of [BOSS_ROOM, "room.spec_0013", "room.spec_0025"]) t.eq(lowOf(room), 0, `${room} 沒有落差的跡象：不該有墨池`);
+    const { sc } = sceneryOf("room.spec_0005"), ter = sc.terrain;
+    let flat = 0, n = 0;
+    for (let i = 0; i < ter.low.length; i++) if (ter.low[i] && ter.dist[i] > 2.5) { n++; if (Math.abs(ter.heights[i] + 1.6) < 0.01) flat++; }
+    t.ok(n > 0 && flat === n, `墨池是一片平的水面（${flat}／${n} 個頂點在 −1.6）`);
+  },
+
+  "大石壓進地形（第五輪決定 27：粗塊面的 3D）：碑林的大石是地形的一部分（mat＝1、高出地面），不再是立牌": (t) => {
+    const { sc } = sceneryOf("room.spec_0009"), ter = sc.terrain;
+    let rock = 0;
+    for (let i = 0; i < ter.mat.length; i++) if (ter.mat[i] && ter.heights[i] > 0.5) rock++;
+    t.ok(rock > 40, `大石的頂點 ${rock}`);
+    const big = sc.trees.filter((b) => b.kind === "rock" && b.size.w > 3);
+    t.eq(big.length, 0, `大石不再畫成立牌（還有 ${big.map((b) => b.id).join("、")}）`);
+  },
+
+  "鏡頭那一側（不是墨池的地方）塞滿頂端接近地板的岩塊（暮穗林・戰鬥 7 的樣子，換成岩塊）": (t) => {
+    const { sc } = sceneryOf(BOSS_ROOM), ter = sc.terrain;
+    let tops = 0;
+    for (let i = 0; i < ter.mat.length; i++) if (ter.mat[i] && !ter.rise[i] && ter.heights[i] > -1.2 && ter.heights[i] < -0.1) tops++;
+    t.ok(tops > 60, `首領房南邊架子上的岩塊頂端 ${tops} 個頂點`);
+    t.ok(!ter.heights.some((h, i) => !ter.rise[i] && !ter.walk[i] && ter.dist[i] > 1.5 && h > -0.05), "鏡頭那一側沒有高過地板的東西");
+  },
+
+  "靛痕庭不用綠色的樹（使用者：「靛痕庭為什麼有綠色的樹？」）：每一種樹的樹冠都不是綠色調": (t) => {
+    const { atlas, sc } = sceneryOf("room.spec_0009");
+    const bad = [];
+    for (const key of sc.frames.keys()) {
+      if (!/^ink\|(pine|sakura|deadtree)/.test(key)) continue;
+      const f = atlas.peek(key), page = atlas.pages[f.page], S = atlas.pageSize;
+      let green = 0, colored = 0;
+      for (let y = 0; y < f.h * 0.7; y++) for (let x = 0; x < f.w; x++) {
+        const o = ((f.y + y) * S + f.x + x) * 4, [r, g, b, a] = page.data.subarray(o, o + 4);
+        if (a < 128) continue;
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        if (mx < 30 || mx - mn < 12) continue;
+        colored++;
+        if (g === mx || (g > r && Math.abs(g - b) < 14)) green++; // 綠或藍綠
+      }
+      if (colored && green / colored > 0.2) bad.push(`${key}：${Math.round((green / colored) * 100)}% 是綠色調`);
+    }
+    t.ok(sc.frames.size > 0 && !bad.length, `${bad.length} 種：${bad.join("；")}`);
+  },
 };

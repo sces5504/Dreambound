@@ -125,8 +125,10 @@ export function zoneRuleTests(zoneId, { minBillboards = 20, sight = true, minRoo
           if (ter.walk[k]) bad.push(`${id}：${b.id}（${b.kind}）站在可走格 (${b.foot.x.toFixed(1)}, ${b.foot.y.toFixed(1)})`);
           if (Math.abs(b.footH - ter.heightAt(b.foot.x, b.foot.y)) > 0.01) bad.push(`${id}：${b.id} 腳底高 ${b.footH.toFixed(2)}，地形高 ${ter.heightAt(b.foot.x, b.foot.y).toFixed(2)}`);
           if (!ter.rise[k] && !ter.walk[k]) {
-            const top = b.footH + b.size.h * b.anchor.y * Math.cos((b.lean * Math.PI) / 180);
-            if (top > -0.2) bad.push(`${id}：鏡頭那一側的 ${b.id}（${b.kind}）頂端高 ${top.toFixed(2)}，會冒出地面`);
+            // 頂端在地板以下；往北推了後仰那一段，平面上也不能落在地板上（issue #60 的架子：樹冠頂端可以接近地板，但不蓋到地板）
+            const up = b.size.h * b.anchor.y, rad = (b.lean * Math.PI) / 180, top = b.footH + up * Math.cos(rad), kt = vertexOf(ter, b.foot.x, b.foot.y - up * Math.sin(rad));
+            if (top > (ter.cap ? -0.05 : -0.2)) bad.push(`${id}：鏡頭那一側的 ${b.id}（${b.kind}）頂端高 ${top.toFixed(2)}，會冒出地面`);
+            if (ter.cap && (ter.walk[kt] || ter.dist[kt] <= 1.5)) bad.push(`${id}：鏡頭那一側的 ${b.id}（${b.kind}）頂端在平面上落在地板上`);
           }
           if (bad.length > 20) break;
         }
