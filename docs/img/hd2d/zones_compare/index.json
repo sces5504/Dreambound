@@ -1,9 +1,9 @@
 {
  "generated": "2026-12-09",
  "build": {
-  "commit": "b451403",
+  "commit": "818acec",
   "dirty": false,
-  "stamp": "c12a6b9bb2a2fb1a",
+  "stamp": "8ca1536cb00f7461",
   "date": "2026-12-09"
  },
  "zones": [
@@ -31,9 +31,9 @@
       27.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -47,9 +47,9 @@
       10.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -63,9 +63,9 @@
       15.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -79,9 +79,9 @@
       14.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -95,9 +95,9 @@
       47.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -111,9 +111,9 @@
       21.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     }
@@ -126,7 +126,7 @@
     "title": "礦潮穴",
     "text": "濕冷的礦坑。地板照地形補充包：北、東、西多半是一層一層冷色岩層的岩壁（比地板明顯高），真的往下的地方是低一層的洞底、石筍從那裡長上來；外面量不到地面的地方是深坑（往下沉進暗霧、不種東西）。鏡頭那一側往下一層架子，塞滿頂端接近地板的岩塊與石筍。大的岩石是粗塊面的 3D，能走的鷹架與橋是木板，下面是坑底。",
     "notes": [
-     "補充包把一半的邊判成「往下的崖」，大多是內外量到同一個低的面（基準面）：這一區當沒判定，照決定 24 畫成高起來的岩壁；真的落差與深坑照補充包往下。改成往下只要把 BASE_PLANE 換成 \"down\"（對照圖 docs/img/hd2d/r40/r40_ab_*）。",
+     "補充包把一半的邊判成「往下的崖」，大多是內外量到同一個低的面（基準面）：照補充包往下，畫成低一層的洞底；往上的牆、真的深坑也照補充包。改成北、東、西高起來只要把 BASE_PLANE 換成 \"unresolved\"（對照圖 docs/img/hd2d/r40/r40_ab_*）。",
      "石筍、礦晶、岩石、岩柱、坑道支架、礦架、鐵籠重畫：滴水環、晶面與亮稜、岩層紋、鐵片與鏽；洞窟自己的植物是灰藍的穴菇叢（不發光）。只有青、紫、白的礦晶發冷光。",
      "首領房與前廳原本的書架畫成礦架、籠子畫成鐵籠、折梯畫成木梯；從洞頂垂下來的鐘乳石不畫。",
      "首領房外圍一圈塌陷礦井（斷掉的支架、高岩柱），南邊入口那一段不放；起點加採掘棚、商人旁加黃銅秤（四周都是深坑的商人房放在地板邊）。"
@@ -143,9 +143,9 @@
       24.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -159,9 +159,9 @@
       40.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -175,9 +175,9 @@
       16.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -191,9 +191,9 @@
       9.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -207,9 +207,9 @@
       31.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -223,9 +223,9 @@
       16.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     }
@@ -238,7 +238,7 @@
     "title": "熔脊",
     "text": "炭黑的玄武岩火山脊。地板照地形補充包：北、東、西多半是一根根柱狀節理的岩脊（比地板明顯高）；外面量不到地面的地方是熔溝——一道岩殼崖面往下到冷卻的黑殼，殼縫裡有壓低亮度的暗橙熔流；真的往下的地方是低一層的碎石地，枯樹與岩柱從那裡長上來。鏡頭那一側往下一層架子，塞滿頂端接近地板的岩塊。大岩堆是粗塊面的 3D，霧帶一點暖色。",
     "notes": [
-     "補充包的「往下的崖」裡內外量到同一個低的面（基準面）這一區很少：當沒判定，照決定 24 畫成高起來的岩脊（只有 0037、0038、0039 看得出差別）。改成往下只要把 BASE_PLANE 換成 \"down\"（對照圖 docs/img/hd2d/r41/r41_ab_*）。",
+     "補充包的「往下的崖」裡內外量到同一個低的面（基準面）這一區很少：照補充包往下畫成低一層的碎石地（只有 0037、0038、0039 看得出差別）。改成高起來只要把 BASE_PLANE 換成 \"unresolved\"（對照圖 docs/img/hd2d/r41/r41_ab_*）。",
      "熔岩只畫在補充包「沒支撐的邊」（熔溝）；低一層的地面與架子是碎石，沒有熔流，地形也不發光（亮度在預警以下）。",
      "很大的岩堆壓進地形、切成幾塊高低不一的 3D 岩塊；小岩石、玄武岩柱（規格的石筍）、燒焦的枯樹、火棘叢重畫；熔脊自己的植物是枯樹、火棘叢與燒焦的樹樁。",
      "只有商人房的鐵鉤燈箱發光；起點的舊窯是熄的，戰鬥房沒有發光的景物。熔脊沒有橋與階梯。",
@@ -256,9 +256,9 @@
       31.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -272,9 +272,9 @@
       29.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -288,9 +288,9 @@
       25.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -304,9 +304,9 @@
       11.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -320,9 +320,9 @@
       21.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -336,9 +336,9 @@
       10.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     }
@@ -369,9 +369,9 @@
       25.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -385,9 +385,9 @@
       50.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -401,9 +401,9 @@
       15.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -417,9 +417,9 @@
       10.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -433,9 +433,9 @@
       49.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -449,9 +449,9 @@
       10.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     }
@@ -481,9 +481,9 @@
       27.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -497,9 +497,9 @@
       13.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -513,9 +513,9 @@
       16.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -529,9 +529,9 @@
       13.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -545,9 +545,9 @@
       33.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -561,9 +561,9 @@
       13.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     }
@@ -593,9 +593,9 @@
       19.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -609,9 +609,9 @@
       12.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -625,9 +625,9 @@
       27.8
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -641,9 +641,9 @@
       12.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -657,9 +657,9 @@
       35.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -673,9 +673,9 @@
       10.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     }
@@ -688,7 +688,7 @@
     "title": "寂鐘原",
     "text": "灰燼荒原上的碎石台、斷牆與粗岩。地板照地形補充包：北、東、西是風化粗岩的台地（比地板明顯高），不少邊是一圈矮石緣；廢墟與石牆房的矮石牆、碎牆、破碎石台與碎地板是粗塊的 3D 石塊，大石壓進地形。量到真落差的房間，地板是一塊石台：旁邊是低一層的灰燼地，高的灰枯樹與岩片從下面長上來；鏡頭那一側往下一層架子，塞滿頂端接近地板的粗岩、岩片與灰枯樹。外面量不到地面的地方是深色的空洞，底下什麼都沒有。植物只有扭轉的灰枯樹、荊棘與灰粉的枯灌木（這一區自己的，沒有綠色）。",
     "notes": [
-     "補充包的「往下的崖」裡內外量到同一個低的面（基準面）只在首領房有：當沒判定，照決定 24 畫成高起來的台地，巨鐘站在上面。改成往下只要把 BASE_PLANE 換成 \"down\"（對照圖 docs/img/hd2d/r44/r44_ab_*；北邊本來就被規格的碎牆圍住，差別很小）。",
+     "補充包的「往下的崖」裡內外量到同一個低的面（基準面）只在首領房有：照補充包往下畫成低一層的灰地。改成高起來的台地只要把 BASE_PLANE 換成 \"unresolved\"（對照圖 docs/img/hd2d/r44/r44_ab_*；北邊本來就被規格的碎牆圍住，差別很小）。",
      "其他房間的「往下的崖」內外量到的不是同一個面（不是基準面、是真的落差），照往下畫：規格的「空洞保留清楚深色邊界及暗底」。",
      "牆、石台、碎地板從立牌換成 3D 石塊（頂端壓在視線以下，不擋角色）；斷柱、拱、骨質尖塔、切片岩還是立牌（重畫過）。這一區沒有橋與階梯。",
      "原本的東西最多：遠一點的坡只留四成。地板中間被包住的小洞蓋上矮的骨刺、荊棘或碎石（原本是平的網，不蓋會是黑洞；洞邊是矮石緣的放碎石）。",
@@ -707,9 +707,9 @@
       22.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -723,9 +723,9 @@
       22.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -739,9 +739,9 @@
       13.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -755,9 +755,9 @@
       34.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -771,9 +771,9 @@
       21.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -787,9 +787,9 @@
       13.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     }
@@ -820,9 +820,9 @@
       19.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -836,9 +836,9 @@
       86.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     },
@@ -852,9 +852,100 @@
       10.3
      ],
      "build": {
-      "commit": "b451403",
+      "commit": "818acec",
       "dirty": false,
-      "stamp": "c12a6b9bb2a2fb1a",
+      "stamp": "8ca1536cb00f7461",
+      "date": "2026-12-09"
+     }
+    }
+   ]
+  },
+  {
+   "id": "special",
+   "name": "特殊首領房",
+   "about": {
+    "title": "特殊首領房",
+    "text": "五位特殊首領的手做房間（不在任何區域的房間池裡）：每間的說明照它自己的場景主題。",
+    "notes": []
+   },
+   "images": [
+    {
+     "file": "special_01_boss_polaris_starless.jpg",
+     "room": "room.polaris_starless",
+     "name": "無星之徑",
+     "group": "boss",
+     "hero": [
+      26,
+      29
+     ],
+     "build": {
+      "commit": "818acec",
+      "dirty": false,
+      "stamp": "8ca1536cb00f7461",
+      "date": "2026-12-09"
+     }
+    },
+    {
+     "file": "special_02_boss_maw_den.jpg",
+     "room": "room.maw_den",
+     "name": "噬誓窟",
+     "group": "boss",
+     "hero": [
+      22,
+      25
+     ],
+     "build": {
+      "commit": "818acec",
+      "dirty": false,
+      "stamp": "8ca1536cb00f7461",
+      "date": "2026-12-09"
+     }
+    },
+    {
+     "file": "special_03_boss_obliviax_nest.jpg",
+     "room": "room.obliviax_nest",
+     "name": "空殼獵巢",
+     "group": "boss",
+     "hero": [
+      25,
+      28
+     ],
+     "build": {
+      "commit": "818acec",
+      "dirty": false,
+      "stamp": "8ca1536cb00f7461",
+      "date": "2026-12-09"
+     }
+    },
+    {
+     "file": "special_04_boss_erebos_starcourt.jpg",
+     "room": "room.erebos_starcourt",
+     "name": "無晝星庭",
+     "group": "boss",
+     "hero": [
+      25,
+      28
+     ],
+     "build": {
+      "commit": "818acec",
+      "dirty": false,
+      "stamp": "8ca1536cb00f7461",
+      "date": "2026-12-09"
+     }
+    },
+    {
+     "file": "special_05_boss_light_jail.jpg",
+     "room": "room.light_jail",
+     "name": "曙光囚庭",
+     "group": "boss",
+     "hero": [
+      22,
+      25
+     ],
+     "build": {
+      "commit": "818acec",
+      "dirty": false,
+      "stamp": "8ca1536cb00f7461",
       "date": "2026-12-09"
      }
     }
