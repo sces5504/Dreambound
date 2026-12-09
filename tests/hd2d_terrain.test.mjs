@@ -130,6 +130,27 @@ export default {
     t.ok(!bad.length, `${bad.length} 處不夠高：\n    ${bad.slice(0, 8).join("\n    ")}`);
   },
 
+  "鏡頭那一側照暮穗林・戰鬥 7（第五輪決定 25）：南邊外緣往南 4 單位內，七成以上有一棵頂端接近地板（−0.6 以上）的樹冠（沒有架子的舊種法約三成）": (t) => {
+    let edges = 0, packed = 0;
+    const thin = [];
+    for (const id of roomIds) {
+      const world = worldOf(id), g = world.room.grid, trees = sceneryOf(world).trees.filter((b) => b.footH < 0);
+      const tops = trees.map((b) => { const up = b.size.h * b.anchor.y, rad = (b.lean * Math.PI) / 180; return { x: b.foot.x, y: b.foot.y - up * Math.sin(rad), top: b.footH + up * Math.cos(rad), r: b.size.w * 0.45 }; }).filter((q) => q.top >= -0.6);
+      let e = 0, p = 0;
+      for (const c of walkCells(world.room, 4)) {
+        let south = false;
+        for (let r = c.r + 1; r < g.rows && !south; r++) if (g.walk[r * g.cols + c.c]) south = true;
+        if (south) continue;
+        e++;
+        if (tops.some((q) => Math.abs(q.x - c.x) <= q.r + 0.5 && q.y > c.y && q.y - c.y <= 4)) p++;
+      }
+      edges += e; packed += p;
+      if (e >= 4 && p / e < 0.5) thin.push(`${id}：${p}／${e}`);
+    }
+    t.ok(edges > 100, `量了 ${edges} 個南邊外緣`);
+    t.ok(packed / edges >= 0.7, `${Math.round((packed / edges) * 100)}% 的南邊外緣前面有接近地板的樹冠（稀的房間：${thin.join("、")}）`);
+  },
+
   "被可走範圍包在中間的不可走區塊長成升高的地形（不是往下的懸崖），大的區塊上有樹（issue #52）": (t) => {
     const bad = [];
     let patches = 0, wooded = 0;

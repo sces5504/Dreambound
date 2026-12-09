@@ -171,6 +171,6 @@ export const INK_SCENE = {
   terrainPixel,
   relief: inkRelief,
   clutter: { tufts: TUFTS, extra: pebbles },
-  light: { fog: { color: [0.075, 0.07, 0.14], max: 0.5, belowMax: 0.82 } },
+  light: { fog: { color: [0.075, 0.07, 0.14], max: 0.5, belowMax: 0.82 }, dof: { pitNear: 3, pitFar: 10 } }, // dof：架子上的岩塊頂端接近地板，不糊（issue #60）
   snapshot: { room: "room.spec_0009", seed: 4139 },
 };
