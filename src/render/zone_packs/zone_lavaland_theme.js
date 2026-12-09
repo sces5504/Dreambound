@@ -1,15 +1,15 @@
 // 熔脊（Zone_LavaLand）的地面主題「lavaland」：深色玄武岩步道（石板縫）、灰燼與零星餘燼、邊界的玄武岩崖（取代樹冠）、
 // 場景物件（熔溝、玄武岩柱、熔岩噴口、冷灰舊窯、鐵鉤燈箱、破爐環殘段）。色盤照規格 portable/art/zone_briefs.json：
 //   #29232E #5B4144 #B65E45 #F9B267（「深色玄武岩步道，邊沿露出細橙裂紋」「熔溝以雙層硬邊界標出，暖色蒸氣只在邊緣，壓低亮度」）。
-// 呼叫者：zone_lavaland.js（themes 表）→ render/zone_packs/index.js → ground.js／draw_world.js／lighting.js。
+// 呼叫者：zone_lavaland.js（themes 表）→ render/zone_packs/index.js → ground.js／draw_world.js／lighting.js；HD-2D 的場景（zone_lavaland_scene*.js）拿這裡的色盤與三個地標（冷灰舊窯、鐵鉤燈箱、破爐環殘段）。
 // props[kind](p)：p＝{ kind, x, y, r | w,h（格）, variant }，回傳 { buf, ax, ay }（ax/ay＝腳底錨點；矩形地標的錨點在佔地底邊中央）。
 
 import { PixelBuffer, mix, hash2, fbm } from "../pixel.js";
 
 const PX = 16;
-const OUTLINE = "#0c090b";
-const ROCK = ["#16111a", "#1f1820", "#2b2229", "#3a2e34", "#4d3d41", "#5B4144", "#76575a"];
-const EMBER = ["#5a1c14", "#8a2a16", "#B65E45", "#e07a3a", "#F9B267", "#ffe0a8"];
+export const OUTLINE = "#0c090b";
+export const ROCK = ["#16111a", "#1f1820", "#2b2229", "#3a2e34", "#4d3d41", "#5B4144", "#76575a"];
+export const EMBER = ["#5a1c14", "#8a2a16", "#B65E45", "#e07a3a", "#F9B267", "#ffe0a8"];
 
 /** 多邊形填色（逐像素判斷在不在多邊形內）。shade(x, y) 回傳顏色。 */
 function polyFill(b, verts, shade) {
@@ -170,7 +170,7 @@ function paintBasaltColumn(p) {
 }
 
 /** 冷灰舊窯（起點房 coldKiln）：熄了火的磚窯圓頂、黑洞洞的拱口、短煙囪、一堆冷灰。 */
-function paintColdKiln(p) {
+export function paintColdKiln(p) {
   const w = Math.round(p.w * PX), d = Math.round(p.h * PX), tall = 30;
   const W = w + 4, H = d + tall;
   const b = new PixelBuffer(W, H);
@@ -197,7 +197,7 @@ function paintColdKiln(p) {
 }
 
 /** 鐵鉤燈箱（商人房 hookLantern）：鐵柱頂端彎鉤，下面吊著發暖光的燈箱。 */
-function paintHookLantern() {
+export function paintHookLantern() {
   const W = 22, H = 52;
   const b = new PixelBuffer(W, H);
   b.rect(5, 6, 3, H - 8, "#2a2426"); b.rect(5, 6, 1, H - 8, "#4a4044"); // 鐵柱
@@ -211,7 +211,7 @@ function paintHookLantern() {
 }
 
 /** 破爐環殘段（首領房 furnaceSegment）：低矮的耐火磚牆，頂邊殘破，鐵箍與熔渣縫透出暗橘光。 */
-function paintFurnaceSegment(p) {
+export function paintFurnaceSegment(p) {
   const w = Math.round(p.w * PX), d = Math.round(p.h * PX), tall = 18;
   const W = w + 2, H = d + tall;
   const b = new PixelBuffer(W, H);

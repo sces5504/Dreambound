@@ -63,7 +63,7 @@ export default {
     for (const [theme, list] of Object.entries(PIN)) {
       const T = themeOf({ theme });
       for (const [kind, x, y, rgb] of list) t.eq(terrainPixel(T, kind, x, y).map(r3), rgb, `${theme} ${kind} (${x}, ${y})`);
-      t.ok((sceneOf(theme).terrainPixel ?? terrainPixel) === terrainPixel, `${theme} 用預設的地形貼圖`);
+      if (theme === "forest") t.ok((sceneOf(theme).terrainPixel ?? terrainPixel) === terrainPixel, `${theme} 用預設的地形貼圖`); // 熔脊 #41 起有自己的地形貼圖；上面那幾個數字照樣在測預設算法（用熔脊的顏色）
     }
   },
 };
