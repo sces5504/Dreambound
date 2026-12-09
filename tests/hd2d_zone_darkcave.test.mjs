@@ -8,7 +8,7 @@ import { describeLights } from "../src/render/hd2d/lights.js";
 import { classify } from "../tools/hd2d/scene_placements_core.mjs";
 import PLACEMENTS from "../src/content/scene_placements/darkcave.js";
 import { sharedContent, emptyRoom, bossArena, bossReady, advance, idle } from "./arena.mjs";
-import { zoneRuleTests, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
+import { zoneRuleTests, zoneRoomIds, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { SURF } from "../src/render/hd2d/surface_field.js";
 import { MATS } from "../src/render/hd2d/structures.js";
 
@@ -20,6 +20,23 @@ const ANTE = content.get(BOSS_ROOM).params.antechamber;
 const sceneryOf = (room, seed = 4140) => zoneScenery(room, seed);
 
 export default {
+  "礦架、木梯、鐵籠站在撐得住的地上：底邊下面（左右各半寬、往前 0.6 單位）的地形沒有比腳底低 0.5 單位以上（不會浮在崖邊外；審查修正 R9 #10，前廳 0045a）": (t) => {
+    const bad = [];
+    let n = 0;
+    for (const id of zoneRoomIds("zone.darkcave")) {
+      const { sc } = zoneScenery(id, 4100), ter = sc.terrain;
+      for (const b of sc.trees) {
+        if (!/^(rack|ladder|cage)$/.test(b.kind)) continue;
+        n++;
+        let low = Infinity;
+        for (const dx of [-0.5, -0.25, 0, 0.25, 0.5]) for (const dy of [0, 0.3, 0.6]) low = Math.min(low, ter.heightAt(b.foot.x + dx * b.size.w * 0.8, b.foot.y + dy));
+        if (low < b.footH - 0.5) bad.push(`${id}：${b.id}（${b.kind}）腳底 ${b.footH.toFixed(2)}、底下最低 ${low.toFixed(2)}`);
+      }
+    }
+    t.ok(n >= 10, `礦架、木梯、鐵籠共 ${n} 個`);
+    t.ok(!bad.length, `${bad.length} 個浮著：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
   ...zoneRuleTests("zone.darkcave", { minBillboards: 5 }), // #40 重做：補充包說商人房 0123、0124、0126 幾乎整圈是「沒支撐的邊」（深坑，不種東西），只剩黃銅秤與坑邊的幾個小東西
 
   "擺放資料的名字：規格包的石筍 Stal1–Stal9C 分成 stalactite（不是 other）": (t) => {

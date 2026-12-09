@@ -3,7 +3,7 @@
 // 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_darkcave_scene.js」。
 
 import { hash2, createVisualRng } from "../pixel.js";
-import { placeObjects, dropUnfit, nearSlope, arenaRing } from "../hd2d/placed.js";
+import { placeObjects, dropUnfit, dropFloating, nearSlope, arenaRing } from "../hd2d/placed.js";
 import { fillScenery, rimFill } from "../hd2d/scenery_fill.js";
 import { slantBlockPixel } from "../hd2d/scene_theme.js";
 import { paintStele } from "../sprites/scenery_kit.js";
@@ -238,6 +238,7 @@ export const DARKCAVE_SCENE = {
     const objects = PLACEMENTS[ctx.room.specRoom?.slice(5)] ?? [];
     structures(ctx.terrain, deckObjects(objects), ctx.structures, { pool: -DC_RELIEF.pool }); // 橋、鷹架（issue #63 的構件）
     const from = ctx.trees.length, placed = placeObjects(ctx, objects, look);
+    dropFloating(ctx, from, { kinds: ["rack", "ladder", "cage"] }); // 礦架、木梯、鐵籠的底邊不能浮在崖邊外（審查修正 R9 #10）
     dropUnfit(ctx, from, { skip: (b, k) => ctx.terrain.surf?.[k] === SURF.FOG }); // 深坑裡不放（規格的石筍、礦晶站在坑壁的岩棚上：新畫面的坑壁是一道崖面）；礦潮穴的岩棚很窄，頂端蓋到地板邊的也拿掉
     const shaft = placeObjects(ctx, bossShaft(ctx), SHAFT_LOOK, { idPrefix: "shaft" });
     const marks = placeObjects(ctx, landmarks(ctx), (o) => (o.k === "shed" ? SHED : SCALE), { idPrefix: "landmark" });

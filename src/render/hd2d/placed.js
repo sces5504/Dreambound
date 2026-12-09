@@ -103,6 +103,31 @@ export function dropUnfit(ctx, from, { skip = null, rim = 1.5 } = {}) {
 }
 
 /**
+ * ctx.trees[from…] 裡 kinds 的立牌（人做的直立東西：架子、梯子、籠子）底邊不能浮在空中：底邊下面（左右各 0.4 寬、往前 0.6 單位）的地形比腳底低 dip 以上
+ * （站在崖邊、坡上，前面或一側掉下去）就往北（離開鏡頭那一側）挪，每次 0.25、最多 shift 單位，挪到撐得住的地方、腳底改成那裡的高度；挪不到就不放。
+ * 立牌是平的、不能跟著地形彎（審查修正 R9 #10）。
+ */
+export function dropFloating(ctx, from, { kinds, dip = 0.5, shift = 2 }) {
+  const ter = ctx.terrain, keep = ctx.trees.slice(0, from);
+  const lowest = (b, x, y) => {
+    let low = Infinity;
+    for (const dx of [-0.4, -0.2, 0, 0.2, 0.4]) for (const dy of [0, 0.3, 0.6]) low = Math.min(low, ter.heightAt(x + dx * b.size.w, y + dy));
+    return low;
+  };
+  for (const b of ctx.trees.slice(from)) {
+    if (!kinds.includes(b.kind) || lowest(b, b.foot.x, b.foot.y) >= b.footH - dip) { keep.push(b); continue; }
+    for (let s = 0.25; s <= shift + 1e-9; s += 0.25) {
+      const x = b.foot.x, y = b.foot.y - s, h = ter.heightAt(x, y), k = vertexAt(ter, x, y);
+      if (ter.walk[k] || lowest(b, x, y) < h - dip) continue;
+      keep.push({ ...b, foot: { x, y }, footH: h, sortY: y });
+      break;
+    }
+  }
+  ctx.trees.length = 0;
+  ctx.trees.push(...keep);
+}
+
+/**
  * 地標放在 (ax, ay) 附近：最近的「slope(k) 為真（預設：升高、高 ≥ 0.3）、離地板 lo–hi 單位」的頂點（北邊優先：南邊是鏡頭那一側，距離乘 north）；
  * 那種點比 flat(k, x, y)（預設：地板外那一圈平地，離地板 0.6–1.4、高 0）的點遠 slack 單位以上就站在平地上。skip(k)＝不考慮（預設：可走格）。回傳 { x, y, d } 或 null。
  */
