@@ -18,6 +18,7 @@ import { hash2 } from "../pixel.js";
  * light           光與霧（只給新畫面）：{ ambient, ambientBoss（環境光 "rgb(r,g,b)"；不給＝light_sources.js 的 ambientStyle）, fog: { color（[r, g, b] 0–1）, max, belowMax }, dof?（改 post_desc.js DOF 的幾個數字，例 { pitNear, pitFar }；issue #60） }。
  * relief          高起來的邊緣（issue #60，第五輪決定 24–27；terrain_relief.js）：{ lip, climb, step, drop, shelf, pool（形狀，單位；省略＝預設）, low(x, y, edge)?（真的低處＝墨池）, stamps?（壓進地形的大石） }，
  *                   或 (room) → 那樣的物件（照房間算低處與大石）。不給＝#32 的舊地形（其他區重做之前都是這樣）。
+ *                   ragged?（{ reach, far }：離地板遠的岩脊／架子跟水面的交界照雜訊長出參差的岩塊，熔脊）、drown?（true：四周全是水面的小塊高地沉進水裡，靛痕庭）（審查修正 R9 #9、#13）。
  *                   colors（選用；照顏色畫、換色不用改程式）：{ face, rockface（崖面／大石側面：4 階 [r, g, b] 暗 → 亮）, rock（大石頂面：3 階）, pool（水面：2 色）, moss（縫裡的苔：1 色） }。
  *                   有 relief 時 terrainPixel 多四種 kind（relief.colors 有寫的那幾種照顏色畫，不問 terrainPixel）："face"（崖面：x＝沿著崖、y＝往下）、"rock"（大石的頂面）、"rockface"（大石的側面）、"pool"（墨池的水面）。
  *                   逐邊表面分類（issue #63，地形補充包 V2；docs/hd2d/R2_SURFACE_CLASSES.md）：surfaces（src/content/scene_surfaces/<區>.js 裡這間房的那一份，relief_kit.js surfacesOf；有了就照每段邊的分類長地形，沒有＝上面 #60 的做法）、

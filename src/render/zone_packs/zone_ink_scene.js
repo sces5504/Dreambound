@@ -73,6 +73,7 @@ const DROP_SIGN = (o) => (/boat/i.test(o.n) || o.k === "bridge" ? "inner" : /dar
 const stampOf = stampRule({ kinds: ["rock", "cliff", "wall"], long: 2.2, high: 0.5, clamp: [0.9, 5.5] });
 const INK_RELIEF = {
   lip: 2.6, climb: 2.2, step: 0.8, drop: 1.8, shelf: 4.6, pool: 1.6,
+  drown: true, // 四周全是墨池的一小塊高起來的地形沉進墨池（terrain_relief.js drownIslands；審查修正 R9 #13）
   colors: {
     face: [[23, 22, 42], [39, 38, 62], [61, 59, 87], [90, 87, 115]], // 靛灰的石壁（INK_STONE）
     rockface: [[23, 22, 42], [45, 43, 70], [72, 69, 100], [110, 106, 136]],

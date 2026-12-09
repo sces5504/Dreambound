@@ -57,7 +57,7 @@ export function reliefHeights(m, flat, seed, relief) {
       heights[i] = -(R.drop * smooth(flat, flat + 0.45, d) + (R.shelf - R.drop) * smooth(flat + 0.6, flat + 2.6, d)) + (n - 0.5) * 0.9 - smooth(flat + 12, flat + 24, d) * 3;
     }
   }
-  if (field) drownIslands(m, R, heights, low, surf);
+  if (field && R.drown) drownIslands(m, R, heights, low, surf); // relief.drown（靛痕庭）：熔溝、冰湖裡的小岩塊、浮冰是故意的，不沉
   for (const s of relief.stamps ?? []) stamp(heights, mat, low, m, flat, s);
   if (field && R.ragged) raggedPoolEdge(m, R, flat, seed, heights, low, surf, mat);
   // 壓在視線下面、切成一階一階（只有高出地板的部分；架子上的石塊頂端本來就在地板以下）
@@ -129,7 +129,7 @@ function raggedPoolEdge(m, R, flat, seed, heights, low, surf, mat) {
   }
 }
 
-/** 四周全是水面（low）的一小塊高起來的地形（頂點數 < ISLAND_MAX）沉進水裡：相鄰幾段邊的分類不同時（往上的牆夾在沒支撐的邊中間）會長出浮在墨池裡的石板（審查修正 R9 #13）。 */
+/** relief.drown：四周全是水面（low）的一小塊高起來的地形（頂點數 < ISLAND_MAX）沉進水裡：相鄰幾段邊的分類不同時（往上的牆夾在沒支撐的邊中間）會長出浮在墨池裡的石板（審查修正 R9 #13）。 */
 const ISLAND_MAX = 80;
 function drownIslands(m, R, heights, low, surf) {
   const { cols, rows, walk } = m, seen = new Uint8Array(cols * rows);
