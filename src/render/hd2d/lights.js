@@ -2,9 +2,10 @@
 // 呼叫者：view.js（每幀，接在 scene_desc.js 的描述後面）；three_lights.js 把它畫成貼地的光照圖。
 // 來源跟 1.10 的光照圖一樣（src/render/lighting.js）：模擬狀態來的光（src/render/light_sources.js eachWorldLight：英雄、營火、投射物、首領、祭壇、礦石、出口、房門…）、
 //   預警（敵人招式的範圍發紅光、英雄的發藍光）、事件來的暫時光源（fx_layer.js 的 rc.transientLights：打倒敵人的火光、技能的閃光…，照壽命變暗）。
-// 1.10 有、這裡沒有的（docs/HD2D.md「C 段收尾要回報的決定」）：地面圖的陽光光池與發光蘑菇（新畫面用真的影子取代光池）、螢火蟲（新畫面還沒有螢火蟲）。
+// 螢火蟲的光（#61，ambient_desc.js；同 1.10 ambient.js addLights）排在最後（source "ambient"）。地面圖的陽光光池與發光蘑菇由繪製後端從地面圖拿（three_scene.js）。
 
 import { eachWorldLight, shopFire } from "../light_sources.js";
+import { fireflyLights } from "./ambient_desc.js";
 
 const r3 = (n) => Math.round(n * 1000) / 1000;
 
@@ -21,10 +22,10 @@ export function roomLightProps(world) {
 
 /**
  * world＝房間；time＝畫面時間；darkness＝暗場（0–1）；props＝roomLightProps 的結果；telegraphs＝場景描述的預警（telegraphs.js describe）；transient＝暫時光源（feedback.js）；
- * scenery＝這間房的景物（scenery.js；會發光的景物立牌帶 light）。
+ * scenery＝這間房的景物（scenery.js；會發光的景物立牌帶 light）；ambient＝螢火蟲與光柱（ambient_desc.js；不給＝沒有螢火蟲的光）。
  * 回傳 [{ x, y, r（半徑，單位）, color（[r, g, b] 0–1）, intensity, source: "world"|"telegraph"|"event"|"scenery" }]，畫的順序同 1.10（景物的光在最後）。
  */
-export function describeLights(world, { time, darkness = 0, props = [], telegraphs = [], transient = [], scenery = null }) {
+export function describeLights(world, { time, darkness = 0, props = [], telegraphs = [], transient = [], scenery = null, ambient = null }) {
   const out = [];
   const add = (source) => (x, y, r, color, intensity) => out.push({ x, y, r: r3(r), color, intensity: r3(intensity), source });
   eachWorldLight(world, { time, darkness, props }, add("world"));
@@ -40,5 +41,6 @@ export function describeLights(world, { time, darkness = 0, props = [], telegrap
   // 會發光的景物立牌（區域場景主題給的 light：石燈籠…；#39）。沒有發光的景物＝什麼都不加（暮穗林的光源清單跟 #36 一樣）
   const sc = add("scenery");
   for (const b of scenery?.trees ?? []) if (b.light) sc(b.foot.x, b.foot.y - (b.light.lift ?? 0), b.light.r, b.light.color, b.light.intensity * (1 + 0.06 * Math.sin(time * 3 + b.foot.x)));
+  fireflyLights(ambient, time, add("ambient")); // 螢火蟲的光（#61）
   return out;
 }

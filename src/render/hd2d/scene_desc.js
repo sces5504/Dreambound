@@ -28,14 +28,15 @@ const r3 = (n) => Math.round(n * 1000) / 1000;
  * world＝房間（單人或多人客端的觀看世界，只讀）；time＝畫面時間（秒）；pose＝這一幀畫出來的鏡頭（camera.js cameraPose）；
  * atlas＝貼圖集（atlas.js）；spriteAsset(contentId)＝素材清單裡這個東西的精靈 { painter, look, palette }；
  * poses＝更新步驟算好的敵人姿勢（實體 id → 姿勢，enemy_pose.js）；telegraphs＝預警的狀態（telegraphs.js，不給＝沒有預警）；
- * scenery＝這間房的景物（scenery.js；不給＝null）；sceneryFade＝變淡的樹（occlusion.js 的 faded()；null＝全部 1）；effects＝特效（fx_layer.js，不給＝沒有特效）。
+ * scenery＝這間房的景物（scenery.js；不給＝null）；sceneryFade＝變淡的樹（occlusion.js 的 faded()；null＝全部 1）；effects＝特效（fx_layer.js，不給＝沒有特效）；
+ * ambient＝螢火蟲與光柱（ambient_desc.js；不給＝沒有這個鍵）。
  * 回傳 { room, camera, ground, billboards, shadows, telegraphs, effects, standIns, groundMarks?, scenery, sceneryFade? }；沒有房間＝null。
  *
  * 立牌：{ id, kind, frame（格的鍵）, foot（腳底的世界位置）, size（世界單位）, anchor（腳底在格裡的比例，從左上）, flipX, lean, fade, sortY,
  *         offset?（世界單位：x 往右、y 往上，沿著立牌平面；浮動、跳躍、武器握的位置）, white?（0–1 變白：冰凍、無敵閃爍）, clip?（從腳往上只露出幾成：出生）, layer?（同一個腳底時的前後：武器 −1 在身體後、+1 在前） }
  * 沒有的欄位＝預設（offset 0、white 0、clip 1、layer 0），快照才不會每個立牌都多一堆零。
  */
-export function describeScene(world, { time, pose, atlas, spriteAsset, poses = new Map(), telegraphs = null, effects = null, scenery = null, sceneryFade = null }) {
+export function describeScene(world, { time, pose, atlas, spriteAsset, poses = new Map(), telegraphs = null, effects = null, scenery = null, sceneryFade = null, ambient = null }) {
   if (!world?.room) return null;
   const room = world.room;
   const billboards = [], shadows = [], standIns = [];
@@ -119,6 +120,7 @@ export function describeScene(world, { time, pose, atlas, spriteAsset, poses = n
     ...(groundMarks.length ? { groundMarks } : {}), // 地面記號（沒有＝沒有這個鍵）
     scenery, // 不會動的景物：地形與樹（同一間房每一幀同一個物件）
     ...(sceneryFade ? { sceneryFade } : {}), // 擋住角色而變淡的樹（沒有＝全部 1，快照才不會每一幀多一個鍵）
+    ...(ambient ? { ambient } : {}), // 螢火蟲與光柱（#61，ambient_desc.js；同一間房每一幀同一個物件，動的部分在著色器）
   };
 }
 

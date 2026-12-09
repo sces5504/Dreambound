@@ -90,6 +90,13 @@ function clutterSummary(cl) {
   for (const c of cl.items) for (let i = 0; i < c.frame.length; i++) hash = Math.imul(hash ^ c.frame.charCodeAt(i), 16777619) >>> 0;
   return { n: cl.items.length, sunlit: cl.items.filter((c) => c.tuft?.sunlit).length, frames: Object.fromEntries(cl.frames), hash, first: cl.items.slice(0, 3) };
 }
+/** 螢火蟲與光柱（#61）的摘要：螢火蟲幾隻、前 3 隻整份、全部的雜湊；光柱整份（每一幀同一份，記一次）。 */
+function ambientSummary(am) {
+  let hash = 2166136261;
+  for (const f of am.fireflies) for (const v of [f.x, f.y, f.h, f.phase, f.speed, ...f.hue]) hash = Math.imul(hash ^ Math.round(v * 1e4), 16777619) >>> 0;
+  const { fireflies, ...rest } = am;
+  return { n: fireflies.length, first: fireflies.slice(0, 3), hash, ...rest };
+}
 /** 景物影子的摘要：每個頂點照得到太陽幾成（取到 0.001）的雜湊、在影子裡（< 0.6）的頂點數。 */
 function shadeSummary(sh) {
   let hash = 2166136261, shaded = 0;
@@ -115,11 +122,12 @@ export function buildSceneSnapshot() {
         view.handleEvents(drainEvents(world), world);
         view.render(world, DT, "game");
         if (i % s.every !== s.every - 1) continue;
-        const { scenery, sceneShadow, ...desc } = backend.last; // 景物（與它的影子）每一幀都是同一份（view.js 進房時建好）：不記在每一幀裡，整份記一次（scenery:場景、shade:場景）
+        const { scenery, sceneShadow, ambient, ...desc } = backend.last; // 景物（與它的影子）、螢火蟲與光柱每一幀都是同一份（view.js 進房時建好）：不記在每一幀裡，整份記一次（scenery:場景、shade:場景、ambient:場景）
         entries.set(`${name}@${String(i + 1).padStart(4, "0")}`, plain(desc));
         if (scenery && !entries.has(`scenery:${name}`)) entries.set(`scenery:${name}`, plain(scenerySummary(scenery)));
         if (scenery && !entries.has(`clutter:${name}`)) entries.set(`clutter:${name}`, plain(clutterSummary(scenery.clutter))); // #58：草叢（另一個鍵：原本的 scenery:* 不變）
         if (sceneShadow && !entries.has(`shade:${name}`)) entries.set(`shade:${name}`, plain(shadeSummary(sceneShadow)));
+        if (ambient && !entries.has(`ambient:${name}`)) entries.set(`ambient:${name}`, plain(ambientSummary(ambient))); // #61：另一個鍵（原本的鍵不變）
         counts.frames++; counts.billboards += desc.billboards.length; counts.shadows += desc.shadows.length; counts.telegraphs += desc.telegraphs.length; counts.standIns += desc.standIns.length; counts.groundMarks += desc.groundMarks?.length ?? 0;
         for (const b of desc.billboards) {
           const f = backend.lastFrames.peek(b.frame);
@@ -168,11 +176,12 @@ export function buildZoneSnapshot(theme) {
       view.handleEvents(drainEvents(world), world);
       view.render(world, DT, "game");
       if (i % 40 !== 39) continue;
-      const { scenery, sceneShadow, ...desc } = backend.last;
+      const { scenery, sceneShadow, ambient, ...desc } = backend.last;
       entries.set(`${theme}@${String(i + 1).padStart(4, "0")}`, plain(desc));
       if (!entries.has("scenery")) entries.set("scenery", plain(zoneScenerySummary(scenery)));
       if (!entries.has("clutter")) entries.set("clutter", plain(clutterSummary(scenery.clutter)));
       if (sceneShadow && !entries.has("shade")) entries.set("shade", plain(shadeSummary(sceneShadow)));
+      if (ambient && !entries.has("ambient")) entries.set("ambient", plain(ambientSummary(ambient))); // #61
       counts.frames++; counts.billboards += desc.billboards.length; counts.lights += desc.lights?.length ?? 0;
     }
   } finally { fake.restore(); }

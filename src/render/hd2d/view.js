@@ -12,6 +12,7 @@
 // #38：房間物件（room_objects.js）與特殊記號（marks_special.js）：更新步驟多算遙憶幻影的姿勢、迷惘畫面邊緣的強度；
 //   房門／出口／傳送祭壇／營火／祭壇光柱的 pixelfx 用舊畫面同一份 room_fx.js，接到特效層的 rc。
 // #45：區域包的 draws（zone_marks.js）：update 照舊畫面每幀呼叫（特效、光源），覆蓋層用 marks（三誓斷界者終局的白幕、光柱提示）。
+// #61：螢火蟲與光柱（ambient_desc.js：1.10 ambient.js 同一份資料，進房跟景物一起建；描述的 ambient、光源清單多螢火蟲的光；three.js 那一層 three_ambient.js）。
 // #47：震動換算跟 1.10 的像素一樣大（camera_rig.js）；首領登場、推鏡、略過照運鏡導演；過場的黑邊與首領名稱字卡是運鏡導演的 DOM 疊層（不受後製影響）。docs/hd2d/S11_CAMERA_FX.md。
 
 import { createCameraDirector } from "../camera_director.js";
@@ -20,6 +21,7 @@ import { createCameraRig } from "./camera_rig.js";
 import { createAtlas } from "./atlas.js";
 import { describeScene } from "./scene_desc.js";
 import { buildScenery } from "./scenery.js";
+import { describeAmbient } from "./ambient_desc.js";
 import { createTelegraphs } from "./telegraphs.js";
 import { describeLights, roomLightProps } from "./lights.js";
 import { describePost } from "./post_desc.js";
@@ -78,10 +80,11 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
   };
   let world = null;
   let scenery = null; // 這間房的景物（地形＋樹）：進房時建一次，照「房間＋種子」記住
+  let ambient = null; // 這間房的螢火蟲與光柱（#61，ambient_desc.js）：跟景物一起建（螢火蟲的高度照地形）
   const sceneryKey = (w) => `${w.roomId}|${w.roomSeed >>> 0}`;
   function sceneryOf(w) {
     if (!w?.room) return null;
-    if (!scenery || scenery.key !== sceneryKey(w)) scenery = buildScenery(w, { atlas });
+    if (!scenery || scenery.key !== sceneryKey(w)) { scenery = buildScenery(w, { atlas }); ambient = describeAmbient(w, scenery.terrain); }
     return scenery;
   }
   // 戰鬥特效（#34，fx_layer.js）：事件 → 配方 → 播放器 → 特效頁。fxModules＝已載入的特效模組（node 測試給；不給＝用到才載入，讀取畫面 preloadAllFx 先載好）
@@ -156,10 +159,10 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
   function drawFrame(w) {
     const t0 = now(), paint0 = atlas.stats.paintMs;
     const fxPainted = effects.page.version;
-    const desc = w && w === world ? describeScene(w, { time: rig.time, pose: rig.drawPose(), atlas, spriteAsset, poses, telegraphs, effects, scenery: sceneryOf(w), sceneryFade: sceneryFade.faded() }) : null;
+    const desc = w && w === world ? describeScene(w, { time: rig.time, pose: rig.drawPose(), atlas, spriteAsset, poses, telegraphs, effects, scenery: sceneryOf(w), sceneryFade: sceneryFade.faded(), ambient }) : null;
     if (desc) desc.overlay = overlay.describe(w, { pose: desc.camera, headTop: (e) => headTopOf(atlas, e, spriteAsset(e.contentId)) }); // 覆蓋層：同一個鏡頭（含震動、縮放）
     if (desc) { // #36：光源、後製參數、景物的影子（同一間房每一幀同一份）
-      desc.lights = describeLights(w, { time: rig.time, darkness, props: lightProps, telegraphs: desc.telegraphs, transient: effects.rc.transientLights, scenery: desc.scenery });
+      desc.lights = describeLights(w, { time: rig.time, darkness, props: lightProps, telegraphs: desc.telegraphs, transient: effects.rc.transientLights, scenery: desc.scenery, ambient: desc.ambient });
       desc.post = describePost(w, { pose: desc.camera, focus: rig.camHero(w), juice: effects.rc.juice, quality, darkness });
       desc.sceneShadow = shadowOf(desc.scenery);
     }
@@ -200,7 +203,7 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
     setShakeScale(k) { rig.shakeScale = k; },
     setHoldMarker(m) { overlay.setHold(m); }, // 按住分解的進度圈（覆蓋層畫）
     get holdMarker() { return overlay.hold; },
-    setAssets(manifest) { bindings = indexBindings(manifest); atlas.clear(); scenery = null; shadowBake = null; effects.setAssets(manifest); }, // 貼圖集清掉了：景物下一幀重建（樹的格也在貼圖集裡）
+    setAssets(manifest) { bindings = indexBindings(manifest); atlas.clear(); scenery = null; ambient = null; shadowBake = null; effects.setAssets(manifest); }, // 貼圖集清掉了：景物下一幀重建（樹的格也在貼圖集裡）
     get size() { return size; },
     fxReady: Promise.resolve(),
     /** 讀取畫面：載入所有會用到的 pixelfx 模組（每載完一個呼叫 onEach(done, total)）。 */

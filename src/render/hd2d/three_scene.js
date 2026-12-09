@@ -10,6 +10,7 @@
 // 景物（#32）：有景物（地形＋樹，three_scenery.js）時用地形取代平的地面；景物換了才重建。擋住角色的樹變淡（#46）：每幀只更新淡出值。
 // 光影與後製（#36）：不直接畫到螢幕，交給 three_post.js（先畫到有深度的貼圖 → 光、影子、霧、景深、泛光、白閃…）；預警的底色受光、外框是自發光（markEmissive，同 1.10）。
 // 特效（#34）：fx_mesh.js（特效頁一張貼圖，貼地／立起來各兩個實例化網格；重畫過才上傳）。
+// 螢火蟲與光柱（#61）：three_ambient.js（進房建、每幀只改時間；畫在自發光那一層）。
 
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { buildGround } from "../ground.js";
@@ -18,6 +19,7 @@ import { groundMarksMesh } from "./ground_marks.js";
 import { createSceneryLayer } from "./three_scenery.js";
 import { createPost, markEmissive } from "./three_post.js";
 import { createFxMeshes } from "./fx_mesh.js";
+import { createAmbientLayer } from "./three_ambient.js";
 
 /** 把鏡頭姿態（camera.js）交給 three.js 的透視鏡頭。 */
 export function applyPose(cam, pose) {
@@ -295,6 +297,7 @@ export function createThreeBackend(canvas) {
   }
 
   const fxMeshes = createFxMeshes({ renderer, scene });
+  const ambient = createAmbientLayer(scene); // 螢火蟲與光柱（#61）
 
   /**
    * 畫一幀（fxPage＝特效頁，fx_paint.js；live＝{ time（畫面時間）, hero（焦點英雄）}，只給草叢擺動用、不在場景描述裡）。
@@ -313,6 +316,7 @@ export function createThreeBackend(canvas) {
       drawGroundMarks(null);
       standIns.count = 0;
       fxMeshes.hide();
+      ambient.clear();
       if (ground) ground.visible = false;
       scenery.clear(); // 沒有房間：景物也收掉
     } else {
@@ -325,6 +329,8 @@ export function createThreeBackend(canvas) {
       fillGround(desc);
       fillStandIns(desc);
       fxMeshes.draw(desc.effects, fxPage, desc.camera.pitch);
+      ambient.sync(desc.ambient ?? null);
+      ambient.setTime(live?.time ?? 0);
     }
     const billboards = now() - t;
     t = now();
