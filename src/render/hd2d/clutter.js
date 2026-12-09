@@ -19,9 +19,9 @@ export const bladeHeight = (size) => 4 + size * 2 + 1;
 /** 草叢的格：區域主題 × 大小 × 顏色組（同一組顏色、同一個大小的草叢長得一樣，舊畫面也是）。 */
 export const tuftKey = (theme, size, set) => `clutter|tuft|${theme ?? "forest"}|${size}|${set}`;
 
-/** 畫一格草叢（擺動 0）：回傳 { buf, ax, ay }（ax／ay＝腳底：舊畫面 sx、sy 那一點）。 */
-export function paintTuft(theme, size, set) {
-  const cols = tuftColors(theme)[set];
+/** 畫一格草叢（擺動 0）：回傳 { buf, ax, ay }（ax／ay＝腳底：舊畫面 sx、sy 那一點）。colors＝4 組 × 3 階的顏色（不給＝這個地面主題的 tuft_look.js tuftColors）。 */
+export function paintTuft(theme, size, set, colors = tuftColors(theme)) {
+  const cols = colors[set];
   let minX = Infinity, maxX = -Infinity, top = 0;
   eachTuftPixel(0, 0, size, 0, (x, y) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); top = Math.min(top, y); });
   const w = maxX - minX + 1 + SWAY_PAD * 2, h = 1 - top;
@@ -35,14 +35,16 @@ export function paintTuft(theme, size, set) {
  * 回傳 { items, frames }：items＝每一個小物 { id, kind, frame, foot, footH, size, anchor, lean, sortY, tuft? }（欄位同樹的立牌；
  *   草叢多 tuft＝{ size, phase（擺動相位）, blade（草葉高度，像素）, set（顏色組）, sunlit }）；frames＝用到的格（鍵 → { w, h, ax, ay }）。
  */
-export function buildClutter(world, terrain, { atlas }) {
+export function buildClutter(world, terrain, { atlas, scene = {} }) { // scene＝區域場景主題（scene_theme.js：clutter.tufts、clutter.extra）
   const room = world.room, seed = world.roomSeed >>> 0;
   const plan = planGround(room, seed, themeOf(room), { BORDER });
   const items = [], frames = new Map();
   const suns = plan.lights.filter((l) => l.sun);
+  const colors = scene.clutter?.tufts ?? null; // 場景主題給的草叢顏色（只給新畫面；格的鍵另外一組，不跟舊畫面的顏色混）
+  const theme = colors ? `${room.theme ?? "forest"}+scene` : room.theme;
   plan.tufts.forEach((tf, i) => {
     const sunlit = isSunlit(tf, suns), set = tuftSet(tf, sunlit);
-    const f = atlas.cell(tuftKey(room.theme, tf.size, set), () => paintTuft(room.theme, tf.size, set));
+    const f = atlas.cell(tuftKey(theme, tf.size, set), () => paintTuft(room.theme, tf.size, set, colors ?? undefined));
     frames.set(f.key, { w: f.w, h: f.h, ax: f.ax, ay: f.ay });
     items.push({
       id: `tuft:${i}`, kind: "tuft", frame: f.key,
@@ -52,5 +54,10 @@ export function buildClutter(world, terrain, { atlas }) {
       tuft: { size: tf.size, phase: tf.phase, blade: bladeHeight(tf.size), set, sunlit },
     });
   });
+  // 場景主題的其他小物（小石頭、花…）：主題自己決定位置（亂數用自己的種子，不插進 planGround 那一串）、格、欄位
+  for (const it of scene.clutter?.extra?.({ world, room, seed, terrain, atlas, plan, px: PX }) ?? []) {
+    frames.set(it.frame, (({ w, h, ax, ay }) => ({ w, h, ax, ay }))(atlas.peek(it.frame)));
+    items.push(it);
+  }
   return { items, frames };
 }

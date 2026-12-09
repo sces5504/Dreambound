@@ -13,6 +13,7 @@ import { makeCanvas, hash2 } from "../pixel.js";
 import { TREE_PULL, TREE_MARK } from "./depth_rule.js";
 import { stripTexture } from "./atlas_strip.js";
 import { createClutterMesh } from "./three_clutter.js";
+import { sceneOf, terrainPixel } from "./scene_theme.js";
 
 const TREE_VERT = /* glsl */ `
 #define TREE_PULL ${TREE_PULL.toFixed(4)}
@@ -204,11 +205,11 @@ function terrainCanvas(groundCanvas, groundMask, room, t, tx0, ty0, tw, th) {
   const W = Math.round(tw * PX), H = Math.round(th * PX);
   const { canvas, ctx } = makeCanvas(W, H);
   const T = themeOf(room);
-  ctx.fillStyle = ctx.createPattern(pattern(T, "deep"), "repeat");
+  ctx.fillStyle = ctx.createPattern(pattern(T, "deep", room), "repeat");
   ctx.fillRect(0, 0, W, H);
   const border = (groundCanvas.width / PX - room.w) / 2; // 地面圖的左上角在世界 (−BORDER, −BORDER)
   ctx.drawImage(groundCanvas, Math.round((-border - tx0) * PX), Math.round((-border - ty0) * PX));
-  const pats = { moss: pattern(T, "moss"), cliff: pattern(T, "cliff") };
+  const pats = { moss: pattern(T, "moss", room), cliff: pattern(T, "cliff", room) };
   const moss = ctx.createPattern(pats.moss, "repeat"), cliff = ctx.createPattern(pats.cliff, "repeat");
   const s = t.cell * PX, { cols, rows, heights, dist } = t;
   const hAt = (c, r) => heights[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, c))];
@@ -258,17 +259,13 @@ function terrainCanvas(groundCanvas, groundMask, room, t, tx0, ty0, tw, th) {
   return canvas;
 }
 
-/** 64×64 的地面圖樣：deep＝跟 ground_grid.js 牆的深處一樣暗；moss＝土坡的苔地；cliff＝斷崖的土。 */
-function pattern(T, kind) {
-  const S = 64;
+/** 64×64 的地面圖樣：deep＝外圍深處；moss＝土坡；cliff＝斷崖。每個像素照這間房的場景主題（scene_theme.js 的 terrainPixel；沒寫＝#32 的預設）。 */
+function pattern(T, kind, room) {
+  const S = 64, px = sceneOf(room.theme).terrainPixel ?? terrainPixel;
   const { canvas, ctx } = makeCanvas(S, S);
   const img = ctx.createImageData(S, S);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const n = (hash2(x >> 3, y >> 3, 7) + hash2(x >> 2, y >> 2, 11)) / 2, fine = hash2(x >> 1, y >> 1, 13);
-    let rgb;
-    if (kind === "deep") { const b = T.floor[Math.min(2, Math.floor(n * 2.4 + fine * 0.5))], k = 0.2 + (fine - 0.5) * 0.05; rgb = [b[0] * k, b[1] * k, b[2] * k]; }
-    else if (kind === "moss") rgb = T.floor[Math.min(4, 1 + Math.floor(n * 2.6 + fine * 0.6))];
-    else { const b = T.dirt[Math.min(2, Math.floor(n * 2 + fine * 0.8))], k = 0.62; rgb = [b[0] * k, b[1] * k, b[2] * k]; }
+    const rgb = px(T, kind, x, y);
     img.data.set([rgb[0], rgb[1], rgb[2], 255], (y * S + x) * 4);
   }
   ctx.putImageData(img, 0, 0);

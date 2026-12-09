@@ -20,10 +20,11 @@ export function roomLightProps(world) {
 }
 
 /**
- * world＝房間；time＝畫面時間；darkness＝暗場（0–1）；props＝roomLightProps 的結果；telegraphs＝場景描述的預警（telegraphs.js describe）；transient＝暫時光源（feedback.js）。
- * 回傳 [{ x, y, r（半徑，單位）, color（[r, g, b] 0–1）, intensity, source: "world"|"telegraph"|"event" }]，畫的順序同 1.10。
+ * world＝房間；time＝畫面時間；darkness＝暗場（0–1）；props＝roomLightProps 的結果；telegraphs＝場景描述的預警（telegraphs.js describe）；transient＝暫時光源（feedback.js）；
+ * scenery＝這間房的景物（scenery.js；會發光的景物立牌帶 light）。
+ * 回傳 [{ x, y, r（半徑，單位）, color（[r, g, b] 0–1）, intensity, source: "world"|"telegraph"|"event"|"scenery" }]，畫的順序同 1.10（景物的光在最後）。
  */
-export function describeLights(world, { time, darkness = 0, props = [], telegraphs = [], transient = [] }) {
+export function describeLights(world, { time, darkness = 0, props = [], telegraphs = [], transient = [], scenery = null }) {
   const out = [];
   const add = (source) => (x, y, r, color, intensity) => out.push({ x, y, r: r3(r), color, intensity: r3(intensity), source });
   eachWorldLight(world, { time, darkness, props }, add("world"));
@@ -36,5 +37,8 @@ export function describeLights(world, { time, darkness = 0, props = [], telegrap
   }
   const ev = add("event");
   for (const l of transient) ev(l.x, l.y, l.r, l.color, l.intensity * (1 - l.t / l.life));
+  // 會發光的景物立牌（區域場景主題給的 light：石燈籠…；#39）。沒有發光的景物＝什麼都不加（暮穗林的光源清單跟 #36 一樣）
+  const sc = add("scenery");
+  for (const b of scenery?.trees ?? []) if (b.light) sc(b.foot.x, b.foot.y - (b.light.lift ?? 0), b.light.r, b.light.color, b.light.intensity * (1 + 0.06 * Math.sin(time * 3 + b.foot.x)));
   return out;
 }

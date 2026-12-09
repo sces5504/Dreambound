@@ -1,0 +1,87 @@
+// HD-2D 景物立牌的「照地形密密種一層」（#32 暮穗林種樹的做法，#39 起給每區的場景主題共用）。純資料，node 裡可以跑。
+// 呼叫者：各區的場景主題的 plant（src/render/zone_packs/zone_<區>_scene.js），例：暮穗林只用這個種樹；靛痕庭先放規格包的物件（placed.js）再用這個補滿。
+// 擺法（issue #32、#52；docs/hd2d/S4_DUSKHUSK_TERRAIN.md、F2_TERRAIN_FIXES.md）：每 1.5 單位一個候選位置再抖動，雜湊決定種不種、哪一種、翻不翻（同一間房同一個種子結果一樣）——
+//   升高的土坡：離可走格至少「半個立牌寬＋半格」（左右才不會蓋到地板的邊），靠近地板密、深處疏，不種在土坡跟斷崖的交界；
+//   被可走範圍包在中間的土丘（terrain.enclosed）：只種窄的（半寬 ≤ narrowHalf）、間距放寬；
+//   鏡頭那一側往下掉的斷崖底：整個立牌（含後仰）都在地面高度 −0.4 以下，暗一點（決定 18：靠鏡頭那一側不放高的東西）。
+
+import { hash2 } from "../pixel.js";
+import { PITCH } from "./camera.js";
+
+/** 高的景物立牌後仰的角度：俯角的一半（docs/HD2D.md 決定 17）。後製（three_post.js）照這個角度從深度還原樹上的點。 */
+export const SCENERY_LEAN = PITCH / 2;
+/** 斷崖下的景物比較暗（遠、在陰影裡）。 */
+export const PIT_SHADE = 0.62;
+/** 中間的土丘用的立牌：半寬（世界單位）不超過這個；離地板至少「半寬 × MID_TRUNK＋半格」。 */
+const NARROW_HALF = 2.3, MID_TRUNK = 0.6;
+
+/** (x, y) 半徑 r 以內有沒有可走格的中心。 */
+export function nearWalk(ter, x, y, r) {
+  const { cell, x0, y0, cols, rows, walk } = ter, k = Math.ceil(r / cell) + 1;
+  const c0 = Math.round((x - x0) / cell), r0 = Math.round((y - y0) / cell);
+  for (let rr = Math.max(0, r0 - k); rr <= Math.min(rows - 1, r0 + k); rr++) for (let cc = Math.max(0, c0 - k); cc <= Math.min(cols - 1, c0 + k); cc++) {
+    if (walk[rr * cols + cc] && Math.hypot(x0 + cc * cell - x, y0 + rr * cell - y) < r) return true;
+  }
+  return false;
+}
+
+/**
+ * ctx＝場景主題的 plant 拿到的 { terrain, seed, atlas, trees, frames, px }；
+ * cells＝可以種的立牌 [{ key, paint（() → { buf, ax, ay }）, kind }]（照順序畫進貼圖集；種的時候用雜湊挑一個）；
+ * avoid(x, y)＝這個候選位置不要種（例：規格包的物件已經放在那裡）；pit＝斷崖底下要不要種（預設要）；
+ * idPrefix＝立牌的 id 開頭（預設 "tree"；暮穗林的快照靠它）。種的立牌推進 ctx.trees，用到的格記進 ctx.frames。
+ */
+export function fillScenery(ctx, cells, { avoid = null, pit = true, idPrefix = "tree", start = 0 } = {}) {
+  const { terrain: ter, seed, atlas, trees, frames, px: PX } = ctx;
+  const variants = [];
+  for (const c of cells) {
+    const f = atlas.cell(c.key, c.paint);
+    variants.push({ f, kind: c.kind ?? "tree" });
+    frames.set(f.key, { w: f.w, h: f.h, ax: f.ax, ay: f.ay });
+  }
+  const narrow = variants.filter((v) => v.f.w / PX / 2 <= NARROW_HALF); // 中間的小土丘只種窄的
+  const cos = Math.cos((SCENERY_LEAN * Math.PI) / 180);
+  const { cell, x0, y0, cols, rows } = ter;
+  const lo = { x: x0 + 3, y: y0 + 3 }, hi = { x: x0 + (cols - 1) * cell - 3, y: y0 + (rows - 1) * cell - 3 };
+  const STEP = 1.5; // 每 1.5 單位一個候選位置（再抖動）
+  let n = start;
+  for (let gy = lo.y, j = 0; gy <= hi.y; gy += STEP, j++) for (let gx = lo.x, i = 0; gx <= hi.x; gx += STEP, i++) {
+    const x = gx + (hash2(i, j, seed + 2) - 0.5) * STEP * 0.8, y = gy + (hash2(i, j, seed + 3) - 0.5) * STEP * 0.8;
+    const c = Math.round((x - x0) / cell), r = Math.round((y - y0) / cell), k = r * cols + c;
+    const d = ter.dist[k];
+    const mid = ter.enclosed[k] === 1; // 被可走範圍包在中間的土丘（issue #52）
+    const pool = mid ? narrow : variants;
+    if (!pool.length) continue;
+    const { f, kind } = pool[Math.floor(hash2(i, j, seed + 9) * pool.length)];
+    const w = f.w / PX, h = f.h / PX, half = w * Math.max(f.ax / f.w, 1 - f.ax / f.w);
+    const above = (f.ay / PX) * cos; // 腳底以上的高度（後仰之後）
+    let shade = 1;
+    if (mid) {
+      // 中間的土丘：離地板夠遠就種（可以伸出土丘一點；蓋到角色時照 #46 淡出）
+      const reach = half * MID_TRUNK + 0.5;
+      if (d < reach || hash2(i, j, seed + 5) > 0.8) continue;
+      if (ter.heightAt(x, y) < 0.3) continue;
+      if (nearWalk(ter, x, y, reach)) continue;
+    } else if (ter.rise[k]) {
+      // 土坡：靠近地板密、深處疏
+      if (d < half + 0.5 || hash2(i, j, seed + 5) > (d < half + 4 ? 0.62 : 0.42)) continue;
+      if (ter.heightAt(x, y) < 0.3) continue; // 土坡跟斷崖的交界：不種
+      if (nearWalk(ter, x, y, half + 0.5)) continue; // 近似距離不夠準：最後用真的距離再確認一次
+    } else {
+      // 斷崖底下：整個立牌（含後仰）都要在地面高度以下
+      if (!pit || ter.dist[k] < 2 || hash2(i, j, seed + 41) > 0.5) continue;
+      if (ter.heightAt(x, y) + above > -0.4) continue;
+      shade = PIT_SHADE;
+    }
+    if (avoid?.(x, y, half)) continue;
+    const footH = ter.heightAt(x, y);
+    trees.push({
+      id: `${idPrefix}:${n++}`, kind, frame: f.key,
+      foot: { x, y }, footH,
+      size: { w, h }, anchor: { x: f.ax / f.w, y: f.ay / f.h },
+      flipX: hash2(i, j, seed + 17) > 0.5, lean: SCENERY_LEAN, fade: 1, shade,
+      sortY: y,
+    });
+  }
+  return n;
+}

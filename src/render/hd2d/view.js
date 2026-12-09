@@ -159,7 +159,7 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
     const desc = w && w === world ? describeScene(w, { time: rig.time, pose: rig.drawPose(), atlas, spriteAsset, poses, telegraphs, effects, scenery: sceneryOf(w), sceneryFade: sceneryFade.faded() }) : null;
     if (desc) desc.overlay = overlay.describe(w, { pose: desc.camera, headTop: (e) => headTopOf(atlas, e, spriteAsset(e.contentId)) }); // 覆蓋層：同一個鏡頭（含震動、縮放）
     if (desc) { // #36：光源、後製參數、景物的影子（同一間房每一幀同一份）
-      desc.lights = describeLights(w, { time: rig.time, darkness, props: lightProps, telegraphs: desc.telegraphs, transient: effects.rc.transientLights });
+      desc.lights = describeLights(w, { time: rig.time, darkness, props: lightProps, telegraphs: desc.telegraphs, transient: effects.rc.transientLights, scenery: desc.scenery });
       desc.post = describePost(w, { pose: desc.camera, focus: rig.camHero(w), juice: effects.rc.juice, quality, darkness });
       desc.sceneShadow = shadowOf(desc.scenery);
     }

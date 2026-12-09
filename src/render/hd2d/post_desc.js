@@ -10,6 +10,7 @@
 
 import { groundToScreen } from "./camera.js";
 import { ambientStyle } from "../light_sources.js";
+import { sceneOf } from "./scene_theme.js";
 
 /** 景深的參數（世界單位）：腳底離可走格 near 以內清楚、far 以外最糊；低於地面 pitNear 以內清楚、pitFar 以下最糊。step／steps＝找腳底時沿鏡頭上方一步多遠、最多幾步（首領約 13 單位高）。 */
 export const DOF = { near: 3, far: 9, pitNear: 0.5, pitFar: 4, step: 1, steps: 16 };
@@ -50,7 +51,9 @@ const rgbOf = (css) => (css.match(/\d+(\.\d+)?/g) ?? [0, 0, 0]).slice(0, 3).map(
  * quality＝{ dof, shadows }（玩家設定）；darkness＝暗場（0–1）。
  */
 export function describePost(world, { pose, focus, juice, quality, darkness = 0 }) {
-  const amb = rgbOf(ambientStyle(world)).map((v) => r4(v * (1 - 0.78 * (darkness > 0.01 ? darkness : 0)))); // 同 1.10：暗場把環境光壓暗
+  const lit = sceneOf(world.room.theme).light ?? {}; // 區域場景主題的光與霧（scene_theme.js；沒寫＝1.10 的環境光、照環境光算的霧）
+  const ambCss = (world.room.type === "boss" ? lit.ambientBoss ?? lit.ambient : lit.ambient) ?? ambientStyle(world);
+  const amb = rgbOf(ambCss).map((v) => r4(v * (1 - 0.78 * (darkness > 0.01 ? darkness : 0)))); // 同 1.10：暗場把環境光壓暗
   const w = juice.wave;
   const wave = w ? (() => { const s = groundToScreen(pose, w.x, w.y); return [r4(s.nx), r4(1 - s.ny), r4(w.t * 0.9), r4(w.strength * (1 - w.t / 0.6))]; })() : null;
   return {
@@ -58,7 +61,7 @@ export function describePost(world, { pose, focus, juice, quality, darkness = 0 
     shadows: quality.shadows !== false ? 1 : 0,
     ambient: amb,
     // 霧（假設：規格的森林霧 35→59.7 是給它自己鏡頭距離 22 的；這裡照鏡頭距離比例＋低於地面的高度霧，讓斷崖下面朦朧）
-    fog: { color: amb.map((v) => r4(v * 0.5 + 0.05)), near: r4(pose.dist * 1.1), far: r4(pose.dist * 1.6), max: 0.45, below: 1.5, deep: 12, belowMax: 0.7 },
+    fog: { color: lit.fog?.color?.map(r4) ?? amb.map((v) => r4(v * 0.5 + 0.05)), near: r4(pose.dist * 1.1), far: r4(pose.dist * 1.6), max: lit.fog?.max ?? 0.45, below: 1.5, deep: 12, belowMax: lit.fog?.belowMax ?? 0.7 },
     bloom: BLOOM, shadowDark: SHADOW_DARK,
     flash: r4(juice.flash), flashColor: juice.flashColor.map(r4), aberration: r4(juice.aberration), desat: r4(juice.desat), wave,
   };
