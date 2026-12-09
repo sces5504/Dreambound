@@ -2,7 +2,8 @@
 // 以及共用的 landmarkCards：房間的碰撞障礙（room.rectObstacles，例：光牢稜柱、甲骨肋、星軌碑；樞光庭起點房的多面刻度柱）照舊畫面主題的畫法（theme.props）立成景物立牌——
 // 不畫就是「被看不見的東西擋住」。舊畫面的錨點是佔地底邊中點（drawProp），這裡的腳底也是。
 //   手做的房間整個矩形都是可走的地板（terrain.js：沒有 grid），障礙站在地板上（模擬的碰撞會擋住角色），所以不經過 placed.js（它跳過站在地板上的物件）。
-//   補滿：離地板近的土坡種主題色的岩石（scenery_kit 的 paintRock，色盤＝主題的樹冠色往亮推一點）與少數縮小的地標；斷崖底下照 fillScenery 的規則種一樣的岩石（暗一點）。
+//   地形（2026-12-09 重做，docs/hd2d/R8_PIVOTLIGHT.md）：沒有補充包資料，照決定 24–26——北、東、西升高（主題色的崖面與台地），南邊往下一層架子塞頂端接近地板的岩塊（3D）。
+//   補滿：離地板近的土坡種主題色的岩石（scenery_kit 的 paintRock，色盤＝主題的樹冠色往亮推一點）與少數縮小的地標。
 //   光：發光的地標（光牢稜柱淡金、星柱銀白、燼牙暗紅、星軌碑黯紫、殼巢琥珀）帶小光源；霧＝主題的暗色。地形貼圖照預設（主題的地面色）。
 // 另外 arenaExitFx：新畫面的出口傳送門（房門與出口的特效 room_fx.js 只處理原版房間；舊畫面在地面上畫自己的光門，所以只給新畫面：區域包 draws 的 hd2d 欄位）。
 // 呼叫者：zone_special.js（區域包的 scenes 表、draws）→ ZONE_SCENES → src/render/hd2d/scene_theme.js、hd2d/zone_marks.js；zone_special_primus_scene.js（landmarkCards）。介面見 scene_theme.js 檔頭；筆記 docs/hd2d/E6_PIVOTLIGHT.md。
@@ -10,6 +11,7 @@
 import { hash2 } from "../pixel.js";
 import { fillScenery, SCENERY_LEAN, PIT_SHADE } from "../hd2d/scenery_fill.js";
 import { paintRock } from "../sprites/scenery_kit.js";
+import { shelfMasses } from "../hd2d/relief_kit.js";
 import primus from "./zone_special_primus.js";
 import light from "./zone_special_light.js";
 import maw from "./zone_special_maw.js";
@@ -70,6 +72,20 @@ function tuftsOf(theme) {
 /**
  * 一位特殊首領的場景主題。theme＝地面主題；about＝給人看的說明（演示頁讀，#62）；lights＝地標種類 → 光源；accent＝岩石裂紋色；fog＝霧；mini＝補滿時偶爾放的縮小地標 { type, w, h }（選用）。
  */
+/**
+ * 高起來的邊緣（issue #60；2026-12-09 重做，docs/hd2d/R8_PIVOTLIGHT.md）：手做房間沒有補充包資料，照決定 24–26——北、東、西一道崖面升高成台地，
+ * 南邊（鏡頭那一側）往下一層架子、塞頂端接近地板的岩塊（shelfMasses）。崖面、岩塊的顏色從主題的岩石色盤來（暗 → 亮），換主題不用改程式。
+ */
+const ARENA_RELIEF = { lip: 2.4, climb: 2, step: 0.8, drop: 2.2, shelf: 5 };
+function arenaRelief(theme) {
+  let colors = null;
+  const colorsOf = () => colors ??= (() => {
+    const pal = stonePal(theme).map(hex);
+    return { face: pal.slice(1, 5), rockface: pal.slice(0, 4).map((c) => c.map((v) => v * 1.1)), rock: pal.slice(2, 5) };
+  })();
+  return (room) => ({ ...ARENA_RELIEF, colors: colorsOf(), stamps: (m) => shelfMasses(m, { step: 2.8, size: [2, 3.8], top: [-0.15, -0.8], density: 0.75, seed: Math.round(room.w * 31 + room.h) }) });
+}
+
 function arenaScene(theme, { about, lights, accent, fog, mini = null }) {
   let rocks = null;
   const cells = () => rocks ??= [[40, 32, 0], [56, 40, 1], [28, 24, 2]].map(([w, h, v]) => ({ key: `arena|${theme}|rock|${w}x${h}|${v}`, paint: () => paintRock(w, h, v, { pal: stonePal(theme), accent, outline: "#05050a" }), kind: "rock" }));
@@ -80,10 +96,11 @@ function arenaScene(theme, { about, lights, accent, fog, mini = null }) {
       const marks = landmarkCards(ctx, lights);
       const near = [...cells(), ...cells()];
       if (mini) { const paint = THEMES[theme].props[mini.type]; near.push({ key: `arena|${theme}|mini|${mini.type}`, paint: () => paint({ kind: mini.type, w: mini.w, h: mini.h, variant: 1 }), kind: mini.type }); }
-      fillScenery(ctx, near, { avoid: (x, y, half) => (ter.dist[vertex(ter, x, y)] ?? 0) > 8 || hash2(Math.round(x * 2), Math.round(y * 2), 467) > 0.5 || marks.avoid(x, y, half) });
+      fillScenery(ctx, near, { avoid: (x, y, half) => (ter.dist[vertex(ter, x, y)] ?? 0) > 8 || ter.mat?.[vertex(ter, x, y)] === 1 || hash2(Math.round(x * 2), Math.round(y * 2), 467) > 0.5 || marks.avoid(x, y, half), pit: false });
     },
+    relief: arenaRelief(theme),
     clutter: { tufts: tuftsOf(theme) },
-    light: { fog }, // 沒有快照房間：特殊首領房不在任何區域的房間池裡（tests/hd2d_scene.mjs 只收房間池的房間）；測試在 tests/hd2d_zone_special_arenas.test.mjs
+    light: { fog, dof: { pitNear: 3, pitFar: 10 } }, // 沒有快照房間：特殊首領房不在任何區域的房間池裡（tests/hd2d_scene.mjs 只收房間池的房間）；測試在 tests/hd2d_zone_special_arenas.test.mjs
   };
 }
 
@@ -149,9 +166,11 @@ export const ARENA_SCENES = {
 };
 
 const exits = new WeakMap(); // 房間（world）→ 出口的傳送門實例
+/** 傳送門站在觸發區靠房間那一邊往裡多少（單位）：腳底落在地板外那一圈平地上（terrain.js 的 FLAT 1.5 以內）。 */
+const EXIT_INSET = 0.4;
 
 /**
- * 新畫面的更新步驟（hd2d/zone_marks.js 呼叫，rc＝特效層的 rc）：特殊首領房（手做的矩形房間）清房、出口開了以後，在出口的觸發區中心（房間北邊的缺口外）立一個傳送門，
+ * 新畫面的更新步驟（hd2d/zone_marks.js 呼叫，rc＝特效層的 rc）：特殊首領房（手做的矩形房間）清房、出口開了以後，在出口的觸發區裡（房間北邊的缺口外、靠房間那一邊）立一個傳送門，
  * 同原版房間的出口（room_fx.js）；出口關了收掉。舊畫面不呼叫（它在地面上畫自己的光門）。
  */
 export function arenaExitFx(world, rc) {
@@ -159,8 +178,8 @@ export function arenaExitFx(world, rc) {
   if (room.grid || !THEMES[room.theme] || !ARENA_THEMES.has(room.theme) || !room.exitTrigger) return;
   let inst = exits.get(world) ?? null;
   if (world.flags.exitOpen && !inst) {
-    const t = room.exitTrigger;
-    inst = rc.fx.spawn("arcane/portal", (t.x + t.w / 2) * 16, (t.y + t.h / 2) * 16, {}, { layer: "back" });
+    const t = room.exitTrigger, y = Math.max(t.y + t.h / 2, t.y + t.h - EXIT_INSET); // 觸發區裡、靠房間那一邊：北邊的地形從地板外 1.5 單位開始升高，觸發區中心會被埋住一半
+    inst = rc.fx.spawn("arcane/portal", (t.x + t.w / 2) * 16, y * 16, {}, { layer: "back" });
     if (inst) exits.set(world, inst);
   } else if (!world.flags.exitOpen && inst) { rc.fx.stop(inst); exits.delete(world); }
 }

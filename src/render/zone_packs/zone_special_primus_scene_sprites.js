@@ -1,127 +1,221 @@
-// 樞光庭（Zone_Primus，主題 "pivotlight"）HD-2D 景物立牌的像素圖：直角石稜（方正的石塊、頂面亮線）、折面石屏（一折一折的石牆）、刻度柱（六角柱、每面一道淡金刻度）、
-//   開口環的環石（首領房外圍）、虛空裡漂浮的折面石板碎塊（鏡頭那一側往下看）。
+// 樞光庭（Zone_Primus，主題 "pivotlight"）HD-2D 景物立牌的像素圖（issue #45；2026-12-09 重畫：docs/hd2d/R8_PIVOTLIGHT.md）：
+//   直角石稜（小的石塊：頂面是兩三塊方形石板、外緣一圈亮線、正面分受光與背光兩個面＋倒角的亮稜、缺角、細裂縫、淡金刻槽）、
+//   折面石屏（一片片真的往前後折的石板：近的折線亮、遠的折線暗，頂緣亮線、鏤空的方格窗、淡金的嵌條、底座）、
+//   刻度柱（六角柱：柱頭的六角頂面、柱身三個面、每面一排長短交錯的淡金刻度、柱礎）、開口環的環石（高的直角石板、一角斜切、淡金縱槽與刻度）、刻度碑（凹進去的碑面、同心方框）。
+// 這一區沒有植物（規格的美術簡報只寫石板、石稜、亮線；終局區「較少材質種類」）：石縫的藍灰細草是地面小物（clutter.tufts），不是立牌。
 // 呼叫者：zone_special_primus_scene.js（照擺放資料或補滿時挑一格）。node 裡可以跑（只用 PixelBuffer）。
 // 色盤照規格 portable/art/zone_briefs.json 的 zone.0008：#282C47 #505D7D #9BABC1 #F4DDAB（「無反光的方形石板」「亮線留在外框」「深色外環和直角石稜界定可走範圍」
-//   「起點有多面刻度柱，途中以折面門廊辨識，首領房使用大型開口環」）。畫法同暮穗林的樹（sprites/props.js）：1 單位＝16 像素、深色外框、左上受光。
-// 每個函式回傳 { buf, ax, ay }（ax／ay＝腳底）。碎塊借用舊畫面同一區的邊界畫法（zone_special_primus.js 的 paintPivotCanopy：兩套畫面同一套樣子）。
+//   「起點有多面刻度柱，途中以折面門廊辨識，首領房使用大型開口環」）。1 單位＝16 像素、深色外框、左上受光（同暮穗林的樹）。每個函式回傳 { buf, ax, ay }（ax／ay＝腳底）。
 
 import { PixelBuffer, hash2 } from "../pixel.js";
-import { paintStele } from "../sprites/scenery_kit.js";
-import { paintPivotCanopy } from "./zone_special_primus.js";
 
 export const PIVOT_OUTLINE = "#0b0c14";
-/** 石色 6 階（由暗到亮；規格的 #282C47 → #505D7D 一帶）。最亮那一階比可走的石板暗一點，不搶戰場。 */
-export const PIVOT_STONE = ["#12152a", "#1b2038", "#252b48", "#323b5e", "#46537a", "#5d6c92"];
-/** 外框亮線（規格 #9BABC1）與淡金刻度（#F4DDAB）。 */
+/** 石色 7 階（暗 → 亮；規格的 #282C47 → #505D7D 一帶）。最亮那一階比可走的石板暗一點，不搶戰場。 */
+export const PIVOT_STONE = ["#0f1226", "#171b33", "#20263f", "#2b3352", "#3b4668", "#4e5c82", "#63739a"];
+/** 外框亮線（規格 #9BABC1）與暗一點的亮線；淡金刻度（#F4DDAB）與暗金。 */
 export const PIVOT_LINE = "#9BABC1";
+export const PIVOT_LINE_DIM = "#6f81a0";
 export const PIVOT_GOLD = "#F4DDAB";
-/** 給 scenery_kit 的組合（石碑）。 */
-export const PIVOT_KIT = { pal: PIVOT_STONE, accent: PIVOT_GOLD, outline: PIVOT_OUTLINE };
+export const PIVOT_GOLD_DIM = "#b39d76";
+const S = PIVOT_STONE, LINE = PIVOT_LINE, DIM = PIVOT_LINE_DIM, GOLD = PIVOT_GOLD, GOLD_DIM = PIVOT_GOLD_DIM;
+
+/** 4×4 的有序抖動：t（0–1）在兩階之間的漸層 → 這一點用亮的那一階嗎。 */
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const dither = (t, x, y) => t * 16 > BAYER[(y & 3) * 4 + (x & 3)] + 0.5;
+/** 從 hi 階往下漸暗到 lo 階（t＝0 頂、1 底）：抖動過的一階。 */
+const ramp = (hi, lo, t, x, y) => { const f = hi - (hi - lo) * t, i = Math.floor(f); return dither(f - i, x, y) ? Math.min(hi, i + 1) : i; };
 
 /**
- * 直角石稜：方正的石塊（微俯視：上面一條頂面、下面正面分左亮右暗兩個面），頂面外緣一圈亮線；有的一角斜切、有的正面一道淡金刻度。
- * w、h＝格的像素；variant＝變體。
+ * 直角石稜：方正的石塊（微俯視：上面一條頂面、下面正面分左亮右暗兩個面）。
+ * 頂面＝兩三塊方形石板（縫暗、石板的左上緣亮一點），頂面的外緣一圈亮線；正面受光面從上往下漸暗、兩個面的交界一道倒角的亮稜；
+ * 頂端的角偶爾缺一塊、一道細裂縫（左邊亮一排）；variant 除以 3 餘 0 的受光面一道淡金刻槽（中間一顆菱形）；餘 1 的右上角斜切。w、h＝格的像素。
  */
 export function paintPrism(w, h, variant) {
   const b = new PixelBuffer(w + 2, h + 2), x0 = 1, y0 = 1;
-  const top = Math.max(3, Math.round(Math.min(h * 0.32, w * 0.3)));
-  const ridge = Math.round(w * (0.42 + hash2(variant, 3) * 0.2)); // 正面兩個面的折線
-  const chamfer = hash2(variant, 5) > 0.5 ? Math.round(Math.min(w, h) * 0.25) : 0; // 右上角斜切
+  const top = Math.max(4, Math.round(Math.min(h * 0.34, w * 0.32)));
+  const ridge = Math.round(w * (0.5 + (hash2(variant, 3) - 0.5) * 0.24)); // 正面兩個面的交界（倒角）
+  const chamfer = variant % 3 === 1 ? Math.max(3, Math.round(Math.min(w, h) * 0.24)) : 0; // 右上角斜切
+  const seams = [Math.round(w * (0.34 + hash2(variant, 7) * 0.2))]; // 頂面石板的縫
+  if (w >= 40) seams.push(Math.round(w * (0.72 + hash2(variant, 8) * 0.1)));
+  const chipL = hash2(variant, 11) > 0.45 ? 1 + Math.floor(hash2(variant, 12) * 2) : 0; // 左上角缺一塊（像素數）
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    if (chamfer && x > w - chamfer + y) continue; // 斜切的那一角（頂面與正面一起切）
-    const n = hash2((x0 + x) >> 1, (y0 + y) >> 1, variant);
+    if (chamfer && x > w - 1 - chamfer + y) continue;
+    if (chipL && x + y < chipL) continue;
+    const n = hash2((x0 + x) >> 1, (y0 + y) >> 1, variant + 17);
     let c;
-    if (y < top) c = y === 0 || x === 0 ? PIVOT_LINE : n > 0.88 ? PIVOT_STONE[5] : x < w * 0.6 ? PIVOT_STONE[4] : PIVOT_STONE[3];
-    else if (y === top) c = PIVOT_LINE; // 頂面與正面的交界：亮線
-    else if (y >= h - 2) c = PIVOT_STONE[0];
-    else c = x < ridge ? (n > 0.9 ? PIVOT_STONE[3] : PIVOT_STONE[2]) : x === ridge ? PIVOT_STONE[3] : (n > 0.9 ? PIVOT_STONE[2] : PIVOT_STONE[1]);
+    if (y < top) { // 頂面
+      if (y === 0 || x === 0 || x + y === chipL) c = LINE;
+      else if (chamfer && x === w - 1 - chamfer + y) c = DIM;
+      else if (x === w - 1) c = DIM;
+      else if (seams.includes(x)) c = S[3];
+      else if (seams.includes(x - 1) || y === 1) c = S[6];
+      else c = n > 0.86 ? S[6] : n < 0.12 ? S[4] : S[5];
+    } else if (y === top) c = LINE; // 頂面與正面的交界
+    else if (y >= h - 1) c = S[0];
+    else {
+      const t = (y - top) / Math.max(1, h - top - 2);
+      if (x === ridge) c = S[5]; // 倒角的亮稜
+      else if (x === ridge + 1) c = S[2];
+      else if (x < ridge) c = S[ramp(4, 2, t, x, y)];
+      else c = S[ramp(2, 1, t, x, y)];
+      if (x === 0 && y > top) c = S[5];
+      if (n > 0.93 && y < h - 3) c = S[Math.max(1, (x < ridge ? 3 : 1))];
+    }
     b.set(x0 + x, y0 + y, c);
   }
-  if (chamfer) for (let y = 0; y < Math.min(h, chamfer); y++) { const x = w - chamfer + y; if (x >= 0 && x < w) b.set(x0 + x, y0 + y, PIVOT_LINE); } // 斜切面的邊也是亮線
-  if (variant % 3 === 0 && h - top > 8) { // 一道淡金刻度
-    const y = y0 + top + Math.round((h - top) * (0.35 + hash2(variant, 9) * 0.3));
-    for (let x = Math.round(w * 0.15); x < Math.min(ridge - 1, Math.round(w * 0.15) + Math.max(3, Math.round(w * 0.25))); x++) b.set(x0 + x, y, PIVOT_GOLD);
+  if (h - top > 10) { // 一道細裂縫（從頂面的邊往下斜，左邊亮一排）
+    const cx = Math.round(w * (0.18 + hash2(variant, 21) * 0.5)), len = Math.round((h - top) * (0.35 + hash2(variant, 22) * 0.3));
+    if (hash2(variant, 23) > 0.4) for (let i = 0; i < len; i++) {
+      const x = cx + Math.round(i * (hash2(variant, 24) - 0.5) * 0.6) + (i % 4 === 3 ? 1 : 0), y = top + 1 + i;
+      if (x <= 1 || x >= w - 2 || x === ridge) continue;
+      b.set(x0 + x, y0 + y, S[0]); b.set(x0 + x - 1, y0 + y, x - 1 < ridge ? S[5] : S[3]);
+    }
+  }
+  if (variant % 3 === 0 && h - top > 9 && ridge > 8) { // 淡金刻槽（槽是暗的一排、上面一排金、中間一顆菱形）
+    const y = top + Math.round((h - top) * (0.42 + hash2(variant, 9) * 0.2)), xa = 2, xb = ridge - 2, mid = Math.round((xa + xb) / 2);
+    for (let x = xa; x <= xb; x++) { b.set(x0 + x, y0 + y, S[0]); b.set(x0 + x, y0 + y - 1, (x & 1) || Math.abs(x - mid) < 2 ? GOLD_DIM : GOLD); }
+    for (const [dx, dy] of [[0, -3], [-1, -2], [1, -2], [-2, -1], [2, -1], [-1, 0], [1, 0], [0, 1]]) b.set(x0 + mid + dx, y0 + y + dy, Math.abs(dx) + Math.abs(dy) <= 1 ? GOLD : GOLD_DIM);
   }
   b.outline(PIVOT_OUTLINE);
   return { buf: b, ax: Math.round(x0 + w / 2), ay: y0 + h };
 }
 
 /**
- * 折面石屏：一片片斜折的石牆（亮、暗兩個面交替，像屏風），上緣一條亮線、每一折的折線偶爾是淡金色。
- * w、h＝格的像素；variant＝變體。
+ * 折面石屏：一片片往前後折的石板（像屏風）。近的折線（凸出來）亮、遠的折線（凹進去）暗；每一片的頂緣與底緣照折的前後高低不一（近的那一端低一點＝微俯視）；
+ * 受光那幾片上亮下暗，背光那幾片暗；頂緣一條亮線、底座一條暗帶；背光片上一扇鏤空的方格窗（窗框淡金），受光片一條淡金嵌條。w、h＝格的像素。
  */
 export function paintScreen(w, h, variant) {
   const b = new PixelBuffer(w + 2, h + 2), x0 = 1, y0 = 1;
-  const panels = Math.max(2, Math.round(w / 14)), pw = w / panels;
+  const panels = Math.max(2, Math.round(w / 13)), pw = w / panels, dip = Math.min(5, Math.max(2, Math.round(h * 0.07)));
+  const base = Math.max(3, Math.round(h * 0.08));
   for (let x = 0; x < w; x++) {
-    const i = Math.floor(x / pw), u = (x - i * pw) / pw, lit = i % 2 === 0;
-    const rise = Math.round((lit ? u : 1 - u) * Math.min(8, h * 0.15)); // 斜折：每一片上緣一邊高一邊低
-    for (let y = rise; y < h; y++) {
-      const n = hash2((x0 + x) >> 1, (y0 + y) >> 1, variant);
-      let c = lit ? (n > 0.9 ? PIVOT_STONE[4] : PIVOT_STONE[3]) : (n > 0.9 ? PIVOT_STONE[2] : PIVOT_STONE[1]);
-      if (y === rise) c = PIVOT_LINE;
-      else if (y >= h - 2) c = PIVOT_STONE[0];
+    const i = Math.min(panels - 1, Math.floor(x / pw)), u = (x - i * pw) / pw, lit = (i + variant) % 2 === 0;
+    const near = lit ? u : 1 - u; // 0＝遠的折線、1＝近的折線（受光片從遠折到近）
+    const yTop = Math.round(near * dip), yBot = h - 1 - Math.round((1 - near) * Math.max(1, dip - 2));
+    const foldNear = (lit && u > 1 - 1 / pw) || (!lit && u < 1 / pw);
+    const foldFar = (lit && u < 1 / pw && i > 0) || (!lit && u > 1 - 1 / pw && i < panels - 1);
+    for (let y = yTop; y <= yBot; y++) {
+      const t = (y - yTop) / Math.max(1, yBot - yTop), n = hash2((x0 + x) >> 1, (y0 + y) >> 1, variant + 29);
+      let c;
+      if (y === yTop) c = lit ? LINE : DIM;
+      else if (y >= yBot - base + 1) c = y === yBot - base + 1 ? (lit ? S[4] : S[3]) : y === yBot ? S[0] : S[1]; // 底座
+      else if (foldNear) c = S[6];
+      else if (foldFar) c = S[0];
+      else if (lit) c = S[ramp(5, 3, t, x, y)];
+      else c = S[ramp(2, 1, t, x, y)];
+      if (n > 0.94 && y > yTop + 1 && y < yBot - base) c = lit ? S[3] : S[0];
       b.set(x0 + x, y0 + y, c);
     }
-    if (u * pw < 1 && i > 0) for (let y = Math.round(Math.min(8, h * 0.15)) + 2; y < h - 3; y++) b.set(x0 + x, y0 + y, hash2(i, variant, 11) > 0.55 ? PIVOT_GOLD : PIVOT_STONE[4]); // 折線
+  }
+  for (let i = 0; i < panels; i++) { // 窗與嵌條
+    const lit = (i + variant) % 2 === 0, xa = Math.round(i * pw) + 3, xb = Math.round((i + 1) * pw) - 4;
+    if (xb - xa < 4) continue;
+    if (!lit && h > 36) { // 鏤空的方格窗（2×2 格、窗框淡金）
+      const ya = Math.round(h * 0.22), yb = ya + Math.min(xb - xa, Math.round(h * 0.22));
+      for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
+        const edge = y === ya || y === yb || x === xa || x === xb, mid = x === Math.round((xa + xb) / 2) || y === Math.round((ya + yb) / 2);
+        b.set(x0 + x, y0 + y, edge ? GOLD_DIM : mid ? S[2] : PIVOT_OUTLINE);
+      }
+    } else if (lit) { // 淡金嵌條（縱的，上下各一顆小方塊）
+      const gx = Math.round((xa + xb) / 2), ya = Math.round(h * 0.2), yb = Math.round(h * 0.78) - base;
+      for (let y = ya; y <= yb; y++) { b.set(x0 + gx, y0 + y, (y - ya) % 7 === 3 ? GOLD : GOLD_DIM); b.set(x0 + gx + 1, y0 + y, S[2]); }
+      for (const y of [ya - 2, yb + 2]) { b.rect(x0 + gx - 1, y0 + y - 1, 3, 3, GOLD_DIM); b.set(x0 + gx, y0 + y, GOLD); }
+    }
   }
   b.outline(PIVOT_OUTLINE);
   return { buf: b, ax: Math.round(x0 + w / 2), ay: y0 + h };
 }
 
 /**
- * 刻度柱：六角柱（看得到三個面：亮、中、暗），柱頭一圈亮線，每面一排淡金刻度（同舊畫面起點房的多面刻度柱）。
- * w、h＝格的像素；variant＝變體。
+ * 刻度柱：六角柱。柱頭＝寬一點的六角頂面（亮線鑲邊）＋一圈淡金的帶；柱身三個面（左亮、中、右暗；面的交界一道亮稜）；
+ * 中間那一面一排長短交錯的淡金刻度（每 4 像素一短、每 16 像素一長），左邊那一面暗金的刻度錯開；柱礎寬一點、頂緣一條暗亮線。w、h＝格的像素。
  */
 export function paintPost(w, h, variant) {
   const b = new PixelBuffer(w + 2, h + 2), x0 = 1, y0 = 1;
-  const cap = Math.max(3, Math.round(w * 0.3));
+  const capH = Math.max(4, Math.round(w * 0.42)), band = capH + 2, baseH = Math.max(3, Math.round(h * 0.07)), inset = Math.max(1, Math.round(w * 0.1));
+  const sx0 = inset, sx1 = w - 1 - inset, sw = sx1 - sx0 + 1, f1 = sx0 + Math.round(sw * 0.3), f2 = sx0 + Math.round(sw * 0.7);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const face = Math.min(2, Math.floor((x / w) * 3));
-    let c = y < cap ? (y === 0 ? PIVOT_LINE : PIVOT_STONE[face === 0 ? 5 : 4]) : y === cap ? PIVOT_LINE : y >= h - 2 ? PIVOT_STONE[0] : [PIVOT_STONE[3], PIVOT_STONE[2], PIVOT_STONE[1]][face];
-    if (y > cap + 3 && y < h - 4 && (y - cap) % 6 === 0) { // 刻度：每面錯開
-      const fx = x - Math.floor((face * w) / 3), fw = Math.floor(w / 3);
-      if (fx >= 1 && fx < fw - 1 && ((y / 6 + face + variant) % 3) === 0) c = PIVOT_GOLD;
+    let c = null;
+    const n = hash2((x0 + x) >> 1, (y0 + y) >> 1, variant + 41);
+    if (y < capH) { // 柱頭的六角頂面：上下兩個斜角收窄
+      const m = Math.min(y, capH - 1 - y), cut = Math.max(0, Math.round(w * 0.22) - m * 2);
+      if (x < cut || x > w - 1 - cut) continue;
+      c = y === 0 || x === cut ? LINE : x === w - 1 - cut || y === capH - 1 ? DIM : x < w * 0.45 ? S[6] : S[5];
+    } else if (y < band) c = y === capH ? GOLD_DIM : x < w * 0.5 ? GOLD : GOLD_DIM; // 柱頭下的淡金帶
+    else if (y >= h - baseH) { // 柱礎
+      c = y === h - baseH ? DIM : y === h - 1 ? S[0] : x < w * 0.4 ? S[3] : S[2];
+    } else if (x >= sx0 && x <= sx1) {
+      const t = (y - band) / Math.max(1, h - baseH - band);
+      if (x === f1 || x === f2) c = x === f1 ? S[6] : S[3];
+      else if (x < f1) c = S[ramp(5, 3, t, x, y)];
+      else if (x < f2) c = S[ramp(3, 2, t, x, y)];
+      else c = S[ramp(1, 1, t, x, y)];
+      if (n > 0.95) c = S[1];
     }
-    b.set(x0 + x, y0 + y, c);
+    if (c) b.set(x0 + x, y0 + y, c);
+  }
+  for (let y = band + 3; y < h - baseH - 2; y++) { // 刻度
+    const k = y - band - 3, long = k % 16 === 0, short = k % 4 === 0;
+    if (short) for (let x = f1 + 2; x <= Math.min(f2 - 2, f1 + 2 + (long ? f2 - f1 - 4 : Math.round((f2 - f1) * 0.4))); x++) b.set(x0 + x, y0 + y, long ? GOLD : GOLD_DIM);
+    if ((k + 8 + variant * 4) % 16 === 0) for (let x = sx0 + 1; x < f1 - 1; x++) b.set(x0 + x, y0 + y, GOLD_DIM);
   }
   b.outline(PIVOT_OUTLINE);
   return { buf: b, ax: Math.round(x0 + w / 2), ay: y0 + h };
-}
-
-/** 開口環的環石：高的直角石板（微俯視的頂面一條亮線、一角斜切），正面一條淡金的縱刻線；首領房場地外圍一圈。variant＝變體（斜切在左或右）。 */
-export function paintRingStone(variant) {
-  const w = 36, h = 88, b = new PixelBuffer(w + 2, h + 2), x0 = 1, y0 = 1;
-  const top = 8, cut = 10, left = variant % 2 === 0; // 斜切的那一角
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const cx = left ? x : w - 1 - x;
-    if (cx + y < cut) continue;
-    const n = hash2((x0 + x) >> 1, (y0 + y) >> 1, variant + 4), u = x / (w - 1);
-    let c;
-    if (y < top) c = y === 0 || cx + y === cut ? PIVOT_LINE : u < 0.6 ? PIVOT_STONE[5] : PIVOT_STONE[4];
-    else if (y === top || cx + y === cut) c = PIVOT_LINE;
-    else if (y >= h - 2) c = PIVOT_STONE[0];
-    else c = u < 0.5 ? (n > 0.9 ? PIVOT_STONE[4] : PIVOT_STONE[3]) : u < 0.8 ? PIVOT_STONE[2] : PIVOT_STONE[1];
-    b.set(x0 + x, y0 + y, c);
-  }
-  const gx = x0 + Math.round(w * 0.32);
-  for (let y = top + 6; y < h - 8; y++) if ((y >> 2) % 5 !== 4) b.set(gx, y0 + y, PIVOT_GOLD);
-  b.outline(PIVOT_OUTLINE);
-  return { buf: b, ax: Math.round(x0 + w / 2), ay: y0 + h };
-}
-
-/** 石碑（規格的石像：樞光庭沒有人像，畫成平頂的刻度碑）。 */
-export function paintPivotStele(w, h, variant) {
-  return paintStele(w, h, variant, PIVOT_KIT, "flat");
 }
 
 /**
- * 虛空裡漂浮的折面石板碎塊（鏡頭那一側往下看；同舊畫面的邊界）：size＝大小（像素）、variant＝形狀種子。
- * 腳底放在碎塊的下緣（立牌照斷崖的規則整塊沉在地面以下）。
+ * 開口環的環石：高的直角石板（首領房場地外圍、站在從虛空升起的石台上）。頂面一條、一角斜切（亮線）；正面受光面漸暗、背光面一條；
+ * 一道淡金縱槽、槽的右邊一排長短交錯的刻度（不是十字：第一版像墓碑）；邊上缺一兩個小角。variant＝變體（斜切在左或右）。
  */
-export function paintVoidShard(size, variant) {
-  const r = paintPivotCanopy(size, variant);
-  let bottom = 0;
-  for (let y = r.buf.h - 1; y >= 0 && !bottom; y--) for (let x = 0; x < r.buf.w; x++) if (r.buf.get(x, y)) { bottom = y + 1; break; }
-  return { buf: r.buf, ax: r.ax, ay: bottom || r.buf.h };
+export function paintRingStone(variant) {
+  const w = 32, h = 84, b = new PixelBuffer(w + 2, h + 2), x0 = 1, y0 = 1;
+  const top = 7, cut = 9, left = variant % 2 === 0, ridge = Math.round(w * 0.66);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const cx = left ? x : w - 1 - x;
+    if (cx + y < cut) continue;
+    const n = hash2((x0 + x) >> 1, (y0 + y) >> 1, variant + 4);
+    let c;
+    if (y < top) c = y === 0 || cx + y === cut ? LINE : x === w - 1 ? DIM : n > 0.85 ? S[6] : S[5];
+    else if (y === top || cx + y === cut) c = LINE;
+    else if (y >= h - 1) c = S[0];
+    else {
+      const t = (y - top) / (h - top);
+      c = x === ridge ? S[5] : x === 0 ? S[5] : x < ridge ? S[ramp(4, 2, t, x, y)] : S[ramp(2, 1, t, x, y)];
+      if (n > 0.95) c = S[1];
+    }
+    b.set(x0 + x, y0 + y, c);
+  }
+  const gx = Math.round(ridge * 0.3), gy = top + 10;
+  for (let y = gy - 4; y < h - 10; y++) { b.set(x0 + gx, y0 + y, (y >> 2) % 4 === 3 ? GOLD_DIM : GOLD); b.set(x0 + gx + 1, y0 + y, S[1]); }
+  for (let y = gy; y < h - 12; y += 6) { const long = (y - gy) % 24 === 0, len = long ? 5 : 2; for (let i = 1; i <= len; i++) b.set(x0 + gx + 1 + i, y0 + y, long ? GOLD : GOLD_DIM); } // 縱槽旁的刻度（每 6 像素一短、每 24 一長）
+  for (const [x, y] of [[w - 1, 30], [w - 1, 31], [0, 64]]) b.data[(y0 + y) * b.w + x0 + x] = 0; // 邊上缺的小角
+  b.outline(PIVOT_OUTLINE);
+  return { buf: b, ax: Math.round(x0 + w / 2), ay: y0 + h };
+}
+
+/**
+ * 刻度碑（規格的石像：樞光庭沒有人像）：平頂的石碑（頂面亮線），正面凹進去的碑面（上、左緣暗、下、右緣亮＝凹的倒角）裡刻三圈同心方框（暗金，中間一點淡金），
+ * 底座寬一點。w、h＝格的像素。
+ */
+export function paintPivotStele(w, h, variant) {
+  const b = new PixelBuffer(w + 2, h + 2), x0 = 1, y0 = 1;
+  const top = Math.max(3, Math.round(w * 0.16)), baseH = Math.max(3, Math.round(h * 0.1)), inset = Math.max(1, Math.round(w * 0.08));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const body = x >= inset && x <= w - 1 - inset, n = hash2((x0 + x) >> 1, (y0 + y) >> 1, variant + 61);
+    let c = null;
+    if (y < top) { if (!body) continue; c = y === 0 || x === inset ? LINE : x === w - 1 - inset ? DIM : S[5]; }
+    else if (y === top) { if (!body) continue; c = LINE; }
+    else if (y >= h - baseH) c = y === h - baseH ? DIM : y === h - 1 ? S[0] : x < w * 0.45 ? S[3] : S[2];
+    else if (body) { const t = (y - top) / (h - top - baseH); c = x === inset ? S[5] : x < w * 0.7 ? S[ramp(4, 2, t, x, y)] : S[ramp(2, 1, t, x, y)]; if (n > 0.95) c = S[1]; }
+    if (c) b.set(x0 + x, y0 + y, c);
+  }
+  const px0 = inset + 3, px1 = w - 1 - inset - 3, py0 = top + 4, py1 = h - baseH - 4; // 凹進去的碑面
+  if (px1 - px0 > 6 && py1 - py0 > 6) {
+    for (let y = py0; y <= py1; y++) for (let x = px0; x <= px1; x++) b.set(x0 + x, y0 + y, y === py0 || x === px0 ? S[0] : y === py1 || x === px1 ? S[4] : S[1]);
+    const cx = Math.round((px0 + px1) / 2), cy = Math.round((py0 + py1) / 2);
+    for (let r = 2; r < Math.min(px1 - px0, py1 - py0) / 2 - 1; r += 3) for (let i = -r; i <= r; i++) for (const [x, y] of [[cx + i, cy - r], [cx + i, cy + r], [cx - r, cy + i], [cx + r, cy + i]]) b.set(x0 + x, y0 + y, GOLD_DIM);
+    b.set(x0 + cx, y0 + cy, GOLD);
+  }
+  b.outline(PIVOT_OUTLINE);
+  return { buf: b, ax: Math.round(x0 + w / 2), ay: y0 + h };
 }

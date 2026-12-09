@@ -3,7 +3,8 @@
 //   2. 補滿的岩石不站在地板上、腳底貼地形；鏡頭那一側沒有冒出地面的東西（決定 18）；同一個種子結果一樣；
 //   3. 會發光的地標帶光源；霧是暗的；
 //   4. 首領在自己的房間畫得出來（首領是立牌）；
-//   5. 清房、出口開了以後，出口（房間北邊的缺口外）有傳送門（新畫面的房門與出口特效只處理原版房間，這五間另外接）。
+//   5. 清房、出口開了以後，出口（房間北邊的缺口外）有傳送門（新畫面的房門與出口特效只處理原版房間，這五間另外接），站在平的地上、不被北邊升高的地形埋住；
+//   6. 地形照決定 24–26（2026-12-09 重做，docs/hd2d/R8_PIVOTLIGHT.md）：北、東、西升高，南邊架子塞岩塊。
 // 紅燈時：訊息寫哪一間房、哪一個立牌。
 
 import { DT } from "../src/sim/world.js";
@@ -42,6 +43,28 @@ export default {
   "五間特殊首領房都有場景主題（掛在區域包 zone_special.js 的 scenes）": (t) => {
     t.eq(ROOMS.length, 5, `特殊首領房 ${ROOMS.join(", ")}`);
     for (const id of ROOMS) t.ok(sceneryOf(id).sc.trees.length >= 20, `${id}：景物立牌 ${sceneryOf(id).sc.trees.length} 個`);
+  },
+
+  "地形照決定 24–26（手做房間沒有補充包資料）：北、東、西比地板明顯高（3D 的崖面＋台地），南邊（鏡頭那一側）往下一層架子、塞頂端接近地板的岩塊": (t) => {
+    for (const id of ROOMS) {
+      const { world, sc } = sceneryOf(id), ter = sc.terrain, W = world.room.w, H = world.room.h;
+      t.ok(ter.cap && ter.mat, `${id}：有 relief（高起來的地形）`);
+      const sample = (pts) => pts.map(([x, y]) => ter.heightAt(x, y));
+      const north = sample(Array.from({ length: 9 }, (_, i) => [W * (0.1 + i * 0.1), -3])), side = sample([[-3, H * 0.3], [-3, H * 0.5], [W + 3, H * 0.3], [W + 3, H * 0.5]]);
+      t.ok(north.filter((h) => h >= 1.6).length >= 7, `${id}：北邊離地板 3 單位 ${north.map((h) => h.toFixed(1))}`);
+      t.ok(side.every((h) => h >= 0.8), `${id}：東西兩側 ${side.map((h) => h.toFixed(1))}`);
+      let shelf = 0, filled = 0;
+      for (let k = 0; k < ter.dist.length; k++) {
+        if (ter.rise[k] || ter.walk[k] || ter.dist[k] < 3 || ter.dist[k] > 8) continue;
+        shelf++;
+        const c0 = k % ter.cols, r0 = (k / ter.cols) | 0;
+        let near = false;
+        for (let dr = -3; dr <= 3 && !near; dr++) for (let dc = -3; dc <= 3; dc++) { const j = (r0 + dr) * ter.cols + c0 + dc; if (ter.mat[j] && ter.heights[j] > -0.95 && ter.heights[j] < 0) { near = true; break; } }
+        if (near) filled++;
+        if (ter.heights[k] > 0) { t.ok(false, `${id}：鏡頭那一側 (${k}) 高出地板`); break; }
+      }
+      t.ok(shelf > 50 && filled / shelf > 0.5, `${id}：南邊架子 1.5 單位內有頂端接近地板的岩塊 ${filled}/${shelf}`);
+    }
   },
 
   "房間的碰撞障礙每一個都畫成立牌（舊畫面主題的畫法、腳底在佔地底邊中點）": (t) => {
@@ -103,7 +126,7 @@ export default {
     }
   },
 
-  "清房、出口開了以後，出口的觸發區中心有傳送門；出口關著沒有": (t) => {
+  "清房、出口開了以後，出口的觸發區裡（靠房間那一邊、平的地上）有傳送門；出口關著沒有": (t) => {
     for (const id of ROOMS) {
       const w = emptyRoom({ room: id, seed: 4145, encounter: "none" });
       const fake = installFakeWindow({ innerWidth: 1280, innerHeight: 720 });
@@ -118,7 +141,10 @@ export default {
         t.ok(!frame(30).effects.some((e) => e.fx === "arcane/portal"), `${id}：出口關著沒有傳送門`);
         w.flags.exitOpen = true;
         const portal = frame(3).effects.filter((e) => e.fx === "arcane/portal");
-        t.ok(portal.length === 1 && Math.hypot(portal[0].foot.x - at.x, portal[0].foot.y - at.y) < 0.05, `${id}：出口 (${at.x}, ${at.y}) 的傳送門 ${JSON.stringify(portal.map((e) => e.foot))}`);
+        const inTrigger = (f) => f.x >= tr.x && f.x <= tr.x + tr.w && f.y >= tr.y && f.y <= tr.y + tr.h && Math.abs(f.x - at.x) < 0.05;
+        t.ok(portal.length === 1 && inTrigger(portal[0].foot), `${id}：出口 (${at.x}, ${at.y}) 的傳送門在觸發區裡 ${JSON.stringify(portal.map((e) => e.foot))}`);
+        const foot = portal[0]?.foot;
+        if (foot) t.ok(Math.abs(backend.last.scenery.terrain.heightAt(foot.x, foot.y)) < 0.05, `${id}：傳送門站在平的地上（沒被北邊升高的地形埋住），地形高 ${backend.last.scenery.terrain.heightAt(foot.x, foot.y).toFixed(2)} @(${foot.x.toFixed(2)}, ${foot.y.toFixed(2)})`);
         w.flags.exitOpen = false;
         frame(90);
         t.ok(!view.effects.store.live.some((i) => i.name === "arcane/portal" && !i.stopped), `${id}：出口關了收掉`);
