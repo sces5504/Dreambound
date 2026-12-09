@@ -15,6 +15,7 @@ import { describeLights } from "../src/render/hd2d/lights.js";
 import { sharedContent, emptyRoom, bossArena, bossReady, advance, idle } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 import { zoneRuleTests } from "./hd2d_zone_rules.mjs";
+import { SURF } from "../src/render/hd2d/surface_field.js";
 
 const content = sharedContent();
 const zone = content.get("zone.inkcourt");
@@ -34,7 +35,7 @@ function describe(world, ticks = 1) {
 const sceneryOf = (room, seed = 4139) => { const atlas = createAtlas(); return { atlas, sc: buildScenery(emptyRoom({ room, seed, encounter: "none" }), { atlas }) }; };
 
 export default {
-  ...zoneRuleTests("zone.inkcourt"),
+  ...zoneRuleTests("zone.inkcourt", { minBillboards: 4 }), // #63：補充包說靛痕庭很多房間四周都是墨池（例 0025：238 段邊有 206 段是水；0019 是棧板旁的小島），能種東西的地很少
 
   "照規格包的擺放資料放（碑林 room.spec_0009、首領前廳）：石燈籠、石塔、石像、柱子、岩石、柵欄都有": (t) => {
     const { sc } = sceneryOf("room.spec_0009");
@@ -114,10 +115,10 @@ export default {
     t.ok(!bad.length, `${bad.length} 格：\n    ${bad.slice(0, 8).join("\n    ")}`);
   },
 
-  "墨池只在規格房間真的有落差的地方（第五輪決定 26：有船、橋、往下沉的大岩的房間；其他房間的鏡頭那一側是架子）": (t) => {
+  "墨池照地形補充包（issue #63）：「沒支撐的邊」（外面 24 單位內量不到地面＝水面）與橋、船兩邊是墨池；補充包沒有這種邊、也沒有橋的房間沒有墨池": (t) => {
     const lowOf = (room) => { const n = sceneryOf(room).sc.terrain.low; return n ? n.reduce((a, v) => a + v, 0) : -1; };
-    for (const room of ["room.spec_0005", "room.spec_0006"]) t.ok(lowOf(room) > 200, `${room} 有船與橋：墨池 ${lowOf(room)} 個頂點`);
-    for (const room of [BOSS_ROOM, "room.spec_0013", "room.spec_0025"]) t.eq(lowOf(room), 0, `${room} 沒有落差的跡象：不該有墨池`);
+    for (const room of ["room.spec_0005", "room.spec_0006", BOSS_ROOM]) t.ok(lowOf(room) > 200, `${room} 有沒支撐的邊：墨池 ${lowOf(room)} 個頂點`);
+    for (const room of ["room.spec_0002", "room.spec_0020", "room.spec_0189", "room.spec_0183a"]) t.eq(lowOf(room), 0, `${room} 沒有沒支撐的邊、也沒有橋：不該有墨池`);
     const { sc } = sceneryOf("room.spec_0005"), ter = sc.terrain;
     let flat = 0, n = 0;
     for (let i = 0; i < ter.low.length; i++) if (ter.low[i] && ter.dist[i] > 2.5) { n++; if (Math.abs(ter.heights[i] + 1.6) < 0.01) flat++; }
@@ -133,12 +134,13 @@ export default {
     t.eq(big.length, 0, `大石不再畫成立牌（還有 ${big.map((b) => b.id).join("、")}）`);
   },
 
-  "鏡頭那一側（不是墨池的地方）塞滿頂端接近地板的岩塊（暮穗林・戰鬥 7 的樣子，換成岩塊）": (t) => {
-    const { sc } = sceneryOf(BOSS_ROOM), ter = sc.terrain;
+  "鏡頭那一側（不是墨池的地方）塞滿頂端接近地板的岩塊（暮穗林・戰鬥 7 的樣子，換成岩塊；#63 起首領房整圈是墨池，改看補充包判成往下的崖的 0189）": (t) => {
+    const { sc } = sceneryOf("room.spec_0189"), ter = sc.terrain;
     let tops = 0;
     for (let i = 0; i < ter.mat.length; i++) if (ter.mat[i] && !ter.rise[i] && ter.heights[i] > -1.2 && ter.heights[i] < -0.1) tops++;
-    t.ok(tops > 60, `首領房南邊架子上的岩塊頂端 ${tops} 個頂點`);
-    t.ok(!ter.heights.some((h, i) => !ter.rise[i] && !ter.walk[i] && ter.dist[i] > 1.5 && h > -0.05), "鏡頭那一側沒有高過地板的東西");
+    t.ok(tops > 60, `0189 南邊架子上的岩塊頂端 ${tops} 個頂點`);
+    const raised = (i) => ter.surf[i] === SURF.UP || ter.surf[i] === SURF.RIM; // 補充包量到往上的面、低障礙（壓在視線上限以下）
+    t.ok(!ter.heights.some((h, i) => !ter.rise[i] && !ter.walk[i] && ter.dist[i] > 1.5 && h > -0.05 && !raised(i)), "鏡頭那一側沒有高過地板的東西（補充包的往上的牆、低障礙除外）");
   },
 
   "靛痕庭不用綠色的樹（使用者：「靛痕庭為什麼有綠色的樹？」）：每一種樹的樹冠都不是綠色調": (t) => {

@@ -3,10 +3,12 @@
 // 擺法（issue #32、#52；docs/hd2d/S4_DUSKHUSK_TERRAIN.md、F2_TERRAIN_FIXES.md）：每 1.5 單位一個候選位置再抖動，雜湊決定種不種、哪一種、翻不翻（同一間房同一個種子結果一樣）——
 //   升高的土坡：離可走格至少「半個立牌寬＋半格」（左右才不會蓋到地板的邊），靠近地板密、深處疏，不種在土坡跟斷崖的交界；
 //   被可走範圍包在中間的土丘（terrain.enclosed）：只種窄的（半寬 ≤ narrowHalf）、間距放寬；
-//   鏡頭那一側往下掉的斷崖底：整個立牌（含後仰）都在地面高度 −0.4 以下，暗一點（決定 18：靠鏡頭那一側不放高的東西）。
+//   鏡頭那一側往下掉的斷崖底：整個立牌（含後仰）都在地面高度 −0.4 以下，暗一點（決定 18：靠鏡頭那一側不放高的東西）；
+//   逐邊分類的「低一層的地面」（issue #63，terrain.surf＝FLOOR_LOW：往下的崖、非鏡頭那一側）：同土坡的密度，樹從低處長上來。
 
 import { hash2 } from "../pixel.js";
 import { PITCH } from "./camera.js";
+import { SURF } from "./surface_field.js";
 
 /** 高的景物立牌後仰的角度：俯角的一半（docs/HD2D.md 決定 17）。後製（three_post.js）照這個角度從深度還原樹上的點。 */
 export const SCENERY_LEAN = PITCH / 2;
@@ -17,6 +19,8 @@ const NARROW_HALF = 2.3, MID_TRUNK = 0.6;
 
 /** 架子上的立牌（issue #60）比土坡暗一點點（在地板下面、陰影裡），但不像斷崖底那麼暗。 */
 export const SHELF_SHADE = 0.8;
+/** 低一層的森林地面（issue #63：往下的崖、非鏡頭那一側）上的樹：根在地板下面、樹冠高過地板，暗一點點。 */
+export const LOW_SHADE = 0.86;
 
 /** 平面上 (x, y) 在不在鏡頭那一側的下沉處（不是可走格、不在平的那一圈、不是升高那一側）。 */
 function sunken(ter, x, y) {
@@ -90,7 +94,12 @@ export function fillScenery(ctx, cells, { avoid = null, pit = true, shelf = fals
     const w = f.w / PX, h = f.h / PX, half = w * Math.max(f.ax / f.w, 1 - f.ax / f.w);
     const above = (f.ay / PX) * cos; // 腳底以上的高度（後仰之後）
     let shade = 1;
-    if (mid) {
+    if (ter.surf?.[k] === SURF.FLOOR_LOW) {
+      // 低一層的地面（issue #63，往下的崖、非鏡頭那一側）：樹從低處長上來、樹冠高過地板（決定 24 的森林）；離崖面一點、靠近地板密、深處疏
+      if (d < Math.max(half + 0.5, 2.6) || hash2(i, j, seed + 5) > (d < half + 4 ? 0.62 : 0.42)) continue;
+      if (nearWalk(ter, x, y, Math.max(half + 0.5, 2.6))) continue;
+      shade = LOW_SHADE;
+    } else if (mid) {
       // 中間的土丘：離地板夠遠就種（可以伸出土丘一點；蓋到角色時照 #46 淡出）
       const reach = half * MID_TRUNK + 0.5;
       if (d < reach || hash2(i, j, seed + 5) > 0.8) continue;

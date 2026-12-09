@@ -6,6 +6,16 @@
 //   - 大石、石牆：擺放資料裡夠大的岩石壓進地形（粗塊面的 3D）；鏡頭那一側的架子上再補一片頂端接近地板的岩塊（暮穗林・戰鬥 7 的樣子，換成岩塊）。
 
 import { hash2 } from "../pixel.js";
+import { CLS } from "./surface_codec.js";
+
+/**
+ * 這間房的逐邊表面分類（地形補充包 V2，issue #63）：data＝src/content/scene_surfaces/<區>.js；room＝world.room（原版房間的 specRoom "room.0156" → 資料的鍵 "room.spec_0156"）。
+ * 沒有（手做房間、還沒轉的區域）＝null：地形照 #60 的規則。
+ */
+export function surfacesOf(data, room) {
+  const spec = room.specRoom;
+  return (spec && data.rooms[`room.spec_${spec.slice(5)}`]?.runs) || null;
+}
 
 /**
  * 擺放資料裡「落差的跡象」：match(o) 為真的物件（例：船、橋、底部 b ≤ −4 的大岩）→ [{ x, y, r, inner }]（r＝佔地半徑；inner＝能不能讓被包住的地方變低，例：只有橋與船）。
@@ -51,6 +61,7 @@ export function shelfMasses(m, { step = 2.6, size = [2.4, 4.6], top = [-0.25, -0
     const x = gx + (hash2(i, j, seed + 1) - 0.5) * step * 0.7, y = gy + (hash2(i, j, seed + 2) - 0.5) * step * 0.7, k = idx(x, y);
     if (k < 0 || k >= dist.length || rise[k] || walk[k] || dist[k] < from || dist[k] > to) continue;
     if (hash2(i, j, seed + 3) > density || low?.(x, y, true)) continue;
+    if (m.field && (m.field.far[k] - 1 === CLS.unsupported_edge || (m.field.band[k] && m.field.bandD[k] <= 2.4))) continue; // 逐邊分類（issue #63）：墨池、低障礙／同高不可走那一圈不放
     const w = size[0] + hash2(i, j, seed + 4) * (size[1] - size[0]), d = size[0] + hash2(i, j, seed + 5) * (size[1] - size[0]);
     out.push({ x, y, w, d, a: hash2(i, j, seed + 6) * Math.PI, top: top[0] + hash2(i, j, seed + 7) * (top[1] - top[0]) });
   }

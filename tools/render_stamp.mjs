@@ -9,8 +9,8 @@ import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
-/** 會影響區域場景長相的資料夾（畫面、景物擺放資料、原版房間佈局、three.js）。 */
-export const STAMP_DIRS = ["src/render", "src/content/scene_placements", "src/content/room_layouts", "src/vendor/three"];
+/** 會影響區域場景長相的資料夾（畫面、景物擺放資料、逐邊表面分類（#63）、原版房間佈局、three.js）。 */
+export const STAMP_DIRS = ["src/render", "src/content/scene_placements", "src/content/scene_surfaces", "src/content/room_layouts", "src/vendor/three"];
 
 function walk(dir, out) {
   for (const name of readdirSync(dir)) {

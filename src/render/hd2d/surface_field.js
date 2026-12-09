@@ -22,6 +22,12 @@ export const SURF = Object.freeze({
 /** 決定遠處樣子的分類（其他的只管靠近邊的一圈，或照旁邊）。 */
 const FAR = new Set([CLS.upward_wall, CLS.downward_cliff, CLS.unsupported_edge, CLS.unresolved]);
 const BAND = new Set([CLS.low_obstacle, CLS.flat_nonwalkable]);
+/** 往上的牆、沒判定管多遠（單位，從邊外面那一格算）：大約一道崖面＋一段台地。 */
+export const WALL_REACH = 4;
+/** 再往外，量到落差的邊沒比它遠這麼多就換成那一種（單位）。 */
+const SWITCH = 6;
+/** 量到落差的分類（往下的崖、沒支撐的邊）。 */
+const STRONG = new Set([CLS.downward_cliff, CLS.unsupported_edge]);
 /** 同一個頂點有好幾段邊時，誰說了算（數字大的優先）。 */
 const RANK = { [CLS.upward_wall]: 5, [CLS.downward_cliff]: 4, [CLS.unsupported_edge]: 3, [CLS.low_obstacle]: 2, [CLS.flat_nonwalkable]: 1, [CLS.unresolved]: 0 };
 
@@ -29,12 +35,13 @@ const RANK = { [CLS.upward_wall]: 5, [CLS.downward_cliff]: 4, [CLS.unsupported_e
  * m＝terrain.js 的遮罩 { cols, rows, cell, walk }；pad＝地形比房間多出的格數（房間格 (c, r) ＝ 地形頂點 (c+pad, r+pad)）；
  * runs＝這間房的逐邊分類（src/content/scene_surfaces/<區>.js 的 rooms[id].runs）；
  * opts.basePlane＝"down"（預設：照補充包當往下的崖）或 "unresolved"（「內側也量到同一個低的面」的崖照沒判定處理）。
- * 回傳 { far, farP, band, bandD }：far＝每個頂點最近的「決定遠處」的分類＋1（0＝沒有）、farP＝那一段的參數；band＝最近的低障礙／同高不可走＋1、bandD＝離它幾單位。
+ * 回傳 { far, farP, farD, band, bandP, bandD }：far＝每個頂點最近的「決定遠處」的分類＋1（0＝沒有）、farP＝那一段的參數、farD＝離它幾單位；band＝最近的低障礙／同高不可走＋1、bandD＝離它幾單位。
  */
 export function surfaceField(m, runs, pad, { basePlane = "down" } = {}) {
   const { cols, rows, cell, walk } = m, N = cols * rows;
   const far = new Uint8Array(N), farP = new Float32Array(N), farR = new Int8Array(N).fill(-1);
   const band = new Uint8Array(N), bandP = new Float32Array(N), bandR = new Int8Array(N).fill(-1);
+  const rest = new Uint8Array(N), restP = new Float32Array(N), restR = new Int8Array(N).fill(-1); // 只算量到落差的邊（往下的崖、沒支撐的邊）的那一份：牆與沒判定只管靠近自己的地方
   for (const e of decodeRuns(runs)) {
     const c = e.c + DIRS[e.dir][0] + pad, r = e.r + DIRS[e.dir][1] + pad;
     if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
@@ -44,10 +51,18 @@ export function surfaceField(m, runs, pad, { basePlane = "down" } = {}) {
     const rank = RANK[cls] ?? -1;
     if (FAR.has(cls) && rank > farR[i]) { far[i] = cls + 1; farP[i] = e.p; farR[i] = rank; }
     if (BAND.has(cls) && rank > bandR[i]) { band[i] = cls + 1; bandP[i] = e.p; bandR[i] = rank; }
+    if (STRONG.has(cls) && rank > restR[i]) { rest[i] = cls + 1; restP[i] = e.p; restR[i] = rank; }
   }
   const bandD = spread(band, bandP, cols, rows, cell);
-  spread(far, farP, cols, rows, cell);
-  return { far, farP, band, bandP, bandD };
+  const farD = spread(far, farP, cols, rows, cell);
+  const restD = spread(rest, restP, cols, rows, cell);
+  // 往上的牆、沒判定只管離它 WALL_REACH 以內（補充包只量到邊外 3 單位，再往外是什麼不知道）：再往外、而且附近（沒比它遠 SWITCH 以上）有量到落差的邊，就照那一種
+  // （例：靛痕庭 0005 橋北邊的「沒判定」不能把兩片墨池中間整片長成台地；離墨池很遠的北邊外緣照樣高起來＝決定 24）
+  for (let i = 0; i < N; i++) {
+    const c = far[i] - 1;
+    if ((c === CLS.upward_wall || c === CLS.unresolved) && farD[i] > WALL_REACH && rest[i] && restD[i] - farD[i] < SWITCH) { far[i] = rest[i]; farP[i] = restP[i]; }
+  }
+  return { far, farP, farD, band, bandP, bandD };
 }
 
 /** 把標記往外帶（兩趟掃描、直 1 斜 √2，同 terrain.js 的 chamferDistance）：label／param 原地填滿，回傳每個頂點離它的標記多遠（單位；沒有標記＝很大）。 */

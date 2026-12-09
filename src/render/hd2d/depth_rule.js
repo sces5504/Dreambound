@@ -20,6 +20,11 @@ export const TREE_PULL = 0.1;
  */
 export const TREE_MARK = 0.25;
 export const TREE_MARK_MAX = 0.9;
+/**
+ * 構件（橋、階梯、木樁、船：three_structures.js，issue #63）在場景貼圖的 alpha 寫這個值：它們跟地形一樣寫地面深度，
+ * 後製（three_post.js）看到這個值就照地形的算法還原位置（同一條視線上世界 y 一樣的點＝構件上那一點）。
+ */
+export const STRUCT_MARK = 0.6;
 /** 角色立牌的腳底離地多高算深度（three_scene.js 的立牌著色器：腳底往上 0.02，跟地板同一點時排在地板前面）。 */
 export const CARD_LIFT = 0.02;
 

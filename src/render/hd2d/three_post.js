@@ -13,7 +13,7 @@
 
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { createLightMap } from "./three_lights.js";
-import { TREE_PULL, TREE_MARK_MAX } from "./depth_rule.js";
+import { TREE_PULL, TREE_MARK_MAX, STRUCT_MARK } from "./depth_rule.js";
 import { TREE_LEAN } from "./scenery.js";
 import { LOOK } from "./post_desc.js";
 
@@ -41,6 +41,7 @@ const VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position =
 const COMPOSITE = /* glsl */ `
 #define TREE_PULL ${TREE_PULL.toFixed(4)}
 #define TREE_MARK_MAX ${TREE_MARK_MAX.toFixed(4)}
+#define STRUCT_MARK ${STRUCT_MARK.toFixed(4)}
 #define TREE_SIN ${Math.sin((TREE_LEAN * Math.PI) / 180).toFixed(6)}
 #define TREE_COS ${Math.cos((TREE_LEAN * Math.PI) / 180).toFixed(6)}
 uniform sampler2D tScene, tDepth, tLight, tTerrain, tGlow;
@@ -74,7 +75,7 @@ void main() {
   vec3 rd = pv - uEye;
   float gy = uEye.z + (dot(rd, uFwd) + uFwd.y * uEye.y) / uFwd.z;
   vec3 pf = uEye + rd * ((gy - uEye.z) / rd.z);
-  bool onT = uHasTerrain > 0.5 && onTerrain(pf);
+  bool onT = uHasTerrain > 0.5 && (onTerrain(pf) || abs(s.a - STRUCT_MARK) < 0.04); // 構件（橋、階梯…，issue #63）也是地面深度：照地形還原
   vec3 p = onT ? pf : pv; // 地形的像素用 pf；角色的立牌（與沒有地形時）照舊
   vec2 foot = p.xz; vec4 ft = vec4(0.0, 0.0, 1.0, 0.0); float coc = 0.0;
   if (uHasTerrain > 0.5 && !onT && s.a < TREE_MARK_MAX) {

@@ -12,7 +12,9 @@ import { paintRock, paintStele, paintColumn, paintFence } from "../sprites/scene
 import { paintPine, paintSakura, paintDeadTree, paintStoneLantern, paintPagoda, paintStatue, paintBasin, INK_KIT, INK_PILLAR_KIT, INK_STONE, INK_OUTLINE } from "./zone_ink_scene_sprites.js";
 import PLACEMENTS from "../../content/scene_placements/inkcourt.js";
 import { PITCH } from "../hd2d/camera.js";
-import { dropHints, lowNear, placedStamps, shelfMasses } from "../hd2d/relief_kit.js";
+import { structures } from "../hd2d/structures.js";
+import { dropHints, lowNear, placedStamps, shelfMasses, surfacesOf } from "../hd2d/relief_kit.js";
+import SURFACES from "../../content/scene_surfaces/inkcourt.js";
 
 const PINES = [0, 1, 2].map((v) => ({ key: `ink|pine|${v}`, paint: () => paintPine(v), kind: "tree" }));
 const SAKURAS = [0, 1].map((v) => ({ key: `ink|sakura|${v}`, paint: () => paintSakura(v), kind: "tree" }));
@@ -24,7 +26,8 @@ const LANTERN_LIGHT = { r: 3.2, color: [1, 0.72, 0.42], intensity: 0.55, lift: 1
 
 /** 擺放資料的一個物件 → 怎麼畫（placed.js 的 look；null＝不畫：橋與階梯能走、太矮的平石、沒分類的）。 */
 function look(o) {
-  if (o.k === "bridge" || o.k === "stairs" || o.k === "other" || o.k === "structure") return null;
+  if (o.k === "bridge" || o.k === "stairs" || o.k === "structure") return null; // 橋、階梯、船：構件（structures.js，issue #63）
+  if (o.k === "other") return otherLook(o);
   if (o.h < 0.5) return null; // 平貼在地上的踏石、落葉面
   const name = o.n;
   if (o.k === "tree") {
@@ -49,10 +52,25 @@ function look(o) {
   return { kind: "rock", key: "ink|rock", paint: (w, h, v) => paintRock(w, h, v, INK_KIT), maxPiece: 5, minW: 0.8, maxW: 5.5, minH: 0.6, maxH: 4, top: 0.55 };
 }
 
+/** 之前不畫的「other」（issue #63）：枯樹（SM_DT*，同熔脊的判斷）、祠堂（Sadang）畫成小石塔；細木樁是構件；其他（浮空的柱、整片的落葉面、看不見的擋牆）不畫。 */
+function otherLook(o) {
+  if (o.b > 1) return null; // 浮在半空
+  if (/^SM_DT/i.test(o.n)) return { kind: "tree", fixed: DEAD };
+  if (/sadang/i.test(o.n) && o.b > -3) return { kind: "pagoda", key: "ink|shrine", paint: (w, h, v) => paintPagoda(w, h, v), variants: 2, minW: 2.4, maxW: 3.4, minH: 3, maxH: 4.5, top: 0.2, center: true };
+  return null;
+}
+
+/** 構件（橋、欄杆、木樁、船、階梯）的顏色：深色的漆木＋靛灰的石（低飽和，同這一區的景物）。 */
+const STRUCTURE_COLORS = {
+  wood: [[30, 22, 30], [54, 38, 46], [82, 58, 62], [112, 84, 82]],
+  stone: [[28, 27, 46], [52, 50, 76], [78, 75, 104], [112, 108, 138]],
+};
+
 /**
  * 高起來的邊緣（issue #60）的資料：哪些規格物件是「落差的跡象」、哪些岩石壓進地形、架子上的岩塊、崖面與水面的顏色。要換樣子只改這一段。
  * 落差的跡象（假設：規格包沒有水面物件，用船、橋、底部沉到地板下 4 單位以下的大岩代替；docs/hd2d/R1_RAISED_TERRAIN.md）。
  */
+const BRIDGE_SIGN = (o) => (/boat/i.test(o.n) || o.k === "bridge" ? "inner" : null);
 const DROP_SIGN = (o) => (/boat/i.test(o.n) || o.k === "bridge" ? "inner" : /darkrock/i.test(o.n) && o.b <= -4 ? "edge" : null);
 /** 壓進地形的大石：岩石類、佔地長邊 ≥ 2.2、高 ≥ 0.5（小的照舊是立牌）；高度 0.9–5.5。 */
 const stampOf = (o) => (!["rock", "cliff", "wall"].includes(o.k) || Math.max(o.w, o.d) < 2.2 || o.h < 0.5 ? null : { h: Math.min(Math.max(o.h, 0.9), 5.5) });
@@ -68,12 +86,17 @@ const INK_RELIEF = {
   shelfMasses: { step: 2.4, size: [2.4, 4.4], top: [-0.2, -0.8], density: 0.85 }, // 鏡頭那一側的架子：一片頂端接近地板的岩塊
 };
 
-/** 這間房的 relief：規格物件 → 低處（墨池）與大石；架子上補岩塊。 */
+/**
+ * 這間房的 relief：逐邊表面分類（issue #63，地形補充包 V2）決定哪裡高、哪裡低——「沒支撐的邊」（外面 24 單位內量不到地面＝水面）就是墨池（open: "pool"）；
+ * 橋、船的兩邊也是墨池（決定 26 的落差跡象；補充包把橋邊判成沒判定、欄杆判成低障礙）；沒有逐邊資料的房間（手做的舊房間）照 #60 的「落差的跡象」（船、橋、深的大岩）猜墨池。
+ * 規格物件 → 大石；架子上補岩塊。
+ */
 function inkRelief(room) {
   const objects = PLACEMENTS[room.specRoom?.slice(5)] ?? [];
-  const low = lowNear(dropHints(objects, DROP_SIGN));
+  const surfaces = surfacesOf(SURFACES, room);
+  const low = lowNear(dropHints(objects, surfaces ? BRIDGE_SIGN : DROP_SIGN)); // 有逐邊分類：只留橋、船兩邊（補充包把橋邊判成沒判定／低障礙）；墨池本身照「沒支撐的邊」
   const placed = placedStamps(objects, stampOf);
-  return { ...INK_RELIEF, low, stamps: (m) => [...placed, ...shelfMasses(m, { ...INK_RELIEF.shelfMasses, seed: Math.round(room.w * 31 + room.h), low })] };
+  return { ...INK_RELIEF, surfaces, open: "pool", low, stamps: (m) => [...placed, ...shelfMasses(m, { ...INK_RELIEF.shelfMasses, seed: Math.round(room.w * 31 + room.h), low })] };
 }
 
 /** 首領房：場地外圍立一圈斷續的墨柱（規格「首領房用斷續的墨柱框住中心」）；站在土坡上、離可走格 1.8–4 單位，每隔一段缺一根。 */
@@ -89,7 +112,7 @@ function bossPillars(ctx) {
     for (let r = R * 0.8; r < R * 1.6; r += 0.5) { // 從場地往外找第一個「土坡上、離地板夠遠」的點
       const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
       const c = Math.round((x - ter.x0) / ter.cell), rr = Math.round((y - ter.y0) / ter.cell), k = rr * ter.cols + c;
-      if (k < 0 || k >= ter.dist.length || !ter.rise[k] || ter.dist[k] < 1.8) continue;
+      if (k < 0 || k >= ter.dist.length || !ter.rise[k] || ter.dist[k] < 1.8) continue; // 土坡上，或墨池裡（#63：首領房整圈是墨池，墨柱立在水裡）
       if (ter.dist[k] > 4) break;
       out.push({ k: "pillar", n: "InkPillar", x, y, w: 1.1, d: 1.1, a: 0, h: 3.2 + hash2(i, 5, 77) * 1.6, b: 0 });
       break;
@@ -104,7 +127,7 @@ function startBasin(ctx) {
   if (room.type !== "rest" || !room.heroSpawn || room.specRoom?.endsWith("a")) return [];
   let best = null;
   for (let k = 0; k < ter.dist.length; k++) {
-    if (!ter.rise[k] || ter.dist[k] < 1.2 || ter.dist[k] > 2.5) continue;
+    if (!ter.rise[k] || ter.dist[k] < 1.2 || ter.dist[k] > 2.5 || ter.heights[k] < 0) continue;
     const x = ter.x0 + (k % ter.cols) * ter.cell, y = ter.y0 + Math.floor(k / ter.cols) * ter.cell;
     const d = Math.hypot(x - room.heroSpawn.x, (y - room.heroSpawn.y) * (y > room.heroSpawn.y ? 2 : 1)); // 南邊（鏡頭那一側）算遠一點
     if (!best || d < best.d) best = { x, y, d };
@@ -174,12 +197,14 @@ export const INK_SCENE = {
   plant(ctx) {
     const objects = [...(PLACEMENTS[ctx.room.specRoom?.slice(5)] ?? []), ...bossPillars(ctx)];
     const placed = placeObjects(ctx, objects, look);
+    structures(ctx.terrain, objects, ctx.structures, { pool: -INK_RELIEF.pool }); // 橋、階梯、木樁、船（issue #63）
     const basin = placeObjects(ctx, startBasin(ctx), () => BASIN, { idPrefix: "basin" });
     const onRock = (x, y) => { const t = ctx.terrain, k = Math.round((y - t.y0) / t.cell) * t.cols + Math.round((x - t.x0) / t.cell); return t.mat?.[k] === 1 || t.low?.[k] === 1; }; // 大石上、墨池裡不種
     fillScenery(ctx, FILL, { avoid: (x, y, half) => placed.avoid(x, y, half) || basin.avoid(x, y, half) || onRock(x, y), shelf: true }); // 鏡頭那一側：岩塊之間的空隙種頂端接近地板的松與櫻
   },
   terrainPixel,
   relief: inkRelief,
+  structureColors: STRUCTURE_COLORS,
   clutter: { tufts: TUFTS, extra: pebbles },
   light: { fog: { color: [0.075, 0.07, 0.14], max: 0.5, belowMax: 0.82 }, dof: { pitNear: 3, pitFar: 10 } }, // dof：架子上的岩塊頂端接近地板，不糊（issue #60）
   snapshot: { room: "room.spec_0009", seed: 4139 },

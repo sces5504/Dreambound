@@ -13,6 +13,7 @@ import { makeCanvas, hash2 } from "../pixel.js";
 import { TREE_PULL, TREE_MARK } from "./depth_rule.js";
 import { stripTexture } from "./atlas_strip.js";
 import { createClutterMesh } from "./three_clutter.js";
+import { createStructureMesh } from "./three_structures.js";
 import { sceneOf, terrainPixel, reliefOf, reliefPixel } from "./scene_theme.js";
 
 const TREE_VERT = /* glsl */ `
@@ -101,12 +102,12 @@ void main() {
 
 /** scene＝three.js 的場景；renderer＝WebGLRenderer（拿非等向過濾的上限）。 */
 export function createSceneryLayer(scene, renderer) {
-  let current = null, terrainMesh = null, treeMesh = null, fadedMesh = null, clutter = null; // clutter＝地面小物（草叢，three_clutter.js）
+  let current = null, terrainMesh = null, treeMesh = null, fadedMesh = null, clutter = null, structMesh = null; // clutter＝地面小物（草叢，three_clutter.js）；structMesh＝構件（橋、階梯…，three_structures.js）
   let fadeAttr = null, fadedList = []; // 淡出：每棵樹的 aFade、上一幀列出來（不是 1）的序號
 
   function clear() {
     if (fadedMesh) { scene.remove(fadedMesh); fadedMesh.material.dispose(); } // 跟不透明那份共用網格與貼圖：下面一起收
-    for (const m of [terrainMesh, treeMesh]) {
+    for (const m of [terrainMesh, treeMesh, structMesh]) {
       if (!m) continue;
       scene.remove(m);
       m.geometry.dispose();
@@ -117,7 +118,7 @@ export function createSceneryLayer(scene, renderer) {
       m.material.dispose();
     }
     if (clutter) { scene.remove(clutter.mesh); clutter.dispose(); clutter = null; }
-    terrainMesh = treeMesh = fadedMesh = null;
+    terrainMesh = treeMesh = fadedMesh = structMesh = null;
     fadeAttr = null; fadedList = [];
     current = null;
   }
@@ -212,6 +213,8 @@ export function createSceneryLayer(scene, renderer) {
         treeMesh = t.mesh; fadedMesh = t.faded; fadeAttr = t.fadeAttr;
         scene.add(treeMesh); scene.add(fadedMesh);
       }
+      structMesh = createStructureMesh(scenery.structures, scenery.structureColors); // 橋、階梯、木樁、船（issue #63；沒有＝null）
+      if (structMesh) scene.add(structMesh);
       clutter = createClutterMesh(scenery.clutter, atlas); // 草叢（每個區域都有；沒有樹的區域也要建）
       if (clutter) scene.add(clutter.mesh);
       current = scenery;

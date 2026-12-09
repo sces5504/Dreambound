@@ -53,7 +53,8 @@ export default {
       if (!fs.existsSync(url)) { t.ok(false, `${theme}：還沒有基準檔（node tests/hd2d_scene.mjs --write）`); continue; }
       const snap = buildZoneSnapshot(theme), diff = diffSnapshot(JSON.parse(fs.readFileSync(url, "utf8")), snap);
       t.ok(!diff.length, `${theme} 跟基準不一樣（${diff.length} 個鍵）：\n    ${diff.slice(0, 6).join("\n    ")}`);
-      t.ok(snap.entries.get("scenery").n > 100 && snap.counts.frames === 3, `${theme}：景物 ${snap.entries.get("scenery").n} 個、${snap.counts.frames} 幀`);
+      t.ok(snap.entries.get("scenery").n > 50 && snap.counts.frames === 3, // #63：靛痕庭碑林 0009 照補充包四周多是墨池，景物從一百多個變 85 個
+         `${theme}：景物 ${snap.entries.get("scenery").n} 個、${snap.counts.frames} 幀`);
     }
   },
 

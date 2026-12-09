@@ -14,9 +14,9 @@ import { sharedContent, emptyRoom, startingGear } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 
 const content = sharedContent();
-const ROOM = "room.spec_0162", SEED = 4106; // 暮穗林的一間原版房
-const BEHIND = { x: 31.25, y: 15.25 }; // 地板上的一格：東南邊土坡（往南凸出來的那一段）上的樹，樹冠在畫面上蓋住站在這裡的人（#52 起只有南邊的樹蓋得到人）
-const OPEN = { x: 30.75, y: 13.25 }; // 往西北 2 單位：沒有樹蓋得到，跟上面那格在同一個畫面裡（#52 之前在往南 3.75 單位的 (31.25, 19)：那裡其實在牆裡）
+const ROOM = "room.spec_0173", SEED = 4106; // 暮穗林的一間原版房（#63 起 0162 的邊緣照補充包往下、整間房沒有樹蓋得到人，換成中間有一大塊被包住的區塊的 0173）
+const BEHIND = { x: 21.25, y: 28.25 }; // 地板上的一格：南邊被包住的區塊（補充包判成往下、低一層的地面）上的樹，樹冠在畫面上蓋住站在這裡的人（#52 起只有南邊的樹蓋得到人）
+const OPEN = { x: 21.25, y: 24.25 }; // 往北 4 單位：沒有樹蓋得到，跟上面那格在同一個畫面裡
 
 /** 真的畫面＋假的繪製後端；heroes＝幾位英雄；enemies＝另外放的敵人（emptyRoom 的格式）。回傳 { world, view, backend, frames(n), fadeOf(desc) }。 */
 function setup(heroes = 1, enemies = []) {

@@ -81,6 +81,7 @@ function scenerySummary(sc) {
     terrain: { cell: t.cell, x0: t.x0, y0: t.y0, cols: t.cols, rows: t.rows, min, max, hash },
     frames: Object.fromEntries(sc.frames),
     trees: sc.trees,
+    ...(sc.structures ? { structures: sc.structures } : {}), // 構件（橋、階梯、木樁、船；issue #63）：有才記，沒有構件的房間摘要不變
   };
 }
 /** 地面小物（草叢，#58）的摘要：數量、陽光下幾叢、用到的格、每一叢的位置／格／腳底高度的雜湊、前 3 叢整份。 */

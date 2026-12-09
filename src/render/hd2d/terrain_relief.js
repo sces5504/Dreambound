@@ -31,17 +31,22 @@ export function reliefHeights(m, flat, seed, relief) {
     if (d <= flat) continue;
     const x = x0 + c * cell, y = y0 + r * cell;
     const n = fbm(c * 0.11, r * 0.11, seed, 3), n2 = fbm(c * 0.31, r * 0.31, seed + 5, 2);
-    const kind = field ? classLook(field, i, rise[i], R) : null; // 逐邊表面分類（issue #63）；沒判定、沒資料＝null，照下面 #60 的規則（決定 24–26）
+    let kind = field ? classLook(field, i, rise[i], R) : null; // 逐邊表面分類（issue #63）；沒判定、沒資料＝null，照下面 #60 的規則（決定 24–26）
+    // 主題的「落差的跡象」（橋、船…：決定 26）蓋過沒判定、低障礙、同高不可走——橋兩邊是水（補充包把橋的欄杆判成低障礙、橋邊判成沒判定）
+    if (field && R.low && (!kind || kind.surf === SURF.RIM || kind.surf === SURF.FLAT) && R.low(x, y, !rise[i])) kind = { surf: SURF.POOL };
     if (kind) {
       surf[i] = kind.surf;
       if (kind.surf === SURF.POOL) { low[i] = 1; heights[i] = -R.pool * smooth(flat, flat + 0.45, d); continue; }
       if (kind.surf === SURF.FLAT) continue; // 同高不可走：中性接邊，高度 0（貼圖不是地板）
       if (kind.surf === SURF.RIM) { heights[i] = kind.h; mat[i] = 1; continue; } // 低障礙：一階矮岩緣（岩石的貼圖）
       if (kind.surf === SURF.UP) { heights[i] = upHeight(R, flat, d, n, n2); continue; }
-      if (kind.surf === SURF.FLOOR_LOW) { heights[i] = -kind.depth * smooth(flat, flat + 0.45, d) + (n - 0.5) * 0.3 * smooth(flat + 1, flat + 3, d) - smooth(flat + 12, flat + 24, d) * 3; continue; }
+      if (kind.surf === SURF.FLOOR_LOW) { // 低一層的地面（樹從這裡長上來）；很遠的地方（霧裡）一道牆升回地板以上：畫面上緣的視線才碰得到地形（沒有破洞），中間不會有一圈「跟地板一樣高」的地
+        heights[i] = d > flat + FAR_WALL ? FAR_H : -kind.depth * smooth(flat, flat + 0.45, d) + (n - 0.5) * 0.3 * smooth(flat + 1, flat + 3, d);
+        continue;
+      }
       // 鏡頭那一側往下（SHELF）、沒有水面的沒支撐的邊（FOG）：先照落差往下、過了證據的範圍再一層架子（決定 25：架子上塞頂端接近地板的樹冠／岩塊）
-      const D = kind.depth, S = Math.max(D, R.shelf);
-      heights[i] = -(D * smooth(flat, flat + 0.45, d) + (S - D) * smooth(flat + LEDGE, flat + LEDGE + 2, d)) + (n - 0.5) * 0.9 * smooth(flat + LEDGE, flat + LEDGE + 2, d) - smooth(flat + 12, flat + 24, d) * 3;
+      const S = R.shelf, D = Math.min(kind.depth, S); // 再深的崖，鏡頭那一側一樣塞到架子的高度（決定 25：頂端接近地板的量體）
+      heights[i] = -(D * smooth(flat, flat + 0.45, d) + (S - D) * smooth(flat + LEDGE, flat + LEDGE + 2, d)) + (n - 0.5) * 0.9 - smooth(flat + 12, flat + 24, d) * 3;
       continue;
     }
     const dir = R.dir ? R.dir(x, y) : null; // 逐段的方向（"up"／"down"；之後照地圖外觀規格逐房覆寫用）：蓋過「鏡頭那一側往下、其他往上」
@@ -74,12 +79,14 @@ function upHeight(R, flat, d, n, n2) {
   return R.lip * smooth(flat, flat + 0.45, d) * (0.95 + n * 0.3) + R.climb * smooth(flat + 1.5, flat + 7, d) * (0.6 + n2 * 0.8) + smooth(flat + 4, flat + 14, d) * 1.6;
 }
 
-/** 往下的崖：補充包量到的落差（外側 0.5–3 單位的落點）。鏡頭那一側照這個落差畫到這麼遠，再往下一層架子。 */
-const LEDGE = 1.5;
+/** 低一層的地面離平的那一圈多遠（單位）升回地板以上、升到多高。 */
+const FAR_WALL = 12, FAR_H = 2.4;
+/** 鏡頭那一側往下的崖：第一道崖面照補充包量到的落差，再往外這麼遠開始往下到架子（同 #60 的形狀：落差＝relief.drop 時一模一樣）。 */
+const LEDGE = 0.6;
 /** 畫出來的落差的範圍（單位）：太淺看不出是崖、太深的（暮穗林量到 13、17）沒進霧裡就好。 */
 const DEPTH_MIN = 0.8, DEPTH_MAX = 9;
-/** 低障礙、同高不可走只管靠近邊的這一圈（單位，從邊外面那一格算）。 */
-const BAND_W = 1.4;
+/** 低障礙、同高不可走只管靠近邊的這一圈（單位，從邊外面那一格算；平的那一圈 1.5 之外大約再 1.4 單位）。 */
+const BAND_W = 2.4;
 
 /**
  * 逐邊分類 → 這個頂點的樣子（issue #63，SURFACE_RULES.md 的表＋使用者的決定 32）：{ surf, depth?, h? }；沒判定、沒資料＝null（照 #60 的規則）。
@@ -87,8 +94,8 @@ const BAND_W = 1.4;
  *   低障礙＝RIM（一階）、同高不可走＝FLAT，只在靠近邊的那一圈，再往外照最近的「決定遠處」的邊。
  */
 function classLook(field, i, notCamera, R) {
-  const { far, farP, band, bandP, bandD } = field;
-  if (band[i] && bandD[i] <= BAND_W) {
+  const { far, farP, farD, band, bandP, bandD } = field;
+  if (band[i] && bandD[i] <= BAND_W && bandD[i] <= farD[i]) { // 低障礙／同高不可走比任何「決定遠處」的邊都近才算
     if (band[i] - 1 === CLS.low_obstacle) return { surf: SURF.RIM, h: Math.min(1.6, Math.max(R.step, Math.round(bandP[i] / 10 / R.step) * R.step)) };
     return { surf: SURF.FLAT };
   }

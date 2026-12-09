@@ -10,24 +10,38 @@ import { buildClutter } from "./clutter.js";
 import { sceneOf, reliefOf } from "./scene_theme.js";
 import { SCENERY_LEAN } from "./scenery_fill.js";
 import { plantObstacles } from "./room_obstacles.js";
+import { MATS } from "./structures.js";
 
 /** 樹（高的景物立牌）後仰的角度：俯角的一半（docs/HD2D.md 決定 17）。three_post.js 用它從深度還原樹上的點。 */
 export const TREE_LEAN = SCENERY_LEAN;
 
 /**
  * world＝房間；atlas＝立牌的貼圖集（景物的像素圖放進去，後端照鍵拿）；scene＝場景主題（不給＝這間房的地面主題登記的那一份；測試可以給一份自己的）。
- * 回傳 { key, terrain, trees, frames, clutter }：
+ * 回傳 { key, terrain, trees, frames, clutter, structures? }：
  *   trees＝景物立牌，欄位跟英雄的立牌一樣（id、kind、frame、foot、size、anchor、flipX、lean、fade、sortY）再加 footH（腳底的地形高度）與 shade（明暗）；選用 light（會發光的景物）；
- *   frames＝景物立牌用到的格（鍵 → { w, h, ax, ay }）；clutter＝地面小物（clutter.js 的 { items, frames }；不跟景物立牌混在一起：影子、淡出只看 trees）。
+ *   frames＝景物立牌用到的格（鍵 → { w, h, ax, ay }）；clutter＝地面小物（clutter.js 的 { items, frames }；不跟景物立牌混在一起：影子、淡出只看 trees）；
+ *   structures＝構件的方塊（橋、階梯、木樁、船；structures.js，issue #63；沒有＝沒有這個鍵）、structureColors＝主題給構件的顏色。
  */
 export function buildScenery(world, { atlas, scene = sceneOf(world.room.theme) }) {
   const room = world.room, seed = world.roomSeed >>> 0;
   const terrain = buildTerrain(room, seed, reliefOf(scene, room)); // 高起來的邊緣（issue #60；場景主題沒寫 relief＝#32 的舊地形）
   const trees = [], used = new Map();
-  const ctx = { world, room, seed, terrain, atlas, trees, frames: used, px: PX };
+  const structures = []; // 構件（橋、階梯、木樁、船：structures.js，issue #63；場景主題的 plant 推進來，three_structures.js 建一張網格）
+  const ctx = { world, room, seed, terrain, atlas, trees, frames: used, px: PX, structures };
   scene.plant?.(ctx);
   plantObstacles(ctx); // 房間自己的障礙物（小洞補的樹／石頭、手做房間的樹石；區域主題已經蓋住的不重複放）：room_obstacles.js，issue #59
   trees.sort((a, b) => a.sortY - b.sortY || (a.id < b.id ? -1 : 1));
   const clutter = buildClutter(world, terrain, { atlas, scene }); // 地面小物（草叢；每個區域都有，顏色照主題）：clutter.js，issue #58
-  return { key: `${world.roomId}|${seed}`, terrain, trees, frames: used, clutter };
+  if (structures.length) clutter.items = clutter.items.filter((c) => !onDeck(structures, c.foot.x, c.foot.y)); // 橋面上不長草（issue #63）
+  return { key: `${world.roomId}|${seed}`, terrain, trees, frames: used, clutter, ...(structures.length ? { structures, structureColors: scene.structureColors } : {}) };
+}
+
+/** (x, y) 在不在某一塊橋面（構件的 deck）的佔地裡。 */
+function onDeck(boxes, x, y) {
+  for (const b of boxes) {
+    if (b.mat !== MATS.deck) continue;
+    const c = Math.cos(b.a), s = Math.sin(b.a), dx = x - b.x, dy = y - b.y;
+    if (Math.abs(dx * c + dy * s) <= b.w / 2 && Math.abs(-dx * s + dy * c) <= b.d / 2) return true;
+  }
+  return false;
 }
