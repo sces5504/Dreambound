@@ -1,4 +1,4 @@
-// HD-2D 地形補充包 V2 的逐邊表面分類（issue #63；施工筆記 docs/hd2d/R2_SURFACE_CLASSES.md）：
+// HD-2D 地形補充包 V2 的逐邊表面分類（issue #63；施工筆記 docs/hd2d/R2_SURFACE_CLASSES.md）（各項見下面的規則與細節）。
 // 紅燈時：訊息寫哪一間房、哪一段邊或哪一個構件。
 // 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「tests/hd2d_surfaces.test.mjs」。
 
@@ -11,6 +11,7 @@ import { buildScenery } from "../src/render/hd2d/scenery.js";
 import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { MATS } from "../src/render/hd2d/structures.js";
 import { onFloor } from "../src/render/hd2d/placed.js";
+import { vertexAt } from "../src/render/hd2d/relief_kit.js";
 import PLACEMENTS from "../src/content/scene_placements/inkcourt.js";
 import { nextU32 } from "../src/sim/rng.js";
 import { sharedContent, emptyRoom, zoneArena, advance, idle } from "./arena.mjs";
@@ -30,7 +31,7 @@ function terrainOf(id, seed = 4100) {
  */
 function samplesByClass(id, out = 2.5) {
   const { world, ter } = terrainOf(id), g = world.room.grid, by = {};
-  const at = (x, y) => Math.round((y - ter.y0) / ter.cell) * ter.cols + Math.round((x - ter.x0) / ter.cell);
+  const at = (x, y) => vertexAt(ter, x, y);
   for (const e of decodeRuns((DUSK.rooms[id] ?? INK.rooms[id]).runs)) {
     const x = (e.c + 0.5) * g.cell + DIRS[e.dir][0] * out, y = (e.r + 0.5) * g.cell + DIRS[e.dir][1] * out, k = at(x, y);
     (by[CLASSES[e.cls]] ??= []).push({ h: ter.heightAt(x, y), low: ter.low[k], mat: ter.mat[k], rise: ter.rise[k], cap: ter.cap[k], dist: ter.dist[k], e });

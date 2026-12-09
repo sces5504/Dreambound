@@ -1,4 +1,4 @@
-// 風桅群島（Zone_Sky，主題 "sky"）HD-2D 景物立牌的像素圖（issue #43；2026-12-09 照新做法重做，docs/hd2d/R6_WINDMAST.md）：
+// 風桅群島（Zone_Sky，主題 "sky"）HD-2D 景物立牌的像素圖（issue #43；2026-12-09 照新做法重做，docs/hd2d/R6_WINDMAST.md）（各項見下面的規則與細節）。
 // 呼叫者：zone_sky_scene.js（照擺放資料或補滿時挑一格）。node 裡可以跑（只用 PixelBuffer）。
 // 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_sky_scene_sprites.js」。
 

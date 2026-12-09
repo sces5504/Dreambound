@@ -1,4 +1,4 @@
-// HD-2D 五位特殊首領的首領房（手做的矩形房間：曙光囚庭、噬回燼場、星軌庭、殼巢、無星之庭）的場景（issue #45；src/render/zone_packs/zone_special_arena_scene.js、筆記 docs/hd2d/E6_PIVOTLIGHT.md、R8_PIVOTLIGHT.md）：
+// HD-2D 五位特殊首領的首領房（手做的矩形房間：曙光囚庭、噬回燼場、星軌庭、殼巢、無星之庭）的場景（issue #45；src/render/zone_packs/zone_special_arena_scene.js、筆記 docs/hd2d/E6_PIVOTLIGHT.md、R8_PIVOTLIGHT.md）（各項見下面的規則與細節）。
 // 紅燈時：訊息寫哪一間房、哪一個立牌。
 // 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「tests/hd2d_zone_special_arenas.test.mjs」。
 

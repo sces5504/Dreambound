@@ -13,6 +13,7 @@ import { buildScenery } from "../src/render/hd2d/scenery.js";
 import { sceneOf, reliefOf } from "../src/render/hd2d/scene_theme.js";
 import { FLAT } from "../src/render/hd2d/terrain.js";
 import { SURF } from "../src/render/hd2d/surface_field.js";
+import { vertexAt } from "../src/render/hd2d/relief_kit.js";
 import { createHd2dView } from "../src/render/hd2d/view.js";
 import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { ASSETS_DEFAULT } from "../src/content/assets.js";
@@ -168,9 +169,9 @@ export default {
         let inner = 0, low = 0;
         for (const j of p.cells) {
           const x = ((j % g.cols) + 0.5) * g.cell, y = (((j / g.cols) | 0) + 0.5) * g.cell;
-          if (ter.dist[ter.cols * (Math.round((y - ter.y0) / ter.cell)) + Math.round((x - ter.x0) / ter.cell)] < 2.5) continue; // 邊上平的那一圈
+          if (ter.dist[vertexAt(ter, x, y)] < 2.5) continue; // 邊上平的那一圈
           inner++;
-          const kk = ter.cols * Math.round((y - ter.y0) / ter.cell) + Math.round((x - ter.x0) / ter.cell), h = ter.heightAt(x, y);
+          const kk = vertexAt(ter, x, y), h = ter.heightAt(x, y);
           if (ter.surf[kk] === SURF.FLOOR_LOW ? h > -0.8 : h < 0.3) { low++; if (low === 1) bad.push(`${id}：包在中間的區塊 (${x}, ${y}) 高 ${h.toFixed(2)}`); }
         }
         if (!inner) continue;

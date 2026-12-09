@@ -1,4 +1,4 @@
-// 霜燧峰（Zone_SnowMountain，主題 "snowmountain"）HD-2D 景物立牌的像素圖（issue #42；重做 2026-12-09，docs/hd2d/R4_FROSTFLINT.md）：
+// 霜燧峰（Zone_SnowMountain，主題 "snowmountain"）HD-2D 景物立牌的像素圖（issue #42；重做 2026-12-09，docs/hd2d/R4_FROSTFLINT.md）（各項見下面的規則與細節）。
 // 呼叫者：zone_snowmountain_scene.js（照擺放資料或補滿時挑一格）。node 裡可以跑（只用 PixelBuffer）。
 // 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_snowmountain_scene_sprites.js」。
 

@@ -1,4 +1,4 @@
-// HD-2D 風桅群島（Zone_Sky，區域檔名 windmast，主題 "sky"）的場景（issue #43；做法 docs/hd2d/D1_ZONE_RECIPE.md；重做 docs/hd2d/R6_WINDMAST.md，舊做法 E4_WINDMAST.md）：
+// HD-2D 風桅群島（Zone_Sky，區域檔名 windmast，主題 "sky"）的場景（issue #43；做法 docs/hd2d/D1_ZONE_RECIPE.md；重做 docs/hd2d/R6_WINDMAST.md，舊做法 E4_WINDMAST.md）（各項見下面的規則與細節）。
 // 紅燈時：訊息寫哪一間房、哪一個立牌。測試的接縫＝buildScenery(world) 回傳的地形陣列（heights、surf、mat、walk、dist）與立牌、場景描述（同 #63 的測試）。
 // 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「tests/hd2d_zone_sky.test.mjs」。
 

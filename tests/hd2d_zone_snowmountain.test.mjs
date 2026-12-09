@@ -1,4 +1,4 @@
-// HD-2D 霜燧峰（Zone_SnowMountain，主題 "snowmountain"）的場景（issue #42；做法 docs/hd2d/D1_ZONE_RECIPE.md、筆記 docs/hd2d/E3_FROSTFLINT.md，重做 docs/hd2d/R4_FROSTFLINT.md）：
+// HD-2D 霜燧峰（Zone_SnowMountain，主題 "snowmountain"）的場景（issue #42；做法 docs/hd2d/D1_ZONE_RECIPE.md、筆記 docs/hd2d/E3_FROSTFLINT.md，重做 docs/hd2d/R4_FROSTFLINT.md）（各項見下面的規則與細節）。
 // 紅燈時：訊息寫哪一間房、哪一個立牌。
 // 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「tests/hd2d_zone_snowmountain.test.mjs」。
 

@@ -17,6 +17,7 @@ for (const z of zoneIds) ids.push(...zoneRoomIds(z, content));
 const ARENAS = ["lightJail", "mawden", "erebosnight", "obliviaxNest", "polarisStarless"];
 const arenaRooms = content.all("room").filter((d) => ARENAS.includes(d.params?.theme)).map((d) => d.id);
 ids.push(...arenaRooms);
+if (process.env.ALL_ROOMS) for (const d of content.all("room")) if (!ids.includes(d.id)) ids.push(d.id); // 加上手做的舊房間（rooms.js 等）
 const only = process.argv[4] ? new RegExp(process.argv[4]) : null;
 const res = {};
 const ta = (a) => sha(Buffer.from(a.buffer, a.byteOffset, a.byteLength));

@@ -1,4 +1,4 @@
-// HD-2D 寂鐘原（Zone_Despair，區域檔名 hushbell，主題 "despair"）的場景（issue #44；2026-12-09 照 #60／#63 的新做法重做；做法 docs/hd2d/D1_ZONE_RECIPE.md、筆記 docs/hd2d/R7_HUSHBELL.md）：
+// HD-2D 寂鐘原（Zone_Despair，區域檔名 hushbell，主題 "despair"）的場景（issue #44；2026-12-09 照 #60／#63 的新做法重做；做法 docs/hd2d/D1_ZONE_RECIPE.md、筆記 docs/hd2d/R7_HUSHBELL.md）（各項見下面的規則與細節）。
 // 紅燈時：訊息寫哪一間房、哪一個立牌。
 // 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「tests/hd2d_zone_despair.test.mjs」。
 
