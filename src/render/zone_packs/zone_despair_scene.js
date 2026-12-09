@@ -10,7 +10,7 @@
 //   地形貼圖：台地頂＝乾灰泥夾露出的石片；崖面＝一塊塊風化的粗岩（灰紫夾灰粉的風化色塊）；大石側面＝斜斜碎開的岩面；低一層的地面與架子＝灰燼碎石。霧＝暗的灰紫。
 // 呼叫者：zone_despair.js（區域包的 scenes 表）→ ZONE_SCENES → src/render/hd2d/scene_theme.js。介面見 scene_theme.js 檔頭；做法 docs/hd2d/D1_ZONE_RECIPE.md、施工筆記 docs/hd2d/R7_HUSHBELL.md。
 
-import { hash2, valueNoise, createVisualRng } from "../pixel.js";
+import { hash2, createVisualRng } from "../pixel.js";
 import { placeObjects, extents, onFloor } from "../hd2d/placed.js";
 import { fillScenery } from "../hd2d/scenery_fill.js";
 import { PITCH } from "../hd2d/camera.js";
@@ -19,7 +19,7 @@ import { placedStamps, shelfMasses, surfacesOf } from "../hd2d/relief_kit.js";
 import { SURF } from "../hd2d/surface_field.js";
 import { CLS } from "../hd2d/surface_codec.js";
 import {
-  paintAshBoulder, paintShard, paintRuinColumn, paintArch, paintSpire, paintBramble, paintCharredTree, paintAshShrub, paintAshChip,
+  paintAshBoulder, paintShard, paintRuinColumn, paintArch, paintSpire, paintBramble, paintAshenTree, paintAshShrub, paintAshChip,
 } from "./zone_despair_scene_sprites.js";
 import { paintGreatBell, paintBellFrame, paintBanner } from "./zone_despair_props.js";
 import PLACEMENTS from "../../content/scene_placements/hushbell.js";
@@ -66,9 +66,21 @@ const at = (o, a, u, v) => ({ x: o.x + u * Math.cos(a) - v * Math.sin(a), y: o.y
 
 /**
  * 一塊方石（中心 c、長 w、寬 d、朝向 a、高出地面 h）→ 構件的方塊（推進 out）：底埋進最低的地面一點、頂＝最高的地面＋h，再壓在視線上限以下（地形不淡出、構件也不淡出：靠它保證角色看得到）；
- * 鏡頭那一側頂端一律在地板以下；佔地碰到可走格、落在空洞裡、被地形埋住的不放。回傳放了沒有。
+ * 鏡頭那一側頂端一律在地板以下；落在空洞裡、被地形埋住的不放。佔地碰到可走格（貼著地板的牆腳、碎地板）就縮小、往離開地板的方向挪一點再試兩次，
+ * 不然地板邊留一個缺口（舊做法的坑：E5_HUSHBELL.md）。回傳放了沒有。
  */
 function stoneBlock(ter, out, c, w, d, a, h, mat = MATS.stone) {
+  if (tryBlock(ter, out, c, w, d, a, h, mat)) return true;
+  const g = (dx, dy) => ter.dist[vertex(ter, c.x + dx, c.y + dy)] ?? 0;
+  let ux = g(0.5, 0) - g(-0.5, 0), uy = g(0, 0.5) - g(0, -0.5);
+  const len = Math.hypot(ux, uy);
+  if (!len) return false;
+  ux /= len; uy /= len;
+  for (const [k, s] of [[0.7, 0.35], [0.5, 0.65]]) if (tryBlock(ter, out, { x: c.x + ux * s, y: c.y + uy * s }, w * k, d * k, a, h, mat)) return true;
+  return false;
+}
+
+function tryBlock(ter, out, c, w, d, a, h, mat) {
   const pts = [[0, 0], [-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([u, v]) => at(c, a, u * w, v * d));
   let gMin = Infinity, gMax = -Infinity, cap = Infinity;
   for (const p of pts) {
@@ -80,7 +92,7 @@ function stoneBlock(ter, out, c, w, d, a, h, mat = MATS.stone) {
   }
   let z1 = Math.min(gMax + h, cap);
   if (!ter.rise[vertex(ter, c.x, c.y)]) z1 = Math.min(z1, -0.12);
-  if (z1 - gMax < 0.25) return false;
+  if (z1 - gMin < 0.3) return false; // 至少露出最低那一角 0.3（靠著土坡的牆腳，上坡那一邊可以埋進去）
   out.push({ x: c.x, y: c.y, w, d, a, z0: gMin - 0.25, z1, mat });
   return true;
 }
@@ -144,7 +156,7 @@ const footprintAvoid = (objs) => (x, y, half = 0) => objs.some((o) => {
 // ---------------------------------------------------------------- 照擺放資料放的立牌
 
 // 畫法（placed.js 的 look）：大小的範圍收窄、變體 2 種，格才不會多（全區要放得進一頁貼圖集）
-const ROCK = { kind: "rock", key: "despair|rock", paint: paintAshBoulder, variants: 2, maxPiece: 3, minW: 1, maxW: 3, minH: 0.8, maxH: 2.4, top: 0.4 };
+const ROCK = { kind: "rock", key: "despair|rock", paint: paintAshBoulder, variants: 2, maxPiece: 2.5, minW: 1, maxW: 2.5, minH: 0.8, maxH: 2.4, top: 0.4 };
 const SHARD = { kind: "shard", key: "despair|shard", paint: paintShard, variants: 2, maxPiece: 3.5, minW: 1.5, maxW: 3.5, minH: 1.5, maxH: 4, top: 0.2 };
 const COLUMN = { kind: "column", key: "despair|column", paint: paintRuinColumn, variants: 2, minW: 1, maxW: 1.5, minH: 2, maxH: 5, top: 0.12, center: true };
 const ARCH = { kind: "arch", key: "despair|arch", paint: (w, h, v) => paintArch(w, h, v), variants: 2, maxPiece: 4, minW: 2, maxW: 3.5, minH: 2.5, maxH: 4, top: 0.1 };
@@ -165,9 +177,22 @@ export function look(o) {
   return ROCK; // 小的 Rock8A、ShattRocks 與其他
 }
 
-/** 南緣（腳底）落在地板上、中心不在地板上的（靠地板的牆腳石、導航網格為它挖了洞）：腳底改放在佔地中心，不然 placed.js 會整塊跳過、地板邊留一個缺口。 */
+/** 物件的佔地裡有沒有壓進地形的大石頂點（stamp 在平的那一圈裡不升高：貼著地板的大石壓不進去）。 */
+function stamped(ter, o) {
+  const { ex, ey } = extents(o.w, o.d, o.a);
+  for (let y = o.y - ey / 2; y <= o.y + ey / 2; y += ter.cell) for (let x = o.x - ex / 2; x <= o.x + ex / 2; x += ter.cell) {
+    const k = vertex(ter, x, y);
+    if (k >= 0 && k < ter.mat.length && ter.mat[k]) return true;
+  }
+  return false;
+}
+
+/**
+ * 照這間房的地形決定怎麼畫（placed.js 拿到的 look）：該壓進地形、卻貼著地板壓不進去的大石照舊畫成立牌（不然地板邊留一個缺口）；
+ * 南緣（腳底）落在地板上、中心不在地板上的（靠地板的牆腳石、導航網格為它挖了洞）：腳底改放在佔地中心，不然 placed.js 會整塊跳過。
+ */
 function onSlope(ter, o) {
-  const lk = look(o);
+  const lk = stampOf(o) && !stamped(ter, o) ? { ...(/^Sliced/.test(o.n) ? SHARD : ROCK), maxPiece: 6 } : look(o); // 不切塊：切開的那一塊常常落在地板上被跳過
   if (!lk || lk.center || lk.fixed) return lk;
   const { ey } = extents(o.w, o.d, o.a);
   return onFloor(ter, o.x, o.y + (ey / 2) * 0.85) ? { ...lk, center: true } : lk;
@@ -176,9 +201,9 @@ function onSlope(ter, o) {
 // ---------------------------------------------------------------- 補滿
 
 const cell = (key, paint, kind) => ({ key: `despair|fill|${key}`, paint, kind });
-const BOULDERS = [[40, 34, 0], [56, 44, 1], [30, 26, 2]].map(([w, h, v]) => cell(`rock|${w}x${h}|${v}`, () => paintAshBoulder(w, h, v), "rock"));
+const BOULDERS = [[40, 34, 0], [46, 38, 1], [30, 26, 2]].map(([w, h, v]) => cell(`rock|${w}x${h}|${v}`, () => paintAshBoulder(w, h, v), "rock"));
 const SHARDS = [[36, 56, 0], [28, 44, 1]].map(([w, h, v]) => cell(`shard|${w}x${h}|${v}`, () => paintShard(w, h, v), "shard"));
-const TREES = [[56, 80, 0], [64, 92, 1], [44, 64, 2]].map(([w, h, v]) => cell(`tree|${w}x${h}|${v}`, () => paintCharredTree(w, h, v), "tree"));
+const TREES = [[56, 80, 0], [64, 92, 1], [44, 64, 2]].map(([w, h, v]) => cell(`tree|${w}x${h}|${v}`, () => paintAshenTree(w, h, v), "tree"));
 const COLUMNS = [[20, 56, 0], [20, 40, 1]].map(([w, h, v]) => cell(`column|${w}x${h}|${v}`, () => paintRuinColumn(w, h, v), "column"));
 const BRAMBLES = [[40, 26, 0], [32, 22, 1], [48, 30, 2]].map(([w, h, v]) => cell(`bramble|${w}x${h}|${v}`, () => paintBramble(w, h, v), "bramble"));
 const SHRUBS = [[34, 24, 0], [26, 20, 1]].map(([w, h, v]) => cell(`shrub|${w}x${h}|${v}`, () => paintAshShrub(w, h, v), "shrub"));
@@ -186,7 +211,7 @@ const SPIRES = [[24, 48, 0]].map(([w, h, v]) => cell(`spire|${w}x${h}|${v}`, () 
 /** 架子上（−5）與低一層的地面要高的才冒得到地板邊：高的切片岩、高的焦黑枯樹（腳底到頂 88–104 像素）。 */
 const TALL = [
   ...[[36, 88, 3], [30, 100, 4], [40, 104, 5]].map(([w, h, v]) => cell(`shard|${w}x${h}|${v}`, () => paintShard(w, h, v), "shard")),
-  ...[[64, 100, 3]].map(([w, h, v]) => cell(`tree|${w}x${h}|${v}`, () => paintCharredTree(w, h, v), "tree")),
+  ...[[64, 100, 3]].map(([w, h, v]) => cell(`tree|${w}x${h}|${v}`, () => paintAshenTree(w, h, v), "tree")),
 ];
 
 /** 這間房補滿的樣子（照擺放資料裡有什麼）：近的一份、遠的一份（遠的都是大塊的）。每一份都帶高的（架子與低一層的地面用）。 */
@@ -345,40 +370,60 @@ const FACE = [[24, 22, 31], [41, 40, 54], [58, 54, 70], [78, 70, 87], [102, 92, 
 const WEATHER = [[96, 80, 88], [138, 115, 121]];
 const ROCKFACE = [[30, 28, 38], [48, 44, 58], [68, 62, 76], [96, 86, 98]];
 
-/**
- * 台地的崖面（天然的山壁）：一大塊一大塊不規則的粗岩（每塊 12–22 像素寬、一層 16 像素，每塊頂端低一點點：縫歪斜），每塊上緣與左緣受光、下緣與右緣暗；
- * 約三成是風化的灰粉色塊（規格「風化色塊」），偶爾一道細的直裂。x＝沿著崖、y＝往下（64 像素接得起來）。
- */
-function facePixel(x, y) {
-  const row = (Math.floor(y / 16)) & 3, ry = y % 16;
-  const shift = Math.floor(hash2(row, 0, 501) * 20), u = (x + shift) & 63;
-  let x0 = 0, col = 0, w = 0;
-  for (;;) { // 這一層的塊：從 0 開始照雜湊寬 12–22，最後一塊收到 64
-    w = 12 + Math.floor(hash2(col, row, 503) * 11);
-    if (x0 + w >= 64 - 6) { w = 64 - x0; break; }
-    if (u < x0 + w) break;
-    x0 += w; col++;
-  }
-  const rx = u - x0, top = Math.floor(hash2(col, row, 505) * 4), h = 16 - top;
-  if (ry < top) return FACE[0];
-  const vy = ry - top;
-  if (rx === 0 || vy === h - 1) return FACE[0]; // 縫
-  const weathered = hash2(col, row, 507) > 0.7, tone = 1 + Math.floor(hash2(col, row, 509) * 2);
-  const ramp = weathered ? [FACE[1], WEATHER[0], WEATHER[1], WEATHER[1].map((v) => v + 18)] : FACE.slice(1);
-  if (vy === 0 || rx === 1) return ramp[Math.min(3, tone + 1)]; // 上緣、左緣受光
-  if (vy >= h - 3 || rx === w - 1) return ramp[Math.max(0, tone - 1)]; // 下緣、右緣的影子
-  if (rx === Math.floor(hash2(col, row, 511) * (w - 4)) + 2 && hash2(col, row, 513) > 0.55) return FACE[0]; // 細的直裂
-  return hash2(x >> 1, y >> 1, 515) > 0.9 ? ramp[Math.max(0, tone - 1)] : ramp[tone];
+/** 接得起來的雜訊（64 像素一圈）：格大小 c（64 的因數）、雙線性內插、值 0–1。 */
+function tileNoise(x, y, c, salt) {
+  const n = 64 / c, fx = (((x % 64) + 64) % 64) / c, fy = (((y % 64) + 64) % 64) / c, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+  const h = (i, j) => hash2(((i % n) + n) % n, ((j % n) + n) % n, salt);
+  const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+  return (h(ix, iy) * (1 - sx) + h(ix + 1, iy) * sx) * (1 - sy) + (h(ix, iy + 1) * (1 - sx) + h(ix + 1, iy + 1) * sx) * sy;
 }
 
-/** 大石的側面：斜斜碎開的岩面（跟台地的粗岩分開；補充包「天然山壁與人工牆不要同一種方石塊」，石牆是構件的石塊）、縫裡一點灰粉。 */
+/** 64×64 裡 n×n 個抖動很大的中心（接得起來的 Voronoi）：每塊一個切面（tone 0–2）、塊與塊之間的縫只有一部分畫出來（seam）。 */
+const sitesOf = (n, salt) => Array.from({ length: n * n }, (_, i) => ({
+  x: ((i % n) + 0.1 + hash2(i, 1, salt) * 0.8) * (64 / n), y: (Math.floor(i / n) + 0.1 + hash2(i, 2, salt) * 0.8) * (64 / n),
+  tone: Math.floor(hash2(i, 3, salt) * 3), i,
+}));
+/** (x, y) 最近與第二近的切面（環狀距離，64 一圈；sx 橫向拉長）：{ a, b, edge＝離交界多遠 }。 */
+function facetAt(sites, x, y, sx = 1) {
+  let a = null, b = null, da = Infinity, db = Infinity;
+  for (const s of sites) {
+    const dx = ((x - s.x + 96) % 64) - 32, dy = ((y - s.y + 96) % 64) - 32, d = Math.hypot(dx / sx, dy);
+    if (d < da) { db = da; b = a; da = d; a = s; } else if (d < db) { db = d; b = s; }
+  }
+  return { a, b, edge: db - da };
+}
+const FACE_SITES = sitesOf(3, 501), ROCK_SITES = sitesOf(4, 521);
+/** 交界那一段要不要畫縫（每一對切面一個雜湊：大約一半的交界只看得出明暗不同，不是一圈圈的砌縫）。 */
+const seamed = (a, b, salt) => hash2(Math.min(a.i, b.i), Math.max(a.i, b.i), salt) > 0.45;
+
+/**
+ * 台地的崖面（天然的山壁，規格「粗岩與風化色塊」）：幾個很大、不規則的岩面（照雜湊各一個明暗），交界只有一部分是暗的裂縫（裂縫上側一條亮），
+ * 其他交界只看得出明暗不同；岩面上一兩道直的細節理、灰粉的風化色塊是一片片的雜訊（不是整塊）。x＝沿著崖、y＝往下（64 像素接得起來）。
+ */
+function facePixel(x, y) {
+  const wob = (tileNoise(x, y, 8, 517) - 0.5) * 5;
+  const { a, b, edge } = facetAt(FACE_SITES, x + wob, y - wob * 0.4, 1.35);
+  const seam = seamed(a, b, 523);
+  if (seam && edge < 1.1) return FACE[0];
+  let t = 1 + a.tone;
+  if (seam && edge < 2.2 && y < a.y) t += 1; // 裂縫上側受光
+  const joint = (x + Math.round(a.x * 7)) % 23 === 0 && hash2(a.i, y >> 3, 525) > 0.4; // 直的細節理（斷斷續續）
+  if (joint) t -= 1;
+  if (hash2(x >> 1, y >> 1, 515) > 0.92) t -= 1;
+  const weathered = tileNoise(x, y, 8, 527) * 0.6 + tileNoise(x, y, 4, 529) * 0.4 > 0.66; // 風化色塊（一小片一小片）
+  if (weathered && t >= 1) return WEATHER[Math.min(1, t - 1)].map((v, j) => v * 0.85 + FACE[t][j] * 0.15);
+  return FACE[Math.max(0, Math.min(4, t))];
+}
+
+/** 大石的側面：比崖面小一號的切面（4×4、明暗差大一點）、交界只有一部分是縫、偶爾一道斜裂；縫裡一點灰粉。跟崖面、構件的方石都不同。 */
 function rockfacePixel(x, y) {
-  const band = y >> 3, ry = y & 7, u = (x + band * 5 + (ry >> 1) + 64) & 63, bx = u >> 4, rx = u & 15;
-  if (ry === 0 || rx === 0) return hash2(x, y, 321) > 0.85 ? WEATHER[0] : ROCKFACE[0];
-  const tone = 1 + Math.floor(hash2(bx, band, 323) * 2);
-  if (ry === 1) return ROCKFACE[Math.min(3, tone + 1)];
-  if (ry === 7) return ROCKFACE[Math.max(0, tone - 1)];
-  return hash2(x >> 1, y >> 1, 325) > 0.93 ? ROCKFACE[3] : ROCKFACE[tone];
+  const wob = (tileNoise(x, y, 8, 531) - 0.5) * 4;
+  const { a, b, edge } = facetAt(ROCK_SITES, x + wob, y + wob * 0.3, 1.2);
+  if (seamed(a, b, 533) && edge < 1) return hash2(x, y, 321) > 0.85 ? WEATHER[0] : ROCKFACE[0];
+  let t = a.tone + 1;
+  if (edge < 2 && y < a.y && x < a.x) t += 1; // 左上的稜受光
+  if (hash2(x >> 1, y >> 1, 325) > 0.93) t -= 1;
+  return ROCKFACE[Math.max(0, Math.min(3, t))];
 }
 
 /**
@@ -405,8 +450,8 @@ function terrainPixel(T, kind, x, y) {
     const b = T.dirt[Math.min(2, Math.floor(n * 2.2 + fine * 0.5))], k = (crack ? 0.55 : 0.78) + fine * 0.08;
     return [b[0] * k, b[1] * k, b[2] * k];
   }
-  if (kind === "rock") { // 大石的頂面：灰石，一片片灰粉的風化色塊
-    if (valueNoise(x / 10, y / 8, 61) > 0.66) return fine > 0.5 ? WEATHER[1] : WEATHER[0];
+  if (kind === "rock") { // 大石的頂面：灰石，零星幾片灰粉的風化色塊
+    if (tileNoise(x, y, 8, 61) * 0.6 + tileNoise(x, y, 4, 63) * 0.4 > 0.68) return fine > 0.6 ? WEATHER[1] : WEATHER[0];
     return [ROCKFACE[1], ROCKFACE[2], ROCKFACE[3]][Math.min(2, Math.floor(n * 2 + fine * 0.8))];
   }
   if (kind === "pool") return [16, 14, 20]; // 這一區沒有水面（沒支撐的邊是霧）；留一個暗色
@@ -458,7 +503,7 @@ export const DESPAIR_SCENE = {
     dropBad(ctx, from);
     const marks = placeObjects(ctx, landmarks(ctx), (o) => LANDMARK[o.k], { idPrefix: "landmark" });
     const flavorName = flavorOf(objects), flavor = FLAVORS[flavorName];
-    placeObjects(ctx, holeFillers(ctx), () => HOLE_OF[flavorName], { idPrefix: "hole" });
+    placeObjects(ctx, holeFillers(ctx), (o) => (ter.mat[vertex(ter, o.x, o.y)] ? HOLE.rubble : HOLE_OF[flavorName]), { idPrefix: "hole" }); // 洞邊是矮石緣的放碎石（植物不長在石頭上）
     const onBlock = footprintAvoid(blocks), onStone = footprintAvoid(stones);
     const bad = (x, y) => { const k = vertex(ter, x, y); return ter.mat?.[k] === 1 || ter.surf?.[k] === SURF.FOG || ter.surf?.[k] === SURF.RIM; };
     const taken = (x, y, half) => placed.avoid(x, y, half) || marks.avoid(x, y, half + 1.5) || onBlock(x, y, half) || onStone(x, y, half) || bad(x, y);

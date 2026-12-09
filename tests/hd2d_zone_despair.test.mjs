@@ -50,6 +50,14 @@ const listOf = (room) => PLACEMENTS[room.replace("room.spec_", "")];
 /** 物件畫出來的立牌（切塊的每一塊腳底都在佔地裡＋半格）。 */
 const drawnNear = (props, o) => { const { ex, ey } = extents(o.w, o.d, o.a); return props.some((b) => Math.abs(b.foot.x - o.x) <= ex / 2 + 0.5 && Math.abs(b.foot.y - o.y) <= ey / 2 + 0.5); };
 const topOf = (b) => b.size.h * b.anchor.y * Math.cos((b.lean * Math.PI) / 180);
+/** 方盒（構件）的中心在物件的佔地裡（＋半格）。 */
+const boxesIn = (boxes = [], o) => { const { ex, ey } = extents(o.w, o.d, o.a); return boxes.filter((s) => Math.abs(s.x - o.x) <= ex / 2 + 0.5 && Math.abs(s.y - o.y) <= ey / 2 + 0.5); };
+/** 物件的佔地裡有壓進地形的大石（mat）頂點。 */
+const stampedIn = (ter, o) => { const { ex, ey } = extents(o.w, o.d, o.a); for (let y = o.y - ey / 2; y <= o.y + ey / 2; y += ter.cell) for (let x = o.x - ex / 2; x <= o.x + ex / 2; x += ter.cell) { const k = vertexOf(ter, x, y); if (k >= 0 && k < ter.mat.length && ter.mat[k]) return true; } return false; };
+/** 站得住的地方：不在可走格、不在空洞、不在大石上、不比地板低（鏡頭那一側往下的地方不算）。 */
+const standable = (ter, x, y) => { const k = vertexOf(ter, x, y); return !ter.walk[k] && ter.surf?.[k] !== SURF.FOG && !ter.mat[k] && ter.heights[k] >= -0.05; };
+/** 這一區自己的植物。 */
+const PLANTS = new Set(["tree", "shrub", "bramble"]);
 
 /** 被可走格整個包住（不碰到房間邊）的不可走小塊（< 400 格）：每塊回傳格的序號。 */
 function enclosedHoles(g) {
@@ -86,19 +94,36 @@ export default {
     t.eq(atlas.pages.length, 1, `全區 ${atlas.size} 格（${counts.join(" ")}）`);
   },
 
-  "照規格包的擺放資料放：亂石峽谷的大石與切片岩、石牆房的矮石牆與骨質尖塔、廢墟的斷柱與拱與碎牆與台基": (t) => {
-    const kinds = (room) => { const k = {}; for (const b of placedOf(sceneryOf(room).sc)) k[b.kind] = (k[b.kind] ?? 0) + 1; return k; };
-    const canyon = kinds("room.spec_0130");
-    t.ok(canyon.rock >= 20 && canyon.shard >= 10, `0130 亂石峽谷 ${JSON.stringify(canyon)}`);
-    const walled = kinds("room.spec_0137");
-    t.ok(walled.lowWall >= 20 && walled.spire >= 2, `0137 石牆房 ${JSON.stringify(walled)}`);
-    const ruins = kinds("room.spec_0140");
-    t.ok(ruins.column >= 10 && ruins.arch >= 10 && ruins.ruinWall >= 20 && ruins.plinth >= 3, `0140 廢墟 ${JSON.stringify(ruins)}`);
-    const sc = sceneryOf("room.spec_0140").sc;
-    t.ok(placedOf(sc).every((b) => b.lean === sc.trees[0].lean), "擺放的立牌跟補滿的同一個後仰（決定 17）");
+  "照規格包的擺放資料放：亂石峽谷的大石壓進地形、切片岩是立牌；石牆房的矮石牆是 3D 石塊、骨質尖塔是立牌；廢墟的斷柱與拱是立牌，碎牆與台基是 3D 石塊": (t) => {
+    const kinds = (sc) => { const k = {}; for (const b of placedOf(sc)) k[b.kind] = (k[b.kind] ?? 0) + 1; return k; };
+    const boxesOf = (sc, room, re) => listOf(room).filter((o) => re.test(o.n)).reduce((a, o) => a + boxesIn(sc.structures, o).length, 0);
+    const canyon = sceneryOf("room.spec_0130").sc, ck = kinds(canyon);
+    t.ok(canyon.terrain.mat.reduce((a, v) => a + v, 0) > 500 && ck.shard >= 4, `0130 亂石峽谷：大石頂點 ${canyon.terrain.mat.reduce((a, v) => a + v, 0)}、${JSON.stringify(ck)}`);
+    t.ok(!placedOf(canyon).some((b) => b.kind === "rock" && b.size.w > 3), "0130：沒有寬 > 3 的岩石立牌（大的壓進地形）");
+    const walled = sceneryOf("room.spec_0137").sc, wk = kinds(walled), walls = boxesOf(walled, "room.spec_0137", /^Stone_Wall/);
+    t.ok(walls >= 20 && wk.spire >= 2 && !wk.lowWall, `0137 石牆房：矮石牆的石塊 ${walls}、${JSON.stringify(wk)}`);
+    const ruins = sceneryOf("room.spec_0140").sc, rk = kinds(ruins);
+    const rw = boxesOf(ruins, "room.spec_0140", /^(Broken_Wall|Broken_Entrance)/), pl = boxesOf(ruins, "room.spec_0140", /^Base_Broken/);
+    t.ok(rk.column >= 10 && rk.arch >= 10 && rw >= 40 && pl >= 6 && !rk.ruinWall && !rk.plinth, `0140 廢墟 ${JSON.stringify(rk)}、碎牆石塊 ${rw}、台基石塊 ${pl}`);
+    t.ok(placedOf(ruins).every((b) => b.lean === ruins.trees[0].lean), "擺放的立牌跟補滿的同一個後仰（決定 17）");
   },
 
-  "靠地板的擋路物件（土坡上、離地板 1.5 單位以內，導航網格為它挖了洞；南緣不在鏡頭那一側）都畫出來：台基、碎地板、斷口、骨質結構、大石、牆": (t) => {
+  "3D 石塊（構件）不擋路也不擋角色：不壓在可走格上、頂端不超過視線上限、鏡頭那一側頂端在地板以下；每間房 ≤ 1500 塊": (t) => {
+    for (const room of ["room.spec_0137", "room.spec_0140", "room.spec_0141", "room.spec_0152", BOSS_ROOM]) {
+      const { sc } = sceneryOf(room), ter = sc.terrain, bad = [];
+      sc.structures ??= [];
+      t.ok(sc.structures.length > 20 && sc.structures.length <= 1500, `${room}：${sc.structures.length} 塊`);
+      for (const s of sc.structures) {
+        const k = vertexOf(ter, s.x, s.y);
+        if (ter.walk[k]) bad.push(`(${s.x.toFixed(1)}, ${s.y.toFixed(1)}) 在可走格上`);
+        else if (s.z1 > ter.cap[k] + 0.05) bad.push(`(${s.x.toFixed(1)}, ${s.y.toFixed(1)}) 頂 ${s.z1.toFixed(2)} > 視線上限 ${ter.cap[k].toFixed(2)}`);
+        else if (!ter.rise[k] && s.z1 > -0.1) bad.push(`(${s.x.toFixed(1)}, ${s.y.toFixed(1)}) 鏡頭那一側頂 ${s.z1.toFixed(2)}`);
+      }
+      t.ok(!bad.length, `${room}：${bad.length} 塊\n    ${bad.slice(0, 6).join("\n    ")}`);
+    }
+  },
+
+  "靠地板的擋路物件（土坡上、離地板 1.5 單位以內，導航網格為它挖了洞；南緣不在鏡頭那一側）都畫出來（立牌、3D 石塊或壓進地形的大石）：台基、碎地板、斷口、骨質結構、大石、牆": (t) => {
     let checked = 0;
     const miss = [];
     for (const id of Object.keys(PLACEMENTS)) {
@@ -110,7 +135,7 @@ export default {
         const s = vertexOf(ter, o.x, o.y + (extents(o.w, o.d, o.a).ey / 2) * 0.85);
         if (!ter.rise[s] && !ter.walk[s]) continue; // 南緣在鏡頭那一側（地板外往下掉的那一圈）：照決定 18 不放高的東西
         checked++;
-        if (!drawnNear(props, o)) miss.push(`${room}：${o.n} @(${o.x}, ${o.y})`);
+        if (!drawnNear(props, o) && !boxesIn(sc.structures, o).length && !stampedIn(ter, o)) miss.push(`${room}：${o.n} @(${o.x}, ${o.y})`);
       }
     }
     t.ok(checked >= 150, `檢查了 ${checked} 個`);
@@ -147,29 +172,81 @@ export default {
     }
   },
 
-  "鏡頭那一側是深色的空洞：斷崖底下不種東西；斷崖貼圖比土坡暗；往下的霧是暗的灰紫": (t) => {
-    for (const room of ["room.spec_0130", "room.spec_0140", START_ROOM, BOSS_ROOM]) {
+  "鏡頭那一側的架子塞滿頂端接近地板的粗岩、切片岩與灰枯樹（決定 25；往下的崖多的 0135、0140、首領房：地板南緣往南 2.5–6 單位有架子的欄六成以上，頂端 −0.9～−0.05）": (t) => {
+    for (const room of ["room.spec_0135", "room.spec_0140", BOSS_ROOM]) {
       const { sc } = sceneryOf(room), ter = sc.terrain;
-      const pit = sc.trees.filter((b) => { const k = vertexOf(ter, b.foot.x, b.foot.y); return !ter.rise[k] && !ter.walk[k]; });
-      t.eq(pit.length, 0, `${room}：斷崖底下的立牌 ${pit.slice(0, 3).map((b) => b.id).join(", ")}`);
+      let cols = 0, filled = 0;
+      for (let c = 0; c < ter.cols; c += 4) {
+        let edge = -1;
+        for (let r = ter.rows - 1; r >= 0; r--) if (ter.walk[r * ter.cols + c]) { edge = r; break; }
+        if (edge < 0) continue;
+        const ks = [];
+        for (let r = edge + 1; r < Math.min(ter.rows, edge + 13); r++) { const k = r * ter.cols + c; if (ter.surf[k] === SURF.SHELF && ter.dist[k] >= 2.5) ks.push(k); }
+        if (ks.length < 3) continue;
+        cols++;
+        const x = ter.x0 + c * ter.cell, ys = ks.map((k) => ter.y0 + Math.floor(k / ter.cols) * ter.cell);
+        const mass = ks.some((k) => ter.mat[k] && ter.heights[k] >= -0.9 && ter.heights[k] <= -0.05);
+        const tall = sc.trees.some((b) => Math.abs(b.foot.x - x) < 1.2 && b.foot.y >= ys[0] - 0.5 && b.foot.y <= ys[ys.length - 1] + 0.5 && b.footH + topOf(b) >= -0.9 && b.footH + topOf(b) <= -0.05);
+        if (mass || tall) filled++;
+      }
+      t.ok(cols >= 8 && filled / cols >= 0.6, `${room}：南邊架子 ${filled}/${cols} 欄塞了頂端接近地板的東西`);
     }
-    const theme = sceneOf("despair"), T = themeOf({ theme: "despair" });
-    const mean = (kind) => { let s = 0; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const p = theme.terrainPixel(T, kind, x, y); s += p[0] + p[1] + p[2]; } return s / 4096 / 3; };
-    t.ok(mean("cliff") < mean("moss") * 0.7, `斷崖 ${mean("cliff").toFixed(0)} 比土坡 ${mean("moss").toFixed(0)} 暗`);
-    const fog = describe(worldOf("room.spec_0130"), 1).post.fog;
-    t.ok(fog.color[2] >= fog.color[1] && fog.color[0] + fog.color[1] + fog.color[2] < 0.9, `霧的顏色 ${fog.color}`);
   },
 
-  "規格的地標：首領房北邊土坡上的無舌巨鐘、起點的歪斜小鐘架、商人房的白布旗（都站在土坡上）": (t) => {
+  "往下的霧是暗的灰紫；低一層的地面與架子（cliff）比台地頂（moss）暗；架子上的東西不糊（景深 pitNear ≥ 3）": (t) => {
+    const theme = sceneOf("despair"), T = themeOf({ theme: "despair" });
+    const mean = (kind) => { let s = 0; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const p = theme.terrainPixel(T, kind, x, y); s += p[0] + p[1] + p[2]; } return s / 4096 / 3; };
+    t.ok(mean("cliff") < mean("moss") * 0.85, `低處 ${mean("cliff").toFixed(0)} 比台地頂 ${mean("moss").toFixed(0)} 暗`);
+    const post = describe(worldOf("room.spec_0130"), 1).post;
+    t.ok(post.fog.color[2] >= post.fog.color[1] && post.fog.color[0] + post.fog.color[1] + post.fog.color[2] < 0.9, `霧的顏色 ${post.fog.color}`);
+    t.ok(theme.light.dof.pitNear >= 3, `景深 pitNear ${theme.light.dof.pitNear}`);
+  },
+
+  "使用者點名：植物是這一區自己的（灰枯樹、灰粉枯灌木、荊棘），不長在大石與 3D 石塊上；景物的格都是 despair| 開頭（不借別區、不用共用的岩石畫法）；台地頂與崖面的貼圖不是一排排的磚縫": (t) => {
+    for (const room of ["room.spec_0130", "room.spec_0137", "room.spec_0140", "room.spec_0144", BOSS_ROOM, START_ROOM]) {
+      const { atlas, sc } = sceneryOf(room), ter = sc.terrain;
+      const foreign = [...sc.frames.keys()].filter((k) => !k.startsWith("despair|"));
+      t.ok(!foreign.length, `${room}：不是寂鐘原的格 ${foreign.slice(0, 4).join("、")}`);
+      const onRock = sc.trees.filter((b) => PLANTS.has(b.kind) && (ter.mat[vertexOf(ter, b.foot.x, b.foot.y)] || (sc.structures ?? []).some((s) => Math.hypot(s.x - b.foot.x, s.y - b.foot.y) < Math.min(s.w, s.d) / 2)));
+      t.ok(!onRock.length, `${room}：長在石頭上的植物 ${onRock.slice(0, 4).map((b) => b.id).join("、")}`);
+      for (const key of new Set(sc.trees.filter((b) => PLANTS.has(b.kind)).map((b) => b.frame))) { // 沒有綠色
+        const f = atlas.peek(key), page = atlas.pages[f.page], S = atlas.pageSize;
+        let px = 0, green = 0;
+        for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+          const o = ((f.y + y) * S + f.x + x) * 4, [r, g, b, a] = page.data.subarray(o, o + 4);
+          if (a < 128 || r + g + b < 3 * 40) continue;
+          px++;
+          if (g > r + 6 && g > b) green++;
+        }
+        t.ok(px > 20 && green / px < 0.02, `${key}：${px} 像素裡 ${green} 個偏綠`);
+      }
+    }
+    const theme = sceneOf("despair"), T = themeOf({ theme: "despair" }), lum = (p) => p[0] * 0.3 + p[1] * 0.55 + p[2] * 0.15;
+    // 一排裡超過一成五的像素比上下兩排都暗 15%＝一道橫的灰縫；相鄰的幾排算同一道（斜的裂縫）。砌的石、磚、石板每 8–16 像素一道（hd2d 9daec9b 的 WIP 崖面量到 4 道、大石側面 8 道）
+    for (const kind of ["moss", "face", "rockface"]) {
+      const px = (x, y) => lum(theme.terrainPixel(T, kind, x & 63, y & 63)), seams = [];
+      let prev = false;
+      for (let y = 0; y < 64; y++) {
+        let dark = 0;
+        for (let x = 0; x < 64; x++) if (px(x, y) < px(x, y - 1) * 0.85 && px(x, y) < px(x, y + 1) * 0.85) dark++;
+        const seam = dark > 64 * 0.15;
+        if (seam && !prev) seams.push(y);
+        prev = seam;
+      }
+      t.ok(seams.length <= 1, `${kind} 的圖樣有 ${seams.length} 道橫的灰縫（${seams.join(", ")}）：看起來像磚牆`);
+    }
+  },
+
+  "規格的地標：首領房北邊台地上的無舌巨鐘、起點的歪斜小鐘架、商人房的白布旗（都站得住：不在地板、空洞、大石上，不比地板低）": (t) => {
     const boss = sceneryOf(BOSS_ROOM), ter = boss.sc.terrain, at = boss.world.room.layout.arena.at;
     const bell = boss.sc.trees.filter((b) => b.kind === "greatBell");
     t.eq(bell.length, 1, "首領房一口巨鐘");
-    t.ok(bell[0].foot.y < at[1] && ter.rise[vertexOf(ter, bell[0].foot.x, bell[0].foot.y)] && bell[0].footH > 0.2, `巨鐘在場地北邊的土坡上（${bell[0].foot.x.toFixed(1)}, ${bell[0].foot.y.toFixed(1)}；場地中心 ${at}）`);
-    const frame = sceneryOf(START_ROOM).sc.trees.filter((b) => b.kind === "bellFrame");
-    t.ok(frame.length === 1 && frame[0].footH > 0.2, `${START_ROOM} 一座小鐘架在土坡上`);
+    t.ok(bell[0].foot.y < at[1] && ter.rise[vertexOf(ter, bell[0].foot.x, bell[0].foot.y)] && bell[0].footH > 0.2, `巨鐘在場地北邊的台地上（${bell[0].foot.x.toFixed(1)}, ${bell[0].foot.y.toFixed(1)}；高 ${bell[0].footH.toFixed(2)}；場地中心 ${at}）`);
+    const start = sceneryOf(START_ROOM).sc, frame = start.trees.filter((b) => b.kind === "bellFrame");
+    t.ok(frame.length === 1 && standable(start.terrain, frame[0].foot.x, frame[0].foot.y), `${START_ROOM} 一座小鐘架站得住`);
     for (const room of zone.params.roomPools.merchant) {
-      const flags = sceneryOf(room).sc.trees.filter((b) => b.kind === "banner");
-      t.ok(flags.length >= 1 && flags.every((b) => b.footH > 0.2), `${room} 有白布旗（${flags.length}）`);
+      const sc = sceneryOf(room).sc, flags = sc.trees.filter((b) => b.kind === "banner");
+      t.ok(flags.length >= 1 && flags.every((b) => standable(sc.terrain, b.foot.x, b.foot.y)), `${room} 有白布旗、站得住（${flags.map((b) => `(${b.foot.x.toFixed(1)}, ${b.foot.y.toFixed(1)}) 高 ${b.footH.toFixed(2)}`).join("、")}）`);
     }
   },
 
