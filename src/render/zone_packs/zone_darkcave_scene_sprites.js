@@ -299,11 +299,17 @@ export function paintShoring(w, h, variant, broken = false) {
     for (let x = x0 - 1; x < x0 + w + 1; x++) for (let y = 1; y < by + post * 0.7; y++) b.set(x, y, y === 1 ? WOOD[3] : y > by ? WOOD[1] : (x + y * 2) % 9 === 0 ? WOOD[1] : WOOD[2]);
     for (const s of [1, -1]) { const ax = s > 0 ? x0 + post : x0 + w - post - 1; b.line(ax, by + post, ax + s * post * 1.6, by + 1, WOOD[2], 2); } // 角落的斜撐
     for (const x of [x0 + 1, x0 + w - 2]) b.set(x, by - 1, IRON[3]); // 釘
-  } else { // 橫樑從左柱頂斜斜垂下來
-    const ex = x0 + w * (0.55 + hash2(variant, 4, 90) * 0.2), ey = base * (0.45 + hash2(variant, 5, 90) * 0.2);
-    b.line(x0 + 1, 2, ex, ey, WOOD[2], Math.max(2, Math.round(post * 0.7)));
-    b.line(x0 + 1, 1, ex, ey - 1, WOOD[3], 1);
-    for (let y = ey + 1; y < base - 1; y += 2) b.set(Math.round(ex - 1 + ((y - ey) / (base - ey)) * 2), y, IRON[2]); // 垂下的鐵鏈（一節一節）
+  } else { // 橫樑斷在中間：左半截還架在左柱上、往下垂一點，斷口參差；右半截掉在右柱腳邊
+    const ex = Math.round(x0 + w * (0.5 + hash2(variant, 4, 90) * 0.18)), sag = Math.round(2 + h * 0.08);
+    for (let x = x0 - 1; x <= ex; x++) {
+      const yy = 1 + Math.round(((x - x0) / Math.max(1, ex - x0)) ** 2 * sag), thick = Math.round(post * 0.8);
+      const jag = x > ex - 3 ? Math.floor(hash2(x, variant, 97) * 3) : 0; // 斷口
+      for (let y = yy + jag; y < yy + thick; y++) b.set(x, y, y === yy + jag ? WOOD[3] : y === yy + thick - 1 ? WOOD[0] : (x + y * 2) % 9 === 0 ? WOOD[1] : WOOD[2]);
+    }
+    for (let y = 2 + sag + post; y < base - 2; y += 2) b.set(ex - 1, y, IRON[2]); // 垂下的鐵鏈（一節一節）
+    const fx = Math.round(x0 + w - post * 2.6); // 掉下來的半截橫樑斜靠在右柱腳
+    b.line(fx, base - 1, x0 + w - post, base - Math.round(h * 0.28), WOOD[2], Math.max(2, Math.round(post * 0.7)));
+    b.line(fx, base - 2, x0 + w - post, base - Math.round(h * 0.28) - 1, WOOD[3], 1);
   }
   for (const px of [x0 + post / 2, x0 + w - post / 2]) for (let i = 0; i < 3; i++) b.ellipse(px + (i - 1) * 2.5, base - 1 - (i === 1 ? 1 : 0), 2.4, 1.6, i === 1 ? ROCK[4] : ROCK[3]); // 崩落的碎石：靠著柱腳的一小堆
   b.outline(OUTLINE);
