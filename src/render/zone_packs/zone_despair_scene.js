@@ -35,8 +35,8 @@ const SKIP = /Webs|Liana|Brick|Tower/;
 
 // ---------------------------------------------------------------- 壓進地形的大石、3D 石塊構件
 
-/** 壓進地形的大石：Rock8A、ShattRocks、SlicedRocksGath_M1（長邊 ≥ 2.2、高 ≥ 0.8）；高出所在地形 1.2–5。小的照舊是立牌。 */
-export const stampOf = (o) => (/^(Rock8A|ShattRocks|SlicedRocksGath_M)/.test(o.n) && Math.max(o.w, o.d) >= 2.2 && o.h >= 0.8 && o.b <= FLOATING_B ? { h: Math.min(Math.max(o.h, 1.2), 5) } : null);
+/** 壓進地形的大石：Rock8A、ShattRocks、SlicedRocksGath_M1（長邊 ≥ 3、高 ≥ 0.8；小的一堆壓進去從上面看是一片碎）；高出所在地形 1.2–5。小的照舊是立牌。 */
+export const stampOf = (o) => (/^(Rock8A|ShattRocks|SlicedRocksGath_M)/.test(o.n) && Math.max(o.w, o.d) >= 3 && o.h >= 0.8 && o.b <= FLOATING_B ? { h: Math.min(Math.max(o.h, 1.2), 5) } : null);
 /** 很大的岩堆（長邊 > BIG）切成約 PIECE 單位的幾塊、高低不一（Rock8A 最長 15）。 */
 const BIG = 8, PIECE = 5;
 function splitBig(objects) {
@@ -112,7 +112,7 @@ function ruinBlocks(ter, objects, out) {
     const seed = Math.round(o.x * 13 + o.y * 7);
     const n0 = out.length;
     if (kind === "lowWall" || kind === "ruinWall") {
-      const wall = kind === "lowWall", seg = wall ? 1.3 : 0.9, n = Math.max(1, Math.round(L / seg)), t = Math.min(wall ? 0.9 : 1.1, Math.max(0.55, T));
+      const wall = kind === "lowWall", seg = wall ? 1.4 : 1.15, n = Math.max(1, Math.round(L / seg)), t = Math.min(wall ? 0.9 : 1.1, Math.max(0.55, T));
       const H = wall ? Math.min(1.5, Math.max(0.8, o.h)) : Math.min(3.2, Math.max(1.2, o.h));
       for (let i = 0; i < n; i++) {
         const r = hash2(i, seed, 211);
@@ -214,13 +214,17 @@ const TALL = [
   ...[[64, 100, 3]].map(([w, h, v]) => cell(`tree|${w}x${h}|${v}`, () => paintAshenTree(w, h, v), "tree")),
 ];
 
-/** 這間房補滿的樣子（照擺放資料裡有什麼）：近的一份、遠的一份（遠的都是大塊的）。每一份都帶高的（架子與低一層的地面用）。 */
+/** 這間房補滿台地的樣子（照擺放資料裡有什麼）：近的一份、遠的一份（遠的都是大塊的）。 */
 const FLAVORS = {
-  canyon: { near: [...BOULDERS, ...SHARDS, ...SHARDS, TREES[0], SHRUBS[0], ...TALL], far: [BOULDERS[0], BOULDERS[1], SHARDS[0], ...TALL] },
-  walled: { near: [...BOULDERS, SHARDS[0], ...TREES, ...SHRUBS, SPIRES[0], ...TALL], far: [BOULDERS[0], BOULDERS[1], TREES[1], ...TALL] },
-  ruins: { near: [...COLUMNS, ...COLUMNS, BOULDERS[0], BOULDERS[2], TREES[0], TREES[2], SHRUBS[1], ...TALL], far: [COLUMNS[0], BOULDERS[1], ...TALL] },
-  thorns: { near: [...BRAMBLES, ...BRAMBLES, ...TREES, ...SHRUBS, BOULDERS[0], ...TALL], far: [BOULDERS[0], TREES[1], BRAMBLES[2], ...TALL] },
+  canyon: { near: [...BOULDERS, ...SHARDS, ...SHARDS, TREES[0], SHRUBS[0]], far: [BOULDERS[0], BOULDERS[1], SHARDS[0]] },
+  walled: { near: [...BOULDERS, SHARDS[0], ...TREES, ...SHRUBS, SPIRES[0]], far: [BOULDERS[0], BOULDERS[1], TREES[1]] },
+  ruins: { near: [...COLUMNS, ...COLUMNS, BOULDERS[0], BOULDERS[2], TREES[0], TREES[2], SHRUBS[1]], far: [COLUMNS[0], BOULDERS[1]] },
+  thorns: { near: [...BRAMBLES, ...BRAMBLES, ...TREES, ...SHRUBS, BOULDERS[0]], far: [BOULDERS[0], TREES[1], BRAMBLES[2]] },
 };
+/** 低一層的灰燼地（往下的崖、非鏡頭那一側）：高的灰枯樹與切片岩從下面長上來（荊棘房多樹、其他多岩片）。 */
+const LOW_FILL = { canyon: [TALL[0], TALL[1], TALL[2], TALL[3]], walled: [TALL[0], TALL[3], TALL[3]], ruins: [TALL[1], TALL[3], COLUMNS[0]], thorns: [TALL[3], TALL[3], TALL[2]] };
+/** 鏡頭那一側的架子：每個位置挑頂端最接近地板的那一種（高的岩片、灰枯樹、近的岩石）；粗岩塊在地形裡（relief.shelfMasses）。 */
+const SHELF_FILL = [...TALL, TREES[1], TREES[0], SHARDS[0]];
 /** 擺放資料 → 補滿的樣子。 */
 export function flavorOf(objects) {
   if (objects.some((o) => /^(Arch|Column_Broken|Broken_Wall)/.test(o.n))) return "ruins";
@@ -347,6 +351,9 @@ const HB_RELIEF = {
  */
 const BASE_PLANE = "unresolved";
 
+/** 低一層的地方（往下的崖）只壓離地板這麼近的大石（單位）。 */
+const LOW_STAMP_REACH = 6;
+
 function despairRelief(room) {
   const objects = PLACEMENTS[room.specRoom?.slice(5)] ?? [];
   const placed = placedStamps(splitBig(objects), stampOf);
@@ -354,11 +361,13 @@ function despairRelief(room) {
   return {
     ...HB_RELIEF, surfaces: surfacesOf(SURFACES, room), basePlane: BASE_PLANE, // 沒支撐的邊不給 open：往下沉進霧裡（深色的空洞）
     stamps: (m) => {
-      const inVoid = (s) => { // 中心落在空洞那一側的大石不壓（不然一大塊石頭把空洞填掉）
+      const skip = (s) => { // 中心落在空洞那一側的大石不壓（不然一大塊石頭把空洞填掉）；低一層的地方只壓靠近地板的（遠處一片碎石堆會把「比較低」填平，看不出落差）
         const k = Math.round((s.y - m.y0) / m.cell) * m.cols + Math.round((s.x - m.x0) / m.cell);
-        return k >= 0 && k < m.dist.length && m.field && m.field.far[k] - 1 === CLS.unsupported_edge && m.dist[k] > 2;
+        if (k < 0 || k >= m.dist.length || !m.field) return false;
+        const cls = m.field.far[k] - 1;
+        return (cls === CLS.unsupported_edge && m.dist[k] > 2) || (cls === CLS.downward_cliff && m.dist[k] > LOW_STAMP_REACH);
       };
-      return [...placed.filter((s) => !inVoid(s)), ...shelfMasses(m, { ...HB_RELIEF.shelfMasses, seed })];
+      return [...placed.filter((s) => !skip(s)), ...shelfMasses(m, { ...HB_RELIEF.shelfMasses, seed })];
     },
   };
 }
@@ -366,9 +375,9 @@ function despairRelief(room) {
 // ---------------------------------------------------------------- 地形貼圖
 
 /** 色盤（規格 zone.0007：#292836 #4E4657 #8A7379 #D3AE9D）延伸：崖面的粗岩 5 階（暗 → 亮）、風化的灰粉色塊、大石側面 4 階。 */
-const FACE = [[24, 22, 31], [41, 40, 54], [58, 54, 70], [78, 70, 87], [102, 92, 106]];
+const FACE = [[24, 22, 31], [50, 47, 62], [70, 64, 82], [94, 84, 102], [122, 108, 122]];
 const WEATHER = [[96, 80, 88], [138, 115, 121]];
-const ROCKFACE = [[30, 28, 38], [48, 44, 58], [68, 62, 76], [96, 86, 98]];
+const ROCKFACE = [[32, 29, 40], [58, 53, 68], [82, 74, 90], [112, 100, 112]];
 
 /** 接得起來的雜訊（64 像素一圈）：格大小 c（64 的因數）、雙線性內插、值 0–1。 */
 function tileNoise(x, y, c, salt) {
@@ -442,12 +451,12 @@ function terrainPixel(T, kind, x, y) {
       const px = cx * 16 + 3 + hash2(hx, hy, 18) * 10, py = cy * 8 + 2 + hash2(hx, hy, 19) * 4, rx = 2.5 + hash2(hx, hy, 20) * 3, ry = 1.2 + hash2(hx, hy, 21) * 1.2;
       const dx = (x + 0.5 - px) / rx, dy = (y + 0.5 - py) / ry;
       if (dx * dx + dy * dy > 1) continue;
-      if (dy > 0.55) return [44, 40, 52];
-      const k = 0.88 + fine * 0.1 + (dy < -0.4 ? 0.08 : 0);
-      return [104 * k, 90 * k, 98 * k];
+      if (dy > 0.55) return [52, 46, 60];
+      const k = 0.9 + fine * 0.1 + (dy < -0.4 ? 0.1 : 0);
+      return [130 * k, 112 * k, 116 * k];
     }
     const crack = hash2(x >> 1, y >> 3, 19) > 0.94 || hash2(x >> 3, y >> 1, 23) > 0.95;
-    const b = T.dirt[Math.min(2, Math.floor(n * 2.2 + fine * 0.5))], k = (crack ? 0.55 : 0.78) + fine * 0.08;
+    const b = T.dirt[1 + Math.min(2, Math.floor(n * 2.2 + fine * 0.5))], k = (crack ? 0.6 : 0.9) + fine * 0.08; // 比崖面亮一階：從上面看得出台地頂跟崖面
     return [b[0] * k, b[1] * k, b[2] * k];
   }
   if (kind === "rock") { // 大石的頂面：灰石，零星幾片灰粉的風化色塊
@@ -507,9 +516,15 @@ export const DESPAIR_SCENE = {
     const onBlock = footprintAvoid(blocks), onStone = footprintAvoid(stones);
     const bad = (x, y) => { const k = vertex(ter, x, y); return ter.mat?.[k] === 1 || ter.surf?.[k] === SURF.FOG || ter.surf?.[k] === SURF.RIM; };
     const taken = (x, y, half) => placed.avoid(x, y, half) || marks.avoid(x, y, half + 1.5) || onBlock(x, y, half) || onStone(x, y, half) || bad(x, y);
-    const distAt = (x, y) => ter.dist[vertex(ter, x, y)] ?? 0;
-    const start = fillScenery(ctx, flavor.near, { avoid: (x, y, half) => distAt(x, y) >= FAR_DIST || taken(x, y, half), shelf: true });
-    fillScenery(ctx, flavor.far, { avoid: (x, y, half) => distAt(x, y) < FAR_DIST || hash2(Math.round(x * 2), Math.round(y * 2), 447) > FAR_KEEP || taken(x, y, half), shelf: true, idPrefix: "far", start });
+    const distAt = (x, y) => ter.dist[vertex(ter, x, y)] ?? 0, surfAt = (x, y) => ter.surf?.[vertex(ter, x, y)];
+    const farOut = (x, y) => distAt(x, y) >= FAR_DIST && hash2(Math.round(x * 2), Math.round(y * 2), 447) > FAR_KEEP; // 遠的只留一部分
+    // ①台地（往上的牆、沒判定的升高）：照這間房的樣子，近的一份、遠的一份
+    let n = fillScenery(ctx, flavor.near, { avoid: (x, y, half) => distAt(x, y) >= FAR_DIST || surfAt(x, y) === SURF.FLOOR_LOW || taken(x, y, half), pit: false });
+    fillScenery(ctx, flavor.far, { avoid: (x, y, half) => distAt(x, y) < FAR_DIST || farOut(x, y) || surfAt(x, y) === SURF.FLOOR_LOW || taken(x, y, half), pit: false, idPrefix: "far" });
+    // ②低一層的灰燼地：高的灰枯樹與切片岩從下面長上來
+    n = fillScenery(ctx, LOW_FILL[flavorName], { avoid: (x, y, half) => surfAt(x, y) !== SURF.FLOOR_LOW || farOut(x, y) || taken(x, y, half), pit: false, start: n });
+    // ③鏡頭那一側的架子：頂端接近地板（決定 25）
+    fillScenery(ctx, SHELF_FILL, { avoid: (x, y, half) => surfAt(x, y) !== SURF.SHELF || taken(x, y, half), shelf: true, start: n });
     // 首領房的巨鐘前面（南邊）讓出來：斷柱、拱、碎牆擋在鐘前面就看不到地標
     const bell = ctx.trees.find((b) => b.kind === "greatBell");
     if (bell) {
