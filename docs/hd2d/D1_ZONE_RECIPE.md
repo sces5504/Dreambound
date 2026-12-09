@@ -11,6 +11,7 @@ HD-2D 新畫面每一區的「場景」（地形、景物立牌、地形貼圖�
 | 不能走的邊緣多高、台階多高、南邊架子多深、真的低處多深 | `relief: { lip, climb, step, drop, shelf, pool }`（單位；省略＝`terrain_relief.js` 的 `RELIEF_DEFAULTS`） | `src/render/hd2d/terrain_relief.js` |
 | 哪裡是真的低處（墨池、熔溝、雲海…） | `relief.low(x, y, edge)`；常用 `relief_kit.js` 的 `lowNear(dropHints(擺放資料, 判斷函式))` | `src/render/hd2d/relief_kit.js` |
 | **每段邊照補充包長（#63）** | `relief.surfaces: surfacesOf(SURFACES, room)`（`src/content/scene_surfaces/<區>.js`）＋`basePlane`（`"down"`／`"unresolved"`）＋`open`（`"pool"`＝沒支撐的邊是水；不給＝往下的霧） | `surface_field.js`（邊 → 每個頂點的分類）、`terrain_relief.js` 的 `classLook` |
+| 同高不可走畫成淺的冰面／水面（#42 重做） | `relief.flat: "pool"`（深＝`pool`、貼圖＝`terrainPixel("pool")`）＋`flatReach`（鋪到離邊幾單位，預設 2.4；霜燧峰 7）；不寫＝平的 | `terrain_relief.js` 的 `classLook` |
 | 手動改某一段邊的分類 | `tools/hd2d/surface_overrides.mjs`：`{ "<房號>": { "<邊 id>": { surfaceClass, why } } }`，重跑工具 | `tools/hd2d/surface_classes.mjs` |
 | 橋、階梯、木樁、船（粗塊的 3D） | `plant` 裡 `structures(ctx.terrain, 擺放資料, ctx.structures, { pool })`；顏色 `structureColors: { wood, stone }`；`look` 對這些回 `null` | `structures.js`、`three_structures.js` |
 | 逐段覆寫升高／下沉（舊的掛點，#63 起用 `surfaces`） | `relief.dir(x, y)` → `"up"`／`"down"`／`null` | `terrain_relief.js` |
@@ -37,7 +38,7 @@ HD-2D 新畫面每一區的「場景」（地形、景物立牌、地形貼圖�
 8. **有 `relief.surfaces`（#63）**：每段邊的分類先擴散成每個頂點「離它最近的那段邊是什麼」（`surface_field.js`），再照下表長（細節與數字在 `R2_SURFACE_CLASSES.md`）。結果多一個陣列 `surf`（每個頂點用了哪一種，`SURF`）。
    - 往上的牆 → 第 2 條（升高）。往下的崖 → 鏡頭那一側＝第 3 條（架子，深度取補充包量到的落差和 `shelf` 的較小值）；其他方向＝低一層的地面（樹從那裡長上來、樹冠高過地板；深度一樣最多到 `shelf`，再深會被景深與霧弄成一團灰）。
    - 沒支撐的邊 → `open: "pool"` 的區是第 4 條的水面，其他區往下到霧裡。
-   - 低障礙 → 一圈矮的石塊（`mat`＝1，高度照補充包量到的，最高 1.6）；同高不可走 → 平的。
+   - 低障礙 → 一圈矮的石塊（`mat`＝1，高度照補充包量到的，最高 1.6）；同高不可走 → 平的（`relief.flat: "pool"` 的區＝淺的冰面／水面，鋪到 `flatReach`，#42 重做）。
    - 沒判定（`unresolved`）→ **照決定 24–26**（北、東、西升高，南邊架子），不照補充包的「低矮邊緣」。它只管離自己 4 單位內；更遠、而且附近有往下的崖或沒支撐的邊時，換成那一種（不然橋邊的「沒判定」會在水裡長出一塊楔子）。
    - 固體障礙、版面邊界、懸空／不規則 → 不自己決定，照旁邊的邊。
    - 橋、船兩邊一律是低處（`relief.low`，`dropHints` 的判斷函式換成只認橋與船）。
