@@ -270,6 +270,7 @@ export const PIVOT_SCENE = {
   terrainPixel,
   relief: pivotRelief,
   clutter: { tufts: TUFTS },
+  ambient: { rays: false }, // 陽光的光柱在樞光庭是一條灰色半透明的帶子（0057 右上）：新畫面不放（審查修正 R9 #11）
   light: { fog: { color: [0.08, 0.09, 0.2], max: 0.3, belowMax: 0.85 }, dof: { pitNear: 3, pitFar: 10 } }, // dof：架子上的方石頂端接近地板，不糊（issue #60）
   snapshot: { room: "room.spec_0055", seed: 4145 }, // 門廊（房間池裡唯一一間 combat；樞光庭頁面的「第一間戰鬥房＝快照」）
 };

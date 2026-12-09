@@ -20,6 +20,14 @@ const sceneryOf = (room, seed = 4145) => zoneScenery(room, seed);
 const placedOf = (sc) => sc.trees.filter((b) => b.id.startsWith("prop:"));
 
 export default {
+  "樞光庭沒有陽光的光柱（1.10 照陽光光池放的斜光在星空般的樞光庭是一條灰色半透明的帶子；只關新畫面，舊畫面照舊；審查修正 R9 #11，0057）": (t) => {
+    for (const room of ["room.spec_0057", "room.spec_0054", "room.spec_0055"]) {
+      const d = describeView(emptyRoom({ room, seed: 4100, encounter: "none" }), 1);
+      t.eq(d.ambient.rays.length, 0, `${room} 沒有光柱`);
+      t.ok(d.ambient.fireflies.length > 0, `${room} 的螢火蟲照舊`);
+    }
+  },
+
   ...zoneRuleTests("zone.pivotlight", { minRooms: 3 }),
 
   "地形照補充包（#63）：首領房的場地與終局島四周是虛空（沒支撐的邊＝往下到霧裡），起點房往上的牆比地板明顯高": (t) => {

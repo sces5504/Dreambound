@@ -6,6 +6,7 @@ import { planAmbient, fireflyAt } from "../ambient.js";
 import { planGround } from "../ground_plan.js";
 import { themeOf, BORDER } from "../ground.js";
 import { createLimboFx } from "../limbo_fx.js";
+import { sceneOf } from "./scene_theme.js";
 
 const limbo = createLimboFx({ juice: { time: 0 } }); // 只用 decorated（跟舊畫面 renderer.js 同一條規則）
 
@@ -37,7 +38,7 @@ export function describeAmbient(world, terrain = null) {
     fireflies: plan.fireflies.map((f) => ({ ...f, h: r3(base(f.x, f.y) + FIREFLY_LIFT) })),
     ...(off ? { hideDots: true } : {}), // 靈薄獄的裝飾房間：只藏起光點、光照舊（同 1.10：renderer.js 跳過 drawFireflies、lighting.js 照樣 addLights；審查修正 R9 #8）
     rise: plan.rise, roomH: room.h,
-    rays: plan.rays,
+    rays: sceneOf(room.theme)?.ambient?.rays === false ? [] : plan.rays, // 場景主題的 ambient.rays: false＝新畫面不放光柱（舊畫面照舊；樞光庭，審查修正 R9 #11）
     rayColor: plan.zt.rayColor ?? [255, 214, 150],
     rayTop: RAY_TOP,
   };

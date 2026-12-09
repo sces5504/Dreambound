@@ -14,6 +14,7 @@ import { hash2 } from "../pixel.js";
  *                   常用的做法：scenery_fill.js（照地形密密種一層）、placed.js（照規格包碰撞物件的擺放資料放）。
  * terrainPixel(T, kind, x, y)  地形貼圖 64×64 圖樣的一個像素 → [r, g, b]：kind＝"deep"（外圍深處）、"moss"（升高的土坡）、"cliff"（鏡頭那一側往下掉的斷崖）；T＝ground.js 的 themeOf(room)。
  * clutter         地面小物：{ tufts（草叢 4 組 × 3 階的顏色，只給新畫面；不給＝tuft_look.js 的區域主題顏色）, extra(ctx)（其他小物：回傳 clutter.js 那種 { id, kind, frame, … } 的陣列；亂數用自己的種子） }。
+ * ambient         環境粒子（只給新畫面）：{ rays: false＝不放陽光的光柱（舊畫面照舊；審查修正 R9 #11） }。
  * light           光與霧（只給新畫面）：{ ambient, ambientBoss（環境光 "rgb(r,g,b)"；不給＝light_sources.js 的 ambientStyle）, fog: { color（[r, g, b] 0–1）, max, belowMax }, dof?（改 post_desc.js DOF 的幾個數字，例 { pitNear, pitFar }；issue #60） }。
  * relief          高起來的邊緣（issue #60，第五輪決定 24–27；terrain_relief.js）：{ lip, climb, step, drop, shelf, pool（形狀，單位；省略＝預設）, low(x, y, edge)?（真的低處＝墨池）, stamps?（壓進地形的大石） }，
  *                   或 (room) → 那樣的物件（照房間算低處與大石）。不給＝#32 的舊地形（其他區重做之前都是這樣）。
