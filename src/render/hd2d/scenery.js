@@ -7,7 +7,7 @@
 import { PX } from "../ground.js";
 import { buildTerrain } from "./terrain.js";
 import { buildClutter } from "./clutter.js";
-import { sceneOf } from "./scene_theme.js";
+import { sceneOf, reliefOf } from "./scene_theme.js";
 import { SCENERY_LEAN } from "./scenery_fill.js";
 
 /** 樹（高的景物立牌）後仰的角度：俯角的一半（docs/HD2D.md 決定 17）。three_post.js 用它從深度還原樹上的點。 */
@@ -21,7 +21,7 @@ export const TREE_LEAN = SCENERY_LEAN;
  */
 export function buildScenery(world, { atlas, scene = sceneOf(world.room.theme) }) {
   const room = world.room, seed = world.roomSeed >>> 0;
-  const terrain = buildTerrain(room, seed);
+  const terrain = buildTerrain(room, seed, reliefOf(scene, room)); // 高起來的邊緣（issue #60；場景主題沒寫 relief＝#32 的舊地形）
   const trees = [], used = new Map();
   scene.plant?.({ world, room, seed, terrain, atlas, trees, frames: used, px: PX });
   trees.sort((a, b) => a.sortY - b.sortY || (a.id < b.id ? -1 : 1));

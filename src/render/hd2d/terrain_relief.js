@@ -1,0 +1,79 @@
+// HD-2D 地形的「高起來的邊緣」（issue #60，docs/HD2D.md 第五輪決定 24–27）：場景主題寫了 relief 的區域，terrain.js 用這裡的規則算高度（純資料，node 裡可以跑）。
+// 呼叫者：terrain.js（buildTerrain 的第三個參數 relief；沒有 relief 的區域照 #32 的舊規則，一個位元組都不變）。做法 docs/hd2d/D1_ZONE_RECIPE.md、施工筆記 docs/hd2d/R1_RAISED_TERRAIN.md。
+// 規則：
+//   - 升高的地方（北邊、側邊、被包住的區塊）：過了平的那一圈馬上一道崖面（lip），再往裡慢慢爬高（climb），高度切成一階一階（step）——粗塊面的台地；
+//   - 鏡頭那一側的外緣：先一道往下的崖面（drop），再往下到一層「架子」（shelf，約一棵樹／一塊大石的高度），架子上塞滿頂端接近地板高的樹冠或岩塊（場景主題種）；
+//   - 真的低處（墨池這種區域特色，low）：一道崖面往下到一片平的水面（pool）；被包住的地方（橋的兩邊）也可以是低處；
+//   - 大石、石牆壓進地形（stamps）：一塊粗塊面的凸起（三階），材質記成 mat＝1（貼圖換成岩石）；
+//   - 升高的地形一律壓在「從可走點往鏡頭的視線」下面（cap，同 #32；地形不會淡出，角色永遠看得到）。
+
+import { fbm, hash2 } from "../pixel.js";
+
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/** 預設的形狀（單位）：場景主題的 relief 可以只寫要改的那幾個。 */
+export const RELIEF_DEFAULTS = Object.freeze({ lip: 2.4, climb: 2.4, step: 0.8, drop: 2.2, shelf: 5, pool: 1.6 });
+
+/**
+ * m＝terrain.js 算好的遮罩 { cols, rows, cell, x0, y0, walk, dist, rise, enclosed, cap }；flat＝平的範圍；seed＝房間種子；
+ * relief＝場景主題的 relief（形狀數字＋選用的 low(x, y, edge)、dir(x, y)（"up"／"down"／null：逐段覆寫升高或下沉）、stamps：[{ x, y, w, d, a, h?, top? }]，已經照這間房算好）。
+ * 回傳 { heights, low, mat }：low＝1 真的低處（墨池）；mat＝1 壓進地形的大石。
+ */
+export function reliefHeights(m, flat, seed, relief) {
+  const R = { ...RELIEF_DEFAULTS, ...relief };
+  const { cols, rows, cell, x0, y0, dist, rise, cap } = m, N = cols * rows;
+  const heights = new Float32Array(N), low = new Uint8Array(N), mat = new Uint8Array(N);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const i = r * cols + c, d = dist[i];
+    if (d <= flat) continue;
+    const x = x0 + c * cell, y = y0 + r * cell;
+    const n = fbm(c * 0.11, r * 0.11, seed, 3), n2 = fbm(c * 0.31, r * 0.31, seed + 5, 2);
+    const dir = R.dir ? R.dir(x, y) : null; // 逐段的方向（"up"／"down"；之後照地圖外觀規格逐房覆寫用）：蓋過「鏡頭那一側往下、其他往上」
+    const up = dir === "up" ? 1 : dir === "down" ? 0 : rise[i];
+    const isLow = R.low ? R.low(x, y, !up) : false;
+    if (isLow) { low[i] = 1; heights[i] = -R.pool * smooth(flat, flat + 0.45, d); continue; }
+    if (up) {
+      heights[i] = R.lip * smooth(flat, flat + 0.45, d) * (0.95 + n * 0.3) + R.climb * smooth(flat + 1.5, flat + 7, d) * (0.6 + n2 * 0.8) + smooth(flat + 4, flat + 14, d) * 1.6;
+    } else {
+      heights[i] = -(R.drop * smooth(flat, flat + 0.45, d) + (R.shelf - R.drop) * smooth(flat + 0.6, flat + 2.6, d)) + (n - 0.5) * 0.9 - smooth(flat + 12, flat + 24, d) * 3;
+    }
+  }
+  for (const s of relief.stamps ?? []) stamp(heights, mat, low, m, flat, s);
+  // 壓在視線下面、切成一階一階（只有高出地板的部分；架子上的石塊頂端本來就在地板以下）
+  for (let i = 0; i < N; i++) {
+    let h = heights[i];
+    if (h <= 0 || dist[i] <= flat) continue;
+    h = Math.round(h / R.step) * R.step;
+    if (h > cap[i]) h = Math.floor(cap[i] / R.step) * R.step;
+    h = Math.max(0.4, h);
+    heights[i] = h;
+  }
+  return { heights, low, mat };
+}
+
+/** 一塊大石壓進地形：佔地（中心 x, y、長寬 w×d、朝向 a）裡照「超橢圓＋粗塊的雜訊」分三階升高到 top（絕對高度）或 所在地形＋h。 */
+function stamp(heights, mat, low, m, flat, s) {
+  const { cols, rows, cell, x0, y0, dist } = m;
+  const ca = Math.cos(s.a ?? 0), sa = Math.sin(s.a ?? 0), hw = s.w / 2, hd = s.d / 2;
+  const ext = Math.hypot(hw, hd) + cell;
+  const cc = Math.round((s.x - x0) / cell), cr = Math.round((s.y - y0) / cell);
+  if (cc < 0 || cr < 0 || cc >= cols || cr >= rows) return;
+  const base = heights[cr * cols + cc];
+  const top = s.top ?? base + (s.h ?? 2);
+  if (top <= base + 0.2) return;
+  const seed = Math.round(s.x * 7 + s.y * 13);
+  for (let r = Math.max(0, Math.floor((s.y - ext - y0) / cell)); r <= Math.min(rows - 1, Math.ceil((s.y + ext - y0) / cell)); r++) {
+    for (let c = Math.max(0, Math.floor((s.x - ext - x0) / cell)); c <= Math.min(cols - 1, Math.ceil((s.x + ext - x0) / cell)); c++) {
+      const i = r * cols + c;
+      if (dist[i] <= flat + 0.3 || low[i]) continue; // 地板與它外面那一圈永遠是平的；墨池裡不壓
+      const dx = x0 + c * cell - s.x, dy = y0 + r * cell - s.y;
+      const u = (dx * ca + dy * sa) / hw, v = (-dx * sa + dy * ca) / hd;
+      const k0 = Math.cbrt(Math.abs(u) ** 3 + Math.abs(v) ** 3) + (hash2(c >> 1, r >> 1, seed) - 0.5) * 0.3; // 粗塊的邊
+      if (k0 >= 1) continue;
+      const k = k0 < 0.5 ? 1 : k0 < 0.78 ? 0.7 : 0.38; // 三階：頂、肩、腳
+      let h = base + (top - base) * k;
+      if (!m.rise[i]) h = Math.min(h, -0.12); // 鏡頭那一側：頂端一定在地板以下（決定 25：不擋地板與角色）
+      if (h > heights[i]) { heights[i] = h; mat[i] = 1; }
+    }
+  }
+}

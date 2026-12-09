@@ -9,5 +9,7 @@ import { paintTree, treeKey, TREE_VARIANTS } from "../hd2d/tree_sprites.js";
 const TREES = Array.from({ length: TREE_VARIANTS }, (_, v) => ({ key: treeKey(v), paint: () => paintTree(v), kind: "tree" }));
 
 export const FOREST_SCENE = {
-  plant(ctx) { fillScenery(ctx, TREES); },
+  plant(ctx) { fillScenery(ctx, TREES, { shelf: true }); },
+  relief: {}, // 高起來的邊緣（issue #60）：預設的形狀；暮穗林沒有真的低處，鏡頭那一側一律是架子＋樹冠（暮穗林・戰鬥 7 的樣子）
+  light: { dof: { pitNear: 3, pitFar: 10 } }, // 架子（−5）上的樹冠頂端接近地板：低於地面 3 單位以內不糊（預設 0.5），從上面看是一片清楚的森林
 };

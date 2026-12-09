@@ -57,7 +57,7 @@ export function describePost(world, { pose, focus, juice, quality, darkness = 0 
   const w = juice.wave;
   const wave = w ? (() => { const s = groundToScreen(pose, w.x, w.y); return [r4(s.nx), r4(1 - s.ny), r4(w.t * 0.9), r4(w.strength * (1 - w.t / 0.6))]; })() : null;
   return {
-    dof: { on: quality.dof !== false, focus: { x: r4(focus.x), y: r4(focus.y) }, ...DOF },
+    dof: { on: quality.dof !== false, focus: { x: r4(focus.x), y: r4(focus.y) }, ...DOF, ...(lit.dof ?? {}) }, // 場景主題可以改景深的數字（issue #60：架子上的樹冠不要糊）
     shadows: quality.shadows !== false ? 1 : 0,
     ambient: amb,
     // 霧（假設：規格的森林霧 35→59.7 是給它自己鏡頭距離 22 的；這裡照鏡頭距離比例＋低於地面的高度霧，讓斷崖下面朦朧）

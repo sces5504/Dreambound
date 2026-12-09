@@ -13,7 +13,7 @@ import { makeCanvas, hash2 } from "../pixel.js";
 import { TREE_PULL, TREE_MARK } from "./depth_rule.js";
 import { stripTexture } from "./atlas_strip.js";
 import { createClutterMesh } from "./three_clutter.js";
-import { sceneOf, terrainPixel } from "./scene_theme.js";
+import { sceneOf, terrainPixel, reliefOf, reliefPixel } from "./scene_theme.js";
 
 const TREE_VERT = /* glsl */ `
 #define TREE_PULL ${TREE_PULL.toFixed(4)}
@@ -49,6 +49,36 @@ uniform sampler2D uMap;
 varying vec2 vUv; varying vec3 vColor;
 void main() { gl_FragColor = vec4(texture2D(uMap, vUv).rgb * vColor, 1.0); }`;
 
+// 高起來的邊緣（issue #60，場景主題寫了 relief 的區域）：同一個地面深度；陡的面（崖面、大石的側面）不用由上往下的貼圖（會拉長），
+// 改用世界座標貼一張「崖面」圖樣（沿著崖 × 高度，1 格像素＝1/16 單位，跟立牌一樣大），明暗只分三階（粗塊面）；平緩的地方照舊。
+/** 法線的高度分量小於這個（約 55° 以上的坡）算「陡的面」，貼崖面圖樣。 */
+const FACE_NY = 0.57;
+/** 崖面的光（同 terrain.js 的頂點明暗：從左前上方照，面向鏡頭的崖面看得清楚）。 */
+const FACE_LIGHT = (() => { const v = [-0.5, 0.75, 0.43], l = Math.hypot(...v); return v.map((x) => x / l); })();
+const RELIEF_VERT = /* glsl */ `
+attribute vec3 color; attribute float aMat;
+varying vec2 vUv; varying vec3 vColor; varying vec3 vWorld; varying float vMat;
+void main() {
+  vUv = uv; vColor = color; vWorld = position; vMat = aMat;
+  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+  vec4 g = projectionMatrix * viewMatrix * vec4(position.x, 0.0, position.z, 1.0);
+  gl_Position.z = g.z / g.w * gl_Position.w;
+}`;
+const RELIEF_FRAG = /* glsl */ `
+uniform sampler2D uMap, uFace, uRockFace;
+uniform vec3 uLight;
+varying vec2 vUv; varying vec3 vColor; varying vec3 vWorld; varying float vMat;
+void main() {
+  vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+  if (n.y < 0.0) n = -n;
+  if (n.y > ${FACE_NY.toFixed(3)}) { gl_FragColor = vec4(texture2D(uMap, vUv).rgb * vColor, 1.0); return; }
+  vec2 f = abs(n.x) > abs(n.z) ? vec2(vWorld.z, vWorld.y) : vec2(vWorld.x, vWorld.y);
+  f = (floor(f * 16.0) + 0.5) / 64.0;
+  vec3 t = vMat > 0.5 ? texture2D(uRockFace, vec2(f.x, -f.y)).rgb : texture2D(uFace, vec2(f.x, -f.y)).rgb;
+  float l = dot(n, uLight);
+  gl_FragColor = vec4(t * (l > 0.5 ? 1.08 : l > 0.15 ? 0.84 : 0.62), 1.0);
+}`;
+
 // FADED＝半透明那次（只畫變淡的樹）；沒有＝不透明那次（只畫沒淡的樹）
 const TREE_FRAG = /* glsl */ `
 #define TREE_MARK ${TREE_MARK.toFixed(4)}
@@ -81,6 +111,8 @@ export function createSceneryLayer(scene, renderer) {
       scene.remove(m);
       m.geometry.dispose();
       m.material.uniforms?.uMap?.value?.dispose();
+      m.material.uniforms?.uFace?.value?.dispose();
+      m.material.uniforms?.uRockFace?.value?.dispose();
       m.material.map?.dispose();
       m.material.dispose();
     }
@@ -99,6 +131,7 @@ export function createSceneryLayer(scene, renderer) {
     tex.minFilter = THREE.LinearMipmapLinearFilter; // 遠處用縮小圖，不會閃
     tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const n = cols * rows, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
+    const relief = !!t.cap; // 場景主題寫了 relief（issue #60）
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const i = r * cols + c, x = x0 + c * cell, y = y0 + r * cell, s = shade[i];
       pos[i * 3] = x; pos[i * 3 + 1] = heights[i]; pos[i * 3 + 2] = y;
@@ -117,7 +150,15 @@ export function createSceneryLayer(scene, renderer) {
     geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
     geo.setIndex(new THREE.BufferAttribute(index, 1));
-    const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: TERRAIN_VERT, fragmentShader: TERRAIN_FRAG, uniforms: { uMap: { value: tex } } }));
+    let material;
+    if (relief) {
+      const mat = new Float32Array(n);
+      for (let i = 0; i < n; i++) mat[i] = t.mat[i];
+      geo.setAttribute("aMat", new THREE.BufferAttribute(mat, 1));
+      const T = themeOf(room), tile = (kind) => { const x = new THREE.CanvasTexture(pattern(T, kind, room)); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.magFilter = x.minFilter = THREE.NearestFilter; x.generateMipmaps = false; return x; };
+      material = new THREE.ShaderMaterial({ vertexShader: RELIEF_VERT, fragmentShader: RELIEF_FRAG, uniforms: { uMap: { value: tex }, uFace: { value: tile("face") }, uRockFace: { value: tile("rockface") }, uLight: { value: new THREE.Vector3(...FACE_LIGHT) } } });
+    } else material = new THREE.ShaderMaterial({ vertexShader: TERRAIN_VERT, fragmentShader: TERRAIN_FRAG, uniforms: { uMap: { value: tex } } });
+    const mesh = new THREE.Mesh(geo, material);
     mesh.renderOrder = -10;
     mesh.frustumCulled = false;
     return mesh;
@@ -209,8 +250,11 @@ function terrainCanvas(groundCanvas, groundMask, room, t, tx0, ty0, tw, th) {
   ctx.fillRect(0, 0, W, H);
   const border = (groundCanvas.width / PX - room.w) / 2; // 地面圖的左上角在世界 (−BORDER, −BORDER)
   ctx.drawImage(groundCanvas, Math.round((-border - tx0) * PX), Math.round((-border - ty0) * PX));
-  const pats = { moss: pattern(T, "moss", room), cliff: pattern(T, "cliff", room) };
-  const moss = ctx.createPattern(pats.moss, "repeat"), cliff = ctx.createPattern(pats.cliff, "repeat");
+  const relief = !!t.cap; // issue #60：大石的頂面、墨池的水面各有自己的圖樣
+  const kinds = relief ? ["moss", "cliff", "rock", "pool"] : ["moss", "cliff"];
+  const pats = Object.fromEntries(kinds.map((k) => [k, pattern(T, k, room)]));
+  const fills = Object.fromEntries(kinds.map((k) => [k, ctx.createPattern(pats[k], "repeat")]));
+  const kindOf = (i) => (relief && t.mat[i] ? "rock" : relief && t.low[i] ? "pool" : heights[i] > 0 ? "moss" : "cliff");
   const s = t.cell * PX, { cols, rows, heights, dist } = t;
   const hAt = (c, r) => heights[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, c))];
   const edge = [];
@@ -218,15 +262,15 @@ function terrainCanvas(groundCanvas, groundMask, room, t, tx0, ty0, tw, th) {
     const h = heights[r * cols + c];
     if (h === 0) continue;
     if (!hAt(c - 1, r) || !hAt(c + 1, r) || !hAt(c, r - 1) || !hAt(c, r + 1)) { edge.push(r * cols + c); continue; } // 交界：下面逐像素
-    ctx.fillStyle = h > 0 ? moss : cliff;
+    ctx.fillStyle = fills[kindOf(r * cols + c)];
     ctx.fillRect(Math.round(c * s), Math.round(r * s), Math.ceil(s), Math.ceil(s)); // 第 (c, r) 個頂點那一格（貼圖從頂點格的左上角開始）
   }
   // 交界的格：照內插的距離＋一點雜訊逐像素決定蓋不蓋（邊才不會是一格一格的階梯）
   const img = ctx.getImageData(0, 0, W, H), data = img.data;
-  const src = { moss: pats.moss.getContext("2d").getImageData(0, 0, 64, 64).data, cliff: pats.cliff.getContext("2d").getImageData(0, 0, 64, 64).data };
+  const src = Object.fromEntries(kinds.map((k) => [k, pats[k].getContext("2d").getImageData(0, 0, 64, 64).data]));
   const dAt = (c, r) => dist[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, c))];
   for (const i of edge) {
-    const c = i % cols, r = (i / cols) | 0, p = heights[i] > 0 ? src.moss : src.cliff;
+    const c = i % cols, r = (i / cols) | 0, p = src[kindOf(i)];
     // 第 (c, r) 個頂點那一格＝像素 [c·s, (c+1)·s)（同上面的 fillRect；頂點在格的正中間）。#32 原本差了半格，每個交界格的右下四分之一沒蓋到、露出底下近黑的底色（破圖，issue #52）
     for (let py = Math.round(r * s); py < Math.round((r + 1) * s); py++) for (let px = Math.round(c * s); px < Math.round((c + 1) * s); px++) {
       if (px < 0 || py < 0 || px >= W || py >= H) continue;
@@ -261,7 +305,8 @@ function terrainCanvas(groundCanvas, groundMask, room, t, tx0, ty0, tw, th) {
 
 /** 64×64 的地面圖樣：deep＝外圍深處；moss＝土坡；cliff＝斷崖。每個像素照這間房的場景主題（scene_theme.js 的 terrainPixel；沒寫＝#32 的預設）。 */
 function pattern(T, kind, room) {
-  const S = 64, px = sceneOf(room.theme).terrainPixel ?? terrainPixel;
+  const S = 64, scene = sceneOf(room.theme), byColor = reliefPixel(reliefOf(scene, room)?.colors, kind); // relief.colors 寫了這一種的顏色：照顏色畫（issue #60，換色不用改程式）
+  const px = byColor ?? scene.terrainPixel ?? terrainPixel;
   const { canvas, ctx } = makeCanvas(S, S);
   const img = ctx.createImageData(S, S);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {

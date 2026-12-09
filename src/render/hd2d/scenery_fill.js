@@ -15,6 +15,35 @@ export const PIT_SHADE = 0.62;
 /** 中間的土丘用的立牌：半寬（世界單位）不超過這個；離地板至少「半寬 × MID_TRUNK＋半格」。 */
 const NARROW_HALF = 2.3, MID_TRUNK = 0.6;
 
+/** 架子上的立牌（issue #60）比土坡暗一點點（在地板下面、陰影裡），但不像斷崖底那麼暗。 */
+export const SHELF_SHADE = 0.8;
+
+/** 平面上 (x, y) 在不在鏡頭那一側的下沉處（不是可走格、不在平的那一圈、不是升高那一側）。 */
+function sunken(ter, x, y) {
+  const c = Math.round((x - ter.x0) / ter.cell), r = Math.round((y - ter.y0) / ter.cell);
+  if (c < 0 || r < 0 || c >= ter.cols || r >= ter.rows) return true;
+  const k = r * ter.cols + c;
+  return !ter.walk[k] && !ter.rise[k] && ter.dist[k] > 1.6 && ter.heights[k] < -0.3;
+}
+
+/**
+ * 架子上這個位置種哪一種（issue #60）：頂端高度（腳底＋後仰後的高度）在 −0.9～−0.08 之間的候選裡，挑最接近 −0.35 的（同樣接近的照雜湊）；
+ * 頂端的中間與左右兩角往北推了後仰那一段，平面上都要落在下沉處（不蓋到地板）。都不合＝null。
+ */
+function shelfPick(ter, variants, x, y, PX, cos, h) {
+  const sin = Math.sqrt(1 - cos * cos), footH = ter.heightAt(x, y);
+  let best = null, bestScore = 1e9;
+  for (const v of variants) {
+    const up = v.f.ay / PX, top = footH + up * cos;
+    if (top > -0.08 || top < -0.9) continue;
+    const ty = y - up * sin, half = (v.f.w / PX) * 0.45;
+    if (!sunken(ter, x, ty) || !sunken(ter, x - half, ty + 0.4) || !sunken(ter, x + half, ty + 0.4)) continue;
+    const score = Math.abs(top + 0.35) + ((v.f.key.length * 7 + h * 13) % 1) * 0.15;
+    if (score < bestScore) { bestScore = score; best = v; }
+  }
+  return best;
+}
+
 /** (x, y) 半徑 r 以內有沒有可走格的中心。 */
 export function nearWalk(ter, x, y, r) {
   const { cell, x0, y0, cols, rows, walk } = ter, k = Math.ceil(r / cell) + 1;
@@ -29,9 +58,11 @@ export function nearWalk(ter, x, y, r) {
  * ctx＝場景主題的 plant 拿到的 { terrain, seed, atlas, trees, frames, px }；
  * cells＝可以種的立牌 [{ key, paint（() → { buf, ax, ay }）, kind }]（照順序畫進貼圖集；種的時候用雜湊挑一個）；
  * avoid(x, y)＝這個候選位置不要種（例：規格包的物件已經放在那裡）；pit＝斷崖底下要不要種（預設要）；
+ * shelf＝鏡頭那一側照「架子」種（issue #60，暮穗林・戰鬥 7 的樣子；地形要是 relief 的架子）：每個候選位置挑頂端最接近地板（−0.9～−0.08）的那一種、密密種，
+ *   頂端（含後仰往北的那一段、左右兩角）在平面上一定落在鏡頭那一側的下沉處——從上面看像一片接到地板邊的樹冠，又不蓋到地板；
  * idPrefix＝立牌的 id 開頭（預設 "tree"；暮穗林的快照靠它）。種的立牌推進 ctx.trees，用到的格記進 ctx.frames。
  */
-export function fillScenery(ctx, cells, { avoid = null, pit = true, idPrefix = "tree", start = 0 } = {}) {
+export function fillScenery(ctx, cells, { avoid = null, pit = true, shelf = false, idPrefix = "tree", start = 0 } = {}) {
   const { terrain: ter, seed, atlas, trees, frames, px: PX } = ctx;
   const variants = [];
   for (const c of cells) {
@@ -52,7 +83,10 @@ export function fillScenery(ctx, cells, { avoid = null, pit = true, idPrefix = "
     const mid = ter.enclosed[k] === 1; // 被可走範圍包在中間的土丘（issue #52）
     const pool = mid ? narrow : variants;
     if (!pool.length) continue;
-    const { f, kind } = pool[Math.floor(hash2(i, j, seed + 9) * pool.length)];
+    const pitShelf = shelf && !mid && !ter.rise[k];
+    const pick = pitShelf ? shelfPick(ter, variants, x, y, PX, cos, hash2(i, j, seed + 9)) : pool[Math.floor(hash2(i, j, seed + 9) * pool.length)];
+    if (!pick) continue;
+    const { f, kind } = pick;
     const w = f.w / PX, h = f.h / PX, half = w * Math.max(f.ax / f.w, 1 - f.ax / f.w);
     const above = (f.ay / PX) * cos; // 腳底以上的高度（後仰之後）
     let shade = 1;
@@ -67,6 +101,10 @@ export function fillScenery(ctx, cells, { avoid = null, pit = true, idPrefix = "
       if (d < half + 0.5 || hash2(i, j, seed + 5) > (d < half + 4 ? 0.62 : 0.42)) continue;
       if (ter.heightAt(x, y) < 0.3) continue; // 土坡跟斷崖的交界：不種
       if (nearWalk(ter, x, y, half + 0.5)) continue; // 近似距離不夠準：最後用真的距離再確認一次
+    } else if (pitShelf) {
+      // 架子（issue #60）：shelfPick 已經挑好頂端接近地板、又不蓋到地板的那一種；密密種
+      if (hash2(i, j, seed + 41) > 0.9) continue;
+      shade = SHELF_SHADE;
     } else {
       // 斷崖底下：整個立牌（含後仰）都要在地面高度以下
       if (!pit || ter.dist[k] < 2 || hash2(i, j, seed + 41) > 0.5) continue;
