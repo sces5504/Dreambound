@@ -305,7 +305,7 @@ export default {
     const rooms = [...roomIds, "room.grove_crossing"]; // 加上沒有原版可走格的手做房間（標題的示範戰鬥）
     for (const id of rooms) {
       const world = id === "room.grove_crossing" ? emptyRoom({ room: id, encounter: "none" }) : worldOf(id);
-      const ter = id === "room.grove_crossing" ? buildTerrain(world.room, world.roomSeed) : terrainOf(id);
+      const ter = id === "room.grove_crossing" ? buildTerrain(world.room, world.roomSeed, reliefOf(sceneOf(world.room.theme), world.room)) : terrainOf(id); // 手做房間也是暮穗林的主題：照它的 relief（#60）
       const lo = { x: ter.x0, y: ter.y0 }, hi = { x: ter.x0 + (ter.cols - 1) * ter.cell, y: ter.y0 + (ter.rows - 1) * ter.cell };
       const spots = world.room.grid ? standSpots(world.room) : [{ x: 0, y: 0 }, { x: world.room.w, y: world.room.h }, { x: 0, y: world.room.h }, { x: world.room.w, y: 0 }];
       for (const aspect of ASPECTS) for (const zoom of ZOOMS) for (const s of spots) {
