@@ -19,7 +19,7 @@ export const RELIEF_DEFAULTS = Object.freeze({ lip: 2.4, climb: 2.4, step: 0.8, 
 /**
  * m＝terrain.js 算好的遮罩 { cols, rows, cell, x0, y0, walk, dist, rise, enclosed, cap }；flat＝平的範圍；seed＝房間種子；
  * relief＝場景主題的 relief（形狀數字＋選用的 low(x, y, edge)、dir(x, y)（"up"／"down"／null：逐段覆寫升高或下沉）、stamps：[{ x, y, w, d, a, h?, top? }]，已經照這間房算好；
- *   open＝沒支撐的邊畫成什麼（"pool" 水面、其他＝往下＋霧；issue #63））；m.field＝逐邊分類的場（surface_field.js；沒有＝全部照 #60）。
+ *   open＝沒支撐的邊畫成什麼（"pool" 水面、其他＝往下＋霧；issue #63）；flat＝同高不可走畫成什麼（"pool"＝淺的水面／冰面，深 pool；其他＝平的，issue #42））；m.field＝逐邊分類的場（surface_field.js；沒有＝全部照 #60）。
  * 回傳 { heights, low, mat, surf }：low＝1 真的低處（墨池）；mat＝1 壓進地形的大石；surf＝每個頂點的樣子（surface_field.js 的 SURF）。
  */
 export function reliefHeights(m, flat, seed, relief) {
@@ -97,7 +97,7 @@ function classLook(field, i, notCamera, R) {
   const { far, farP, farD, band, bandP, bandD } = field;
   if (band[i] && bandD[i] <= BAND_W && bandD[i] <= farD[i]) { // 低障礙／同高不可走比任何「決定遠處」的邊都近才算
     if (band[i] - 1 === CLS.low_obstacle) return { surf: SURF.RIM, h: Math.min(1.6, Math.max(R.step, Math.round(bandP[i] / 10 / R.step) * R.step)) };
-    return { surf: SURF.FLAT };
+    return R.flat === "pool" ? { surf: SURF.POOL } : { surf: SURF.FLAT }; // 主題的 flat: "pool"＝同高不可走畫成淺淺的一片水面／冰面（霜燧峰的冰面，issue #42）
   }
   const cls = far[i] - 1;
   if (cls === CLS.upward_wall) return { surf: SURF.UP };
