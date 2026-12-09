@@ -15,6 +15,9 @@
 //                   或 (room) → 那樣的物件（照房間算低處與大石）。不給＝#32 的舊地形（其他區重做之前都是這樣）。
 //                   colors（選用；照顏色畫、換色不用改程式）：{ face, rockface（崖面／大石側面：4 階 [r, g, b] 暗 → 亮）, rock（大石頂面：3 階）, pool（水面：2 色）, moss（縫裡的苔：1 色） }。
 //                   有 relief 時 terrainPixel 多四種 kind（relief.colors 有寫的那幾種照顏色畫，不問 terrainPixel）："face"（崖面：x＝沿著崖、y＝往下）、"rock"（大石的頂面）、"rockface"（大石的側面）、"pool"（墨池的水面）。
+//                   逐邊表面分類（issue #63，地形補充包 V2；docs/hd2d/R2_SURFACE_CLASSES.md）：surfaces（src/content/scene_surfaces/<區>.js 裡這間房的那一份，relief_kit.js surfacesOf；有了就照每段邊的分類長地形，沒有＝上面 #60 的做法）、
+//                   basePlane（"down"＝內側也量到同一個低的面的「往下的崖」照往下畫；"unresolved"＝當成沒判定，照決定 24–26 高起來）、open（"pool"＝沒支撐的邊畫成墨池；不給＝往下的霧）。
+//   structureColors 構件（橋、階梯、木樁、船；structures.js → three_structures.js）的顏色：{ wood, stone（各 4 階 [r, g, b] 暗 → 亮） }；plant 裡呼叫 structures(ctx.terrain, objects, ctx.structures) 才有構件。
 //   snapshot        這一區放進場景描述快照的固定房間：{ room（房間 id）, seed, boss? }（tests/hd2d_scene.mjs → tests/hd2d_scene/zone_<主題>.json）。
 
 import { ZONE_SCENES } from "../zone_packs/index.js";
