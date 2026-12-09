@@ -1,93 +1,238 @@
-// 風桅群島（Zone_Sky，主題 "sky"）HD-2D 景物立牌的像素圖：灰白的島岩（頂上青苔）、斷掉的石柱、被風吹斜的高地樹、斷桅掛破帆（首領房）、起點的風旗、
-//   島下的雲（鏡頭那一側往下看）、地上的碎石與帆布屑。岩石與柱子用共用的 sprites/scenery_kit.js（換風桅群島的色盤），再用 mossCap 在頂上鋪一層青苔；
-//   斷桅、破帆、雲、風燈、短風旗、碎石台直接用舊畫面同一區的畫法（zone_sky_props.js：兩套畫面同一套樣子）。
+// 風桅群島（Zone_Sky，主題 "sky"）HD-2D 景物立牌的像素圖（issue #43；2026-12-09 照新做法重做，docs/hd2d/R6_WINDMAST.md）：
+//   這一區自己的植物——風剪松（被西風削成旗形的矮松：樹幹往東歪、枝葉只長在東邊、一片片扁平往東拖）、風穗草（銀白的穗被風吹斜）、雲苔墊（青藍的苔墊開米白小花）；
+//   島岩（有斷面的灰藍岩塊：受光面、背光面、斜的裂面、上緣一點地衣）、拱廊的石柱（整根：柱礎、有凹槽的柱身、柱頭、裂縫）、風蝕的立石（擺放資料的 galaxyProp）、
+//   星石（擋路的球）、斷桅掛破帆（首領房）、起點的風旗、島下的雲、地上的碎石與帆布屑。
+//   不借別區的樹與岩石（暮穗林的 paintCanopy／paintTrunk、scenery_kit 的 paintRock／paintColumn／paintStele 都不用）；雲、風燈是舊畫面同一區的畫法（zone_sky_props.js）。
 // 呼叫者：zone_sky_scene.js（照擺放資料或補滿時挑一格）。node 裡可以跑（只用 PixelBuffer）。
 // 色盤照規格 portable/art/zone_briefs.json 的 zone.0003：#34415C #769DB2 #BED3CF #ECE3BD（「浮台由灰白石板及青苔接合，雲層用緩慢的深淺面」
-//   「浮台邊使用實線岩壁和落差色」「起點繫短風旗，商人以帆布棚辨識，首領房環繞斷桅」）。畫法同暮穗林的樹（sprites/props.js）：1 單位＝16 像素、深色外框、左上受光。
+//   「浮台邊使用實線岩壁和落差色」「起點繫短風旗，商人以帆布棚辨識，首領房環繞斷桅」）。1 單位＝16 像素、深色外框、左上受光；風從西邊吹（樹、草、旗都往東）。
 // 每個函式回傳 { buf, ax, ay }（ax／ay＝腳底）。
 
-import { PixelBuffer, hash2, pack } from "../pixel.js";
-import { paintRock, paintColumn, paintStele } from "../sprites/scenery_kit.js";
-import { paintTrunk, paintCanopy } from "../sprites/props.js";
-import { paintMast, paintCloud } from "./zone_sky_props.js";
+import { PixelBuffer, hash2 } from "../pixel.js";
+import { paintCloud } from "./zone_sky_props.js";
 
 export const SKY_OUTLINE = "#121626";
-/** 島岩：灰白石板（6 階由暗到亮；規格的 #34415C → #BED3CF）。最亮那一階比可走的石板暗一點，不搶戰場。 */
-export const SKY_STONE = ["#222831", "#3a444f", "#58646c", "#7b8889", "#a0aba5", "#c2cbc0"];
-/** 青苔（6 階；舊畫面主題的 #5b7d62 一帶）。 */
-export const SKY_MOSS = ["#1d3028", "#2b4436", "#3c5a47", "#52745a", "#6f9070", "#8fae88"];
-/** 斷柱的白石（比島岩暖一點，像磨過的石材）。 */
-export const SKY_MARBLE = ["#262c38", "#3e4858", "#5e6a74", "#82908e", "#a7b2a6", "#c8cdb8"];
-/** 高地樹的葉子：被風吹得偏灰的青綠。 */
-const SKY_LEAF = ["#14211f", "#1e322d", "#2a4740", "#3c5f50", "#557b62", "#789c7c"];
-/** 給 scenery_kit 的組合（岩石、柱子）。 */
-export const SKY_KIT = { pal: SKY_STONE, accent: SKY_MOSS[1], outline: SKY_OUTLINE };
-const MARBLE_KIT = { pal: SKY_MARBLE, accent: SKY_MOSS[2], outline: SKY_OUTLINE };
+/** 島岩：灰藍的岩石（6 階由暗到亮；規格的 #34415C → #BED3CF）。最亮那一階比可走的石板暗一點，不搶戰場。 */
+export const SKY_STONE = ["#1c222e", "#2e3848", "#465364", "#647384", "#8796a2", "#aebbbf"];
+/** 地衣與青苔（6 階；偏青的灰綠，跟暮穗林的綠、靛痕庭的紫分開）。 */
+export const SKY_MOSS = ["#1a2b2c", "#26403d", "#36584f", "#4c7464", "#6c937c", "#93b39a"];
+/** 拱廊石柱的白石（比島岩暖一點，像磨過的石材）。 */
+export const SKY_MARBLE = ["#262c38", "#3e4858", "#5e6a74", "#82908e", "#a7b2a6", "#cdd2bf"];
+/** 風剪松的針葉：被風與高空的冷光吹得發青的藍綠（6 階；尖端最亮那階接近規格的 #BED3CF）。 */
+export const SKY_NEEDLE = ["#121c24", "#1b2c36", "#26404a", "#355a60", "#4f7c7a", "#7aa59d"];
+const NEEDLE_TIP = "#b6cfc6";
+/** 風剪松的樹皮：被風吹白的灰褐（向風那一面幾乎是銀灰）。 */
+export const SKY_BARK = ["#221e1e", "#3c3532", "#5c534b", "#857a6c", "#aca291"];
+/** 風穗草的顏色：莖是灰黃、穗是米白（規格的 #ECE3BD）。 */
+const PLUME = ["#4a4a3c", "#706c54", "#9a9274", "#c9c1a0", "#ece3bd"];
 
-/** 把 src 貼到 b 的 (ox, oy)（透明的不貼）。 */
-function blit(b, src, ox, oy) {
-  for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) {
-    const v = src.data[y * src.w + x];
-    if (!v) continue;
-    const tx = x + ox, ty = y + oy;
-    if (tx >= 0 && ty >= 0 && tx < b.w && ty < b.h) b.data[ty * b.w + tx] = v;
-  }
-}
-
-/** 四邊各多留 1 像素再描外框（共用 paintRock 的鋸齒會畫到格邊上，那一排沒有外框）。回傳新的 { buf, ax, ay }。 */
-function padOutline(r) {
-  const src = r.buf, b = new PixelBuffer(src.w + 2, src.h + 2);
-  blit(b, src, 1, 1);
-  b.outline(SKY_OUTLINE);
-  return { buf: b, ax: r.ax + 1, ay: r.ay + 1 };
-}
+// ---------------------------------------------------------------- 植物
 
 /**
- * 在畫好（含外框）的立牌頂上鋪一層青苔：每一行最上面那個外框往下 depth 個像素換成苔（左亮右暗、偶爾垂下一點、偶爾露出石頭）。
- * 斜的輪廓在同一行往下疊好幾格外框，外框留著（苔鋪在外框裡面）。回傳同一個 buf。
+ * 風剪松（這一區的樹；補滿、低一層的地面、架子）：高空的強風把樹削成「旗形」——樹幹往東歪扭、向風（西）那一面只剩一兩根銀白的枯枝，
+ * 枝葉一層層往東拖（每層是幾團重疊的針葉簇：上面受光、下緣暗、頂上幾根亮的針尖）。size：0＝矮（土坡上，約 3.5 單位）、1＝中、2＝高（低一層的地面與架子：根在地板下面，樹冠才冒到地板邊）。
  */
-export function mossCap(b, depth, variant) {
-  const W = b.w, H = b.h, line = pack(SKY_OUTLINE), top = new Int32Array(W).fill(-1);
-  for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (b.data[y * W + x]) { top[x] = y; break; }
-  const xs = [...top.keys()].filter((x) => top[x] >= 0);
-  if (!xs.length) return b;
-  const x0 = xs[0], x1 = xs[xs.length - 1];
-  for (const x of xs) {
-    const u = (x - x0) / Math.max(1, x1 - x0);
-    if (hash2(x >> 2, 3, variant + 51) > 0.82) continue; // 偶爾露出石頭
-    const drip = depth + Math.floor(hash2(x >> 1, 5, variant + 53) * 2.4) - (x === x0 || x === x1 ? depth : 0);
-    for (let k = 1, y = top[x] + 1; k <= drip && y < H && b.data[y * W + x]; y++) {
-      if (b.data[y * W + x] === line) continue;
-      b.set(x, y, k === 1 ? (u < 0.5 ? SKY_MOSS[5] : SKY_MOSS[4]) : u < 0.35 ? SKY_MOSS[4] : u < 0.75 ? SKY_MOSS[3] : SKY_MOSS[2]);
-      k++;
+export function paintKrummholz(variant, size = 1) {
+  const H = [56, 72, 96][size] + Math.round(hash2(variant, 1, 301) * 8), W = [52, 60, 72][size] + 8;
+  const b = new PixelBuffer(W, H + 4), base = H, cx = 16 + Math.round(hash2(variant, 2, 301) * 4);
+  const lean = [10, 13, 16][size] + Math.round(hash2(variant, 3, 301) * 5); // 樹頂往東偏幾像素
+  const top = Math.round(H * 0.08);
+  // 樹幹：從根往上、往東彎（t^1.4），左右扭一點；根部寬、往上變細
+  const trunkAt = (y) => { const t = (base - y) / (base - top); return cx + lean * Math.pow(t, 1.4) + Math.sin(t * 5 + variant) * 1.2; };
+  for (let y = top + 2; y <= base; y++) {
+    const t = (base - y) / (base - top), w = Math.max(1.2, (size === 2 ? 3.6 : 2.8) * (1 - t * 0.7) + (t < 0.08 ? (0.08 - t) * 30 : 0)); // 根部張開
+    const x0 = Math.round(trunkAt(y) - w), x1 = Math.round(trunkAt(y) + w);
+    for (let x = x0; x <= x1; x++) {
+      const u = (x - x0) / Math.max(1, x1 - x0);
+      const grain = hash2(x, y >> 2, variant + 303) > 0.78;
+      b.set(x, y, u < 0.25 ? SKY_BARK[4] : u < 0.5 ? (grain ? SKY_BARK[2] : SKY_BARK[3]) : u < 0.8 ? SKY_BARK[2] : SKY_BARK[1]);
     }
   }
-  return b;
+  // 向風那一面的枯枝（銀白、往西上方伸、斷掉）：一到兩根
+  const snags = 1 + (hash2(variant, 4, 301) > 0.5 ? 1 : 0);
+  for (let i = 0; i < snags; i++) {
+    const y0 = Math.round(top + (base - top) * (0.25 + i * 0.25 + hash2(variant, 5 + i, 301) * 0.1)), x0 = Math.round(trunkAt(y0)), len = 6 + Math.round(hash2(variant, 7 + i, 301) * 5);
+    b.line(x0, y0, x0 - len, y0 - Math.round(len * 0.55), SKY_BARK[4], 1);
+    b.set(x0 - len, y0 - Math.round(len * 0.55) - 1, SKY_BARK[3]);
+    b.line(x0 - Math.round(len * 0.5), y0 - Math.round(len * 0.28), x0 - Math.round(len * 0.6), y0 - Math.round(len * 0.28) - 3, SKY_BARK[3], 1);
+  }
+  // 枝葉：幾層往東拖的葉片，每層是幾團重疊的針葉簇（西邊的根部最厚、往東越來越細碎）；由下往上畫，上面那層蓋住下面那層
+  const layers = size === 0 ? 3 : size === 1 ? 4 : 5, blobs = [];
+  for (let p = 0; p < layers; p++) {
+    const t = 0.3 + (p / (layers - 1)) * 0.66 + (hash2(variant, 40 + p, 301) - 0.5) * 0.06, y = base - (base - top) * t, x = trunkAt(y);
+    const reach = ((size === 2 ? 30 : size === 1 ? 25 : 21) * (1.08 - t * 0.55)) * (0.85 + hash2(variant, 11 + p, 301) * 0.3); // 這層往東伸多長
+    const thick = (size === 2 ? 5.6 : 4.6) * (1.1 - t * 0.35);
+    const n = 3 + Math.round(reach / 9);
+    for (let q = 0; q < n; q++) {
+      const u = q / (n - 1), r = thick * (1 - u * 0.55) * (0.85 + hash2(p, q, variant + 313) * 0.3);
+      blobs.push({ x: x - 2 + reach * u, y: y + (hash2(p, q, variant + 315) - 0.5) * 2.4 + u * 1.2, rx: r * 1.5, ry: r, layer: p });
+    }
+  }
+  const minX = Math.floor(Math.min(...blobs.map((k) => k.x - k.rx))) - 1, maxX = Math.ceil(Math.max(...blobs.map((k) => k.x + k.rx))) + 1;
+  const minY = Math.floor(Math.min(...blobs.map((k) => k.y - k.ry))) - 1, maxY = Math.ceil(Math.max(...blobs.map((k) => k.y + k.ry))) + 1;
+  for (let yy = minY; yy <= maxY; yy++) for (let xx = minX; xx <= maxX; xx++) {
+    let best = null, bv = 0; // 這個像素屬於哪一團：最上層、離中心最近的那一團
+    for (const k of blobs) {
+      const dx = (xx + 0.5 - k.x) / k.rx, dy = (yy + 0.5 - k.y) / k.ry, v = 1 - (dx * dx + dy * dy) + (hash2(xx, yy, variant * 5 + k.layer) - 0.5) * 0.35;
+      if (v <= 0) continue;
+      if (!best || k.layer > best.layer || (k.layer === best.layer && v > bv)) { best = k; bv = v; }
+    }
+    if (!best) continue;
+    const dy = (yy + 0.5 - best.y) / best.ry, dx = (xx + 0.5 - best.x) / best.rx;
+    const lit = -dy * 0.95 - dx * 0.3 + (hash2(xx >> 1, yy, variant + 307) - 0.5) * 0.45;
+    const streak = hash2((xx + yy * 3) >> 2, yy, variant + 309) > 0.8; // 針葉往東的紋路
+    let tone = lit > 0.72 ? 5 : lit > 0.3 ? 4 : lit > -0.15 ? 3 : lit > -0.55 ? 2 : 1;
+    if (streak && tone > 1) tone--;
+    if (dy > 0.62) tone = Math.min(tone, 1); // 葉簇底下的影子
+    b.set(xx, yy, SKY_NEEDLE[tone]);
+  }
+  // 每團的頂上幾根亮的針尖（往東斜）
+  for (const k of blobs) {
+    if (hash2(Math.round(k.x), Math.round(k.y), variant + 311) > 0.6) continue;
+    const xx = Math.round(k.x - k.rx * 0.2), yy = Math.round(k.y - k.ry * 0.85);
+    if (b.get(xx, yy)) { b.set(xx, yy, NEEDLE_TIP); b.set(xx + 1, yy, SKY_NEEDLE[5]); }
+  }
+  b.outline(SKY_OUTLINE);
+  return { buf: b, ax: cx, ay: base };
 }
 
-/** 島岩（擺放資料的崖岩、大石，補滿的岩石）：共用的 paintRock 換灰白石色，頂上鋪青苔。 */
-export function paintCrag(w, h, variant) {
-  const r = padOutline(paintRock(w, h, variant, SKY_KIT));
-  mossCap(r.buf, Math.max(3, Math.round(h * 0.18)), variant);
-  return r;
+/** 風穗草（補滿的小植物）：一叢從同一個根部散開的細莖、全部往東彎，頂上一束蓬鬆的米白穗（往東拖的羽毛狀），腳下一小撮葉。w＝寬的像素（14–24）。 */
+export function paintPlumeGrass(variant, w = 18) {
+  const H = 16 + Math.round(hash2(variant, 1, 321) * 6), b = new PixelBuffer(w + 12, H + 4), base = H + 2, n = 7 + Math.round(hash2(variant, 2, 321) * 3), cx = Math.round(w / 2);
+  const tips = [];
+  for (let i = 0; i < n; i++) {
+    const s = (i - (n - 1) / 2) / ((n - 1) / 2), h = H - 3 - Math.round(Math.abs(s) * 5 + hash2(variant, 10 + i, 321) * 4), bend = 3 + Math.round(hash2(variant, 20 + i, 321) * 3);
+    let px = cx, py = base - 1;
+    for (let k = 0; k < h; k++) { const t = k / h; px = Math.round(cx + s * (1 + t * w * 0.32) + bend * t * t); py = base - 1 - k; b.set(px, py, t < 0.35 ? PLUME[1] : t < 0.7 ? PLUME[2] : PLUME[3]); }
+    tips.push([px, py, i]);
+  }
+  for (const [px, py, i] of tips) { // 穗：一團往東下垂的羽毛（上亮下暗、尾端散開）
+    const len = 4 + Math.round(hash2(px, py, variant + 325) * 3);
+    for (let k = 0; k < len; k++) {
+      const yy = py + Math.round(k * 0.45);
+      b.set(px + k, yy, k < len - 1 ? PLUME[4] : PLUME[3]);
+      if (k > 0 && k < len - 1) b.set(px + k, yy + 1, i % 2 ? PLUME[3] : PLUME[2]);
+    }
+  }
+  for (let x = cx - 4; x <= cx + 4; x++) for (let y = base - 3; y <= base; y++) if (hash2(x, y, variant + 323) > 0.35 && Math.abs(x - cx) < 5 - (base - y) * 1.2) b.set(x, y, y === base ? SKY_MOSS[2] : SKY_MOSS[3]); // 根部的葉
+  b.outline(SKY_OUTLINE);
+  return { buf: b, ax: cx, ay: base };
 }
 
-/** 拱廊留下的石柱（擺放資料的拱廊柱、矮柱；拱已經塌了）：白石的圓柱、柱頭柱腳，頂上一點青苔。 */
-export function paintBrokenColumn(w, h, variant) {
-  const r = padOutline(paintColumn(w, h, variant, MARBLE_KIT));
-  mossCap(r.buf, 2, variant);
-  return r;
+/** 雲苔墊（補滿的小植物）：一團低矮、圓鼓的青藍苔墊，上面幾點米白的小花（被風壓得很低）。 */
+export function paintCushion(variant, w = 22) {
+  const h = Math.round(w * 0.45), b = new PixelBuffer(w + 4, h + 4), cx = 2 + w / 2, cy = 1.5 + h * 0.55;
+  b.ellipse(cx, cy, w / 2 - 0.5, h * 0.5, SKY_MOSS[3], (dx, dy) => {
+    const n = hash2(Math.floor((dx + 1) * w * 0.4), Math.floor((dy + 1) * h * 0.6), variant + 331);
+    const l = -dx * 0.4 - dy * 0.95 + (n - 0.5) * 0.6;
+    return dy > 0.6 ? SKY_MOSS[1] : l > 0.7 ? SKY_MOSS[5] : l > 0.2 ? SKY_MOSS[4] : l > -0.3 ? SKY_MOSS[3] : SKY_MOSS[2];
+  });
+  const flowers = 2 + Math.round(hash2(variant, 1, 331) * 3);
+  for (let i = 0; i < flowers; i++) {
+    const x = Math.round(cx + (hash2(variant, 2 + i, 331) - 0.5) * w * 0.7), y = Math.round(cy - h * 0.3 + (hash2(variant, 8 + i, 331) - 0.5) * h * 0.4);
+    b.set(x, y, PLUME[4]); b.set(x + 1, y, PLUME[3]); b.set(x, y + 1, PLUME[2]);
+  }
+  b.outline(SKY_OUTLINE);
+  return { buf: b, ax: Math.round(cx), ay: h + 2 };
 }
 
-/** 立著的灰白石板（補滿；規格「浮台由灰白石板及青苔接合」的石板，有的立起來、斷了一角）：共用的石碑換白石色，頂上青苔。 */
-export function paintSlab(w, h, variant) {
-  const r = padOutline(paintStele(w, h, variant, MARBLE_KIT, variant % 2 ? "flat" : "point"));
-  mossCap(r.buf, 2, variant);
-  return r;
+// ---------------------------------------------------------------- 石頭
+
+/**
+ * 島岩（擺放資料的小岩、補滿的碎岩）：一塊有斷面的多角岩——頂面（亮、夾一片地衣）、受光的西南面、背光的東面、
+ * 斜的裂面（一道亮稜＋一道暗縫）、層理的細線。w×h＝格的像素。
+ */
+export function paintIsleRock(w, h, variant) {
+  const b = new PixelBuffer(w + 2, h + 2), W = w, H = h;
+  const j = (k, s) => (hash2(variant, k, 341) - 0.5) * s;
+  // 輪廓：一個不規則的六～七邊形（底邊平、頂上斜）
+  const top = 1 + Math.round(H * (0.05 + hash2(variant, 1, 341) * 0.12));
+  const verts = [[1, H], [1 + W * 0.04 + j(2, 2), H * 0.55 + j(3, 3)], [1 + W * 0.22 + j(4, 3), top + H * 0.12], [1 + W * 0.5 + j(5, 4), top], [1 + W * 0.82 + j(6, 3), top + H * 0.1 + j(7, 3)], [W, H * 0.5 + j(8, 3)], [W - 1, H]];
+  const ridgeX = 1 + W * (0.45 + hash2(variant, 9, 341) * 0.15); // 受光面與背光面的分界（往下斜）
+  const topY = (x) => top + H * 0.28 + Math.abs(x - 1 - W * 0.5) * 0.12; // 頂面的下緣
+  b.polygon(verts, SKY_STONE[3], (x, y) => {
+    const fine = hash2(x >> 1, y >> 1, variant + 343), layer = ((y + Math.round(x * 0.25)) % 7) === 0; // 層理（斜的細線）
+    if (y < topY(x)) return fine > 0.55 && hash2(x >> 2, y >> 2, variant + 345) > 0.5 ? SKY_MOSS[4] : fine > 0.85 ? SKY_STONE[4] : SKY_STONE[5];
+    const east = x > ridgeX + (y - topY(x)) * 0.35;
+    if (east) return layer ? SKY_STONE[1] : fine > 0.88 ? SKY_STONE[3] : SKY_STONE[2];
+    return layer ? SKY_STONE[2] : fine > 0.9 ? SKY_STONE[4] : y > H - 3 ? SKY_STONE[2] : SKY_STONE[3];
+  });
+  // 頂面與側面交界的亮稜
+  for (let x = 2; x < W; x++) { const y = Math.round(topY(x)); if (b.get(x, y) && b.get(x, y - 1)) b.set(x, y, SKY_STONE[5]); }
+  // 一道斜的裂縫（暗縫＋左邊一排亮）
+  const cx0 = 1 + W * (0.25 + hash2(variant, 10, 341) * 0.3), cy0 = topY(cx0) + 1, len = H * 0.45;
+  for (let k = 0; k < len; k++) {
+    const x = Math.round(cx0 + k * 0.45 + Math.sin(k * 0.6) * 0.8), y = Math.round(cy0 + k);
+    if (!b.get(x, y) || !b.get(x + 1, y)) break;
+    b.set(x, y, SKY_STONE[0]); b.set(x - 1, y, SKY_STONE[4]);
+  }
+  // 底下貼地的一排暗
+  for (let x = 1; x <= W; x++) if (b.get(x, H)) b.set(x, H, SKY_STONE[1]);
+  b.outline(SKY_OUTLINE);
+  return { buf: b, ax: Math.round(1 + W / 2), ay: H + 1 };
 }
 
 /**
- * 星石（擺放資料的 UniverseSphere／Sphere：規格是一顆顆擋路的球，常常站在地板的邊上或地板中間的小洞裡）：圓的灰白石球，頂上青苔、表面幾點米白的星芒。
+ * 拱廊的石柱（擺放資料 Column_Arch_Alley_*／教堂矮柱：規格是一節節疊起來的柱子，拱已經塌了）：整根——方的柱礎、有凹槽的圓柱身（左亮右暗、幾道裂縫、偶爾缺一角）、
+ * 柱頭一圈線腳，頂上一點地衣；斷掉的（variant 單數）頂端是斜的斷口。w×h＝格的像素。
+ */
+export function paintArcadeColumn(w, h, variant) {
+  const b = new PixelBuffer(w + 2, h + 2), W = w, H = h, cx = 1 + W / 2, shaft = Math.max(3, Math.round(W * 0.34));
+  const broken = variant % 2 === 1, baseH = Math.max(3, Math.round(W * 0.28)), capH = broken ? 0 : Math.max(3, Math.round(W * 0.26));
+  const cut = (x) => (broken ? 1 + Math.round(H * 0.06) + Math.round(((x - cx + shaft) / (shaft * 2)) * H * 0.08) + Math.round(hash2(x, variant, 351) * 2) : 1);
+  const tone = (u) => (u < 0.18 ? 5 : u < 0.4 ? 4 : u < 0.7 ? 3 : u < 0.88 ? 2 : 1);
+  // 柱礎（兩階）
+  for (let y = H - baseH + 1; y <= H; y++) { const half = y > H - baseH / 2 ? W / 2 : W / 2 - 1; for (let x = Math.round(cx - half); x < Math.round(cx + half); x++) { const u = (x - cx + half) / (half * 2); b.set(x, y, y === H - baseH + 1 ? SKY_MARBLE[5] : SKY_MARBLE[tone(u) - 1]); } }
+  // 柱身：凹槽＝每 3 像素一條暗線
+  for (let y = capH + 1; y <= H - baseH; y++) for (let x = Math.round(cx - shaft); x < Math.round(cx + shaft); x++) {
+    if (y < cut(x)) continue;
+    const u = (x - cx + shaft) / (shaft * 2), flute = ((x - Math.round(cx - shaft)) % 3) === 2 && u > 0.1 && u < 0.9;
+    b.set(x, y, flute ? SKY_MARBLE[Math.max(1, tone(u) - 2)] : SKY_MARBLE[tone(u)]);
+  }
+  // 柱頭：一圈比柱身寬的線腳
+  if (capH) for (let y = 1; y <= capH; y++) { const half = y < capH * 0.5 ? W / 2 : shaft + 1; for (let x = Math.round(cx - half); x < Math.round(cx + half); x++) { const u = (x - cx + half) / (half * 2); b.set(x, y, y === 1 ? SKY_MARBLE[5] : y === capH ? SKY_MARBLE[1] : SKY_MARBLE[tone(u)]); } }
+  // 裂縫：一兩道往下斜的細縫；缺一角
+  for (let i = 0; i < 2; i++) {
+    let x = Math.round(cx - shaft * 0.4 + hash2(variant, i, 353) * shaft), y = capH + 3 + Math.round(hash2(variant, 5 + i, 353) * H * 0.4);
+    for (let k = 0; k < H * 0.18; k++, y++) { x += hash2(k, i, variant + 355) > 0.6 ? 1 : 0; if (b.get(x, y)) b.set(x, y, SKY_MARBLE[0]); }
+  }
+  if (hash2(variant, 9, 353) > 0.4) { const y0 = capH + Math.round(H * 0.45); for (let y = y0; y < y0 + 4; y++) for (let x = Math.round(cx + shaft) - 2 + (y - y0 > 1 ? 1 : 0); x < Math.round(cx + shaft); x++) b.data[y * b.w + x] = 0; }
+  // 頂上一點地衣
+  for (let x = 0; x < b.w; x++) { let y = 0; while (y < b.h && !b.get(x, y)) y++; if (y < b.h && hash2(x >> 1, 7, variant + 357) > 0.45) { b.set(x, y, SKY_MOSS[4]); if (hash2(x, 8, variant) > 0.6) b.set(x, y + 1, SKY_MOSS[3]); } }
+  b.outline(SKY_OUTLINE);
+  return { buf: b, ax: Math.round(cx), ay: H + 1 };
+}
+
+/**
+ * 風蝕的立石（擺放資料貼地的 galaxyProp：規格是一根埋進地裡的高柱）：細高、上窄下寬、被風削出一道道橫的凹痕（西邊亮、東邊暗），頂上斜的、一點地衣。
+ */
+export function paintWindStone(w, h, variant) {
+  const b = new PixelBuffer(w + 2, h + 2), W = w, H = h, cx = 1 + W / 2;
+  const notches = [0, 1, 2].map((k) => ({ y: 1 + H * (0.22 + k * 0.24 + (hash2(variant, k, 361) - 0.5) * 0.12), d: 0.18 + hash2(variant, k + 3, 361) * 0.2, side: hash2(variant, k + 6, 361) > 0.5 ? 1 : -1 }));
+  const tilt = 1 + Math.round(hash2(variant, 9, 361) * 2); // 整根往東歪一點
+  for (let y = 1; y <= H; y++) {
+    const t = (y - 1) / (H - 1), half = (W / 2) * (0.5 + t * 0.5), sx = cx + (1 - t) * tilt;
+    let l = half, r = half;
+    for (const n of notches) { const k = Math.exp(-(((y - n.y) / 1.8) ** 2)) * n.d * half * 2; if (n.side < 0) l -= k; else r -= k; } // 風蝕的凹口（一邊深一邊淺）
+    const topCut = 1 + Math.round(H * 0.06);
+    for (let x = Math.round(sx - l); x < Math.round(sx + r); x++) {
+      if (y < topCut + Math.round(((x - sx + l) / (l + r)) * H * 0.07)) continue; // 斜的頂
+      const u = (x - sx + l) / (l + r), fine = hash2(x >> 1, y >> 1, variant + 363);
+      const strata = ((y + Math.round(hash2(x >> 2, 1, variant) * 3)) % 6) === 0; // 斷斷續續的層理
+      let c = u < 0.22 ? SKY_STONE[5] : u < 0.5 ? SKY_STONE[4] : u < 0.8 ? SKY_STONE[3] : SKY_STONE[2];
+      if (strata && u > 0.12) c = u < 0.5 ? SKY_STONE[3] : SKY_STONE[1];
+      else if (fine > 0.9) c = SKY_STONE[2];
+      if (y > H - 2) c = SKY_STONE[2];
+      b.set(x, y, c);
+    }
+  }
+  for (let x = 0; x < b.w; x++) { let y = 0; while (y < b.h && !b.get(x, y)) y++; if (y < b.h && hash2(x, 3, variant + 365) > 0.3) { b.set(x, y, SKY_MOSS[4]); if (hash2(x, 4, variant) > 0.6) b.set(x, y + 1, SKY_MOSS[3]); } }
+  b.outline(SKY_OUTLINE);
+  return { buf: b, ax: Math.round(cx), ay: H + 1 };
+}
+
+/**
+ * 星石（擺放資料的 UniverseSphere／Sphere：規格是一顆顆擋路的球，常常站在地板的邊上或地板中間的小洞裡）：圓的灰藍石球，頂上地衣、表面幾點米白的星芒。
  * w、h＝格的像素；球的直徑取兩者小的那個，腳底在球的下緣。
  */
 export function paintOrb(w, h, variant) {
@@ -95,6 +240,7 @@ export function paintOrb(w, h, variant) {
   b.ellipse(cx, cy, r, r, SKY_STONE[2], (dx, dy) => {
     const n = hash2(Math.floor((dx + 1) * r * 0.5), Math.floor((dy + 1) * r * 0.5), variant);
     const l = -dx * 0.55 - dy * 0.75 + (n - 0.5) * 0.3;
+    if (dy < -0.55 && n > 0.45) return l > 0.5 ? SKY_MOSS[5] : SKY_MOSS[4]; // 頂上的地衣
     return dy > 0.7 ? SKY_STONE[0] : l > 0.7 ? SKY_STONE[5] : l > 0.3 ? SKY_STONE[4] : l > -0.2 ? SKY_STONE[3] : l > -0.6 ? SKY_STONE[2] : SKY_STONE[1];
   });
   const stars = Math.max(1, Math.round(d / 8));
@@ -104,26 +250,10 @@ export function paintOrb(w, h, variant) {
     if (d >= 16) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) b.set(x + dx, y + dy, "#c9c1a0");
   }
   b.outline(SKY_OUTLINE);
-  mossCap(b, Math.max(2, Math.round(d * 0.12)), variant);
   return { buf: b, ax: Math.round(cx), ay: 1 + h };
 }
 
-/** 被風吹斜的高地樹：細樹幹、樹冠整團偏向東邊（風從西邊吹）、比暮穗林的樹小。 */
-export function paintWindTree(variant) {
-  const size = 15 + Math.round(hash2(variant, 1, 71) * 6);
-  const can = paintCanopy(size, variant * 7 + 3, SKY_LEAF), trunk = paintTrunk(0.26 + hash2(variant, 2, 71) * 0.06, variant + 5);
-  const lean = 6 + Math.round(hash2(variant, 3, 71) * 4); // 樹冠往東偏幾像素
-  const W = can.buf.w + lean + 4, show = 20 + Math.round(hash2(variant, 4, 71) * 6), H = can.buf.h + show, b = new PixelBuffer(W, H);
-  const cx = Math.round(can.buf.w / 2) + 2, base = H - 3;
-  blit(b, trunk.buf, cx - trunk.ax, base - trunk.ay);
-  blit(b, can.buf, cx + lean - can.ax, 0);
-  return { buf: b, ax: cx, ay: base };
-}
-
-/** 斷桅（補滿時偶爾一根）：舊畫面同一區的斷桅（zone_sky_props.js paintMast）。 */
-export function paintSkyMast(variant) {
-  return paintMast({ r: 0.7 + hash2(variant, 1, 73) * 0.2, variant });
-}
+// ---------------------------------------------------------------- 斷桅、旗子、雲、碎石（規格的地標與舊畫面同一區的畫法）
 
 /** 首領房外圍的斷桅：高的木桅杆（頂端折斷成斜口）、上段一根歪掉的橫桁，桁下垂著撕裂的破帆，杆上鐵箍與纏繩，腳下壓著石座。 */
 export function paintBossMast(variant) {
@@ -156,7 +286,7 @@ export function paintBossMast(variant) {
   return { buf: b, ax: cx, ay: base };
 }
 
-/** 起點的短風旗（規格「起點繫短風旗」）：石座上一根木杆，頂上兩條被風吹直的長旗（青藍與米白，尾端分岔），杆上纏繩。比舊畫面的小旗大，立在土坡上才看得到。 */
+/** 起點的短風旗（規格「起點繫短風旗」）：石座上一根木杆，頂上兩條被風吹直的長旗（青藍與米白，尾端分岔），杆上纏繩。 */
 export function paintStartFlag(variant) {
   const W = 56, H = 76, b = new PixelBuffer(W, H), px = 10, base = H - 4;
   const WOOD = ["#2e241f", "#4d3b2e", "#6e5640", "#93785a"], BLUE = ["#34415c", "#4f6f8a", "#769db2", "#a9c6d4"], CLOTH = ["#8d8a78", "#c9c1a0", "#ece3bd", "#f8f3dc"];
@@ -180,7 +310,7 @@ export function paintStartFlag(variant) {
   return { buf: b, ax: px, ay: base };
 }
 
-/** 島下的雲（鏡頭那一側往下看到的雲海；舊畫面邊界的雲堤）：腳底在雲的下緣中間。雲不描外框（同舊畫面，柔和）。 */
+/** 島下的雲（沒支撐的邊往下看到的雲海、遠處的雲堤）：腳底在雲的下緣中間。雲不描外框（同舊畫面，柔和）。 */
 export function paintUnderCloud(size, variant) {
   const c = paintCloud(size, variant);
   let bottom = c.buf.h - 1;
@@ -188,7 +318,7 @@ export function paintUnderCloud(size, variant) {
   return { buf: c.buf, ax: c.ax, ay: bottom };
 }
 
-/** 地上的小東西（地面小物）：灰白碎石（變體 0、1）或一小片被風吹來的帆布屑（變體 2）。 */
+/** 地上的小東西（地面小物）：灰藍碎石（變體 0、1）或一小片被風吹來的帆布屑（變體 2）。 */
 export function paintChip(v) {
   const w = 5 + v * 2, h = 3 + (v & 1), b = new PixelBuffer(w + 2, h + 2);
   if (v === 2) {
@@ -199,3 +329,4 @@ export function paintChip(v) {
   b.outline(SKY_OUTLINE);
   return { buf: b, ax: Math.round(1 + w / 2), ay: h + 1 };
 }
+
