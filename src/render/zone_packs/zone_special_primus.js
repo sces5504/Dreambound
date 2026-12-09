@@ -18,7 +18,7 @@ const OUTLINE = "#0b0c14";
 // ---------------------------------------------------------------- 場景物件（theme.props）
 
 /** 多面刻度柱（起點）：六角柱、每面一道亮刻度。寬 w 高 h 格。 */
-function paintPivotPillar(p) {
+export function paintPivotPillar(p) {
   const W = Math.round((p.w ?? 1.6) * 16), H = 58;
   const b = new PixelBuffer(W + 4, H);
   for (let y = 6; y < H - 2; y++) for (let x = 2; x < W + 2; x++) {
@@ -32,7 +32,7 @@ function paintPivotPillar(p) {
 }
 
 /** 折面門廊（途中）：兩片斜折的石牆，外框亮線。 */
-function paintPorchFold(p) {
+export function paintPorchFold(p) {
   const W = Math.round((p.w ?? 2.4) * 16), Hh = Math.round((p.h ?? 4) * 16) + 30;
   const b = new PixelBuffer(W + 2, Hh);
   for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
@@ -48,7 +48,7 @@ function paintPorchFold(p) {
 }
 
 /** 開口環四角的直角石稜（首領房外環）。 */
-function paintRingPrism(p) {
+export function paintRingPrism(p) {
   const W = Math.round((p.w ?? 4) * 16), H = Math.round((p.h ?? 4) * 16) + 18;
   const b = new PixelBuffer(W, H);
   b.rect(0, 18, W, H - 18, "#282C47");
@@ -83,7 +83,7 @@ export function paintPivotFloor(ctx, room, toPx, px = 16) {
  * 原版房間的邊界（取代樹冠，ground_grid.js 沿邊排列）：虛空裡漂浮的折面石板碎塊——深藍灰兩個面、亮線外框，偶爾一道琥珀刻線。
  * size：大小（像素）、variant：形狀種子。回傳 { buf, ax, ay }（同其他主題的 paintCanopy）。
  */
-function paintPivotCanopy(size, variant = 0) {
+export function paintPivotCanopy(size, variant = 0) {
   const s = Math.round(size);
   const b = new PixelBuffer(s * 2 + 6, s * 2 + 6);
   const cx = s + 3, cy = s + 3;

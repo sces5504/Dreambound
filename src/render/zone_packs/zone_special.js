@@ -6,6 +6,8 @@ import maw from "./zone_special_maw.js";
 import obliviax from "./zone_special_obliviax.js";
 import erebos from "./zone_special_erebos.js";
 import lightElemental from "./zone_special_light.js";
+import { PIVOT_SCENE } from "./zone_special_primus_scene.js";
+import { ARENA_SCENES } from "./zone_special_arena_scene.js";
 
 const PARTS = [primus, polaris, maw, obliviax, erebos, lightElemental];
 
@@ -15,4 +17,6 @@ export default {
   themes: Object.assign({}, ...PARTS.map((p) => p.themes ?? {})),
   projectiles: Object.assign({}, ...PARTS.map((p) => p.projectiles ?? {})),
   draws: PARTS.flatMap((p) => p.draws ?? []),
+  // HD-2D 的場景主題（issue #45）：樞光庭 zone_special_primus_scene.js、五位特殊首領的手做首領房 zone_special_arena_scene.js
+  scenes: { pivotlight: PIVOT_SCENE, ...ARENA_SCENES },
 };

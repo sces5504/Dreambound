@@ -1,0 +1,95 @@
+// 特殊首領房（手做的矩形房間：曙光囚庭 lightJail、噬回燼場 mawden、星軌庭 erebosnight、殼巢 obliviaxNest、無星之庭 polarisStarless）的 HD-2D 場景主題（issue #45），
+// 以及共用的 landmarkCards：房間的碰撞障礙（room.rectObstacles，例：光牢稜柱、甲骨肋、星軌碑；樞光庭起點房的多面刻度柱）照舊畫面主題的畫法（theme.props）立成景物立牌——
+// 不畫就是「被看不見的東西擋住」。舊畫面的錨點是佔地底邊中點（drawProp），這裡的腳底也是。
+//   手做的房間整個矩形都是可走的地板（terrain.js：沒有 grid），障礙站在地板上（模擬的碰撞會擋住角色），所以不經過 placed.js（它跳過站在地板上的物件）。
+//   補滿：離地板近的土坡種主題色的岩石（scenery_kit 的 paintRock，色盤＝主題的樹冠色往亮推一點）與少數縮小的地標；斷崖底下照 fillScenery 的規則種一樣的岩石（暗一點）。
+//   光：發光的地標（光牢稜柱淡金、星柱銀白、燼牙暗紅、星軌碑黯紫、殼巢琥珀）帶小光源；霧＝主題的暗色。地形貼圖照預設（主題的地面色）。
+// 呼叫者：zone_special.js（區域包的 scenes 表）→ ZONE_SCENES → src/render/hd2d/scene_theme.js；zone_special_primus_scene.js（landmarkCards）。介面見 scene_theme.js 檔頭；筆記 docs/hd2d/E6_PIVOTLIGHT.md。
+
+import { hash2 } from "../pixel.js";
+import { fillScenery, SCENERY_LEAN, PIT_SHADE } from "../hd2d/scenery_fill.js";
+import { paintRock } from "../sprites/scenery_kit.js";
+import primus from "./zone_special_primus.js";
+import light from "./zone_special_light.js";
+import maw from "./zone_special_maw.js";
+import erebos from "./zone_special_erebos.js";
+import obliviax from "./zone_special_obliviax.js";
+import polaris from "./zone_special_polaris.js";
+
+const THEMES = { ...primus.themes, ...light.themes, ...maw.themes, ...erebos.themes, ...obliviax.themes, ...polaris.themes };
+const vertex = (ter, x, y) => Math.round((y - ter.y0) / ter.cell) * ter.cols + Math.round((x - ter.x0) / ter.cell);
+
+/**
+ * 房間的碰撞障礙 → 景物立牌（畫法＝這間房主題的 theme.props[種類]；沒有畫法的跳過）。lights＝種類 → 光源（選用）。
+ * 回傳 { avoid(x, y, half), count }（同 placed.js：補滿時避開）。
+ */
+export function landmarkCards(ctx, lights = {}) {
+  const { room, terrain: ter, atlas, trees, frames, px: PX } = ctx;
+  const props = THEMES[room.theme]?.props ?? {}, taken = [];
+  let n = 0;
+  for (const o of room.rectObstacles ?? []) {
+    const paint = props[o.type];
+    if (!paint) continue;
+    const f = atlas.cell(`land|${room.theme}|${o.type}|${o.w}x${o.h}`, () => paint({ kind: o.type, x: o.x, y: o.y, w: o.w, h: o.h, variant: 0 }));
+    frames.set(f.key, { w: f.w, h: f.h, ax: f.ax, ay: f.ay });
+    const foot = { x: o.x + o.w / 2, y: o.y + o.h };
+    const k = vertex(ter, foot.x, foot.y), pit = !ter.walk[k] && !ter.rise[k];
+    taken.push(o);
+    trees.push({
+      id: `land:${n++}`, kind: o.type, frame: f.key, foot, footH: ter.heightAt(foot.x, foot.y),
+      size: { w: f.w / PX, h: f.h / PX }, anchor: { x: f.ax / f.w, y: f.ay / f.h },
+      flipX: false, lean: SCENERY_LEAN, fade: 1, shade: pit ? PIT_SHADE : 1, sortY: foot.y,
+      ...(lights[o.type] ? { light: lights[o.type] } : {}),
+    });
+  }
+  const avoid = (x, y, half = 0) => taken.some((o) => x >= o.x - half - 0.5 && x <= o.x + o.w + half + 0.5 && y >= o.y - 0.5 && y <= o.y + o.h + 0.5);
+  return { avoid, count: n };
+}
+
+/** 主題色的岩石色盤：樹冠色（6 階，很暗）往亮推一點（不然在暗的土坡上看不出形狀）。 */
+function stonePal(theme) {
+  const c = THEMES[theme].canopy.map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+  return c.map(([r, g, b], i) => { const k = 1.25 + i * 0.08; return `#${[r, g, b].map((v) => Math.min(255, Math.round(v * k + 6)).toString(16).padStart(2, "0")).join("")}`; });
+}
+
+/**
+ * 一位特殊首領的場景主題。theme＝地面主題；lights＝地標種類 → 光源；accent＝岩石裂紋色；fog＝霧；mini＝補滿時偶爾放的縮小地標 { type, w, h }（選用）。
+ */
+function arenaScene(theme, { lights, accent, fog, mini = null }) {
+  let rocks = null;
+  const cells = () => rocks ??= [[40, 32, 0], [56, 40, 1], [28, 24, 2]].map(([w, h, v]) => ({ key: `arena|${theme}|rock|${w}x${h}|${v}`, paint: () => paintRock(w, h, v, { pal: stonePal(theme), accent, outline: "#05050a" }), kind: "rock" }));
+  return {
+    plant(ctx) {
+      const ter = ctx.terrain;
+      const marks = landmarkCards(ctx, lights);
+      const near = [...cells(), ...cells()];
+      if (mini) { const paint = THEMES[theme].props[mini.type]; near.push({ key: `arena|${theme}|mini|${mini.type}`, paint: () => paint({ kind: mini.type, w: mini.w, h: mini.h, variant: 1 }), kind: mini.type }); }
+      fillScenery(ctx, near, { avoid: (x, y, half) => (ter.dist[vertex(ter, x, y)] ?? 0) > 8 || hash2(Math.round(x * 2), Math.round(y * 2), 467) > 0.5 || marks.avoid(x, y, half) });
+    },
+    light: { fog }, // 沒有快照房間：特殊首領房不在任何區域的房間池裡（tests/hd2d_scene.mjs 只收房間池的房間）；測試在 tests/hd2d_zone_special_arenas.test.mjs
+  };
+}
+
+/** 特殊首領房的場景主題（地面主題 → 主題）。 */
+export const ARENA_SCENES = {
+  lightJail: arenaScene("lightJail", {
+    lights: { lightJailPrism: { r: 2.4, color: [1, 0.9, 0.62], intensity: 0.45, lift: 1.6 }, lightShardCluster: { r: 2, color: [0.7, 0.9, 1], intensity: 0.3, lift: 0.8 } },
+    accent: "#a8915a", fog: { color: [0.08, 0.1, 0.14], max: 0.3, belowMax: 0.85 }, mini: { type: "lightShardCluster", w: 2, h: 1.6 },
+  }),
+  mawden: arenaScene("mawden", {
+    lights: { mawFang: { r: 2.2, color: [0.9, 0.3, 0.22], intensity: 0.35, lift: 1 } },
+    accent: "#8a1e26", fog: { color: [0.09, 0.06, 0.1], max: 0.3, belowMax: 0.85 },
+  }),
+  erebosnight: arenaScene("erebosnight", {
+    lights: { erebosMonolith: { r: 2.4, color: [0.7, 0.6, 1], intensity: 0.35, lift: 2 } },
+    accent: "#4b3a78", fog: { color: [0.07, 0.06, 0.13], max: 0.3, belowMax: 0.85 }, mini: { type: "erebosShard", w: 1.2, h: 2.4 },
+  }),
+  obliviaxNest: arenaScene("obliviaxNest", {
+    lights: { obliviaxHusk: { r: 2.2, color: [1, 0.66, 0.28], intensity: 0.3, lift: 0.8 } },
+    accent: "#357068", fog: { color: [0.06, 0.08, 0.08], max: 0.3, belowMax: 0.85 },
+  }),
+  polarisStarless: arenaScene("polarisStarless", {
+    lights: { polarisStarPillar: { r: 2.6, color: [0.86, 0.9, 1], intensity: 0.4, lift: 2 } },
+    accent: "#9aa6c2", fog: { color: [0.06, 0.07, 0.16], max: 0.3, belowMax: 0.85 },
+  }),
+};
