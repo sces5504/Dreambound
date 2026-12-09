@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- 區域場景對照頁：每一區的房間，左邊舊畫面（1.10）、右邊新畫面（HD-2D），同一間房、英雄站同一個點；另有截圖集。
+     開法：npm start 後開 /demos/hd2d_zones/?mute=1（重截圖片見 README.md）。排版在這裡；即時對照 page.js、截圖集 gallery.js、截圖 capture.js、一個畫面 frame.html。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Dreambound 區域場景對照（舊畫面 ↔ HD-2D）</title>
+<style>
+  html, body { margin: 0; background: #0e1213; color: #e6e2d4; font: 14px/1.6 "Noto Sans TC", "PingFang TC", system-ui, sans-serif; }
+  header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px solid #2a3435; background: #121819; position: sticky; top: 0; z-index: 2; }
+  h1 { font-size: 16px; margin: 0 12px 0 0; font-weight: 600; }
+  button, select { font: inherit; color: #e6e2d4; background: #161c1d; border: 1px solid #2a3435; padding: 3px 10px; border-radius: 4px; cursor: pointer; }
+  button:hover, select:hover { border-color: #4a5a5b; }
+  button.on { background: #2f3d3a; border-color: #7fa38f; }
+  #zones { display: flex; gap: 4px; flex-wrap: wrap; }
+  .spacer { flex: 1; }
+  #caption { padding: 8px 14px; border-bottom: 1px solid #1e2627; color: #cfcab8; }
+  #caption b { color: #f0dca8; }
+  #caption ul { margin: 2px 0 0; padding-left: 20px; color: #b4b09f; }
+  #panes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; }
+  .pane { position: relative; }
+  .pane .label { position: absolute; left: 8px; top: 6px; background: rgba(14, 18, 19, 0.8); padding: 0 8px; border-radius: 3px; pointer-events: none; z-index: 1; }
+  iframe { width: 100%; aspect-ratio: 10 / 7; border: 1px solid #2a3435; display: block; background: #000; }
+  #status { padding: 0 14px 10px; color: #8d9a92; font-size: 13px; }
+  #gallery { padding: 10px 14px; }
+  #gallery h2 { font-size: 15px; margin: 18px 0 4px; color: #f0dca8; }
+  #gallery figure { margin: 6px 0 14px; }
+  #gallery img { width: 100%; max-width: 1600px; border: 1px solid #2a3435; display: block; }
+  #gallery figcaption { color: #b4b09f; font-size: 13px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>區域場景對照</h1>
+  <button id="tabLive" class="on">即時對照</button>
+  <button id="tabGallery">截圖集</button>
+  <span class="spacer"></span>
+  <span id="liveBar">
+    <span id="zones"></span>
+    <select id="room"></select>
+    <button id="prev">◀ 上一間</button>
+    <button id="next">下一間 ▶</button>
+    <button id="home">英雄回原位</button>
+    <button id="fight">打一場</button>
+    <button id="capture" title="重截全部截圖（伺服器要用 --save 開，見 README.md）">重截截圖</button>
+  </span>
+</header>
+<section id="live">
+  <div id="caption"></div>
+  <div id="panes">
+    <div class="pane"><span class="label">舊畫面（1.10）</span><iframe id="old" src="frame.html?view=2d&mute=1"></iframe></div>
+    <div class="pane"><span class="label">新畫面（HD-2D）</span><iframe id="new" src="frame.html?view=hd2d&mute=1"></iframe></div>
+  </div>
+  <div id="status">載入中（兩個畫面各自載入特效模組，約幾秒）…</div>
+</section>
+<section id="gallery" class="hidden"></section>
+<script type="module" src="page.js"></script>
+</body>
+</html>

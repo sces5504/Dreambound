@@ -1,3 +1,12 @@
+## 2026-12-09 HD-2D #41、#43：熔脊、風桅群島的場景
+
+- 分支：兩張票各自的工作樹分支，已合併進 `hd2d`（票不關、等使用者看）。`src/sim`、`src/run`、`src/net`、`src/vendor`、事件、所有基準都沒動；兩區的快照是新檔 `tests/hd2d_scene/zone_lavaland.json`、`zone_sky.json`。**`tests/hd2d_scene/scenes.json` 只有 `crowd` 的 9 個鍵變了（#41，照設計：crowd 是熔脊的房間）**，其餘 233 個鍵合併後逐鍵比對一樣。
+- **#41 熔脊**：擺放資料 `src/content/scene_placements/kilnridge.js`（27 間）、場景主題 `zone_lavaland_scene.js`＋像素圖 `zone_lavaland_scene_sprites.js`（玄武岩堆切成 3.2 單位的塊夾尖柱、燒焦的枯樹、火棘叢、木桶木箱；熔溝的斷崖（黑殼＋暗橙熔流）、暗玄武岩的土坡、帶暖色的霧；地標：起點的冷灰舊窯、商人房的鐵鉤燈箱（唯一發光）、首領房斷續的破爐環）。舊畫面主題 `zone_lavaland_theme.js` 的色盤與三個地標畫法加 `export`。測試 `tests/hd2d_zone_kilnridge.test.mjs`；`hd2d_scene.test.mjs`、`hd2d_scene_theme.test.mjs` 各改一條（熔脊現在有景物與自己的地形貼圖）。筆記 `docs/hd2d/E2_KILNRIDGE.md`、截圖 `docs/img/hd2d/e41/`。
+- **#43 風桅群島**：擺放資料 `scene_placements/windmast.js`、場景主題 `zone_sky_scene.js`＋像素圖 `zone_sky_scene_sprites.js`（浮在雲上的島：島岩、星石、被風吹斜的高地樹、石板、斷桅、雲堤與雲海；首領房的斷桅一圈、起點的風旗與風燈；浮空的不畫）。舊畫面 `zone_sky_props.js` 的 `paintMast`、`paintCloud`、`paintWindLamp` 加 `export`。測試 `tests/hd2d_zone_sky.test.mjs`。筆記 `docs/hd2d/E4_WINDMAST.md`、截圖 `docs/img/hd2d/e43/`。
+- 共用檔：`tests/hd2d_placements.test.mjs` 的 `COMMITTED` 一區一行，現在有 inkcourt、frostflint、darkcave、windmast（`minTall: 90`）、kilnridge；「高的實心物件站在可走格上」跳過底部離地 > 1.5 的（#43）。
+- 回報的決定在 `docs/HD2D.md`「D、E 段要回報的決定」。
+- **下一步**：E 段剩下的區（#44、#45）照 D1 的步驟；`padOutline`／`snowCap`／`mossCap` 與晶簇的畫法之後可以收進 `scenery_kit.js`。
+
 ## 2026-12-09 HD-2D #40、#42：礦潮穴、霜燧峰的場景
 
 - 分支：兩張票各自的工作樹分支，已合併進 `hd2d`（票不關、等使用者看）。`src/sim`、`src/run`、`src/net`、`src/vendor`、事件、所有基準都沒動；`tests/hd2d_scene/scenes.json`、`zone_ink.json` 沒變，兩區的快照是新檔 `tests/hd2d_scene/zone_darkcave.json`、`zone_snowmountain.json`。
