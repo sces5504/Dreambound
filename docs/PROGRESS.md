@@ -1,3 +1,16 @@
+## 2026-12-09 HD-2D #44、#45、#59、#60、#61、#62：寂鐘原、樞光庭與特殊首領、房間障礙物、高起來的邊緣（樣本）、螢火蟲與光柱、對照頁說明
+
+- 分支：六張票各自的工作樹分支，已合併進 `hd2d`（票不關、等使用者看）。`src/sim`、`src/run`、`src/net`、`src/vendor`、事件、所有基準都沒動。
+- **#44 寂鐘原**：擺放資料 `scene_placements/hushbell.js`（5812 個物件）、場景主題 `zone_despair_scene.js`＋`zone_despair_scene_sprites.js`，舊畫面的場景物件畫法搬到 `zone_despair_props.js`（兩套畫面共用）。灰燼荒原四種補滿、鏡頭那一側深色空洞不放立牌、地板小洞蓋上、無舌巨鐘／小鐘架／白布旗；每間 ≤ 1402 個立牌。快照 `zone_despair.json`、測試 `hd2d_zone_despair.test.mjs`。筆記 `docs/hd2d/E5_HUSHBELL.md`。
+- **#45 樞光庭與特殊首領**：擺放資料 `scene_placements/pivotlight.js`、場景主題 `zone_special_primus_scene.js`（虛空裡的同心石庭）、五間特殊首領房 `zone_special_arena_scene.js`；三誓斷界者的流程畫面接上新畫面（`hd2d/zone_marks.js`）。快照 `zone_pivotlight.json`、測試 `hd2d_zone_pivotlight`／`hd2d_zone_special_arenas`／`hd2d_primus_flow`。筆記 `docs/hd2d/E6_PIVOTLIGHT.md`。
+- **#59 房間障礙物**：`hd2d/room_obstacles.js`——起點房的營火／火盆（底座立牌＋pixelfx 火焰）、地板小洞的樹與石頭（78 個主題沒蓋住的；暮穗林 13 棵）、手做房間的樹石與遺跡柱。測試 `hd2d_room_obstacles.test.mjs`（合併 #60 時加一條：有 relief 的兩區 39 個障礙物立牌全部種上、腳底在地板高度）。筆記 `docs/hd2d/F8_ROOM_OBSTACLES.md`。
+- **#61 螢火蟲與光柱**：`hd2d/ambient_desc.js`＋`three_ambient.js`，資料跟 1.10 同一份（`ambient.js` 的 `planAmbient`／`fireflyAt`）；螢火蟲的光進光源清單；靈薄獄裝飾房間關掉。測試 `hd2d_ambient.test.mjs`。筆記 `docs/hd2d/F9_FIREFLIES_SHAFTS.md`。
+- **#62 對照頁的說明**：說明從場景主題的 `about` 讀（`demos/hd2d_zones/captions.js` 刪掉）；截圖記拍攝版本（`tools/render_stamp.mjs`、`tools/serve.mjs` 的 `GET /__build`、`demos/hd2d_zones/build_note.js`）。**截圖集還沒重拍**：#60 合併後整批過期，下一步用 `node tools/serve.mjs --save`＋`/demos/hd2d_zones/?mute=1&capture=1` 重拍一次。
+- **#60 高起來的邊緣（暮穗林＋靛痕庭的樣本）**：場景主題的 `relief`（`hd2d/terrain_relief.js` 高度規則、`hd2d/relief_kit.js` 零件、`three_scenery.js` 崖面著色器、`scenery_fill.js` 的 `shelf`、`post_desc.js` 的 `light.dof`）。D1 改寫成新的固定做法。筆記 `docs/hd2d/R1_RAISED_TERRAIN.md`、截圖 `docs/img/hd2d/s60/`。
+- **合併**：#59／#61／#62 一個分支快轉；#60 合併時衝突在 `zone_forest_scene.js`（`about` 與 `relief` 都留，暮穗林、靛痕庭的 `about` 改寫成高起來的邊緣的樣子）與兩份快照（重產）。快照跟 2a43b15 比：`scenes.json` 是暮穗林的鍵（#59 景物／影子／淡出、#61 `ambient:*` 與每幀光源、#60 景物／影子／`post.dof`／螢火蟲高度）＋`crowd`（#59 熔脊的障礙物、#61）；其他六區的 `zone_*.json` 只有 #59／#61 的改動，`zone_ink.json` 另有 #60。
+- 回報的決定在 `docs/HD2D.md`「D、E 段要回報的決定」（#44、#45、#59、#61、#62、#60）。
+- **下一步**：使用者看 #60 的樣本（R1「使用者先看這幾個地方」）＋重拍對照頁截圖集；等地圖外觀補充包，照它把 relief 推到其他六區（決定 31）；補充包與決定 24 的衝突要使用者決定。
+
 ## 2026-12-09 HD-2D #41、#43：熔脊、風桅群島的場景
 
 - 分支：兩張票各自的工作樹分支，已合併進 `hd2d`（票不關、等使用者看）。`src/sim`、`src/run`、`src/net`、`src/vendor`、事件、所有基準都沒動；兩區的快照是新檔 `tests/hd2d_scene/zone_lavaland.json`、`zone_sky.json`。**`tests/hd2d_scene/scenes.json` 只有 `crowd` 的 9 個鍵變了（#41，照設計：crowd 是熔脊的房間）**，其餘 233 個鍵合併後逐鍵比對一樣。

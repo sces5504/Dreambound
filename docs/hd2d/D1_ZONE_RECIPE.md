@@ -45,6 +45,7 @@ HD-2D 新畫面每一區的「場景」（地形、景物立牌、地形貼圖�
    - `plant(ctx)`：`placeObjects(ctx, 這間房的擺放資料, look)` → `fillScenery(ctx, 補滿的立牌, { avoid, shelf: true })`。`avoid` 要避開大石（`terrain.mat`）與低處（`terrain.low`）。
    - `look(o)`：壓進地形的大石回 `null`；其餘照種類回立牌的畫法。
    - `light.dof: { pitNear: 3, pitFar: 10 }`（架子上的東西不糊；兩個樣本都用這個數字）。
+   - `about: { title, text, notes }`：給人看的說明（演示頁 `/demos/hd2d_zones/` 與截圖集讀；`src/render/hd2d/scene_theme.js` 檔頭有欄位說明；#62）。外觀改了要一起改這段文字。
 3. **登記**：區域包 `zone_<區>.js` 的 `scenes: { <主題>: <區>_SCENE }`（同 #39）。
 4. **測試** `tests/hd2d_zone_<區>.test.mjs`：`...zoneRuleTests("zone.<區>")`（共用規則：立牌不站在可走格、鏡頭那一側的立牌頂端在地板以下而且平面上不落在地板上、角色不被地形與北邊的景物蓋住、視線不被擋）＋這一區自己的（低處只在有跡象的房間、大石是地形、南邊塞滿、植物的顏色）。
 5. **快照**：`node tests/hd2d_scene.mjs --write`，`git diff --stat tests/hd2d_scene/` 只能有這一區的檔（暮穗林在 `scenes.json` 的 combat／boss／merchant／marked；熔脊是 `crowd`）。逐鍵比對、在票上列出改了哪些鍵。
