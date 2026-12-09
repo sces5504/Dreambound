@@ -1,3 +1,11 @@
+## 2026-12-09 HD-2D #58：草叢回來了（新畫面不見的草叢）
+
+- 分支：工作樹分支（從 `hd2d` c0fb167 開，待協調者合併）。`src/sim`、`src/run`、`src/net`、`src/vendor`、事件、所有基準與快照（除了 `tests/hd2d_scene/scenes.json` 多 5 個鍵）都沒動。
+- **共用的擺法**：新檔 `src/render/ground_plan.js`（`planGround`、`gridField`）＝地面圖的細節、草叢、樹冠、陽光光池放在哪裡，純資料、不碰畫布；`ground.js`／`ground_grid.js` 改成照它畫（`paintMarks`）。新檔 `src/render/tuft_look.js`＝草叢的顏色（區域主題）、陽光下、草葉像素；`draw_world.js` 的 `drawTufts` 改用它。**舊畫面不變**：臨時腳本用 `tests/render_rig.mjs` 對 105 間房（暮穗林全部、各區前 3 間、59 間手做房間）比地面圖的每一筆畫布呼叫、像素、草叢／樹冠／光的雜湊、`drawTufts` 的呼叫，改前改後全部相同。
+- **新畫面**：`src/render/hd2d/clutter.js`（景物的地面小物 `scenery.clutter`，進房建一次；每一種草叢一格放進貼圖集）、`three_clutter.js`（一個 InstancedMesh，擺動與英雄推開在著色器裡、每幀只改 uniform）、`atlas_strip.js`（樹與草叢共用的「貼圖集的格抄成小貼圖」）；`depth_rule.js` 多 `CLUTTER_LIFT`／`clutterDepth`（地板之上、同一點的角色之下）；`view.js` 把畫面時間與焦點英雄交給後端（不在場景描述裡）。選立牌；每個區域都有草叢。
+- 測試：新 `tests/hd2d_clutter.test.mjs`（6 個）；`hd2d_scene.test.mjs` 多驗草叢。`scenes.json` 重產：原本 237 個鍵一個沒變，多 `clutter:*` 5 個鍵。
+- 截圖（舊／新並排）`docs/img/hd2d/fix58/`；效能（dpr 2、畫布 2048×1536，跟 c0fb167 交錯量）每幀與進房都在雜訊裡。施工筆記 `docs/hd2d/F7_GRASS.md`（含給 #39 的做法）。
+
 ## 2026-12-09 HD-2D #52：暮穗林地形（立牌在牆上面、小島升高、上方的牆破圖）（使用者看過 C 段的回饋 6、7、8）
 
 - 分支：工作樹分支（從 `hd2d` 開、已合併最新的 `hd2d`，待協調者合併）。只動新畫面（`src/render/hd2d/` 的地形、景物、深度、後製）＋`ground_grid.js` 多回傳 `floorMask`（舊畫面畫法不變）；`src/sim`、`src/run`、`src/net`、`src/vendor`、事件、基準與快照（除了 `tests/hd2d_scene/scenes.json`）都沒動。
