@@ -32,7 +32,7 @@ const fin = (b, ax, ay) => { b.outline(OUTLINE); return { buf: b, ax, ay }; };
 // ---------------------------------------------------------------- 斷桅（tree）與破帆（樹冠）
 
 /** 斷桅：粗木桅杆，頂端折斷，纏繩與鐵箍，底座壓著石板。錨點在底部中心。 */
-function paintMast(p) {
+export function paintMast(p) {
   const v = p.variant ?? 0, w = Math.round((p.r ?? 0.8) * PX * 0.9) + 2, h = 46 + Math.round(hash2(v, 1) * 8);
   const b = new PixelBuffer(w + 14, h + 6);
   const cx = Math.round((w + 14) / 2), base = h + 2;
@@ -57,7 +57,7 @@ function paintMast(p) {
 }
 
 /** 樹冠位置的破帆（size < 34）：一截橫桁＋撕裂的帆布與小旗。錨點在中心。 */
-function paintSail(size, v) {
+export function paintSail(size, v) {
   const s = Math.round(size);
   const b = new PixelBuffer(s * 2 + 6, s + 18);
   const cx = s + 3, cy = Math.round(s / 2) + 6;
@@ -84,7 +84,7 @@ function paintSail(size, v) {
 }
 
 /** 邊界的雲堤（size ≥ 34）：幾團柔和的雲疊成，上亮下藍。錨點在中心。 */
-function paintCloud(size, v) {
+export function paintCloud(size, v) {
   const s = Math.round(size);
   const b = new PixelBuffer(s * 2 + 6, Math.round(s * 1.3) + 6);
   const cx = s + 3, cy = Math.round(s * 0.65) + 3;
@@ -126,7 +126,7 @@ function paintFloatStone(p) {
 }
 
 /** 風燈（brazier）：細木柱掛著玻璃燈籠（暖光由 lighting.js 依 brazier 加上）。 */
-function paintWindLamp() {
+export function paintWindLamp() {
   const b = new PixelBuffer(14, 34);
   b.ellipse(7, 31, 4, 2, STONE[2]);
   b.line(7, 30, 7, 8, WOOD[1], 2);
@@ -139,7 +139,7 @@ function paintWindLamp() {
 }
 
 /** 短風旗（skyFlag，起點）：短杆＋飄動的青藍／米白長旗。 */
-function paintFlag(p) {
+export function paintFlag(p) {
   const v = p.variant ?? 0;
   const b = new PixelBuffer(30, 40);
   b.ellipse(6, 36, 5, 2.5, STONE[2], (dx, dy) => (dy < 0 ? STONE[3] : STONE[1]));
@@ -153,7 +153,7 @@ function paintFlag(p) {
 }
 
 /** 碎石台（skyRuin）：方整的灰白石塊／斷柱，青苔接縫、米白刻線。 */
-function paintRuin(p) {
+export function paintRuin(p) {
   const w = Math.round(p.w * PX), d = Math.round(p.h * PX), v = p.variant ?? 0;
   const tall = 22 + Math.floor(hash2(v, 2) * 14);
   const b = new PixelBuffer(w + 6, tall + d + 6);
