@@ -20,6 +20,7 @@ import PLACEMENTS from "../src/content/scene_placements/kilnridge.js";
 import { sharedContent, emptyRoom, bossArena, bossReady, advance, idle } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 import { zoneRuleTests } from "./hd2d_zone_rules.mjs";
+import { SURF } from "../src/render/hd2d/surface_field.js";
 
 const content = sharedContent();
 const zone = content.get("zone.kilnridge");
@@ -46,7 +47,7 @@ const inside = (o, x, y, margin = 0) => {
 };
 
 export default {
-  ...zoneRuleTests("zone.kilnridge"),
+  ...zoneRuleTests("zone.kilnridge", { minBillboards: 10 }), // 幾乎整圈都是熔溝的商人房 0049 只剩 16 個（熔溝裡不種東西）
 
   "照規格包的擺放資料放：戰鬥房有玄武岩與尖柱、枯樹房有燒焦的枯樹、火棘叢房有火棘叢、商人房 0049 有木桶與木箱；擺放資料以外的土坡也補滿了": (t) => {
     const want = { "room.spec_0027": ["rock", "spire"], "room.spec_0033": ["tree"], "room.spec_0039": ["shrub"], "room.spec_0049": ["barrel", "crate"] };
@@ -54,7 +55,7 @@ export default {
       const { sc } = sceneryOf(room);
       const have = new Set(props(sc).map((b) => b.kind));
       for (const k of kinds) t.ok(have.has(k), `${room} 少了 ${k}（有：${[...have].join("、")}）`);
-      t.ok(sc.trees.some((b) => b.id.startsWith("tree:")), `${room} 補滿的立牌`);
+      t.ok(sc.trees.some((b) => b.id.startsWith("tree:") || b.id.startsWith("rim:")), `${room} 補滿的立牌（土坡上、或熔溝邊那一圈平地）`);
     }
   },
 
@@ -75,30 +76,7 @@ export default {
     t.eq(n, 0, "Distortion 的中心沒有立牌");
   },
 
-  "熔溝裡（鏡頭那一側往下掉的斷崖底）沒有照擺放資料放的石頭（規格那幾塊是溝壁；放在溝底會被霧糊成浮在熔岩上的灰團）": (t) => {
-    const bad = [];
-    for (const room of ["room.spec_0053", "room.spec_0027", "room.spec_0033", "room.spec_0039", BOSS_ROOM]) {
-      const { sc } = sceneryOf(room);
-      for (const b of props(sc)) if (b.footH < -1) bad.push(`${room} ${b.id}（${b.kind}）腳底高 ${b.footH.toFixed(2)}`);
-    }
-    t.ok(!bad.length, `${bad.length} 個：\n    ${bad.slice(0, 8).join("\n    ")}`);
-  },
 
-  "規格包的大岩堆（佔地 > 10 單位）切成幾塊：佔地裡的立牌不只南緣一排（room.spec_0028）": (t) => {
-    const { sc } = sceneryOf("room.spec_0028");
-    const big = PLACEMENTS["0028"].filter((o) => o.k === "rock" && o.w > 10 && o.d > 8);
-    t.ok(big.length >= 3, `room.spec_0028 的大岩堆 ${big.length} 個`);
-    // 長邊大致東西向的岩堆：只切長邊的話每塊的腳底都在佔地的南緣，佔地「裡面」（離南北邊 2 單位以上）幾乎沒有腳底；切成幾塊的話大部分在裡面
-    let all = 0, core = 0;
-    for (const o of big.filter((o) => Math.abs(Math.sin(o.a)) < 0.35)) {
-      const mine = props(sc).filter((b) => inside(o, b.foot.x, b.foot.y, 0.5));
-      all += mine.length;
-      core += mine.filter((b) => inside({ ...o, w: o.w - 2, d: o.d - 4 }, b.foot.x, b.foot.y)).length;
-    }
-    t.ok(all >= 50, `東西向的大岩堆裡有 ${all} 個立牌`);
-    t.ok(core / all > 0.5, `佔地裡面的腳底佔 ${Math.round((core / all) * 100)}%（只有南緣一排的話約兩成）`);
-    t.ok(props(sc).some((b) => b.kind === "spire" && big.some((o) => inside(o, b.foot.x, b.foot.y))), "岩堆裡夾著幾根尖柱（不是一整片一樣的石頭）");
-  },
 
   "規格的地標：起點房有冷灰舊窯（不發光）、每間商人房的商人旁有鐵鉤燈箱（發暖光）；地標旁邊沒有規格的岩石擋著": (t) => {
     const start = zone.params.roomPools.start[0];
@@ -132,22 +110,6 @@ export default {
     for (const room of ["room.spec_0027", "room.spec_0028", "room.spec_0039"]) t.eq(sceneryOf(room).sc.trees.filter((b) => b.light).length, 0, room);
   },
 
-  "熔溝（斷崖的貼圖）：冷卻的黑殼為主、暗橙熔流佔一小部分（3–30%）、整體壓低亮度；土坡是暗玄武岩": (t) => {
-    const theme = sceneOf("lavaland"), T = themeOf({ theme: "lavaland" });
-    t.ok(theme.terrainPixel, "熔脊有自己的地形貼圖");
-    let lava = 0, sum = 0, moss = 0;
-    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
-      const [r, g, b] = theme.terrainPixel(T, "cliff", x, y);
-      if (r > 90 && r > g * 1.8 && r > b * 2.5) lava++;
-      sum += (r + g + b) / 3;
-      const m = theme.terrainPixel(T, "moss", x, y);
-      moss += (m[0] + m[1] + m[2]) / 3;
-    }
-    const n = 64 * 64;
-    t.ok(lava / n > 0.03 && lava / n < 0.3, `熔流佔 ${Math.round((lava / n) * 100)}%`);
-    t.ok(sum / n < 45, `熔溝平均亮度 ${Math.round(sum / n)}（壓低亮度）`);
-    t.ok(moss / n < 70, `土坡平均亮度 ${Math.round(moss / n)}（暗玄武岩）`);
-  },
 
   "首領（赤燼泰坦）在首領房畫得出來（首領是立牌、景物是熔脊的），首領前廳也是": (t) => {
     const boss = "enemy.cinder_titan";
@@ -160,7 +122,9 @@ export default {
     t.ok(d.billboards.some((b) => b.frame.startsWith(`${boss}|`)), `${boss} 要是立牌`);
     t.ok(d.scenery.trees.some((b) => b.frame.startsWith("kr|")), "首領房要是熔脊的景物");
     const da = describe(emptyRoom({ room: ANTE, seed: 4141, encounter: "none" }), 2);
-    t.ok(da.scenery.trees.filter((b) => b.id.startsWith("prop:")).length >= 10, `首領前廳 ${ANTE} 照擺放資料放了東西`);
+    t.ok(da.scenery.trees.filter((b) => b.frame.startsWith("kr|")).length >= 10, `首領前廳 ${ANTE} 是熔脊的景物`);
+    const ta = sceneryOf(ANTE).sc.terrain;
+    t.ok(ta.mat.filter((v) => v).length > 200, `首領前廳 ${ANTE} 的規格大岩堆壓進地形`);
   },
 
   "手做的舊熔脊房間（沒有原版可走格）畫得出來、不會出錯": (t) => {
@@ -198,5 +162,87 @@ export default {
       }
     }
     t.ok(!bad.length, `${bad.length} 格：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
+  "熔溝照地形補充包（#41 重做，決定 26：熔脊的熔溝）：「沒支撐的邊」多的房間（商人 0049、戰鬥 0032、0028）有一片往下的熔溝（平的熔岩面，比地板低 2 單位以上）、熔溝裡沒有立牌；補充包沒有這種邊的房間（0047、0048、0050）沒有熔溝": (t) => {
+    for (const room of ["room.spec_0049", "room.spec_0032", "room.spec_0028"]) {
+      const { sc } = sceneryOf(room), ter = sc.terrain;
+      let pool = 0, deep = 0;
+      for (let i = 0; i < ter.surf.length; i++) if (ter.surf[i] === SURF.POOL) { pool++; if (ter.heights[i] < -2) deep++; }
+      t.ok(pool > 3000 && deep / pool > 0.85, `${room}：熔溝 ${pool} 個頂點、低 2 單位以上的 ${deep}`);
+      const inPool = sc.trees.filter((b) => ter.low[Math.round((b.foot.y - ter.y0) / ter.cell) * ter.cols + Math.round((b.foot.x - ter.x0) / ter.cell)]);
+      t.eq(inPool.length, 0, `${room}：熔溝裡不種東西（${inPool.slice(0, 4).map((b) => b.id).join("、")}）`);
+    }
+    for (const room of ["room.spec_0047", "room.spec_0048", "room.spec_0050"]) t.eq(sceneryOf(room).sc.terrain.surf.filter((v) => v === SURF.POOL).length, 0, `${room} 沒有沒支撐的邊：不該有熔溝`);
+  },
+
+  "熔溝的貼圖（pool）：冷卻的黑殼為主、暗橙熔流佔一小部分（3–30%）、最亮的熔光也壓在預警以下；低一層的地面（cliff）是炭黑的碎石、沒有熔流（沒有來源依據的地方不加熔岩）": (t) => {
+    const theme = sceneOf("lavaland"), T = themeOf({ theme: "lavaland" });
+    let lava = 0, sum = 0, peak = 0, lowLava = 0, moss = 0;
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+      const [r, g, b] = theme.terrainPixel(T, "pool", x, y);
+      if (r > 90 && r > g * 1.8 && r > b * 2.5) lava++;
+      sum += (r + g + b) / 3; peak = Math.max(peak, r);
+      const c = theme.terrainPixel(T, "cliff", x, y);
+      if (c[0] > 90 && c[0] > c[1] * 1.8) lowLava++;
+      const m = theme.terrainPixel(T, "moss", x, y);
+      moss += (m[0] + m[1] + m[2]) / 3;
+    }
+    const n = 64 * 64;
+    t.ok(lava / n > 0.03 && lava / n < 0.3, `熔流佔 ${Math.round((lava / n) * 100)}%`);
+    t.ok(sum / n < 45, `熔溝平均亮度 ${Math.round(sum / n)}（壓低亮度）`);
+    t.ok(peak <= 200, `最亮的熔光紅色 ${Math.round(peak)}（預警比它亮）`);
+    t.eq(lowLava, 0, "低一層的地面沒有熔流");
+    t.ok(moss / n < 70, `升高的岩脊頂平均亮度 ${Math.round(moss / n)}（暗玄武岩）`);
+  },
+
+  "北、東、西的岩脊比地板明顯高（決定 24）：往上的牆多的 0047、0048、首領房，以及補充包八成是基準面（內外量到同一個低的面）的 0037 也照沒判定高起來；地板外 1.5–3 單位升高那一側的頂點，七成以上高 ≥ 1.6": (t) => {
+    for (const room of ["room.spec_0047", "room.spec_0048", BOSS_ROOM, "room.spec_0037"]) {
+      const ter = sceneryOf(room).sc.terrain;
+      let n = 0, high = 0;
+      for (let i = 0; i < ter.heights.length; i++) {
+        if (!ter.rise[i] || ter.dist[i] < 1.5 || ter.dist[i] > 3 || [SURF.POOL, SURF.FOG, SURF.FLOOR_LOW, SURF.RIM, SURF.FLAT].includes(ter.surf[i])) continue;
+        n++;
+        if (ter.heights[i] >= 1.6 || ter.heights[i] >= ter.cap[i] - 0.81) high++; // 視線上限壓到一階以下的地方除外（同 hd2d_terrain.test.mjs）
+      }
+      t.ok(n > 100 && high / n > 0.7, `${room}：岩脊 ${high}／${n} 個頂點高 ≥ 1.6`);
+    }
+    // 0037 的基準面當沒判定（BASE_PLANE）：地板外 1.5–3 單位升高那一側只有少數是「低一層的地面」（照往下畫的話將近六成）
+    const ter = sceneryOf("room.spec_0037").sc.terrain;
+    let n = 0, low = 0;
+    for (let i = 0; i < ter.heights.length; i++) { if (!ter.rise[i] || ter.dist[i] < 1.5 || ter.dist[i] > 3) continue; n++; if (ter.surf[i] === SURF.FLOOR_LOW) low++; }
+    t.ok(low / n < 0.25, `0037：低一層的地面 ${low}／${n}`);
+  },
+
+  "大岩堆壓進地形（第五輪決定 27）：規格的大岩堆（SlicedRocksGath…）是地形的一部分（mat＝1、高出地面），不再是一片寬的立牌；也不蓋住熔溝": (t) => {
+    for (const room of ["room.spec_0027", "room.spec_0028", BOSS_ROOM]) {
+      const { sc } = sceneryOf(room), ter = sc.terrain;
+      let rock = 0, buried = 0;
+      for (let i = 0; i < ter.mat.length; i++) { if (ter.mat[i] && ter.heights[i] > 0.5) rock++; if (ter.mat[i] && ter.surf[i] === SURF.POOL) buried++; }
+      t.ok(rock > 200, `${room}：大石的頂點 ${rock}`);
+      t.eq(buried, 0, `${room}：熔溝裡沒有壓進去的大石`);
+      const big = sc.trees.filter((b) => b.kind === "rock" && b.size.w > 3.8);
+      t.eq(big.length, 0, `${room}：大石不再畫成立牌（還有 ${big.slice(0, 4).map((b) => b.id).join("、")}）`);
+    }
+  },
+
+  "地標不站在熔溝裡：冷灰舊窯、鐵鉤燈箱、破爐環的腳底都不低於地板（幾乎整圈都是熔溝的商人房 0049、0052 也一樣）": (t) => {
+    const marks = [];
+    for (const room of [zone.params.roomPools.start[0], ...zone.params.roomPools.merchant, BOSS_ROOM]) {
+      for (const b of sceneryOf(room).sc.trees) if (["kiln", "lantern", "furnace"].includes(b.kind)) marks.push([room, b]);
+    }
+    t.ok(marks.length >= 15, `地標 ${marks.length} 個`);
+    const low = marks.filter(([, b]) => b.footH < -0.1);
+    t.eq(low.length, 0, low.map(([r, b]) => `${r} ${b.id} 腳底 ${b.footH.toFixed(2)}`).join("；"));
+  },
+
+  "補滿只用這一區自己的東西（決定 27：每區自己的植物）：景物的格都是 kr| 開頭（不借別區的樹、不用共用的石頭畫法）、有燒焦的枯樹與火棘叢": (t) => {
+    for (const room of ["room.spec_0027", "room.spec_0044", "room.spec_0039"]) {
+      const { sc } = sceneryOf(room);
+      const other = [...sc.frames.keys()].filter((k) => !k.startsWith("kr|") && !k.startsWith("obstacle|")); // obstacle|＝房間障礙物（#59，舊畫面的畫法），不是補滿
+      t.eq(other.length, 0, `${room}：別區的格 ${other.slice(0, 4).join("、")}`);
+      t.ok(sc.trees.some((b) => b.kind === "tree"), `${room}：有枯樹`);
+      t.ok(sc.trees.some((b) => b.kind === "shrub"), `${room}：有火棘叢`);
+    }
   },
 };
