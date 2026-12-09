@@ -14,6 +14,12 @@ import { pointToScreen } from "./camera.js";
  * （0.1＝南北差約 0.29 單位；#32 原本 0.3 是給「真的深度」的斜坡用的，地面深度下用不到那麼多，太多會讓樹蓋到它南邊一點點的角色）。
  */
 export const TREE_PULL = 0.1;
+/**
+ * 不透明的樹在場景貼圖的 alpha 寫這個值（其他東西寫 1）：後製看 alpha 就知道這個像素是樹，直接用視線跟樹平面的交點找腳底，
+ * 不用先沿鏡頭上方往下找（three_scenery.js 寫、three_post.js 讀；半透明的東西疊上去 alpha 會往 1 靠，超過 TREE_MARK_MAX 就當成不是樹）。
+ */
+export const TREE_MARK = 0.25;
+export const TREE_MARK_MAX = 0.9;
 /** 角色立牌的腳底離地多高算深度（three_scene.js 的立牌著色器：腳底往上 0.02，跟地板同一點時排在地板前面）。 */
 export const CARD_LIFT = 0.02;
 

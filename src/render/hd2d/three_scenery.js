@@ -9,7 +9,7 @@
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { PX, themeOf } from "../ground.js";
 import { makeCanvas, hash2 } from "../pixel.js";
-import { TREE_PULL } from "./depth_rule.js";
+import { TREE_PULL, TREE_MARK } from "./depth_rule.js";
 
 const TREE_VERT = /* glsl */ `
 #define TREE_PULL ${TREE_PULL.toFixed(4)}
@@ -47,6 +47,7 @@ void main() { gl_FragColor = vec4(texture2D(uMap, vUv).rgb * vColor, 1.0); }`;
 
 // FADED＝半透明那次（只畫變淡的樹）；沒有＝不透明那次（只畫沒淡的樹）
 const TREE_FRAG = /* glsl */ `
+#define TREE_MARK ${TREE_MARK.toFixed(4)}
 uniform sampler2D uMap;
 varying vec2 vUv; varying float vShade; varying float vFade;
 void main() {
@@ -57,7 +58,11 @@ void main() {
 #endif
   vec4 t = texture2D(uMap, vUv);
   if (t.a < 0.5) discard;
+#ifdef FADED
   gl_FragColor = vec4(t.rgb * vShade, vFade);
+#else
+  gl_FragColor = vec4(t.rgb * vShade, TREE_MARK); // alpha 當記號：後製知道這裡是樹（depth_rule.js）
+#endif
 }`;
 
 /** scene＝three.js 的場景；renderer＝WebGLRenderer（拿非等向過濾的上限）。 */

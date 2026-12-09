@@ -1,7 +1,7 @@
 // HD-2D 的光影與後製（three.js 那一層）：場景先畫到一張有深度的貼圖，再照場景描述的 post（post_desc.js）做——
 //   0. 場景畫兩次（同一個鏡頭、同一份深度）：一般那一層（立牌、地形、特效的顏色那一半、預警的底色）畫到有深度的貼圖；
 //      自發光那一層（EMISSIVE_LAYER：特效的光那一半、預警的外框、地面記號的光）畫到另一張「自發光」貼圖——同 1.10 的 emissive 畫布（issue #51）。
-//   1. 合成（全解析度）：從深度還原每個像素在世界裡的位置（地形與樹存的是「地面深度」，depth_rule.js pointFromDepth）→ 找「腳底」（post_desc.js 的 footOf，同一個算法）→
+//   1. 合成（全解析度）：從深度還原每個像素在世界裡的位置（地形與樹存的是「地面深度」，depth_rule.js pointFromDepth；樹在場景的 alpha 寫 TREE_MARK，直接用視線跟樹平面的交點）→ 找「腳底」（post_desc.js 的 footOf，同一個算法）→
 //      光＝環境光（影子裡剩 shadowDark）＋光照圖（three_lights.js）→ 1.10 的柔性上限 → 乘上顏色；霧（離鏡頭遠、低於地面）；再加自發光（post_desc.js composePixel）；景深的模糊程度寫在 alpha。
 //   2. 景深：一半解析度的模糊畫面（橫、直各一次），最後照模糊程度混合（玩家設定關掉＝這兩步不做）。
 //   3. 泛光：四分之一解析度取亮部（真的很亮的地方＋自發光，post_desc.js bloomSource）、模糊，再往下一半模糊一次，兩張照 1.10 的比例加回去（1.10 的 620 寬畫面的一半／四分之一＝這裡 1240 寬的四分之一／八分之一）。
@@ -13,7 +13,7 @@
 
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { createLightMap } from "./three_lights.js";
-import { TREE_PULL } from "./depth_rule.js";
+import { TREE_PULL, TREE_MARK_MAX } from "./depth_rule.js";
 import { TREE_LEAN } from "./scenery.js";
 import { LOOK } from "./post_desc.js";
 
@@ -40,6 +40,7 @@ const VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position =
 // 合成：光、影子、霧、景深的模糊程度
 const COMPOSITE = /* glsl */ `
 #define TREE_PULL ${TREE_PULL.toFixed(4)}
+#define TREE_MARK_MAX ${TREE_MARK_MAX.toFixed(4)}
 #define TREE_SIN ${Math.sin((TREE_LEAN * Math.PI) / 180).toFixed(6)}
 #define TREE_COS ${Math.cos((TREE_LEAN * Math.PI) / 180).toFixed(6)}
 uniform sampler2D tScene, tDepth, tLight, tTerrain, tGlow;
@@ -54,6 +55,13 @@ uniform vec2 uFogBelow;     // (below, deep)
 uniform float uShadows, uShadowDark, uHasTerrain;
 varying vec2 vUv;
 vec4 terr(vec2 p) { return texture2D(tTerrain, ((p - uTerrain.xy) / uTerrain.z + 0.5) / uTerrainSize); } // (高度, 離可走格多遠, 照得到太陽幾成, -)
+// p 在不在地形的網格上（issue #52）：網格的三角形在格子四個頂點的高度之間（雙線性取樣在陡坡、崖面會差很多，不能只比一個取樣）
+bool onTerrain(vec3 p) {
+  vec2 g = floor((p.xz - uTerrain.xy) / uTerrain.z) + 0.5;
+  float a = texture2D(tTerrain, g / uTerrainSize).x, b = texture2D(tTerrain, (g + vec2(1.0, 0.0)) / uTerrainSize).x;
+  float c = texture2D(tTerrain, (g + vec2(0.0, 1.0)) / uTerrainSize).x, d = texture2D(tTerrain, (g + vec2(1.0, 1.0)) / uTerrainSize).x;
+  return p.y > min(min(a, b), min(c, d)) - uMarch.z && p.y < max(max(a, b), max(c, d)) + uMarch.z;
+}
 float blurAt(vec4 t) { return max(smoothstep(uDof.z, uDof.w, -t.x), smoothstep(uDof.x, uDof.y, t.y)); }
 void main() {
   vec4 s = texture2D(tScene, vUv);
@@ -66,11 +74,23 @@ void main() {
   vec3 rd = pv - uEye;
   float gy = uEye.z + (dot(rd, uFwd) + uFwd.y * uEye.y) / uFwd.z;
   vec3 pf = uEye + rd * ((gy - uEye.z) / rd.z);
-  bool onT = uHasTerrain > 0.5 && abs(pf.y - terr(pf.xz).x) < uMarch.z;
+  bool onT = uHasTerrain > 0.5 && onTerrain(pf);
   vec3 p = onT ? pf : pv; // 地形的像素用 pf；角色的立牌（與沒有地形時）照舊
-  // 腳底（post_desc.js footOf）：沿鏡頭上方往下走，每次從上面碰到地形都是候選，取最清楚的
   vec2 foot = p.xz; vec4 ft = vec4(0.0, 0.0, 1.0, 0.0); float coc = 0.0;
-  if (uHasTerrain > 0.5) {
+  if (uHasTerrain > 0.5 && !onT && s.a < TREE_MARK_MAX) {
+    // 樹（場景 alpha 是 TREE_MARK）：地面深度不是真的深度 → 視線跟樹的立牌平面（後仰 TREE_LEAN、腳底那一排）的交點＝樹上那一點，腳底＝那一排
+    float ty = gy + TREE_PULL / uFwd.z; // 樹的深度往鏡頭拉了 TREE_PULL：腳底那一排再往北一點（uFwd.z < 0）
+    float fh = terr(vec2(pf.x, ty)).x;
+    vec3 q = pf;
+    for (int k = 0; k < 2; k++) { // 腳底的高度照交點的 x 再取一次
+      float kk = -(TREE_SIN * (uEye.y - fh) + TREE_COS * (uEye.z - ty)) / (TREE_SIN * rd.y + TREE_COS * rd.z);
+      q = uEye + rd * kk;
+      fh = terr(vec2(q.x, ty)).x;
+    }
+    foot = vec2(q.x, ty); ft = terr(foot); coc = blurAt(ft);
+    p = q;
+  } else if (uHasTerrain > 0.5) {
+    // 腳底（post_desc.js footOf）：沿鏡頭上方往下走，每次從上面碰到地形都是候選，取最清楚的
     vec4 t0 = terr(p.xz);
     float d = p.y - t0.x;
     bool found = abs(d) < uMarch.z;
@@ -92,18 +112,6 @@ void main() {
       prevQ = q; prevD = dq;
     }
     if (best <= 1.0) coc = best; else foot = p.xz;
-    if (!onT && abs(foot.y - gy) > 0.35) { // 找到的腳底不在深度說的那一排＝樹（地面深度不是真的深度）：視線跟樹的立牌平面（後仰 TREE_LEAN、腳底那一排）的交點
-      float ty = gy + TREE_PULL / uFwd.z; // 樹的深度往鏡頭拉了 TREE_PULL：腳底那一排再往北一點（uFwd.z < 0）
-      float fh = terr(vec2(pf.x, ty)).x;
-      vec3 q = pf;
-      for (int k = 0; k < 2; k++) { // 腳底的高度照交點的 x 再取一次
-        float kk = -(TREE_SIN * (uEye.y - fh) + TREE_COS * (uEye.z - ty)) / (TREE_SIN * rd.y + TREE_COS * rd.z);
-        q = uEye + rd * kk;
-        fh = terr(vec2(q.x, ty)).x;
-      }
-      foot = vec2(q.x, ty); ft = terr(foot); coc = blurAt(ft);
-      p = q;
-    }
   }
   // 光：環境光（影子裡剩幾成）＋光照圖，1.10 的柔性上限（0.5 → 原色）
   float lit = mix(1.0, ft.z, uShadows);
