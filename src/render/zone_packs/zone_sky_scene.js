@@ -1,5 +1,5 @@
 // 風桅群島（Zone_Sky，區域檔名 windmast，主題 "sky"）的 HD-2D 場景主題（issue #43）：浮在雲上的島。
-//   景物：先照規格包碰撞物件的擺放資料放（src/content/scene_placements/windmast.js：崖岩、大石、斷掉的拱廊石柱；浮在半空的碎石、拱頂、天空的裝飾球不畫），
+//   景物：先照規格包碰撞物件的擺放資料放（src/content/scene_placements/windmast.js：崖岩、大石、拱廊石柱、擋路的球＝星石、貼地的高柱＝立著的石板；浮在半空的碎石、拱頂、月亮不畫），
 //         再補滿三層：①離地板近的土坡（灰白島岩、被風吹斜的高地樹、立著的石板、偶爾一根斷桅）②土坡深處的雲堤（舊畫面邊界的雲）③鏡頭那一側往下看的雲海（斷崖底下的雲）；
 //         規格的地標：首領房外圍一圈斷桅掛破帆、起點房出生點北邊的短風旗與風燈。
 //   地形貼圖：土坡＝青苔夾灰白石板；斷崖＝浮台的岩壁（板岩藍的一層層岩層）；往下的霧是淡藍的天色——看下去是島的岩壁沒進天空與雲裡。
@@ -9,7 +9,7 @@
 import { hash2, createVisualRng } from "../pixel.js";
 import { placeObjects } from "../hd2d/placed.js";
 import { fillScenery } from "../hd2d/scenery_fill.js";
-import { paintCrag, paintSlab, paintBrokenColumn, paintWindTree, paintSkyMast, paintBossMast, paintStartFlag, paintUnderCloud, paintChip } from "./zone_sky_scene_sprites.js";
+import { paintCrag, paintSlab, paintOrb, paintBrokenColumn, paintWindTree, paintSkyMast, paintBossMast, paintStartFlag, paintUnderCloud, paintChip } from "./zone_sky_scene_sprites.js";
 import { paintWindLamp } from "./zone_sky_props.js";
 import PLACEMENTS from "../../content/scene_placements/windmast.js";
 import { PITCH } from "../hd2d/camera.js";
@@ -24,10 +24,20 @@ const UNDER_DIST = 4;
 const CRAG = { kind: "rock", key: "sky|crag", paint: (w, h, v) => paintCrag(w, h, v), maxPiece: 3.5, minW: 1, maxW: 3.5, minH: 0.6, maxH: 3, top: 0.45 };
 const COLUMN = { kind: "column", key: "sky|column", paint: (w, h, v) => paintBrokenColumn(w, h, v), minW: 0.9, maxW: 1.6, minH: 1.4, maxH: 4, top: 0.15, center: true };
 
+const ORB = { kind: "orb", key: "sky|orb", minW: 0.6, maxW: 2.5, top: 0, center: true };
+const OBELISK = { kind: "slab", key: "sky|obelisk", paint: (w, h, v) => paintSlab(w, h, v), variants: 2, minW: 1.2, maxW: 2.2, minH: 2.5, maxH: 4, top: 0.2, center: true };
+
 /** 擺放資料的一個物件 → 怎麼畫（placed.js 的 look；null＝不畫）。 */
 function look(o) {
-  if (o.k === "other" || o.k === "bush") return null; // 天空的裝飾球、銀河、月亮、扭曲、31 單位高的藤（碰撞膠囊）
-  if (o.h < 0.5) return null; // 平貼在地上（或整個在地板下）的
+  if (o.h < 0.5 && !/Sphere/.test(o.n)) return null; // 平貼在地上（或整個在地板下）的
+  if (o.k === "other") {
+    // UniverseSphere／Sphere：擋路的球（導航網格為它挖了洞：地板邊上的缺口、地板中間的小洞），不畫會變成「被看不見的東西擋住」。
+    // 畫成貼地的星石，大小照球的直徑（底部高度不管：浮空的球也畫在地上，才蓋得住地板上的洞）。
+    if (/Sphere/.test(o.n)) { const d = Math.min(2.5, Math.max(0.6, o.w)); return { ...ORB, minH: d * 0.9, maxH: d * 0.9, paint: (w, h, v) => paintOrb(w, h, v) }; }
+    if (/^galaxyProp/.test(o.n) && o.b <= FLOATING_B) return OBELISK; // 貼地的高柱（埋在地下的那截不算）：立著的石板
+    return null; // 浮空的 galaxyProp、月亮、扭曲
+  }
+  if (o.k === "bush") return null; // 31 單位高的藤（碰撞膠囊）
   if (o.b > FLOATING_B) return null; // 浮在半空的碎石、拱頂
   if (o.k === "pillar") return COLUMN; // 拱廊柱（拱已經斷了）、矮柱
   return CRAG; // 崖岩（Cliff_Formation）、大石（Rock_00x）、貼地的碎石
@@ -41,6 +51,8 @@ const SLABS = [[16, 32, 0], [24, 24, 1], [16, 40, 2]].map(([w, h, v]) => ({ key:
 const MAST = { key: "sky|mast|0", paint: () => paintSkyMast(0), kind: "mast" };
 /** 離地板近的土坡：樹與岩石多、立著的石板少一點、斷桅偶爾。 */
 const FILL_NEAR = [CRAGS[0], CRAGS[1], CRAGS[2], ...TREES, ...TREES, ...SLABS, MAST];
+/** 首領房不補斷桅（外圍那一圈斷桅是地標，別的斷桅會把它沖淡）。 */
+const FILL_NEAR_BOSS = FILL_NEAR.filter((c) => c !== MAST);
 /** 土坡深處的雲堤。 */
 const FILL_BANK = [36, 42, 48].map((s, v) => ({ key: `sky|bank|${s}|${v}`, paint: () => paintUnderCloud(s, v + 20), kind: "cloud" }));
 /** 鏡頭那一側往下看的雲海。 */
@@ -141,7 +153,7 @@ export const SKY_SCENE = {
     const taken = (x, y, half) => placed.avoid(x, y, half) || marks.avoid(x, y, half);
     const distAt = (x, y) => ter.dist[vertex(ter, x, y)] ?? 0;
     // ①離地板近的土坡：島上的岩石、樹（斷崖底下不種：鏡頭那一側是天空）
-    fillScenery(ctx, FILL_NEAR, { avoid: (x, y, half) => distAt(x, y) >= CLOUD_BANK_DIST || taken(x, y, half), pit: false });
+    fillScenery(ctx, ctx.room.type === "boss" ? FILL_NEAR_BOSS : FILL_NEAR, { avoid: (x, y, half) => distAt(x, y) >= CLOUD_BANK_DIST || taken(x, y, half), pit: false });
     // ②土坡深處：雲堤（島的高處沒進雲裡）
     fillScenery(ctx, FILL_BANK, { avoid: (x, y, half) => distAt(x, y) < CLOUD_BANK_DIST || hash2(Math.round(x * 2), Math.round(y * 2), 431) > 0.35 || taken(x, y, half), pit: false, idPrefix: "bank" }); // 雲很大：留三分之一就蓋滿了
     // ③鏡頭那一側往下看：斷崖底下的雲海（只種斷崖底，土坡跳過）

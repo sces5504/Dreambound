@@ -1,6 +1,7 @@
 // HD-2D 風桅群島（Zone_Sky，區域檔名 windmast，主題 "sky"）的場景（issue #43；做法 docs/hd2d/D1_ZONE_RECIPE.md、筆記 docs/hd2d/E4_WINDMAST.md）：
 //   1. 各區共用的規則（tests/hd2d_zone_rules.mjs）：每間房建得出景物、不站在可走格上、鏡頭那一側沒有冒出來的東西、角色不被蓋住、視線不被擋；
 //   2. 照規格包的擺放資料放：崖岩（room.spec_0065）、斷掉的拱廊柱（room.spec_0070）；浮在半空的碎石與拱頂不畫（立牌的腳底一定貼地，畫出來是插在地上的細石片）；
+//      擋路的球（UniverseSphere／Sphere）畫成貼地的星石（導航網格為它挖了洞，不畫會被看不見的東西擋住）；
 //   3. 看起來是浮在雲上的島：鏡頭那一側往下看是雲海（雲都在地面以下、只在斷崖底），土坡深處是雲堤、近處是島上的岩石與樹；往下的霧是天空的淡藍、幾乎蓋滿；
 //   4. 規格的地標：首領房外圍一圈斷桅（站在土坡上）、起點房的短風旗與風燈（風燈發暖光）；
 //   5. 首領（暮織者）在首領房（room.spec_0058）裡畫得出來、首領前廳也是；手做的舊風桅群島房間（沒有原版可走格）不會出錯；
@@ -64,6 +65,23 @@ export default {
         t.ok(!hit, `${room}：浮空的 ${o.n}（底部 ${o.b}）被畫成 ${hit?.id}`);
       }
     }
+  },
+
+  "擋路的球（UniverseSphere／Sphere）畫成貼地的星石：導航網格為它挖的洞（地板邊上的缺口、地板中間的小洞）上都有立牌，不會被看不見的東西擋住": (t) => {
+    let checked = 0;
+    for (const [id, list] of Object.entries(PLACEMENTS)) {
+      const spheres = list.filter((o) => /Sphere/.test(o.n));
+      if (!spheres.length) continue;
+      const { sc } = sceneryOf(`room.spec_${id}`), ter = sc.terrain;
+      const orbs = sc.trees.filter((b) => b.kind === "orb");
+      for (const o of spheres) {
+        const k = vertexOf(ter, o.x, o.y);
+        if (ter.walk[k] || ter.dist[k] > 1.5 || !ter.rise[k]) continue; // 只看挖在地板邊上、地板中間的（鏡頭那一側照規則不放高的東西）
+        checked++;
+        t.ok(orbs.some((b) => Math.hypot(b.foot.x - o.x, b.foot.y - o.y) < 0.05), `room.spec_${id}：${o.n} @(${o.x}, ${o.y}) 沒有畫出來`);
+      }
+    }
+    t.ok(checked >= 40, `檢查了 ${checked} 顆`);
   },
 
   "浮在雲上的島：鏡頭那一側往下看是雲海——雲只在斷崖底（不在土坡上）、整朵在地面 0.4 以下；土坡近處是島上的岩石與樹，深處是雲堤": (t) => {

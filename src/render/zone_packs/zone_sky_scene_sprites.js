@@ -86,6 +86,28 @@ export function paintSlab(w, h, variant) {
   return r;
 }
 
+/**
+ * 星石（擺放資料的 UniverseSphere／Sphere：規格是一顆顆擋路的球，常常站在地板的邊上或地板中間的小洞裡）：圓的灰白石球，頂上青苔、表面幾點米白的星芒。
+ * w、h＝格的像素；球的直徑取兩者小的那個，腳底在球的下緣。
+ */
+export function paintOrb(w, h, variant) {
+  const b = new PixelBuffer(w + 2, h + 2), d = Math.min(w, h), r = d / 2 - 0.5, cx = 1 + w / 2, cy = 1 + h - d / 2;
+  b.ellipse(cx, cy, r, r, SKY_STONE[2], (dx, dy) => {
+    const n = hash2(Math.floor((dx + 1) * r * 0.5), Math.floor((dy + 1) * r * 0.5), variant);
+    const l = -dx * 0.55 - dy * 0.75 + (n - 0.5) * 0.3;
+    return dy > 0.7 ? SKY_STONE[0] : l > 0.7 ? SKY_STONE[5] : l > 0.3 ? SKY_STONE[4] : l > -0.2 ? SKY_STONE[3] : l > -0.6 ? SKY_STONE[2] : SKY_STONE[1];
+  });
+  const stars = Math.max(1, Math.round(d / 8));
+  for (let i = 0; i < stars; i++) { // 星芒：一個亮點＋上下左右各一點
+    const a = hash2(i, variant, 91) * Math.PI * 2, k = 0.25 + hash2(variant, i, 93) * 0.45, x = Math.round(cx + Math.cos(a) * r * k), y = Math.round(cy + Math.sin(a) * r * k * 0.8);
+    b.set(x, y, "#ece3bd");
+    if (d >= 16) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) b.set(x + dx, y + dy, "#c9c1a0");
+  }
+  b.outline(SKY_OUTLINE);
+  mossCap(b, Math.max(2, Math.round(d * 0.12)), variant);
+  return { buf: b, ax: Math.round(cx), ay: 1 + h };
+}
+
 /** 被風吹斜的高地樹：細樹幹、樹冠整團偏向東邊（風從西邊吹）、比暮穗林的樹小。 */
 export function paintWindTree(variant) {
   const size = 15 + Math.round(hash2(variant, 1, 71) * 6);
