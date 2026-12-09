@@ -18,7 +18,7 @@ const OUTLINE = "#0b0c14";
 // ---------------------------------------------------------------- 場景物件（theme.props）
 
 /** 多面刻度柱（起點）：六角柱、每面一道亮刻度。寬 w 高 h 格。 */
-function paintPivotPillar(p) {
+export function paintPivotPillar(p) {
   const W = Math.round((p.w ?? 1.6) * 16), H = 58;
   const b = new PixelBuffer(W + 4, H);
   for (let y = 6; y < H - 2; y++) for (let x = 2; x < W + 2; x++) {
@@ -32,7 +32,7 @@ function paintPivotPillar(p) {
 }
 
 /** 折面門廊（途中）：兩片斜折的石牆，外框亮線。 */
-function paintPorchFold(p) {
+export function paintPorchFold(p) {
   const W = Math.round((p.w ?? 2.4) * 16), Hh = Math.round((p.h ?? 4) * 16) + 30;
   const b = new PixelBuffer(W + 2, Hh);
   for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
@@ -48,7 +48,7 @@ function paintPorchFold(p) {
 }
 
 /** 開口環四角的直角石稜（首領房外環）。 */
-function paintRingPrism(p) {
+export function paintRingPrism(p) {
   const W = Math.round((p.w ?? 4) * 16), H = Math.round((p.h ?? 4) * 16) + 18;
   const b = new PixelBuffer(W, H);
   b.rect(0, 18, W, H - 18, "#282C47");
@@ -83,7 +83,7 @@ export function paintPivotFloor(ctx, room, toPx, px = 16) {
  * 原版房間的邊界（取代樹冠，ground_grid.js 沿邊排列）：虛空裡漂浮的折面石板碎塊——深藍灰兩個面、亮線外框，偶爾一道琥珀刻線。
  * size：大小（像素）、variant：形狀種子。回傳 { buf, ax, ay }（同其他主題的 paintCanopy）。
  */
-function paintPivotCanopy(size, variant = 0) {
+export function paintPivotCanopy(size, variant = 0) {
   const s = Math.round(size);
   const b = new PixelBuffer(s * 2 + 6, s * 2 + 6);
   const cx = s + 3, cy = s + 3;
@@ -152,13 +152,14 @@ function bladeFx(world, rc) {
     if (p.type !== "projectile" || (p.style !== "trioathGreatBlade" && p.style !== "trioathTwinBlade")) continue;
     const great = p.style === "trioathGreatBlade", pal = great ? AMBER_PAL : WHITE_GOLD;
     once(rc, p, "body", () => rc.fx.spawn(FX.blade, p.x * PX, p.y * PX, { palette: pal, size: great ? 8 : 5, teeth: great ? 5 : 3, angle: p.dir }, {
+      projectileId: p.id, // 新畫面認得這是投射物的本體（不再畫暫代的光球）；舊畫面不讀
       follow: () => {
         if (!p.alive) return null;
-        const k = p.maxDist > 0 ? Math.min(1, p.traveled / p.maxDist) : 1;
-        return { x: p.x * PX, y: p.y * PX - 6 - curveAt(p.arc, k) * PX * 0.75, angle: p.dir }; // 垂直偏移 0→6→0（畫面上移）
+        const k = p.maxDist > 0 ? Math.min(1, p.traveled / p.maxDist) : 1, lift = -6 - curveAt(p.arc, k) * PX * 0.75; // 垂直偏移 0→6→0（畫面上移）
+        return { x: p.x * PX, y: p.y * PX + lift, angle: p.dir, lift };
       },
     }));
-    if (p.land) once(rc, p.land, "land", () => !p.alive && rc.fx.spawn(FX.land, p.land.x * PX, p.land.y * PX - 2, { palette: pal }));
+    if (p.land) once(rc, p.land, "land", () => !p.alive && rc.fx.spawn(FX.land, p.land.x * PX, p.land.y * PX - 2, { palette: pal }, { lift: -2 }));
   }
 }
 
@@ -167,13 +168,15 @@ function orbFx(world, rc) {
   for (const o of world.primusOrbs ?? []) {
     const boss = () => world.entities.find((e) => e.id === o.entityId);
     once(rc, o, "body", () => rc.fx.spawn(FX.orb[o.type], o.x * PX, o.y * PX - 24, { palette: ORB_PAL[o.type] }, {
+      lift: -24,
       follow: () => {
         if (world.tick >= o.arrive) return null;
         const b = boss(), k = (world.tick - o.born) / Math.max(1, o.arrive - o.born), a = (o.born % 97) * 0.37 + k * 5, r = Math.sin(Math.PI * k) * 2.4 * PX;
-        return { x: (b?.x ?? o.x) * PX + Math.cos(a) * r, y: (b?.y ?? o.y) * PX - 20 + Math.sin(a) * r * 0.5 - Math.sin(Math.PI * k) * 26 };
+        const lift = -20 - Math.sin(Math.PI * k) * 26; // 往上飄的那一段（新畫面當高度）；繞圈的那一段在地上
+        return { x: (b?.x ?? o.x) * PX + Math.cos(a) * r, y: (b?.y ?? o.y) * PX + Math.sin(a) * r * 0.5 + lift, lift };
       },
     }));
-    if (o.arrived) once(rc, o, "arrive", () => { const b = boss(); return rc.fx.spawn(FX.orbArrive, (b?.x ?? o.x) * PX, (b?.y ?? o.y) * PX - 22, { palette: ORB_PAL[o.type] }); });
+    if (o.arrived) once(rc, o, "arrive", () => { const b = boss(); return rc.fx.spawn(FX.orbArrive, (b?.x ?? o.x) * PX, (b?.y ?? o.y) * PX - 22, { palette: ORB_PAL[o.type] }, { lift: -22 }); });
   }
 }
 
@@ -184,10 +187,10 @@ function endingFx(world, rc) {
   const st = world.primusEnding;
   if (!st || !SHOWN.has(st.stage) || !st.pillar) return;
   const alive = () => world.primusEnding === st && st.stage !== "done";
-  once(rc, st, "threshold", () => rc.fx.spawn(FX.threshold, st.threshold.x * PX, st.threshold.y * PX, { palette: CYAN_PAL }, { until: () => !alive(), layer: "back" }));
+  once(rc, st, "threshold", () => rc.fx.spawn(FX.threshold, st.threshold.x * PX, st.threshold.y * PX, { palette: CYAN_PAL }, { until: () => !alive(), layer: "back", behind: 3 })); // behind：新畫面排前後時當成往北 3 單位（剛傳送到門檻 1.5 單位內的英雄排在門前；舊畫面的 back 層本來就在角色後面）
   once(rc, st, "pillarBase", () => rc.fx.spawn(FX.pillarBase, st.pillar.x * PX, st.pillar.y * PX, { palette: CYAN_PAL }, { until: () => !alive(), layer: "back" }));
-  once(rc, st, "pillarGlow", () => rc.fx.spawn(FX.pillarGlow, st.pillar.x * PX, st.pillar.y * PX - 40, {}, { until: () => !alive() }));
-  if (st.pillarUsed) once(rc, st, "pillarUse", () => { const fx = rc.fx.spawn(FX.pillarGlow, st.pillar.x * PX, st.pillar.y * PX - 40, { rays: 14 }, { until: () => !alive() }); if (fx) { rc.flash?.(0.7, [1, 0.96, 0.85]); rc.shake?.(0.4); } return fx; }); // 使用：再疊一層光芒＋閃光（不用柱狀光，FX_PIPELINE 禁用）
+  once(rc, st, "pillarGlow", () => rc.fx.spawn(FX.pillarGlow, st.pillar.x * PX, st.pillar.y * PX - 40, {}, { until: () => !alive(), lift: -40 }));
+  if (st.pillarUsed) once(rc, st, "pillarUse", () => { const fx = rc.fx.spawn(FX.pillarGlow, st.pillar.x * PX, st.pillar.y * PX - 40, { rays: 14 }, { until: () => !alive(), lift: -40 }); if (fx) { rc.flash?.(0.7, [1, 0.96, 0.85]); rc.shake?.(0.4); } return fx; }); // 使用：再疊一層光芒＋閃光（不用柱狀光，FX_PIPELINE 禁用）
   rc.addLight?.(st.pillar.x, st.pillar.y - 1, st.pillarUsed ? 7 : 4.5, [1, 0.93, 0.75], st.pillarUsed ? 1.4 : 0.9, 0.05); // 光源（畫面回饋，非特效）
 }
 
@@ -201,7 +204,7 @@ function dreamRiftFx(world, rc) {
   const alive = () => !!world.loot?.dreamRift;
   once(rc, world, "dreamRift", () => rc.fx.spawn(FX.threshold, r.x * PX, r.y * PX, { palette: WHITE_GOLD }, { until: () => !alive(), layer: "back" }));
   once(rc, world, "dreamRiftBase", () => rc.fx.spawn(FX.pillarBase, r.x * PX, r.y * PX, { palette: CYAN_PAL }, { until: () => !alive(), layer: "back" }));
-  if (r.confirm) once(rc, r, "confirm", () => rc.fx.spawn(FX.pillarGlow, r.x * PX, r.y * PX - 24, { rays: 10 })); // r 每次同步都是新物件：每按一次 F 播一次
+  if (r.confirm) once(rc, r, "confirm", () => rc.fx.spawn(FX.pillarGlow, r.x * PX, r.y * PX - 24, { rays: 10 }, { lift: -24 })); // r 每次同步都是新物件：每按一次 F 播一次
   rc.addLight?.(r.x, r.y, 4.5, [0.95, 0.92, 1], 0.9, 0.06); // 光源（畫面回饋，非特效）
 }
 
@@ -210,7 +213,7 @@ function artifactFx(world, rc) {
   for (const p of world.loot?.props ?? []) {
     if (p.kind !== "artifactGiver" || p.used) continue;
     const i = p.index, alive = () => world.loot?.props?.some((q) => q.index === i && !q.used);
-    once(rc, world, `artifact${i}`, () => rc.fx.spawn(FX.orb.hp, p.x * PX, p.y * PX - 26, { palette: AMBER_PAL }, { until: () => !alive() }));
+    once(rc, world, `artifact${i}`, () => rc.fx.spawn(FX.orb.hp, p.x * PX, p.y * PX - 26, { palette: AMBER_PAL }, { until: () => !alive(), lift: -26 }));
   }
 }
 
@@ -225,11 +228,11 @@ function updateFx(world, rc) {
   artifactFx(world, rc);
 }
 
-/** 白幕（畫面轉場，同閃光；4.5 秒起淡入、12 秒淡出）、結局演出尾段轉白、光柱的互動提示（文字）。 */
-function drawEndingOverlay(octx, world, rc) {
+/** 白幕的不透明度（0–1；畫面轉場，同閃光；4.5 秒起淡入、12 秒淡出，結局演出尾段轉白、演完整個白）。兩套畫面共用（舊畫面 drawEndingOverlay、新畫面覆蓋層的 primusFade）。 */
+export function endingFade(world) {
   const st = world.primusEnding;
-  if (!st) return;
-  const W = rc.W, H = rc.H, now = world.tick;
+  if (!st) return 0;
+  const now = world.tick;
   let a = 0;
   if (st.fade) {
     a = Math.min(1, (now - st.fade.on) / 60 / 1.5);
@@ -237,23 +240,53 @@ function drawEndingOverlay(octx, world, rc) {
   }
   if (st.director) a = Math.max(a, Math.min(1, ((now - st.director.start) / 60 - (st.director.seconds - 2.5)) / 2));
   if (st.done) a = 1;
-  if (a > 0.001) { octx.fillStyle = `rgba(250,248,240,${a})`; octx.fillRect(0, 0, W, H); }
-  const h = world.hero;
-  if (st.pillar?.ready && !st.pillarUsed && h && Math.hypot(h.x - st.pillar.x, h.y - st.pillar.y) < 6) {
-    const x = st.pillar.x * PX - rc.cam.x, y = st.pillar.y * PX - rc.cam.y + 30; // 光柱底座下方（不和光芒重疊）
-    octx.font = `11px "PingFang TC","Noto Sans TC",sans-serif`; octx.textAlign = "center";
-    octx.fillStyle = "rgba(10,14,30,0.75)"; octx.fillText(tr("enemy.trioath.pillar"), x + 1, y + 1);
-    octx.fillStyle = "#fff4d8"; octx.fillText(tr("enemy.trioath.pillar"), x, y);
-    octx.textAlign = "start";
-  }
+  return a;
 }
+
+/** 光柱的互動提示：光柱可用、還沒用過、英雄在 6 格內 → { x, y, text }（光柱底座的位置），否則 null。兩套畫面共用。 */
+export function pillarPrompt(world) {
+  const st = world.primusEnding, h = world.hero;
+  if (!st?.pillar?.ready || st.pillarUsed || !h || Math.hypot(h.x - st.pillar.x, h.y - st.pillar.y) >= 6) return null;
+  return { x: st.pillar.x, y: st.pillar.y, text: tr("enemy.trioath.pillar") };
+}
+
+/** 光柱提示的字（底座下方 30 像素、帶影子）。(x, y)＝光柱底座在畫面上的位置。 */
+function paintPillarText(octx, text, x, y) {
+  octx.font = `11px "PingFang TC","Noto Sans TC",sans-serif`; octx.textAlign = "center";
+  octx.fillStyle = "rgba(10,14,30,0.75)"; octx.fillText(text, x + 1, y + 31);
+  octx.fillStyle = "#fff4d8"; octx.fillText(text, x, y + 30); // 光柱底座下方（不和光芒重疊）
+  octx.textAlign = "start";
+}
+
+/** 白幕、光柱的互動提示（舊畫面的覆蓋層）。 */
+function drawEndingOverlay(octx, world, rc) {
+  if (!world.primusEnding) return;
+  const a = endingFade(world);
+  if (a > 0.001) { octx.fillStyle = `rgba(250,248,240,${a})`; octx.fillRect(0, 0, rc.W, rc.H); }
+  const p = pillarPrompt(world);
+  if (p) paintPillarText(octx, p.text, p.x * PX - rc.cam.x, p.y * PX - rc.cam.y);
+}
+
+/** 新畫面（HD-2D）的覆蓋層記號（src/render/hd2d/zone_marks.js 加進記號表；資料只放數字與字串）。 */
+const HD2D_MARKS = {
+  screen: [{
+    key: "primusFade",
+    collect: (world) => { const a = endingFade(world); return a > 0.001 ? [{ alpha: Math.round(a * 1000) / 1000 }] : []; },
+    paint: (ctx, m, env) => { ctx.fillStyle = `rgba(250,248,240,${m.alpha})`; ctx.fillRect(0, 0, env.W, env.H); },
+  }],
+  world: [{
+    key: "primusPillar", order: 75,
+    collect: (world) => { const p = pillarPrompt(world); return p ? [{ at: { x: p.x, y: p.y, up: 0 }, text: p.text }] : []; },
+    paint: (ctx, m, x, y) => paintPillarText(ctx, m.text, x, y),
+  }],
+};
 
 export default {
   painters: { spTrioath: paintTrioath },
   styled: PRIMUS_STYLED,
   // 拋離的刃不用幾何圖形畫（draw_world 跳過這兩種 style），本體是 updateFx 生成的 pixelfx
   projectiles: { trioathGreatBlade: () => {}, trioathTwinBlade: () => {} },
-  draws: [{ update: updateFx, overlay: drawEndingOverlay }],
+  draws: [{ update: updateFx, overlay: drawEndingOverlay, marks: HD2D_MARKS }], // marks＝新畫面的覆蓋層記號（白幕、光柱提示）
   themes: {
     pivotlight: {
       // 色盤 #282C47 #505D7D #9BABC1 #F4DDAB（暗→亮 5 階，石板縫開）

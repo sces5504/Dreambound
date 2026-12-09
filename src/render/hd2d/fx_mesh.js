@@ -85,7 +85,7 @@ export function createFxMeshes({ renderer, scene }) {
     const g = ly.geo.attributes, W = page.width, H = page.height;
     list.forEach((e, i) => {
       const s = page.slots.get(e.id);
-      g.aFoot.setXYZW(i, e.foot.x, e.foot.y, e.place === "ground" ? e.height ?? 0 : e.offset?.y ?? 0, e.layer ?? 1);
+      g.aFoot.setXYZW(i, e.foot.x, e.foot.y, e.place === "ground" ? e.height ?? 0 : e.offset?.y ?? 0, (e.layer ?? 1) - (e.shift ?? 0) / 0.015); // w＝深度往鏡頭挪幾個 0.015 單位（layer ±1；shift＝往北幾個單位，著色器乘回 0.015）
       g.aSize.setXYZW(i, e.size.w, e.size.h, e.anchor.x, e.anchor.y);
       g.aUv.setXYZW(i, s.x / W, s.y / H, s.w / W, s.h / H);
     });

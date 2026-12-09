@@ -12,6 +12,7 @@ import inkcourt from "../src/content/scene_placements/inkcourt.js";
 import frostflint from "../src/content/scene_placements/frostflint.js";
 import darkcave from "../src/content/scene_placements/darkcave.js";
 import windmast from "../src/content/scene_placements/windmast.js";
+import pivotlight from "../src/content/scene_placements/pivotlight.js";
 import kilnridge from "../src/content/scene_placements/kilnridge.js";
 import hushbell from "../src/content/scene_placements/hushbell.js";
 
@@ -25,6 +26,7 @@ const KINDS = new Set([...KIND_RULES.map(([k]) => k), "other"]);
 const COMMITTED = {
   inkcourt: { data: inkcourt, zoneId: "zone.inkcourt" }, frostflint: { data: frostflint, zoneId: "zone.frostflint" }, darkcave: { data: darkcave, zoneId: "zone.darkcave" },
   windmast: { data: windmast, zoneId: "zone.windmast", minTall: 90 }, // minTall：風桅群島的物件大多是天空的裝飾與浮空碎石，貼地的高物件只有 99 個
+  pivotlight: { data: pivotlight, zoneId: "zone.pivotlight", minTall: 50 }, // minTall：樞光庭只有 3 間房（首領房只有一塊平的地板）
   kilnridge: { data: kilnridge, zoneId: "zone.kilnridge" },
   hushbell: { data: hushbell, zoneId: "zone.hushbell" },
 };

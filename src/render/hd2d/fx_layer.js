@@ -127,7 +127,8 @@ export function createFxLayer({ assets, content = null, atlas, spriteAsset, pose
     /**
      * 畫一幀的時候呼叫：看得到的特效畫進特效頁，回傳場景描述的 effects（純資料）。pose＝這一幀的鏡頭（camera.js）。
      * 每一筆：{ id, fx, place, foot: { x, y }（世界）, size: { w, h }（世界單位）, anchor: { x, y }（原點在那一塊裡的比例，從左上）, layer（-1 在同一個腳底的東西後面、+1 前面）, sortY,
-     *          height?（貼地：離地多高）, offset?（立起來：沿著立牌往上抬多少，世界單位）, part?（拆成兩層的那一塊：ground／rise／back／front） }。像素在 page.slots.get(id)。
+     *          height?（貼地：離地多高）, offset?（立起來：沿著立牌往上抬多少，世界單位）, part?（拆成兩層的那一塊：ground／rise／back／front）,
+ *          shift?（立起來：排前後時腳底當成往北幾個單位；sortY 已經減掉，fx_mesh.js 的深度也減） }。像素在 page.slots.get(id)。
      * 拆成兩層的特效（票 #35，fx_paint.js 的 layersOf）一個實例出好幾筆，id 是字串（"實例:part"），各有各的擺法。
      */
     describe(world, pose) {
@@ -147,6 +148,7 @@ export function createFxLayer({ assets, content = null, atlas, spriteAsset, pose
         const at = footOf(inst, ly.place);
         const e = { id: ly.key, fx: inst.name, place: ly.place, foot: { x: r3(at.x), y: r3(at.y) }, size: { w: s.w / PX, h: (s.h / PX) * (ly.stretch ?? groundStretch(inst, ly.place)) }, anchor: { x: s.ox / s.w, y: s.oy / s.h }, layer: ly.layer === "back" ? -1 : 1, sortY: r3(at.y) };
         if (ly.part) e.part = ly.part;
+        if (inst.behind && ly.place !== "ground") { e.shift = r3(inst.behind); e.sortY = r3(at.y - inst.behind); } // 排前後時腳底當成往北 behind 單位（fx_mesh.js 的深度也照這個）
         if (ly.place === "ground") { if (at.height) e.height = r3(at.height); }
         else if (at.up) e.offset = { x: 0, y: r3(at.up) };
         out.push(e);

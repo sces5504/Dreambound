@@ -11,6 +11,7 @@
 // #46：景物擋住角色時淡出（occlusion.js）：更新步驟算每棵樹的淡出值，場景描述多一個 sceneryFade（只列不是 1 的樹）。
 // #38：房間物件（room_objects.js）與特殊記號（marks_special.js）：更新步驟多算遙憶幻影的姿勢、迷惘畫面邊緣的強度；
 //   房門／出口／傳送祭壇／營火／祭壇光柱的 pixelfx 用舊畫面同一份 room_fx.js，接到特效層的 rc。
+// #45：區域包的 draws（zone_marks.js）：update 照舊畫面每幀呼叫（特效、光源），覆蓋層用 marks（三誓斷界者終局的白幕、光柱提示）。
 // #47：震動換算跟 1.10 的像素一樣大（camera_rig.js）；首領登場、推鏡、略過照運鏡導演；過場的黑邊與首領名稱字卡是運鏡導演的 DOM 疊層（不受後製影響）。docs/hd2d/S11_CAMERA_FX.md。
 
 import { createCameraDirector } from "../camera_director.js";
@@ -31,6 +32,7 @@ import { createSceneryFade } from "./occlusion.js";
 import { updateSpecialMarks } from "./marks_special.js";
 import { createRoomFx, propFireFx, altarBeamFx } from "../room_fx.js";
 import { shopFire } from "../light_sources.js";
+import { updateZoneDraws } from "./zone_marks.js";
 
 /** 遙憶的幻影不跟著房間的時鐘（同 1.10 draw_world.js 的 PHANTOM_WORLD）。 */
 const PHANTOM_WORLD = { tick: 0, enemyClock: Infinity };
@@ -145,7 +147,7 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
     if (w && w === world) darkness = nextDarkness(w, darkness);
     overlay.update(dt, view);
     effects.update(w && w === world ? w : null, dt);
-    if (w && w === world) { altarBeamFx(effects.rc, w); roomFx.update(w); } // 祭壇光柱、房門／出口／傳送祭壇的特效（同 1.10 的更新步驟）
+    if (w && w === world) { altarBeamFx(effects.rc, w); roomFx.update(w); updateZoneDraws(w, effects.rc); } // 祭壇光柱、房門／出口／傳送祭壇的特效、區域包照狀態生成的特效（三誓斷界者的刃、適應球、終局光柱；同 1.10 的更新步驟）
     rig.shake = Math.max(rig.shake, effects.rc.cam.shake); // 事件的震動（fx_layer.js 的 rc 照 1.10 衰減）→ 畫出來的鏡頭；兩邊衰減一樣，取大的＝外面直接設的震動（view.camera.shake）也不會被蓋掉
     rig.kick = effects.rc.juice.zoomKick; // 打擊的推近：乘進鏡頭縮放（瞄準不受影響）
     if (w && w === world) sceneryFade.update(w, sceneryOf(w), rig.aimPose(), dt); // 用不含震動的鏡頭：震動不會讓淡出閃

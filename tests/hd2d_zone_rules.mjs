@@ -96,9 +96,9 @@ const vertexOf = (ter, x, y) => Math.round((y - ter.y0) / ter.cell) * ter.cols +
 
 /**
  * 一區的共用測試（決定 15–18）。回傳 { 測試名稱: (t) => … }，各區的測試檔展開進自己的 export default。
- * 選項：minBillboards＝每間房至少幾個景物立牌（預設 20）；sight＝要不要跑「視線不被地形擋住」（慢一點，預設 true）。
+ * 選項：minBillboards＝每間房至少幾個景物立牌（預設 20）；sight＝要不要跑「視線不被地形擋住」（慢一點，預設 true）；minRooms＝這一區至少幾間房（預設 5；樞光庭只有 3 間）。
  */
-export function zoneRuleTests(zoneId, { minBillboards = 20, sight = true } = {}) {
+export function zoneRuleTests(zoneId, { minBillboards = 20, sight = true, minRooms = 5 } = {}) {
   const ids = zoneRoomIds(zoneId), name = zoneId.replace("zone.", "");
   const worlds = new Map(), sceneries = new Map();
   const worldOf = (id) => { if (!worlds.has(id)) worlds.set(id, emptyRoom({ room: id, seed: 4100 + worlds.size, encounter: "none" })); return worlds.get(id); };
@@ -106,7 +106,7 @@ export function zoneRuleTests(zoneId, { minBillboards = 20, sight = true } = {})
 
   return {
     [`${name}：每間房（房間池＋首領前廳）都建得出景物，同一個種子結果一樣`]: (t) => {
-      t.ok(ids.length >= 5, `房間數 ${ids.length}`);
+      t.ok(ids.length >= minRooms, `房間數 ${ids.length}`);
       for (const id of ids) {
         const sc = sceneryOf(id);
         t.ok(sc.trees.length >= minBillboards, `${id}：景物立牌只有 ${sc.trees.length} 個`);
