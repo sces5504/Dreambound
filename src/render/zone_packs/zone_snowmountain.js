@@ -1,10 +1,11 @@
 // 區域包：霜燧峰（Zone_SnowMountain，tier 1）的畫面——敵人繪製器（painters，素材清單的 painter 名稱）與地面主題（themes，房間 params.theme）。
 // 主題 "snowmountain"（portable/art/zone_briefs.json 霜燧峰）：低對比雪面、露出藍灰石脊、較暖的壓實雪路；邊界是積雪雪松（取代樹冠）；
 //   場景物件：積雪雪松樹幹、積雪岩、矮石避風牆、冰晶簇、冰岩冠、暖布包、懸浮冰劍。色盤 #303A55 #536C86 #9AB6C7 #E2ECE9。
-// 敵人繪製器在 zone_snowmountain_sprites.js。規則見 docs/ZONE_PACK_GUIDE.md；欄位說明見 zone_packs/index.js。
+// 敵人繪製器在 zone_snowmountain_sprites.js；HD-2D 的場景主題（scenes）在 zone_snowmountain_scene.js。規則見 docs/ZONE_PACK_GUIDE.md；欄位說明見 zone_packs/index.js。
 
 import { PixelBuffer, hash2 } from "../pixel.js";
 import { SNOW_PAINTERS, SNOW_STYLED } from "./zone_snowmountain_sprites.js";
+import { SNOW_SCENE } from "./zone_snowmountain_scene.js";
 
 const OUTLINE = "#0b0f1a";
 const NEEDLE = ["#13202c", "#1b2c38", "#243a46", "#2f4a54", "#3c5a62"]; // 雪松針葉（深藍綠，暗→亮）
@@ -193,6 +194,7 @@ function paintIceSword(p) {
 export default {
   painters: SNOW_PAINTERS,
   styled: SNOW_STYLED, // 新風格（外觀翻新）：這幾個繪製器會拿到動畫姿勢
+  scenes: { snowmountain: SNOW_SCENE }, // HD-2D 的場景主題（只給新畫面；舊畫面不讀；zone_snowmountain_scene.js）
   themes: {
     snowmountain: {
       // 牆外／空地外：藍灰岩雪（#303A55、#536C86 一帶）；空地與走道：壓實雪（偏暖的灰藍，低對比顆粒）
