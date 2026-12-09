@@ -1,7 +1,8 @@
-// 絕望首領環形預警的對照頁（票 #54；demos/hd2d_despair/index.html 載入；做法 docs/hd2d/F4_DESPAIR_PAGE.md）。
+// 絕望首領環形預警的對照頁（票 #54、#57；demos/hd2d_despair/index.html 載入；做法 docs/hd2d/F4_DESPAIR_PAGE.md、docs/hd2d/F6_DESPAIR_STOMP.md）。
 // 真的模擬（scene.js：寂鐘原首領房＋裂冠地龍，直接放環弧踐踏、固定一個圖案）→ 事件交給一個真的新畫面（src/render/hd2d/view.js＋three.js 後端），
 // 新畫面畫的預警＝模擬放出來的那一圈小矩形（照原樣）。上面另一張 2D 畫布（同一個鏡頭）畫：真正判定的外框（hitsArcDonut 的形狀）、
-// 「會被打但沒畫／畫了但打不到」的格點、半徑標示。「預警改成不壓扁」＝把這一頁世界裡那幾塊預警（只畫圖、不判定）的形狀換成 squash 1 的擺法，看新畫面會畫成怎樣。
+// 「會被打但沒畫／畫了但打不到」的格點、半徑標示。#57 起預警＝真正的判定、這一招把英雄當成一個點（腳在環裡才算）；
+// 「看改之前的預警」＝把這一頁世界裡那幾塊預警（只畫圖、不判定）的形狀換成 #57 之前壓扁 0.8 的擺法。
 // 給 Claude 驗證用（分頁藏起來時 requestAnimationFrame 不跑）：window.__despair.show(圖案, tick) 同步跑到那個 tick 並畫一幀，回傳這一刻的數字。
 
 import { sharedContent } from "../../tests/arena.mjs";
@@ -16,10 +17,13 @@ import { createThreeBackend } from "../../src/render/hd2d/three_scene.js";
 import { createOverlayCanvas } from "../../src/render/hd2d/overlay_canvas.js";
 import { cameraPose, groundToScreen, screenToGround } from "../../src/render/hd2d/camera.js";
 import { despairWorld, castPattern, castTimes, patternHits, BOSS_ID } from "./scene.js";
-import { ringPieces, trueOutline, patternFacts, directionName } from "./data.js";
+import { ringPieces, legacyRingPieces, trueOutline, patternFacts, directionName } from "./data.js";
 
 const content = sharedContent();
 const PATTERNS = content.get(BOSS_ID).params.moves.stompGlobal.patterns;
+// 這一招的命中把英雄當成一個點（使用者決定 2026-12-09，票 #57；資料 stompGlobal.heroAsPoint）
+const HERO_AS_POINT = !!content.get(BOSS_ID).params.moves.stompGlobal.heroAsPoint;
+const heroR = (h) => (HERO_AS_POINT ? 0 : h.r);
 const FACTS = PATTERNS.map((p) => patternFacts(p));
 const $ = (id) => document.getElementById(id);
 const f1 = (x) => x.toFixed(1);
@@ -32,23 +36,23 @@ await view.preloadAllFx((done, total) => { $("status").textContent = `載入特�
 
 // 鏡頭：「看整個場地」＝頁面自己的鏡頭（對準首領、拉遠到看得到 23–29 格的外圈）；關掉＝遊戲本來的鏡頭（跟著英雄）
 const gameDrawPose = view.camera.drawPose;
-const ui = { trueLine: true, diff: true, labels: true, flat: false, wide: true };
+const ui = { trueLine: true, diff: true, labels: true, legacy: false, wide: true };
 view.camera.drawPose = () => (ui.wide && run.boss ? cameraPose({ focus: { x: run.boss.x, y: run.boss.y + 3 }, aspect: view.camera.aspect, zoom: 0.47 }) : gameDrawPose());
 
 // ---- 一次放招 ----
 const run = { idx: 2, world: null, boss: null, t: 0, times: null, pattern: null, hero: null, areas: new Map(), diff: null, lastHit: null, playing: true, speed: 1, acc: 0 };
 
 /**
- * 預設英雄站的位置：沿南（壓扁的方向）、再沿每一塊扇環的中心方向找，第一個「真正打得到（算英雄的半徑）、預警一塊都沒碰到」的點。
- * 找不到（圖案 6：只有實心圓）＝站南邊 10 格。
+ * 預設英雄站的位置（#57）：沿南、再沿每一塊扇環的中心方向，由內往外找第一個「身體蓋到環 0.6 個半徑、腳在環外」的點
+ * （規格算英雄半徑會被打；現在當成一個點，不會被打）。找不到＝站南邊 10 格。
  */
 function defaultHeroSpot(idx, r) {
-  const pattern = PATTERNS[idx], pieces = pattern.flatMap(([base, arc, inner, outer]) => ringPieces(0, 0, inner, outer, screenAngle(base), arc, 0.8));
+  const pattern = PATTERNS[idx];
   const dirs = [Math.PI / 2, ...FACTS[idx].parts.filter((p) => p.ring).map((p) => p.dirs.at(-1).th)];
   const center = { x: 0, y: 0 };
-  for (const th of dirs) for (let d = 1; d < 28; d += 0.1) {
+  for (const th of dirs) for (let d = 1; d < 28; d += 0.05) {
     const x = Math.cos(th) * d, y = Math.sin(th) * d;
-    if (patternHits(center, pattern, x, y, r) && !pieces.some((s) => shapeHits(s, x, y, r))) return { dx: x, dy: y };
+    if (patternHits(center, pattern, x, y, r * 0.6) && !patternHits(center, pattern, x, y, 0)) return { dx: x, dy: y };
   }
   return { dx: 0, dy: 10 };
 }
@@ -76,21 +80,21 @@ function placeHero() { const h = run.world.hero; h.x = run.hero.x; h.y = run.her
 /** 這一刻模擬裡首領放出來、還在的預警（只畫圖、不判定的那幾塊）。 */
 const liveTelegraphs = () => run.world.entities.filter((e) => e.type === "area" && e.alive && e.visualOnly && e.sourceId === run.boss.id);
 
-/** 預警剛出現：記下每一塊「模擬的形狀」與「不壓扁的形狀」（照抄的擺法，順序跟模擬放的一樣；data.js 的測試保證 0.8 那份一模一樣）。 */
+/** 預警剛出現：記下每一塊「模擬的形狀」與「#57 之前壓扁的形狀」（照抄的擺法，順序跟模擬放的一樣；data.js 的測試保證現在那份一模一樣）。 */
 function noteTelegraphs() {
   const fresh = liveTelegraphs().filter((a) => !run.areas.has(a.id));
   if (!fresh.length) return;
   const { boss, pattern } = run;
-  const sq = [], flat = [];
-  for (const [base, arc, inner, outer] of pattern) { sq.push(...ringPieces(boss.x, boss.y, inner, outer, screenAngle(base), arc, 0.8)); flat.push(...ringPieces(boss.x, boss.y, inner, outer, screenAngle(base), arc, 1)); }
-  run.mismatch = sq.length !== fresh.length;
-  fresh.forEach((a, i) => run.areas.set(a.id, { orig: { ...a.shape }, flat: flat[i] ?? a.shape }));
-  applyFlat();
+  const now = [], legacy = [];
+  for (const [base, arc, inner, outer] of pattern) { now.push(...ringPieces(boss.x, boss.y, inner, outer, screenAngle(base), arc)); legacy.push(...legacyRingPieces(boss.x, boss.y, inner, outer, screenAngle(base), arc)); }
+  run.mismatch = now.length !== fresh.length;
+  fresh.forEach((a, i) => run.areas.set(a.id, { orig: { ...a.shape }, legacy: legacy[i] ?? a.shape }));
+  applyLegacy();
 }
 
-/** 「不壓扁」開關：換這一頁世界裡那幾塊預警的形狀（只畫圖的區域，不影響命中；新畫面每幀照模擬的形狀畫）。 */
-function applyFlat() {
-  for (const a of liveTelegraphs()) { const m = run.areas.get(a.id); if (m) a.shape = { ...(ui.flat ? m.flat : m.orig) }; }
+/** 「看改之前」開關：換這一頁世界裡那幾塊預警的形狀（只畫圖的區域，不影響命中；新畫面每幀照模擬的形狀畫）。 */
+function applyLegacy() {
+  for (const a of liveTelegraphs()) { const m = run.areas.get(a.id); if (m) a.shape = { ...(ui.legacy ? m.legacy : m.orig) }; }
   computeDiff();
 }
 
@@ -159,7 +163,7 @@ function drawOverlay() {
   octx.beginPath(); octx.arc(hx, hy, Math.abs(rx - hx), 0, Math.PI * 2); octx.stroke();
 }
 
-/** 每一塊會被壓扁的環：沿量的方向標真正的外緣（白）與畫出來的外緣（金）。 */
+/** 每一塊小矩形拼的環：沿量的方向標真正的外緣（白）與畫出來的外緣（金）。 */
 function drawLabels(P) {
   const { boss } = run, dpr = devicePixelRatio;
   octx.font = `${11 * dpr}px ui-monospace, Menlo, monospace`;
@@ -167,7 +171,7 @@ function drawLabels(P) {
   for (const part of FACTS[run.idx].parts) {
     if (!part.ring) continue;
     for (const d of part.dirs) {
-      const tHi = d.true.at(-1)?.[1], dHi = (ui.flat ? d.unsquashed : d.drawn).at(-1)?.[1];
+      const tHi = d.true.at(-1)?.[1], dHi = (ui.legacy ? d.legacy : d.drawn).at(-1)?.[1];
       if (tHi == null || dHi == null) continue;
       const c = Math.cos(d.th), s = Math.sin(d.th);
       const side = Math.abs(s) > 0.7 ? [1, 0] : [0, -1]; // 南北向的標在右邊、東西向的標在上面
@@ -188,7 +192,7 @@ function describePattern(p) {
   const disc = p.filter(([, arc, a, b]) => Math.min(a, b) <= 0.01).length, rings = p.filter(([, arc, a, b]) => arc >= 359 && Math.min(a, b) > 0.01).length, fans = p.filter(([, arc]) => arc < 359).length;
   return [disc ? "中心實心圓" : "", rings ? `${rings} 圈環` : "", fans ? `${fans} 塊扇環` : ""].filter(Boolean).join("＋");
 }
-/** 這個圖案裡「真正外緣 − 畫出來外緣」最多差幾格（只看會被壓扁的環）。 */
+/** 這個圖案裡「真正外緣 − 畫出來外緣」最多差幾格（只看小矩形拼的環）。 */
 function worstGap(facts) {
   let worst = 0;
   for (const part of facts.parts) if (part.ring) for (const d of part.dirs) worst = Math.max(worst, (d.true.at(-1)?.[1] ?? 0) - (d.drawn.at(-1)?.[1] ?? 0));
@@ -209,16 +213,16 @@ function paintInfo(force = false) {
   $("status").textContent = `tick ${tk}/${times.end}　${phase}${run.playing ? "" : "（暫停）"}　預警 ${liveTelegraphs().length} 塊${run.mismatch ? "　⚠ 塊數跟照抄的擺法對不上" : ""}`;
   const h = run.world.hero, b = run.boss;
   const dist = Math.hypot(h.x - b.x, h.y - b.y), ang = ((Math.atan2(h.y - b.y, h.x - b.x) * 180) / Math.PI + 90 + 360) % 360;
-  const real = patternHits(b, run.pattern, h.x, h.y, h.r);
+  const real = patternHits(b, run.pattern, h.x, h.y, heroR(h)), realWithRadius = patternHits(b, run.pattern, h.x, h.y, h.r);
   const shapes = liveTelegraphs().map((a) => a.shape);
-  const drawn = shapes.length ? shapes.some((s) => shapeHits(s, h.x, h.y, h.r)) : null;
-  const key = `${run.idx}|${ui.flat}|${f1(h.x)},${f1(h.y)}|${drawn}|${run.lastHit}|${run.diff ? run.diff.miss.length : -1}`;
+  const drawn = shapes.length ? shapes.some((s) => shapeHits(s, h.x, h.y, heroR(h))) : null;
+  const key = `${run.idx}|${ui.legacy}|${f1(h.x)},${f1(h.y)}|${drawn}|${run.lastHit}|${run.diff ? run.diff.miss.length : -1}`;
   if (key === infoKey && !force) return;
   infoKey = key;
   const rows = [];
   for (const part of FACTS[run.idx].parts) {
     for (const d of part.dirs) {
-      const tHi = d.true.at(-1)?.[1] ?? 0, tLo = d.true[0]?.[0] ?? 0, dr = ui.flat ? d.unsquashed : d.drawn;
+      const tHi = d.true.at(-1)?.[1] ?? 0, tLo = d.true[0]?.[0] ?? 0, dr = ui.legacy ? d.legacy : d.drawn;
       const dHi = dr.at(-1)?.[1] ?? 0, dLo = dr[0]?.[0] ?? 0, gap = tHi - dHi;
       rows.push(`<tr><td>${part.arc >= 359 ? "整圈" : `${part.arc}° 扇`} ${f1(part.inner)}–${f1(part.outer)}</td><td>${d.name}</td><td>${f1(tLo)}–${f1(tHi)}</td><td class="${Math.abs(gap) > 0.3 ? "bad" : "good"}">${f1(dLo)}–${f1(dHi)}</td><td>${part.ring ? `${f1(dHi / tHi)}` : "原生圓"}</td></tr>`);
     }
@@ -226,9 +230,9 @@ function paintInfo(force = false) {
   const yes = (v, a, b) => (v == null ? "—" : v ? `<span class="${a}">${"是"}</span>` : `<span class="${b}">否</span>`);
   $("info").innerHTML = `<h2>環弧踐踏・圖案 ${run.idx}（${describePattern(run.pattern)}）</h2>
     <div class="sub">${t("enemy.despair_azurak.name")}・普通難度的招式池・預警 ${f1(times.hit / 60 - times.telegraph / 60)} 秒後命中（每一塊都碰到就算）・半徑單位：格（離首領中心）</div>
-    <div id="hero">英雄：離首領 ${f1(dist)} 格、${f1(ang)}°（0°＝畫面上方）　真正判定打得到：${yes(real, "bad", "good")}　預警有畫到他：${yes(drawn, "good", "bad")}　上一次命中：${run.lastHit == null ? "（還沒命中）" : run.lastHit ? '<span class="bad">被打到了（模擬的命中事件）</span>' : '<span class="good">沒被打到</span>'}</div>
-    <table><tr><th>這一塊</th><th>方向</th><th>真正打到</th><th>${ui.flat ? "不壓扁的預警" : "畫出來的預警"}</th><th>外緣比</th></tr>${rows.join("")}</table>
-    <div class="note">「方向」：整圈的量東（左右，不壓扁）與南（前後，壓扁的方向）；扇形量它的中心方向。預警是一圈小矩形拼的，量出來的邊緣有 ±0.2 格的鋸齒。
+    <div id="hero">英雄：離首領 ${f1(dist)} 格、${f1(ang)}°（0°＝畫面上方）　真正判定打得到${HERO_AS_POINT ? "（英雄當成一個點）" : ""}：${yes(real, "bad", "good")}${HERO_AS_POINT ? `（照規格算英雄半徑的話：${yes(realWithRadius, "bad", "good")}）` : ""}　預警有畫到他的腳：${yes(drawn, "good", "bad")}　上一次命中：${run.lastHit == null ? "（還沒命中）" : run.lastHit ? '<span class="bad">被打到了（模擬的命中事件）</span>' : '<span class="good">沒被打到</span>'}</div>
+    <table><tr><th>這一塊</th><th>方向</th><th>真正打到</th><th>${ui.legacy ? "#57 之前的預警" : "畫出來的預警"}</th><th>外緣比</th></tr>${rows.join("")}</table>
+    <div class="note">「方向」：整圈的量東（左右）與南（前後，#57 之前壓扁的方向）；扇形量它的中心方向。預警是一圈小矩形拼的，量出來的邊緣有 ±0.2 格的鋸齒。
     ${run.diff ? `這一刻：會被打但沒畫 ${f1(run.diff.miss.length * 0.25)} 平方格、畫了但打不到 ${f1(run.diff.extra.length * 0.25)} 平方格。` : ""}
     頁面做的三件事（只改這一頁的世界，不改模擬的程式）：圖案固定、只打一波；英雄固定站在選的位置；拿掉這一招開頭推鏡給英雄的無敵（3 秒；第一波 2.9 秒命中，遊戲裡英雄沒打出停頓時第一波打不到他——已知的設計）。</div>`;
 }
@@ -246,7 +250,7 @@ const toggle = (id, key, after = () => {}) => { $(id).onclick = () => { ui[key] 
 toggle("tTrue", "trueLine");
 toggle("tDiff", "diff");
 toggle("tLabels", "labels");
-toggle("tFlat", "flat", applyFlat);
+toggle("tLegacy", "legacy", applyLegacy);
 toggle("tCam", "wide");
 canvas.addEventListener("click", (e) => {
   const g = screenToGround(view.camera.drawPose(), e.clientX / innerWidth, e.clientY / innerHeight);
@@ -277,8 +281,8 @@ function frame(now) {
  * 同步從頭跑到第 tick 個 tick（從施放那一刻算）並畫一幀（不靠 requestAnimationFrame）。
  * 回傳這一刻的數字：預警塊數、英雄真正會不會被打／預警有沒有畫到他、差異的格點數、這個圖案每一塊的真正與畫出來的半徑。
  */
-function show(idx = run.idx, tick = null, { keepHero = false, flat = ui.flat } = {}) {
-  if (flat !== ui.flat) { ui.flat = flat; $("tFlat").classList.toggle("on", flat); }
+function show(idx = run.idx, tick = null, { keepHero = false, legacy = ui.legacy } = {}) {
+  if (legacy !== ui.legacy) { ui.legacy = legacy; $("tLegacy").classList.toggle("on", legacy); }
   start(idx, { keepHero });
   const target = tick ?? Math.round((run.times.telegraph + run.times.hit) / 2);
   while (run.t < target) stepOnce();
@@ -286,9 +290,9 @@ function show(idx = run.idx, tick = null, { keepHero = false, flat = ui.flat } =
   const h = run.world.hero;
   return {
     idx, tick: run.t, times: run.times, telegraphs: liveTelegraphs().length, mismatch: !!run.mismatch,
-    hero: { dx: +(h.x - run.boss.x).toFixed(2), dy: +(h.y - run.boss.y).toFixed(2), realHit: patternHits(run.boss, run.pattern, h.x, h.y, h.r), lastHit: run.lastHit },
+    hero: { dx: +(h.x - run.boss.x).toFixed(2), dy: +(h.y - run.boss.y).toFixed(2), realHit: patternHits(run.boss, run.pattern, h.x, h.y, heroR(h)), realHitWithRadius: patternHits(run.boss, run.pattern, h.x, h.y, h.r), lastHit: run.lastHit },
     diff: run.diff ? { miss: run.diff.miss.length, extra: run.diff.extra.length } : null,
-    parts: FACTS[idx].parts.map((p) => ({ part: [p.base, p.arc, p.inner, p.outer], ring: p.ring, dirs: p.dirs.map((d) => ({ name: d.name, true: d.true, drawn: d.drawn, unsquashed: d.unsquashed })) })),
+    parts: FACTS[idx].parts.map((p) => ({ part: [p.base, p.arc, p.inner, p.outer], ring: p.ring, dirs: p.dirs.map((d) => ({ name: d.name, true: d.true, drawn: d.drawn, legacy: d.legacy })) })),
   };
 }
 

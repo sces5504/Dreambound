@@ -170,7 +170,8 @@ export function pointInPoly(x, y, pts) {
 
 /**
  * 扇環的預警：沒有傷害，只畫圖（visualOnly）。圓心內的實心圓／扇形用原生預警；有內半徑的環用一圈小矩形拼。
- * 圓形預警在本作畫成 y 壓扁 0.8 的橢圓（俯視 3/4），環的矩形也照這個比例擺，兩者才對得齊。
+ * 小矩形照真正的判定（hitsArcDonut）擺：拼起來的環＝真正打得到的環（票 #57，使用者決定 2026-12-09：以前照舊畫面的假斜視壓扁 0.8，
+ * 南北向比真正的判定小一圈）。舊畫面畫圓形預警時自己壓扁 0.8、矩形不壓，所以舊畫面這一招看起來是真的圓（跟其他圓形預警的扁度不同）。
  */
 export function arcDonutTelegraph(world, source, cx, cy, inner, outer, dir, arcDeg, seconds, style = "boss") {
   const lo = Math.min(inner, outer), hi = Math.max(inner, outer);
@@ -186,12 +187,16 @@ export function arcDonutTelegraph(world, source, cx, cy, inner, outer, dir, arcD
     const r0 = lo + ((hi - lo) * b) / bands, r1 = lo + ((hi - lo) * (b + 1)) / bands, rm = (r0 + r1) / 2;
     const segs = Math.max(1, Math.ceil((span * rm) / 3.6));
     const step = span / segs;
+    // 每一塊：中心角 th，長邊沿切線（往角度變大的方向），徑向從 a0 到 r1。
+    // 第二層起往內多蓋 0.25 格：矩形的內緣在接縫處離圓心比 r0 遠一點，不多蓋的話兩層之間會有細縫。
+    // 長度：跟鄰塊的接縫那一側照外緣算（外緣的接縫也蓋住，多 2%）；扇環兩端的那一側照中間的半徑算（直的邊對斜的扇邊，內外各差一點點，不會整段超出扇邊）。
+    const a0 = b > 0 ? r0 - 0.25 : r0, ra = (a0 + r1) / 2;
+    const seam = r1 * Math.tan(step / 2) * 1.02, edge = ra * Math.tan(step / 2);
+    const ring = arcDeg >= 359;
     for (let i = 0; i < segs; i++) {
       const th = dir - span / 2 + step * (i + 0.5);
-      const ex = Math.cos(th), ey = Math.sin(th) * 0.8;
-      const tdir = Math.atan2(Math.cos(th) * 0.8, -Math.sin(th));
-      const len = Math.hypot(-Math.sin(th), Math.cos(th) * 0.8) * rm * step * 1.06;
-      warnShape(world, source, { kind: "rect", x: cx + ex * rm, y: cy + ey * rm, dir: tdir, offset: 0, length: len, width: (r1 - r0) * (0.8 + 0.2 * Math.abs(Math.cos(th))) }, seconds, style);
+      const back = !ring && i === 0 ? edge : seam, front = !ring && i === segs - 1 ? edge : seam; // 角度變小那側、變大那側
+      warnShape(world, source, { kind: "rect", x: cx + Math.cos(th) * ra, y: cy + Math.sin(th) * ra, dir: Math.atan2(Math.cos(th), -Math.sin(th)), offset: (front - back) / 2, length: back + front, width: r1 - a0 }, seconds, style);
       n++;
     }
   }

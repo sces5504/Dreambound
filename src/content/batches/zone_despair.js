@@ -143,7 +143,9 @@ const ENEMIES = [
         // 全場環弧踐踏：通道 1.7；波數 6＋整數 Range(−2, 2)（4–7 波），每波從 14 種圖案抽 1（不重複上一波，第一波也排除 0）；預警 1.2 秒 → 合併命中（每個單位每波一次）
         //   英雄：2 AP、擊飛 2、緩速 70% 1 秒、暈眩 0.25；怪物：最大生命 × Range(0.25, 0.5)、暈眩 0.5；每波後 0.45 秒，最後再等 2 秒
         //   圖案 [baseAngle, arc, innerRad, outerRad]（以鏡頭為準：0° 朝畫面上方、順時針）；圖案 1 的 innerRad 29 > outerRad 23 照原資料保留（等同 23–29 的環）
-        stompGlobal: { chance: 0.15, hp: [0, 0.7], cooldown: 20, channel: 1.7, post: 0.01, waveCount: 6, waveCountMagnitude: 2, telegraph: 1.2, perWavePost: 0.45, postDelay: 2, coef: 2, stat: "ap", knockup: 2, slow: 0.7, slowTime: 1, heroStun: 0.25, monsterStun: 0.5, monsterHpPct: [0.25, 0.5],
+        //   heroAsPoint：使用者決定（2026-12-09，跟規格不同；票 #57）：命中判定把英雄當成一個點（不算英雄半徑，腳在環裡才算），
+        //   圈與圈之間的空隙整段安全（規格算英雄半徑，躲避空間太小）。只有英雄；怪物照規格算自己的半徑。預警同時改成真正的大小（zone_despair_kit.js arcDonutTelegraph）。
+        stompGlobal: { chance: 0.15, hp: [0, 0.7], cooldown: 20, channel: 1.7, post: 0.01, waveCount: 6, waveCountMagnitude: 2, telegraph: 1.2, perWavePost: 0.45, postDelay: 2, coef: 2, stat: "ap", knockup: 2, slow: 0.7, slowTime: 1, heroStun: 0.25, monsterStun: 0.5, monsterHpPct: [0.25, 0.5], heroAsPoint: true,
           patterns: [
             [[0, 360, 0, 8], [0, 360, 10, 14], [0, 360, 16, 23]],
             [[0, 360, 7, 10], [0, 360, 12, 17], [0, 360, 29, 23]],
