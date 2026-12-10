@@ -11,7 +11,7 @@
 
 ## 新對話／壓縮後的接手順序（必做）
 
-0. **畫面改成 HD-2D 的工作先看 `docs/HD2D.md`**（分支 `hd2d`；使用者的決定、盤點到的事實、進度）；**架構整理（重構、把共用做法收成一套）的工作先看 `docs/ARCH_REVIEW_2026-12-08.md`**，再看進行中那一輪的施工筆記 `docs/arch/`（第 1–3 輪已在 1.10 合併進 main；第 4、5 輪等 HD-2D 合併後再開新分支）；**外觀翻新（角色／敵人／首領的造型與動作）的工作先看 `docs/VISUAL_STYLE.md`**；**多人合作的工作先看 `docs/MULTIPLAYER_STATUS.md`**（現況總覽：做到哪、怎麼運作、不能破壞的東西、踩過的坑、進行中的項目）。
+0. **畫面（HD-2D）的工作先看 `docs/HD2D.md`**（使用者的決定、盤點到的事實、進度；1.20 合併進 main）；**架構整理（重構、把共用做法收成一套）的工作先看 `docs/ARCH_REVIEW_2026-12-08.md`**，再看進行中那一輪的施工筆記 `docs/arch/`（第 1–3 輪已在 1.10 合併進 main；HD-2D 已在 1.20 合併，第 4、5 輪可以開新分支）；**外觀翻新（角色／敵人／首領的造型與動作）的工作先看 `docs/VISUAL_STYLE.md`**；**多人合作的工作先看 `docs/MULTIPLAYER_STATUS.md`**（現況總覽：做到哪、怎麼運作、不能破壞的東西、踩過的坑、進行中的項目）。
 1. **`docs/PROGRESS.md`** 最上面的「目前狀態」與「接手清單」——現在做到哪、哪些寫了還沒接通、下一步。
 2. **`docs/PLAN.md`** 第二版的階段表與待辦（使用者回饋、優先順序）；「先記著、等使用者決定的」那一節是使用者說先不做的事（自動迭代不要取用）。
 3. 需要數值或行為時看 `docs/spec/*.md`；需要架構時看 `docs/ARCHITECTURE.md`；驗收看 `docs/ACCEPTANCE.md`。
@@ -274,7 +274,7 @@ assets/audio/              音檔（ElevenLabs 生成）：sounds.json＋sfx/（
 ## 指令
 
 - 啟動：`npm start` → 用 Chrome 開印出的網址（預設 http://localhost:5173）
-- 線上版：<https://sces5504.github.io/Dreambound/>（GitHub Pages，來源＝`main` 分支；repo <https://github.com/sces5504/Dreambound>）。推送 `main`＝重新部署，**推送前先問使用者**。平常在 `main` 上工作（2026-12-03 起；`mp/framework` 是多人合作開發時的舊分支，已合併進 main）。**版本 1.10（2026-12-08）：架構整理第 1–3 輪已合併進 main、分支 `arch/refactor` 已刪；更新日誌寫在 GitHub Releases（繁體中文、給玩家看；標籤 `v主.次.0`）。畫面改成 HD-2D 的大改動在分支 `hd2d`：commit 只進這個分支，使用者確認可以才合併到 main；架構整理第 4、5 輪等它合併後再開新分支**
+- 線上版：<https://sces5504.github.io/Dreambound/>（GitHub Pages，來源＝`main` 分支；repo <https://github.com/sces5504/Dreambound>）。推送 `main`＝重新部署，**推送前先問使用者**。平常在 `main` 上工作（2026-12-03 起；`mp/framework` 是多人合作開發時的舊分支，已合併進 main）。**版本 1.10（2026-12-08）：架構整理第 1–3 輪合併進 main。版本 1.20（2026-12-11）：HD-2D 新畫面（分支 `hd2d`）合併進 main，舊 2D 畫面刪除。更新日誌寫在 GitHub Releases（繁體中文、給玩家看；標籤 `v主.次.0`）；版本號在 package.json**
 - 測試控制台：遊戲中按 `~`（先輸入 `cton` 開放完整功能；help 看指令；debug 叫出浮動選單）
 - 測試：`npm test`；重生回放基準：`npm run goldens`
 - Claude 預覽：`.claude/launch.json` 的 `dreambound`；**一律開 `?mute=1`（使用者要求：預覽分頁要靜音）**；截圖前 `__db.freeze(true)` 再 `__db.advance(n)`
