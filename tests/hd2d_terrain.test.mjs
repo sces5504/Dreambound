@@ -403,20 +403,27 @@ export default retire("hd2d_terrain", {
   // ───── 第六輪的細部美術（量測地形的房間；0156 使用者看過，不動） ─────
   "量測地形很深的谷底不是一片灰霧：0162、0163、0164、0176、0181 的谷底有苔石與發光的菇（每間最多 6 叢光），都在低 7 以下、離地板 3 以上、頂端不蓋進地板；0156 沒有": (t) => {
     for (const room of ["room.spec_0162", "room.spec_0163", "room.spec_0164", "room.spec_0176", "room.spec_0181"]) {
-      const sc = buildScenery(worldOf(room), { atlas: createAtlas() }), ter = sc.terrain, deep = sc.trees.filter((b) => b.id.startsWith("deep:"));
+      const sc = buildScenery(worldOf(room), { atlas: createAtlas() }), ter = sc.terrain, deep = sc.trees.filter((b) => b.id.startsWith("fill:"));
       const lit = deep.filter((b) => b.light), rocks = deep.filter((b) => b.kind === "rock");
       t.ok(ter.measured && rocks.length >= 5, `${room}：谷底的苔石 ${rocks.length} 顆`);
       t.ok(lit.length >= 1 && lit.length <= 6 && lit.every((b) => b.kind === "fungus"), `${room}：發光的菇 ${lit.length} 叢`);
       t.ok(deep.every((b) => { const k = vertexAt(ter, b.foot.x, b.foot.y); return !ter.walk[k] && ter.heights[k] <= -7 && ter.dist[k] >= 3; }), `${room}：都在谷底`);
       t.ok(deep.every((b) => floorIntrusion(ter, b) <= INTRUDE_MAX), `${room}：頂端不蓋進地板`);
     }
-    t.eq(buildScenery(worldOf("room.spec_0156"), { atlas: createAtlas() }).trees.filter((b) => b.id.startsWith("deep:")).length, 0, "0156 沒有谷底，不放");
+    for (const room of ["room.spec_0155", "room.spec_0155a"]) { // 首領房與前廳東西兩側的谷底（低 10 左右）
+      const sc = buildScenery(worldOf(room), { atlas: createAtlas() }), deep = sc.trees.filter((b) => b.id.startsWith("fill:"));
+      t.ok(deep.length > 0 && deep.every((b) => floorIntrusion(sc.terrain, b) <= INTRUDE_MAX), `${room}：谷底 ${deep.length} 個，頂端不蓋進地板`);
+    }
+    const s156 = buildScenery(worldOf("room.spec_0156"), { atlas: createAtlas() });
+    t.eq(s156.trees.filter((b) => b.id.startsWith("fill:")).length, 0, "0156 沒有谷底，不放");
+    t.ok(Math.min(...s156.terrain.heights) >= -1.61, `0156 最低的地形 ${Math.min(...s156.terrain.heights).toFixed(2)}（往下的霧從低 1.5 開始，霧改 0.45 在這間看不出來）`);
   },
 
   "被地板包住的坑（0171 中間低 3）：坑底有苔石（不是一個空的暗色方盒），都在坑裡、不在地板上": (t) => {
-    const sc = buildScenery(worldOf("room.spec_0171"), { atlas: createAtlas() }), ter = sc.terrain, pit = sc.trees.filter((b) => b.id.startsWith("deep:"));
+    const sc = buildScenery(worldOf("room.spec_0171"), { atlas: createAtlas() }), ter = sc.terrain, pit = sc.trees.filter((b) => b.id.startsWith("fill:"));
     t.ok(pit.filter((b) => b.kind === "rock").length >= 4, `坑裡的苔石 ${pit.filter((b) => b.kind === "rock").length} 顆`);
     t.ok(pit.every((b) => { const k = vertexAt(ter, b.foot.x, b.foot.y); return ter.enclosed[k] && !ter.walk[k] && ter.heights[k] < -1.5; }), "都在坑裡");
+    t.ok(pit.every((b) => floorIntrusion(ter, b) <= INTRUDE_MAX), "頂端不蓋進地板（坑的北邊就是地板）");
   },
 
   "霧只在量測地形的房間變：原版房間往下的霧最多 0.45（谷底看得到）、霧的顏色與遠處的霧照舊；手做的舊房間照舊 0.7": (t) => {

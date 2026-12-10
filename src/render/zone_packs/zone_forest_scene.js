@@ -64,7 +64,7 @@ export const FOREST_SCENE = {
   },
   plant(ctx) {
     fillScenery(ctx, TREES, { shelf: true });
-    if (ctx.terrain.measured) placeObjects(ctx, deepGround(ctx.terrain, ctx.seed), (o) => (o.k === "rock" ? MOSS_ROCK : GLOW_SHROOM), { idPrefix: "deep" }); // 量測地形：很深的谷底看得出形狀（不是一片灰霧）
+    if (ctx.terrain.measured) placeObjects(ctx, deepGround(ctx.terrain, ctx.seed), (o) => (o.k === "rock" ? MOSS_ROCK : GLOW_SHROOM), { idPrefix: "fill" }); // 量測地形：很深的谷底看得出形狀（不是一片灰霧）；id 開頭 fill＝scenery.js 照樣檢查頂端不蓋進地板、不蓋出口（不是植物，不會被視覺包取代）
   },
   // 高起來的邊緣（issue #60）：預設的形狀；鏡頭那一側是架子＋樹冠（暮穗林・戰鬥 7 的樣子）。
   // 逐邊表面分類（issue #63，地形補充包 V2）：每一段邊照補充包長；暮穗林九成是「往下的崖」（大多是內側也量到同一個低的面＝基準面），
