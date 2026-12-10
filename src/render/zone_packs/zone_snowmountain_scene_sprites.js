@@ -100,7 +100,7 @@ export function paintSnowPine(variant, short = false) {
 }
 
 /** 雪松的一層枝葉：頂點 (cx, yTop)，下緣在 yBot、半寬 half，下緣一簇簇往下尖的枝梢；上面積雪。spire＝最上面那一層（細長的樹尖）。 */
-function tier(b, cx, yTop, yBot, half, seed, spire) {
+function tier(b, cx, yTop, yBot, half, seed, spire, fill = (pts, c, shade) => b.polygon(pts, c, shade)) { // fill＝填多邊形的方法（量測的大雪松用 scanPoly：同樣的像素、快很多）
   const n = Math.max(3, Math.round(half / 4)); // 下緣的枝梢數
   const pts = [[cx, yTop]];
   const sag = (t) => Math.sin(t * Math.PI) * 1.5; // 枝條往下垂：外側比中間低一點
@@ -112,7 +112,7 @@ function tier(b, cx, yTop, yBot, half, seed, spire) {
   }
   pts.push([cx - half * 0.55, yTop + (yBot - yTop) * 0.55]);
   const H = yBot - yTop;
-  b.polygon(pts, NEEDLE[2], (x, y) => {
+  fill(pts, NEEDLE[2], (x, y) => {
     const dx = (x - cx) / Math.max(1, half), dy = (y - yTop) / Math.max(1, H);
     const stroke = ((x * (dx < 0 ? 1 : -1) + y * 2) & 3) === 0; // 針葉的斜紋（左邊往左下、右邊往右下）
     const nz = hash2(x >> 1, y >> 1, seed);
@@ -488,6 +488,22 @@ export function paintMeasuredPlant(kind, w, h, seed) {
   return null;
 }
 
+/**
+ * 掃描線填多邊形：跟 PixelBuffer.polygon 一樣用像素中心判斷（奇偶規則），每一行只算一次交點（polygon 每個像素都把每條邊算一遍；量測的雪松有到 80×200 像素、幾十個角）。
+ */
+function scanPoly(b, pts, color, shade) {
+  const ys = pts.map((q) => q[1]), n = pts.length;
+  for (let y = Math.max(0, Math.floor(Math.min(...ys))); y <= Math.min(b.h - 1, Math.ceil(Math.max(...ys))); y++) {
+    const yc = y + 0.5, xs = [];
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const [xi, yi] = pts[i], [xj, yj] = pts[j];
+      if ((yi > yc) !== (yj > yc)) xs.push(((xj - xi) * (yc - yi)) / (yj - yi) + xi);
+    }
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2) for (let x = Math.ceil(xs[k] - 0.5); x < Math.ceil(xs[k + 1] - 0.5); x++) b.set(x, y, shade ? shade(x, y) : color);
+  }
+}
+
 /** 照大小畫的積雪雪松（W×H 像素；腳底在下緣中間）：樹幹露一小截、3–8 層枝葉（tier；高瘦的多一層）、根部一團雪。 */
 function snowCedar(W0, H0, seed, tall) {
   const H = Math.max(20, H0), W = Math.max(14, W0, Math.round(H * 0.42)), b = new PixelBuffer(W, H), cx = Math.round(W / 2), base = H - 3; // 量到的寬太窄（高瘦的 0.6×2.7）畫出來像一根棍子：最窄是高的 0.42
@@ -502,7 +518,7 @@ function snowCedar(W0, H0, seed, tall) {
     const f = (i + 1) / tiers, yTop = top + span * (i / tiers) * 0.86 - (i ? 2 : 0), yBot = top + span * f;
     const half = Math.max(2.5, maxHalf * (0.22 + f * 0.78) * (0.92 + hash2(i, seed, 82) * 0.08));
     const off = i ? Math.round((hash2(i, seed, 87) - 0.5) * 3) : 0;
-    tier(b, cx + off, yTop, yBot, half, seed * 13 + i, i === 0);
+    tier(b, cx + off, yTop, yBot, half, seed * 13 + i, i === 0, (pts, c, shade) => scanPoly(b, pts, c, shade));
   }
   snowLump(b, cx, base - 1, Math.max(2, tw * 3.4), Math.max(1.4, H * 0.02), seed);
   return done(b, cx, base);
