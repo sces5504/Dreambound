@@ -13,7 +13,7 @@ const SIZE_STEP = 0.15;
 const VARIANTS = 3;
 /** 正南邊（地板南邊、鏡頭那一側）只留這麼矮（單位）以下的擺件。 */
 /** 擋到地板的立牌：頂端在畫面上蓋進地板超過這麼深（單位）才拆（使用者 2026-12-10：只拆特別突出來擋到的，南邊原本該有的留著）。 */
-export const INTRUDE_MAX = 2;
+export const INTRUDE_MAX = 0.5;
 /** 出口前面（南邊 y、左右 x 單位內）不放量測的擺件。 */
 const EXIT_CLEAR = { x: 3, y: 4 };
 
@@ -76,16 +76,19 @@ export function coversExit(b, ex) {
 }
 
 /**
- * 這個立牌的頂端在畫面上蓋進地板多深（單位）：頂端（往北後仰之後）沿著鏡頭的視線落到地面的那一點，在可走格上的話，往南數到地板邊有多遠；不在地板上＝0。
+ * 這個立牌的頂端在畫面上蓋進地板多深（單位）：頂端沿鏡頭視線落到地面的 y，比那一欄地板的南緣往北多少（樹冠左中右三欄取最深）；沒蓋到＝0。
  */
 export function floorIntrusion(ter, b) {
   const k = vertex(ter, b.foot.x, b.foot.y);
   if (k < 0 || ter.walk[k] || ter.rise[k]) return 0; // 只看鏡頭那一側（地板南邊）；地板裡的小洞、北邊的不算
-  const x = b.foot.x, y = projectedTopY(b);
-  if (y == null) return 0; // 頂端在地板以下：蓋不到
-  let d = 0;
-  while (d < 12 && onWalk(ter, x, y + d)) d += 0.25;
-  return d;
+  const yTop = projectedTopY(b);
+  if (yTop == null) return 0; // 頂端在地板以下：蓋不到
+  let worst = 0;
+  for (const dx of [-b.size.w / 4, 0, b.size.w / 4]) { // 樹冠左、中、右三欄：往北找這一欄地板的南緣
+    const x = b.foot.x + dx;
+    for (let y = b.foot.y; y > b.foot.y - 14; y -= 0.25) if (onWalk(ter, x, y)) { worst = Math.max(worst, y - yTop); break; }
+  }
+  return worst;
 }
 const onWalk = (ter, x, y) => { const k = vertex(ter, x, y); return k >= 0 && ter.walk[k] === 1; };
 const shadeAt = (ter, x, y) => { const k = vertex(ter, x, y); return k < 0 ? 1 : Math.min(1.08, Math.max(0.7, 0.55 + ter.shade[k] * 0.45)); };
