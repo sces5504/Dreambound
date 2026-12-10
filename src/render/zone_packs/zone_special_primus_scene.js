@@ -8,7 +8,7 @@ import { fillScenery } from "../hd2d/scenery_fill.js";
 import { placedStamps, shelfMasses, surfacesOf, stampRule, vertexAt } from "../hd2d/relief_kit.js";
 import { SURF } from "../hd2d/surface_field.js";
 import { CLS } from "../hd2d/surface_codec.js";
-import { paintPrism, paintScreen, paintPost, paintRingStone, paintPivotStele } from "./zone_special_primus_scene_sprites.js";
+import { paintPrism, paintScreen, paintPost, paintRingStone, paintPivotStele, paintPivotGrowth } from "./zone_special_primus_scene_sprites.js";
 import { landmarkCards } from "./zone_special_arena_scene.js";
 import PLACEMENTS from "../../content/scene_placements/pivotlight.js";
 import SURFACES from "../../content/scene_surfaces/pivotlight.js";
@@ -172,6 +172,48 @@ function voidSpires(m, room, ring) {
   return out;
 }
 
+/**
+ * 量測地形（第六輪）的虛空方石柱：只在首領房（地板是網格的島、四周量不到地面＝整圈虛空，視覺包的岩塊都在地板下面一百單位以上）。
+ * 量測地形給 stamps 的遮罩沒有逐邊分類（m.field），改成只看離地板多遠：離地板 5.5–14（終局島走道旁的平台邊與刻度柱在 3.4 以內，方石柱最寬半邊約 2，不碰）、每 3.4 單位一個候選留四成、
+ * 避開開口環的石台；鏡頭那一側頂端在地板以下，其他方向可以高過地板一點（同 voidSpires）。起點房、門廊視覺包量到了真的地面，不放。
+ */
+function measuredSpires(m, room, ring) {
+  const out = [], seed = Math.round(room.w * 17 + room.h * 5), step = 3.4, near = nearestIsland(m);
+  const oneIsland = (s) => { // 整根柱子都靠同一座島（兩座島的地板高度差一百單位：跨過交界的柱子在另一邊會變成一道牆）
+    const r = Math.hypot(s.w, s.d) / 2 + m.cell, at = near[vertexAt(m, s.x, s.y)];
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, k = vertexAt(m, s.x + Math.cos(a) * r, s.y + Math.sin(a) * r); if (inside(m, k) && near[k] !== at) return false; }
+    return true;
+  };
+  for (let gy = m.y0 + 2, j = 0; gy < m.y0 + (m.rows - 1) * m.cell - 2; gy += step, j++) for (let gx = m.x0 + 2, i = 0; gx < m.x0 + (m.cols - 1) * m.cell - 2; gx += step, i++) {
+    const x = gx + (hash2(i, j, seed + 1) - 0.5) * step * 0.6, y = gy + (hash2(i, j, seed + 2) - 0.5) * step * 0.6, k = vertexAt(m, x, y);
+    if (!inside(m, k) || m.walk[k] || m.dist[k] < 5.5 || m.dist[k] > 14 || hash2(i, j, seed + 3) > 0.42) continue;
+    if (ring.some((s) => Math.hypot(s.x - x, s.y - y) < 3.2)) continue;
+    const h = hash2(i, j, seed + 4), w = 1.4 + hash2(i, j, seed + 5) * 1.6, d = 1.4 + hash2(i, j, seed + 6) * 1.6;
+    const s = { x, y, w, d, a: hash2(i, j, seed + 7) > 0.5 ? 0 : Math.PI / 2, top: m.rise[k] ? -1.2 + h * 2.6 : -0.25 - h * 0.6 }; // 鏡頭那一側的頂端比舊房間淺一點（−0.25～−0.85）：再深就被景深糊成一團
+    if (oneIsland(s)) out.push(s);
+  }
+  return out;
+}
+
+/** 每個頂點最近的是哪一塊可走範圍（可走格連成一塊一塊編號，再一層一層往外擴；同 measured_terrain.js 的地板高度照最近的邊）。 */
+function nearestIsland(m) {
+  const N = m.cols * m.rows, C = m.cols, lab = new Int32Array(N).fill(-1), queue = new Int32Array(N), stack = new Int32Array(N);
+  let qn = 0, id = 0;
+  const visit = (i, push) => { // 四個鄰居（不配置陣列：一間房五萬多個頂點）
+    const c = i % C;
+    if (c > 0) push(i - 1); if (c < C - 1) push(i + 1); if (i >= C) push(i - C); if (i + C < N) push(i + C);
+  };
+  for (let s = 0; s < N; s++) {
+    if (!m.walk[s] || lab[s] >= 0) continue;
+    let sn = 0; lab[s] = id; stack[sn++] = s;
+    const push = (j) => { if (m.walk[j] && lab[j] < 0) { lab[j] = id; stack[sn++] = j; } };
+    while (sn) { const i = stack[--sn]; queue[qn++] = i; visit(i, push); }
+    id++;
+  }
+  for (let q = 0; q < qn; q++) { const i = queue[q]; visit(i, (j) => { if (lab[j] < 0) { lab[j] = lab[i]; queue[qn++] = j; } }); }
+  return lab;
+}
+
 function pivotRelief(room) {
   const objects = PLACEMENTS[room.specRoom?.slice(5)] ?? [];
   const placed = placedStamps(objects, stampOf);
@@ -179,7 +221,8 @@ function pivotRelief(room) {
     ...PIVOT_RELIEF, surfaces: surfacesOf(SURFACES, room), basePlane: BASE_PLANE,
     stamps: (m) => {
       const ring = ringSpots(room, m);
-      return [...placed, ...ring.map((s) => ({ x: s.x, y: s.y, ...RING_PLINTH, a: Math.atan2(s.y - arenaOf(room).cy, s.x - arenaOf(room).cx) + Math.PI / 2 })), ...voidSpires(m, room, ring),
+      const spires = !m.field && room.specRoom && room.layout?.ending ? measuredSpires(m, room, ring) : voidSpires(m, room, ring); // 量測地形的遮罩沒有 field（voidSpires 回傳空的）
+      return [...placed, ...ring.map((s) => ({ x: s.x, y: s.y, ...RING_PLINTH, a: Math.atan2(s.y - arenaOf(room).cy, s.x - arenaOf(room).cx) + Math.PI / 2 })), ...spires,
         ...shelfMasses(m, { ...PIVOT_RELIEF.shelfMasses, seed: Math.round(room.w * 31 + room.h) })];
     },
   };
@@ -197,6 +240,7 @@ const LINE = [155, 171, 193], GOLD = [196, 178, 140];
  *   cliff＝虛空的底（近黑的靛色、零星星點）；deep＝更暗。
  */
 function terrainPixel(T, kind, x, y) {
+  if (kind.startsWith("m-")) return measuredPixel(kind, x, y);
   const fine = hash2(x >> 1, y >> 1, 13);
   if (kind === "moss") return slabPixel(x, y, 0);
   if (kind === "rock") return slabPixel(x, y, 1);
@@ -235,6 +279,73 @@ function ashlarPixel(x, y, size, salt) {
   return n > 0.92 ? STONE[tone + 1] : n < 0.05 ? STONE[tone - 1] : STONE[tone];
 }
 
+// ───────────── 第六輪：量測地形的圖樣（three_measured.js 照 PIVOT_SCENE.measured 的 kind 名字要；舊房間的 relief 不用這幾種） ─────────────
+
+/**
+ * 一塊一塊不規則的石板（照 period 像素一圈接起來，每格 size 像素、中心抖動）：距離用「方的與菱形的混合」，板子是有直邊與斜角的多邊形（切石，不是圓的卵石）。
+ * 回傳 { tone（這一塊的明暗 0–1）, edge（離縫多近：0＝縫上）, ux, uy（離中心的方向，算受光的斜邊）, id（這一塊的雜湊） }。
+ */
+function plateCell(x, y, size, salt, period = 64) { // period / size 要是整數（接得起來）
+  const n = period / size, gx = Math.floor(x / size), gy = Math.floor(y / size);
+  const dist = (dx, dy) => Math.max(Math.abs(dx), Math.abs(dy)) * 0.7 + (Math.abs(dx) + Math.abs(dy)) * 0.3;
+  let d1 = 1e9, d2 = 1e9, best = null;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    const cx = gx + i, cy = gy + j, wx = ((cx % n) + n) % n, wy = ((cy % n) + n) % n;
+    const px = (cx + 0.2 + hash2(wx, wy, salt) * 0.6) * size, py = (cy + 0.2 + hash2(wy, wx, salt + 1) * 0.6) * size;
+    const d = dist(x + 0.5 - px, y + 0.5 - py);
+    if (d < d1) { d2 = d1; d1 = d; best = { wx, wy, px, py }; } else if (d < d2) d2 = d;
+  }
+  return { tone: hash2(best.wx, best.wy, salt + 2), edge: d2 - d1, ux: (x + 0.5 - best.px) / size, uy: (y + 0.5 - best.py) / size, id: hash2(best.wy, best.wx, salt + 3) };
+}
+
+/**
+ * 量測地形的五種圖樣（x、y＝圖樣裡的像素 0–63）。原本的方形石板（16 像素的方格、近黑的縫）鋪在量到的起伏上會像扭曲的方格紙，這幾種改成：
+ *   m-rock＝岩塊（視覺包的岩石地標壓進來的，起點房、門廊幾乎整圈都是）的頂面：大塊不規則的切石板（約 21 像素：64 的三分之一）、縫是暗一階的石色（不是黑線）、左上斜邊受光、
+ *          少數縫裡嵌一段暗的亮線、偶爾一點淡金；低對比，比地板暗。
+ *   m-ground＝平緩的地面：同樣大小、更淡的石板，縫只有一點點。m-low＝低一層：同 m-ground 再暗一點。
+ *   m-deep＝很深的地方（虛空的底）：近黑的靛色、一條一條淡淡的星雲、零星星點（灰藍與淡金）——看得出是往下很深的虛空，不是一片死黑。
+ *   m-face＝45° 以上的坡、崖面（世界座標，64 像素＝4 單位一圈；第 0 排正好在地板高度下面）：一層一層的切石（每層 16 像素、塊寬不一、縫是暗一階的石色），
+ *          每層上緣亮一排；第 0 排是暗一點的亮線（平台的崖邊在地板高度一條亮的外框，同舊房間的 face）。
+ */
+function measuredPixel(kind, x, y) {
+  const fine = hash2(x >> 1, y >> 1, 501);
+  if (kind === "m-rock") {
+    const c = plateCell(x, y, 64 / 3, 503);
+    if (c.edge < 1.1) return c.id > 0.86 && c.edge < 0.6 ? LINE.map((v) => v * 0.48) : STONE[1]; // 縫（少數嵌一段暗的亮線）
+    let t = 2 + Math.floor(c.tone * 1.7); // 2–3（縫是 1：每一塊都看得出邊）
+    if (c.edge < 2.4 && c.ux + c.uy < -0.08) t += 1; // 受光的左上斜邊
+    else if (c.edge < 2.4 && c.ux + c.uy > 0.2) t -= 1; // 背光的右下斜邊
+    if (hash2(x, y, 507) > 0.9975) return GOLD.map((v) => v * 0.75);
+    if (fine > 0.95) t += 1; else if (fine < 0.04) t -= 1;
+    return STONE[Math.max(1, Math.min(4, t))];
+  }
+  if (kind === "m-ground" || kind === "m-low") {
+    const c = plateCell(x, y, 64 / 3, 511), m = kind === "m-low" ? 0.8 : 1;
+    let t = 1 + Math.floor(c.tone * 1.8 + fine * 0.3); // 1–2
+    if (c.edge < 0.9) t = 1;
+    else if (c.edge < 2 && c.ux + c.uy < -0.1) t += 1;
+    const s = STONE[Math.min(3, t)];
+    return [s[0] * m, s[1] * m, s[2] * m];
+  }
+  if (kind === "m-deep") {
+    if (hash2(x, y, 521) > 0.993) return hash2(x, y, 523) > 0.65 ? [170, 156, 124] : [112, 126, 156];
+    const P = Math.PI / 32, band = Math.sin(x * P + 1) * Math.sin((y + x * 0.5) * P * 2 + 2) + 0.4 * Math.sin((y - x) * P + 3), k = 0.85 + fine * 0.15; // 一團一團的淡星雲（64 像素接得起來）
+    return band > 0.55 ? [16 * k, 18 * k, 36 * k] : [11 * k, 12 * k, 25 * k];
+  }
+  if (kind === "m-face") {
+    if (y === 0) return LINE.map((v) => v * 0.66); // 地板高度下面那一排：平台的外框（每 4 單位重複一次，太亮在起伏的岩丘上像等高線）
+    if (y === 1) return STONE[4];
+    const course = y >> 4, v = y & 15, off = Math.floor(hash2(course, 7, 531) * 16), w = 14 + Math.floor(hash2(course, 3, 533) * 12);
+    const u = (x + off) % w, col = Math.floor((x + off) / w), h = hash2(col, course, 535);
+    if (v === 0 || (u === 0 && h > 0.25)) return STONE[1]; // 縫：暗一階（不是黑線）
+    const tone = h > 0.62 ? 3 : 2;
+    if (v === 1) return STONE[tone + 1]; // 每層上緣受光
+    if (v === 15) return STONE[tone - 1];
+    return fine > 0.93 ? STONE[tone + 1] : fine < 0.05 ? STONE[tone - 1] : STONE[tone];
+  }
+  return STONE[1];
+}
+
 /** 草叢（地面小物）：石縫裡的藍灰細草，陽光下那一組帶淡金（舊畫面的主題沒給，照預設是暮穗林的綠草；只給新畫面）。 */
 const TUFTS = [
   ["#181c30", "#262c48", "#3a4466"],
@@ -243,9 +354,23 @@ const TUFTS = [
   ["#3a3a4a", "#6e6a6a", "#b8a984"],
 ];
 
+/** 光與霧：dof＝架子上的方石頂端接近地板，不糊（issue #60）。舊的手做房間（pivot_*）照這一組。 */
+const LIGHT = { fog: { color: [0.08, 0.09, 0.2], max: 0.3, belowMax: 0.85 }, dof: { pitNear: 3, pitFar: 10 } };
+/**
+ * 量測地形的起點房、門廊：南邊往下的岩塊（0057 低到 −14）原本被 0.85 的近黑霧吃成鏡頭前一團一團的黑影；往下最多 0.6、霧偏藍一點，
+ * 看得出往下一層一層的切石與深處的星雲。
+ */
+const MEASURED_LIGHT = { fog: { color: [0.09, 0.1, 0.22], max: 0.3, belowMax: 0.6 }, dof: { pitNear: 3, pitFar: 10 } };
+/** 首領房（島＋終局島）：四周本來就是虛空，維持暗靛色；往下 0.75（方石柱往下沉進霧裡、虛空的星雲隱約看得到）。 */
+const VOID_LIGHT = { fog: { color: [0.08, 0.09, 0.2], max: 0.3, belowMax: 0.75 }, dof: { pitNear: 3, pitFar: 10 } };
+
 export const PIVOT_SCENE = {
   // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
-  plants: Object.freeze({ leaf: ["#141729", "#1c2138", "#262c47", "#323a5c", "#505d7d", "#9babc1"], rim: ["#9babc1", "#cdd6e2"], bark: ["#1c1d26", "#2c2e3a", "#40434f", "#5a5d68", "#787b84"], outline: "#080912", flower: ["#9babc1", "#cdd6e2", "#505d7d"], rock: ["#1c2138", "#323a5c", "#505d7d", "#9babc1"], cap: ["#323a5c", "#505d7d", "#9babc1"] }), // 量測擺件（第六輪 measured_props.js）的色盤：葉暗 → 亮、亮邊、樹皮、外框、花、岩、菇傘
+  // 量測擺件（第六輪 measured_props.js）的色盤：葉暗 → 亮、亮邊、樹皮、外框、花、岩、菇傘；painter＝視覺包的樹與灌木畫成切石柱幹＋多面晶冠、多面石叢（不是森林的圓樹冠，門廊 0055）；
+  // landmarkTreeMax＝視覺包地標裡外框超過 24 單位的「樹」不放（門廊有幾個上百單位的整片網格）
+  plants: Object.freeze({ leaf: ["#141729", "#1c2138", "#262c47", "#323a5c", "#505d7d", "#9babc1"], rim: ["#9babc1", "#cdd6e2"], bark: ["#1c1d26", "#2c2e3a", "#40434f", "#5a5d68", "#787b84"], outline: "#080912", flower: ["#9babc1", "#cdd6e2", "#505d7d"], rock: ["#1c2138", "#323a5c", "#505d7d", "#9babc1"], cap: ["#323a5c", "#505d7d", "#9babc1"], painter: paintPivotGrowth, landmarkTreeMax: 24 }),
+  // 量測地形（three_measured.js）：45° 的坡也貼切石層（原本 52° 以上才貼，起點房、門廊的岩坡是扭曲的方格）；每種頂點用樞光庭自己的圖樣（m-…，舊房間的 relief 不變）
+  measured: { faceNy: 0.8, kinds: { ground: "m-ground", rock: "m-rock", low: "m-low", deep: "m-deep", face: "m-face" }, deepBelow: 7 },
   about: {
     title: "樞光庭",
     text: "懸在虛空裡的同心石庭：不能走的邊緣照地形補充包長——往上是深色外環（方形石板的台地，崖面是大塊的切石），補充包「沒支撐的邊」是虛空：首領房的場地與終局島四周往下沉進暗靛的霧，只有幾根從虛空升起的方石柱；平台的崖邊在地板高度有一條亮線（亮線留在外框）。大石堆壓進地形變成 3D 的方石；立牌是直角石稜、折面石屏、帶淡金刻度的六角柱，材質只有石與虛空。",
@@ -253,8 +378,9 @@ export const PIVOT_SCENE = {
       "原本的資料是村落庭園（石堆、樹籬、木箱、木屋），只拿位置與大小，換成樞光庭的樣子；平貼在地上的鋪石、浮在半空的拱頂不畫。",
       "首領房的場地與終局島四周照補充包全是「沒支撐的邊」，畫成虛空；開口環的環石立在從虛空升起的石台上，南邊（鏡頭那一側）是缺口＝規格的「開口環」。",
       "終局島的走道兩旁是一圈平台邊（補充包「同高不可走」），每 6 單位一對發淡金光的刻度柱站在上面。",
-      "這一區沒有植物（規格沒寫；材質只留石與虛空）；石縫裡的細草是藍灰色。",
+      "這一區自己不種植物（規格沒寫；材質只留石與虛空），門廊視覺包量到的植物照位置放、畫成石的樣子；石縫裡的細草是藍灰色。",
       "門廊的木屋不畫，改成門後一排折面石屏，門的兩旁再各一面；起點房的多面刻度柱帶淡金光。",
+      "量測地形的房間（第六輪）：岩塊的頂面是大塊不規則的切石板（縫是暗一階的石色，不是方格與黑線）、45° 以上的坡是一層一層的切石；門廊視覺包的植物畫成切石柱幹＋多面晶冠、多面石叢；首領房四周的虛空裡照舊幾根方石柱，虛空的底有淡淡的星雲。",
     ],
   },
   plant(ctx) {
@@ -272,6 +398,6 @@ export const PIVOT_SCENE = {
   relief: pivotRelief,
   clutter: { tufts: TUFTS },
   ambient: { rays: false }, // 陽光的光柱在樞光庭是一條灰色半透明的帶子（0057 右上）：新畫面不放（審查修正 R9 #11）
-  light: { fog: { color: [0.08, 0.09, 0.2], max: 0.3, belowMax: 0.85 }, dof: { pitNear: 3, pitFar: 10 } }, // dof：架子上的方石頂端接近地板，不糊（issue #60）
+  light: (room) => (!room.specRoom ? LIGHT : room.layout?.ending ? VOID_LIGHT : MEASURED_LIGHT),
   snapshot: { room: "room.spec_0055", seed: 4145 }, // 門廊（房間池裡唯一一間 combat；樞光庭頁面的「第一間戰鬥房＝快照」）
 };

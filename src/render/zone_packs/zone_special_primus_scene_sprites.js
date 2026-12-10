@@ -1,4 +1,4 @@
-// 樞光庭（Zone_Primus，主題 "pivotlight"）HD-2D 景物立牌的像素圖（issue #45；2026-12-09 重畫：docs/hd2d/R8_PIVOTLIGHT.md）（各項見下面的規則與細節）。
+// 樞光庭（Zone_Primus，主題 "pivotlight"）HD-2D 景物立牌的像素圖（issue #45；2026-12-09 重畫：docs/hd2d/R8_PIVOTLIGHT.md）（各項見下面的規則與細節）；第六輪加視覺包植物的畫法 paintPivotGrowth。
 // 呼叫者：zone_special_primus_scene.js（照擺放資料或補滿時挑一格）。node 裡可以跑（只用 PixelBuffer）。
 // 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_special_primus_scene_sprites.js」。
 
@@ -213,4 +213,86 @@ export function paintPivotStele(w, h, variant) {
   }
   b.outline(PIVOT_OUTLINE);
   return { buf: b, ax: Math.round(x0 + w / 2), ay: y0 + h };
+}
+
+// ───────────── 第六輪：視覺包的植物（量測的房間：門廊 0055 的一千多株）畫成樞光庭的樣子（色盤的 painter，plant_sprites.js 呼叫） ─────────────
+
+/**
+ * 視覺包的植物 → 樞光庭的「石與虛空」的樣子（不是森林的圓樹冠）：
+ *   tree／tall＝細的切石柱幹＋多面的晶冠（像修剪過的樹形，一面一面的平面：左上受光、右邊背光、面與面的交界一道亮稜，幾點淡金）；tree＝三塊一叢、tall＝上下兩層；
+ *   shrub＝矮的多面石叢（兩三塊六角的小石塊，頂面亮、前面左亮右暗），站在石屏腳邊像修剪過的矮籬；高瘦的灌木＝沒有柱幹的晶冠；
+ *   其他（草、花、岩、菇）＝null，照 plant_sprites.js 的預設畫（色盤已經是藍灰）。
+ * kind＝plant_sprites.js shapeOf 的結果；w、h＝世界單位（畫在 w×h 以內）；pal＝PIVOT_SCENE.plants。回傳 { buf, ax, ay }（腳底）。
+ */
+export function paintPivotGrowth(kind, w, h, seed, pal) {
+  if (!["tree", "tall", "shrub"].includes(kind)) return null;
+  const W = Math.max(8, Math.round(w * 16)), H = Math.max(8, Math.round(h * 16));
+  const b = new PixelBuffer(W + 2, H + 2), cx = 1 + W / 2, base = H;
+  if (kind === "shrub" && H > W * 1.2) { // 高瘦的灌木（門廊最多的那種，1.4×2.5）：沒有柱幹的修剪晶冠，腳下一小截底座
+    gemCrown(b, cx, 1, base - 2, Math.max(3, W / 2 - 1), pal, seed);
+    for (let x = Math.round(cx - 1); x <= Math.round(cx + 1); x++) for (let y = base - 2; y <= base; y++) b.set(x, y, pal.bark[x < cx ? 3 : 1]);
+    return { buf: b, ax: Math.round(cx), ay: base };
+  }
+  if (kind === "shrub") { shrubBlocks(b, W, H, seed, pal); return { buf: b, ax: Math.round(cx), ay: base }; }
+  const tall = kind === "tall", crownBot = Math.round(base - Math.max(3, H * (tall ? 0.34 : 0.26)));
+  const tw = Math.max(1, Math.round(W * 0.06)); // 柱幹：細的切石柱（左亮右暗），腳下一圈寬一點的底座
+  for (let y = crownBot - 2; y <= base; y++) {
+    const half = y >= base - 1 ? tw + 2 : tw;
+    for (let x = Math.round(cx - half); x <= Math.round(cx + half); x++) b.set(x, y, pal.bark[y === base - 2 ? 4 : x < cx - 0.5 ? 3 : x < cx + 0.5 ? 2 : 1]);
+  }
+  const half = Math.max(3, W / 2 - 1);
+  if (tall) { // 高瘦的：三塊越往上越窄的晶冠疊成一根（像修剪過的柏樹），下面的先畫、上面的蓋在後面
+    const H = crownBot - 1, lean = hash2(seed, 5, 71) > 0.5 ? 1 : -1;
+    for (let i = 0; i < 3; i++) gemCrown(b, cx + lean * i * 0.6, Math.round(1 + H * (0.62 - i * 0.31)), Math.round(1 + H * (1 - i * 0.3)), half * (0.92 - i * 0.2), pal, seed + i);
+  } else { // 一叢晶冠：中間一塊高的，左右兩塊矮一點、蓋在前面（一整塊大菱形插在柱子上像風箏）
+    const H = crownBot - 1, s = hash2(seed, 6, 71) * 0.08;
+    gemCrown(b, cx, 1, Math.round(crownBot - H * 0.15), half * 0.64, pal, seed);
+    gemCrown(b, cx - half * (0.4 + s), Math.round(1 + H * (0.3 + s)), crownBot, half * 0.5, pal, seed + 1);
+    gemCrown(b, cx + half * (0.46 - s), Math.round(1 + H * (0.38 - s)), crownBot, half * 0.48, pal, seed + 2);
+  }
+  return { buf: b, ax: Math.round(cx), ay: base };
+}
+
+/** 多面的晶冠：上窄（平的頂面）、四成高的地方最寬、往下收；頂面最亮，上半左亮右暗、下半整體暗一階；最寬那一排與中間的稜一道亮線；左邊的面兩點淡金。 */
+function gemCrown(b, cx, top, bot, half, pal, seed) {
+  const L = pal.leaf, R = pal.rim, H = Math.max(3, bot - top), yw = top + Math.round(H * 0.42), yt = top + Math.max(1, Math.round(H * 0.16));
+  const ridge = cx - half * (0.1 + hash2(seed, 1, 72) * 0.15);
+  const width = (y) => (y < yw ? half * (0.38 + (0.62 * (y - top)) / Math.max(1, yw - top)) : half * (1 - (0.8 * (y - yw)) / Math.max(1, bot - yw)));
+  for (let y = top; y <= bot; y++) {
+    const hw = width(y);
+    for (let x = Math.round(cx - hw); x <= Math.round(cx + hw); x++) {
+      const left = x < ridge;
+      let c;
+      if (y < yt) c = y === top ? R[1] : L[5];
+      else if (y === yt) c = left ? R[0] : L[4];
+      else if (y < yw) { const t = (y - yt) / Math.max(1, yw - yt); c = Math.round(ridge) === x ? R[0] : left ? L[dither(1 - t * 0.6, x, y) ? 4 : 3] : L[dither(1 - t * 0.7, x, y) ? 3 : 2]; } // 上半：往下抖動地暗一點
+      else if (y === yw) c = left ? R[0] : L[3];
+      else { const t = (y - yw) / Math.max(1, bot - yw); c = y >= bot - 1 ? L[1] : left ? L[dither(1 - t, x, y) ? 3 : 2] : L[dither(1 - t, x, y) ? 2 : 1]; } // 下半：越往下越暗（抖動的漸層，不是一整片平的）
+      b.set(x, y, c);
+    }
+  }
+  for (let i = 0; i < 2; i++) { // 淡金的光點（上半左邊的面）
+    const y = Math.round(yt + 1 + hash2(seed, i, 73) * Math.max(1, yw - yt - 2)), x = Math.round(cx - width(y) * (0.25 + hash2(i, seed, 74) * 0.5));
+    if (x < ridge - 1) b.set(x, y, GOLD_DIM);
+  }
+}
+
+/** 矮的多面石叢：兩三塊六角的小石塊（中間的高、兩旁矮），頂面亮、前面左亮右暗、底一排暗，頂緣一道亮線。 */
+function shrubBlocks(b, W, H, seed, pal) {
+  const L = pal.leaf, R = pal.rim, n = W >= 22 ? 3 : 2, blocks = [];
+  for (let i = 0; i < n; i++) {
+    const bw = Math.min(W, Math.max(5, Math.round((W / n) * (1.15 + hash2(seed, i, 75) * 0.3))));
+    const bh = Math.min(H, Math.max(4, Math.round(H * (i === (n === 3 ? 1 : 0) ? 1 : 0.7 + hash2(i, seed, 76) * 0.2))));
+    blocks.push({ x0: Math.max(1, Math.min(1 + W - bw, Math.round(1 + ((W - bw) * i) / (n - 1)))), bw, bh });
+  }
+  blocks.sort((p, q) => q.bh - p.bh); // 高的（後面的）先畫
+  for (const { x0, bw, bh } of blocks) {
+    const y0 = H - bh + 1, th = Math.max(2, Math.round(bh * 0.32)), cut = Math.max(1, Math.round(bw * 0.2)), mid = x0 + Math.round(bw * 0.45);
+    for (let y = y0; y <= H; y++) for (let x = x0; x < x0 + bw; x++) {
+      const k = y - y0, chop = cut * (1 - k / th);
+      if (k < th && (x - x0 < chop - 0.01 || x0 + bw - 1 - x < chop - 0.01)) continue; // 頂面的六角（斜切的兩個角）
+      const c = k === 0 ? R[1] : k < th ? (k === th - 1 ? R[0] : L[4]) : y === H ? L[1] : x < mid ? L[3] : L[2];
+      b.set(x, y, c);
+    }
+  }
 }
