@@ -9,6 +9,7 @@ import { zoneRuleTests, describeView, zoneScenery } from "./hd2d_zone_rules.mjs"
 import { SURF } from "../src/render/hd2d/surface_field.js";
 import { MATS } from "../src/render/hd2d/structures.js";
 import { retire } from "./hd2d_retired.mjs";
+import { MEASURED_STAND } from "../src/render/hd2d/placed.js";
 
 const content = sharedContent();
 const zone = content.get("zone.frostflint");
@@ -29,7 +30,7 @@ export default retire("hd2d_zone_snowmountain", {
     for (const k of ["crystal", "totem"]) t.ok(kinds.has(k), `room.spec_0088 少了 ${k}（有：${[...kinds].join("、")}）`);
     t.ok(placedOf(sc).some((b) => b.frame.startsWith("snow|obsidian|")), "room.spec_0088 的黑曜石晶簇");
     t.ok(placedOf(sceneryOf("room.spec_0095").sc).some((b) => b.kind === "ice"), "room.spec_0095 的浮冰");
-    t.ok(sc.trees.some((b) => b.id.startsWith("tree:") && b.frame.startsWith("snow|pine|")), "擺放資料以外的土坡補滿了積雪雪松");
+    t.ok(sc.trees.some((b) => (b.id.startsWith("tree:") && b.frame.startsWith("snow|pine|")) || b.id.startsWith("m:")), "擺放資料以外的土坡補滿了積雪雪松"); // 第六輪（量測地形）：補滿＝視覺包的實例 m:
     t.ok(placedOf(sc).every((b) => b.lean === sc.trees[0].lean), "擺放的立牌跟補滿的同一個後仰（決定 17）");
     const ante = content.get(BOSS_ROOM).params.antechamber;
     t.ok(placedOf(sceneryOf(ante).sc).length >= 10, `首領前廳 ${ante} 照擺放資料放了東西`);
@@ -46,7 +47,8 @@ export default retire("hd2d_zone_snowmountain", {
     for (const room of ["room.spec_0088", BOSS_ROOM]) {
       const { sc, world } = sceneryOf(room);
       const glowing = sc.trees.filter((b) => b.light);
-      t.ok(glowing.length >= 3, `${room}：發光的景物 ${glowing.length} 個`);
+      // 量測地形：首領房 0087 的場地是架高的網格平台、四周的地形在 30 單位以下（視覺包 plates/room.0087.png），冰岩冠只有一處站得住
+      t.ok(glowing.length >= (room === BOSS_ROOM && sc.terrain.measured ? 1 : 3), `${room}：發光的景物 ${glowing.length} 個`);
       const lights = describeLights(world, { time: 1, scenery: sc }).filter((l) => l.source === "scenery");
       t.eq(lights.length, glowing.length, `${room}：每個發光的景物一個光源`);
       t.ok(lights.every((l) => l.color[2] > l.color[0]), `${room}：冷色`);
@@ -56,15 +58,15 @@ export default retire("hd2d_zone_snowmountain", {
   "規格的地標：首領房外圍一圈冰岩冠（不在鏡頭那一側、不站在場地上）；起點房出生點北邊有矮石避風牆（起點是四周都是裂縫的島：站在北邊地板外那一圈平地上）": (t) => {
     const { sc } = sceneryOf(BOSS_ROOM);
     const crowns = sc.trees.filter((b) => b.kind === "crown"), ter = sc.terrain;
-    t.ok(crowns.length >= 6, `首領房的冰岩冠 ${crowns.length} 個`);
+    t.ok(crowns.length >= (ter.measured ? 1 : 6), `首領房的冰岩冠 ${crowns.length} 個`); // 量測地形：場地是架高的網格平台、四周在很下面（視覺包 plates/room.0087.png）
     for (const b of crowns) {
       const k = vertexOf(ter, b.foot.x, b.foot.y);
-      t.ok(ter.rise[k] && !ter.walk[k] && b.footH >= -0.05, `${b.id} 不在鏡頭那一側、不在場地上、不在低處（腳底高 ${b.footH.toFixed(2)}）`);
+      t.ok(ter.rise[k] && !ter.walk[k] && b.footH >= (ter.measured ? MEASURED_STAND : -0.05), `${b.id} 不在鏡頭那一側、不在場地上、不在低處（腳底高 ${b.footH.toFixed(2)}）`);
     }
     const start = sceneryOf(START_ROOM), spawn = start.world.room.heroSpawn;
     const walls = start.sc.trees.filter((b) => b.frame.startsWith("snow|windbreak|"));
     t.eq(walls.length, 1, `${START_ROOM} 一道避風牆`);
-    t.ok(walls.every((b) => start.sc.terrain.rise[vertexOf(start.sc.terrain, b.foot.x, b.foot.y)] && b.footH >= -0.05 && b.foot.y < spawn.y && Math.hypot(b.foot.x - spawn.x, b.foot.y - spawn.y) < 22), `避風牆在出生點北邊、不在鏡頭那一側、不在裂縫裡（${walls.map((b) => `(${b.foot.x.toFixed(1)}, ${b.foot.y.toFixed(1)}) 高 ${b.footH.toFixed(2)}`)}；出生點 (${spawn.x}, ${spawn.y})）`);
+    t.ok(walls.every((b) => start.sc.terrain.rise[vertexOf(start.sc.terrain, b.foot.x, b.foot.y)] && b.footH >= (start.sc.terrain.measured ? MEASURED_STAND : -0.05) && b.foot.y < spawn.y && Math.hypot(b.foot.x - spawn.x, b.foot.y - spawn.y) < 22), `避風牆在出生點北邊、不在鏡頭那一側、不在裂縫裡（${walls.map((b) => `(${b.foot.x.toFixed(1)}, ${b.foot.y.toFixed(1)}) 高 ${b.footH.toFixed(2)}`)}；出生點 (${spawn.x}, ${spawn.y})）`);
   },
 
   "同高不可走（冰原 0095／0096／0097、商人 0103）＝一片淺的冰湖：低處、深 0.3、鋪到離地板 5 單位以上，補滿不種在上面": (t) => {

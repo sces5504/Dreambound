@@ -57,7 +57,7 @@ export default retire("hd2d_zone_pivotlight", {
     t.ok(placedOf(start).every((b) => b.lean === start.trees[0].lean), "擺放的立牌跟補滿的同一個後仰（決定 17）");
     const porch = sceneryOf(PORCH).sc;
     t.ok(placedOf(porch).filter((b) => b.kind === "screen").length >= 8, `${PORCH} 的折面石屏 ${placedOf(porch).filter((b) => b.kind === "screen").length} 個`);
-    t.ok([...start.trees, ...porch.trees].every((b) => /^(pivot|land\|pivotlight)\|/.test(b.frame)), "都是樞光庭自己的格（land|＝房間的碰撞障礙，舊畫面主題的畫法）");
+    t.ok([...start.trees, ...porch.trees].every((b) => /^(pivot|land\|pivotlight|plant\|pivotlight)\|/.test(b.frame)), "都是樞光庭自己的格（land|＝房間的碰撞障礙，舊畫面主題的畫法）");
   },
 
   "浮在半空的拱頂（底部離地 > 1）不畫": (t) => {
@@ -125,7 +125,8 @@ export default retire("hd2d_zone_pivotlight", {
     const { world, sc } = sceneryOf(BOSS), ter = sc.terrain;
     const ring = sc.trees.filter((b) => b.kind === "ringStone");
     t.ok(ring.length >= 10, `開口環的環石 ${ring.length} 塊`);
-    for (const b of ring) { const k = vertexOf(ter, b.foot.x, b.foot.y); t.ok(ter.mat[k] && ter.rise[k] && b.footH > 0.2 && b.footH < 1, `${b.id} 站在石台上（腳底高 ${b.footH.toFixed(2)}）`); }
+    // 量測地形：視覺包的地標疊在石台上會高一點（上限 1.2）
+    for (const b of ring) { const k = vertexOf(ter, b.foot.x, b.foot.y); t.ok(ter.mat[k] && ter.rise[k] && b.footH > 0.2 && b.footH < (ter.measured ? 1.2 : 1), `${b.id} 站在石台上（腳底高 ${b.footH.toFixed(2)}）`); }
     const [cx, cy] = world.room.layout.arena.at;
     const angles = ring.map((b) => Math.atan2(b.foot.y - cy, b.foot.x - cx)).sort((a, b) => a - b);
     let gap = 0, at = 0;
@@ -143,7 +144,7 @@ export default retire("hd2d_zone_pivotlight", {
     const along = posts.filter((b) => b.foot.y >= lo - 3 && b.foot.y <= hi + 3 && Math.abs(b.foot.x - E.pillar.x) < 12);
     t.ok(along.length >= 12, `終局島走道的刻度柱 ${along.length} 根`);
     t.ok(along.some((b) => b.foot.x < E.pillar.x) && along.some((b) => b.foot.x > E.pillar.x), "兩旁都有");
-    for (const b of along) { const k = vertexOf(ter, b.foot.x, b.foot.y); t.ok(!ter.walk[k] && ter.surf[k] !== SURF.FOG && Math.abs(b.footH) < 0.1, `${b.id} 站在平台邊上（腳底高 ${b.footH.toFixed(2)}）`); }
+    for (const b of along) { const k = vertexOf(ter, b.foot.x, b.foot.y); t.ok(!ter.walk[k] && ter.surf?.[k] !== SURF.FOG && Math.abs(b.footH) < 0.1, `${b.id} 站在平台邊上（腳底高 ${b.footH.toFixed(2)}）`); }
     const lights = describeLights(world, { time: 1, scenery: sc }).filter((l) => l.source === "scenery");
     t.ok(lights.length >= along.length / 2 && lights.every((l) => l.color[0] >= l.color[2]), `刻度柱的淡金光 ${lights.length} 盞`);
   },

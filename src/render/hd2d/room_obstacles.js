@@ -60,9 +60,9 @@ export function obstacleLook(p, theme, PX) {
   };
 }
 
-/** 已經有夠高的景物立牌（2 單位以上）站在這個障礙物上（區域主題放的）。 */
-function covered(p, trees) {
-  trees = trees.filter((b) => b.size.h >= 2); // 小草、灌木不算（第六輪量測的實例會長在障礙物上；只有草＝看不見的牆）
+/** 已經有景物立牌站在這個障礙物上（區域主題放的；minH＝至少多高才算）。 */
+function covered(p, trees, minH = 0) {
+  trees = trees.filter((b) => b.size.h >= minH); // 量測的房間：小草、灌木不算（第六輪量測的實例會長在障礙物上；只有草＝看不見的牆）
   if (p.circle) return trees.some((b) => Math.hypot(b.foot.x - p.x, b.foot.y - p.y) <= p.r + 0.25);
   return trees.some((b) => b.foot.x >= p.x - 0.5 && b.foot.x <= p.x + p.w + 0.5 && b.foot.y >= p.y - 0.5 && b.foot.y <= p.y + p.h + 0.5);
 }
@@ -76,7 +76,7 @@ export function plantObstacles(ctx) {
   const theme = room.theme ?? "forest", already = trees.slice();
   let n = 0;
   for (const p of obstacleProps(room)) {
-    if (FIRE_OBSTACLES.has(p.kind) || covered(p, already)) continue;
+    if (FIRE_OBSTACLES.has(p.kind) || covered(p, already, ter.measured ? 2 : 0)) continue;
     const look = obstacleLook(p, theme, PX);
     if (!look) continue;
     const f = useCell(ctx, look.key, look.paint);

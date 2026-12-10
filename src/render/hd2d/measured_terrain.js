@@ -4,6 +4,9 @@
 
 import { terrainGrid, losCap, shadeOf } from "./terrain.js";
 import { obstacleProps } from "../ground_plan.js";
+import { surfaceField } from "./surface_field.js";
+import { CLS } from "./surface_codec.js";
+import { hash2 } from "../pixel.js";
 
 /** 可走格外面這麼近（單位）以內是平的（畫出來的地板），再到 BLEND_TO 平順接上量到的高度。 */
 const FLAT_TO = 0.3, BLEND_TO = 1.1;
@@ -34,7 +37,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
  *   measured: true；msurf（每個頂點的樣子，MSURF）；navRef（每個頂點的參考地板高度，來源世界的 Y）；raw（量到的高度＋地標，來源世界的 Y，沒資料＝NaN）；cap（視線上限）；
  *   mat（1＝地標壓進來的岩塊；同 relief 的 mat，給既有的樹與草叢規則用）；low（1＝低處）。
  */
-export function buildMeasuredTerrain(room, vis) {
+export function buildMeasuredTerrain(room, vis, { stamps = [], surfaces = null, basePlane } = {}) {
   const G = terrainGrid(room), { cell, cols, rows, x0, y0, N, walk, dist, cone } = G;
   const navRef = navReference(G, vis, room);
   const raw = new Float32Array(N).fill(NaN), mat = new Uint8Array(N);
@@ -44,6 +47,8 @@ export function buildMeasuredTerrain(room, vis) {
   stampLandmarks(G, vis.landmarks, raw, mat, navRef);
   // 沒資料的地方（地形的洞、欄位外）：不是深坑、也不是牆——地形配得上地板＝低一點的「不明地面」（暗、交給霧，記成待確認）；配不上＝島外的虛空
   for (let i = 0; i < N; i++) if (raw[i] !== raw[i]) raw[i] = navRef[i] + (fieldFits ? UNKNOWN_DROP : DEEPEST);
+  if (!fieldFits && surfaces) flatBand(G, surfaces, basePlane, raw, navRef); // 地板是網格的房間（終局島…）：視覺包量不到地板旁邊的平台邊，照地形補充包 V2 的「同高不可走」那一圈補成地板高度
+  stampPlaced(G, placedRocks(stamps, G), raw, mat, navRef); // 區域主題壓進地形的大石與石台（規格包的碰撞物件，第五輪決定 27）：視覺包的大岩多是合併過的網格（外框很大、不能用），照舊從擺放資料壓
 
   const heights = new Float32Array(N), cap = new Float32Array(N), low = new Uint8Array(N), msurf = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
@@ -155,5 +160,49 @@ function flattenObstacles(heights, room, G) {
         const inside = p.circle ? Math.hypot(x - p.x, y - p.y) <= p.r + 0.5 : x >= ax - 0.5 && x <= bx + 0.5 && y >= ay - 0.5 && y <= by + 0.5;
         if (inside) heights[i] = 0;
       }
+  }
+}
+
+/**
+ * 區域主題的大石（relief.stamps：{ x, y, w, d, a, h }，h＝比腳下高多少）壓進量測的高度：圓角的粗塊（頂面平、往外一圈斜下來，不是舊做法的三階），邊緣抖一點。
+ * 腳下＝那一點的高度（沒資料的地方已經補成不明地面或虛空）。只往上壓（不挖洞）。
+ */
+/** relief.stamps（陣列，或 (遮罩) → 陣列，同 terrain.js）裡規格擺放的大石與石台；架子上的岩塊（shelf，第五輪決定 25 的鏡頭那一側架子）不要。 */
+function placedRocks(stamps, G) {
+  const { cols, rows, cell, x0, y0, walk, dist, rise, enclosed, cone } = G;
+  const list = typeof stamps === "function" ? stamps({ cols, rows, cell, x0, y0, walk, dist, rise, enclosed, cap: cone.map(losCap) }) : stamps;
+  return (list ?? []).filter((s) => !s.shelf);
+}
+
+function stampPlaced({ cols, rows, cell, x0, y0, walk }, stamps, raw, mat, navRef) {
+  for (const s of stamps) {
+    const cc = Math.round((s.x - x0) / cell), cr = Math.round((s.y - y0) / cell);
+    if (cc < 0 || cr < 0 || cc >= cols || cr >= rows) continue;
+    const ci = cr * cols + cc, base = raw[ci], top = s.top != null ? navRef[ci] + s.top : base + (s.h ?? 2); // top＝跟地板比的絕對高度（石台、虛空的方石柱）
+    const ca = Math.cos(s.a ?? 0), sa = Math.sin(s.a ?? 0), hw = Math.max(0.25, s.w / 2), hd = Math.max(0.25, s.d / 2), ext = Math.hypot(hw, hd) + cell;
+    const seed = Math.round(s.x * 7 + s.y * 13);
+    for (let r = Math.max(0, Math.floor((s.y - ext - y0) / cell)); r <= Math.min(rows - 1, Math.ceil((s.y + ext - y0) / cell)); r++)
+      for (let c = Math.max(0, Math.floor((s.x - ext - x0) / cell)); c <= Math.min(cols - 1, Math.ceil((s.x + ext - x0) / cell)); c++) {
+        const i = r * cols + c;
+        if (walk[i]) continue;
+        const dx = x0 + c * cell - s.x, dy = y0 + r * cell - s.y;
+        const u = (dx * ca + dy * sa) / hw, v = (-dx * sa + dy * ca) / hd;
+        const q = Math.cbrt(Math.abs(u) ** 3 + Math.abs(v) ** 3) + (hash2(c >> 1, r >> 1, seed) - 0.5) * 0.2;
+        if (q >= 1) continue;
+        const h = base + (top - base) * (1 - smooth(0.6, 1, q));
+        if (!(raw[i] >= h)) { raw[i] = h; mat[i] = 1; }
+      }
+  }
+}
+
+/** 補充包的「同高不可走／低障礙」那一圈（離邊 BAND_W 以內、比任何決定遠處的邊都近，同 terrain_relief.js classLook）→ 地板高度。 */
+const BAND_W = 2.4;
+function flatBand(G, surfaces, basePlane, raw, navRef) {
+  const { cols, rows, cell, walk, pad, N } = G;
+  const f = surfaceField({ cols, rows, cell, walk }, surfaces, pad, { basePlane });
+  for (let i = 0; i < N; i++) {
+    if (walk[i] || !f.band[i] || f.bandD[i] > BAND_W || f.bandD[i] > f.farD[i]) continue;
+    const cls = f.band[i] - 1;
+    if (cls === CLS.flat_nonwalkable || cls === CLS.low_obstacle) raw[i] = Math.max(raw[i], navRef[i]);
   }
 }

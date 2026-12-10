@@ -2,7 +2,7 @@
 // 呼叫者：measured_props.js（每個原型 × 大小一格，放進立牌的貼圖集）。node 裡可以跑（只用 PixelBuffer）。顏色從區域主題的色盤來（plantPalette），沒給＝暮穗林。
 // 規格：全房間視覺包 ART_AND_COMPOSITION.md「簡化素材設計方向」——高樹＝獨立樹幹＋2–4 塊主樹冠、不同原型高矮冠幅要分得開；矮樹基部低、冠幅寬；草與花接地小簇；岩塊上亮下暗。
 
-import { PixelBuffer, hash2 } from "../pixel.js";
+import { PixelBuffer, hash2, pack } from "../pixel.js";
 
 /** 1 單位幾像素（同其他立牌）。 */
 export const PX = 16;
@@ -34,7 +34,10 @@ const pick = (pal, i) => pal[Math.max(0, Math.min(pal.length - 1, Math.round(i))
  * 回傳 { buf, ax, ay }（ax／ay＝腳底，基點的中心）。
  */
 export function paintPlant(family, w, h, seed, pal = FOREST_PLANTS) {
-  const kind = shapeOf(family, w, h);
+  return darkEdge(paintShape(shapeOf(family, w, h), w, h, seed, pal), pal.outline);
+}
+
+function paintShape(kind, w, h, seed, pal) {
   if (kind === "rock") return paintRock(w, h, seed, pal);
   if (kind === "grass") return paintTuft(w, h, seed, pal, false);
   if (kind === "flower") return paintTuft(w, h, seed, pal, true);
@@ -43,6 +46,20 @@ export function paintPlant(family, w, h, seed, pal = FOREST_PLANTS) {
   if (pal.style === "conifer") return paintConifer(w, h, seed, pal);
   if (pal.style === "bare") return paintBare(w, h, seed, pal);
   return paintTree(w, h, seed, pal, kind === "tall");
+}
+
+/** 收尾：外緣（碰到透明的不透明像素）是亮的就換成外框色——同一個畫風：每一格的外緣是深色外框，亮邊在外框裡面一格。 */
+function darkEdge(res, outline) {
+  const b = res.buf, { w, h, data } = b, ink = pack(outline);
+  const clear = (x, y) => x < 0 || y < 0 || x >= w || y >= h || data[y * w + x] >>> 24 === 0;
+  const bright = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const v = data[y * w + x];
+    if (v >>> 24 === 0 || (v & 255) + ((v >> 8) & 255) + ((v >> 16) & 255) < 150) continue;
+    if (clear(x + 1, y) || clear(x - 1, y) || clear(x, y + 1) || clear(x, y - 1)) bright.push(y * w + x);
+  }
+  for (const i of bright) data[i] = ink;
+  return res;
 }
 
 /** 針葉樹（霜燧峰、風桅群島、靛痕庭的松；pal.style "conifer"）：一層一層往上收窄的針葉、受光的左緣、亮邊（雪或亮葉）落在每層上緣。 */

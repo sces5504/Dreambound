@@ -32,7 +32,7 @@ export function buildScenery(world, { atlas, scene = sceneOf(world.room.theme) }
   const room = world.room, seed = world.roomSeed >>> 0;
   // 第六輪：有全房間視覺包資料的房間照量測的地形與擺件（measured_terrain.js、measured_props.js；docs/HD2D.md 決定 36）；資料還在載＝先用舊的，載好再重建
   const vis = room.grid ? visualOf(world.roomId) : false;
-  const terrain = vis ? buildMeasuredTerrain(room, vis) : buildTerrain(room, seed, reliefOf(scene, room)); // 高起來的邊緣（issue #60；場景主題沒寫 relief＝#32 的舊地形）
+  const relief = reliefOf(scene, room), terrain = vis ? buildMeasuredTerrain(room, vis, { stamps: relief?.stamps, surfaces: relief?.surfaces, basePlane: relief?.basePlane }) : buildTerrain(room, seed, relief); // 高起來的邊緣（issue #60；場景主題沒寫 relief＝#32 的舊地形）
   const trees = [], used = new Map();
   const structures = []; // 構件（橋、階梯、木樁、船：structures.js，issue #63；場景主題的 plant 推進來，three_structures.js 建一張網格）
   const ctx = { world, room, seed, terrain, atlas, trees, frames: used, px: PX, structures };

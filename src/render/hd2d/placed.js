@@ -132,6 +132,11 @@ export function dropFloating(ctx, from, { kinds, dip = 0.5, shift = 2 }) {
  * 那種點比 flat(k, x, y)（預設：地板外那一圈平地，離地板 0.6–1.4、高 0）的點遠 slack 單位以上就站在平地上。skip(k)＝不考慮（預設：可走格）。回傳 { x, y, d } 或 null。
  */
 export function nearSlope(ter, ax, ay, lo, hi, { north = 2, slack = 2, skip = (k) => ter.walk[k], slope = (k) => ter.rise[k] && ter.heights[k] >= 0.3, flat = (k) => ter.heights[k] === 0 && ter.dist[k] >= 0.6 && ter.dist[k] <= 1.4 } = {}) {
+  if (ter.measured) { // 量測地形（第六輪）：各區照舊地形寫的條件（台地、分類、高度 0 的平地）找不到點；用同一個——站得住的地面（不在地板、虛空裡）
+    skip = (k) => ter.walk[k];
+    slope = (k) => ter.rise[k] && ter.heights[k] >= MEASURED_STAND;
+    flat = (k) => ter.rise[k] && ter.dist[k] >= 0.6 && ter.dist[k] <= 1.4 && ter.heights[k] >= MEASURED_STAND;
+  }
   let best = null, near = null;
   for (let k = 0; k < ter.dist.length; k++) {
     if (skip(k)) continue;
@@ -146,8 +151,14 @@ export function nearSlope(ter, ax, ay, lo, hi, { north = 2, slack = 2, skip = (k
 /** (x, y) 站得住（地標用）：升高那一側、不在地板上、不在沒支撐的邊（霧）裡、高度不在地板以下；offRock＝也不站在壓進地形的大石上。 */
 export function standable(ter, x, y, { offRock = false } = {}) {
   const k = vertexAt(ter, x, y);
-  return k >= 0 && k < ter.dist.length && ter.rise[k] && !ter.walk[k] && !(offRock && ter.mat[k]) && ter.surf?.[k] !== SURF.FOG && ter.heightAt(x, y) >= -0.05;
+  return k >= 0 && k < ter.dist.length && ter.rise[k] && !ter.walk[k] && !(offRock && ter.mat[k]) && ter.surf?.[k] !== SURF.FOG && ter.heightAt(x, y) >= (ter.measured ? MEASURED_STAND : -0.05);
 }
+
+/** 量測地形（第六輪）：比地板低這麼多以內都是真的地面（低一層的岩台），再低才是虛空或不明的地方。 */
+export const MEASURED_STAND = -3;
+
+/** 量測地形的一圈地標：離地板 1.1–4 單位、站得住就放（可以站在壓進地形的大石上：礦井的支架、岩柱）。 */
+const measuredProbe = (ter, x, y, k) => (ter.dist[k] < 1.1 ? null : ter.dist[k] > 4 ? "stop" : standable(ter, x, y) ? "here" : null);
 
 /**
  * 首領房場地外圍一圈的位置（規格的地標：塌陷礦井、破爐環、墨柱、斷桅、冰岩冠）：count 個方向，每 gap 個缺一個（斷續）；south＝sin(角度) 大於它的（南邊鏡頭那一側）不放（null＝都放）。
@@ -168,7 +179,7 @@ export function arenaRing(ctx, { count, gap = 4, south = 0.45, from = 0.6, to = 
     for (let r = R * from; r < R * to; r += step) {
       const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, k = vertexAt(ter, x, y);
       if (k < 0 || k >= ter.dist.length) continue;
-      const v = probe(x, y, k);
+      const v = ter.measured ? measuredProbe(ter, x, y, k) : probe(x, y, k); // 量測地形：各區的探測（照舊的抬高／往下規則）不準，用同一個
       if (v === "rim") { rim ??= { x, y }; continue; }
       if (v === "here") spot = { x, y };
       if (v === "here" || v === "stop") break;

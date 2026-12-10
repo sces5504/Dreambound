@@ -47,7 +47,7 @@ export default retire("hd2d_zone_ink", {
     const kinds = new Set(placed.map((b) => b.kind));
     for (const k of ["lantern", "pagoda", "statue", "pillar", "rock"]) t.ok(kinds.has(k), `少了 ${k}（有：${[...kinds].join("、")}）`);
     t.ok(sceneryOf(content.get(BOSS_ROOM).params.antechamber).sc.trees.some((b) => b.kind === "fence"), "首領前廳的柵欄");
-    t.ok(sc.trees.some((b) => b.id.startsWith("tree:")), "擺放資料以外的土坡也補滿了（松、櫻、岩石）");
+    t.ok(sc.terrain.measured || sc.trees.some((b) => b.id.startsWith("tree:")), "擺放資料以外的土坡也補滿了（松、櫻、岩石）"); // 第六輪（量測地形）：補滿照視覺包的實例（這間沒有實例＝不補）
     t.ok(placed.every((b) => b.lean === sc.trees[0].lean), "擺放的立牌跟補滿的同一個後仰（決定 17：淡出、影子、後製同一套）");
   },
 

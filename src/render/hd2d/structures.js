@@ -48,7 +48,7 @@ function bridge(ter, o, out, pool) {
   if (walkable) {
     top = 0.06; // 模擬是平的：橋面貼著地板
     // 可走格外面那一圈是平的（畫出來的地板），橋面兩側各往外延伸到地形真的掉下去的地方：橋面跨在落差上、欄杆與橋墩站在崖邊
-    ext = [-1, 1].map((side) => { for (let e = 0; e <= MAX_EXT; e += 0.25) if (ter.heightAt(...xy(at(o, side * (o.w / 2 + e), 0))) < -0.3) return e; return 0; });
+    ext = [-1, 1].map((side) => { for (let e = 0; e <= (ter.measured ? MAX_EXT_MEASURED : MAX_EXT); e += 0.25) if (ter.heightAt(...xy(at(o, side * (o.w / 2 + e), 0))) < -0.3) return e; return 0; });
   } else {
     top = o.h - o.b > 1.8 ? o.h - RAIL_H : o.b + 0.3; // 拱橋（規格的碰撞箱含欄杆）／平的吊橋
     const cap = ter.cap?.[vertexAt(ter, o.x, o.y)];
@@ -73,7 +73,9 @@ function bridge(ter, o, out, pool) {
 }
 const xy = (p) => [p.x, p.y];
 /** 可走的橋面往兩側最多延伸多遠（單位）：可走格外面平的那一圈（terrain.js 的 FLAT）再多一點。 */
-const MAX_EXT = 0.75; // 使用者回饋（決定 39）：礦潮穴的鷹架拉到 2.25 太大、兩塊疊在一起；只往外接到崖邊一點點
+const MAX_EXT = 2.25;
+/** 量測地形（第六輪）只往外接一點點：使用者回饋（決定 39）礦潮穴的鷹架拉到 2.25 太大、兩塊疊在一起。 */
+const MAX_EXT_MEASURED = 0.75;
 
 /** 階梯：可走格上＝平的踏面邊（模擬沒有坡）；不在可走格上＝一階一階往下，靠可走格那一端在上面。 */
 function stairs(ter, o, out) {

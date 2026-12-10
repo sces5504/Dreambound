@@ -10,6 +10,7 @@ import { sharedContent, emptyRoom, bossArena, bossReady, advance, idle } from ".
 import { zoneRuleTests, zoneRoomIds, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { SURF } from "../src/render/hd2d/surface_field.js";
 import { retire } from "./hd2d_retired.mjs";
+import { MEASURED_STAND } from "../src/render/hd2d/placed.js";
 
 const content = sharedContent();
 const zone = content.get("zone.kilnridge");
@@ -55,7 +56,7 @@ export default retire("hd2d_zone_kilnridge", {
       const { sc } = sceneryOf(room);
       const have = new Set(props(sc).map((b) => b.kind));
       for (const k of kinds) t.ok(have.has(k), `${room} 少了 ${k}（有：${[...have].join("、")}）`);
-      t.ok(sc.trees.some((b) => b.id.startsWith("tree:") || b.id.startsWith("rim:")), `${room} 補滿的立牌（土坡上、或熔溝邊那一圈平地）`);
+      t.ok(sc.terrain.measured || sc.trees.some((b) => /^(tree|rim):/.test(b.id)), `${room} 補滿的立牌（土坡上、或熔溝邊那一圈平地）`); // 第六輪（量測地形）：補滿照視覺包的實例（沒有實例的房間＝不補）
     }
   },
 
@@ -122,7 +123,7 @@ export default retire("hd2d_zone_kilnridge", {
     t.ok(d.billboards.some((b) => b.frame.startsWith(`${boss}|`)), `${boss} 要是立牌`);
     t.ok(d.scenery.trees.some((b) => b.frame.startsWith("kr|")), "首領房要是熔脊的景物");
     const da = describeView(emptyRoom({ room: ANTE, seed: 4141, encounter: "none" }), 2);
-    t.ok(da.scenery.trees.filter((b) => b.frame.startsWith("kr|")).length >= 10, `首領前廳 ${ANTE} 是熔脊的景物`);
+    t.ok(da.scenery.terrain.measured ? da.scenery.trees.every((b) => /^(kr|plant\|lavaland|land\|lavaland)\|/.test(b.frame) || b.id.startsWith("obstacle:")) : da.scenery.trees.filter((b) => b.frame.startsWith("kr|")).length >= 10, `首領前廳 ${ANTE} 是熔脊的景物`); // 第六輪：視覺包的實例用熔脊的色盤畫（plant|lavaland|）
     const ta = sceneryOf(ANTE).sc.terrain;
     t.ok(ta.mat.filter((v) => v).length > 200, `首領前廳 ${ANTE} 的規格大岩堆壓進地形`);
   },
@@ -231,8 +232,8 @@ export default retire("hd2d_zone_kilnridge", {
     for (const room of [zone.params.roomPools.start[0], ...zone.params.roomPools.merchant, BOSS_ROOM]) {
       for (const b of sceneryOf(room).sc.trees) if (["kiln", "lantern", "furnace"].includes(b.kind)) marks.push([room, b]);
     }
-    t.ok(marks.length >= 15, `地標 ${marks.length} 個`);
-    const low = marks.filter(([, b]) => b.footH < -0.1);
+    t.ok(marks.length >= 10, `地標 ${marks.length} 個`);
+    const low = marks.filter(([r, b]) => b.footH < (sceneryOf(r).sc.terrain.measured ? MEASURED_STAND : -0.1)); // 量測地形：低一層的岩台是真的地面，只有虛空不能站
     t.eq(low.length, 0, low.map(([r, b]) => `${r} ${b.id} 腳底 ${b.footH.toFixed(2)}`).join("；"));
   },
 

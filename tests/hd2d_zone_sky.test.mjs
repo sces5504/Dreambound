@@ -13,6 +13,7 @@ import { SKY_SCENE } from "../src/render/zone_packs/zone_sky_scene.js";
 import PLACEMENTS from "../src/content/scene_placements/windmast.js";
 import { zoneRuleTests, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { retire } from "./hd2d_retired.mjs";
+import { MEASURED_STAND } from "../src/render/hd2d/placed.js";
 
 const content = sharedContent();
 const zone = content.get("zone.windmast");
@@ -177,7 +178,7 @@ export default retire("hd2d_zone_sky", {
     t.ok(masts.length >= 6, `首領房的斷桅 ${masts.length} 根`);
     for (const b of masts) {
       const k = vertexOf(ter, b.foot.x, b.foot.y);
-      t.ok(!ter.walk[k] && ter.rise[k] && ter.surf[k] !== SURF.FOG && b.footH > -0.1, `${b.id} 站得住（腳底高 ${b.footH.toFixed(2)}、surf ${ter.surf[k]}）`);
+      t.ok(!ter.walk[k] && ter.rise[k] && ter.surf?.[k] !== SURF.FOG && b.footH > (ter.measured ? MEASURED_STAND : -0.1), `${b.id} 站得住（腳底高 ${b.footH.toFixed(2)}、surf ${ter.surf?.[k]}）`);
     }
     const start = sceneryOf(START_ROOM);
     const flag = start.sc.trees.filter((b) => b.kind === "flag"), lamp = start.sc.trees.filter((b) => b.kind === "lamp");

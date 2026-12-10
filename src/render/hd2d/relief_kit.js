@@ -87,7 +87,7 @@ export function shelfMasses(m, { step = 2.6, size = [2.4, 4.6], top = [-0.25, -0
     if (hash2(i, j, seed + 3) > density || low?.(x, y, true)) continue;
     if (m.field && (m.field.far[k] - 1 === CLS.unsupported_edge || (m.field.band[k] && m.field.bandD[k] <= 2.4))) continue; // 逐邊分類（issue #63）：墨池、低障礙／同高不可走那一圈不放
     const w = size[0] + hash2(i, j, seed + 4) * (size[1] - size[0]), d = size[0] + hash2(i, j, seed + 5) * (size[1] - size[0]);
-    out.push({ x, y, w, d, a: hash2(i, j, seed + 6) * Math.PI, top: top[0] + hash2(i, j, seed + 7) * (top[1] - top[0]) });
+    out.push({ x, y, w, d, a: hash2(i, j, seed + 6) * Math.PI, top: top[0] + hash2(i, j, seed + 7) * (top[1] - top[0]), shelf: true }); // shelf：架子上的岩塊（量測地形不要，measured_terrain.js）
   }
   return out;
 }

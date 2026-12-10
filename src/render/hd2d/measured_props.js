@@ -12,6 +12,8 @@ const SIZE_STEP = 0.15;
 const VARIANTS = 3;
 /** 正南邊（地板南邊、鏡頭那一側）只留這麼矮（單位）以下的擺件。 */
 export const SOUTH_MAX_H = 2.2;
+/** 出口前面（南邊 y、左右 x 單位內）不放量測的擺件。 */
+const EXIT_CLEAR = { x: 3, y: 4 };
 
 /**
  * ctx＝scenery.js 的建景物狀態（terrain、atlas、trees、frames）；vis＝visual_data.js 的這間房；pal＝區域主題的色盤（沒給＝暮穗林）。
@@ -19,13 +21,17 @@ export const SOUTH_MAX_H = 2.2;
  */
 export function plantMeasured(ctx, vis, { pal = FOREST_PLANTS, theme = "forest" } = {}) {
   const ter = ctx.terrain, n0 = ctx.trees.length;
+  const zoneObjs = ctx.trees.filter((b) => b.size.h >= 1); // 區域主題已經放的物件（規格擺放資料的樹、岩、燈籠…）：同一個點不再放一棵量測的（不然兩棵疊在一起）
+  const taken = (x, y, w) => zoneObjs.some((b) => Math.hypot(b.foot.x - x, b.foot.y - y) < Math.max(0.8, (b.size.w + w) * 0.3));
+  const ex = ctx.room.exitAt, blocksExit = (x, y) => !!ex && Math.abs(x - ex.x) < EXIT_CLEAR.x && y > ex.y - 0.3 && y < ex.y + EXIT_CLEAR.y; // 出口（門、傳送門）前面不放：要看得到
   let skipped = 0;
   vis.instances.forEach((p, i) => {
     const P = vis.protoOf(p.proto);
     if (!P) { skipped++; return; }
     const ws = Math.max(0.3, Math.round(p.ws / SIZE_STEP) * SIZE_STEP), hs = Math.max(0.3, Math.round(p.hs / SIZE_STEP) * SIZE_STEP);
     const w = Math.max(P.w, P.d) * ws, h = P.h * hs;
-    if (vertex(ter, p.x, p.y) < 0 || onWalk(ter, p.x, p.y)) return; // 地形格子外（畫面外、沒有地形可站）、可走格上：不放 // 可走格上不放（地板上的草叢由 clutter.js 畫；立牌的規則：不站在可走格上）
+    if (vertex(ter, p.x, p.y) < 0 || onWalk(ter, p.x, p.y)) return; // 地形格子外（畫面外、沒有地形可站）、可走格上：不放（地板上的草叢由 clutter.js 畫）
+    if ((h >= 1 && taken(p.x, p.y, w)) || blocksExit(p.x, p.y)) return;
     if (h > SOUTH_MAX_H && dueSouth(ter, p.x, p.y)) return; // 使用者 2026-12-10：正南邊（鏡頭那一側）很高的樹擋視野，拆掉（矮的留著）
     const v = Math.floor(hash2(i, p.proto.length, 17) * VARIANTS);
     const key = `plant|${theme}|${p.proto}|${ws.toFixed(2)}|${hs.toFixed(2)}|${v}`;
@@ -37,7 +43,7 @@ export function plantMeasured(ctx, vis, { pal = FOREST_PLANTS, theme = "forest" 
     const [ax, ay, bx, by, lo, hi] = l.b, h = Math.min(9, hi - lo), w = Math.min(6, h * 0.75, Math.max(bx - ax, by - ay)); // 外框很大的（多半是幾棵樹一個網格）縮成一棵正常大小的樹
     if (h < 1) return;
     const x = (ax + bx) / 2, y = (ay + by) / 2;
-    if (vertex(ter, x, y) < 0 || onWalk(ter, x, y)) return;
+    if (vertex(ter, x, y) < 0 || onWalk(ter, x, y) || taken(x, y, w) || blocksExit(x, y)) return;
     const f = useCell(ctx, `plant|${theme}|landmark|${w.toFixed(1)}|${h.toFixed(1)}`, () => paintPlant("tree", w, h, i, pal));
     ctx.trees.push(billboard(f, { id: `lm:${i}`, kind: "tree", foot: { x, y }, footH: ter.heightAt(x, y), px: PX, shade: shadeAt(ter, x, y) }));
   });

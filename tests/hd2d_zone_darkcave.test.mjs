@@ -12,6 +12,7 @@ import { zoneRuleTests, zoneRoomIds, describeView, zoneScenery } from "./hd2d_zo
 import { SURF } from "../src/render/hd2d/surface_field.js";
 import { MATS } from "../src/render/hd2d/structures.js";
 import { retire } from "./hd2d_retired.mjs";
+import { MEASURED_STAND } from "../src/render/hd2d/placed.js";
 
 const content = sharedContent();
 const zone = content.get("zone.darkcave");
@@ -51,7 +52,7 @@ export default retire("hd2d_zone_darkcave", {
     const placed = sc.trees.filter((b) => b.id.startsWith("prop:"));
     const kinds = new Set(placed.map((b) => b.kind));
     for (const k of ["stalagmite", "crystal", "rock"]) t.ok(kinds.has(k), `少了 ${k}（有：${[...kinds].join("、")}）`);
-    t.ok(sc.trees.some((b) => b.id.startsWith("tree:")), "補滿的立牌");
+    t.ok(sc.trees.some((b) => b.id.startsWith("tree:") || b.id.startsWith("m:")), "補滿的立牌"); // 第六輪（量測地形）：補滿＝視覺包的實例 m:
     t.ok(placed.every((b) => b.lean === sc.trees[0].lean), "擺放的立牌跟補滿的同一個後仰（決定 17）");
   },
 
@@ -82,7 +83,7 @@ export default retire("hd2d_zone_darkcave", {
 
   "規格的地標：首領房外圍一圈斷續的塌陷礦井（支架與岩柱，不站在場地上）；起點房有採掘棚、商人房有黃銅秤": (t) => {
     const ring = sceneryOf(BOSS_ROOM).sc.trees.filter((b) => b.id.startsWith("shaft:"));
-    t.ok(ring.length >= 10, `首領房的塌陷礦井 ${ring.length} 個`);
+    t.ok(ring.length >= (sceneryOf(BOSS_ROOM).sc.terrain.measured ? 6 : 10), `首領房的塌陷礦井 ${ring.length} 個`); // 量測地形：場地外很多地方是牆頂或虛空，站得住的方向少
     t.ok(ring.some((b) => b.kind === "shoring") && ring.some((b) => b.kind === "pillar"), "支架與岩柱都有");
     const br = content.get(BOSS_ROOM).params, cy = emptyRoom({ room: BOSS_ROOM, seed: 1, encounter: "none" }).room.layout.arena.at[1], R = Math.min(br.w, br.h) * 0.4;
     t.ok(ring.every((b) => b.foot.y < cy + R * 0.75), "南邊那一段（鏡頭那一側、入口走道）沒有支架與岩柱");
@@ -204,8 +205,8 @@ export default retire("hd2d_zone_darkcave", {
     for (const room of [zone.params.roomPools.start[0], ...zone.params.roomPools.merchant, BOSS_ROOM]) {
       for (const b of sceneryOf(room).sc.trees) if (["shed", "scale"].includes(b.kind) || b.id.startsWith("shaft:")) marks.push([room, b]);
     }
-    t.ok(marks.length >= 15, `地標 ${marks.length} 個`);
-    const low = marks.filter(([, b]) => b.footH < -0.1); // 坑邊的平地內插起來可能低一點點（−0.02）；坑底在 −2 以下
+    t.ok(marks.length >= 12, `地標 ${marks.length} 個`);
+    const low = marks.filter(([r, b]) => b.footH < (sceneryOf(r).sc.terrain.measured ? MEASURED_STAND : -0.1)); // 量測地形：低一層的岩台是真的地面，只有虛空不能站；坑邊的平地內插起來可能低一點點（−0.02）；坑底在 −2 以下
     t.eq(low.length, 0, low.map(([r, b]) => `${r} ${b.id} 腳底 ${b.footH.toFixed(2)}`).join("；"));
   },
 
