@@ -197,16 +197,20 @@ function measuredSpires(m, room, ring) {
 
 /** 每個頂點最近的是哪一塊可走範圍（可走格連成一塊一塊編號，再一層一層往外擴；同 measured_terrain.js 的地板高度照最近的邊）。 */
 function nearestIsland(m) {
-  const N = m.cols * m.rows, lab = new Int32Array(N).fill(-1), queue = [];
-  const nbr = (i) => { const c = i % m.cols; return [c > 0 ? i - 1 : -1, c < m.cols - 1 ? i + 1 : -1, i - m.cols, i + m.cols].filter((j) => j >= 0 && j < N); };
-  let id = 0;
+  const N = m.cols * m.rows, C = m.cols, lab = new Int32Array(N).fill(-1), queue = new Int32Array(N), stack = new Int32Array(N);
+  let qn = 0, id = 0;
+  const visit = (i, push) => { // 四個鄰居（不配置陣列：一間房五萬多個頂點）
+    const c = i % C;
+    if (c > 0) push(i - 1); if (c < C - 1) push(i + 1); if (i >= C) push(i - C); if (i + C < N) push(i + C);
+  };
   for (let s = 0; s < N; s++) {
     if (!m.walk[s] || lab[s] >= 0) continue;
-    lab[s] = id; const stack = [s];
-    while (stack.length) { const i = stack.pop(); queue.push(i); for (const j of nbr(i)) if (m.walk[j] && lab[j] < 0) { lab[j] = id; stack.push(j); } }
+    let sn = 0; lab[s] = id; stack[sn++] = s;
+    const push = (j) => { if (m.walk[j] && lab[j] < 0) { lab[j] = id; stack[sn++] = j; } };
+    while (sn) { const i = stack[--sn]; queue[qn++] = i; visit(i, push); }
     id++;
   }
-  for (let q = 0; q < queue.length; q++) { const i = queue[q]; for (const j of nbr(queue[q])) if (lab[j] < 0) { lab[j] = lab[i]; queue.push(j); } }
+  for (let q = 0; q < qn; q++) { const i = queue[q]; visit(i, (j) => { if (lab[j] < 0) { lab[j] = lab[i]; queue[qn++] = j; } }); }
   return lab;
 }
 
@@ -301,7 +305,7 @@ function plateCell(x, y, size, salt, period = 64) { // period / size 要是整�
  *   m-ground＝平緩的地面：同樣大小、更淡的石板，縫只有一點點。m-low＝低一層：同 m-ground 再暗一點。
  *   m-deep＝很深的地方（虛空的底）：近黑的靛色、一條一條淡淡的星雲、零星星點（灰藍與淡金）——看得出是往下很深的虛空，不是一片死黑。
  *   m-face＝45° 以上的坡、崖面（世界座標，64 像素＝4 單位一圈；第 0 排正好在地板高度下面）：一層一層的切石（每層 16 像素、塊寬不一、縫是暗一階的石色），
- *          每層上緣亮一排；第 0 排是亮線（平台的崖邊在地板高度一條亮的外框，同舊房間的 face）。
+ *          每層上緣亮一排；第 0 排是暗一點的亮線（平台的崖邊在地板高度一條亮的外框，同舊房間的 face）。
  */
 function measuredPixel(kind, x, y) {
   const fine = hash2(x >> 1, y >> 1, 501);
@@ -329,8 +333,8 @@ function measuredPixel(kind, x, y) {
     return band > 0.55 ? [16 * k, 18 * k, 36 * k] : [11 * k, 12 * k, 25 * k];
   }
   if (kind === "m-face") {
-    if (y === 0) return LINE.map((v) => v * 0.85); // 地板高度下面那一排：平台的外框
-    if (y === 1) return LINE.map((v) => v * 0.55);
+    if (y === 0) return LINE.map((v) => v * 0.66); // 地板高度下面那一排：平台的外框（每 4 單位重複一次，太亮在起伏的岩丘上像等高線）
+    if (y === 1) return STONE[4];
     const course = y >> 4, v = y & 15, off = Math.floor(hash2(course, 7, 531) * 16), w = 14 + Math.floor(hash2(course, 3, 533) * 12);
     const u = (x + off) % w, col = Math.floor((x + off) / w), h = hash2(col, course, 535);
     if (v === 0 || (u === 0 && h > 0.25)) return STONE[1]; // 縫：暗一階（不是黑線）
