@@ -2,7 +2,7 @@
 // 呼叫者：scenery.js（這間房有視覺資料時，取代場景主題的種樹）。像素圖在 plant_sprites.js（每個原型 × 大小 × 變體一格）。
 // 規格：ART_AND_COMPOSITION.md「每間房怎麼做」——保留高矮差、大小差、群落、空隙與基部高度；不能均勻稀釋、不能一圈通用的樹牆。
 
-import { paintPlant, shapeOf, PX, FOREST_PLANTS } from "./plant_sprites.js";
+import { paintPlant, shapeOf, tintFor, PX, FOREST_PLANTS } from "./plant_sprites.js";
 import { billboard, useCell } from "./scenery_fill.js";
 import { hash2 } from "../pixel.js";
 
@@ -28,7 +28,7 @@ export function plantMeasured(ctx, vis, { pal = FOREST_PLANTS, theme = "forest" 
     if (onWalk(ter, p.x, p.y) && h > FLOOR_MAX_H) return;
     const v = Math.floor(hash2(i, p.proto.length, 17) * VARIANTS);
     const key = `plant|${theme}|${p.proto}|${ws.toFixed(2)}|${hs.toFixed(2)}|${v}`;
-    const f = useCell(ctx, key, () => paintPlant(P.family, w, h, v * 31 + p.proto.length, pal));
+    const f = useCell(ctx, key, () => paintPlant(P.family, w, h, v * 31 + p.proto.length, tintFor(pal, p.proto)));
     ctx.trees.push(billboard(f, { id: `m${i}`, kind: kindOf(P.family, w, h), foot: { x: p.x, y: p.y }, footH: ter.heightAt(p.x, p.y), px: PX, flipX: hash2(i, 3, 19) > 0.5, shade: shadeAt(ter, p.x, p.y) }));
   });
   vis.landmarks.forEach((l, i) => { // 地標裡的樹（靜態網格的樹）：外框的大小

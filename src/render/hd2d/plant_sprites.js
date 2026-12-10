@@ -18,6 +18,15 @@ export const FOREST_PLANTS = Object.freeze({
   cap: ["#5a2a24", "#8a4436", "#b8705a"],
 });
 
+/** 同一區不同原型的葉色要分得開（規格：不同原型高矮冠幅與樣子分得開）：照原型 id 的雜湊把葉與亮邊稍微偏暖／偏冷、偏亮／偏暗。 */
+export function tintFor(pal, protoId) {
+  let h = 0;
+  for (let i = 0; i < protoId.length; i++) h = (h * 31 + protoId.charCodeAt(i)) >>> 0;
+  const warm = ((h % 7) - 3) * 0.035, light = (((h >> 3) % 5) - 2) * 0.05;
+  const shift = (hex) => { const n = parseInt(hex.slice(1), 16), c = [(n >> 16) & 255, (n >> 8) & 255, n & 255]; const f = 1 + light; const o = [c[0] * f * (1 + warm), c[1] * f, c[2] * f * (1 - warm)].map((v) => Math.max(0, Math.min(255, Math.round(v)))); return `#${o.map((v) => v.toString(16).padStart(2, "0")).join("")}`; };
+  return { ...pal, leaf: pal.leaf.map(shift), rim: pal.rim.map(shift) };
+}
+
 const pick = (pal, i) => pal[Math.max(0, Math.min(pal.length - 1, Math.round(i)))];
 
 /**

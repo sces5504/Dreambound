@@ -6,6 +6,10 @@ import { terrainGrid, losCap, shadeOf } from "./terrain.js";
 
 /** 可走格外面這麼近（單位）以內是平的（畫出來的地板），再到 BLEND_TO 平順接上量到的高度。 */
 const FLAT_TO = 0.3, BLEND_TO = 1.1;
+/** 離地板每遠 1 單位最多高幾單位（地板旁邊的唇；之後照量到的）。 */
+const LIP = 1.0;
+/** 被地板包住的障礙在地形裡最高多高（單位）。 */
+const ENCLOSED_MAX = 0.35;
 /** 往下最深畫到這裡（單位；更深的交給霧）。 */
 const DEEPEST = -14;
 /** 地標的外框比這個大（單位）＝背景的大平面或整片網格，不壓進地形。 */
@@ -40,6 +44,8 @@ export function buildMeasuredTerrain(room, vis) {
     let h = raw[i] - navRef[i];
     if (!(h === h)) h = 0;
     h = Math.max(DEEPEST, h) * smooth(FLAT_TO, BLEND_TO, dist[i]);
+    cap[i] = Math.min(cap[i], Math.max(0, dist[i] - FLAT_TO) * LIP); // 地板旁邊往上最陡 45°：畫面邊上的可走點看鏡頭是斜的，緊貼地板的直立牆會擋住它
+    if (G.enclosed[i]) cap[i] = Math.min(cap[i], ENCLOSED_MAX); // 被地板包住的障礙（柱、岩）：地形只留矮矮的底，本體是立牌（room_obstacles.js，擋到英雄會淡出；地形不會淡）
     if (h > cap[i]) h = cap[i]; // 鏡頭那一側：不擋地板（畫面這一層切掉，記在 docs/hd2d/V1_MEASURED.md）
     heights[i] = h;
   }
