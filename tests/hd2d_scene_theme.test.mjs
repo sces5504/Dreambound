@@ -37,7 +37,7 @@ export default {
     };
     const atlas = createAtlas();
     const sc = buildScenery(worldFor(duskRoom), { atlas, scene });
-    t.eq(sc.trees.map((b) => b.id).filter((id) => !/^(obstacle|m|lm):/.test(id)), ["rock:0"], "景物立牌＝主題種的（加上房間自己的障礙物 #59、第六輪量測的實例 m:／lm:）");
+    t.eq(sc.trees.map((b) => b.id).filter((id) => !/^(obstacle|m|lm|mf):/.test(id)), ["rock:0"], "景物立牌＝主題種的（加上房間自己的障礙物 #59、第六輪量測的實例 m:／lm:）");
     t.ok(sc.frames.has("test|rock"), "格登記在 frames");
     const tuft = sc.clutter.items[0], cell = atlas.peek(tuft.frame), page = atlas.pages[cell.page], seen = new Set();
     for (let y = 0; y < cell.h; y++) for (let x = 0; x < cell.w; x++) { const v = page.words[(cell.y + y) * page.size + cell.x + x]; if (v) seen.add(v); }

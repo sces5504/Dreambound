@@ -30,26 +30,87 @@ export function plantMeasured(ctx, vis, { pal = FOREST_PLANTS, theme = "forest" 
   vis.instances.forEach((p, i) => {
     const P = vis.protoOf(p.proto);
     if (!P) { skipped++; return; }
-    const ws = Math.max(0.3, Math.round(p.ws / SIZE_STEP) * SIZE_STEP), hs = Math.max(0.3, Math.round(p.hs / SIZE_STEP) * SIZE_STEP);
-    const w = Math.max(P.w, P.d) * ws, h = P.h * hs;
-    if (vertex(ter, p.x, p.y) < 0 || onWalk(ter, p.x, p.y)) return; // 地形格子外（畫面外、沒有地形可站）、可走格上：不放（地板上的草叢由 clutter.js 畫）
-    if ((h >= 1 && taken(p.x, p.y, w)) || blocksExit(p.x, p.y)) return;
+    const ws0 = Math.max(0.3, Math.round(p.ws / SIZE_STEP) * SIZE_STEP), hs0 = Math.max(0.3, Math.round(p.hs / SIZE_STEP) * SIZE_STEP);
+    const w = Math.max(P.w, P.d) * ws0, h = P.h * hs0;
+    if (vertex(ter, p.x, p.y) < 0) return drop(ctx, `m:${i}`, p, "offGrid"); // 地形格子外（畫面外、沒有地形可站）
+    if (onWalk(ter, p.x, p.y)) return drop(ctx, `m:${i}`, p, "walk"); // 可走格上不放（地板上的草叢由 clutter.js 畫）
+    if (h >= 1 && taken(p.x, p.y, w)) return drop(ctx, `m:${i}`, p, "taken");
+    if (blocksExit(p.x, p.y)) return drop(ctx, `m:${i}`, p, "exit");
     const v = Math.floor(hash2(i, p.proto.length, 17) * VARIANTS);
-    const key = `plant|${theme}|${p.proto}|${ws.toFixed(2)}|${hs.toFixed(2)}|${v}`;
-    const f = useCell(ctx, key, () => paintPlant(P.family, w, h, v * 31 + p.proto.length, tintFor(pal, p.proto)));
-    ctx.trees.push(billboard(f, { id: `m:${i}`, kind: kindOf(P.family, w, h), foot: { x: p.x, y: p.y }, footH: ter.heightAt(p.x, p.y), px: PX, flipX: hash2(i, 3, 19) > 0.5, shade: shadeAt(ter, p.x, p.y) }));
+    const make = (k) => { // k＝縮小的比例（1＝原大小）
+      const hs = Math.max(0.3, Math.round((hs0 * k) / SIZE_STEP) * SIZE_STEP), ws = Math.max(0.3, Math.round((ws0 * Math.max(0.7, k)) / SIZE_STEP) * SIZE_STEP);
+      const w2 = Math.max(P.w, P.d) * ws, h2 = P.h * hs;
+      const f = useCell(ctx, `plant|${theme}|${p.proto}|${ws.toFixed(2)}|${hs.toFixed(2)}|${v}`, () => paintPlant(P.family, w2, h2, v * 31 + p.proto.length, tintFor(pal, p.proto)));
+      return billboard(f, { id: `m:${i}`, kind: kindOf(P.family, w2, h2), foot: { x: p.x, y: p.y }, footH: ter.heightAt(p.x, p.y), px: PX, flipX: hash2(i, 3, 19) > 0.5, shade: shadeAt(ter, p.x, p.y) });
+    };
+    const b = fitSouth(ter, make);
+    if (!b) return drop(ctx, `m:${i}`, p, "south");
+    ctx.trees.push(b);
   });
   vis.landmarks.forEach((l, i) => { // 地標裡的樹（靜態網格的樹）：外框的大小
     if (l.k !== "tree" || l.f) return;
     const [ax, ay, bx, by, lo, hi] = l.b, h = Math.min(9, hi - lo), w = Math.min(6, h * 0.75, Math.max(bx - ax, by - ay)); // 外框很大的（多半是幾棵樹一個網格）縮成一棵正常大小的樹
     if (h < 1) return;
     const x = (ax + bx) / 2, y = (ay + by) / 2;
-    if (vertex(ter, x, y) < 0 || onWalk(ter, x, y) || taken(x, y, w) || blocksExit(x, y)) return;
-    const f = useCell(ctx, `plant|${theme}|landmark|${w.toFixed(1)}|${h.toFixed(1)}`, () => paintPlant("tree", w, h, i, pal));
-    ctx.trees.push(billboard(f, { id: `lm:${i}`, kind: "tree", foot: { x, y }, footH: ter.heightAt(x, y), px: PX, shade: shadeAt(ter, x, y) }));
+    const why = vertex(ter, x, y) < 0 ? "offGrid" : onWalk(ter, x, y) ? "walk" : taken(x, y, w) ? "taken" : blocksExit(x, y) ? "exit" : null;
+    if (why) return drop(ctx, `lm:${i}`, { x, y }, why);
+    const make = (k) => {
+      const h2 = Math.max(1, Math.round(h * k * 2) / 2), w2 = Math.max(1, Math.round(w * Math.max(0.7, k) * 2) / 2);
+      const f = useCell(ctx, `plant|${theme}|landmark|${w2.toFixed(1)}|${h2.toFixed(1)}`, () => paintPlant("tree", w2, h2, i, pal));
+      return billboard(f, { id: `lm:${i}`, kind: "tree", foot: { x, y }, footH: ter.heightAt(x, y), px: PX, shade: shadeAt(ter, x, y) });
+    };
+    const b = fitSouth(ter, make);
+    if (!b) return drop(ctx, `lm:${i}`, { x, y }, "south");
+    ctx.trees.push(b);
   });
+  fillMargin(ctx, vis, { pal, theme, taken, blocksExit });
   ctx.measuredSkipped = skipped;
   return ctx.trees.length - n0;
+}
+
+/** 視覺包量到的範圍外補的擺件：每 MARGIN_STEP 單位一個候選點（抖動），MARGIN_FILL 的機率放、照 MARGIN_REACH 單位內最近的視覺包植物（同種、同大小）。 */
+const MARGIN_STEP = 2.2, MARGIN_FILL = 0.5, MARGIN_REACH = 14; // 約每平方單位 0.1 個＝暮穗林 0156 視覺包的平均密度
+
+/**
+ * 範圍外補滿（決定 40：缺的要補）：視覺包的高度資料只量到房間外 12 單位，鏡頭在房間邊上會看到更外面——那裡照附近原本長的植物補（id "mf:"）。
+ * 附近沒有視覺包植物（整間房沒有實例）就不補。
+ */
+function fillMargin(ctx, vis, { pal, theme, taken, blocksExit }) {
+  const ter = ctx.terrain, src = vis.instances.map((p, i) => ({ p, i, P: vis.protoOf(p.proto) })).filter((o) => o.P && o.P.h * o.p.hs >= 0.8);
+  if (!src.length) return;
+  const inPack = (x, y) => vis.fields.some((f) => x >= f.x0 && y >= f.y0 && x <= f.x0 + (f.cols - 1) * f.cell && y <= f.y0 + (f.rows - 1) * f.cell);
+  const x0 = ter.x0, y0 = ter.y0, x1 = ter.x0 + (ter.cols - 1) * ter.cell, y1 = ter.y0 + (ter.rows - 1) * ter.cell;
+  let n = 0;
+  for (let gy = y0; gy <= y1; gy += MARGIN_STEP) for (let gx = x0; gx <= x1; gx += MARGIN_STEP) {
+    const j = Math.round(gx * 3.1 + gy * 7.7);
+    if (hash2(j, 1, 41) > MARGIN_FILL) continue;
+    const x = gx + (hash2(j, 2, 41) - 0.5) * MARGIN_STEP * 0.8, y = gy + (hash2(j, 3, 41) - 0.5) * MARGIN_STEP * 0.8;
+    if (inPack(x, y) || vertex(ter, x, y) < 0 || onWalk(ter, x, y) || blocksExit(x, y)) continue;
+    let best = null, bd = MARGIN_REACH;
+    for (const o of src) { const d = Math.hypot(o.p.x - x, o.p.y - y); if (d < bd) { bd = d; best = o; } }
+    if (!best) continue;
+    const { p, P } = best, v = Math.floor(hash2(j, 4, 41) * VARIANTS);
+    const ws0 = Math.max(0.3, Math.round(p.ws / SIZE_STEP) * SIZE_STEP), hs0 = Math.max(0.3, Math.round(p.hs / SIZE_STEP) * SIZE_STEP);
+    if (P.h * hs0 >= 1 && taken(x, y, Math.max(P.w, P.d) * ws0)) continue;
+    const id = `mf:${n++}`;
+    const make = (k) => {
+      const hs = Math.max(0.3, Math.round((hs0 * k) / SIZE_STEP) * SIZE_STEP), ws = Math.max(0.3, Math.round((ws0 * Math.max(0.7, k)) / SIZE_STEP) * SIZE_STEP);
+      const w2 = Math.max(P.w, P.d) * ws, h2 = P.h * hs;
+      const f = useCell(ctx, `plant|${theme}|${p.proto}|${ws.toFixed(2)}|${hs.toFixed(2)}|${v}`, () => paintPlant(P.family, w2, h2, v * 31 + p.proto.length, tintFor(pal, p.proto)));
+      return billboard(f, { id, kind: kindOf(P.family, w2, h2), foot: { x, y }, footH: ter.heightAt(x, y), px: PX, flipX: hash2(j, 5, 41) > 0.5, shade: shadeAt(ter, x, y) });
+    };
+    const b = fitSouth(ter, make);
+    if (b) ctx.trees.push(b);
+  }
+}
+
+/**
+ * 決定 41（使用者 2026-12-10：只拆特別突出來擋到的，南邊原本該有的要有）：頂端蓋進地板太深的先縮小（每次 0.75 倍，最多縮到原本的 0.3），
+ * 縮到不擋為止；連最小的都擋才不放（null）。make(k)＝照比例 k 做立牌。
+ */
+function fitSouth(ter, make) {
+  for (const k of [1, 0.75, 0.56, 0.42, 0.3]) { const b = make(k); if (floorIntrusion(ter, b) <= INTRUDE_MAX) return b; }
+  return null;
 }
 
 /** 景物立牌的 kind（影子、淡出照這個）：高的叫 tree（會淡出），矮的叫 shrub、rock、grass。 */
@@ -74,6 +135,9 @@ export function coversExit(b, ex) {
   const y = projectedTopY(b);
   return y != null && y < ex.y + 0.3;
 }
+
+/** 除錯：ctx.dropLog（陣列）在的話記下沒放的擺件與原因（tools/hd2d/measured_drops.mjs 畫成圖）；平常不記。 */
+export function drop(ctx, id, p, why) { ctx.dropLog?.push({ id, x: p.x, y: p.y, why }); }
 
 /**
  * 這個立牌的頂端在畫面上蓋進地板多深（單位）：頂端沿鏡頭視線落到地面的 y，比那一欄地板的南緣往北多少（樹冠左中右三欄取最深）；沒蓋到＝0。

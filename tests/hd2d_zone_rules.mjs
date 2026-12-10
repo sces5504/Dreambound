@@ -183,7 +183,7 @@ export function roomRuleTests(name, ids, { minBillboards = 20, sight = true, min
           if (Math.abs(b.footH - ter.heightAt(b.foot.x, b.foot.y)) > 0.01) bad.push(`${id}：${b.id} 腳底高 ${b.footH.toFixed(2)}，地形高 ${ter.heightAt(b.foot.x, b.foot.y).toFixed(2)}`);
           if (ter.measured) { // 第六輪（量測地形）：頂端在畫面上蓋進地板不超過 INTRUDE_MAX（決定 41，2026-12-10 修正：只拆特別突出來擋到的）
             const d = floorIntrusion(ter, b);
-            if (d > INTRUDE_MAX && /^(m|lm):/.test(b.id)) bad.push(`${id}：${b.id}（${b.kind}）的頂端蓋進地板 ${d.toFixed(2)} 單位`);
+            if (d > INTRUDE_MAX && /^(m|lm|mf):/.test(b.id)) bad.push(`${id}：${b.id}（${b.kind}）的頂端蓋進地板 ${d.toFixed(2)} 單位`);
           } else if (!ter.rise[k] && !ter.walk[k]) {
             // 頂端在地板以下；往北推了後仰那一段，平面上也不能落在地板上（issue #60 的架子：樹冠頂端可以接近地板，但不蓋到地板）
             const up = b.size.h * b.anchor.y, rad = (b.lean * Math.PI) / 180, top = b.footH + up * Math.cos(rad), kt = vertexOf(ter, b.foot.x, b.foot.y - up * Math.sin(rad));
