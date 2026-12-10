@@ -45,7 +45,7 @@ void main() {
 
 /**
  * 區域主題的 measured（選用，只給量測地形）：{ faceNy（法線高度分量小於這個貼崖面；預設 FACE_NY）, kinds: { ground, rock, low, deep, face }（每種頂點用哪一個圖樣的 kind；
- * 預設 moss／rock／cliff／（不分）／face）, deepBelow（低處比地板低這麼多以上用 kinds.deep；預設 8）, floorTile()（→ { size, mul: Float32Array(size²) }：地板像素乘的明暗圖，照地面圖的像素座標鋪） }。
+ * 預設 moss／rock／cliff／（不分）／face）, deepBelow（低處比地板低這麼多以上用 kinds.deep；預設 8）, floorTile()（→ { size, mul: Float32Array(size²) }：地板像素乘的明暗圖，照地面圖的像素座標鋪）, floorPixel(v)（地板像素換色，v＝0xAABBGGRR） }。
  * 沒寫＝跟以前一模一樣。
  * 給量測地形自己的 kind 名字，同一區沒有量測資料的舊房間（relief 的 face、rock、moss、cliff）就不會跟著變。
  */
@@ -130,12 +130,13 @@ function measuredCanvas(t, groundCanvas, groundMask, room, pattern, tx0, ty0, tw
     const ox = Math.round((-border - tx0) * PX), oy = Math.round((-border - ty0) * PX);
     const src = new Uint32Array(groundCanvas.getContext("2d").getImageData(0, 0, gw, gh).data.buffer);
     const tile = measuredOpts(room).floorTile?.() ?? null; // 區域主題的地板明暗圖（選用）：{ size, mul }，每個地板像素乘上去（礦潮穴：一大塊一大塊的岩板與縫）
+    const remap = measuredOpts(room).floorPixel ?? null; // 區域主題的地板換色（選用）：(像素 0xAABBGGRR) → 像素，在乘明暗圖之前（寂鐘原：地面圖靠牆那一圈近黑的「牆外色」換成灰燼色）
     for (let gy = 0; gy < gh; gy++) {
       const py = gy + oy; if (py < 0 || py >= H) continue;
       for (let gx = 0; gx < gw; gx++) {
         const px = gx + ox; if (px < 0 || px >= W) continue;
         if (!(groundMask ? groundMask[gy * gw + gx] === 2 : true)) continue;
-        const v = src[gy * gw + gx];
+        const v = remap ? remap(src[gy * gw + gx]) : src[gy * gw + gx];
         if (!tile) { dst[py * W + px] = v; continue; }
         const m = tile.mul[(gy % tile.size) * tile.size + (gx % tile.size)];
         dst[py * W + px] = (v & 0xff000000) | (Math.min(255, ((v >>> 16) & 255) * m) << 16) | (Math.min(255, ((v >>> 8) & 255) * m) << 8) | Math.min(255, (v & 255) * m);

@@ -11,7 +11,7 @@ import { placedStamps, shelfMasses, surfacesOf, stampRule, splitBig, vertexAt } 
 import { SURF } from "../hd2d/surface_field.js";
 import { CLS } from "../hd2d/surface_codec.js";
 import {
-  paintAshBoulder, paintShard, paintRuinColumn, paintArch, paintSpire, paintBramble, paintAshenTree, paintAshShrub, paintAshChip,
+  paintAshBoulder, paintShard, paintRuinColumn, paintArch, paintSpire, paintBramble, paintAshenTree, paintAshShrub, paintAshChip, paintAshGrowth,
 } from "./zone_despair_scene_sprites.js";
 import { paintGreatBell, paintBellFrame, paintBanner } from "./zone_despair_props.js";
 import PLACEMENTS from "../../content/scene_placements/hushbell.js";
@@ -396,6 +396,7 @@ function rockfacePixel(x, y) {
 function terrainPixel(T, kind, x, y) {
   if (kind === "face") return facePixel(x, y);
   if (kind === "rockface") return rockfacePixel(x, y);
+  if (kind.startsWith("m-")) return measuredPixel(T, kind, x, y);
   const n = (hash2(x >> 3, y >> 3, 7) + hash2(x >> 2, y >> 2, 11)) / 2, fine = hash2(x >> 1, y >> 1, 13);
   if (kind === "moss") { // 乾灰泥（主題的泥色，比可走的路面暗）＋一片片露出的石片（偏亮的灰粉、有一條暗的下緣）＋細的乾裂
     for (const [ox, oy] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) {
@@ -429,24 +430,172 @@ function terrainPixel(T, kind, x, y) {
   return [18 * k, 16 * k, 23 * k];
 }
 
-/** 灰屑與碎鐘片（地面小物）：地板外那一圈平地上，自己的種子（不插進 planGround 那一串）。 */
+// ───────────── 第六輪：量測地形的樣子（three_measured.js 照 DESPAIR_SCENE.measured 的 kind 名字要；舊房間的 relief 不用這幾種） ─────────────
+
+/** 接得起來的一塊一塊（period 像素一圈，每格 size 像素、中心抖動）：{ tone（這一塊的明暗 0–1）, edge（離縫多近：0＝縫上）, ux, uy（離中心的方向） }。 */
+function slabCell(x, y, size, salt, period = 64) {
+  const n = period / size, gx = Math.floor(x / size), gy = Math.floor(y / size);
+  let d1 = 1e9, d2 = 1e9, best = null;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    const cx = gx + i, cy = gy + j, wx = ((cx % n) + n) % n, wy = ((cy % n) + n) % n;
+    const px = (cx + 0.2 + hash2(wx, wy, salt) * 0.6) * size, py = (cy + 0.2 + hash2(wy, wx, salt + 1) * 0.6) * size;
+    const d = Math.hypot(x + 0.5 - px, y + 0.5 - py);
+    if (d < d1) { d2 = d1; d1 = d; best = { wx, wy, px, py }; } else if (d < d2) d2 = d;
+  }
+  return { tone: hash2(best.wx, best.wy, salt + 2), edge: d2 - d1, ux: (x + 0.5 - best.px) / size, uy: (y + 0.5 - best.py) / size };
+}
+
+/** 灰燼地的顏色（暗 → 亮）：比可走的灰粉路面暗一點，但看得出是地面（不是近黑的「牆外色」）。 */
+const ASH_GROUND = [[40, 36, 48], [46, 42, 55], [53, 48, 62], [61, 55, 69], [76, 68, 78]];
+
+/**
+ * 量測地形的四種圖樣（x、y＝圖樣裡的像素 0–63）：
+ *   m-rock＝岩塊頂與高起來的台地頂（地標壓進來的大石、碎牆、石台；陡的面另外貼 face 的崖面）：風化的大岩板（受光的左上斜邊、彎的暗縫）、一片片灰粉的風化色塊，比崖面亮一階——從上面看得出「高起來的石台」，不是一片灰的雜點；
+ *   m-ash＝跟地板差不多高的地面：乾灰泥夾露出的石片（同舊房間台地頂的畫法，亮一點）；
+ *   m-ashlow＝比地板低一點的灰燼地（量不到的地方是比地板低 1.6 的「不明地面」）：一片片軟的灰燼、零星的小石子（亮的上緣）與碎骨，看得出是石台下面的地；
+ *   m-deep＝深色的空洞（地形底面、很深的低處）：暗底，幾道淡的灰燼紋與暗的大岩塊——還是暗的（規格「空洞保留清楚深色邊界及暗底」），但看得出形狀。
+ */
+function measuredPixel(T, kind, x, y) {
+  const fine = hash2(x >> 1, y >> 1, 601);
+  const T64 = (Math.PI * 2) / 64, wx = x + 2.5 * Math.sin(y * T64 * 2 + 1) + 1.5 * Math.sin(y * T64 * 5), wy = y + 2.5 * Math.sin(x * T64 * 3 + 2) + 1.5 * Math.sin(x * T64 * 7); // 縫彎彎曲曲（天然的裂）
+  const W = (v) => ((v % 64) + 64) % 64;
+  if (kind === "m-rock") {
+    const c = slabCell(W(wx), W(wy), 16, 603);
+    if (c.edge < 1.1) return FACE[1]; // 縫
+    let t = 1 + Math.floor(c.tone * 2.4); // 1–3
+    if (c.edge < 2.6 && c.ux + c.uy < -0.05) t += 1; // 受光的左上斜邊
+    else if (c.edge < 2.6 && c.ux + c.uy > 0.18) t -= 1; // 背光的右下斜邊
+    const weathered = tileNoise(x, y, 8, 607) * 0.6 + tileNoise(x, y, 4, 609) * 0.4 > 0.64;
+    if (weathered && t >= 2) return WEATHER[fine > 0.55 ? 1 : 0];
+    if (fine > 0.985) return FACE[4];
+    return [ROCKFACE[1], ROCKFACE[2], ROCKFACE[3], FACE[4], FACE[4]][Math.max(0, Math.min(4, t - 1))];
+  }
+  if (kind === "m-deep") {
+    const c = slabCell(W(wx), W(wy), 16, 611);
+    if (c.edge < 1.2) return [16, 14, 21];
+    const streak = tileNoise(x, y * 2, 8, 613) > 0.7; // 吹進來的灰燼紋
+    const t = c.tone * 0.6 + (c.ux + c.uy < 0 && c.edge < 2.5 ? 0.3 : 0) + fine * 0.1;
+    if (streak) return [42, 38, 48];
+    return t > 0.75 ? [36, 32, 44] : t > 0.45 ? [30, 27, 37] : [24, 22, 30];
+  }
+  if (kind === "m-ashlow") {
+    const drift = tileNoise(x, y, 16, 621) * 0.55 + tileNoise(x, y, 8, 623) * 0.3 + fine * 0.15; // 一片片軟的灰燼（大的明暗）
+    const p = slabCell(W(wx), W(wy), 8, 625), pebble = p.tone > 0.86 && p.edge > 1.6; // 稀稀的小石子（多了、亮了，糊掉以後是一格一格重複的亮點）
+    if (pebble && p.uy < -0.2) return [74, 66, 76]; // 小石子的上緣受光
+    if (pebble) return p.tone > 0.97 ? BONE_CHIP : [54, 49, 60];
+    return ASH_GROUND[Math.max(0, Math.min(4, Math.floor(drift * 4.2)))];
+  }
+  // m-ash：同舊房間的台地頂（乾灰泥＋石片＋細的乾裂），整體亮一點
+  const [r, g, b] = terrainPixel(T, "moss", x, y);
+  return [r * 1.08, g * 1.08, b * 1.08];
+}
+/** 石台下的灰燼地（量測地形）：離地板 ASH_NEAR–ASH_FAR 單位、比地板低 0.5–6（再深是空洞：規格的暗底，不放）；每 ASH_STEP 單位一個候選點。 */
+const ASH_NEAR = 3, ASH_FAR = 16, ASH_STEP = 4;
+/**
+ * 量測地形的灰燼地（比地板低一點、往外一大片）：照雜湊稀稀放風化的灰岩（12%）、斜立的切片岩（6%）、骨刺（3%）——擺放資料的物件格式（placeObjects 用）。
+ * 原本一大片平的暗地（0144–0149、0153 的石台四周），看不出起伏。只是裝飾：不碰模擬、不改地形；id 是 fill:（頂端蓋進地板的由 scenery.js 的決定 41 拿掉）。
+ */
+function ashScatter(ter, seed) {
+  const out = [], { cell, x0, y0, cols, rows } = ter;
+  for (let gy = y0 + 1, j = 0; gy < y0 + (rows - 1) * cell - 1; gy += ASH_STEP, j++) for (let gx = x0 + 1, i = 0; gx < x0 + (cols - 1) * cell - 1; gx += ASH_STEP, i++) {
+    const x = gx + (hash2(i, j, seed + 81) - 0.5) * ASH_STEP * 0.8, y = gy + (hash2(i, j, seed + 82) - 0.5) * ASH_STEP * 0.8, k = vertexAt(ter, x, y);
+    if (k < 0 || ter.walk[k] || ter.mat?.[k] || ter.heights[k] > -0.5 || ter.heights[k] < -6 || ter.dist[k] < ASH_NEAR || ter.dist[k] > ASH_FAR) continue;
+    const r = hash2(i, j, seed + 83), s = hash2(j, i, seed + 84);
+    if (r < 0.12) out.push({ k: "ashRock", n: "AshRock", x, y, w: 1.2 + s * 1.1, d: 1, a: 0, h: 0.8 + s * 0.6, b: 0 });
+    else if (r < 0.18) out.push({ k: "ashShard", n: "AshShard", x, y, w: 1.5 + s, d: 0.8, a: 0, h: 1.6 + s * 1.4, b: 0 });
+    else if (r < 0.21) out.push({ k: "ashSpire", n: "AshSpire", x, y, w: 1 + s * 0.8, d: 0.8, a: 0, h: 1.2 + s * 1.2, b: 0 });
+  }
+  return out;
+}
+const ASH_LOOK = { ashRock: ROCK, ashShard: SHARD, ashSpire: SPIRE };
+
+/** 灰燼地上偶爾一點碎骨（米灰）。 */
+const BONE_CHIP = [112, 102, 98];
+
+/** 地板的明暗圖（量測地形的 measured.floorTile）：256 像素（16 單位）一圈。 */
+const FLOOR_TILE = 256;
+let floorTileCache = null;
+/**
+ * 量測地形的地板乘上的明暗（three_measured.js）：地板是一塊大石台——一大塊一大塊磨平的石板（約 2 單位、彎彎的細縫、縫的左上一點影），每塊稍微亮暗不同，
+ * 幾片吹上來的灰燼（亮一點、軟的）。低對比（0.88–1.07），角色與預警照樣清楚；原本的地面圖是一片雲斑。
+ */
+function floorTile() {
+  if (floorTileCache) return floorTileCache;
+  const S = FLOOR_TILE, mul = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const T = (Math.PI * 2) / S, wx = x + 4 * Math.sin(y * T * 3 + 1) + 2 * Math.sin(y * T * 11), wy = y + 4 * Math.sin(x * T * 4 + 2) + 2 * Math.sin(x * T * 9);
+    const c = slabCell(((wx % S) + S) % S, ((wy % S) + S) % S, 32, 631, S);
+    const ash = hash2(x >> 5, y >> 5, 633) * 0.5 + hash2((x + 16) >> 4, (y + 16) >> 4, 635) * 0.5; // 吹上來的灰燼
+    let m = 0.96 + c.tone * 0.07 + (ash > 0.8 ? 0.04 : 0);
+    if (c.edge < 1) m = 0.88; // 縫
+    else if (c.edge < 2 && c.ux + c.uy < 0) m *= 0.93; // 縫的影
+    mul[y * S + x] = m;
+  }
+  return (floorTileCache = { size: S, mul });
+}
+
+/** 地面圖靠牆那一圈的顏色（主題的 floor＝牆外與空洞的近黑色）換成灰燼色：這個亮度以下的像素換掉（漸進，接得起來）。 */
+const DARK_L = 60, FLOOR_LIFT = new Map();
+/**
+ * 量測地形的地板換色（measured.floorPixel；v＝0xAABBGGRR）：舊畫面的地面圖靠牆 2–3 單位是主題的「牆外色」（#1b1a22–#322f3e，近黑），
+ * 舊畫面四周更黑看不出來；新畫面四周是亮的地形，地板就多了一圈黑框（使用者不要黑的描邊）。換成灰燼色（保留原本的明暗變化，對比收一點）；本來就亮的像素不動。
+ */
+function floorPixel(v) {
+  let out = FLOOR_LIFT.get(v);
+  if (out !== undefined) return out;
+  const r = v & 255, g = (v >>> 8) & 255, b = (v >>> 16) & 255, L = 0.3 * r + 0.59 * g + 0.11 * b;
+  const k = Math.max(0, Math.min(1, (DARK_L - L) / 18));
+  if (k <= 0) out = v;
+  else {
+    const lift = (c, base) => Math.round(c * (1 - k) + (base * 0.9 + c * 0.3) * k); // 換完比灰燼地亮一點：石台跟旁邊的地分得開
+    out = ((v & 0xff000000) | (lift(b, 68) << 16) | (lift(g, 54) << 8) | lift(r, 58)) >>> 0;
+  }
+  FLOOR_LIFT.set(v, out);
+  return out;
+}
+
+/** 光與霧：dof＝架子上的岩塊頂端接近地板，不糊（issue #60）。舊房間（手做的房間）照這一組。 */
+const LIGHT = { fog: { color: [0.13, 0.12, 0.17], max: 0.3, belowMax: 0.85 }, dof: { pitNear: 3, pitFar: 10 } };
+/**
+ * 量測地形的房間（原版房間）：0.85 的近黑霧把地板以下（空洞、低一層的灰燼地）整片吃成黑的。霧亮一點、往下最多 0.6：
+ * 空洞還是暗的（規格的暗底），但看得出底下的形狀；石台下的灰燼地看得清楚。
+ */
+const MEASURED_LIGHT = { fog: { color: [0.15, 0.14, 0.19], max: 0.3, belowMax: 0.6 }, dof: { pitNear: 3, pitFar: 10 } };
+
+/** 灰屑與碎鐘片（地面小物）：地板外那一圈平地上，自己的種子（不插進 planGround 那一串）；量測地形另外在石台下的灰燼地撒一些（另一串種子，舊房間不變）。 */
 function chips({ seed, terrain: ter, atlas, px: PX }) {
   const { next: rng } = createVisualRng((seed ^ 0xde5a1) >>> 0), out = [];
   const cells = [0, 1, 2].map((v) => atlas.cell(`despair|chip|${v}`, () => paintAshChip(v)));
   const { cell: cs, x0, y0, cols, rows } = ter;
+  const push = (x, y, f) => out.push({ id: `chip:${out.length}`, kind: "chip", frame: f.key, foot: { x, y }, footH: ter.heightAt(x, y), size: { w: f.w / PX, h: f.h / PX }, anchor: { x: f.ax / f.w, y: f.ay / f.h }, lean: PITCH, sortY: y });
   for (let r = 0; r < rows; r += 2) for (let c = 0; c < cols; c += 2) {
     const k = r * cols + c;
     if (ter.walk[k] || ter.heights[k] !== 0 || ter.dist[k] < 0.6) continue;
     if (rng() > 0.2) continue;
     const x = x0 + c * cs + (rng() - 0.5) * cs, y = y0 + r * cs + (rng() - 0.5) * cs, f = cells[rng() < 0.15 ? 2 : Math.floor(rng() * 2)];
-    out.push({ id: `chip:${out.length}`, kind: "chip", frame: f.key, foot: { x, y }, footH: ter.heightAt(x, y), size: { w: f.w / PX, h: f.h / PX }, anchor: { x: f.ax / f.w, y: f.ay / f.h }, lean: PITCH, sortY: y });
+    push(x, y, f);
+  }
+  if (ter.measured) { // 石台下的灰燼地（比地板低 0.3–3、離地板 8 單位內、不在大石上）：碎石子與碎鐘片
+    const { next: r2 } = createVisualRng((seed ^ 0xa5b1e) >>> 0);
+    for (let r = 1; r < rows; r += 2) for (let c = 1; c < cols; c += 2) {
+      const k = r * cols + c, h = ter.heights[k];
+      if (ter.walk[k] || h > -0.3 || h < -3 || ter.dist[k] > 8 || ter.mat?.[k]) continue;
+      if (r2() > 0.14) continue;
+      const x = x0 + c * cs + (r2() - 0.5) * cs, y = y0 + r * cs + (r2() - 0.5) * cs;
+      push(x, y, cells[r2() < 0.1 ? 2 : Math.floor(r2() * 2)]);
+    }
   }
   return out;
 }
 
 export const DESPAIR_SCENE = {
   // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
-  plants: Object.freeze({ style: "bare", leaf: ["#2e262c", "#4a3c44", "#6e5a62", "#8e7478", "#b0908a", "#ccae9e"], rim: ["#ad9089", "#c9a796"], bark: ["#1c1820", "#302a33", "#4a414a", "#655a62", "#857780"], outline: "#0e0c12", flower: ["#c8b4a6", "#e2d2c4", "#a08e88"], rock: ["#2c2a37", "#3d3948", "#524a5c", "#8a7a86"], cap: ["#3d3948", "#6c6070", "#a8949a"] }), // 量測擺件（第六輪 measured_props.js）的色盤：葉暗 → 亮、亮邊、樹皮、外框、花、岩、菇傘
+  // 量測擺件（第六輪 measured_props.js）的色盤：葉暗 → 亮、亮邊、樹皮、外框、花、岩、菇傘；painter＝視覺包的樹與灌木畫成這一區的灰枯樹、枯灌木與荊棘（預設的灌木是圓的葉團）；
+  // landmarkTreeMax＝視覺包地標裡外框超過 24 單位的「樹」不放（上百單位合併的網格，不是一棵樹：0141、0144–0149、0153）
+  plants: Object.freeze({ style: "bare", leaf: ["#2e262c", "#4a3c44", "#6e5a62", "#8e7478", "#b0908a", "#ccae9e"], rim: ["#ad9089", "#c9a796"], bark: ["#1c1820", "#302a33", "#4a414a", "#655a62", "#857780"], outline: "#0e0c12", flower: ["#c8b4a6", "#e2d2c4", "#a08e88"], rock: ["#2c2a37", "#3d3948", "#524a5c", "#8a7a86"], cap: ["#3d3948", "#6c6070", "#a8949a"], painter: paintAshGrowth, landmarkTreeMax: 24 }),
+  // 量測地形（three_measured.js）：45° 的坡也貼崖面（地板旁邊最陡 45°，原本 52° 以上才貼，坡都是一片平的雜點）；每種頂點用這一區自己的圖樣（m-…，舊房間的 relief 不變）；
+  // 地板加上大石板的細縫、靠牆那一圈近黑的牆外色換成灰燼色
+  measured: { faceNy: 0.8, kinds: { ground: "m-ash", rock: "m-rock", low: "m-ashlow", deep: "m-deep", face: "face" }, deepBelow: 7, floorTile, floorPixel },
   about: {
     title: "寂鐘原",
     text: "灰燼荒原上的碎石台、斷牆與粗岩。地板照地形補充包：北、東、西是風化粗岩的台地（比地板明顯高），不少邊是一圈矮石緣；廢墟與石牆房的矮石牆、碎牆、破碎石台與碎地板是粗塊的 3D 石塊，大石壓進地形。量到真落差的房間，地板是一塊石台：旁邊是低一層的灰燼地，高的灰枯樹與岩片從下面長上來；鏡頭那一側往下一層架子，塞滿頂端接近地板的粗岩、岩片與灰枯樹。外面量不到地面的地方是深色的空洞，底下什麼都沒有。植物只有扭轉的灰枯樹、荊棘與灰粉的枯灌木（這一區自己的，沒有綠色）。",
@@ -457,6 +606,7 @@ export const DESPAIR_SCENE = {
       "原本的東西最多：遠一點的坡只留四成。地板中間被包住的小洞蓋上矮的骨刺、荊棘或碎石（原本是平的網，不蓋會是黑洞；洞邊是矮石緣的放碎石）。",
       "立牌全部重畫、不借別區或共用的岩石畫法；崖面與大石側面改成大片的岩面（第一版是一排排的方石，像砌的牆）。",
       "首領房北邊台地上的無舌巨鐘（鐘前面讓開）；起點的歪斜小鐘架、商人旁的白布旗。高的拱與柱有高度上限。",
+      "量測地形的房間（第六輪）：坡貼風化的崖面、岩塊頂是一塊塊有縫的風化岩板、地板是磨平的大石板；地板靠牆那一圈原本近黑的牆外色（新畫面裡像一圈黑框）換成灰燼色；石台下的灰燼地看得清楚、稀稀放灰岩、切片岩與骨刺；空洞還是暗底但看得出形狀；視覺包的樹與灌木畫成灰枯樹、枯灌木與荊棘，上百單位的「樹」網格不當成樹；地板小洞的骨刺換成荊棘叢。",
     ],
   },
   plant(ctx) {
@@ -468,7 +618,9 @@ export const DESPAIR_SCENE = {
     dropUnfit(ctx, from, { skip: (b, k) => ter.surf?.[k] === SURF.FOG && !ter.walk[k] }); // 空洞裡的拿掉
     const marks = placeObjects(ctx, landmarks(ctx), (o) => LANDMARK[o.k], { idPrefix: "landmark" });
     const flavorName = flavorOf(objects), flavor = FLAVORS[flavorName];
-    placeObjects(ctx, holeFillers(ctx), (o) => (ter.mat[vertexAt(ter, o.x, o.y)] ? HOLE.rubble : HOLE_OF[flavorName]), { idPrefix: "hole" }); // 洞邊是矮石緣的放碎石（植物不長在石頭上）
+    // 洞邊是矮石緣的放碎石（植物不長在石頭上）；量測地形的洞裡畫得到地面（不是黑洞），骨刺一排排站在洞的南緣像小柵欄：換成荊棘叢（洞是規格平的網、埋著的藤）
+    const holeLook = ter.measured && HOLE_OF[flavorName] === HOLE.spire ? HOLE.bramble : HOLE_OF[flavorName];
+    placeObjects(ctx, holeFillers(ctx), (o) => (ter.mat[vertexAt(ter, o.x, o.y)] ? HOLE.rubble : holeLook), { idPrefix: "hole" });
     const onBlock = footprintAvoid(blocks), onStone = footprintAvoid(stones);
     const bad = (x, y) => { const k = vertexAt(ter, x, y); return ter.mat?.[k] === 1 || ter.surf?.[k] === SURF.FOG || ter.surf?.[k] === SURF.RIM; };
     const taken = (x, y, half) => placed.avoid(x, y, half) || marks.avoid(x, y, half + 1.5) || onBlock(x, y, half) || onStone(x, y, half) || bad(x, y);
@@ -481,6 +633,8 @@ export const DESPAIR_SCENE = {
     n = fillScenery(ctx, LOW_FILL[flavorName], { avoid: (x, y, half) => surfAt(x, y) !== SURF.FLOOR_LOW || farOut(x, y) || taken(x, y, half), pit: false, start: n });
     // ③鏡頭那一側的架子：頂端接近地板（決定 25）
     fillScenery(ctx, SHELF_FILL, { avoid: (x, y, half) => surfAt(x, y) !== SURF.SHELF || taken(x, y, half), shelf: true, start: n });
+    // ④量測地形：石台下的灰燼地稀稀放灰岩、切片岩、骨刺（不是植物，scenery.js 照放；一大片平的暗地看得出起伏）
+    if (ter.measured) placeObjects(ctx, ashScatter(ter, ctx.seed).filter((o) => !taken(o.x, o.y, o.w / 2)), (o) => ASH_LOOK[o.k], { idPrefix: "fill" });
     // 首領房的巨鐘前面（南邊）讓出來：斷柱、拱、碎牆擋在鐘前面就看不到地標
     const bell = ctx.trees.find((b) => b.kind === "greatBell");
     if (bell) {
@@ -496,6 +650,6 @@ export const DESPAIR_SCENE = {
     wood: [[30, 24, 22], [51, 40, 42], [76, 60, 56], [106, 86, 80]],
   },
   clutter: { extra: chips }, // 草叢照舊畫面主題的灰紫枯草（zone_despair.js 的 tufts）
-  light: { fog: { color: [0.13, 0.12, 0.17], max: 0.3, belowMax: 0.85 }, dof: { pitNear: 3, pitFar: 10 } }, // dof：架子上的岩塊頂端接近地板，不糊（issue #60）
+  light: (room) => (room.specRoom ? MEASURED_LIGHT : LIGHT),
   snapshot: { room: "room.spec_0143", seed: 4144 },
 };

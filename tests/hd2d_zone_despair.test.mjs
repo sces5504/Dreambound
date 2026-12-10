@@ -13,6 +13,8 @@ import PLACEMENTS from "../src/content/scene_placements/hushbell.js";
 import { zoneRuleTests, zoneRoomIds, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { SURF } from "../src/render/hd2d/surface_field.js";
 import { retire } from "./hd2d_retired.mjs";
+import { floorIntrusion, INTRUDE_MAX } from "../src/render/hd2d/measured_props.js";
+import { visualOf } from "../src/render/hd2d/visual_data.js";
 
 const content = sharedContent();
 const zone = content.get("zone.hushbell");
@@ -179,7 +181,66 @@ export default retire("hd2d_zone_despair", {
     t.ok(mean("cliff") < mean("moss") * 0.85, `低處 ${mean("cliff").toFixed(0)} 比台地頂 ${mean("moss").toFixed(0)} 暗`);
     const post = describeView(worldOf("room.spec_0130"), 1).post;
     t.ok(post.fog.color[2] >= post.fog.color[1] && post.fog.color[0] + post.fog.color[1] + post.fog.color[2] < 0.9, `霧的顏色 ${post.fog.color}`);
-    t.ok(theme.light.dof.pitNear >= 3, `景深 pitNear ${theme.light.dof.pitNear}`);
+    for (const room of [{ specRoom: "room.0130" }, {}]) { // 光可以是房間的函式（量測地形的房間另一組）：兩組都不糊
+      const L = typeof theme.light === "function" ? theme.light(room) : theme.light;
+      t.ok(L.dof.pitNear >= 3, `景深 pitNear ${L.dof.pitNear}`);
+    }
+  },
+
+  // ── 第六輪寂鐘原美術（量測地形的房間；手做的舊房間 room.despair_* 不變） ──
+
+  "地板靠牆那一圈不是黑框：舊畫面地面圖的「牆外色」（主題 floor，近黑）在量測地形換成灰燼色，原本就亮的路面不動": (t) => {
+    const m = sceneOf("despair").measured, T = themeOf({ theme: "despair" });
+    const rgb = (c) => (Array.isArray(c) ? c.map(Math.round) : [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))); // themeOf 的顏色是 [r, g, b]
+    const pack = ([r, g, b]) => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0, unpack = (v) => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255];
+    const L = ([r, g, b]) => 0.3 * r + 0.59 * g + 0.11 * b, ash = L(rgb(T.dirt[0]));
+    for (const c of T.floor.slice(1)) {
+      const out = unpack(m.floorPixel(pack(rgb(c))));
+      t.ok(L(out) >= ash * 0.9, `${c} → rgb(${out}) 亮度 ${L(out).toFixed(0)}（路面最暗 ${ash.toFixed(0)}）`);
+    }
+    for (const c of T.dirt.slice(1)) t.eq(m.floorPixel(pack(rgb(c))), pack(rgb(c)), `${c}（路面）不動`);
+  },
+
+  "量測地形的樣子是寂鐘原自己的（three_measured.js 的 measured 選項）：45° 的坡也貼崖面、四種頂點各用 m- 開頭的圖樣（舊房間的 relief 用的 moss、rock、cliff 不動）；岩塊頂 > 灰燼地 > 空洞、灰燼地比舊的低處亮（不是一片黑）、空洞還是暗的；地板的明暗低對比但看得出石板": (t) => {
+    const sc = sceneOf("despair"), m = sc.measured, T = themeOf({ theme: "despair" });
+    t.ok(m.faceNy > Math.SQRT1_2, `faceNy ${m.faceNy}：比 45° 的法線高度分量（0.707）大`);
+    for (const k of ["ground", "rock", "low", "deep"]) t.ok(m.kinds[k].startsWith("m-"), `${k} → ${m.kinds[k]}`);
+    const lum = (k) => { let s = 0; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const p = sc.terrainPixel(T, k, x, y); s += p[0] * 0.3 + p[1] * 0.59 + p[2] * 0.11; } return s / 4096; };
+    t.ok(lum(m.kinds.rock) > lum(m.kinds.low) && lum(m.kinds.low) > lum(m.kinds.deep), `岩塊頂 ${lum(m.kinds.rock).toFixed(0)} > 灰燼地 ${lum(m.kinds.low).toFixed(0)} > 空洞 ${lum(m.kinds.deep).toFixed(0)}`);
+    t.ok(lum(m.kinds.low) > lum("cliff") + 6, `灰燼地 ${lum(m.kinds.low).toFixed(0)} 比舊的低處 ${lum("cliff").toFixed(0)} 亮`);
+    t.ok(lum(m.kinds.deep) < 40 && lum(m.kinds.deep) > lum("deep") + 8, `空洞是暗底但看得出形狀（${lum(m.kinds.deep).toFixed(0)}；舊的外圍深處 ${lum("deep").toFixed(0)}）`);
+    const ft = m.floorTile(), lo = Math.min(...ft.mul), hi = Math.max(...ft.mul);
+    t.ok(lo >= 0.85 && hi <= 1.08 && hi - lo > 0.1, `地板的明暗低對比、看得出石板（${lo.toFixed(2)}–${hi.toFixed(2)}）`);
+  },
+
+  "霧只在量測地形的房間變：原版房間往下最多 0.6（空洞看得出形狀）；手做的舊房間照舊 0.85": (t) => {
+    const fogOf = (room) => describeView(emptyRoom({ room, seed: 1, encounter: "none" }), 1).post.fog;
+    const old = content.all("room").map((r) => r.id).find((id) => id.startsWith("room.despair_"));
+    const spec = fogOf("room.spec_0130"), legacy = fogOf(old);
+    t.eq(legacy.belowMax, 0.85, `${old} 的往下的霧`);
+    t.eq(JSON.stringify(legacy.color), JSON.stringify([0.13, 0.12, 0.17]), `${old} 的霧色`);
+    t.ok(spec.belowMax <= 0.6 && spec.color[2] >= spec.color[1], `量測房間的霧 ${JSON.stringify(spec)}`);
+  },
+
+  "視覺包的樹與灌木畫成這一區的灰枯樹、枯灌木、荊棘（不是圓的葉團）；外框超過 24 單位的「樹」網格不放": (t) => {
+    const p = sceneOf("despair").plants;
+    t.ok(p.painter("shrub", 2, 1.3, 0) && p.painter("tree", 5, 5, 0) && p.painter("tall", 2, 5, 0), "樹與灌木走這一區的畫法");
+    t.ok(p.painter("grass", 1, 0.5, 0) === null && p.painter("rock", 1, 1, 0) === null, "草與岩照預設畫法（色盤是灰粉）");
+    for (const room of ["room.spec_0140", "room.spec_0141", "room.spec_0144", "room.spec_0146"]) {
+      const { sc } = sceneryOf(room), lm = sc.trees.filter((b) => b.id.startsWith("lm:")), marks = visualOf(room).landmarks;
+      const extent = (b) => { const [ax, ay, bx, by] = marks[Number(b.id.slice(3))].b; return Math.max(bx - ax, by - ay); };
+      t.ok(lm.every((b) => extent(b) <= 24), `${room}：放了外框 ${lm.map((b) => `${b.id} ${extent(b).toFixed(0)}`).join("、")} 的地標樹`);
+      t.ok(marks.some((l) => l.k === "tree" && Math.max(l.b[2] - l.b[0], l.b[3] - l.b[1]) > 24), `${room} 真的有上百單位的「樹」網格`);
+    }
+  },
+
+  "石台下的灰燼地（量測地形）稀稀放灰岩、切片岩、骨刺：0144 一大片平地上有，都不在地板上、不在空洞裡、頂端不蓋進地板；手做的舊房間沒有": (t) => {
+    const { sc } = sceneryOf("room.spec_0144"), ter = sc.terrain, ash = sc.trees.filter((b) => b.id.startsWith("fill:"));
+    t.ok(ash.length >= 15 && ash.every((b) => ["rock", "shard", "spire"].includes(b.kind)), `0144 灰燼地上 ${ash.length} 個（${[...new Set(ash.map((b) => b.kind))]}）`);
+    t.ok(ash.every((b) => { const k = vertexOf(ter, b.foot.x, b.foot.y); return !ter.walk[k] && ter.heights[k] >= -6.5; }), "不在地板上、不在空洞裡");
+    t.ok(ash.every((b) => floorIntrusion(ter, b) <= INTRUDE_MAX), "頂端不蓋進地板");
+    const old = content.all("room").map((r) => r.id).find((id) => id.startsWith("room.despair_"));
+    t.ok(!buildScenery(worldOf(old), { atlas: createAtlas() }).trees.some((b) => b.id.startsWith("fill:")), `${old} 沒有`);
   },
 
   "使用者點名：植物是這一區自己的（灰枯樹、灰粉枯灌木、荊棘），不長在大石與 3D 石塊上；景物的格都是 despair| 開頭（不借別區、不用共用的岩石畫法）；台地頂與崖面的貼圖不是一排排的磚縫": (t) => {
