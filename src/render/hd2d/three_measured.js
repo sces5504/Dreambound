@@ -6,6 +6,7 @@ import { PX, themeOf } from "../ground.js";
 import { makeCanvas, hash2 } from "../pixel.js";
 import { SKIRT } from "./terrain.js";
 import { MSURF } from "./measured_terrain.js";
+import { sceneOf } from "./scene_theme.js";
 
 /** 光（同 terrain.js 的頂點明暗：從左前上方照）。 */
 const LIGHT = (() => { const v = [-0.5, 0.75, 0.43], l = Math.hypot(...v); return v.map((x) => x / l); })();
@@ -22,14 +23,15 @@ void main() {
   gl_Position.z = g.z / g.w * gl_Position.w;
 }`;
 // 明暗：0.55＋0.6×(法線·光)，平地剛好 ≈ 1（地板的圖不變暗）；分五階，交界用 4×4 的點陣抖動（像素畫的漸層，不是一面一面的平面）
-const FRAG = /* glsl */ `
+// faceNy＝法線的高度分量小於這個貼岩面圖樣（區域主題的 measured.faceNy 可以改；沒寫＝FACE_NY）
+const frag = (faceNy) => /* glsl */ `
 uniform sampler2D uMap, uFace; uniform vec3 uLight;
 varying vec2 vUv; varying vec3 vWorld; varying vec3 vN;
 float bayer(vec2 p) { vec2 q = mod(p, 4.0); float a = mod(q.x + q.y * 2.0, 4.0); float b = mod(q.y, 2.0) * 2.0 + mod(q.x, 2.0); return (a * 4.0 + b) / 16.0 - 0.47; }
 void main() {
   vec3 n = normalize(vN);
   vec3 base;
-  if (n.y > ${FACE_NY.toFixed(3)}) base = texture2D(uMap, vUv).rgb;
+  if (n.y > ${faceNy.toFixed(3)}) base = texture2D(uMap, vUv).rgb;
   else {
     vec2 f = abs(n.x) > abs(n.z) ? vec2(vWorld.z, vWorld.y) : vec2(vWorld.x, vWorld.y);
     f = (floor(f * 16.0) + 0.5) / 64.0;
@@ -40,6 +42,14 @@ void main() {
   float q = floor(l * 6.0 + bayer(px) * 0.9 + 0.5) / 6.0;
   gl_FragColor = vec4(base * clamp(q, 0.32, 1.12), 1.0);
 }`;
+
+/**
+ * 區域主題的 measured（選用，只給量測地形）：{ faceNy（法線高度分量小於這個貼崖面；預設 FACE_NY）, kinds: { ground, rock, low, deep, face }（每種頂點用哪一個圖樣的 kind；
+ * 預設 moss／rock／cliff／（不分）／face）, deepBelow（低處比地板低這麼多以上用 kinds.deep；預設 8）, floorTile()（→ { size, mul: Float32Array(size²) }：地板像素乘的明暗圖，照地面圖的像素座標鋪） }。
+ * 沒寫＝跟以前一模一樣。
+ * 給量測地形自己的 kind 名字，同一區沒有量測資料的舊房間（relief 的 face、rock、moss、cliff）就不會跟著變。
+ */
+const measuredOpts = (room) => sceneOf(room.theme).measured ?? {};
 
 /**
  * t＝measured_terrain.js 的地形；groundCanvas／groundMask＝舊畫面的地面圖與每個像素是地板（2）、描邊（1）、邊界（0）；room＝主題；
@@ -76,9 +86,9 @@ export function buildMeasuredMesh(t, { groundCanvas, groundMask, room, pattern, 
   geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   geo.setAttribute("aNormal", new THREE.BufferAttribute(nor, 3));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
-  const T = themeOf(room), face = new THREE.CanvasTexture(pattern(T, "face", room));
+  const M = measuredOpts(room), T = themeOf(room), face = new THREE.CanvasTexture(pattern(T, M.kinds?.face ?? "face", room));
   face.wrapS = face.wrapT = THREE.RepeatWrapping; face.magFilter = face.minFilter = THREE.NearestFilter; face.generateMipmaps = false;
-  const material = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uMap: { value: tex }, uFace: { value: face }, uLight: { value: new THREE.Vector3(...LIGHT) } } });
+  const material = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag(M.faceNy ?? FACE_NY), uniforms: { uMap: { value: tex }, uFace: { value: face }, uLight: { value: new THREE.Vector3(...LIGHT) } } });
   const mesh = new THREE.Mesh(geo, material);
   mesh.renderOrder = -10;
   mesh.frustumCulled = false;
@@ -102,25 +112,33 @@ export function vertexNormals(h, cols, rows, cell) {
 function measuredCanvas(t, groundCanvas, groundMask, room, pattern, tx0, ty0, tw, th) {
   const W = Math.round(tw * PX), H = Math.round(th * PX);
   const { canvas, ctx } = makeCanvas(W, H);
-  const T = themeOf(room), kinds = { [MSURF.FLOOR]: "moss", [MSURF.GROUND]: "moss", [MSURF.ROCK]: "rock", [MSURF.LOW]: "cliff" };
+  const T = themeOf(room), M = measuredOpts(room), mk = M.kinds ?? {};
+  const kinds = { [MSURF.FLOOR]: mk.ground ?? "moss", [MSURF.GROUND]: mk.ground ?? "moss", [MSURF.ROCK]: mk.rock ?? "rock", [MSURF.LOW]: mk.low ?? "cliff" };
+  const deepKind = mk.deep ?? null, deepBelow = -(M.deepBelow ?? 8); // 很深的低處（例：礦潮穴的地形底面）另一種圖樣
   const pats = {};
-  for (const k of new Set(Object.values(kinds))) pats[k] = new Uint32Array(pattern(T, k, room).getContext("2d").getImageData(0, 0, 64, 64).data.buffer);
+  for (const k of new Set([...Object.values(kinds), ...(deepKind ? [deepKind] : [])])) pats[k] = new Uint32Array(pattern(T, k, room).getContext("2d").getImageData(0, 0, 64, 64).data.buffer);
   const img = ctx.createImageData(W, H), dst = new Uint32Array(img.data.buffer);
   const { cols, rows, msurf } = t, s = t.cell * PX;
   for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
     const jx = (hash2(px >> 1, py >> 1, 37) - 0.5) * 0.9, jy = (hash2(py >> 1, px >> 1, 38) - 0.5) * 0.9;
     const c = Math.min(cols - 1, Math.max(0, Math.round(px / s - 0.5 + jx))), r = Math.min(rows - 1, Math.max(0, Math.round(py / s - 0.5 + jy)));
-    dst[py * W + px] = pats[kinds[msurf[r * cols + c]]][((py & 63) << 6) | (px & 63)];
+    const k = r * cols + c, kind = deepKind && msurf[k] === MSURF.LOW && t.heights[k] <= deepBelow ? deepKind : kinds[msurf[k]];
+    dst[py * W + px] = pats[kind][((py & 63) << 6) | (px & 63)];
   }
   if (groundCanvas) { // 地板：舊畫面的地面圖（只抄地板的像素）
     const gw = groundCanvas.width, gh = groundCanvas.height, border = (gw / PX - room.w) / 2;
     const ox = Math.round((-border - tx0) * PX), oy = Math.round((-border - ty0) * PX);
     const src = new Uint32Array(groundCanvas.getContext("2d").getImageData(0, 0, gw, gh).data.buffer);
+    const tile = measuredOpts(room).floorTile?.() ?? null; // 區域主題的地板明暗圖（選用）：{ size, mul }，每個地板像素乘上去（礦潮穴：一大塊一大塊的岩板與縫）
     for (let gy = 0; gy < gh; gy++) {
       const py = gy + oy; if (py < 0 || py >= H) continue;
       for (let gx = 0; gx < gw; gx++) {
         const px = gx + ox; if (px < 0 || px >= W) continue;
-        if (groundMask ? groundMask[gy * gw + gx] === 2 : true) dst[py * W + px] = src[gy * gw + gx];
+        if (!(groundMask ? groundMask[gy * gw + gx] === 2 : true)) continue;
+        const v = src[gy * gw + gx];
+        if (!tile) { dst[py * W + px] = v; continue; }
+        const m = tile.mul[(gy % tile.size) * tile.size + (gx % tile.size)];
+        dst[py * W + px] = (v & 0xff000000) | (Math.min(255, ((v >>> 16) & 255) * m) << 16) | (Math.min(255, ((v >>> 8) & 255) * m) << 8) | Math.min(255, (v & 255) * m);
       }
     }
   }

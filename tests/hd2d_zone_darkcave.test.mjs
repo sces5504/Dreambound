@@ -13,6 +13,10 @@ import { SURF } from "../src/render/hd2d/surface_field.js";
 import { MATS } from "../src/render/hd2d/structures.js";
 import { retire } from "./hd2d_retired.mjs";
 import { MEASURED_STAND } from "../src/render/hd2d/placed.js";
+import { floorIntrusion, INTRUDE_MAX } from "../src/render/hd2d/measured_props.js";
+import { ZONE_SCENES } from "../src/render/zone_packs/index.js";
+import { themeOf } from "../src/render/ground.js";
+import { visualOf } from "../src/render/hd2d/visual_data.js";
 
 const content = sharedContent();
 const zone = content.get("zone.darkcave");
@@ -220,5 +224,66 @@ export default retire("hd2d_zone_darkcave", {
     const ante = sceneryOf(ANTE).sc;
     t.ok(ante.trees.some((b) => b.kind === "ladder"), "首領前廳的折梯是木梯立牌");
     t.ok(!(ante.structures ?? []).some((s) => s.mat === MATS.step), "折梯不畫成石階");
+  },
+
+  // ── 第六輪礦潮穴美術（量測地形的房間；舊的手做房間不變） ──
+
+  "視覺包的樹與灌木在礦潮穴畫成穴菇（灰白的菇柄），不是森林的圓樹冠：room.spec_0113 每一格量測的樹／灌木都有菇柄的顏色": (t) => {
+    const { atlas, sc } = sceneryOf("room.spec_0113");
+    const STEM = [[0x61, 0x7a, 0x78], [0x8e, 0xa2, 0x9c], [0x3f, 0x52, 0x54]]; // zone_darkcave_scene_sprites.js GIANT_STEM 的中間三階
+    const cells = new Set(sc.trees.filter((b) => /^(m|mf|lm):/.test(b.id) && (b.kind === "tree" || b.kind === "shrub")).map((b) => b.frame));
+    t.ok(cells.size >= 5, `量測的樹／灌木格 ${cells.size} 種`);
+    const bad = [];
+    for (const key of cells) {
+      const f = atlas.peek(key), page = atlas.pages[f.page], S = atlas.pageSize;
+      let stem = 0;
+      for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+        const i = ((f.y + y) * S + f.x + x) * 4, p = page.data;
+        if (p[i + 3] > 128 && STEM.some((c) => c[0] === p[i] && c[1] === p[i + 1] && c[2] === p[i + 2])) stem++;
+      }
+      if (stem < 2) bad.push(key);
+    }
+    t.ok(!bad.length, `沒有菇柄的格（還是森林的畫法？）：${bad.slice(0, 4).join("、")}`);
+  },
+
+  "上百單位大的洞窟網格不當成樹：0045、0123、0124 的視覺包地標「樹」只放外框 ≤ 24 單位的（0045 一棵都沒有）": (t) => {
+    for (const room of [BOSS_ROOM, "room.spec_0123", "room.spec_0124"]) {
+      const { sc } = sceneryOf(room), lm = sc.trees.filter((b) => b.id.startsWith("lm:")), marks = visualOf(room).landmarks;
+      const extent = (b) => { const [ax, ay, bx, by] = marks[Number(b.id.slice(3))].b; return Math.max(bx - ax, by - ay); };
+      t.ok(lm.every((b) => extent(b) <= 24), `${room}：放了外框 ${lm.map((b) => `${b.id} ${extent(b).toFixed(0)}`).join("、")} 的地標樹`);
+      t.ok(marks.some((l) => l.k === "tree" && Math.max(l.b[2] - l.b[0], l.b[3] - l.b[1]) > 24), `${room} 真的有上百單位的「樹」網格`);
+      if (room === BOSS_ROOM) t.eq(lm.length, 0, `${room} 的九個地標「樹」都是上百單位的網格`);
+    }
+  },
+
+  "往下很深的地方（地形底面）不是一片黑：0045 北邊、0123 東邊的洞底有石筍與發光的礦晶（每間最多 8 個光），都在深處、不在地板上、頂端不蓋進地板": (t) => {
+    for (const room of [BOSS_ROOM, "room.spec_0123"]) {
+      const { sc } = sceneryOf(room), ter = sc.terrain;
+      const deep = sc.trees.filter((b) => b.id.startsWith("fill:"));
+      const lit = deep.filter((b) => b.light);
+      t.ok(deep.filter((b) => b.kind === "stalagmite").length >= 10, `${room}：深處的石筍 ${deep.filter((b) => b.kind === "stalagmite").length} 根`);
+      t.ok(lit.length >= 3 && lit.length <= 8 && lit.every((b) => b.kind === "crystal" && b.light.color[2] > b.light.color[0]), `${room}：深處發冷光的礦晶 ${lit.length} 個`);
+      t.ok(deep.every((b) => b.footH <= -5), `${room}：都在深處（最高的腳底 ${Math.max(...deep.map((b) => b.footH)).toFixed(2)}）`);
+      t.ok(deep.every((b) => floorIntrusion(ter, b) <= INTRUDE_MAX), `${room}：頂端不蓋進地板`);
+    }
+  },
+
+  "霧只在量測地形的房間變：原版房間偏藍、往下最多 0.55（洞底看得到）；手做的舊房間（cave_*）照舊 0.8": (t) => {
+    const fogOf = (room) => describeView(emptyRoom({ room, seed: 1, encounter: "none" }), 1).post.fog;
+    const spec = fogOf("room.spec_0123"), old = fogOf("room.cave_columns");
+    t.eq(old.belowMax, 0.8, "舊房間的往下的霧");
+    t.eq(JSON.stringify(old.color), JSON.stringify([0.065, 0.085, 0.115]), "舊房間的霧色");
+    t.ok(spec.belowMax < 0.7 && spec.color[2] > old.color[2], `量測房間的霧 ${JSON.stringify(spec)}`);
+  },
+
+  "量測地形的樣子是礦潮穴自己的（three_measured.js 的 measured 選項）：45° 的岩坡貼岩層、四種頂點各用 m- 開頭的圖樣（舊房間的 relief 用的 face、rock、moss、cliff 不動）、深處比舊的坑底亮、地板的明暗低對比": (t) => {
+    const sc = ZONE_SCENES.darkcave, m = sc.measured, T = themeOf({ theme: "darkcave" });
+    t.ok(m.faceNy > Math.SQRT1_2, `faceNy ${m.faceNy}：比 45° 的法線高度分量（0.707）大，地板旁邊最陡 45° 的岩坡才貼得到岩層`);
+    for (const k of ["ground", "rock", "low", "deep"]) t.ok(m.kinds[k].startsWith("m-"), `${k} → ${m.kinds[k]}`);
+    const lum = (k) => { let s = 0; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const p = sc.terrainPixel(T, k, x, y); s += p[0] * 0.3 + p[1] * 0.55 + p[2] * 0.15; } return s / 4096; };
+    t.ok(lum("m-deep") > lum("pool") + 15, `洞底比舊的坑底亮（${lum("m-deep").toFixed(1)} vs ${lum("pool").toFixed(1)}）：霧裡看得出岩板`);
+    t.ok(lum("m-rock") > lum("m-low") && lum("m-low") < lum("m-ground"), "岩塊頂面 > 地面 > 低處");
+    const ft = m.floorTile(), lo = Math.min(...ft.mul), hi = Math.max(...ft.mul);
+    t.ok(lo >= 0.8 && hi <= 1.05, `地板的明暗低對比（${lo.toFixed(2)}–${hi.toFixed(2)}）`);
   },
 });

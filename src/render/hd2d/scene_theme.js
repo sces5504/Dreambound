@@ -16,6 +16,9 @@ import { hash2 } from "../pixel.js";
  * clutter         地面小物：{ tufts（草叢 4 組 × 3 階的顏色，只給新畫面；不給＝tuft_look.js 的區域主題顏色）, extra(ctx)（其他小物：回傳 clutter.js 那種 { id, kind, frame, … } 的陣列；亂數用自己的種子） }。
  * ambient         環境粒子（只給新畫面）：{ rays: false＝不放陽光的光柱（舊畫面照舊；審查修正 R9 #11） }。
  * light           光與霧（只給新畫面）：{ ambient, ambientBoss（環境光 "rgb(r,g,b)"；不給＝light_sources.js 的 ambientStyle）, fog: { color（[r, g, b] 0–1）, max, belowMax }, dof?（改 post_desc.js DOF 的幾個數字，例 { pitNear, pitFar }；issue #60） }。
+ *                   也可以是 (room) → 那樣的物件（同一區量測地形的房間用另一組，舊房間照舊；礦潮穴）。
+ * measured        量測地形（第六輪，three_measured.js）的樣子：{ faceNy（法線高度分量小於這個貼崖面）, kinds: { ground, rock, low, deep, face }（每種頂點用 terrainPixel 的哪一個 kind）, deepBelow, floorTile()（地板乘的明暗圖） }。
+ *                   不給＝預設（moss／rock／cliff／face）。給量測地形自己的 kind 名字，同一區沒有量測資料的舊房間就不會跟著變。
  * relief          高起來的邊緣（issue #60，第五輪決定 24–27；terrain_relief.js）：{ lip, climb, step, drop, shelf, pool（形狀，單位；省略＝預設）, low(x, y, edge)?（真的低處＝墨池）, stamps?（壓進地形的大石） }，
  *                   或 (room) → 那樣的物件（照房間算低處與大石）。不給＝#32 的舊地形（其他區重做之前都是這樣）。
  *                   ragged?（{ reach, far }：離地板遠的岩脊／架子跟水面的交界照雜訊長出參差的岩塊，熔脊）、drown?（true：四周全是水面的小塊高地沉進水裡，靛痕庭）（審查修正 R9 #9、#13）。

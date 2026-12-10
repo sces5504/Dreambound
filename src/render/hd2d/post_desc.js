@@ -51,7 +51,7 @@ const rgbOf = (css) => (css.match(/\d+(\.\d+)?/g) ?? [0, 0, 0]).slice(0, 3).map(
  * quality＝{ dof, shadows }（玩家設定）；darkness＝暗場（0–1）。
  */
 export function describePost(world, { pose, focus, juice, quality, darkness = 0 }) {
-  const lit = sceneOf(world.room.theme).light ?? {}; // 區域場景主題的光與霧（scene_theme.js；沒寫＝1.10 的環境光、照環境光算的霧）
+  const L = sceneOf(world.room.theme).light, lit = (typeof L === "function" ? L(world.room) : L) ?? {}; // 區域場景主題的光與霧（scene_theme.js；沒寫＝1.10 的環境光、照環境光算的霧；也可以是 (room) → 那樣的物件：同一區量測地形的房間另一組）
   const ambCss = (world.room.type === "boss" ? lit.ambientBoss ?? lit.ambient : lit.ambient) ?? ambientStyle(world);
   const amb = rgbOf(ambCss).map((v) => r4(v * (1 - 0.78 * (darkness > 0.01 ? darkness : 0)))); // 同 1.10：暗場把環境光壓暗
   const w = juice.wave;

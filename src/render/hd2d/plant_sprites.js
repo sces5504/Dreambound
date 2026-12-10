@@ -7,7 +7,10 @@ import { PixelBuffer, hash2, pack } from "../pixel.js";
 /** 1 單位幾像素（同其他立牌）。 */
 export const PX = 16;
 
-/** 暮穗林的色盤（葉暗 → 亮、暖亮邊、樹皮、外框、花、岩）。其他區域照同一個形狀給（區域主題的 plants）。 */
+/**
+ * 暮穗林的色盤（葉暗 → 亮、暖亮邊、樹皮、外框、花、岩）。其他區域照同一個形狀給（區域主題的 plants）。
+ * 選用：style（"conifer"／"bare"）、painter(kind, w, h, seed, pal) → { buf, ax, ay } 或 null（區域自己畫某幾種：kind＝shapeOf 的結果；畫在 w×h 單位以內，不然南邊的規則會拿掉它）。
+ */
 export const FOREST_PLANTS = Object.freeze({
   leaf: ["#0f1f1a", "#17301f", "#21422a", "#2f5832", "#43703c", "#5f8a47"],
   rim: ["#8a9a52", "#b4b062"],
@@ -34,7 +37,9 @@ const pick = (pal, i) => pal[Math.max(0, Math.min(pal.length - 1, Math.round(i))
  * 回傳 { buf, ax, ay }（ax／ay＝腳底，基點的中心）。
  */
 export function paintPlant(family, w, h, seed, pal = FOREST_PLANTS) {
-  const kind = shapeOf(family, w, h), res = unpad(paintShape(kind, w, h, seed, pal));
+  const kind = shapeOf(family, w, h), own = pal.painter?.(kind, w, h, seed, pal); // 區域自己的畫法（色盤的 painter：礦潮穴的穴菇與洞窟植物）；回傳 null＝照下面的預設畫法
+  if (own) return cropped(THIN.has(kind) ? own : darkEdge(own, pal.outline));
+  const res = unpad(paintShape(kind, w, h, seed, pal));
   return cropped(THIN.has(kind) ? res : darkEdge(res, pal.outline)); // 草的葉片只有一像素寬，整片都是外緣：不換外框色（換了整叢變黑）
 }
 /** 一像素寬的葉片畫成的種類（不套 darkEdge）。 */

@@ -1,4 +1,4 @@
-// 礦潮穴（Zone_DarkCave，主題 "darkcave"）的共用色盤與 HD-2D 景物立牌的像素圖：石筍、礦晶簇、濕石岩塊、穴菇叢、礦架、鐵籠、坑道支架、岩柱、木梯，以及舊畫面也用的採掘棚、黃銅秤。
+// 礦潮穴（Zone_DarkCave，主題 "darkcave"）的共用色盤與 HD-2D 景物立牌的像素圖：石筍、礦晶簇、濕石岩塊、穴菇叢、礦架、鐵籠、塌陷的礦井口、岩柱、木梯、量測擺件的穴菇（paintCaveGrowth），以及舊畫面也用的採掘棚、黃銅秤。
 // 呼叫者：zone_darkcave_scene.js（新畫面：照擺放資料或補滿時挑一格）；zone_darkcave.js（舊畫面的地面主題：色盤、採掘棚、黃銅秤從這裡拿）。node 裡可以跑（只用 PixelBuffer）。
 // 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_darkcave_scene_sprites.js」。
 
@@ -281,7 +281,7 @@ export function paintCage(w, h, variant) {
   return { buf: b, ax: Math.round(x0 + w / 2), ay: base + 1 };
 }
 
-/** 一根木柱（坑道支架用）：左亮右暗的木紋、頂上一圈鐵箍與兩顆釘。 */
+/** 一根木柱（礦井口用）：左亮右暗的木紋、頂上一圈鐵箍與兩顆釘。 */
 function timber(b, px, top, base, post, tilt, h, variant) {
   for (let y = top; y <= base; y++) for (let x = 0; x < post; x++) {
     const xx = px + x + Math.round(((base - y) / h) * tilt), grain = (y + Math.floor(hash2(x, variant, 95) * 5)) % 6 === 0;
@@ -291,35 +291,34 @@ function timber(b, px, top, base, post, tilt, h, variant) {
   if (band + 1 < base) for (let x = 0; x < post; x++) { b.set(px + x + dx, band, IRON[x === 0 ? 3 : 2]); b.set(px + x + dx, band + 1, IRON[1]); }
 }
 
-/** 坑道支架：兩根木柱撐一根橫樑、斜撐（broken＝橫樑斷了一半、垂下來，首領房的塌陷礦井）。w、h＝格的像素。 */
-export function paintShoring(w, h, variant, broken = false) {
-  const b = new PixelBuffer(w + 2, h + 2), x0 = 1, base = h, post = Math.max(3, Math.round(w * 0.16));
-  const tilt = broken ? Math.round((hash2(variant, 2, 90) - 0.5) * 4) : 0;
-  for (const [px, k] of [[x0, 1], [x0 + w - post, broken ? 0.7 + hash2(variant, 3, 90) * 0.25 : 1]]) {
-    const top = Math.round(1 + (h - 1) * (1 - k));
-    timber(b, px, top, base, post, tilt, h, variant + px);
-    if (k < 1) for (let x = 0; x < post; x++) b.set(px + x + Math.round(((base - top) / h) * tilt), top, hash2(x, variant, 91) > 0.5 ? WOOD[3] : OUTLINE); // 斷口
+/**
+ * 塌陷的礦井口（首領房外圍一圈；第六輪量測地形起取代斷掉的支架）：兩根粗木柱撐一根厚的橫樑（一根柱子歪了、橫樑一頭往下掉），
+ * 柱子中間是黑的坑道口，下半截被崩落的岩塊堵住、岩堆往兩邊攤開到柱腳外面——看得出是嵌在岩壁裡的東西，不是立在坡上的一張貼紙。w、h＝格的像素。
+ */
+export function paintShaftGate(w, h, variant) {
+  const b = new PixelBuffer(w + 2, h + 2), x0 = 1, base = h, post = Math.max(4, Math.round(w * 0.17));
+  const sag = Math.round(2 + hash2(variant, 1, 120) * 3), beam = Math.max(4, Math.round(post * 0.9)), top = 2;
+  const left = x0 + Math.round(w * 0.1), right = x0 + w - Math.round(w * 0.1) - post; // 柱子往裡收一點：岩堆攤到柱腳外面
+  // 坑道口：柱子之間黑的（越往裡越黑，上緣一點岩頂的灰）
+  for (let y = top + beam; y < base; y++) for (let x = left + post; x < right; x++) b.set(x, y, y < top + beam + 2 ? ROCK[1] : "#06080c");
+  // 柱子（右邊那根歪向裡面）＋橫樑（右邊那頭往下掉 sag 像素）
+  timber(b, left, top + 1, base, post, 0, h, variant + 3);
+  timber(b, right, top + sag + 1, base, post, -Math.round(1 + hash2(variant, 2, 120) * 2), h, variant + 5);
+  for (let x = left - 2; x <= right + post + 1; x++) {
+    const yy = top + Math.round(((x - left) / Math.max(1, right + post - left)) * sag);
+    for (let y = yy; y < yy + beam; y++) b.set(x, y, y === yy ? WOOD[3] : y === yy + beam - 1 ? WOOD[0] : (x * 3 + y) % 11 === 0 ? WOOD[1] : WOOD[2]);
   }
-  const by = 2 + Math.round(post * 0.4);
-  if (!broken) {
-    for (let x = x0 - 1; x < x0 + w + 1; x++) for (let y = 1; y < by + post * 0.7; y++) b.set(x, y, y === 1 ? WOOD[3] : y > by ? WOOD[1] : (x + y * 2) % 9 === 0 ? WOOD[1] : WOOD[2]);
-    for (const s of [1, -1]) { const ax = s > 0 ? x0 + post : x0 + w - post - 1; b.line(ax, by + post, ax + s * post * 1.6, by + 1, WOOD[2], 2); } // 角落的斜撐
-    for (const x of [x0 + 1, x0 + w - 2]) b.set(x, by - 1, IRON[3]); // 釘
-  } else { // 橫樑斷在中間：左半截還架在左柱上、往下垂一點，斷口參差；右半截掉在右柱腳邊
-    const ex = Math.round(x0 + w * (0.5 + hash2(variant, 4, 90) * 0.18)), sag = Math.round(2 + h * 0.08);
-    for (let x = x0 - 1; x <= ex; x++) {
-      const yy = 1 + Math.round(((x - x0) / Math.max(1, ex - x0)) ** 2 * sag), thick = Math.round(post * 0.8);
-      const jag = x > ex - 3 ? Math.floor(hash2(x, variant, 97) * 3) : 0; // 斷口
-      for (let y = yy + jag; y < yy + thick; y++) b.set(x, y, y === yy + jag ? WOOD[3] : y === yy + thick - 1 ? WOOD[0] : (x + y * 2) % 9 === 0 ? WOOD[1] : WOOD[2]);
-    }
-    for (let y = 2 + sag + post; y < base - 2; y += 2) b.set(ex - 1, y, IRON[2]); // 垂下的鐵鏈（一節一節）
-    const fx = Math.round(x0 + w - post * 2.6); // 掉下來的半截橫樑斜靠在右柱腳
-    b.line(fx, base - 1, x0 + w - post, base - Math.round(h * 0.28), WOOD[2], Math.max(2, Math.round(post * 0.7)));
-    b.line(fx, base - 2, x0 + w - post, base - Math.round(h * 0.28) - 1, WOOD[3], 1);
+  for (const x of [left + 1, right + post - 2]) b.set(x, top + 2 + (x > left + 2 ? sag : 0), IRON[3]); // 橫樑的釘
+  // 崩落的岩堆：一堆濕石塊，從坑道口裡面攤到柱腳外面（下面大、上面小；受光的左上亮）
+  const pile = Math.round(h * (0.36 + hash2(variant, 3, 120) * 0.1)), cx = x0 + w / 2;
+  for (let i = 0; i < 16; i++) {
+    const k = i / 15, rx = 2 + (1 - k) * w * 0.12 + hash2(i, variant, 121) * 2, ry = rx * 0.7;
+    const px = cx + (hash2(variant, i, 122) - 0.5) * w * (0.95 - k * 0.5), py = base - 1 - k * pile + ry * 0.3;
+    b.ellipse(px, py, rx, ry, ROCK[3], (dx, dy) => (dx + dy < -0.6 ? ROCK[5] : dx + dy < 0.1 ? ROCK[4] : dx + dy < 0.7 ? ROCK[3] : ROCK[2]));
   }
-  for (const px of [x0 + post / 2, x0 + w - post / 2]) for (let i = 0; i < 3; i++) b.ellipse(px + (i - 1) * 2.5, base - 1 - (i === 1 ? 1 : 0), 2.4, 1.6, i === 1 ? ROCK[4] : ROCK[3]); // 崩落的碎石：靠著柱腳的一小堆
+  b.ellipse(cx, base - 0.5, w * 0.5, 1.6, ROCK[1]); // 岩堆底下的影
   b.outline(OUTLINE);
-  return { buf: b, ax: Math.round(x0 + w / 2), ay: base + 1 };
+  return { buf: b, ax: Math.round(cx), ay: base + 1 };
 }
 
 /** 高岩柱：洞頂垂下的鐘乳石跟石筍接起來的石柱（上下粗、中間細一點）：一圈一圈的流石、左亮右暗、上端偏白、偶爾一點礦脈。w、h＝格的像素。 */
@@ -362,4 +361,88 @@ export function paintGravel(v) {
   if (v === 2) b.set(1 + Math.round(w / 2), 1 + Math.round(h / 2), ORE[2]);
   b.outline(OUTLINE);
   return { buf: b, ax: Math.round(1 + w / 2), ay: h + 1 };
+}
+
+// ───────────── 第六輪（量測擺件）：視覺包植物在洞窟裡的畫法 ─────────────
+// 視覺包的「樹」「灌木」「菇」在礦潮穴畫成洞窟自己長的東西（不是森林的圓樹冠）：高的＝巨大的穴菇（粗的白柄、寬的圓傘、傘下的菌褶），矮的＝一叢小穴菇。
+// 跟上面的穴菇叢 paintFungus 同一種灰藍；傘的顏色從量測擺件的色盤 pal.leaf／pal.rim 來（plant_sprites.js tintFor 照原型偏一點，不同原型分得開）。
+
+/** 穴菇的柄（暗 → 亮）：灰白、偏一點青。 */
+const GIANT_STEM = ["#26343a", "#3f5254", "#617a78", "#8ea29c", "#b9c8c0"];
+
+/** 一朵穴菇畫在 b 上：柄底 (cx, base)、柄高 stemH、傘半寬 r；lean＝柄頂往旁邊偏幾像素；cap＝傘的顏色（暗 → 亮 7 階＋斑點 1 色）。 */
+function giantCap(b, cx, base, stemH, r, lean, v, cap) {
+  const sw = Math.max(1, Math.min(r * 0.3, 1 + r * 0.22)), top = base - stemH, tx = cx + lean;
+  for (let y = Math.round(top); y <= base; y++) { // 柄：往下略粗、根部一圈膨大，左亮右暗、幾道直紋
+    const k = (y - top) / Math.max(1, stemH), m = cx + lean * Math.pow(1 - k, 1.7), half = sw * (0.85 + 0.25 * k) + (y > base - 3 ? (y - (base - 3)) * 0.7 : 0);
+    for (let x = Math.floor(m - half); x <= Math.ceil(m + half); x++) {
+      const u = (x + 0.5 - (m - half)) / (2 * half || 1);
+      if (u < 0 || u > 1) continue;
+      let t = u < 0.25 ? 3 : u < 0.6 ? 2 : 1;
+      if ((x + v) % 4 === 0 && half > 2 && hash2(x, y >> 2, v + 51) > 0.5) t -= 1;
+      if (y > base - 2) t = Math.min(t, 1);
+      b.set(x, y, GIANT_STEM[Math.max(0, t)]);
+    }
+  }
+  const ringY = Math.round(top + stemH * 0.3); // 柄上的菌環（一圈垂下來的膜）
+  if (stemH > 10) for (let x = Math.round(tx - sw - 1); x <= Math.round(tx + sw + 1); x++) { b.set(x, ringY, GIANT_STEM[4]); b.set(x, ringY + 1, GIANT_STEM[1]); }
+  const ry = Math.max(2, r * 0.55), cy = top + 1; // 傘：上半個橢圓（中心在柄頂上面一點）
+  for (let x = Math.floor(tx - r - 1); x <= Math.ceil(tx + r + 1); x++) { // 傘下的菌褶：暗的一條、幾道淺的放射紋
+    const dx = (x + 0.5 - tx) / (r + 0.5);
+    if (Math.abs(dx) > 1) continue;
+    b.set(x, Math.round(cy), Math.abs(dx) > 0.15 && (x + v) % 3 === 0 ? cap[2] : cap[0]);
+    if (Math.abs(dx) < 0.75) b.set(x, Math.round(cy) + 1, cap[0]);
+  }
+  for (let y = Math.floor(cy - ry); y < Math.round(cy); y++) for (let x = Math.floor(tx - r - 1); x <= Math.ceil(tx + r + 1); x++) {
+    const dx = (x + 0.5 - tx) / r, dy = (y + 0.5 - cy) / ry;
+    if (dx * dx + dy * dy > 1) continue;
+    const l = -dx * 0.6 - dy * 0.8 + (hash2(x >> 1, y >> 1, v + 53) - 0.5) * 0.3;
+    let c = l > 0.95 ? cap[6] : l > 0.6 ? cap[5] : l > 0.25 ? cap[4] : l > -0.15 ? cap[3] : cap[2];
+    if (dy > -0.25) c = dx < -0.2 ? cap[4] : cap[2]; // 傘緣一圈（往下捲）
+    b.set(x, y, c);
+  }
+  const spots = Math.round(r / 3); // 傘上的斑點（淺）
+  for (let i = 0; i < spots; i++) {
+    const a = hash2(i, v, 55) * 2 - 1, dd = 0.25 + hash2(v, i, 56) * 0.5;
+    const x = Math.round(tx + a * r * dd), y = Math.round(cy - ry * (0.35 + hash2(i, v, 57) * 0.4));
+    if (b.get(x, y)) { b.set(x, y, cap[7]); if (r > 6) b.set(x + 1, y, cap[6]); }
+  }
+}
+
+/**
+ * 量測擺件在礦潮穴的畫法（plant_sprites.js 色盤的 painter）：kind＝shapeOf 的結果；w、h＝世界單位（1 單位 16 像素）；pal＝量測擺件的色盤（已照原型偏色）。
+ * tree／tall＝巨大的穴菇（一朵大的＋旁邊一兩朵小的；tall 的柄長、傘窄）；shrub／fungus＝一叢高矮不一的小穴菇；其他（岩、草、花）回傳 null＝照預設畫。
+ */
+export function paintCaveGrowth(kind, w, h, seed, pal) {
+  if (!["tree", "tall", "shrub", "fungus"].includes(kind)) return null;
+  const W = Math.max(8, Math.round(w * 16)), H = Math.max(8, Math.round(h * 16));
+  const b = new PixelBuffer(W + 2, H + 2), base = H, cx = 1 + W / 2;
+  const cap = [pal.leaf[1], pal.leaf[2], pal.leaf[3], pal.leaf[4], pal.leaf[5], pal.rim[0], pal.rim[1], mix(pal.rim[1], "#ffffff", 0.35)];
+  const parts = [];
+  if (kind === "tree" || kind === "tall") {
+    const tall = kind === "tall", r = Math.min(W / 2 - 1, 0.5 * W), ry = r * 0.55, s0 = hash2(seed, 2, 58) > 0.5 ? 1 : -1;
+    const mainX = cx - s0 * W * (tall ? 0.12 : 0.04);
+    parts.push({ x: mainX, stem: Math.max(4, H - 2 - ry), r: Math.max(3, r), lean: s0 * Math.round(W * (tall ? 0.16 : 0.08) * (0.6 + hash2(seed, 4, 58) * 0.4)) });
+    if (tall) { // 高瘦的：同一個根長出第二根（矮一點、往另一邊彎），整叢撐滿量到的寬
+      const rr = Math.max(2.5, r * (0.5 + hash2(seed, 5, 58) * 0.15));
+      parts.push({ x: Math.min(W + 1 - rr, Math.max(1 + rr, cx + s0 * W * 0.14)), stem: Math.max(4, (H - 2 - ry) * (0.5 + hash2(seed, 6, 58) * 0.2)), r: rr, lean: s0 * Math.round(rr * 0.8) });
+    }
+    const side = 1 + (hash2(seed, 3, 58) > 0.5 ? 1 : 0); // 腳邊一兩朵小的（矮、傘小）
+    for (let i = 0; i < side; i++) {
+      const s = i ? 1 : -1, rr = Math.max(2.5, r * (0.3 + hash2(i, seed, 59) * 0.12));
+      parts.push({ x: Math.min(W + 1 - rr, Math.max(1 + rr, cx + s * W * (0.3 + hash2(seed, i, 60) * 0.1))), stem: Math.max(3, H * (0.12 + hash2(i, seed, 61) * 0.12)), r: rr, lean: s * Math.round(rr * 0.3) });
+    }
+  } else { // 一叢小穴菇
+    const n = W >= 24 ? 4 : W >= 14 ? 3 : 2;
+    for (let i = 0; i < n; i++) {
+      const o = (i + 0.5) / n + (hash2(i, seed, 62) - 0.5) * 0.15, rr = Math.max(2.2, (W / n) * (0.55 + hash2(seed, i, 63) * 0.3));
+      const tall = (0.45 + hash2(i, seed, 64) * 0.5) * (i === Math.floor(n / 2) ? 1 : 0.75);
+      parts.push({ x: Math.min(W + 1 - rr, Math.max(1 + rr, 1 + W * o)), stem: Math.max(2, (H - 2 - rr * 0.55) * tall), r: rr, lean: Math.round((o - 0.5) * rr * 0.6) });
+    }
+  }
+  parts.sort((p, q) => q.stem - p.stem); // 高的（後面的）先畫、矮的蓋在前面
+  parts.forEach((p, i) => giantCap(b, p.x, base, p.stem, p.r, p.lean, seed * 7 + i, cap));
+  b.ellipse(cx, base - 0.5, W * 0.45, 1.2, ROCK[1]); // 根部的影
+  b.outline(pal.outline);
+  return { buf: b, ax: Math.round(cx), ay: base + 1 };
 }

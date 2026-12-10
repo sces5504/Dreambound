@@ -8,8 +8,8 @@ import { fillScenery, rimFill } from "../hd2d/scenery_fill.js";
 import { slantBlockPixel } from "../hd2d/scene_theme.js";
 import { paintStele } from "../sprites/scenery_kit.js";
 import {
-  paintStalagmite, paintCrystal, paintCaveRock, paintFungus, paintOreRack, paintCage, paintShoring, paintRockColumn, paintLadder, paintGravel, paintMineShed, paintBrassScale,
-  CRYSTAL_PALS, DC_KIT,
+  paintStalagmite, paintCrystal, paintCaveRock, paintFungus, paintOreRack, paintCage, paintShaftGate, paintRockColumn, paintLadder, paintGravel, paintMineShed, paintBrassScale,
+  CRYSTAL_PALS, DC_KIT, paintCaveGrowth,
 } from "./zone_darkcave_scene_sprites.js";
 import PLACEMENTS from "../../content/scene_placements/darkcave.js";
 import SURFACES from "../../content/scene_surfaces/darkcave.js";
@@ -76,7 +76,7 @@ function bossShaft(ctx) {
 }
 const SHAFT_LOOK = (o) => (o.k === "shaftColumn"
   ? { kind: "pillar", key: "dc|shaftcol", paint: (w, h, v) => paintRockColumn(w, h, v), variants: 2, minW: 1.2, maxW: 1.6, minH: 4, maxH: 5.5, top: 0.15, center: true }
-  : { kind: "shoring", key: "dc|shaftframe", paint: (w, h, v) => paintShoring(w, h, v, true), variants: 3, maxPiece: 3, minW: 2.4, maxW: 2.8, minH: 3, maxH: 4, top: 0.1, center: true });
+  : { kind: "shoring", key: "dc|shaftgate", paint: (w, h, v) => paintShaftGate(w, h, v), variants: 3, maxPiece: 3, minW: 2.6, maxW: 3, minH: 3, maxH: 4, top: 0.1, center: true }); // 塌陷的礦井口（第六輪：原本斷掉的支架只有幾根細木條，站在岩坡上像貼紙）
 
 /** 地標放在 (ax, ay) 附近（placed.js nearSlope）：岩壁上離地板 lo–hi 單位的點；遠很多就站在坑邊的平地上（不比錨點南邊 1 單位以上：四周都是深坑的商人房）。 */
 const landmarkSpot = (ter, ax, ay, lo, hi) => nearSlope(ter, ax, ay, lo, hi, { flat: (k, x, y) => ter.heights[k] === 0 && ter.dist[k] >= 0.6 && ter.dist[k] <= 1.4 && y <= ay + 1 });
@@ -180,6 +180,7 @@ const rockfacePixel = (x, y) => slantBlockPixel(ROCKFACE, x, y, { toneSalt: 321,
 function terrainPixel(T, kind, x, y) {
   if (kind === "face") return strataPixel(x, y);
   if (kind === "rockface") return rockfacePixel(x, y);
+  if (kind.startsWith("m-")) return measuredPixel(T, kind, x, y);
   const n = (hash2(x >> 3, y >> 3, 7) + hash2(x >> 2, y >> 2, 11)) / 2, fine = hash2(x >> 1, y >> 1, 13);
   if (kind === "rock") { // 大石的頂面：濕石、幾個亮點
     if (fine > 0.97) return [104, 124, 124];
@@ -207,6 +208,109 @@ function terrainPixel(T, kind, x, y) {
   return [10 * k, 13 * k, 19 * k];
 }
 
+// ───────────── 第六輪：量測地形的圖樣（three_measured.js 照 DARKCAVE_SCENE.measured 的 kind 名字要；舊房間的 relief 不用這幾種） ─────────────
+
+/** 岩塊頂面的石色（暗 → 亮）：大塊的明暗、低對比（規格：地表低對比、不要均勻的雜點）。 */
+const SLAB = [[22, 29, 38], [34, 44, 55], [44, 57, 67], [55, 71, 80], [72, 90, 96], [98, 116, 116]];
+const CRACK = [12, 16, 22];
+
+/**
+ * 一塊一塊的岩板（照 period 像素一圈接起來的格子（預設 64），每格 size 像素、中心抖動）：回傳 { tone（這一塊的明暗 0–1）, edge（離縫多近：0＝縫上）, ux, uy（離中心的方向，算受光的斜邊） }。
+ * 礦潮穴量測地形的岩塊頂面、地形底面都用它（不同大小與種子）。
+ */
+function slabCell(x, y, size, salt, period = 64) {
+  const n = period / size, gx = Math.floor(x / size), gy = Math.floor(y / size);
+  let d1 = 1e9, d2 = 1e9, best = null;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    const cx = gx + i, cy = gy + j, wx = ((cx % n) + n) % n, wy = ((cy % n) + n) % n;
+    const px = (cx + 0.2 + hash2(wx, wy, salt) * 0.6) * size, py = (cy + 0.2 + hash2(wy, wx, salt + 1) * 0.6) * size;
+    const d = Math.hypot(x + 0.5 - px, y + 0.5 - py);
+    if (d < d1) { d2 = d1; d1 = d; best = { wx, wy, px, py }; } else if (d < d2) d2 = d;
+  }
+  return { tone: hash2(best.wx, best.wy, salt + 2), edge: d2 - d1, ux: (x + 0.5 - best.px) / size, uy: (y + 0.5 - best.py) / size };
+}
+
+/**
+ * 量測地形的四種圖樣（x、y＝圖樣裡的像素 0–63）：
+ *   m-rock＝岩塊（地標壓進來的、陡一點的岩坡）的頂面：大塊的岩板、板與板之間暗的縫、受光的左上斜邊，偶爾一點淺金礦脈（不是一片藍色雜點）；
+ *   m-ground＝平緩的地面與量不到的地方：深石色的碎石地，幾大片明暗（比岩塊暗、比地板暗）；
+ *   m-low＝低一層的洞底：同 m-ground 再暗一點、碎石多；
+ *   m-deep＝很深的地方（地形的底面）：暗的大岩板＋零星的冷光點——比霧亮一點，看得出是往下很深的洞底，不是一片黑。
+ */
+function measuredPixel(T, kind, x, y) {
+  const fine = hash2(x >> 1, y >> 1, 401);
+  const T64 = (Math.PI * 2) / 64, wx = x + 2.5 * Math.sin(y * T64 * 2 + 1) + 1.5 * Math.sin(y * T64 * 5), wy = y + 2.5 * Math.sin(x * T64 * 3 + 2) + 1.5 * Math.sin(x * T64 * 7); // 縫彎彎曲曲（天然的裂，不是鋪石）
+  const W = (v) => ((v % 64) + 64) % 64;
+  if (kind === "m-rock") {
+    const c = slabCell(W(wx), W(wy), 16, 403);
+    if (c.edge < 1.1) return CRACK; // 縫
+    let t = 1 + Math.floor(c.tone * 2.6); // 1–3
+    if (c.edge < 2.4 && c.ux + c.uy < -0.05) t += 1; // 受光的左上斜邊
+    else if (c.edge < 2.4 && c.ux + c.uy > 0.15) t -= 1; // 背光的右下斜邊
+    if (fine > 0.995) return SLAB[5]; // 濕亮點
+    const vein = Math.abs(((x + y * 0.5) % 32) - 16) < 0.6 && hash2(x >> 3, y >> 3, 407) > 0.93;
+    if (vein) return [124, 106, 74];
+    return SLAB[Math.max(0, Math.min(4, t))];
+  }
+  if (kind === "m-deep") {
+    const c = slabCell(W(wx), W(wy), 16, 411);
+    if (hash2(x, y, 413) > 0.996) return [80, 140, 150]; // 很遠的礦晶反光
+    if (c.edge < 1.2) return [14, 18, 25];
+    const t = c.tone * 0.6 + (c.ux + c.uy < 0 && c.edge < 2.5 ? 0.3 : 0) + fine * 0.1;
+    return t > 0.75 ? [44, 56, 68] : t > 0.45 ? [36, 46, 58] : [28, 37, 48];
+  }
+  // m-ground／m-low：碎石地（一顆一顆的小石頭有亮的上緣）＋幾大片明暗
+  const low = kind === "m-low", patch = hash2(x >> 4, y >> 4, 421) * 0.6 + hash2((x + 8) >> 3, (y + 8) >> 3, 423) * 0.4;
+  const p = slabCell(W(wx), W(wy), 8, 425), pebble = p.tone > (low ? 0.62 : 0.74) && p.edge > 1.2; // 小石頭：不規則的小塊（不是排成格子的方點）
+  if (pebble && p.uy < -0.18) return low ? [58, 74, 82] : [66, 84, 92]; // 石頭的上緣受光
+  if (pebble) return low ? [34, 44, 54] : [40, 52, 62];
+  const b = T.floor[Math.min(3, 1 + Math.floor(patch * 2.4 + fine * 0.3))], m = low ? 0.82 : 0.95;
+  return [b[0] * m, b[1] * m, b[2] * m];
+}
+
+/** 量測地形「往下很深的洞底」從這麼低（單位，跟地板比）開始、離地板至少這麼遠才長東西；每格 DEEP_STEP 單位一個候選點。發光的礦晶一間房最多 DEEP_LIGHTS 個。 */
+const DEEP_BELOW = -6, DEEP_DIST = 3, DEEP_STEP = 3, DEEP_LIGHTS = 8;
+/**
+ * 量測地形的深處（地形底面、低一層很深的洞底）：照雜湊稀稀放石筍（2 成）與發光的礦晶（6%，最多 DEEP_LIGHTS 個）——擺放資料的物件格式（placeObjects 用）。
+ * 只是裝飾：不碰模擬、不改地形；離地板 DEEP_DIST 以上（頂端蓋進地板的由 scenery.js 的決定 41 拿掉）。
+ */
+function deepGrowth(ter, seed) {
+  const out = [], { cell, x0, y0, cols, rows } = ter;
+  let lights = 0;
+  for (let gy = y0 + 1, j = 0; gy < y0 + (rows - 1) * cell - 1; gy += DEEP_STEP, j++) for (let gx = x0 + 1, i = 0; gx < x0 + (cols - 1) * cell - 1; gx += DEEP_STEP, i++) {
+    const x = gx + (hash2(i, j, seed + 71) - 0.5) * DEEP_STEP * 0.8, y = gy + (hash2(i, j, seed + 72) - 0.5) * DEEP_STEP * 0.8, k = vertexAt(ter, x, y);
+    if (k < 0 || ter.walk[k] || ter.heights[k] > DEEP_BELOW || ter.dist[k] < DEEP_DIST) continue;
+    const r = hash2(i, j, seed + 73);
+    if (r < 0.2) out.push({ k: "stalactite", n: "DeepStal", x, y, w: 1.2 + hash2(j, i, seed + 74) * 1.6, d: 1, a: 0, h: 2.5 + hash2(i, j, seed + 75) * 3, b: 0 });
+    else if (r < 0.26 && lights < DEEP_LIGHTS) { lights++; out.push({ k: "crystal", n: r < 0.23 ? "DeepCrystalBlue" : "DeepCrystalPurple", x, y, w: 1.2 + hash2(j, i, seed + 76), d: 1, a: 0, h: 1.4 + hash2(i, j, seed + 77) * 1.2, b: 0 }); }
+  }
+  return out;
+}
+/** 深處的石筍照擺放資料的石筍畫；礦晶照名字的顏色、發冷光（look 的規則，h ≥ 1 才發光）。 */
+const DEEP_LOOK = (o) => look(o);
+
+/** 地板的明暗圖（量測地形的 measured.floorTile）：256 像素（16 單位）一圈。 */
+const FLOOR_TILE = 256;
+let floorTileCache = null;
+/**
+ * 量測地形的地板乘上的明暗（three_measured.js）：舊畫面的地面圖是一片藍色的雲斑，這裡加上一大塊一大塊的岩板（約 2.5 單位）——
+ * 板與板之間細的暗縫（縫的右下多一像素的影）、每塊板稍微亮暗不同、幾片濕的暗斑。低對比（0.82–1.04），角色與預警照樣清楚。
+ */
+function floorTile() {
+  if (floorTileCache) return floorTileCache;
+  const S = FLOOR_TILE, mul = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const T = (Math.PI * 2) / S, wx = x + 4 * Math.sin(y * T * 3 + 1) + 2 * Math.sin(y * T * 11), wy = y + 4 * Math.sin(x * T * 4 + 2) + 2 * Math.sin(x * T * 9); // 縫彎彎曲曲（不是鋪好的地磚）
+    const c = slabCell(((wx % S) + S) % S, ((wy % S) + S) % S, 40, 431, S);
+    const damp = hash2(x >> 5, y >> 5, 433) * 0.5 + hash2((x + 16) >> 4, (y + 16) >> 4, 435) * 0.5; // 濕的暗斑（大的、軟的）
+    let m = 0.96 + c.tone * 0.08 - (damp > 0.78 ? 0.05 : 0);
+    if (c.edge < 1) m = 0.82; // 縫
+    else if (c.edge < 2 && c.ux + c.uy < 0) m *= 0.92; // 縫的影（板的左上那一邊，光從左上來）
+    mul[y * S + x] = m;
+  }
+  return (floorTileCache = { size: S, mul });
+}
+
 /** 小碎石（地面小物）：地板外那一圈平地上，自己的種子（不插進 planGround 那一串）。 */
 function gravel({ seed, terrain: ter, atlas, px: PX }) {
   const { next: rng } = createVisualRng((seed ^ 0xdca7e) >>> 0), out = [];
@@ -222,9 +326,21 @@ function gravel({ seed, terrain: ter, atlas, px: PX }) {
   return out;
 }
 
+/** 光與霧：dof＝架子上的岩塊頂端接近地板，不糊（issue #60）。舊房間（手做的 cave_*）照這一組。 */
+const LIGHT = { fog: { color: [0.065, 0.085, 0.115], max: 0.5, belowMax: 0.8 }, dof: { pitNear: 3, pitFar: 10 } };
+/**
+ * 量測地形的房間（原版房間）：往下很深的地方（地形底面，0045 北邊低 40、0123 低 40）原本被 0.8 的近黑霧整片吃掉＝一大片黑（規格：不能用大面積黑暗蓋住地形）。
+ * 霧偏藍、亮一點、往下最多 0.55：洞底的岩板與礦晶反光看得出來，越深越朦朧。
+ */
+const MEASURED_LIGHT = { fog: { color: [0.075, 0.1, 0.14], max: 0.45, belowMax: 0.55 }, dof: { pitNear: 3, pitFar: 10 } };
+
 export const DARKCAVE_SCENE = {
   // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
-  plants: Object.freeze({ leaf: ["#0f1a1c", "#16262a", "#20363a", "#2c4a4c", "#3e6260", "#5e8a82"], rim: ["#6f9a96", "#a9c6bc"], bark: ["#2a1f18", "#46342a", "#6a503c", "#8a6c50", "#a08466"], outline: "#080b10", flower: ["#b89a5e", "#d7b779", "#5fb4ba"], rock: ["#18202b", "#2e3c4a", "#3e5160", "#6b8a8b"], cap: ["#2a4048", "#41646a", "#a9c6bc"] }), // 量測擺件（第六輪 measured_props.js）的色盤：葉暗 → 亮、亮邊、樹皮、外框、花、岩、菇傘
+  // 量測擺件（第六輪 measured_props.js）的色盤：葉暗 → 亮、亮邊、樹皮、外框、花、岩、菇傘；painter＝視覺包的樹、灌木、菇畫成穴菇（不是森林的圓樹冠）；
+  // landmarkTreeMax＝視覺包地標裡外框超過 24 單位的「樹」不放（上百單位的洞窟網格，不是一棵樹：0045、0123、0124）
+  plants: Object.freeze({ leaf: ["#0f1a1c", "#16262a", "#20363a", "#2c4a4c", "#3e6260", "#5e8a82"], rim: ["#6f9a96", "#a9c6bc"], bark: ["#2a1f18", "#46342a", "#6a503c", "#8a6c50", "#a08466"], outline: "#080b10", flower: ["#b89a5e", "#d7b779", "#5fb4ba"], rock: ["#18202b", "#2e3c4a", "#3e5160", "#6b8a8b"], cap: ["#2a4048", "#41646a", "#a9c6bc"], painter: paintCaveGrowth, landmarkTreeMax: 24 }),
+  // 量測地形（three_measured.js）：45° 的岩坡也貼岩層（地板旁邊最陡 45°，原本 52° 以上才貼，岩坡都是一片平的雜點）；每種頂點用礦潮穴自己的圖樣（m-…，舊房間的 relief 不變）
+  measured: { faceNy: 0.8, kinds: { ground: "m-ground", rock: "m-rock", low: "m-low", deep: "m-deep", face: "face" }, deepBelow: 7, floorTile },
   about: {
     title: "礦潮穴",
     text: "濕冷的礦坑。地板照地形補充包：北、東、西多半是一層一層冷色岩層的岩壁（比地板明顯高），真的往下的地方是低一層的洞底、石筍從那裡長上來；外面量不到地面的地方是深坑（往下沉進暗霧、不種東西）。鏡頭那一側往下一層架子，塞滿頂端接近地板的岩塊與石筍。大的岩石是粗塊面的 3D，能走的鷹架與橋是木板，下面是坑底。",
@@ -232,7 +348,8 @@ export const DARKCAVE_SCENE = {
       "補充包把一半的邊判成「往下的崖」，大多是內外量到同一個低的面（基準面）：照補充包往下，畫成低一層的洞底；往上的牆、真的深坑也照補充包。改成北、東、西高起來只要把 BASE_PLANE 換成 \"unresolved\"（對照圖 docs/img/hd2d/r40/r40_ab_*）。",
       "石筍、礦晶、岩石、岩柱、坑道支架、礦架、鐵籠重畫：滴水環、晶面與亮稜、岩層紋、鐵片與鏽；洞窟自己的植物是灰藍的穴菇叢（不發光）。只有青、紫、白的礦晶發冷光。",
       "首領房與前廳原本的書架畫成礦架、籠子畫成鐵籠、折梯畫成木梯；從洞頂垂下來的鐘乳石不畫。",
-      "首領房外圍一圈塌陷礦井（斷掉的支架、高岩柱），南邊入口那一段不放；起點加採掘棚、商人旁加黃銅秤（四周都是深坑的商人房放在地板邊）。",
+      "首領房外圍一圈塌陷礦井（被崩落的岩塊堵住的礦井口、高岩柱），南邊入口那一段不放；起點加採掘棚、商人旁加黃銅秤（四周都是深坑的商人房放在地板邊）。",
+      "量測地形的房間（第六輪）：岩坡貼岩層、岩塊頂面是一塊一塊有縫的岩板、地板加上大塊岩板的細縫；往下很深的地方（地形的底面）是藍色的霧裡看得到的洞底岩板、石筍與幾顆發光的礦晶，不再是一片黑；視覺包的樹與灌木畫成巨大的穴菇與小穴菇叢，上百單位大的洞窟網格不當成樹。",
     ],
   },
   plant(ctx) {
@@ -244,8 +361,10 @@ export const DARKCAVE_SCENE = {
     const shaft = placeObjects(ctx, bossShaft(ctx), SHAFT_LOOK, { idPrefix: "shaft" });
     const marks = placeObjects(ctx, landmarks(ctx), (o) => (o.k === "shed" ? SHED : SCALE), { idPrefix: "landmark" });
     const ter = ctx.terrain;
-    const blocked = (x, y) => { const k = vertexAt(ter, x, y); return ter.mat?.[k] === 1 || ter.low?.[k] === 1 || ter.surf?.[k] === SURF.FOG; }; // 大石上、坑底、深坑裡不種
-    const avoid = (x, y, half) => placed.avoid(x, y, half) || shaft.avoid(x, y, half) || marks.avoid(x, y, half) || blocked(x, y);
+    const deep = ter.measured ? placeObjects(ctx, deepGrowth(ter, ctx.seed), DEEP_LOOK, { idPrefix: "fill" }) : null; // 量測地形：往下很深的洞底稀稀長石筍與發光的礦晶（看得出深度與形狀，不是一片黑）
+    // 大石上、坑底、深坑裡不種；量測地形的岩塊（地標壓進來的大片岩石，0045 東北那一大塊）上面照樣長石筍與岩塊（不然是一片光禿的平台）
+    const blocked = (x, y) => { const k = vertexAt(ter, x, y); return (!ter.measured && ter.mat?.[k] === 1) || ter.low?.[k] === 1 || ter.surf?.[k] === SURF.FOG; };
+    const avoid = (x, y, half) => placed.avoid(x, y, half) || shaft.avoid(x, y, half) || marks.avoid(x, y, half) || !!deep?.avoid(x, y, half) || blocked(x, y);
     fillScenery(ctx, FILL, { avoid, shelf: true });
     rimFill(ctx, avoid, { cells: RIM, edge: (k) => ter.surf?.[k] === SURF.FOG });
   },
@@ -253,6 +372,6 @@ export const DARKCAVE_SCENE = {
   relief: darkcaveRelief,
   structureColors: STRUCTURE_COLORS,
   clutter: { extra: gravel }, // 草叢照舊畫面的主題顏色（暗青苔，zone_darkcave.js 的 tufts）
-  light: { fog: { color: [0.065, 0.085, 0.115], max: 0.5, belowMax: 0.8 }, dof: { pitNear: 3, pitFar: 10 } }, // dof：架子上的岩塊頂端接近地板，不糊（issue #60）
+  light: (room) => (room.specRoom ? MEASURED_LIGHT : LIGHT),
   snapshot: { room: "room.spec_0117", seed: 4140 },
 };

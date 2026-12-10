@@ -50,6 +50,7 @@ export function plantMeasured(ctx, vis, { pal = FOREST_PLANTS, theme = "forest" 
     if (l.k !== "tree" || l.f) return;
     const [ax, ay, bx, by, lo, hi] = l.b, h = Math.min(9, hi - lo), w = Math.min(6, h * 0.75, Math.max(bx - ax, by - ay)); // 外框很大的（多半是幾棵樹一個網格）縮成一棵正常大小的樹
     if (h < 1) return;
+    if (pal.landmarkTreeMax && Math.max(bx - ax, by - ay) > pal.landmarkTreeMax) return drop(ctx, `lm:${i}`, { x: (ax + bx) / 2, y: (ay + by) / 2 }, "huge"); // 色盤的 landmarkTreeMax（選用）：外框比這個大的「樹」不是一棵樹（礦潮穴：上百單位的洞窟網格），不放
     const x = (ax + bx) / 2, y = (ay + by) / 2;
     const why = vertex(ter, x, y) < 0 ? "offGrid" : onWalk(ter, x, y) ? "walk" : taken(x, y, w) ? "taken" : blocksExit(x, y) ? "exit" : null;
     if (why) return drop(ctx, `lm:${i}`, { x, y }, why);
