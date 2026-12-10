@@ -22,6 +22,8 @@ import { sharedContent, emptyRoom, advance, idle } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 import { walkCells, edgeCells, focusFor, standSpots, rayHit, screenBox, zoneRoomIds, zoneRuleTests } from "./hd2d_zone_rules.mjs"; // 看畫面的幾何工具（各區共用，#39）
 import { retire } from "./hd2d_retired.mjs";
+import { describeView } from "./hd2d_zone_rules.mjs";
+import { floorIntrusion, INTRUDE_MAX } from "../src/render/hd2d/measured_props.js";
 
 const content = sharedContent();
 const zone = content.get("zone.duskhusk");
@@ -396,5 +398,32 @@ export default retire("hd2d_terrain", {
       view.render(w2, DT, "game");
       t.ok(backend.last.scenery !== [...seen][0] && backend.last.scenery.key.startsWith(roomIds[3]), "換房重建");
     } finally { fake.restore(); }
+  },
+
+  // ───── 第六輪的細部美術（量測地形的房間；0156 使用者看過，不動） ─────
+  "量測地形很深的谷底不是一片灰霧：0162、0163、0164、0176、0181 的谷底有苔石與發光的菇（每間最多 6 叢光），都在低 7 以下、離地板 3 以上、頂端不蓋進地板；0156 沒有": (t) => {
+    for (const room of ["room.spec_0162", "room.spec_0163", "room.spec_0164", "room.spec_0176", "room.spec_0181"]) {
+      const sc = buildScenery(worldOf(room), { atlas: createAtlas() }), ter = sc.terrain, deep = sc.trees.filter((b) => b.id.startsWith("deep:"));
+      const lit = deep.filter((b) => b.light), rocks = deep.filter((b) => b.kind === "rock");
+      t.ok(ter.measured && rocks.length >= 5, `${room}：谷底的苔石 ${rocks.length} 顆`);
+      t.ok(lit.length >= 1 && lit.length <= 6 && lit.every((b) => b.kind === "fungus"), `${room}：發光的菇 ${lit.length} 叢`);
+      t.ok(deep.every((b) => { const k = vertexAt(ter, b.foot.x, b.foot.y); return !ter.walk[k] && ter.heights[k] <= -7 && ter.dist[k] >= 3; }), `${room}：都在谷底`);
+      t.ok(deep.every((b) => floorIntrusion(ter, b) <= INTRUDE_MAX), `${room}：頂端不蓋進地板`);
+    }
+    t.eq(buildScenery(worldOf("room.spec_0156"), { atlas: createAtlas() }).trees.filter((b) => b.id.startsWith("deep:")).length, 0, "0156 沒有谷底，不放");
+  },
+
+  "被地板包住的坑（0171 中間低 3）：坑底有苔石（不是一個空的暗色方盒），都在坑裡、不在地板上": (t) => {
+    const sc = buildScenery(worldOf("room.spec_0171"), { atlas: createAtlas() }), ter = sc.terrain, pit = sc.trees.filter((b) => b.id.startsWith("deep:"));
+    t.ok(pit.filter((b) => b.kind === "rock").length >= 4, `坑裡的苔石 ${pit.filter((b) => b.kind === "rock").length} 顆`);
+    t.ok(pit.every((b) => { const k = vertexAt(ter, b.foot.x, b.foot.y); return ter.enclosed[k] && !ter.walk[k] && ter.heights[k] < -1.5; }), "都在坑裡");
+  },
+
+  "霧只在量測地形的房間變：原版房間往下的霧最多 0.45（谷底看得到）、霧的顏色與遠處的霧照舊；手做的舊房間照舊 0.7": (t) => {
+    const fogOf = (room) => describeView(emptyRoom({ room, seed: 1, encounter: "none" }), 1).post.fog;
+    const spec = fogOf("room.spec_0163"), old = fogOf("room.grove_crossing");
+    t.eq(old.belowMax, 0.7, "舊房間的往下的霧（預設）");
+    t.eq(spec.belowMax, 0.45, "量測房間的往下的霧");
+    t.eq(JSON.stringify([spec.color, spec.max]), JSON.stringify([old.color, old.max]), "霧的顏色與遠處的霧一樣");
   },
 });
