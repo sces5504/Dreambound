@@ -7,7 +7,7 @@ import { placeObjects, dropUnfit, standable, arenaRing } from "../hd2d/placed.js
 import { fillScenery, SCENERY_LEAN, PIT_SHADE, billboard, useCell } from "../hd2d/scenery_fill.js";
 import {
   paintKrummholz, paintPlumeGrass, paintCushion, paintIsleRock, paintArcadeColumn, paintWindStone, paintOrb,
-  paintBossMast, paintStartFlag, paintUnderCloud, paintChip,
+  paintBossMast, paintStartFlag, paintUnderCloud, paintChip, paintSkyPlant,
 } from "./zone_sky_scene_sprites.js";
 import { paintWindLamp } from "./zone_sky_props.js";
 import PLACEMENTS from "../../content/scene_placements/windmast.js";
@@ -171,6 +171,7 @@ function skyRelief(room) {
  *   cliff＝低一層的島台、架子、空隙底：比土坡暗的草地夾碎石；deep＝暗的天色。
  */
 function terrainPixel(T, kind, x, y) {
+  if (kind.startsWith("m-")) return measuredPixel(kind, x, y);
   const n = (hash2(x >> 3, y >> 3, 7) + hash2(x >> 2, y >> 2, 11)) / 2, fine = hash2(x >> 1, y >> 1, 13);
   if (kind === "moss") return turfPixel(x, y, n, fine, 1);
   if (kind === "cliff") return turfPixel(x, y, n, fine, 0.74);
@@ -238,6 +239,48 @@ function facetPixel(x, y, P, salt) {
   return streak ? P[Math.max(0, tone - 1)] : hash2(x >> 1, y >> 1, salt + 97) > 0.9 ? P[Math.min(4, tone + 1)] : P[tone];
 }
 
+// ───────────── 第六輪：量測地形的圖樣（three_measured.js 照 SKY_SCENE.measured 的 kind 名字要；舊房間的 relief 不用這幾種） ─────────────
+
+/** 64 像素一圈接得起來的平滑雜訊（0–1）：cell＝格的像素（64 要整除）。給大片、軟的明暗（不是一格一格的方塊）。 */
+function softNoise(x, y, cell, salt) {
+  const n = 64 / cell, gx = Math.floor(x / cell), gy = Math.floor(y / cell), fx = x / cell - gx, fy = y / cell - gy;
+  const h = (i, j) => hash2(((i % n) + n) % n, ((j % n) + n) % n, salt), sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  return (h(gx, gy) * (1 - sx) + h(gx + 1, gy) * sx) * (1 - sy) + (h(gx, gy + 1) * (1 - sx) + h(gx + 1, gy + 1) * sx) * sy;
+}
+/** 雲頂的起伏（0–1）：三種大小的平滑雜訊疊起來。 */
+const billow = (x, y, salt) => softNoise(x, y, 32, salt) * 0.55 + softNoise(x, y, 16, salt + 1) * 0.3 + softNoise(x, y, 8, salt + 2) * 0.15;
+
+/** 雲海的色階（暗 → 亮）：比地板暗一點、偏藍（可走的地板要一眼分得出來）；深處那一組更淡、對比更低（接近往下的霧）。 */
+const CLOUD = [[90, 110, 140], [104, 124, 153], [119, 138, 166], [136, 153, 180], [154, 169, 194]];
+const SKY_DEEP_TONES = [[96, 116, 146], [106, 126, 155], [117, 136, 164], [128, 146, 172]];
+
+/**
+ * 量測地形的四種圖樣（x、y＝圖樣裡的像素 0–63）：
+ *   m-turf＝島頂的草皮（同 moss 的斜草紋，但明暗是大片軟的，不是 8 像素一格的方塊；沒有米白的穗點——圖樣每 4 單位重複，一大片平地上點會排成格子）；
+ *   m-rock＝島岩的頂面（灰藍的風化岩夾小片的地衣，亮度跟草皮接近：頂點在草皮與岩之間切換時不會變成棋盤格）；
+ *   m-cloud＝島外量不到地面、比地板低的那一片（不明地面）與低處：雲海的頂（一團團軟的起伏，左上受光、右下背光；比地板暗一點）；
+ *   m-sky＝很深的地方（地形底面、−6 以下的低處）：更淡的雲與天色，越深交給霧。
+ */
+function measuredPixel(kind, x, y) {
+  if (kind === "m-turf" || kind === "m-rock") {
+    const patch = softNoise(x, y, 16, 501) * 0.65 + softNoise(x, y, 8, 502) * 0.35, fine = hash2(x >> 1, y >> 1, 503);
+    if (kind === "m-rock") {
+      const lichen = softNoise(x, y, 16, 505) * 0.5 + softNoise(x, y, 8, 506) * 0.5 > 0.67; // 地衣：一小片一小片（不是重複的大斑）
+      const m = 0.84 + patch * 0.24 + (fine > 0.92 ? 0.08 : 0);
+      return lichen ? [66 * m, 92 * m, 80 * m] : [76 * m, 86 * m, 98 * m];
+    }
+    const blade = (x - (y >> 2) + hash2(y >> 2, x >> 3, 83) * 4) & 3; // 斜的草紋（同 moss）
+    const t = blade === 0 ? 1.1 : blade === 3 ? 0.88 : 1, m = (0.8 + patch * 0.22 + fine * 0.04) * t;
+    return [56 * m, 82 * m, 70 * m];
+  }
+  const deep = kind === "m-sky", b = billow(x, y, deep ? 521 : 511), lit = b - billow((x + 3) & 63, (y + 3) & 63, deep ? 521 : 511); // 左上受光：跟右下那一點比
+  const P = deep ? SKY_DEEP_TONES : CLOUD, t = b * (deep ? 0.55 : 0.7) + lit * 1.8 + (hash2(x, y, 513) - 0.5) * 0.06; // 低對比：圖樣每 4 單位重複一次，對比高會看出一排排的花紋
+  return P[Math.max(0, Math.min(P.length - 1, Math.floor(t * P.length)))];
+}
+
+/** 量測地形「很深的地方」從比地板低這麼多開始（同 SKY_SCENE.measured.deepBelow）：島底下真正往下的地方（0073–0076 的 −6、0064–0066 的 −50）。 */
+const SKY_DEEP = 5;
+
 /** 灰藍碎石與帆布屑（地面小物）：地板外那一圈平地上，自己的種子（不插進 planGround 那一串）。 */
 function chips({ seed, terrain: ter, atlas, px: PX }) {
   const { next: rng } = createVisualRng((seed ^ 0x3c1a7) >>> 0), out = [];
@@ -255,7 +298,11 @@ function chips({ seed, terrain: ter, atlas, px: PX }) {
 
 export const SKY_SCENE = {
   // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
-  plants: Object.freeze({ style: "conifer", leaf: ["#121c24", "#1b2c36", "#26404a", "#355a60", "#4f7c7a", "#7aa59d"], rim: ["#93b39a", "#cdd2bf"], bark: ["#221e1e", "#3c3532", "#5c534b", "#857a6c", "#aca291"], outline: "#0a0e14", flower: ["#c9c1a0", "#ece3bd", "#9a9274"], rock: ["#2e3848", "#465364", "#647384", "#aebbbf"], cap: ["#3e4858", "#82908e", "#cdd2bf"] }), // 量測擺件（第六輪 measured_props.js）的色盤：葉暗 → 亮、亮邊、樹皮、外框、花、岩、菇傘
+  plants: Object.freeze({ style: "conifer", leaf: ["#121c24", "#1b2c36", "#26404a", "#355a60", "#4f7c7a", "#7aa59d"], rim: ["#93b39a", "#cdd2bf"], bark: ["#221e1e", "#3c3532", "#5c534b", "#857a6c", "#aca291"], outline: "#0a0e14", flower: ["#c9c1a0", "#ece3bd", "#9a9274"], rock: ["#2e3848", "#465364", "#647384", "#aebbbf"], cap: ["#3e4858", "#82908e", "#cdd2bf"], painter: paintSkyPlant, noFlip: true, marginFill: false, landmarkTreeMax: 10 }),
+  // ↑ 量測擺件（第六輪 measured_props.js）的色盤：葉暗 → 亮、亮邊、樹皮、外框、花、岩、菇傘；painter＝視覺包的植物畫成風穗草、雲苔墊、風草、風剪松（不是圓的灌木與小球）；
+  //   noFlip＝不左右翻（風從西邊吹，一律往東）；marginFill: false＝視覺包範圍外不補植物（範圍外量不到地面＝雲海）；landmarkTreeMax＝地標裡外框超過 10 單位的「樹」不放（真的樹 ≤ 6.1，再大的 20–440 單位是整座島的網格）
+  // 量測地形（three_measured.js）：45° 的島緣也貼岩層（faceNy 0.8）；每種頂點用這一區自己的圖樣（m-…，舊房間的 relief 不變）；比地板低 SKY_DEEP 以上用深處的圖樣
+  measured: { faceNy: 0.8, kinds: { ground: "m-turf", rock: "m-rock", low: "m-cloud", deep: "m-sky", face: "face" }, deepBelow: SKY_DEEP },
   about: {
     title: "風桅群島",
     text: "浮在雲上的島：不能走的邊緣照地形補充包長——往上是一層層灰藍岩層、帶斜裂面的島岩壁，往下是低一層的島台，鏡頭那一側往下一層架子塞滿島底的岩塊與風剪松；補充包「沒支撐的邊」是雲海的空隙，往下沉進淡藍的霧裡，只在深處飄幾朵雲。大岩壓進地形變成 3D。植物是這一區自己的：被西風削成旗形的風剪松、銀白的風穗草、青藍的雲苔墊；土坡頂是被風吹斜的草皮。",
@@ -264,6 +311,7 @@ export const SKY_SCENE = {
       "拱廊石柱照規格是一節節疊的，很多位置只剩上面幾節有碰撞器：同一個位置合成一根從地面立起的整根柱子（之前只畫貼地那幾節）。浮在半空的碎石照舊不畫。",
       "擋路的大圓球畫成貼地的星石（不畫的話地板上會有看不見的牆）；貼地的高柱畫成風蝕的立石。",
       "風從西邊吹：樹冠、草穗、旗子都往東。首領房外圍一圈掛破帆的斷桅；起點加風旗與風燈（站在地板外那一圈平地上）。",
+      "量測地形的房間（第六輪）：島外量不到地面、比地板低的那一片畫成雲海（一團團軟的雲頂、上面飄雲，島緣多幾朵把視覺包範圍的直線蓋掉），很深的地方是更淡的天色；島頂的草皮是大片軟的明暗；視覺包的植物畫成風穗草、雲苔墊、往東倒的風草與風剪松，一律往東、島外不補；上百單位的島網格不當成樹。",
     ],
   },
   plant(ctx) {
@@ -283,6 +331,14 @@ export const SKY_SCENE = {
     fillScenery(ctx, FILL_SHELF, { avoid: (x, y, half) => surfAt(ter, x, y) !== SURF.SHELF || bare(x, y) || taken(x, y, half), shelf: true, start: n });
     for (const b of ctx.trees) if (b.kind === "tree" || b.kind === "flag" || b.kind === "grass") b.flipX = false; // 風從西邊吹：樹冠、草穗、風旗一律往東（不照雜湊翻）
     // ④雲海的空隙（沒支撐的邊）：只在深處飄幾朵雲；⑤遠處的雲堤（島的高處與低一層的島台沒進雲裡）
+    if (ter.measured) { // 量測地形（第六輪）沒有表面分類：雲照高度放——比地板低的雲海那一片上一團團的雲（不放在島頂的草皮上），很深的地方只放頂端在地板 1.8 以下的雲
+      plantClouds(ctx, BANK_CLOUDS, { step: 3.5, keep: 0.45, cluster: 0.55, where: (x, y, k) => ter.low[k] === 1 && ter.heights[k] > -SKY_DEEP && ter.dist[k] >= 3, shade: 0.86, idPrefix: "bank", salt: 437 });
+      plantClouds(ctx, GAP_CLOUDS, { step: 3, keep: 0.6, cluster: 0.62, where: (x, y, k) => ter.heights[k] <= -SKY_DEEP && ter.dist[k] >= 3, top: GAP_CLOUD_TOP, shade: PIT_SHADE, idPrefix: "under", salt: 431 });
+      // 島緣：視覺包的高度資料是一個矩形，範圍外量不到＝雲海，島的邊會是一條直線——沿著島緣（2 單位內有比雲海高的地）多放幾朵雲，把直線蓋掉一些
+      const nearIsle = (x, y) => [[2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dy]) => ter.heightAt(x + dx, y + dy) > -1.2);
+      plantClouds(ctx, BANK_CLOUDS, { step: 2.6, keep: 0.5, where: (x, y, k) => ter.low[k] === 1 && ter.heights[k] > -SKY_DEEP && ter.dist[k] >= 3 && nearIsle(x, y), shade: 0.86, idPrefix: "far", salt: 443 });
+      return;
+    }
     plantClouds(ctx, GAP_CLOUDS, { step: 3, keep: 0.6, cluster: 0.62, where: (x, y, k) => ter.surf?.[k] === SURF.FOG && ter.dist[k] >= 3, top: GAP_CLOUD_TOP, shade: PIT_SHADE, idPrefix: "under", salt: 431 });
     plantClouds(ctx, BANK_CLOUDS, { step: 3.5, keep: 0.55, cluster: 0.55, where: (x, y, k) => ter.rise[k] && ter.dist[k] >= CLOUD_BANK_DIST + 1 && ter.surf?.[k] !== SURF.FOG, idPrefix: "bank", salt: 437 });
   },

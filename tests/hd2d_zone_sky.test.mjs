@@ -14,6 +14,7 @@ import PLACEMENTS from "../src/content/scene_placements/windmast.js";
 import { zoneRuleTests, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { retire } from "./hd2d_retired.mjs";
 import { MEASURED_STAND } from "../src/render/hd2d/placed.js";
+import { createHash } from "node:crypto";
 
 const content = sharedContent();
 const zone = content.get("zone.windmast");
@@ -209,6 +210,45 @@ export default retire("hd2d_zone_sky", {
       const d = describeView(emptyRoom({ room: id, seed: 1, encounter: "none" }), 2);
       t.ok(d && d.scenery, `${id}`);
     }
+  },
+
+  // ───────────── 第六輪：量測房間的細部美術（2026-12-10；只改量測房間的樣子，舊房間的圖樣與光不變） ─────────────
+
+  "量測房間：比地板低、量不到地面的那一片是雲海（m-cloud：淡藍、比島頂的草皮亮），雲只放在雲海上、不放在島頂；島外不補植物": (t) => {
+    const T = themeOf({ theme: "sky" }), mean = (k) => { let r = 0, g = 0, b = 0; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const p = SKY_SCENE.terrainPixel(T, k, x, y); r += p[0]; g += p[1]; b += p[2]; } return [r, g, b].map((v) => v / 4096); };
+    const lum = (p) => p[0] * 0.3 + p[1] * 0.55 + p[2] * 0.15;
+    const M = SKY_SCENE.measured;
+    for (const k of [M.kinds.low, M.kinds.deep]) { const c = mean(k); t.ok(c[2] > c[0] + 20 && lum(c) > lum(mean(M.kinds.ground)) * 1.3, `${k} 的平均色 ${c.map(Math.round)}：要是淡藍的雲（比草皮 ${mean(M.kinds.ground).map(Math.round)} 亮）`); }
+    for (const room of ["room.spec_0070", "room.spec_0065", "room.spec_0062", BOSS_ROOM]) {
+      const { sc } = sceneryOf(room), ter = sc.terrain;
+      t.ok(ter.measured, `${room} 是量測地形`);
+      const clouds = sc.trees.filter((b) => b.kind === "cloud");
+      const onIsle = clouds.filter((b) => ter.heights[vertexOf(ter, b.foot.x, b.foot.y)] > -1.2);
+      t.ok(clouds.length >= 20 && !onIsle.length, `${room}：雲 ${clouds.length} 朵，站在島頂的 ${onIsle.slice(0, 4).map((b) => b.id).join("、")}`);
+      t.ok(!sc.trees.some((b) => b.id.startsWith("mf:")), `${room}：島外（視覺包範圍外＝雲海）補了植物`);
+    }
+  },
+
+  "量測房間：視覺包的植物畫成這一區的——細高的開花地被是風穗草（細長、不是小球）、全部不左右翻（風從西邊吹）；外框上百單位的地標「樹」不放": (t) => {
+    const { atlas, sc } = sceneryOf("room.spec_0062");
+    const plants = sc.trees.filter((b) => b.id.startsWith("m:"));
+    t.ok(plants.length > 500, `0062 的視覺包植物 ${plants.length}`);
+    t.ok(plants.every((b) => !b.flipX), `0062：左右翻的 ${plants.filter((b) => b.flipX).length} 棵`);
+    const tall = plants.filter((b) => b.frame.includes("vegetation_proto_016") && b.size.h >= 1); // 原型 016：0.31 寬、1.84 高的開花地被（預設畫法是一顆小圓球）
+    t.ok(tall.length > 100 && tall.every((b) => b.size.h > b.size.w), `0062：細高的開花地被 ${tall.length} 棵，畫成圓的 ${tall.filter((b) => b.size.h <= b.size.w).slice(0, 3).map((b) => `${b.frame} ${b.size.w.toFixed(2)}×${b.size.h.toFixed(2)}`).join("、")}`);
+    const f = atlas.peek(tall[0].frame), page = atlas.pages[f.page], S = atlas.pageSize; // 穗是米白的（不是灌木的青藍葉團）
+    let cream = 0;
+    for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const o = ((f.y + y) * S + f.x + x) * 4, [r, g, b, a] = page.data.subarray(o, o + 4); if (a > 128 && r > 180 && r > b + 30) cream++; }
+    t.ok(cream >= 2, `${tall[0].frame}：米白的穗 ${cream} 像素`);
+    for (const room of ["room.spec_0073", "room.spec_0074", "room.spec_0076", "room.spec_0084"]) t.ok(!sceneryOf(room).sc.trees.some((b) => b.id.startsWith("lm:")), `${room}：上百單位的島網格被當成樹`);
+    t.ok(sceneryOf("room.spec_0065").sc.trees.filter((b) => b.id.startsWith("lm:")).length >= 3, "0065 真的樹（外框 ≤ 6 單位）照放");
+  },
+
+  "量測房間的改動擋在量測房間：舊房間的地形圖樣（moss、cliff、face、rockface…）一個像素都沒變，光與霧是同一組": (t) => {
+    const T = themeOf({ theme: "sky" }), h = createHash("sha1");
+    for (const k of ["moss", "cliff", "face", "rockface", "rock", "pool", "deep"]) for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) h.update(SKY_SCENE.terrainPixel(T, k, x, y).map((v) => Math.round(v)).join(","));
+    t.eq(h.digest("hex").slice(0, 16), "c03f70f4c594cb54", "舊房間的圖樣（d03e30c 量的）");
+    t.eq(JSON.stringify(SKY_SCENE.light), JSON.stringify({ fog: { color: [0.42, 0.52, 0.64], max: 0.32, belowMax: 0.78 }, dof: { pitNear: 3, pitFar: 10 } }), "光與霧");
   },
 
   "同一個畫風：每一格景物的外緣是深色外框（雲除外）、不是亮的純色": (t) => {

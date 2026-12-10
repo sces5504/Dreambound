@@ -15,6 +15,8 @@ export const SKY_MARBLE = ["#262c38", "#3e4858", "#5e6a74", "#82908e", "#a7b2a6"
 /** 風剪松的針葉：被風與高空的冷光吹得發青的藍綠（6 階；尖端最亮那階接近規格的 #BED3CF）。 */
 export const SKY_NEEDLE = ["#121c24", "#1b2c36", "#26404a", "#355a60", "#4f7c7a", "#7aa59d"];
 const NEEDLE_TIP = "#b6cfc6";
+/** 量測擺件（風穗草、雲苔墊）的外框：比 SKY_OUTLINE 柔一點的深青灰（小的立牌外框佔一大半，太黑看起來像一隻隻黑鳥）。 */
+const SOFT_OUTLINE = "#1e282c";
 /** 風剪松的樹皮：被風吹白的灰褐（向風那一面幾乎是銀灰）。 */
 export const SKY_BARK = ["#221e1e", "#3c3532", "#5c534b", "#857a6c", "#aca291"];
 /** 風穗草的顏色：莖是灰黃、穗是米白（規格的 #ECE3BD）。 */
@@ -26,10 +28,13 @@ const PLUME = ["#4a4a3c", "#706c54", "#9a9274", "#c9c1a0", "#ece3bd"];
  * 風剪松（這一區的樹；補滿、低一層的地面、架子）：高空的強風把樹削成「旗形」——樹幹往東歪扭、向風（西）那一面只剩一兩根銀白的枯枝，
  * 枝葉一層層往東拖（每層是幾團重疊的針葉簇：上面受光、下緣暗、頂上幾根亮的針尖）。size：0＝矮（土坡上，約 3.5 單位）、1＝中、2＝高（低一層的地面與架子：根在地板下面，樹冠才冒到地板邊）。
  */
-export function paintKrummholz(variant, size = 1) {
-  const H = [56, 72, 96][size] + Math.round(hash2(variant, 1, 301) * 8), W = [52, 60, 72][size] + 8;
-  const b = new PixelBuffer(W, H + 4), base = H, cx = 16 + Math.round(hash2(variant, 2, 301) * 4);
-  const lean = [10, 13, 16][size] + Math.round(hash2(variant, 3, 301) * 5); // 樹頂往東偏幾像素
+export function paintKrummholz(variant, size = 1, fit = null) {
+  // fit（選用，第六輪量測擺件）：{ W, H } 像素的框——樹照這個高度畫、往東伸的長度跟著縮放（視覺包的樹要畫在原型量到的大小以內）；沒給＝原本的三種大小
+  const k = fit ? fit.H / [60, 76, 100][size] : 1;
+  const H = fit ? fit.H : [56, 72, 96][size] + Math.round(hash2(variant, 1, 301) * 8), W = fit ? fit.W : [52, 60, 72][size] + 8;
+  const b = new PixelBuffer(W, H + 4), base = H, cx = fit ? Math.round(W * 0.28) : 16 + Math.round(hash2(variant, 2, 301) * 4);
+  const lean = fit ? Math.round(([10, 13, 16][size] + hash2(variant, 3, 301) * 5) * Math.min(k, (W * 0.45) / 18)) : [10, 13, 16][size] + Math.round(hash2(variant, 3, 301) * 5); // 樹頂往東偏幾像素
+  const kr = fit ? Math.min(k, Math.max(0.4, (W - cx - lean - 6) / ([21, 25, 30][size] * 1.15))) : 1, kt = fit ? Math.min(k, 1.3) : 1; // 往東伸的長度、葉簇的厚度（fit 時照框縮放，不伸出框外）
   const top = Math.round(H * 0.08);
   // 樹幹：從根往上、往東彎（t^1.4），左右扭一點；根部寬、往上變細
   const trunkAt = (y) => { const t = (base - y) / (base - top); return cx + lean * Math.pow(t, 1.4) + Math.sin(t * 5 + variant) * 1.2; };
@@ -45,7 +50,7 @@ export function paintKrummholz(variant, size = 1) {
   // 向風那一面的枯枝（銀白、往西上方伸、斷掉）：一到兩根
   const snags = 1 + (hash2(variant, 4, 301) > 0.5 ? 1 : 0);
   for (let i = 0; i < snags; i++) {
-    const y0 = Math.round(top + (base - top) * (0.25 + i * 0.25 + hash2(variant, 5 + i, 301) * 0.1)), x0 = Math.round(trunkAt(y0)), len = 6 + Math.round(hash2(variant, 7 + i, 301) * 5);
+    const y0 = Math.round(top + (base - top) * (0.25 + i * 0.25 + hash2(variant, 5 + i, 301) * 0.1)), x0 = Math.round(trunkAt(y0)), len = Math.round((6 + Math.round(hash2(variant, 7 + i, 301) * 5)) * Math.min(1, kr));
     b.line(x0, y0, x0 - len, y0 - Math.round(len * 0.55), SKY_BARK[4], 1);
     b.set(x0 - len, y0 - Math.round(len * 0.55) - 1, SKY_BARK[3]);
     b.line(x0 - Math.round(len * 0.5), y0 - Math.round(len * 0.28), x0 - Math.round(len * 0.6), y0 - Math.round(len * 0.28) - 3, SKY_BARK[3], 1);
@@ -54,8 +59,8 @@ export function paintKrummholz(variant, size = 1) {
   const layers = size === 0 ? 3 : size === 1 ? 4 : 5, blobs = [];
   for (let p = 0; p < layers; p++) {
     const t = 0.3 + (p / (layers - 1)) * 0.66 + (hash2(variant, 40 + p, 301) - 0.5) * 0.06, y = base - (base - top) * t, x = trunkAt(y);
-    const reach = ((size === 2 ? 30 : size === 1 ? 25 : 21) * (1.08 - t * 0.55)) * (0.85 + hash2(variant, 11 + p, 301) * 0.3); // 這層往東伸多長
-    const thick = (size === 2 ? 5.6 : 4.6) * (1.1 - t * 0.35);
+    const reach = ((size === 2 ? 30 : size === 1 ? 25 : 21) * (1.08 - t * 0.55)) * (0.85 + hash2(variant, 11 + p, 301) * 0.3) * kr; // 這層往東伸多長
+    const thick = (size === 2 ? 5.6 : 4.6) * (1.1 - t * 0.35) * kt;
     const n = 3 + Math.round(reach / 9);
     for (let q = 0; q < n; q++) {
       const u = q / (n - 1), r = thick * (1 - u * 0.55) * (0.85 + hash2(p, q, variant + 313) * 0.3);
@@ -128,6 +133,82 @@ export function paintCushion(variant, w = 22) {
   }
   b.outline(SKY_OUTLINE);
   return { buf: b, ax: Math.round(cx), ay: h + 2 };
+}
+
+// ---------------------------------------------------------------- 第六輪：視覺包的植物（量測擺件）
+
+/**
+ * 量測擺件的畫法（量測擺件色盤的 painter；plant_sprites.js 的 paintPlant 呼叫，kind＝它的 shapeOf）：視覺包的植物畫成這一區自己的——
+ *   樹＝風剪松（照量到的高度）；細高的開花地被（視覺包最多的那一種，原型 016）與高的草＝風穗草；寬的開花地被＝雲苔墊夾幾根風穗；矮草＝往東倒的風草。
+ *   全部往東（風從西邊吹；色盤的 noFlip 讓它們不左右翻）；畫在 w×h 單位以內（南邊的規則照這個大小）。岩、菇回 null（照預設畫法）。
+ */
+export function paintSkyPlant(kind, w, h, seed) {
+  const W = Math.max(4, Math.round(w * 16)), H = Math.max(3, Math.round(h * 16)), v = seed % 97;
+  if (kind === "tree" || kind === "tall") return paintKrummholz(v, H < 64 ? 0 : H < 88 ? 1 : 2, { W: Math.max(22, Math.min(W, Math.round(H * 0.95))), H: Math.max(24, H - 4) });
+  if (kind === "grass") return paintWindGrass(v, W, Math.max(6, H)); // 高的草（原型 078，到 2.8 單位）也是一叢往東倒的草葉，最高的幾根頂上有穗
+  if (kind === "shrub") return W < H * 0.6 ? fitPlume(v, W, H) : fitCushion(v, W, H);
+  if (kind === "flower") return fitCushion(v, Math.max(8, W), Math.max(8, H));
+  return null;
+}
+
+/** 照框畫的風穗草：n 根從同一個根部散開的細莖、往東彎，頂上一束往東下垂的米白穗；W×H＝框的像素（細的原型 W 只有 5 像素：一小束）。 */
+function fitPlume(v, W, H) {
+  const n = Math.max(3, Math.min(7, 1 + Math.round(W / 4))), b = new PixelBuffer(W + 10, H + 3), base = H + 1, cx = Math.round(W * 0.4) + 1;
+  const tips = [];
+  for (let i = 0; i < n; i++) {
+    const s = n === 1 ? 0 : (i - (n - 1) / 2) / ((n - 1) / 2), hh = Math.max(4, H - 2 - Math.round(Math.abs(s) * H * 0.22 + hash2(v, 10 + i, 371) * H * 0.18));
+    const bend = Math.max(1, Math.round(W * 0.25 + hash2(v, 20 + i, 371) * 3));
+    let px = cx, py = base - 1;
+    for (let k = 0; k < hh; k++) { const t = k / hh; px = Math.round(cx + s * (0.5 + t * W * 0.35) + bend * t * t); py = base - 1 - k; b.set(px, py, t < 0.45 ? SKY_MOSS[3] : t < 0.8 ? PLUME[1] : PLUME[2]); }
+    tips.push([px, py, i]);
+  }
+  for (const [px, py, i] of tips) { // 穗：往東下垂的羽毛（上亮下暗）
+    const len = Math.max(2, Math.min(4, Math.round(H / 7) + Math.round(hash2(px, py, v + 373) * 2)));
+    for (let k = 0; k < len; k++) { const yy = py + Math.round(k * 0.45); b.set(px + k, yy, k < len - 1 ? PLUME[4] : PLUME[3]); if (k > 0 && k < len - 1) b.set(px + k, yy + 1, i % 2 ? PLUME[3] : PLUME[2]); }
+  }
+  for (let x = cx - 2; x <= cx + 2; x++) for (let y = base - 2; y <= base; y++) if (hash2(x, y, v + 375) > 0.3 && Math.abs(x - cx) < 3 - (base - y)) b.set(x, y, y === base ? SKY_MOSS[2] : SKY_MOSS[3]); // 根部的葉
+  b.outline(SOFT_OUTLINE);
+  return { buf: b, ax: cx, ay: base };
+}
+
+/** 照框畫的雲苔墊：低矮圓鼓的青藍苔墊（寬 W、高最多框的一半），框比墊高就從墊上抽兩三根風穗；幾點米白的小花。 */
+function fitCushion(v, W, H) {
+  const ch = Math.max(5, Math.min(Math.round(W * 0.5), H)), b = new PixelBuffer(W + 10, H + 4), cx = 2 + W / 2, base = H + 2, cy = base - ch * 0.48;
+  if (H - ch >= 6) { // 從墊上長出來的風穗
+    const n = 2 + Math.round(hash2(v, 1, 381) * 2);
+    for (let i = 0; i < n; i++) {
+      const x0 = Math.round(cx + (hash2(v, 2 + i, 381) - 0.5) * W * 0.5), hh = Math.round((H - 2) * (0.75 + hash2(v, 6 + i, 381) * 0.25)), bend = 2 + Math.round(hash2(v, 9 + i, 381) * 3);
+      let px = x0, py = base;
+      for (let k = 0; k < hh; k++) { const t = k / hh; px = Math.round(x0 + bend * t * t); py = base - k; b.set(px, py, t < 0.5 ? PLUME[1] : PLUME[3]); }
+      for (let k = 0; k < 4; k++) b.set(px + k, py + Math.round(k * 0.45), k < 3 ? PLUME[4] : PLUME[3]);
+    }
+  }
+  b.ellipse(cx, cy, W / 2 - 0.5, ch * 0.5, SKY_MOSS[3], (dx, dy) => {
+    const n = hash2(Math.floor((dx + 1) * W * 0.4), Math.floor((dy + 1) * ch * 0.6), v + 383);
+    const l = -dx * 0.4 - dy * 0.95 + (n - 0.5) * 0.6;
+    return dy > 0.6 ? SKY_MOSS[1] : l > 0.7 ? SKY_MOSS[5] : l > 0.2 ? SKY_MOSS[4] : l > -0.3 ? SKY_MOSS[3] : SKY_MOSS[2];
+  });
+  const flowers = 1 + Math.round(hash2(v, 12, 381) * Math.max(1, W / 8));
+  for (let i = 0; i < flowers; i++) { const x = Math.round(cx + (hash2(v, 13 + i, 381) - 0.5) * W * 0.7), y = Math.round(cy - ch * 0.25 + (hash2(v, 20 + i, 381) - 0.5) * ch * 0.3); b.set(x, y, PLUME[4]); b.set(x + 1, y, PLUME[3]); }
+  b.outline(SOFT_OUTLINE);
+  return { buf: b, ax: Math.round(cx), ay: base };
+}
+
+/**
+ * 風草（視覺包的草：量到的高度幾乎是 0 的矮草，到 2.8 單位的高草）：一叢 1 像素寬的草葉從根部往東倒（越高倒得越多），尖端偏米白；高的（H ≥ 14 像素）最高的兩三根頂上一小束穗。
+ * 不描外框（同預設的草叢：一像素的葉片整片都是外緣）。
+ */
+function paintWindGrass(v, W, H) {
+  const tall = H >= 14, b = new PixelBuffer(W + 8 + (tall ? Math.round(H * 0.3) : 0), H + 2), base = H, n = Math.max(3, Math.min(tall ? 12 : 8, Math.round(W / (tall ? 1.6 : 2))));
+  const tips = [];
+  for (let i = 0; i < n; i++) {
+    const x0 = 1 + Math.round(((i + 0.5) / n) * W * 0.8 + hash2(v, i, 391) * 2), hh = Math.max(2, Math.round(H * (0.5 + hash2(v, 10 + i, 391) * 0.5))), lean = 1 + Math.round(hash2(v, 20 + i, 391) * 3 + (tall ? hh * 0.25 : 0));
+    let px = x0, py = base;
+    for (let k = 0; k < hh; k++) { const t = k / hh; px = x0 + Math.round(lean * t * t); py = base - k; b.set(px, py, t > 0.8 && i % 2 ? PLUME[3] : t > 0.55 ? SKY_MOSS[4] : t > 0.25 ? SKY_MOSS[3] : SKY_MOSS[2]); }
+    tips.push({ px, py, hh });
+  }
+  if (tall) for (const { px, py } of tips.sort((a, c) => c.hh - a.hh).slice(0, 2 + (v % 2))) { b.set(px + 1, py, PLUME[4]); b.set(px + 2, py + 1, PLUME[3]); b.set(px + 1, py + 1, PLUME[2]); } // 穗
+  return { buf: b, ax: 1 + Math.round(W * 0.4), ay: base };
 }
 
 // ---------------------------------------------------------------- 石頭
