@@ -34,7 +34,30 @@ const pick = (pal, i) => pal[Math.max(0, Math.min(pal.length - 1, Math.round(i))
  * 回傳 { buf, ax, ay }（ax／ay＝腳底，基點的中心）。
  */
 export function paintPlant(family, w, h, seed, pal = FOREST_PLANTS) {
-  return darkEdge(paintShape(shapeOf(family, w, h), w, h, seed, pal), pal.outline);
+  return cropped(darkEdge(unpad(paintShape(shapeOf(family, w, h), w, h, seed, pal)), pal.outline));
+}
+
+/**
+ * 畫筆用的像素框：四邊各多留 p 格（座標照舊，set／get 自己位移）——葉團、岩塊畫得比算好的框大一點也不會被切成一條直邊，外框描得到一圈。
+ * 畫完 unpad 把腳底換成真的像素座標、cropped 切掉透明的邊（貼圖集不變大）。
+ */
+class PadBuf extends PixelBuffer {
+  constructor(w, h) { const p = Math.ceil(Math.max(w, h) * 0.1) + 3; super(w + 2 * p, h + 2 * p); this.p = p; }
+  set(x, y, color, alpha) { super.set((x | 0) + this.p, (y | 0) + this.p, color, alpha); }
+  get(x, y) { return super.get((x | 0) + this.p, (y | 0) + this.p); }
+}
+const unpad = (res) => ({ ...res, ax: res.ax + (res.buf.p ?? 0), ay: res.ay + (res.buf.p ?? 0) });
+
+/** 切到不透明像素的範圍（外框外留 0 格；腳底照著位移）。 */
+function cropped(res) {
+  const b = res.buf, { w, h, data } = b;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[y * w + x] >>> 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return res;
+  y1 = Math.max(y1, res.ay); // 腳底那一行留著（立牌的腳底在格裡）
+  const out = new PixelBuffer(x1 - x0 + 1, y1 - y0 + 1);
+  for (let y = y0; y <= y1; y++) out.data.set(data.subarray(y * w + x0, y * w + x1 + 1), (y - y0) * out.w);
+  return { ...res, buf: out, ax: res.ax - x0, ay: res.ay - y0 };
 }
 
 function paintShape(kind, w, h, seed, pal) {
@@ -48,7 +71,7 @@ function paintShape(kind, w, h, seed, pal) {
   return paintTree(w, h, seed, pal, kind === "tall");
 }
 
-/** 收尾：外緣（碰到透明的不透明像素）是亮的就換成外框色——同一個畫風：每一格的外緣是深色外框，亮邊在外框裡面一格。 */
+/** 收尾：外緣（碰到透明或格子外的不透明像素）是亮的就換成外框色——同一個畫風：每一格的外緣是深色外框，亮邊在外框裡面一格。 */
 function darkEdge(res, outline) {
   const b = res.buf, { w, h, data } = b, ink = pack(outline);
   const clear = (x, y) => x < 0 || y < 0 || x >= w || y >= h || data[y * w + x] >>> 24 === 0;
@@ -65,7 +88,7 @@ function darkEdge(res, outline) {
 /** 針葉樹（霜燧峰、風桅群島、靛痕庭的松；pal.style "conifer"）：一層一層往上收窄的針葉、受光的左緣、亮邊（雪或亮葉）落在每層上緣。 */
 function paintConifer(w, h, seed, pal) {
   const W = Math.max(10, Math.round(w * PX * 0.8)) + 4, H = Math.max(16, Math.round(h * PX)) + 4;
-  const b = new PixelBuffer(W, H), cx = W / 2, base = H - 2, top = 2, crownBot = base - Math.max(3, Math.round((H - 4) * 0.12));
+  const b = new PadBuf(W, H), cx = W / 2, base = H - 2, top = 2, crownBot = base - Math.max(3, Math.round((H - 4) * 0.12));
   for (let y = crownBot - 2; y <= base; y++) { const half = Math.max(1, W * 0.05) + (y > base - 3 ? 1 : 0); for (let x = Math.round(cx - half); x <= Math.round(cx + half); x++) b.set(x, y, pick(pal.bark, x < cx ? 3 : 1)); }
   const tiers = Math.max(3, Math.round((crownBot - top) / 9));
   for (let t = tiers - 1; t >= 0; t--) { // 下面的層先畫
@@ -89,7 +112,7 @@ function paintConifer(w, h, seed, pal) {
 /** 枯樹（熔脊的焦樹、寂鐘原的灰枯樹；pal.style "bare"）：分叉的樹幹與枝、枝梢幾點殘葉。 */
 function paintBare(w, h, seed, pal) {
   const W = Math.max(10, Math.round(w * PX * 0.9)) + 4, H = Math.max(14, Math.round(h * PX)) + 4;
-  const b = new PixelBuffer(W, H), cx = W / 2, base = H - 2;
+  const b = new PadBuf(W, H), cx = W / 2, base = H - 2;
   const trunkTop = base - (H - 4) * 0.45, half0 = Math.max(1.5, W * 0.06);
   for (let y = Math.round(trunkTop); y <= base; y++) { const k = (base - y) / (base - trunkTop), half = half0 * (1 - k * 0.4) + (y > base - 3 ? 1.2 : 0); for (let x = Math.round(cx - half); x <= Math.round(cx + half); x++) b.set(x, y, pick(pal.bark, (x - (cx - half)) / (2 * half) < 0.4 ? 3 : 1)); }
   const branch = (x, y, a, len, wdt, depth) => {
@@ -119,7 +142,7 @@ export function shapeOf(family, w, h) {
 /** 樹：獨立的樹幹＋2–4 塊主樹冠（各自幾團葉簇）。tall＝高瘦（樹冠在上半，樹幹露出比較多）。 */
 function paintTree(w, h, seed, pal, tall) {
   const W = Math.max(12, Math.round(w * PX)) + 4, H = Math.max(16, Math.round(h * PX)) + 4;
-  const b = new PixelBuffer(W, H), cx = W / 2, base = H - 2;
+  const b = new PadBuf(W, H), cx = W / 2, base = H - 2;
   const canopyH = Math.round((H - 4) * (tall ? 0.62 : 0.72)), canopyTop = 2, canopyBot = canopyTop + canopyH;
   const trunkHalf = Math.max(1.5, Math.min(W * 0.09, 1.2 + w * 0.5)), lean = (hash2(seed, 2, 81) - 0.5) * W * 0.06;
   const mid = (y) => cx + lean * ((base - y) / Math.max(1, base - canopyTop));
@@ -173,7 +196,7 @@ function leafBlobs(b, blobs, seed, pal, ccy, ch) {
 /** 矮樹／灌木：基部低、冠幅寬，1–3 團葉塊貼著地。 */
 function paintShrub(w, h, seed, pal) {
   const W = Math.max(8, Math.round(w * PX)) + 4, H = Math.max(6, Math.round(h * PX)) + 4;
-  const b = new PixelBuffer(W, H), cx = W / 2, base = H - 2;
+  const b = new PadBuf(W, H), cx = W / 2, base = H - 2;
   const n = 1 + Math.floor(hash2(seed, 1, 61) * 3), blobs = [];
   for (let i = 0; i < n; i++) {
     const t = n === 1 ? 0.5 : i / (n - 1), r = Math.min((W - 4) / (n + 0.6), (H - 3) * 0.62);
@@ -187,7 +210,7 @@ function paintShrub(w, h, seed, pal) {
 /** 草（flower＝開花的地被：葉之間幾個色點）：接地的小簇，幾根葉片。 */
 function paintTuft(w, h, seed, pal, flower) {
   const W = Math.max(5, Math.round(w * PX)) + 2, H = Math.max(5, Math.round(h * PX)) + 2;
-  const b = new PixelBuffer(W, H), base = H - 1, n = Math.max(3, Math.round(W * 0.6));
+  const b = new PadBuf(W, H), base = H - 1, n = Math.max(3, Math.round(W * 0.6));
   for (let i = 0; i < n; i++) {
     const x = 1 + (i + 0.5) * ((W - 2) / n), top = 1 + hash2(seed, i, 51) * (H - 2) * 0.5, bend = (hash2(i, seed, 52) - 0.5) * 2;
     for (let y = base; y >= top; y--) { const k = (base - y) / Math.max(1, base - top); b.set(x + bend * k * k, y, pick(pal.leaf, 2 + k * 3)); }
@@ -199,7 +222,7 @@ function paintTuft(w, h, seed, pal, flower) {
 /** 岩塊：讀得出的破面、上亮下暗，剪影照大小不同。 */
 function paintRock(w, h, seed, pal) {
   const W = Math.max(8, Math.round(w * PX)) + 2, H = Math.max(6, Math.round(Math.max(h, w * 0.5) * PX)) + 2;
-  const b = new PixelBuffer(W, H), cx = W / 2, base = H - 1, rx = (W - 2) / 2, ry = (H - 2) / 2;
+  const b = new PadBuf(W, H), cx = W / 2, base = H - 1, rx = (W - 2) / 2, ry = (H - 2) / 2;
   b.ellipse(cx, base - ry, rx, ry, pal.rock[1], (dx, dy) => {
     const facet = Math.floor((dx + 1.2) * 2.2 + hash2(Math.floor((dx + 2) * 3), Math.floor((dy + 2) * 3), 41 + seed) * 1.4);
     const light = -dy * 0.9 - dx * 0.35 + (facet % 2) * 0.2;
@@ -212,7 +235,7 @@ function paintRock(w, h, seed, pal) {
 /** 菇：柄＋傘。 */
 function paintFungus(w, h, seed, pal) {
   const W = Math.max(6, Math.round(w * PX)) + 2, H = Math.max(6, Math.round(h * PX)) + 2;
-  const b = new PixelBuffer(W, H), cx = W / 2, base = H - 1, capR = (W - 2) / 2;
+  const b = new PadBuf(W, H), cx = W / 2, base = H - 1, capR = (W - 2) / 2;
   for (let y = Math.round(base - H * 0.55); y <= base; y++) for (let x = Math.round(cx - 1); x <= Math.round(cx + 1); x++) b.set(x, y, pal.flower[1]);
   b.ellipse(cx, base - H * 0.6, capR, Math.max(2, H * 0.25), pal.cap[1], (dx, dy) => (dy < -0.2 ? pal.cap[2] : dy > 0.4 ? pal.cap[0] : pal.cap[1]));
   b.outline(pal.outline);
