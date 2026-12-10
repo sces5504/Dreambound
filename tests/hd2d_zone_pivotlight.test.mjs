@@ -11,6 +11,8 @@ import { sharedContent, emptyRoom, bossArena, bossReady } from "./arena.mjs";
 import { vertexAt as vertexOf } from "../src/render/hd2d/relief_kit.js";
 import { zoneRuleTests, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { retire } from "./hd2d_retired.mjs";
+import { visualOf } from "../src/render/hd2d/visual_data.js";
+import { shapeOf } from "../src/render/hd2d/plant_sprites.js";
 
 const content = sharedContent();
 const zone = content.get("zone.pivotlight");
@@ -179,7 +181,10 @@ export default retire("hd2d_zone_pivotlight", {
     const bad = [];
     for (const room of [START, PORCH, BOSS]) {
       const { atlas, sc } = sceneryOf(room);
+      const vis = visualOf(room);
       for (const key of sc.frames.keys()) {
+        const [kind, , proto, ws, hs] = key.split("|"), P = kind === "plant" && vis ? vis.protoOf(proto) : null;
+        if (P && ["grass", "flower"].includes(shapeOf(P.family, Math.max(P.w, P.d) * +ws, P.h * +hs))) continue; // 草的葉片一像素寬、刻意不加外框（同舊畫面的地面草叢；plant_sprites.js THIN）
         const f = atlas.peek(key), page = atlas.pages[f.page], S = atlas.pageSize;
         const px = (x, y) => (x < 0 || y < 0 || x >= f.w || y >= f.h ? null : page.data.subarray(((f.y + y) * S + f.x + x) * 4, ((f.y + y) * S + f.x + x) * 4 + 4));
         let edge = 0, dark = 0;

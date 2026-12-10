@@ -34,8 +34,11 @@ const pick = (pal, i) => pal[Math.max(0, Math.min(pal.length - 1, Math.round(i))
  * 回傳 { buf, ax, ay }（ax／ay＝腳底，基點的中心）。
  */
 export function paintPlant(family, w, h, seed, pal = FOREST_PLANTS) {
-  return cropped(darkEdge(unpad(paintShape(shapeOf(family, w, h), w, h, seed, pal)), pal.outline));
+  const kind = shapeOf(family, w, h), res = unpad(paintShape(kind, w, h, seed, pal));
+  return cropped(THIN.has(kind) ? res : darkEdge(res, pal.outline)); // 草的葉片只有一像素寬，整片都是外緣：不換外框色（換了整叢變黑）
 }
+/** 一像素寬的葉片畫成的種類（不套 darkEdge）。 */
+const THIN = new Set(["grass", "flower"]);
 
 /**
  * 畫筆用的像素框：四邊各多留 p 格（座標照舊，set／get 自己位移）——葉團、岩塊畫得比算好的框大一點也不會被切成一條直邊，外框描得到一圈。
@@ -207,14 +210,25 @@ function paintShrub(w, h, seed, pal) {
   return { buf: b, ax: Math.round(cx), ay: base };
 }
 
-/** 草（flower＝開花的地被：葉之間幾個色點）：接地的小簇，幾根葉片。 */
+/** 草（flower＝開花的地被：葉之間幾個色點）：幾簇往外散開的葉片，根部暗、葉尖亮；大的一片是好幾簇錯開，不是一排平行的直線。 */
 function paintTuft(w, h, seed, pal, flower) {
   const W = Math.max(5, Math.round(w * PX)) + 2, H = Math.max(5, Math.round(h * PX)) + 2;
-  const b = new PadBuf(W, H), base = H - 1, n = Math.max(3, Math.round(W * 0.6));
-  for (let i = 0; i < n; i++) {
-    const x = 1 + (i + 0.5) * ((W - 2) / n), top = 1 + hash2(seed, i, 51) * (H - 2) * 0.5, bend = (hash2(i, seed, 52) - 0.5) * 2;
-    for (let y = base; y >= top; y--) { const k = (base - y) / Math.max(1, base - top); b.set(x + bend * k * k, y, pick(pal.leaf, 2 + k * 3)); }
-    if (flower && hash2(seed, i, 53) > 0.45) b.set(x + bend, top, pick(pal.flower, hash2(i, seed, 54) * 3));
+  const b = new PadBuf(W, H), base = H - 1;
+  const clumps = Math.max(1, Math.round(W / 9)), tipC = pal.rim?.[0];
+  for (let c = 0; c < clumps; c++) {
+    const cx = (c + 0.5 + (hash2(seed, c, 55) - 0.5) * 0.6) * (W / clumps), cy = base - Math.round(hash2(c, seed, 56) * Math.min(3, H * 0.15));
+    const reach = (H - 2) * (0.55 + 0.45 * hash2(seed, c, 57)), blades = 4 + Math.floor(hash2(c, seed, 58) * 4);
+    for (let i = 0; i < blades; i++) {
+      const a = ((i + 0.5) / blades - 0.5) * 1.9 + (hash2(seed + c, i, 59) - 0.5) * 0.35; // 往外散開的角度（0＝直立）
+      const len = reach * (0.55 + 0.45 * hash2(i, seed + c, 60) * (1 - Math.abs(a) * 0.3));
+      const steps = Math.max(2, Math.round(len));
+      for (let k = 0; k <= steps; k++) {
+        const t = k / steps, bend = a * (0.35 + t * 0.9); // 越往上越彎
+        const x = cx + Math.sin(bend) * len * t, y = cy - Math.cos(bend * 0.8) * len * t;
+        b.set(x, y, t > 0.82 && tipC ? tipC : pick(pal.leaf, 1 + t * 4));
+      }
+      if (flower && hash2(seed + c, i, 53) > 0.5) b.set(cx + Math.sin(a * 1.25) * len, cy - Math.cos(a) * len, pick(pal.flower, hash2(i, seed, 54) * 3));
+    }
   }
   return { buf: b, ax: Math.round(W / 2), ay: base };
 }
