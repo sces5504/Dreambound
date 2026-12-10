@@ -68,7 +68,8 @@ const MIXED = {
  *   how: "part"＝自製模組：模組自己的選項 part 分開畫（"ground" 地上、"back" 身後的往上長、"front" 身前的往上長）；立起來的那兩層把地上的位置壓成鏡頭看到的比例（選項 sq）。
  */
 const SPLIT = {
-  "lightning/thunderclap": { how: "band" }, // 衝擊波環、焦痕貼地；閃電、空中的環立起來
+  // lightning/thunderclap 原本是 band 的代表作（2026-12-10 拿掉，改成 PAINT_PLACE 整張立起來）：閃電往下劈到地面的那一截、打在地上彈開的火花與碎石
+  //   都在地上那一層的厚度裡，被前後拉長 5.5 倍變成一大片方塊（使用者回報：小頭目登場的特效破圖）
   "custom/ice-spike-ring": { how: "part" }, // 地上的霜光貼地；冰刺（身後、身前兩層）立起來
   "custom/guard-wall": { how: "part" }, // 牆腳的亮線貼地；盾牆（身後、身前兩層）立起來
   "custom/earth-spike": { how: "part" }, // 地上發光的裂縫貼地；岩刺、碎石、塵土（後面、前面兩層）立起來
@@ -81,7 +82,16 @@ const SPLIT = {
  */
 const FLATTEN = ["custom/quake-ring"];
 
+/**
+ * 新畫面整張的擺法覆寫（不拆兩層；只有新畫面的特效頁讀，播放器記的擺法不變 → 特效解析快照不動）。
+ * 混合型裡照高度切不乾淨的：整張照這裡擺。
+ */
+const PAINT_PLACE = {
+  "lightning/thunderclap": "stand", // 閃電、火花、碎石都會落到地上那一層的厚度裡（見上面 SPLIT 的說明）：整張立起來，跟 1.10 的樣子一樣
+};
+
 export const FX_PLACEMENT = { ground: GROUND, stand: STAND };
 export const FX_MIXED = MIXED;
 export const FX_SPLIT = SPLIT;
 export const FX_FLATTEN = FLATTEN;
+export const FX_PAINT_PLACE = PAINT_PLACE;

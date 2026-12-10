@@ -45,7 +45,7 @@ export function altarBeamFx(rc, world) {
 
 /**
  * rc＝共用畫面狀態（fx、asset、looping）。runeSpacing＝關著的房門線上每幾格一個符文圈（舊畫面 3.2，同 1.10；
- * HD-2D 新畫面給大一點、符文圈少一點：效能，票 #53，hd2d/view.js 的 DOOR_RUNE_SPACING）。
+ * HD-2D 新畫面也是 3.2：hd2d/view.js 的 DOOR_RUNE_SPACING；#53 曾放寬到 5，2026-12-10 使用者說間隔太大改回）。
  */
 export function createRoomFx(rc, { runeSpacing = 3.2 } = {}) {
   let world = null, doorLoops = new Map(), exitLoop = null, linkLoops = [], warpSeen = null;

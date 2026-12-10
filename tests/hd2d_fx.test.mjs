@@ -179,26 +179,25 @@ export default {
   },
 
   // ---- 拆成兩層（票 #35，docs/hd2d/S12_FX_COMPARE.md）----
-  "拆兩層（特效庫、band）：雷鳴爆的衝擊波環貼地成真的圓、閃電那一層立起來；兩層都有像素"(t) {
-    const world = skillArena({ heroId: "hero.verdedge" });
-    const h = world.hero, r = 3, cx = h.x + 1, cy = h.y - 2;
-    const v = hd2d(world);
-    try {
-      let desc = null;
-      withFixedRandom(() => { v.view.effects.rc.fxp.play([{ fx: "lightning/thunderclap", fit: true }], { x: cx, y: cy, r }, world); for (let i = 0; i < 24; i++) desc = v.frame([]); });
-      const mine = desc.effects.filter((x) => x.fx === "lightning/thunderclap");
-      t.eq(mine.map((e) => `${e.part}:${e.place}`).sort(), ["ground:ground", "rise:stand"], `兩筆、各擺各的：${mine.map((e) => `${e.id}:${e.part}:${e.place}`)}`);
-      const g = mine.find((e) => e.place === "ground"), up = mine.find((e) => e.place === "stand");
-      t.ok(g.id !== up.id && v.view.effects.page.slots.has(g.id) && v.view.effects.page.slots.has(up.id), "兩層各自一塊特效頁");
-      for (const e of mine) t.eq([e.foot.x, e.foot.y], [Math.round(cx * 1000) / 1000, Math.round(cy * 1000) / 1000], `${e.part} 的腳底＝特效的原點`);
-      const gp = litPoints(v.view, g), X = ext(gp, (p) => p.x - cx), Y = ext(gp, (p) => p.y - cy);
-      t.ok(gp.length > 50, `地上那一層有像素（${gp.length}）`);
-      t.ok(Y.span / X.span > 0.6, `地上那一層前後 ÷ 左右＝${(Y.span / X.span).toFixed(2)}（特效庫畫成 0.18 的扁環；貼地要拉回接近真的圓）`);
-      t.ok(X.hi < r * 2.2 && -X.lo < r * 2.2, `地上那一層在判定附近：左右 ${X.lo.toFixed(2)}…${X.hi.toFixed(2)}，判定 ${r}`);
-      const upPts = litPoints(v.view, up, { light: false }), U = ext(upPts, (p) => p.up);
-      const above = upPts.filter((p) => p.up > 0).length / upPts.length;
-      t.ok(upPts.length > 20 && above > 0.9 && U.lo > -0.75, `立起來那一層幾乎都在地面之上（${(above * 100).toFixed(0)}%；最低 ${U.lo.toFixed(2)} 格＝貼著地的煙，半透明的煙塵一律立起來）`);
-    } finally { v.done(); }
+  "雷鳴（thunderclap）整張立起來、不拆兩層（PAINT_PLACE）：小頭目登場（reach 60）與判定縮放的都是一筆、沒有被前後拉長的地上那一塊、範圍在原點附近"(t) {
+    // 2026-12-10 使用者回報：小頭目登場的特效破圖——原本照高度切兩層（band），閃電劈到地面的那一截、彈開的火花碎石落在地上那一層、被前後拉長 5.5 倍成一大塊方塊
+    for (const [label, recipe, at] of [["小頭目登場", { fx: "lightning/thunderclap", speed: 1.3, opts: { reach: 60 } }, null], ["判定縮放", { fx: "lightning/thunderclap", fit: true }, 3]]) {
+      const world = skillArena({ heroId: "hero.verdedge" });
+      const h = world.hero, cx = h.x + 1, cy = h.y - 2;
+      const v = hd2d(world);
+      try {
+        let worst = null;
+        withFixedRandom(() => {
+          v.view.effects.rc.fxp.play([recipe], { x: cx, y: cy, ...(at ? { r: at } : {}) }, world);
+          for (let i = 0; i < 40; i++) for (const e of v.frame([]).effects.filter((x) => x.fx === "lightning/thunderclap")) {
+            t.ok(e.place === "stand" && e.part === undefined, `${label}：一筆、立起來（${e.id}:${e.place}:${e.part}）`);
+            if (!worst || e.size.h > worst.size.h) worst = e;
+          }
+        });
+        t.ok(worst, `${label}：有畫出來`);
+        t.ok(worst.size.h < worst.size.w * 1.2, `${label}：沒有被前後拉長（${worst.size.w.toFixed(1)}×${worst.size.h.toFixed(1)} 格）`);
+      } finally { v.done(); }
+    }
   },
 
   "拆兩層（自製模組、part）：冰刺環＝地上的霜光貼地、身後的冰刺排在英雄後面、身前的排在前面"(t) {

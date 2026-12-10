@@ -14,7 +14,7 @@
 
 import { createFrame, painterFor, Painter } from "../../vendor/pixelfx/core/index.js";
 import { setPaintScale } from "../pixelfx_scale.js";
-import { fxGround, fxTilt, fxFacts, fxSplit, fxFlatten } from "../../content/fx_facts.js";
+import { fxGround, fxTilt, fxFacts, fxSplit, fxFlatten, fxPaintPlace } from "../../content/fx_facts.js";
 import { createLoopCache, loopFrameOf } from "./fx_loop_cache.js";
 
 /** 草稿的大小（像素）：原點在正中間，特效能畫到原點外 ±512 像素（32 格；最大的扇形 20 格、光束也在裡面）。 */
@@ -52,7 +52,9 @@ export function layersOf(inst, sq = 1) {
   // 貼地時模組自己壓平（票 #53，fxFlatten）：畫的時候直接畫成真的圓、往上的東西不往上畫，貼地那一塊不再拉長
   if (inst.place === "ground" && fxFlatten(inst.name)) return [{ key: inst.id, place: "ground", layer: inst.layer, stretch: 1, paint: { opts: { part: "ground", sq: 1 } } }];
   const sp = fxSplit(inst.name);
-  if (!sp || (sp.how === "band" && inst.fx.options.angle)) return [{ key: inst.id, place: inst.place, layer: inst.layer }];
+  const whole = fxPaintPlace(inst.name);
+  if (whole === "stand") return [{ key: inst.id, place: "stand", layer: inst.layer, paint: { k: inst.scale, ky: inst.scaleY, band: inst.band ?? 0 } }]; // 照高度切不乾淨的混合型（雷鳴）：整張立起來，畫法同 1.10（fx_bridge.js：腳下的圓環照 band 前後拉開）
+  if (!sp || (sp.how === "band" && inst.fx.options.angle)) return [{ key: inst.id, place: whole ?? inst.place, layer: inst.layer }];
   if (sp.how === "part") return [
     { key: `${inst.id}:ground`, place: "ground", part: "ground", layer: inst.layer, stretch: 1, paint: { opts: { part: "ground", sq: 1 } } }, // 地上那一層模組直接畫成真的圓（sq 1），不再拉
     { key: `${inst.id}:back`, place: "stand", part: "back", layer: "back", paint: { opts: { part: "back", sq } } },

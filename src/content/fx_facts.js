@@ -7,7 +7,7 @@
 
 import { fxFromExt, fxFile } from "./fx_files.js";
 import { FX_MEASURED } from "./fx_measured.js"; // 量測工具產生的：有哪些特效、大小選項的預設值、實際畫到的範圍
-import { FX_PLACEMENT, FX_MIXED, FX_SPLIT, FX_FLATTEN } from "./fx_placement.js"; // 擺法（HD-2D 新畫面：貼地／立起來；混合型；拆成兩層；貼地時自己壓平）
+import { FX_PLACEMENT, FX_MIXED, FX_SPLIT, FX_FLATTEN, FX_PAINT_PLACE } from "./fx_placement.js"; // 擺法（HD-2D 新畫面：貼地／立起來；混合型；拆成兩層；貼地時自己壓平）
 
 /**
  * 每個特效的事實（沒列的特效＝全部用預設）。欄位：
@@ -267,6 +267,8 @@ export const fxSplit = (name) => FX_SPLIT[name] ?? null;
 
 /** 貼地時模組自己壓平（票 #53）：新畫面畫的時候給 part: "ground"＋sq: 1，不再前後拉長 1 ÷ tilt（docs/hd2d/F3_QUAKE_FX_PERF.md）。 */
 export const fxFlatten = (name) => FX_FLATTEN.includes(name);
+/** 新畫面整張的擺法覆寫（不拆兩層、照這裡擺；沒有＝null，照播放器記的擺法）。fx_placement.js 的 PAINT_PLACE。 */
+export const fxPaintPlace = (name) => FX_PAINT_PLACE[name] ?? null;
 
 /** 一個特效的擺法（沒登記＝null）。混合型回傳暫時的那一種。 */
 export const fxPlace = (name) => PLACE_OF.get(name) ?? null;
@@ -296,6 +298,10 @@ export function placementProblems(table = FX_PLACEMENT, mixed = FX_MIXED, used =
     if (!SPLIT_HOW.includes(s?.how)) out.push(`拆兩層的 ${name} 做法「${s?.how}」不認得（只有 ${SPLIT_HOW.join("、")}）`);
     if (s?.how === "band" && !(fxFacts(name).flat > 0)) out.push(`拆兩層的 ${name} 用 band 要有特效事實 flat（地上那一層多扁）`);
     if (s?.how === "part" && !name.startsWith("custom/")) out.push(`拆兩層的 ${name} 用 part 只給自製模組（custom/…；特效庫的檔案不能改）`);
+  }
+  for (const [name, place] of Object.entries(FX_PAINT_PLACE)) {
+    if (!PLACES.includes(place)) out.push(`新畫面整張擺法 ${name} 的「${place}」不認得（只有 ${PLACES.join("、")}）`);
+    if (split[name]) out.push(`${name} 同時登記了拆兩層與整張擺法（只能選一種）`);
   }
   for (const [place, names] of Object.entries(table)) {
     if (!PLACES.includes(place)) out.push(`擺法「${place}」不認得（只有 ${PLACES.join("、")}）：${names.join("、")}`);

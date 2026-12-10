@@ -119,8 +119,8 @@ export default {
     world.hero.x = sec.pivot.x; world.hero.y = sec.pivot.y;
     const s = stage(world, { fx: true });
     const fxAt = (desc, name) => desc.effects.filter((f) => f.fx === name);
-    const want = sec.doors.flatMap((d) => pointsAlong(d.corners, DOOR_RUNE_SPACING)); // 門線上的符文圈：新畫面比 1.10（3.2 格一個）稀（票 #53，效能）
-    t.ok(DOOR_RUNE_SPACING > 3.2 && want.length < sec.doors.flatMap((d) => pointsAlong(d.corners, 3.2)).length, `新畫面的符文圈比 1.10 少（每 ${DOOR_RUNE_SPACING} 格一個）`);
+    const want = sec.doors.flatMap((d) => pointsAlong(d.corners, DOOR_RUNE_SPACING)); // 門線上的符文圈：同 1.10 每 3.2 格一個（#53 放寬到 5，使用者 2026-12-10 說間隔太大，改回）
+    t.ok(DOOR_RUNE_SPACING === 3.2, `門線上的符文圈跟 1.10 一樣密（每 ${DOOR_RUNE_SPACING} 格一個）`);
     const onDoor = (f) => want.some((p) => Math.abs(f.foot.x - p.x) < 1e-3 && Math.abs(f.foot.y - p.y) < 1e-3);
     try {
       let desc = s.frame();

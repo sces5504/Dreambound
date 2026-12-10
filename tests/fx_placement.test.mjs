@@ -12,7 +12,7 @@ import { fxNamesIn } from "../src/render/skill_fx.js";
 import { fxNamesOf } from "../src/render/fx_player.js";
 import { checkContentRules, placeRuleProblem } from "../src/content/content_rules.js";
 import { allRecipeLists } from "./fx_snapshot.mjs";
-import { fxKnown, directFx, fxPlace, placeOf, fxMixed, fxSplit, fxFlatten, PLACES, placementProblems } from "../src/content/fx_facts.js";
+import { fxKnown, directFx, fxPlace, placeOf, fxMixed, fxSplit, fxFlatten, fxPaintPlace, PLACES, placementProblems } from "../src/content/fx_facts.js";
 
 const content = createContent();
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -88,8 +88,9 @@ export default {
     t.ok(checkContentRules(broken, {}).some((p) => p.includes("upright")), `內容規約要擋下寫錯的 place：${checkContentRules(broken, {})}`);
   },
   "拆成兩層（票 #35）：代表作登記在拆兩層的表，做法是兩種之一；寫錯的要指出是哪一個"(t) {
-    for (const n of ["lightning/thunderclap", "custom/ice-spike-ring", "custom/guard-wall", "custom/earth-spike"]) t.ok(fxSplit(n), `${n} 要拆兩層`);
-    t.eq(fxSplit("lightning/thunderclap").how, "band", "特效庫的特效：照地上那一層的厚度切");
+    for (const n of ["custom/ice-spike-ring", "custom/guard-wall", "custom/earth-spike"]) t.ok(fxSplit(n), `${n} 要拆兩層`);
+    t.eq(fxSplit("lightning/thunderclap"), null, "雷鳴不拆（照高度切不乾淨：閃電與火花被攤平成方塊，使用者 2026-12-10 回報）；整張立起來＝PAINT_PLACE");
+    t.eq(fxPaintPlace("lightning/thunderclap"), "stand");
     t.eq(fxSplit("impacts/ground-slam"), null, "砸地的新月衝擊波是立在地上的牆，照厚度切會把牆腳攤平（試過，S12 筆記）");
     t.eq(fxSplit("impacts/heavy-landing"), null, "重落地的小石子在地上那一層裡，拉開會變成直立的黑條（試過，S12 筆記）");
     t.eq(fxSplit("custom/ice-spike-ring").how, "part", "自製模組：模組自己分開畫");
