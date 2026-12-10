@@ -303,3 +303,15 @@ export function paintAshChip(v) {
   b.outline(OUTLINE);
   return { buf: b, ax: 5, ay: 5 };
 }
+
+/**
+ * 量測擺件（第六輪，視覺包的植物；plant_sprites.js 的色盤 painter）：kind＝shapeOf 的結果，w、h＝世界單位。
+ * 樹（高的）畫成灰枯樹、灌木畫成灰粉的枯灌木或荊棘（照變體輪流）；其他（草、岩、菇）回 null＝照預設畫法（色盤是這一區的灰粉）。
+ * 原本預設的灌木是圓的葉團（像一塊塊米色的海綿），不是荒原的植物。
+ */
+export function paintAshGrowth(kind, w, h, seed) {
+  const W = Math.max(10, Math.round(w * 16)), H = Math.max(10, Math.round(h * 16));
+  if (kind === "tree" || kind === "tall") return paintAshenTree(W, H, seed);
+  if (kind === "shrub") return seed % 3 === 1 ? paintBramble(W, H, seed) : paintAshShrub(W, H, seed);
+  return null;
+}
