@@ -34,7 +34,7 @@ for (const r of rows) {
     for (const d of dropLog) why[d.why] = (why[d.why] ?? 0) + 1;
     const exitClear = !sc.trees.some((b) => /^(m|lm|mf):/.test(b.id) && coversExit(b, world.room.exitAt));
     rec.data_import = `done: ${vis.fields.length} field(s), ${vis.instances.length} instances, ${vis.landmarks.length} landmarks`;
-    rec.terrain = t.measured ? (t.fieldFits ? "auto-pass: measured field" : "auto-pass: mesh floor (landmarks + supplement band)") : "FAIL: not measured";
+    rec.terrain = t.measured ? (t.fieldFits ? "auto-pass: measured field" : t.msurf.includes(4) ? "auto-pass: mesh floor (frozen lake + measured shore)" : "auto-pass: mesh floor (landmarks + supplement band)") : "FAIL: not measured";
     rec.painted_instances = `auto-pass: placed ${placed}/${vis.instances.length}; dropped ${Object.entries(why).map(([k, v]) => `${k} ${v}`).join(" ") || "0"}; margin fill ${fill}`;
     rec.landmarks = `auto-pass: ${t.mat.reduce((a, v) => a + v, 0)} rock vertices; ${lm} landmark trees; zone objects ${sc.trees.filter((b) => !/^(m|lm|mf|obstacle):/.test(b.id)).length}`;
     rec.interactions = exitClear ? "auto-pass: exit not covered by pack plants" : "FAIL: exit covered";
