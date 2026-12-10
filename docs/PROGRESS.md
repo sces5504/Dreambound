@@ -1,3 +1,13 @@
+## 2026-12-11 HD-2D G 段：#50 預設改新畫面、刪舊畫面與試作（分支 `hd2d`）
+
+- 不加參數就是新畫面；`?view` 參數拿掉（`src/render/create_view.js` 只建 HD-2D）。區域場景頁只剩新畫面一格（截圖集裡 G 段之前拍的圖保留 1.10 的左半）。
+- 刪掉：`renderer.js`、`post.js`、`lighting.js`、`fx_bridge.js`、`draw_world.js`、共用檔裡只給舊畫面的畫法（清單在 `docs/hd2d/G1_DEFAULT_VIEW.md`）、試作 `demos/hd2d/` 與 `tools/hd2d/export_room_scene.mjs`、`tests/render_rig.mjs`、`tests/render_update.test.mjs`。
+- 拿舊畫面當答案的四個測試先把 1.10 的輸出凍結成 `tests/hd2d_1_10/`（畫面回饋、預警時機）與測試裡的數字（頭頂高度、螢火蟲的光）。`buildGround` 的假畫布＝`tests/canvas_rig.mjs`。
+- 沒有 WebGL 時讀取畫面上說清楚（`loading.noWebgl`）。
+- 文件：`docs/ARCHITECTURE.md`「畫面」（新畫面的結構、新增特效／敵人／區域的步驟、效能怎麼量）；`FX_PIPELINE`、`ZONE_PACK_GUIDE`、`VISUAL_STYLE`、`D1_ZONE_RECIPE`、檔案地圖跟著改。
+- `npm test` 1770 通過 0 失敗；`src/sim`、`src/run`、`src/net`、`src/vendor`、事件、單人／回放基準、事件／特效快照都沒動。量測 4.74／3.77／4.81 ms（1.10：8.7／6.4／9.4）。
+- **下一步**：問使用者要不要合併進 `main`、推送、寫更新日誌；「發現了但這次沒做」的清單（1.10 有、新畫面沒有的架式青光／護盾圈／殘影、飄落的葉子、假斜視資料路徑…）在 `docs/hd2d/G1_DEFAULT_VIEW.md`，等使用者挑。
+
 ## 2026-12-10 HD-2D F 段：#48 小框預覽／多人客端／標題、#49 效能收尾（分支 `hd2d`）
 
 - **#48**：圖鑑與大廳的小框預覽在 `?view=hd2d` 時也是新畫面（`create_view.js`、`view.js` 的小框模式：大小跟著畫布、拉近、不出過場疊層、覆蓋層跟著框走）；多人客端不用改，兩個分頁實測客端打完一間房、沒有錯誤；場景描述快照多一個多人場景 `tests/hd2d_scene/coop.json`（含「跟房主同一刻一致」）；標題本來就是主畫面在畫。three.js 後端同一間房沿用地面與景物網格（圖鑑換記憶 159 → 7 ms）。反覆切換幾何、貼圖、著色器、記憶體都穩定。筆記 `docs/hd2d/P1_MP_BOX_TITLE.md`。

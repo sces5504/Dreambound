@@ -14,15 +14,15 @@
    一般的 canvas 線條、圓環、模糊粒子（以前 `vfx.js` 那種）使用者不接受。
 4. **不是特效、可以保留的**：預警形狀（`vfx.addTelegraph`）、傷害數字、文字標記／橫幅（markers）、HUD；
    畫面回饋（`shake`、`flash`、`wave`、`juice.aberration`、`zoomKick`、hitstop、`addLight`）；精靈本身的受擊白閃、後仰、殘影、屍體淡出；環境氛圍（`ambient.js`、主題）。
-5. **已刪除**：`vfx.slash／thrust／beam／ring／impact／burst／decal`、粒子、焦痕、`transientChains`／`drawLightning`、draw_world 的幾何投射物。
+5. **已刪除**：`vfx.slash／thrust／beam／ring／impact／burst／decal`、粒子、焦痕、`transientChains`／`drawLightning`、1.10 draw_world 的幾何投射物（G 段 #50 整個舊畫面都刪了）。
    `vfx.js` 只剩預警與傷害數字；`tests/fx_recipes.test.mjs` 會擋下 `src/render` 裡任何舊呼叫。
 
 ## 架構：資料表 → 播放器
 
 ```
-模擬事件 ──► event_fx.js ──► 查表（src/content/fx_recipes.js／skill_fx_recipes.js）──► fx_player.play() ──► fx_bridge（pixelfx 模組）
+模擬事件 ──► event_fx.js ──► 查表（src/content/fx_recipes.js／skill_fx_recipes.js）──► fx_player.play() ──► hd2d/fx_store.js（pixelfx 模組的實例）──► hd2d/fx_paint.js（畫進特效頁，照擺法貼地／立起來）
               skill_fx.js（skill.fx、essence.proc）        area_hit_fx.js（area.hit）     mirage_fx.js（mirage.*）
-              draw_world.update ──► fx_player.ensureProjectile（投射物本體跟著飛；renderer.update 每幀呼叫）
+              hd2d/fx_layer.js update ──► fx_player.ensureProjectile（投射物本體跟著飛；每幀呼叫）
 ```
 
 - **`src/content/fx_recipes.js`（資料）**
@@ -33,7 +33,7 @@
   - `ZONE_FX`：區域預設（`death` 死亡、`spawn` 出生）：暮穗林燃盡、靛痕庭墨散、礦潮穴碎晶、熔脊燒灰、霜燧峰凍碎、風桅魂升、寂鐘原灰散。
   - `ENEMY_FX`：個別敵人／首領：`area`（依形狀）、`<招式名>`（只限那一招，對 `source.action.name`）、`proj`、`death`、`spawn`、`intro`。
   - `MIRAGE_FX`：幻膚事件與 `area.<招式>`。`SKILL_FALLBACK_FX`：記憶沒寫配方的階段（phase × style）。
-  - `allFxNames()`：全部表用到的名稱（`fx_bridge` 預先載入、測試檢查）。
+  - `allFxNames()`：全部表用到的名稱（`hd2d/fx_store.js` 預先載入、測試檢查）。
 - **配方項目**（格式同 `skill_fx_recipes.js`）：`{ fx, at, turn, face, fit, fitTo, k, speed, skip, light, layer, follow, hold, action, life, once, perSpot, sustain, native, pal, color, opts, aim, actor, dy, ahead, flip, rot, chance }`。
   - `evOpts`：事件欄位原樣交給特效選項（例：`["halfArc"]`，格擋的真正角度由模擬帶在 skill.fx 事件裡）。
   - `at`：origin／hero／entity／target／from／to／start／near／mid／tip／end；`follow`：true（英雄）／"entity"／"target"／"event"；
@@ -69,10 +69,10 @@
 | 聲音家族（命中震動的輕重也看它） | `family`，沒寫的看分類；`fxFamily()` | `src/audio/fx_sounds.js`、`src/render/skill_fx.js` |
 | 會畫出身體（配方要寫 `actor`） | `body`；`drawsDummy()` | 內容規約 |
 | 不能當技能特效 | 檔內的禁用清單；`fxBanned()` | 內容規約、測試 |
-| 不經配方直接用（要預載） | `direct`；`directFx()` | `fx_bridge.js` |
+| 不經配方直接用（要預載） | `direct`；`directFx()` | `hd2d/fx_store.js` |
 | 有哪些特效、大小選項的預設值、實際畫到的範圍 | `fxKnown()`、`fxMeasured()` | 內容規約（打錯名稱載入就失敗）、測試 |
 | HD-2D 新畫面的擺法：貼地 `ground`／立起來 `stand`；混合型（要拆兩層，先用一種）；配方的 `place` 蓋掉單一用法（2026-12-09 票 #34） | 資料在 `src/content/fx_placement.js`；`fxPlace()`、`placeOf()`、`fxMixed()`、`placementProblems()` | 播放器（`extra.place`）→ `src/render/hd2d/`；舊畫面不讀 |
-| 自製模組自己畫進去的假斜視壓扁（前後 ÷ 左右，0.6／0.8） | `tilt`；`fxTilt()` | HD-2D 貼地時前後拉長 1 ÷ tilt（`src/render/hd2d/fx_paint.js`）；舊畫面不讀 |
+| 自製模組自己畫進去的假斜視壓扁（前後 ÷ 左右，0.6／0.8） | `tilt`；`fxTilt()` | HD-2D 貼地時前後拉長 1 ÷ tilt（`src/render/hd2d/fx_paint.js`） |
 
 ### 特效庫的兩個來源（2026-12-08，票 #17）
 
@@ -144,7 +144,7 @@
 
 - **持續攻擊要有整段的畫面**：模擬發開始事件（帶 `seconds`、`r`、`entityId`）＋每次判定事件；配方 `hold: "seconds"`＋`follow: "entity"`。
   例：`enemy.whirl`／`enemy.whirlTick`（凜冬獵王旋風）、`enemy.rush`（燧紋守者奔燧，`follow: "entity"`＋`ahead`＝身前判定區）、`enemy.roarPulse`（裂冠地龍咆哮每一下）、
-  `enemy.beamGrow`（聚光浮標：event_fx 每幀經 follow 回傳 `opts.length`，fx_bridge 會把 `opts` 寫進特效選項）、`beast.bite`（燼角伏獸每一口）。
+  `enemy.beamGrow`（聚光浮標：event_fx 每幀經 follow 回傳 `opts.length`，特效橋接（hd2d/fx_store.js）會把 `opts` 寫進特效選項）、`beast.bite`（燼角伏獸每一口）。
 - **持續範圍**（地面一直有傷害）：模擬發 `ink.zone`（`x, y, r, seconds, style`）。畫面＝`custom/ground-zone`（依半徑縮放的地面）＋ event_fx 畫一圈 `zone` 外框
   （vfx 預警的 `zone: true`：固定淡底、不填滿、不閃白、到期不播命中）。`style` 選配方 `ink.zone.<style>`：ink／rain（箭雨，另有落點）／light／fire／frost／hole（黑洞）。
 - 只是標範圍的預警區域如果其實是「持續中」：`spawnArea({ …, lasting: true })`（或 zone_special_kit 的 `warnArea(..., { lasting: true })`）→ 同樣的 zone 外框。
@@ -179,7 +179,7 @@
 ## 盾類（格擋）技能的範圍（2026-11-30 使用者：「盾類的技能（如迎刃、震退屏障），特效要正確顯示能擋的範圍」）
 
 - 模擬的格擋（`combat.js` 的 `hero.guard`）**只看角度、不看距離**：攻擊原點或出手者在 `guard.dir` ±`halfArc` 內就擋。迎刃、斥盾（震退屏障）都是正面 ±90°（半個平面）。
-- 畫面：`custom/guard-wall`（弧形盾牆；2026-12-08 票 #15 取代扇形光片的 `custom/guard-arc` 與 `draw_world.js` 手寫的青銅弧線），配方 `{ at: "hero", follow: true, aim: true, fit: true, size: 2, hold: "action", action: "guard", layer: "back" }`（張角跟著 `fit` 自動帶事件的 `halfArc`）：
+- 畫面：`custom/guard-wall`（弧形盾牆；2026-12-08 票 #15 取代扇形光片的 `custom/guard-arc` 與 1.10 `draw_world.js` 手寫的青銅弧線），配方 `{ at: "hero", follow: true, aim: true, fit: true, size: 2, hold: "action", action: "guard", layer: "back" }`（張角跟著 `fit` 自動帶事件的 `halfArc`）：
   方向＝施放當下的 `guard.dir`（事件 dir，格擋中不轉）、角度＝事件 `halfArc`、跟著英雄、`hero.action.kind` 不再是 guard（成功後提早結束、斥盾再按收盾、時間到）就收。
   半徑 2 格只是畫面大小；兩條邊線才是重點，邊線外的點線表示整個正面都擋。
 - 截刃步（卸鋒，skill.parry_guard）：0.3 秒無敵＋身體半徑 ×1.4，擋得到的是碰到放大身體的攻擊 → 事件 `r`＝放大後半徑、`halfArc: π`，畫整圈（`action: "parry"`）。原本側視的盾（只朝左右）拿掉。

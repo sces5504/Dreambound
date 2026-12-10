@@ -15,7 +15,7 @@
 | `tests/zone_<區>.test.mjs` | 你的測試（run_all 自動找 `*.test.mjs`）；房間一律用共用的測試場地 `tests/arena.mjs` 搭（見「完成條件」下面的範例） |
 | `docs/zones/<區>.md` | 交接文件：做了什麼、規格來源、假設、沒做完的 |
 
-**不要改**共用檔（zones.js、enemies.js、rooms.js、locale.js、behaviors.js、assets.js、draw_world.js、ground.js、lighting.js、sim/enemies/*.js、encounter.js、world.js、run.js、其他人的測試檔…）。真的需要改共用檔，在回報裡寫清楚要改什麼、為什麼。可以 **import** 共用工具。
+**不要改**共用檔（zones.js、enemies.js、rooms.js、locale.js、behaviors.js、assets.js、sprite_registry.js、ground.js、light_sources.js、src/render/hd2d/ 的共用檔、sim/enemies/*.js、encounter.js、world.js、run.js、其他人的測試檔…）。真的需要改共用檔，在回報裡寫清楚要改什麼、為什麼。可以 **import** 共用工具。
 **測試場地是例外**：測試一律用共用的 `tests/arena.mjs`；缺場景或缺選項就擴充它（並在 `tests/arena.test.mjs` 補測試），不要在自己的測試檔裡另外建房間。
 
 ## 必讀範例（照這個順序）
@@ -69,7 +69,7 @@
 ## 畫面（`src/render/zone_packs/zone_<區>.js`）
 
 - **敵人的圖一律照新風格（樣板 A）畫**：`docs/VISUAL_STYLE.md` 第 2 節（規則、共用工具 `style_kit.js`／`creature_kit.js`、「接一隻新的敵人」步驟）。繪製器 `(pose) => { buf, ax, ay, top, lights, clipped }` 放在 `zone_<區>_sprites.js`，並在 `export default` 的 `styled` 登記，才會拿到蓄勢／出手／收回的姿勢。下面這一行是舊簽名（舊繪製器仍然能跑，但不要再照它寫新的）。
-- `painters: { <painter 名>: (pose, palette?) => { buf, ax, ay } }`，簽名照 `src/render/sprites/ink.js`（PixelBuffer、`pose.action`／`pose.t`／`pose.facing`…，看 draw_world.js drawEnemy 怎麼呼叫）。素材綁定在 content 的 `assets`：`{ contentId: "enemy.xxx", event: "sprite", asset: { type: "sprite", painter: "<painter 名>" } }`。
+- `painters: { <painter 名>: (pose, palette?) => { buf, ax, ay } }`，簽名照 `src/render/sprites/ink.js`（PixelBuffer、`pose.action`／`pose.t`／`pose.facing`…；姿勢怎麼算看 `src/render/enemy_pose.js`，HD-2D 照姿勢畫進貼圖集的一格：`src/render/hd2d/frames.js`）。素材綁定在 content 的 `assets`：`{ contentId: "enemy.xxx", event: "sprite", asset: { type: "sprite", painter: "<painter 名>" } }`。
 - `themes: { <主題名>: { floor, dirt（5 階色碼，暗→亮）, litter, grass, flowers（色碼陣列）, tiles（布林，石板縫）, canopy（6 階樹冠色）或 paintCanopy(size, variant) → { buf, ax, ay }, ambient: "rgb(r,g,b)", ambientBoss, props: { <地標 type>: (p) => { buf, ax, ay } } } }`。缺的欄位用森林值。色盤照 zone_briefs.json。
 - 外觀照 `<區>_ENEMY_ART.md` 的剪影與色盤；像素風、俯視 3/4、敵人 24–40 px、首領 48–80 px；不同敵人剪影要一眼分得出來。
 - 特效：命中用 strike／dealDamage 會有通用特效；敵人招式的預警靠 areas（自動畫預警圈）。
@@ -105,3 +105,7 @@ advance(arena, 600);
 ## 回報
 
 做了哪些（規格類名 → 本作 id／原創名）、首領招式與相位對照、哪些沒做完與原因、需要改共用檔的地方。同樣內容寫進 `docs/zones/<區>.md`。
+
+## HD-2D 的場景（G 段之後唯一的畫面）
+
+區域包除了敵人繪製器與地面主題，還要寫 HD-2D 的場景主題（`scenes`）：步驟 `docs/hd2d/D1_ZONE_RECIPE.md`「加一區（或重做一區）的步驟」；整體結構 `docs/ARCHITECTURE.md`「畫面」。區域包每幀的東西只剩 `draws: [{ update, hd2d, marks }]`（1.10 的 `top`／`overlay` 在 G 段刪了，覆蓋層改給 `marks`）。

@@ -8,7 +8,7 @@
    ▼
 session.step(cmd) ──► sim/world.stepWorld ──► 事件 world.events（seq、tick、kind…）
    │                                             │
-   │ 清房／撿取／換裝／死亡／出口 → run 狀態機 → 存檔         ├─► render/renderer.handleEvents（特效、震動、光）
+   │ 清房／撿取／換裝／死亡／出口 → run 狀態機 → 存檔         ├─► render/hd2d/view.handleEvents（特效、震動、光）
    ▼                                             └─► audio/sfx.handleEvents（音效）
 src/run/run.js（純資料，可 JSON 化）
 ```
@@ -42,15 +42,54 @@ src/run/run.js（純資料，可 JSON 化）
 - 讀檔：解析 → 逐版遷移（`MIGRATIONS`）→ `validateRun` → 啟用。失敗時原檔不動。
 - 結算後刪除續玩，結果存到 `dreambound.lastResult`。
 
-## 畫面管線（每幀）
+## 畫面（HD-2D，G 段 2026-12-11 起唯一的一套）
 
-1. `scene` 畫布：地面預繪 → 焦痕／預警 → 草叢 → 依 y 排序的物件、角色、投射物 → 特效 → 樹冠 → 光柱與飄葉。
-2. `light` 畫布：暮色環境光 → 樹冠陰影 → 光源（陽光光池、英雄、營火、投射物、法術、螢火蟲…）加法疊加。
-3. `emissive` 畫布：刀光、法術、發光部位（之後做 bloom）。
-4. `overlay` 畫布：傷害數字、血條、標記（不受光照）。
-5. `post.js`（WebGL）：scene × light ＋ emissive → bloom → 色調 → 暗角 → 色差 → 衝擊波扭曲 → 白閃 → 顆粒 → 疊上 overlay。
+1.10 的 2D 畫面（`renderer.js`、`draw_world.js`、`lighting.js`、`post.js`、`fx_bridge.js`）在 G 段（#50）刪掉了，沒有切換參數。
+決定的來由：`docs/HD2D.md`、`docs/adr/0001-hd2d-rendering.md`；每一階段的做法：`docs/hd2d/`。
 
-低解析度固定 580 像素寬（`renderer.js TARGET_W`；2026-12-03 使用者要求視角遠一點，原本是約 480 取整數倍），放大到視窗，保持像素銳利。
+### 結構
+
+```
+src/render/create_view.js   唯一的入口：loadView() 先載 three.js → createView(canvas, { box, quality… })
+  └ hd2d/view.js            對外的介面：setWorld、update、drawFrame（render＝兩個接著做）、handleEvents、screenToWorld…
+      update（改畫面狀態，不畫）：camera_rig.js（跟隨、運鏡、震動）、enemy_pose.js（姿勢）、telegraphs.js（預警表）、
+                                fx_layer.js（事件 → event_fx.js → fx_player.js → fx_store.js 特效實例）、overlay.js、occlusion.js（樹淡出）、room_fx.js
+      drawFrame（只讀）：scene_desc.js 產生「場景描述」（純資料、node 可跑、有快照）
+                         ├ 立牌 billboards（frames.js 決定這一刻用哪一格 → atlas.js 貼圖集）
+                         ├ 景物 scenery（進房建一次：terrain.js／measured_terrain.js 地形、scenery.js 立牌、structures.js 構件、clutter.js 草叢）
+                         ├ 預警 telegraphs（判定的真形狀）、特效 effects（fx_paint.js 畫進特效頁，擺法貼地／立起來＝src/content/fx_placement.js）
+                         ├ 光 lights、後製 post（景深、霧、泛光、回饋）、覆蓋層 overlay（血條、數字、記號表 overlay_marks.js）
+                         └ → three_scene.js（three.js 後端：實例化網格、貼圖上傳）→ three_post.js（合成、景深、泛光）
+                           → overlay_canvas.js（後製之後的 2D 畫布：字與血條不糊）
+```
+
+- **規則**：模擬只讀；更新步驟才能改畫面狀態，畫一幀不改任何狀態（`tests/hd2d_view.test.mjs`）。顯示層的亂數不碰模擬。
+- **場景描述是接縫**：測試給假的後端（`tests/hd2d_rig.mjs`），拿場景描述驗形狀、位置、前後；`tests/hd2d_scene/` 是快照。
+- **1.10 留下來、HD-2D 照用的畫法**：繪製器（`sprite_registry.js`、`sprites/`、`zone_packs/` 的 painters）、英雄與敵人的姿勢（`hero_pose.js`、`enemy_pose.js`、`enemy_anim.js`）、武器（`hero_weapon.js`）、特效播放器與事件對應（`fx_player.js`、`event_fx.js`、`skill_fx.js`、`area_hit_fx.js`、`mirage_fx.js`…）、運鏡導演（`camera_director.js`）、光源清單（`light_sources.js`）、地面圖（`ground.js`／`ground_grid.js`＝HD-2D 的地面貼圖）、房間物件與記號的畫法（`room_object_art.js`、`interact_marks.js`、`overlay.js`）。這些檔在 `src/render/` 最上層；只給新畫面的在 `src/render/hd2d/`。
+- 內部解析度：主畫面最寬 2480（`view.js RENDER_W`，模糊照參考寬 1240 算）；小框預覽 1240、拉近到 20 單位寬。
+
+### 新增一個特效
+
+1. 配方寫在 `src/content/skill_fx_recipes.js`（記憶、精華）或 `src/content/fx_recipes.js`（事件、敵人、投射物…）；規則 `docs/CONTENT_RULES.md`、`docs/FX_PIPELINE.md`。大小照判定：配方寫 `fit: true`（換算在 `src/content/fx_facts.js` 的 `hitSize`／`fxFit`）。
+2. 用到新的特效名稱 → 在 `src/content/fx_placement.js` 登記擺法：貼地 `ground`（地上的圓、扇、地面的東西）或立起來 `stand`（往上的光柱、身上的東西）；兩種都有的寫進 `FX_MIXED`／`FX_SPLIT`（`docs/hd2d/S12_FX_COMPARE.md`）。沒登記 `tests/fx_placement.test.mjs` 會指出是哪一個。
+3. 新的自製模組（`src/render/fx_custom/`）→ `node tools/fx_measure.mjs` 重量大小（寫進 `src/content/fx_measured.js`）。
+4. 看：`/demos/hd2d_fx/?mute=1#<記憶 id>`（全部技能的對照頁，判定框線＋擺法標籤）；`npm test` 的 `fx_snapshot`、`fx_size`、`hd2d_fx` 會抓到大小或位置跑掉。
+
+### 新增一隻敵人（或首領）
+
+1. 模擬照 `docs/ZONE_PACK_GUIDE.md`（資料在 `src/content/batches/zone_*.js`、AI 在 `src/sim/batches/zone_*.js`）。
+2. 繪製器：`src/render/zone_packs/zone_<區>_sprites.js` 寫 `paintXxx(pose, palette?) → { buf, ax, ay, top }`（新風格的畫法 `docs/VISUAL_STYLE.md`），在區域包的 `painters` 登記；要動畫姿勢就在 `styled` 登記招式樣式。素材綁定在 `src/content/batches/zone_<區>.js`。
+3. 新畫面不用另外接：`frames.js` 照姿勢把繪製器畫進貼圖集的一格、當立牌放（頭頂高度＝`top`，血條與頭上記號照它疊）。
+4. 招式的特效寫配方（上一節）；預警由模擬的範圍自動畫成真的形狀。看：`/demos/visual_styles/`（造型）、圖鑑的敵人預覽、`npm test`（`hd2d_scene` 快照有變就檢查後 `node tests/hd2d_scene.mjs --write`）。
+
+### 新增一區的場景
+
+照 `docs/hd2d/D1_ZONE_RECIPE.md`「加一區（或重做一區）的步驟」：擺放資料與表面分類（工具產生）→ 場景主題 `zone_<區>_scene.js`（`relief`、`plant`、`look`、`light`、`about`）→ 區域包登記 `scenes` → 測試 `tests/hd2d_zone_<區>.test.mjs` → 快照 → 看 `/demos/hd2d_zones/?mute=1`、量 `/demos/perf/?zone=zone.<區>&mute=1`。
+有全房間視覺包量測資料的房間（第六輪，`src/content/scene_visual/`）地形照量測高度（`docs/hd2d/V1_MEASURED.md`）。
+
+### 效能怎麼量
+
+`/demos/perf/?mute=1`：三個固定場景、每幀時間＋拆解（貼圖、立牌、特效、場景、其他）。一次只量一個分頁、預覽要看得到（背景分頁會被降速）。1.10 的基準 8.7／6.4／9.4 ms；G 段 4.7／3.8／4.8 ms（`docs/HD2D.md`「效能基準」）。
 
 ## 多位英雄與「焦點英雄」（多人 M1，2026-12-01）
 

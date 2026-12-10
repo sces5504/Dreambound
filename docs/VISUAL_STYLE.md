@@ -55,13 +55,13 @@
 6. **錨點＝腳底**。畫布四周要留邊給揮出去的手、武器、尾巴、角；收尾一律 `finishSprite(sheet, 腳底x, 腳底y, 站著的身高, 面向左)`——它描邊、裁掉空白、翻面，並回報 `clipped`（碰到畫布邊＝被裁掉）。**新增姿勢後跑邊緣檢查**（第 4 節）。
 7. **圖一律畫成面向右**（面向左整張翻轉）。所以「出手的那隻手」要選畫面左邊（身後）的，往右邊（面向的那一側）打出去。
 8. **發光的地方**（眼、爪尖、刃光）用 `s.light(x, y, 半徑, [r,g,b])` 登記，不畫進圖裡；遊戲畫在發光層，蓄勢時自動變亮。
-9. **`top`＝站著的身高**（`finishSprite` 的第四個參數）：頭上的記號（幻膚、獵人、靈薄獄、特效的頭／胸位置）用它，舉手時才不會跟著跳。`renderer.js sprite()` 存成 `s.top`（舊繪製器沒給就等於 `ay`）。
+9. **`top`＝站著的身高**（`finishSprite` 的第四個參數）：頭上的記號（幻膚、獵人、靈薄獄、特效的頭／胸位置）用它，舉手時才不會跟著跳。HD-2D 的立牌格（`src/render/hd2d/frames.js`）存成 `top`（舊繪製器沒給就等於 `ay`；1.10 是 `renderer.js sprite()`）。
 10. 危險範圍、命中圈、預警**不畫進角色圖**；攻擊特效照 `docs/FX_PIPELINE.md` 用 pixelfx 配方。
 
 ### 2.3 動作
 
 姿勢：`{ state, t, cycle, move, facingLeft }`。`state`＝`idle`／`walk`／`windup`（蓄勢）／`attack`（出手）／`recover`（收回）／`hit`（受擊，敵人目前沒用，沿用白閃與後仰），`t`＝這個狀態的進度 0–1，`cycle`＝走路與呼吸的循環格數。
-**`t` 與 `cycle` 都先切成格數**（繪製器不看時鐘），同樣的姿勢一定是同一張圖，精靈快取（`renderer.js sprite(key, make)`）才有用；快取鍵包含 `state:t:cycle:move`。
+**`t` 與 `cycle` 都先切成格數**（繪製器不看時鐘），同樣的姿勢一定是同一張圖，貼圖集的格（`src/render/hd2d/atlas.js`，鍵＝`enemy_pose.js poseFrameKey`）才有用；快取鍵包含 `state:t:cycle:move`。
 `motion(pose)` 把它換成幾個量，每隻都用同一組：`stride`（跨步）、`bob`（上下）、`breathe`（呼吸）、`lag`（布料落後）、`swing`（−1 收到底、0 平常、+1 打出去）、`crouch`（蹲低）、`flinch`（受擊後縮）。
 每隻的每一種動作只要決定三個姿勢（平常、收到底、打出去）的手／武器位置，中間用 `by(swing, 平常, 收, 打)` 取值。死亡沿用現有特效與屍體淡出（屍體用待機圖）。
 
@@ -83,7 +83,7 @@
 2. 招式分成 2–4 種動作樣式，寫一張「招式名稱 → 樣式」的表；舊圖用 `pose.action === "charge"` 區分的姿勢（例：環爆 vs 出拳）要用樣式接回來。
 3. 登記成新風格：暮穗林／靛痕庭在檔案最後的 `…_STYLED`；區域包在 `export default` 加 `styled: { 繪製器名稱: { moves, phases, looks } }`
    （`moves`＝招式表；`phases`＝這隻自己的階段分類，同一個名字跟共用集合意思不同時才給；`looks`＝外觀旗標 `pose.flags` 的所有值，檢查工具逐一畫）。
-   `zone_packs/index.js` 併成 `ZONE_STYLED`，`draw_world.js` 的 `STYLED` 有列到的才會拿到動畫姿勢。
+   `zone_packs/index.js` 併成 `ZONE_STYLED`，`sprite_registry.js` 的 `STYLED` 有列到的才會拿到動畫姿勢。
 4. 這一區模擬用到的階段名稱（`grep 'name: "' src/sim/batches/zone_<區>*.js`，還有 `dashPhase("…")`、`movePhase("…")` 這類）沒列在 `enemy_anim.js` 的就補上；加之前確認別區沒有相反的用法。
 5. 外觀旗標（`pose.flags`＝模擬的 `e.drawFlags`、`pose.armorBroken`）每個值都要畫得出看得出差別的圖；沒有旗標、沒有 `state`（屍體、特效用的站姿）也要畫得出來。
 6. `sheet.mjs --check <名稱>`、看放大圖、跑第 4 節的測試、進遊戲看。更新 `docs/VISUAL_UNITS.md` 那一列。
@@ -128,7 +128,7 @@
   **下巴下面不能是深色**（頭髮暗面、深色衣領貼著臉會像鬍子）：臉的窗往下接到脖子，領口露一點膚色。
 - **武器＝混合**（使用者 2026-12-02 選的）：
   - 站著、走路：武器畫在圖裡的手上（跟樣板 A 一樣）。浮空的書（綴頁）、星晶（星屑）浮在手邊。
-  - 出手中（`h.action` 有值）：圖裡不畫武器、持武器的手往前伸（`pose.armed＝false`）；`draw_world.js` 的 `drawSword` 從繪製器回傳的 `hand` 位置畫出跟著瞄準方向的武器（`WEAPONS` 表，長度與顏色對齊圖裡的武器）。
+  - 出手中（`h.action` 有值）：圖裡不畫武器、持武器的手往前伸（`pose.armed＝false`）；畫面（`hero_weapon.js` 的 `weaponPose`，HD-2D 切成 48 個角度格）從繪製器回傳的 `hand` 位置畫出跟著瞄準方向的武器（`WEAPONS` 表，長度與顏色對齊圖裡的武器）。
   - 兩邊用同一個判斷（`styledHeroSprite` 算一次 `armed`，圖與 `drawSword` 都讀它），不會出現兩把或沒有武器的一格。
 - **朝向**：正面（瞄準朝下）、背面（朝上）、側面（朝右；朝左＝翻轉）。正面與背面**不翻轉**（造型不對稱，瞄準稍微偏左偏右就整個人鏡射會很閃）。
   正面時持武器的手在畫面左側；背面時換到畫面右側（同一隻手）。
@@ -176,4 +176,4 @@
 
 只動 `src/render/**` 與 `src/content/` 的素材綁定、名字；**不動 `src/sim/**`、`src/run/**`、`src/net/**`**。
 招式的前搖、命中時點、後搖、判定、位移都不變；動畫不夠長就調姿勢，不延長時序。伊芮沒有新圖，保留現狀。這一輪不做立繪介面。
-其他會讀精靈的地方（改尺寸或錨點時一起看）：`overlay.js`（血條、小頭目特技名稱）、`mirage_fx.js`、`hunter_fx.js`、`limbo_fx.js`、`fx_player.js` 的 `actorOf`、`draw_world.js` 的屍體與殘影、圖鑑預覽、`screen_select.js` 的頭像。
+其他會讀精靈的地方（改尺寸或錨點時一起看）：`src/render/hd2d/frames.js`（立牌的格與頭頂）、`hd2d/overlay_marks.js`（血條、頭上記號）、`hd2d/marks_special.js`（幻膚、獵人、靈薄獄）、`fx_player.js` 的 `actorOf`、圖鑑預覽、`screen_select.js` 的頭像。

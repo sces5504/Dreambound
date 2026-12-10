@@ -41,13 +41,13 @@ HD-2D 新畫面每一區的「場景」（地形、景物立牌、地形貼圖�
 | 這一點站得住（地標用） | `standable(ter, x, y, { offRock })` | `placed.js` |
 | 首領房場地外圍一圈東西的位置 | `arenaRing(ctx, { count, gap, south, from, to, step }, probe)` | `placed.js` |
 | 大石側面「斜斜碎開的岩塊」 | `slantBlockPixel(ramp, x, y, { toneSalt, fleckSalt, seam })` | `scene_theme.js` |
-| 樹冠的葉色與畫法（舊畫面也用） | `canopyLook(theme, size, variant)` | `src/render/canopy_look.js` |
-| 房間碰撞障礙 → 場景物件、小障礙的樹冠（舊畫面也用） | `obstacleProps(room)`、`obstacleCanopy(...)` | `src/render/ground_plan.js` |
+| 樹冠的葉色與畫法 | `canopyLook(theme, size, variant)` | `src/render/canopy_look.js` |
+| 房間碰撞障礙 → 場景物件、小障礙的樹冠 | `obstacleProps(room)`、`obstacleCanopy(...)` | `src/render/ground_plan.js` |
 | 補充包一段的參數換成單位 | `dropOf`、`faceOffsetOf`、`obstacleHeightOf` | `surface_codec.js` |
 | 人做的直立東西（架子、梯子、籠子）不浮在崖邊外 | `dropFloating(ctx, from, { kinds, dip, shift })`（往北挪到撐得住的地方，挪不到就不放） | `placed.js` |
 | 離地板遠的岩脊／架子跟水面的交界不要是直線 | 主題的 `relief.ragged: { reach, far }`（熔脊） | `terrain_relief.js` |
 | 四周全是水面的小塊高地沉進水裡 | 主題的 `relief.drown: true`（靛痕庭） | `terrain_relief.js` |
-| 新畫面不放陽光的光柱 | 主題的 `ambient: { rays: false }`（樞光庭；舊畫面照舊） | `ambient_desc.js` |
+| 新畫面不放陽光的光柱 | 主題的 `ambient: { rays: false }`（樞光庭） | `ambient_desc.js` |
 | 往上的牆從補充包量到的牆面開始升高 | 自動（`sampledFaceAnchor` → `faceOffsetOf(p)`；`wallStarts`） | `terrain_relief.js` |
 | 光與影子取哪一點（地形取自己、立牌取腳底）；構件不糊 | `lightSpot(...)`、`cocAt(..., { structure: true })`（著色器同） | `post_desc.js`、`three_post.js` |
 | 測試：新畫面畫一幀拿場景描述、建一間房的景物 | `describeView(world)`、`zoneScenery(room, seed)` | `tests/hd2d_zone_rules.mjs` |
@@ -91,7 +91,7 @@ HD-2D 新畫面每一區的「場景」（地形、景物立牌、地形貼圖�
 3. **登記**：區域包 `zone_<區>.js` 的 `scenes: { <主題>: <區>_SCENE }`（同 #39）。
 4. **測試** `tests/hd2d_zone_<區>.test.mjs`：`...zoneRuleTests("zone.<區>")`（共用規則：立牌不站在可走格、鏡頭那一側的立牌頂端在地板以下而且平面上不落在地板上、角色不被地形與北邊的景物蓋住、視線不被擋）＋這一區自己的（低處只在有跡象的房間、大石是地形、南邊塞滿、植物的顏色）。
 5. **快照**：`node tests/hd2d_scene.mjs --write`，`git diff --stat tests/hd2d_scene/` 只能有這一區的檔（暮穗林在 `scenes.json` 的 combat／boss／merchant／marked；熔脊是 `crowd`）。逐鍵比對、在票上列出改了哪些鍵。
-6. **看畫面**：`/demos/hd2d_zones/?mute=1`（舊 ↔ 新）或 `/demos/perf/?view=hd2d&zone=zone.<區>&room=<房>&look=1&mute=1`；量時間拿掉 `&look=1`、加 `&auto=1`。
+6. **看畫面**：`/demos/hd2d_zones/?mute=1` 或 `/demos/perf/?zone=zone.<區>&room=<房>&look=1&mute=1`；量時間拿掉 `&look=1`、加 `&auto=1`。
 
 ## 踩過的坑（#39、#60、#63）
 
