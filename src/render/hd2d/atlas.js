@@ -69,7 +69,7 @@ export function createAtlas({ pageSize = 2048 } = {}) {
     peek: (key) => cells.get(key),
     /** 拿走「還沒上傳的新格」清單（每格一筆 { page, x, y, w, h }）；後端每幀拿一次，只上傳這些小塊。 */
     takeUploads() { const u = uploads; uploads = []; return u; },
-    /** 全部清掉（換素材清單時）；generation 加一，後端看到就丟掉顯示卡上的頁。 */
+    /** 全部清掉（換素材清單時；換房時超過 view.js 的 ATLAS_KEEP_PAGES 頁也清，#49）；generation 加一，後端看到就丟掉顯示卡上的頁。 */
     clear() { cells.clear(); pages = []; uploads = []; generation++; },
     get pages() { return pages; },
     get size() { return cells.size; },

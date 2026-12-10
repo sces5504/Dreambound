@@ -8,6 +8,7 @@
 // #36：每一幀多了 lights（光源）與 post（後製參數）；景物的影子 sceneShadow 跟景物一樣每一幀同一份，整份的摘要在「shade:場景」記一次。
 // #39：各區的場景主題（src/render/zone_packs/ 的 scenes）各有一間固定的房間（主題的 snapshot 欄位），基準各放一個檔 tests/hd2d_scene/zone_<主題>.json
 //   （不放進 scenes.json：各區平行開發時不會改到同一個檔；加一區＝主題寫 snapshot、--write 產生那一區的檔）。
+// #48：多人客端一個場景（房主＋一位客端走假網路，客端的觀看世界交給新畫面），基準另一個檔 tests/hd2d_scene/coop.json（scenes.json 不動）。
 // 呼叫者：tests/hd2d_scene.test.mjs（比對）；重寫基準：node tests/hd2d_scene.mjs --write（畫面本來就該變的票才重寫，並在票上列出差異）。
 
 import fs from "node:fs";
@@ -20,6 +21,8 @@ import { SCENES as PERF_SCENES } from "../demos/perf/scenes.js";
 import { sharedContent, skillArena, bossArena, zoneArena, runRoom, markedRoom, advance, idle, foesOf } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 import { ZONE_SCENES } from "../src/render/zone_packs/index.js";
+import { match } from "./net_harness.mjs";
+import { withHero } from "../src/sim/heroes.js";
 
 export const BASELINE_URL = new URL("./hd2d_scene/scenes.json", import.meta.url);
 
@@ -189,6 +192,49 @@ export function buildZoneSnapshot(theme) {
   return { entries, counts };
 }
 
+/** 多人客端的基準檔（#48）。 */
+export const COOP_BASELINE_URL = new URL("./hd2d_scene/coop.json", import.meta.url);
+
+/**
+ * 多人客端（#48）：tests/net_harness.mjs 的一場兩人連線（房主女武神＋客端硝徑、兩邊都是機器人、假網路沒有延遲抖動），
+ * 客端收到的觀看世界（src/net/client_view.js）交給新畫面，每 120 tick 記一幀；景物、草叢、影子、螢火蟲的摘要各記一次。
+ * 同一時刻也把房主的世界交給另一個新畫面，回傳兩邊最後一幀（hostLast／clientLast）給測試比「畫面跟房主一致」。
+ */
+export function buildCoopSnapshot({ ticks = 600, every = 120 } = {}) {
+  const fake = installFakeWindow({ innerWidth: 1280, innerHeight: 720 });
+  const entries = new Map(), counts = { frames: 0, billboards: 0, telegraphs: 0, heroes: 0 };
+  let hostLast = null, clientLast = null, hostWorld = null, clientWorld = null;
+  try {
+    const m = match();
+    const backend = fakeBackend(), hostBackend = fakeBackend();
+    const view = createHd2dView(new FakeCanvas({ width: 1280, height: 720 }), { assets: ASSETS_DEFAULT, content, backend });
+    const hostView = createHd2dView(new FakeCanvas({ width: 1280, height: 720 }), { assets: ASSETS_DEFAULT, content, backend: hostBackend });
+    let cur = null, curHost = null;
+    for (let i = 0; i < ticks; i++) {
+      m.run(1);
+      const f = m.frame;
+      if (!f) continue;
+      const w = f.world, hw = m.session.world;
+      if (w !== cur) { view.setWorld(w); cur = w; }
+      const asHost = (fn) => withHero(hw, hw.heroes[0], fn); // 房主的畫面以房主自己的英雄為焦點（同 main.js 的 asLocal；房主的世界是嚴格模式）
+      if (hw !== curHost) { asHost(() => hostView.setWorld(hw)); curHost = hw; }
+      view.tickCamera(w); view.handleEvents(f.events, w); view.render(w, DT, "game");
+      asHost(() => { hostView.tickCamera(hw); hostView.render(hw, DT, "game"); });
+      hostLast = hostBackend.last; clientLast = backend.last; hostWorld = hw; clientWorld = w;
+      if (i % every !== every - 1) continue;
+      const { scenery, sceneShadow, ambient, ...desc } = backend.last;
+      entries.set(`coop@${String(i + 1).padStart(4, "0")}`, plain(desc));
+      if (scenery && !entries.has("scenery")) entries.set("scenery", plain(scenerySummary(scenery)));
+      if (scenery && !entries.has("clutter")) entries.set("clutter", plain(clutterSummary(scenery.clutter)));
+      if (sceneShadow && !entries.has("shade")) entries.set("shade", plain(shadeSummary(sceneShadow)));
+      if (ambient && !entries.has("ambient")) entries.set("ambient", plain(ambientSummary(ambient)));
+      counts.frames++; counts.billboards += desc.billboards.length; counts.telegraphs += desc.telegraphs.length;
+      counts.heroes = Math.max(counts.heroes, desc.billboards.filter((b) => b.kind === "hero").length);
+    }
+  } finally { fake.restore(); }
+  return { entries, counts, hostLast, clientLast, hostWorld, clientWorld };
+}
+
 /** 快照 → 基準檔的文字（一行一個鍵，照字母排）。 */
 export function snapshotText({ entries, counts }) {
   const lines = [...entries.keys()].sort().map((k) => `${JSON.stringify(k)}: ${JSON.stringify(entries.get(k))}`);
@@ -214,6 +260,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const zs = buildZoneSnapshot(theme), url = zoneBaselineUrl(theme);
     if (process.argv.includes("--write")) { fs.writeFileSync(url, snapshotText(zs)); console.log(`已寫入 ${fileURLToPath(url)}`); }
     else { const diff = fs.existsSync(url) ? diffSnapshot(JSON.parse(fs.readFileSync(url, "utf8")), zs) : ["還沒有基準檔（加 --write 建立）"]; console.log(`${theme}：${diff.length ? diff.join("\n") : "跟基準完全一樣"}`); }
+  }
+  { // 多人客端（#48）：另一個檔
+    const cs = buildCoopSnapshot();
+    if (process.argv.includes("--write")) { fs.writeFileSync(COOP_BASELINE_URL, snapshotText(cs)); console.log(`已寫入 ${fileURLToPath(COOP_BASELINE_URL)}`); }
+    else { const diff = fs.existsSync(COOP_BASELINE_URL) ? diffSnapshot(JSON.parse(fs.readFileSync(COOP_BASELINE_URL, "utf8")), cs) : ["還沒有基準檔（加 --write 建立）"]; console.log(`coop：${diff.length ? diff.join("\n") : "跟基準完全一樣"}`); }
   }
   const snap = buildSceneSnapshot();
   const text = snapshotText(snap);

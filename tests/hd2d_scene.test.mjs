@@ -10,7 +10,8 @@ import fs from "node:fs";
 import { DT } from "../src/sim/world.js";
 import { ASSETS_DEFAULT } from "../src/content/assets.js";
 import { createHd2dView } from "../src/render/hd2d/view.js";
-import { buildSceneSnapshot, diffSnapshot, BASELINE_URL, buildZoneSnapshot, zoneSnapshotThemes, zoneBaselineUrl } from "./hd2d_scene.mjs";
+import { buildSceneSnapshot, diffSnapshot, BASELINE_URL, buildZoneSnapshot, zoneSnapshotThemes, zoneBaselineUrl, buildCoopSnapshot, COOP_BASELINE_URL } from "./hd2d_scene.mjs";
+import { sceneryKey } from "../src/render/hd2d/scenery.js";
 import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { sharedContent, emptyRoom, enemyArena, bossArena, startingGear, advance, idle, foesOf } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
@@ -39,6 +40,22 @@ let fakeId = 9000;
 const showOnly = (world, type, extra) => { const e = { id: fakeId++, type, alive: true, x: world.hero.x + 2, y: world.hero.y + 1, dir: 0, r: 0.3, ...extra }; world.entities.push(e); return e; };
 
 export default {
+  "多人客端（#48）：客端的觀看世界交給新畫面＝基準 tests/hd2d_scene/coop.json；跟房主同一刻的畫面一致（同一份景物、同樣的英雄與敵人、位置只差平滑的那一點）": (t) => {
+    const cs = buildCoopSnapshot();
+    const diff = diffSnapshot(JSON.parse(fs.readFileSync(COOP_BASELINE_URL, "utf8")), cs);
+    t.ok(!diff.length, `多人客端的場景描述跟基準不一樣（${diff.length} 個鍵）：\n    ${diff.slice(0, 6).join("\n    ")}`);
+    t.ok(cs.counts.frames === 5 && cs.counts.heroes === 2, `記了 ${cs.counts.frames} 幀、畫面上最多 ${cs.counts.heroes} 位英雄`);
+    t.ok(sceneryKey(cs.clientWorld) === sceneryKey(cs.hostWorld), `景物的鍵：客端 ${sceneryKey(cs.clientWorld)}、房主 ${sceneryKey(cs.hostWorld)}`);
+    t.ok(cs.clientLast.scenery.trees.length === cs.hostLast.scenery.trees.length && cs.clientLast.scenery.terrain.heights.every((v, i) => v === cs.hostLast.scenery.terrain.heights[i]), "客端與房主的景物是同一份（樹的數量、地形高度）");
+    const actors = (d) => new Map(d.billboards.filter((b) => b.kind === "hero" || b.kind === "enemy").map((b) => [`${b.kind}:${b.id}`, b]));
+    const host = actors(cs.hostLast), client = actors(cs.clientLast);
+    const missing = [...host.keys()].filter((k) => !client.has(k)), extra = [...client.keys()].filter((k) => !host.has(k));
+    t.ok(host.size >= 2 && !missing.length && !extra.length, `房主畫了 ${host.size} 個角色；客端少了 ${missing.join("、") || "無"}、多了 ${extra.join("、") || "無"}`);
+    let worst = 0;
+    for (const [k, b] of host) { const c = client.get(k); if (c) worst = Math.max(worst, Math.hypot(c.foot.x - b.foot.x, c.foot.y - b.foot.y)); }
+    t.ok(worst < 1.5, `同一個角色在客端與房主的腳底最多差 ${worst.toFixed(2)} 格（客端有平滑與預測，不會完全一樣）`);
+  },
+
   "場景描述跟基準完全一樣（暮穗林戰鬥房、裂冠首領房、敵人多的熔脊戰鬥房）": (t) => {
     const baseline = JSON.parse(fs.readFileSync(BASELINE_URL, "utf8"));
     const diff = diffSnapshot(baseline, snapshot());

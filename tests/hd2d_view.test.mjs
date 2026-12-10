@@ -10,7 +10,7 @@ import { aimAngle } from "../src/sim/hero.js";
 import { quantize } from "../src/sim/geometry.js";
 import { ASSETS_DEFAULT } from "../src/content/assets.js";
 import { createInput } from "../src/input/input.js";
-import { createHd2dView } from "../src/render/hd2d/view.js";
+import { createHd2dView, ATLAS_KEEP_PAGES } from "../src/render/hd2d/view.js";
 import { cameraPose, groundToScreen } from "../src/render/hd2d/camera.js";
 import { sharedContent, emptyRoom, advance, idle } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow, mouse } from "./hd2d_rig.mjs";
@@ -32,6 +32,47 @@ function setup({ ticks = 30, canvas = new FakeCanvas({ left: 37, top: 12, width:
 const near = (a, b, eps) => Math.abs(a - b) <= eps;
 
 export default {
+  "長時間遊玩（#49）：進另一間房時貼圖集已經 ATLAS_KEEP_PAGES 頁就清掉重畫；同一間房不清；清完這間房的景物與角色照樣畫得出來": (t) => {
+    const fake = installFakeWindow();
+    try {
+      const backend = fakeBackend();
+      const view = createHd2dView(new FakeCanvas(), { assets: ASSETS_DEFAULT, content, backend });
+      const big = (k) => view.atlas.cell(`test:big|${k}`, () => ({ buf: { w: 1500, h: 1500, data: new Uint32Array(1500 * 1500) }, ax: 0, ay: 0 })); // 一格佔一整頁
+      const roomA = emptyRoom({ room: ROOM, seed: 11, encounter: "none" }), roomB = emptyRoom({ room: ROOM, seed: 12, encounter: "none" });
+      view.setWorld(roomA); view.render(roomA, DT, "game");
+      for (let i = 0; i < ATLAS_KEEP_PAGES; i++) big(i);
+      t.ok(view.atlas.pages.length >= ATLAS_KEEP_PAGES, `塞滿之後 ${view.atlas.pages.length} 頁`);
+      const gen = view.atlas.generation;
+      view.setWorld(roomA); // 同一間房：不清
+      t.ok(view.atlas.generation === gen && view.atlas.peek("test:big|0"), "同一間房重設世界不清貼圖集");
+      view.setWorld(roomB); view.render(roomB, DT, "game");
+      t.ok(view.atlas.generation === gen + 1 && !view.atlas.peek("test:big|0"), "換房時清掉了");
+      t.ok(view.atlas.pages.length < ATLAS_KEEP_PAGES, `清完、畫完這間房剩 ${view.atlas.pages.length} 頁`);
+      const d = backend.last;
+      const lost = [...d.billboards, ...d.scenery.trees].filter((b) => !view.atlas.peek(b.frame));
+      t.ok(d.scenery.trees.length > 0 && d.billboards.length > 0 && !lost.length, `立牌 ${d.billboards.length}、景物 ${d.scenery.trees.length} 個，找不到格的 ${lost.length} 個`);
+    } finally { fake.restore(); }
+  },
+
+  "小框預覽（圖鑑、大廳；#48）：大小跟著畫布元素不是視窗、three.js 不改畫布的 CSS、拉近": (t) => {
+    const fake = installFakeWindow({ innerWidth: 1600, innerHeight: 900, devicePixelRatio: 2 });
+    try {
+      const canvas = Object.assign(new FakeCanvas({ left: 300, top: 200, width: 760, height: 428 }), { clientWidth: 760, clientHeight: 428 });
+      const backend = fakeBackend(), world = emptyRoom({ room: ROOM, encounter: "none" });
+      const view = createHd2dView(canvas, { assets: ASSETS_DEFAULT, content, backend, box: true });
+      view.setWorld(world);
+      for (let i = 0; i < 3; i++) { view.tickCamera(world); view.render(world, DT, "preview"); }
+      const sz = backend.sizes.at(-1);
+      t.ok(sz.width === 760 && sz.height === 428 && sz.keepStyle === true, `交給後端的大小 ${JSON.stringify(sz)}`);
+      t.ok(near(sz.pixelRatio, 1240 / 760, 1e-9), `內部解析度最寬 1240（dpr 2 的 760 寬框不畫 1520）：pixelRatio ${sz.pixelRatio}`);
+      const pose = backend.last.camera, main = cameraPose({ focus: { x: 0, y: 0 }, aspect: 760 / 428 });
+      t.ok(pose.dist < main.dist * 0.6, `小框拉近：鏡頭距離 ${pose.dist.toFixed(2)}（主畫面同樣比例 ${main.dist.toFixed(2)}）`);
+      canvas.clientWidth = 400; canvas.clientHeight = 250; // 框變小（換到大廳的小框）：下一幀跟著改
+      view.render(world, DT, "preview");
+      t.ok(backend.sizes.at(-1).width === 400 && backend.sizes.at(-1).height === 250, `框變小之後 ${JSON.stringify(backend.sizes.at(-1))}`);
+    } finally { fake.restore(); }
+  },
+
   "滑鼠指到的地面點＝送進模擬的瞄準點（真的輸入、真的模擬）": (t) => {
     const { world, view, canvas, fake } = setup();
     try {
@@ -113,7 +154,6 @@ export default {
     t.eq(viewKind("hd2d"), "hd2d");
     t.eq(viewKind(null), "2d");
     t.eq(viewKind("bogus"), "2d");
-    t.eq(viewKind("hd2d", { box: true }), "2d", "小框預覽（圖鑑、大廳）到 #48 之前都用舊畫面");
     const { view, fake } = setup({ ticks: 1 });
     try {
       for (const k of ["setWorld", "render", "update", "drawFrame", "handleEvents", "screenToWorld", "worldToScreen", "resize", "tickCamera", "setShakeScale", "setHoldMarker", "setAssets", "preloadAllFx", "setFollow"]) t.ok(typeof view[k] === "function", `新畫面少了 ${k}`);

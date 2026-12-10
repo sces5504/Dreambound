@@ -170,7 +170,7 @@ function ensurePreviewRenderer() {
   if (previewRenderer) return;
   previewCanvas = document.createElement("canvas");
   previewCanvas.className = "cx-preview-canvas";
-  previewRenderer = createView(previewCanvas, { assets, content, box: true }); // 小框預覽到 #48 之前一律是舊畫面
+  previewRenderer = createView(previewCanvas, { assets, content, box: true, view: params.get("view"), quality: { dof: settings.dof, shadows: settings.shadows } }); // 小框預覽跟主畫面同一套（?view=hd2d＝新畫面，#48）
 }
 /** 圖鑑的敵人／首領預覽（世界與英雄繞圈腳本在 src/run/codex_preview.js；這裡只負責畫）。 */
 function makeEnemyPreview(def, scenario) {
@@ -293,7 +293,7 @@ const actions = {
     settings[key] = value;
     if (key === "shake") renderer.setShakeScale(SHAKE_LEVELS[value] ?? 1);
     if (key === "cursor") applyCursor(value);
-    if (key === "dof" || key === "shadows") renderer.setQuality?.({ [key]: value }); // HD-2D 的景深、影子：下一幀就生效（舊畫面沒有這兩項）
+    if (key === "dof" || key === "shadows") { renderer.setQuality?.({ [key]: value }); previewRenderer?.setQuality?.({ [key]: value }); } // HD-2D 的景深、影子：下一幀就生效（小框預覽也是；舊畫面沒有這兩項）
     if (key === "volume" && !muted) audio.setVolume(value);
     if (key === "music" && !muted) audio.setMusicVolume(value);
     saveSettings(settings);

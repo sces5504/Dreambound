@@ -13,6 +13,7 @@
 //   房門／出口／傳送祭壇／營火／祭壇光柱的 pixelfx 用舊畫面同一份 room_fx.js，接到特效層的 rc。
 // #45：區域包的 draws（zone_marks.js）：update 照舊畫面每幀呼叫（特效、光源），覆蓋層用 marks（三誓斷界者終局的白幕、光柱提示）。
 // #61：螢火蟲與光柱（ambient_desc.js：1.10 ambient.js 同一份資料，進房跟景物一起建；描述的 ambient、光源清單多螢火蟲的光；three.js 那一層 three_ambient.js）。
+// #48：小框預覽（box）也用這一套：大小跟著畫布、拉近、不出 DOM 疊層；多人客端讀觀看世界（src/net/client_view.js）不用特別處理。
 // #47：震動換算跟 1.10 的像素一樣大（camera_rig.js）；首領登場、推鏡、略過照運鏡導演；過場的黑邊與首領名稱字卡是運鏡導演的 DOM 疊層（不受後製影響）。docs/hd2d/S11_CAMERA_FX.md。
 
 import { createCameraDirector } from "../camera_director.js";
@@ -50,6 +51,16 @@ export const RENDER_W = 2480;
  * 每 5 格一個＝4 個、圈與圈之間空約 1.25 格，還連得成一條線（6 格＝3 個、空 2.9 格，看起來是三個點）。
  */
 export const DOOR_RUNE_SPACING = 5;
+/** 小框預覽（圖鑑、大廳；#48）：焦點那一排看到幾個世界單位寬（主畫面 38.75；1.10 的小框約 300 像素寬＝18.75 單位）。 */
+export const BOX_VIEW_W = 20;
+/** 小框預覽的內部解析度寬上限（框最寬 760 CSS 像素；dpr 2 也只畫到 1240 寬，省顯示卡）。 */
+export const BOX_RENDER_W = 1240;
+/**
+ * 貼圖集最多留幾頁（一頁 2048²＝記憶體與顯示卡各 16 MB；#49）：進「另一間」房時已經這麼多頁，就整個清掉，這間房用到的格（景物、角色的姿勢）照鍵重畫。
+ * #31 原本不丟舊格；第六輪的量測房間每間有上百種自己的植物格，一局連續走很多間房頁數會一直長（量到 143 間房兩圈長到 9 頁）。
+ * 清的時機只在換房（進房本來就在建景物），同一間房（重進、圖鑑的預覽）不清。
+ */
+export const ATLAS_KEEP_PAGES = 3;
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : 0);
 
@@ -58,13 +69,14 @@ const now = () => (typeof performance !== "undefined" ? performance.now() : 0);
  * renderW＝內部解析度的寬（預設 RENDER_W；Infinity＝照裝置像素，量測頁比較用）；atlas＝貼圖集（測試可以給一份暖好的）。
  * quality＝畫面品質 { dof, shadows }（玩家設定的景深、影子；不給＝都開）。
  * overlayLayer＝覆蓋層的畫布（hd2d/overlay_canvas.js；疊在 #game 上面、畫在後製之後）；不給＝不畫（node 的測試），覆蓋層的資料照樣進場景描述。
+ * box＝圖鑑／大廳的小框預覽（#48）：大小跟著畫布元素（不是視窗）、拉近（BOX_VIEW_W）、不出過場黑邊與字卡、three.js 不改畫布的 CSS 大小。
  * fxHold＝一次性特效照 30 fps 畫（fx_paint.js 的 hold；預設打開，票 #53）；false＝每幀都畫（量測頁 &fxhold=0 對照、逐幀比像素的測試）。
  * three.js 的後端要先載入：用 create_view.js 的 createView（會先 import three_scene.js 再交給這裡）。
  */
-export function createHd2dView(canvas, { assets, content = null, backend, renderW = RENDER_W, atlas = createAtlas(), quality: q0 = {}, overlayLayer = null, fxModules = null, fxHold = true }) {
+export function createHd2dView(canvas, { assets, content = null, backend, box = false, renderW = box ? BOX_RENDER_W : RENDER_W, atlas = createAtlas(), quality: q0 = {}, overlayLayer = null, fxModules = null, fxHold = true }) {
   if (!backend) throw new Error("createHd2dView 要給 backend（瀏覽器裡用 create_view.js 的 createView）");
-  const director = createCameraDirector({ dom: true }); // 過場的電影黑邊、首領名稱字卡（DOM 疊層）
-  const rig = createCameraRig({ director });
+  const director = createCameraDirector({ dom: !box }); // 過場的電影黑邊、首領名稱字卡（DOM 疊層；小框預覽不出，不然會蓋住整個圖鑑）
+  const rig = createCameraRig({ director, ...(box ? { viewW: BOX_VIEW_W } : {}) }); // 小框：拉近（同 1.10 小框的約兩倍）
   const telegraphs = createTelegraphs(); // 預警（敵人招式、持續區域、蓄力範圍）：出現與收掉的時機、跟著模擬的範圍移動，src/render/hd2d/telegraphs.js
   const overlay = createOverlay(); // 覆蓋層：血條、傷害數字、互動提示、頭上的記號（hd2d/overlay.js）
   const sceneryFade = createSceneryFade({ atlas }); // 每棵樹這一刻的淡出值（景物擋住角色時淡出；不改景物本身），src/render/hd2d/occlusion.js
@@ -100,20 +112,22 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
   const spriteAsset = (contentId) => bindings.get(contentId) ?? null;
 
   let lastWin = "";
-  const sizeKey = () => `${window.innerWidth}x${window.innerHeight}x${window.devicePixelRatio || 1}`;
+  const viewSize = () => (box ? { w: canvas.clientWidth || 640, h: canvas.clientHeight || 360 } : { w: window.innerWidth, h: window.innerHeight }); // 小框：跟著畫布元素（還沒放進頁面時先當 640×360）
+  const sizeKey = () => { const v = viewSize(); return `${v.w}x${v.h}x${window.devicePixelRatio || 1}`; };
   function resize() {
     lastWin = sizeKey();
-    const w = window.innerWidth, h = window.innerHeight, dpr = window.devicePixelRatio || 1;
+    const { w, h } = viewSize(), dpr = window.devicePixelRatio || 1;
     const pixelRatio = Math.min(dpr, renderW / w);
     size = { W: Math.round(w * pixelRatio), H: Math.round(h * pixelRatio), scale: pixelRatio };
     rig.aspect = w / h;
-    backend.resize({ width: w, height: h, pixelRatio });
+    backend.resize({ width: w, height: h, pixelRatio, keepStyle: box }); // 小框：CSS 大小由頁面決定
     overlayLayer?.resize({ width: w, height: h, pixelRatio });
   }
   resize();
   window.addEventListener("resize", resize);
 
   function setWorld(w) {
+    if (atlas.pages.length >= ATLAS_KEEP_PAGES && w?.room && sceneryKey(w) !== scenery?.key) { atlas.clear(); scenery = null; ambient = null; shadowBake = null; } // 換房時貼圖集太大：清掉重畫（ATLAS_KEEP_PAGES）
     world = w ?? null;
     poses.clear();
     sceneryOf(world); // 進房就建好（不在戰鬥中的某一幀才建）

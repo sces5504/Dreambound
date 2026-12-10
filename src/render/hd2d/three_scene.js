@@ -14,6 +14,7 @@
 
 import * as THREE from "../../vendor/three/three.module.min.js";
 import { buildGround } from "../ground.js";
+import { sceneryKey } from "./scenery.js";
 import { telegraphMesh } from "./telegraph_mesh.js";
 import { groundMarksMesh } from "./ground_marks.js";
 import { createSceneryLayer } from "./three_scenery.js";
@@ -129,7 +130,12 @@ export function createThreeBackend(canvas) {
   let ground = null, groundKey = null, groundCanvas = null, groundMask = null, room = null;
   let groundLights = []; // 地面圖自己的光（陽光光池、發光菇；ground.js 畫地面時一起決定的）：光照圖跟場景描述的 lights 一起畫
   const scenery = createSceneryLayer(scene, renderer);
+  let worldKey = null; // 現在的地面與景物網格是哪一間房（房間＋種子；scenery.js 的 sceneryKey）
   function setWorld(world) {
+    // 同一間房、同一個種子（圖鑑／大廳的小框預覽每換一個記憶就是同一間房的新世界；#48）：地面圖與景物網格一模一樣，沿用（地面圖一張約 150 ms）
+    const key = world?.room ? sceneryKey(world) : null;
+    if (key && key === worldKey) { room = world.room; return; }
+    worldKey = key;
     scenery.clear(); groundCanvas = null; groundMask = null; groundLights = []; room = world?.room ?? null;
     if (ground) { scene.remove(ground); ground.geometry.dispose(); ground.material.map.dispose(); ground.material.dispose(); ground = null; groundKey = null; }
     if (!world?.room) return;
@@ -340,7 +346,8 @@ export function createThreeBackend(canvas) {
   }
 
   return {
-    resize({ width, height, pixelRatio }) { renderer.setPixelRatio(pixelRatio); renderer.setSize(width, height); },
+    /** keepStyle＝不改畫布的 CSS 大小（小框預覽：大小由頁面的 CSS 決定，three.js 只改實際像素）。 */
+    resize({ width, height, pixelRatio, keepStyle = false }) { renderer.setPixelRatio(pixelRatio); renderer.setSize(width, height, !keepStyle); },
     setWorld, draw,
     get gl() { return renderer.getContext(); },
     /** 累計的貼圖上傳（WebGL 層：texImage2D／texSubImage2D… 的呼叫次數與位元組；包含 three.js 自己的，例：進房的地面圖）。 */

@@ -5,10 +5,13 @@
 
 import { OVERLAY_W } from "./overlay.js";
 
-export function createOverlayCanvas(gameCanvas) {
+// box（#48）＝圖鑑／大廳的小框預覽：小框的畫布會在不同的框之間搬來搬去（main.js previewSkill），覆蓋層改成同一個框裡的 absolute（CSS .hd2d-overlay.box），
+//   每次畫之前看一下有沒有跟著畫布搬過去；大小用 CSS 的 100%，不照視窗位置擺。
+export function createOverlayCanvas(gameCanvas, { box = false } = {}) {
   const canvas = document.createElement("canvas");
-  canvas.className = "hd2d-overlay";
-  gameCanvas.after(canvas);
+  canvas.className = box ? "hd2d-overlay box" : "hd2d-overlay";
+  const follow = () => { if (gameCanvas.parentNode && (canvas.parentNode !== gameCanvas.parentNode || canvas.previousSibling !== gameCanvas)) gameCanvas.after(canvas); };
+  follow();
   const ctx = canvas.getContext("2d");
   let W = OVERLAY_W, H = OVERLAY_W, k = 1, dirty = true;
 
@@ -16,8 +19,10 @@ export function createOverlayCanvas(gameCanvas) {
     canvas,
     /** 跟著 three.js 的畫布改大小（view.js resize）：位置與大小貼齊 #game。 */
     resize({ width, height, pixelRatio }) {
-      const r = gameCanvas.getBoundingClientRect();
-      Object.assign(canvas.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+      if (!box) {
+        const r = gameCanvas.getBoundingClientRect();
+        Object.assign(canvas.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+      }
       canvas.width = Math.max(1, Math.round(width * pixelRatio));
       canvas.height = Math.max(1, Math.round(height * pixelRatio));
       W = OVERLAY_W; H = (OVERLAY_W * height) / width; k = canvas.width / W;
@@ -25,6 +30,7 @@ export function createOverlayCanvas(gameCanvas) {
     },
     /** 畫一幀：desc＝場景描述（overlay＋camera）；overlay＝覆蓋層（paint）。沒有東西要畫、上一幀也沒畫＝什麼都不做（不清畫布）。 */
     draw(desc, overlay) {
+      if (box) follow();
       const items = desc?.overlay?.items;
       if (!items?.length && !dirty) return;
       ctx.setTransform(1, 0, 0, 1, 0, 0);

@@ -3,7 +3,7 @@
 // 決定（docs/hd2d/S2_SKELETON.md）：滑鼠瞄準與隊友名牌用「不含震動」的姿態（跟 1.10 一樣：瞄準不抖、回放一致）；
 // 運鏡的縮放兩邊都算（1.10 的瞄準沒算縮放，推鏡時會偏一點；新畫面修正）。暴擊的畫面推近（zoomKick）跟震動一樣只進畫出來的姿態（#47，docs/hd2d/S11_CAMERA_FX.md）。
 
-import { cameraPose, groundToScreen, screenToGround, PITCH } from "./camera.js";
+import { cameraPose, groundToScreen, screenToGround, PITCH, VIEW_W } from "./camera.js";
 import { BORDER } from "../ground.js";
 
 const FOLLOW = 0.14; // 每 tick 追上 14%（同 1.10）
@@ -13,8 +13,8 @@ const EDGE = 0.5; // 鏡頭最多看到房間外 BORDER 格再往內半格（同
 const PX = 16; // 1.10 的 1 世界單位＝16 像素（620 寬的內部畫面＝焦點那一排 38.75 單位）
 const FORESHORTEN = Math.sin((PITCH * Math.PI) / 180); // 地面前後在畫面上剩 sin(俯角)：上下的震動除以它，畫面上才跟 1.10 一樣大
 
-/** director＝運鏡導演（src/render/camera_director.js）。 */
-export function createCameraRig({ director }) {
+/** director＝運鏡導演（src/render/camera_director.js）；viewW＝不縮放時焦點那一排看到幾個世界單位寬（不給＝camera.js 的 VIEW_W；圖鑑的小框預覽拉近用小一點的值）。 */
+export function createCameraRig({ director, viewW = VIEW_W }) {
   const rig = {
     focus: { x: 0, y: 0 }, aspect: 16 / 9,
     shake: 0, shakeScale: 1, time: 0,
@@ -28,7 +28,7 @@ export function createCameraRig({ director }) {
   /** 焦點限制在房間（含外圍 BORDER 格）裡：畫面中間那一直排看到的上下緣、焦點那一排的左右緣都不超出。 */
   function clampFocus(world, p) {
     const room = world.room;
-    const pose = cameraPose({ focus: p, aspect: rig.aspect });
+    const pose = cameraPose({ focus: p, aspect: rig.aspect, viewW });
     const halfW = groundToScreen(pose, p.x, p.y).nx - groundToScreen(pose, p.x - 1, p.y).nx; // 1 單位佔畫面多少
     const hw = 0.5 / halfW;
     const up = p.y - screenToGround(pose, 0.5, 0).y, down = screenToGround(pose, 0.5, 1).y - p.y;
@@ -67,9 +67,9 @@ export function createCameraRig({ director }) {
     return axis ? px / PX / FORESHORTEN : px / PX;
   };
   /** 畫出來的姿態（含震動、打擊的推近；同 1.10 的 director.zoom × (1 + zoomKick)）。 */
-  rig.drawPose = () => cameraPose({ focus: rig.focus, aspect: rig.aspect, zoom: director.zoom * (1 + rig.kick), shake: { x: shakeOffset(0), y: shakeOffset(1) } });
+  rig.drawPose = () => cameraPose({ focus: rig.focus, aspect: rig.aspect, viewW, zoom: director.zoom * (1 + rig.kick), shake: { x: shakeOffset(0), y: shakeOffset(1) } });
   /** 瞄準與名牌用的姿態（不含震動與打擊推近；含運鏡的縮放）。 */
-  rig.aimPose = () => cameraPose({ focus: rig.focus, aspect: rig.aspect, zoom: director.zoom });
+  rig.aimPose = () => cameraPose({ focus: rig.focus, aspect: rig.aspect, viewW, zoom: director.zoom });
 
   /** 視窗座標（client px）→ 地面點。rect＝畫布的 getBoundingClientRect()。 */
   rig.screenToWorld = (rect, sx, sy) => screenToGround(rig.aimPose(), (sx - rect.left) / rect.width, (sy - rect.top) / rect.height);
