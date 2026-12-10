@@ -349,17 +349,27 @@ export function paintKilnGrowth(kind, w, h, seed) {
   return null;
 }
 
-/** 很小的火棘（視覺包的小灌木，不到 1 單位）：幾根從同一點散開的焦黑刺枝、枝梢一兩點暗紅的小葉，偶爾一點餘燼。w、h＝像素。 */
+/**
+ * 很小的火棘（視覺包的小灌木，不到 1 單位）：幾根從同一點散開的刺枝（受光的灰褐）、枝梢一小團暗紅的葉（2×2 以上：一像素的葉會整個被外框吃成黑的）、偶爾一顆餘燼色的果。
+ * 第一版只有一像素的枝與葉，加上外框之後幾乎全黑，在暗的地面上看不見（0035 地板北邊那幾叢）。w、h＝像素。
+ */
 function paintCinderSprig(w, h, v) {
-  const b = new PixelBuffer(w + 2, h + 2), base = h, cx = 1 + w / 2, n = 3 + Math.floor(hash2(v, 1, 111) * 3);
+  const b = new PixelBuffer(w + 4, h + 3), base = h + 1, cx = 2 + w / 2, n = 3 + Math.floor(hash2(v, 1, 111) * 3), tips = [];
   for (let i = 0; i < n; i++) {
-    const t = (i + 0.5) / n, ang = Math.PI * (0.2 + t * 0.6) + (hash2(i, v, 112) - 0.5) * 0.3, len = (h - 1) * (0.6 + hash2(v, i, 113) * 0.4);
-    const ex = Math.max(1, Math.min(w, cx + Math.cos(ang) * len * (w / h))), ey = Math.max(1, base - Math.sin(ang) * len);
-    b.line(cx, base, ex, ey, t < 0.5 ? CHAR[3] : CHAR[2], 1);
-    if (hash2(i, v, 114) > 0.35) { b.set(ex, ey, LEAF[2]); if (hash2(v, i, 115) > 0.5) b.set(ex + (ex > cx ? -1 : 1), ey, LEAF[3]); }
-    else if (hash2(i, v, 116) > 0.6) b.set(ex, ey, EMBER[2]);
+    const t = (i + 0.5) / n, ang = Math.PI * (0.2 + t * 0.6) + (hash2(i, v, 112) - 0.5) * 0.3, len = (h - 2) * (0.6 + hash2(v, i, 113) * 0.4);
+    const ex = Math.max(2, Math.min(w + 1, cx + Math.cos(ang) * len * (w / h))), ey = Math.max(2, base - Math.sin(ang) * len);
+    b.line(cx, base, ex, ey, t < 0.5 ? CHAR[4] : CHAR[3], 1);
+    tips.push([ex, ey, i]);
   }
-  b.set(cx, base, CHAR[1]);
+  for (const [ex, ey, i] of tips) {
+    if (i === n >> 1 || hash2(i, v, 114) > 0.3) { // 枝梢一小團葉（中間那一根一定有）：左上受光
+      const x = Math.round(ex), y = Math.round(ey);
+      b.set(x, y, LEAF[3]); b.set(x - 1, y, LEAF[3]); b.set(x, y + 1, LEAF[2]); b.set(x - 1, y + 1, LEAF[1]);
+      if (hash2(v, i, 115) > 0.5) { b.set(x + 1, y + 1, LEAF[2]); b.set(x + 1, y, LEAF[2]); }
+      if (hash2(i, v, 116) > 0.7) b.set(x, y - 1, EMBER[3]); // 餘燼色的果
+    }
+  }
+  b.set(cx, base, CHAR[2]);
   b.outline(OUTLINE);
   return { buf: b, ax: Math.round(cx), ay: base + 1 };
 }

@@ -13,6 +13,7 @@ import SURFACES from "../../content/scene_surfaces/kilnridge.js";
 import { PITCH } from "../hd2d/camera.js";
 import { placedStamps, shelfMasses, surfacesOf, stampRule, splitBig, vertexAt } from "../hd2d/relief_kit.js";
 import { CLS } from "../hd2d/surface_codec.js";
+import { visualOf } from "../hd2d/visual_data.js";
 
 /** 掛在高處的東西（底部離地板超過這個高度的石筍）：俯視的新畫面沒有洞頂，不畫（同礦潮穴）。 */
 const HANGING_B = 2.5;
@@ -289,17 +290,37 @@ const DEEP_BELOW = -6, DEEP_DIST = 3, DEEP_STEP = 3.2;
  * 量測地形的深處（地形底面）：照雜湊稀稀放玄武岩柱（約 2 成）與岩塊（約 1 成）——擺放資料的物件格式（look 照石筍與岩石畫）。看得出深度與形狀，不是一片黑。
  * 只是裝飾：不碰模擬、不改地形、不發光（熔脊的戰鬥房沒有發光的景物）；離地板 DEEP_DIST 以上（頂端蓋進地板的由 scenery.js 的決定 41 拿掉）。
  */
-function deepGrowth(ter, seed) {
+function deepGrowth(ter, seed, packNear) {
   const out = [], { cell, x0, y0, cols, rows } = ter;
   for (let gy = y0 + 1, j = 0; gy < y0 + (rows - 1) * cell - 1; gy += DEEP_STEP, j++) for (let gx = x0 + 1, i = 0; gx < x0 + (cols - 1) * cell - 1; gx += DEEP_STEP, i++) {
     const x = gx + (hash2(i, j, seed + 81) - 0.5) * DEEP_STEP * 0.8, y = gy + (hash2(i, j, seed + 82) - 0.5) * DEEP_STEP * 0.8, k = vertexAt(ter, x, y);
     if (k < 0 || k >= ter.heights.length || ter.walk[k] || ter.heights[k] > DEEP_BELOW || ter.dist[k] < DEEP_DIST) continue;
     if ([[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5]].some(([dx, dy]) => { const q = vertexAt(ter, x + dx, y + dy); return q < 0 || q >= ter.heights.length || ter.heights[q] > DEEP_BELOW; })) continue; // 四周 1.5 單位也是深處（不貼著岩壁的腳）
-    const r = hash2(i, j, seed + 83);
-    if (r < 0.2) out.push({ k: "stalactite", n: "DeepSpire", x, y, w: 1 + hash2(j, i, seed + 84) * 1.8, d: 1, a: 0, h: 2.5 + hash2(i, j, seed + 85) * 3.5, b: 0 });
-    else if (r < 0.3) out.push({ k: "rock", n: "DeepRock", x, y, w: 1.2 + hash2(j, i, seed + 86) * 1.4, d: 1, a: 0, h: 0.8 + hash2(i, j, seed + 87) * 0.8, b: 0 });
+    if (packNear?.(x, y, 1.2)) continue; // 視覺包的植物站的地方讓給它
+    const r = hash2(i, j, seed + 83), [w, h] = r < 0.2 ? DEEP_SPIRES[Math.floor(hash2(j, i, seed + 84) * DEEP_SPIRES.length)] : DEEP_ROCKS[Math.floor(hash2(j, i, seed + 86) * DEEP_ROCKS.length)];
+    if (r < 0.2) out.push({ k: "stalactite", n: "DeepSpire", x, y, w, d: 1, a: 0, h, b: 0 });
+    else if (r < 0.3) out.push({ k: "rock", n: "DeepRock", x, y, w, d: 1, a: 0, h, b: 0 });
   }
   return out;
+}
+/** 深處的岩柱與岩塊只用這幾種大小（寬、高；單位）：同一種大小共用貼圖集的格（連續的大小一根一格）。 */
+const DEEP_SPIRES = [[1.2, 3], [1.6, 4.5], [2.4, 3.5], [2.8, 5.5]], DEEP_ROCKS = [[1.4, 0.9], [2.2, 1.3]];
+
+/**
+ * 量測地形：視覺包的植物（高 1 以上，和地標裡的樹）站的地方——(x, y) 半寬 half 的東西放在這裡會不會佔走它（同 measured_props.js 的 taken：區域主題先放的東西會讓視覺包的植物不放）。
+ * 區域主題補滿的岩柱、岩塊與深處的東西讓給視覺包（決定 36：視覺包的植物照放）；照擺放資料放的物件與地標不讓。沒有視覺資料＝null。
+ */
+function packSpots(ctx) {
+  const vis = ctx.terrain.measured ? visualOf(ctx.world.roomId) : null;
+  if (!vis) return null;
+  const S = 2, grid = new Map(), add = (x, y, w) => { const k = `${Math.floor(x / S)},${Math.floor(y / S)}`; if (!grid.has(k)) grid.set(k, []); grid.get(k).push([x, y, w]); };
+  for (const p of vis.instances) { const P = vis.protoOf(p.proto); if (P && P.h * p.hs >= 1) add(p.x, p.y, Math.max(P.w, P.d) * p.ws); }
+  for (const l of vis.landmarks) if (l.k === "tree" && !l.f) { const [ax, ay, bx, by] = l.b; add((ax + bx) / 2, (ay + by) / 2, Math.min(6, Math.max(bx - ax, by - ay))); }
+  return (x, y, half) => {
+    const gx = Math.floor(x / S), gy = Math.floor(y / S);
+    for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) for (const [px, py, w] of grid.get(`${gx + i},${gy + j}`) ?? []) if (Math.hypot(px - x, py - y) < Math.max(0.8, (2 * half + w) * 0.3) + 0.3) return true;
+    return false;
+  };
 }
 
 /** 深處的岩柱照擺放資料的石筍畫；岩塊照小岩石畫、腳底在中心（不往南挪到旁邊的岩壁上）。 */
@@ -357,14 +378,15 @@ export const LAVALAND_SCENE = {
     const ter = ctx.terrain;
     dropUnfit(ctx, from, { skip: (b, k) => ter.low[k] }); // 熔溝裡不種東西（決定 26）
     const lowAt = (x, y) => { const k = vertexAt(ter, x, y); return k >= 0 && k < ter.low.length && ter.low[k] === 1; };
-    const deep = ter.measured ? placeObjects(ctx, deepGrowth(ter, ctx.seed), DEEP_LOOK, { idPrefix: "fill" }) : null; // 量測地形：往下很深的地方稀稀長玄武岩柱與岩塊（看得出深度與形狀，不是一片黑）
+    const packNear = packSpots(ctx); // 量測地形：視覺包的植物站的地方（補滿的東西讓開）
+    const deep = ter.measured ? placeObjects(ctx, deepGrowth(ter, ctx.seed, packNear), DEEP_LOOK, { idPrefix: "fill" }) : null; // 量測地形：往下很深的地方稀稀長玄武岩柱與岩塊（看得出深度與形狀，不是一片黑）
     // 大岩上、熔溝裡、熔溝邊 1.2 單位內（窄窄的岩脊尖上）不種；量測地形的岩塊（地標壓進來的大片玄武岩，0043、0050 七成的頂點）上面離地板 ROCK_FILL.reach 單位內稀稀長岩柱與岩塊
     // （不然是一片光禿的平台；全部照補滿的密度種，首領房 0026 會多出五百多個立牌）
     const rockBare = (x, y) => { const k = vertexAt(ter, x, y); return ter.mat?.[k] === 1 && (!ter.measured || ter.dist[k] > ROCK_FILL.reach || hash2(Math.round(x * 2), Math.round(y * 2), 611) > ROCK_FILL.keep); };
     const blocked = (x, y) => rockBare(x, y) || lowAt(x, y) || lowAt(x - 1.2, y) || lowAt(x + 1.2, y) || lowAt(x, y - 1.2) || lowAt(x, y + 1.2);
-    const avoid = (x, y, half) => placed.avoid(x, y, half) || ring.avoid(x, y, half) || marks.avoid(x, y, half) || !!deep?.avoid(x, y, half) || blocked(x, y);
+    const avoid = (x, y, half) => placed.avoid(x, y, half) || ring.avoid(x, y, half) || marks.avoid(x, y, half) || !!deep?.avoid(x, y, half) || blocked(x, y) || !!packNear?.(x, y, half);
     fillScenery(ctx, FILL, { avoid, shelf: true });
-    rimFill(ctx, (x, y, half) => placed.avoid(x, y, half) || ring.avoid(x, y, half) || marks.avoid(x, y, half) || ter.mat?.[vertexAt(ter, x, y)] === 1, { cells: RIM, edge: (k) => ter.low[k], skip: (k) => ter.low[k] });
+    rimFill(ctx, (x, y, half) => placed.avoid(x, y, half) || ring.avoid(x, y, half) || marks.avoid(x, y, half) || ter.mat?.[vertexAt(ter, x, y)] === 1 || !!packNear?.(x, y, half), { cells: RIM, edge: (k) => ter.low[k], skip: (k) => ter.low[k] });
   },
   terrainPixel,
   relief: kilnRelief,

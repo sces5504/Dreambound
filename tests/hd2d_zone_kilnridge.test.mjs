@@ -13,6 +13,8 @@ import { retire } from "./hd2d_retired.mjs";
 import { MEASURED_STAND } from "../src/render/hd2d/placed.js";
 import { floorIntrusion, INTRUDE_MAX } from "../src/render/hd2d/measured_props.js";
 import { vertexAt } from "../src/render/hd2d/relief_kit.js";
+import { buildScenery } from "../src/render/hd2d/scenery.js";
+import { createAtlas } from "../src/render/hd2d/atlas.js";
 
 const content = sharedContent();
 const zone = content.get("zone.kilnridge");
@@ -282,6 +284,15 @@ export default retire("hd2d_zone_kilnridge", {
       t.ok(deep.every((b) => b.footH <= -5), `${room}：都在深處（最高的腳底 ${Math.max(...deep.map((b) => b.footH)).toFixed(2)}）`);
       t.ok(deep.every((b) => !b.light), `${room}：深處的東西不發光（熔脊只有商人房的燈箱發光）`);
       t.ok(deep.every((b) => floorIntrusion(ter, b) <= INTRUDE_MAX), `${room}：頂端不蓋進地板`);
+    }
+  },
+
+  "補滿的岩柱、岩塊、深處的東西讓給視覺包的植物（決定 36）：沒有一個視覺包的植物因為被補滿的東西佔走而不放（measured_props.js 的 taken；照擺放資料放的物件與地標不算）": (t) => {
+    for (const room of ["room.spec_0040", "room.spec_0043", "room.spec_0044", "room.spec_0035"]) {
+      const dropLog = [], world = emptyRoom({ room, seed: 4141, encounter: "none" }), sc = buildScenery(world, { atlas: createAtlas(), dropLog });
+      const fillers = sc.trees.filter((b) => /^(tree|rim|fill):/.test(b.id) && b.size.h >= 1);
+      const bad = dropLog.filter((d) => d.why === "taken").filter((d) => fillers.some((b) => Math.hypot(b.foot.x - d.x, b.foot.y - d.y) < Math.max(0.8, b.size.w * 0.6)));
+      t.ok(!bad.length, `${room}：${bad.length} 個被補滿的東西佔走（${bad.slice(0, 3).map((d) => `${d.id} (${d.x.toFixed(1)}, ${d.y.toFixed(1)})`).join("、")}）`);
     }
   },
 
