@@ -73,7 +73,7 @@ function bridge(ter, o, out, pool) {
 }
 const xy = (p) => [p.x, p.y];
 /** 可走的橋面往兩側最多延伸多遠（單位）：可走格外面平的那一圈（terrain.js 的 FLAT）再多一點。 */
-const MAX_EXT = 2.25;
+const MAX_EXT = 0.75; // 使用者回饋（決定 39）：礦潮穴的鷹架拉到 2.25 太大、兩塊疊在一起；只往外接到崖邊一點點
 
 /** 階梯：可走格上＝平的踏面邊（模擬沒有坡）；不在可走格上＝一階一階往下，靠可走格那一端在上面。 */
 function stairs(ter, o, out) {

@@ -67,6 +67,8 @@ export function coverTargets(trees, units, pose, { solid = () => true } = {}) {
 
 /** 角色身體上取樣的點（左中右 × 由下往上 4 排）。 */
 const SAMPLE_X = [-0.4, 0, 0.4], SAMPLE_Y = [0.15, 0.4, 0.65, 0.9];
+/** 出口那種寬的身體：左右 9 個 × 由下往上 6 排。 */
+const WIDE_X = [-0.48, -0.36, -0.24, -0.12, 0, 0.12, 0.24, 0.36, 0.48], WIDE_Y = [0.05, 0.2, 0.4, 0.6, 0.8, 0.95];
 
 /**
  * 從鏡頭看角色身上的取樣點，視線穿過景物立牌的平面時落在不透明的像素上嗎？
@@ -78,7 +80,8 @@ function hidesBody(pose, t, u, solid) {
   const n = [0, sl, cl]; // 立牌平面的法線（平面＝往右 (1,0,0)、往上 (0,cos,−sin)）
   const nf = n[1] * (F[1] - E[1]) + n[2] * (F[2] - E[2]);
   const pc = Math.cos(PITCH * RAD), ps = Math.sin(PITCH * RAD);
-  for (const sy of SAMPLE_Y) for (const sx of SAMPLE_X) {
+  const wide = u.w > 1.5; // 出口（石環）比角色寬：取樣密一點（第六輪的量測樹很大，12 個點會從縫裡漏掉）
+  for (const sy of wide ? WIDE_Y : SAMPLE_Y) for (const sx of wide ? WIDE_X : SAMPLE_X) {
     const up = sy * u.h;
     const P = [u.x + sx * u.w, up * pc, u.y - up * ps];
     const d = [P[0] - E[0], P[1] - E[1], P[2] - E[2]];

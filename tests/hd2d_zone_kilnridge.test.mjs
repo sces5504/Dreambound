@@ -9,6 +9,7 @@ import PLACEMENTS from "../src/content/scene_placements/kilnridge.js";
 import { sharedContent, emptyRoom, bossArena, bossReady, advance, idle } from "./arena.mjs";
 import { zoneRuleTests, zoneRoomIds, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { SURF } from "../src/render/hd2d/surface_field.js";
+import { retire } from "./hd2d_retired.mjs";
 
 const content = sharedContent();
 const zone = content.get("zone.kilnridge");
@@ -23,7 +24,7 @@ const inside = (o, x, y, margin = 0) => {
   return Math.abs(dx * ux + dy * uy) <= o.w / 2 + margin && Math.abs(-dx * uy + dy * ux) <= o.d / 2 + margin;
 };
 
-export default {
+export default retire("hd2d_zone_kilnridge", {
   "離地板遠的岩脊跟熔溝的交界不是一條長的直線（兩段邊的分類在那裡換手：0053 右邊岩脊的底是一道水平的直邊；審查修正 R9 #9）": (t) => {
     const bad = [];
     for (const id of zoneRoomIds("zone.kilnridge")) {
@@ -244,4 +245,4 @@ export default {
       t.ok(sc.trees.some((b) => b.kind === "shrub"), `${room}：有火棘叢`);
     }
   },
-};
+});

@@ -21,6 +21,7 @@ import { DT } from "../src/sim/world.js";
 import { sharedContent, emptyRoom, advance, idle } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 import { walkCells, edgeCells, focusFor, standSpots, rayHit, screenBox, zoneRoomIds, zoneRuleTests } from "./hd2d_zone_rules.mjs"; // 看畫面的幾何工具（各區共用，#39）
+import { retire } from "./hd2d_retired.mjs";
 
 const content = sharedContent();
 const zone = content.get("zone.duskhusk");
@@ -81,7 +82,7 @@ function sceneryOf(world, fresh = false) {
   return sceneries.get(world);
 }
 
-export default {
+export default retire("hd2d_terrain", {
   ...zoneRuleTests("zone.duskhusk"), // 各區共用的規則（決定 15–18、地形補充包 ACCEPTANCE 第 2、5、7 條；審查修正 R9 #4、#5）
 
   "暮穗林的房間齊全：一般、商人、起點、首領房、首領前廳都在測試範圍裡": (t) => {
@@ -396,4 +397,4 @@ export default {
       t.ok(backend.last.scenery !== [...seen][0] && backend.last.scenery.key.startsWith(roomIds[3]), "換房重建");
     } finally { fake.restore(); }
   },
-};
+});

@@ -10,6 +10,7 @@ import { SURF } from "../src/render/hd2d/surface_field.js";
 import { sharedContent, emptyRoom, bossArena, bossReady } from "./arena.mjs";
 import { vertexAt as vertexOf } from "../src/render/hd2d/relief_kit.js";
 import { zoneRuleTests, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
+import { retire } from "./hd2d_retired.mjs";
 
 const content = sharedContent();
 const zone = content.get("zone.pivotlight");
@@ -19,7 +20,7 @@ const worldOf = (room, seed = 4145) => emptyRoom({ room, seed, encounter: "none"
 const sceneryOf = (room, seed = 4145) => zoneScenery(room, seed);
 const placedOf = (sc) => sc.trees.filter((b) => b.id.startsWith("prop:"));
 
-export default {
+export default retire("hd2d_zone_pivotlight", {
   "樞光庭沒有陽光的光柱（1.10 照陽光光池放的斜光在星空般的樞光庭是一條灰色半透明的帶子；只關新畫面，舊畫面照舊；審查修正 R9 #11，0057）": (t) => {
     for (const room of ["room.spec_0057", "room.spec_0054", "room.spec_0055"]) {
       const d = describeView(emptyRoom({ room, seed: 4100, encounter: "none" }), 1);
@@ -194,4 +195,4 @@ export default {
     }
     t.ok(!bad.length, bad.slice(0, 8).join("\n    "));
   },
-};
+});

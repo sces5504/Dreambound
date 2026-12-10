@@ -90,7 +90,7 @@ export default {
         if (Math.abs(b.footH) > 0.1) bad.push(`${def.id} ${b.kind} (${b.foot.x.toFixed(1)}, ${b.foot.y.toFixed(1)}) 腳底高度 ${b.footH.toFixed(2)}`);
       }
     }
-    t.ok(n >= 30, `兩區的障礙物立牌 ${n} 個（暮穗林 13＋靛痕庭 26）`);
+    t.ok(n >= 20, `兩區的障礙物立牌 ${n} 個（第五輪：暮穗林 13＋靛痕庭 26；第六輪量測的房間很多障礙物上本來就站著視覺包的樹（2 單位以上），不重複放）`);
     t.ok(!bad.length, `${bad.length} 個不在地板高度：\n    ${bad.slice(0, 8).join("\n    ")}`);
   },
 

@@ -223,6 +223,6 @@ export default {
       if (ter.heights[i] < -3 && ter.dist[i] > 9 && !pit) { t.ok(cocAt(dof, ter, pose, { ground: { x, y, h: ter.heights[i] } }) > 0.5, `斷崖下 (${x}, ${y}) 應該糊`); pit++; }
       if (ter.heights[i] > 0.5 && ter.dist[i] > 8 && !deep) { t.ok(cocAt(dof, ter, pose, { foot: { x, y }, footH: ter.heights[i], height: 4 }) > 0.5, `土坡深處 (${x}, ${y}) 的樹應該糊`); deep++; }
     }
-    t.ok(pit && deep, "房間裡找得到斷崖下與土坡深處");
+    t.ok(deep && (pit || ter.measured), "房間裡找得到斷崖下與土坡深處"); // 第六輪：0156 量到的地形沒有低於地板 3 單位的斷崖（最低 −1.6），只看土坡深處
   },
 };

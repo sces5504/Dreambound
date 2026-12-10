@@ -21,7 +21,7 @@ export default {
     t.ok(sceneOf("forest") === ZONE_SCENES.forest && sceneOf(undefined) === ZONE_SCENES.forest, "沒寫主題＝暮穗林");
     t.ok(sceneOf("no-such-theme").plant === undefined, "沒登記的主題：空的主題（不種景物）");
     const sc = buildScenery(worldFor(duskRoom), { atlas: createAtlas() });
-    t.ok(sc.trees.length > 20 && sc.trees.every((b) => b.kind === "tree"), `暮穗林照主題種樹（${sc.trees.length}）`);
+    t.ok(sc.trees.filter((b) => b.kind === "tree").length > 20, `暮穗林照主題種樹（${sc.trees.length}）`); // 第六輪：量測的房間還有草、灌木、花（全房間視覺包的實例）
   },
 
   "主題決定一間房的景物：測試用的主題種一個石頭、草叢用它的顏色": (t) => {
@@ -37,7 +37,7 @@ export default {
     };
     const atlas = createAtlas();
     const sc = buildScenery(worldFor(duskRoom), { atlas, scene });
-    t.eq(sc.trees.map((b) => b.id).filter((id) => !id.startsWith("obstacle:")), ["rock:0"], "景物立牌＝主題種的（加上房間自己的障礙物，#59）");
+    t.eq(sc.trees.map((b) => b.id).filter((id) => !/^(obstacle|m|lm):/.test(id)), ["rock:0"], "景物立牌＝主題種的（加上房間自己的障礙物 #59、第六輪量測的實例 m:／lm:）");
     t.ok(sc.frames.has("test|rock"), "格登記在 frames");
     const tuft = sc.clutter.items[0], cell = atlas.peek(tuft.frame), page = atlas.pages[cell.page], seen = new Set();
     for (let y = 0; y < cell.h; y++) for (let x = 0; x < cell.w; x++) { const v = page.words[(cell.y + y) * page.size + cell.x + x]; if (v) seen.add(v); }

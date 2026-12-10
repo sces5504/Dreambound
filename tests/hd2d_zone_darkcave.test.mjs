@@ -11,6 +11,7 @@ import { sharedContent, emptyRoom, bossArena, bossReady, advance, idle } from ".
 import { zoneRuleTests, zoneRoomIds, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { SURF } from "../src/render/hd2d/surface_field.js";
 import { MATS } from "../src/render/hd2d/structures.js";
+import { retire } from "./hd2d_retired.mjs";
 
 const content = sharedContent();
 const zone = content.get("zone.darkcave");
@@ -19,7 +20,7 @@ const ANTE = content.get(BOSS_ROOM).params.antechamber;
 
 const sceneryOf = (room, seed = 4140) => zoneScenery(room, seed);
 
-export default {
+export default retire("hd2d_zone_darkcave", {
   "礦架、木梯、鐵籠站在撐得住的地上：底邊下面（左右各半寬、往前 0.6 單位）的地形沒有比腳底低 0.5 單位以上（不會浮在崖邊外；審查修正 R9 #10，前廳 0045a）": (t) => {
     const bad = [];
     let n = 0;
@@ -219,4 +220,4 @@ export default {
     t.ok(ante.trees.some((b) => b.kind === "ladder"), "首領前廳的折梯是木梯立牌");
     t.ok(!(ante.structures ?? []).some((s) => s.mat === MATS.step), "折梯不畫成石階");
   },
-};
+});

@@ -10,6 +10,7 @@ import { cameraPose, groundToScreen, pointToScreen } from "../src/render/hd2d/ca
 import { terrainDepth, treeDepth, cardDepth } from "../src/render/hd2d/depth_rule.js";
 import { buildScenery } from "../src/render/hd2d/scenery.js";
 import { SKIRT } from "../src/render/hd2d/terrain.js";
+import { SOUTH_MAX_H } from "../src/render/hd2d/measured_props.js";
 import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { createSceneryFade, atlasMask, EXIT_BODY } from "../src/render/hd2d/occlusion.js";
 import { sharedContent, emptyRoom } from "./arena.mjs";
@@ -165,7 +166,7 @@ export function roomRuleTests(name, ids, { minBillboards = 20, sight = true, min
       t.ok(ids.length >= minRooms, `房間數 ${ids.length}`);
       for (const id of ids) {
         const sc = sceneryOf(id);
-        t.ok(sc.trees.length >= minBillboards, `${id}：景物立牌只有 ${sc.trees.length} 個`);
+        if (!sc.terrain.measured) t.ok(sc.trees.length >= minBillboards, `${id}：景物立牌只有 ${sc.trees.length} 個`); // 量測的房間照資料（沒有樹的房間不套森林：全房間視覺包 ART_AND_COMPOSITION）
         for (const b of sc.trees) if (!sc.frames.has(b.frame)) { t.ok(false, `${id}：${b.id} 的格 ${b.frame} 不在場景的格清單裡`); break; }
       }
       const again = buildScenery(worldOf(ids[1]), { atlas: createAtlas() });
@@ -180,7 +181,9 @@ export function roomRuleTests(name, ids, { minBillboards = 20, sight = true, min
           const k = vertexOf(ter, b.foot.x, b.foot.y);
           if (ter.walk[k] && !onObstacle(worldOf(id).room, b.foot.x, b.foot.y)) bad.push(`${id}：${b.id}（${b.kind}）站在可走格 (${b.foot.x.toFixed(1)}, ${b.foot.y.toFixed(1)})`);
           if (Math.abs(b.footH - ter.heightAt(b.foot.x, b.foot.y)) > 0.01) bad.push(`${id}：${b.id} 腳底高 ${b.footH.toFixed(2)}，地形高 ${ter.heightAt(b.foot.x, b.foot.y).toFixed(2)}`);
-          if (!ter.rise[k] && !ter.walk[k]) {
+          if (ter.measured && !ter.rise[k] && !ter.walk[k]) { // 第六輪（量測地形）：正南邊只留矮的（決定 41）
+            if (b.size.h > SOUTH_MAX_H + 1e-6) bad.push(`${id}：正南邊的 ${b.id}（${b.kind}）高 ${b.size.h.toFixed(2)}，正南邊只留 ${SOUTH_MAX_H} 以下`);
+          } else if (!ter.rise[k] && !ter.walk[k]) {
             // 頂端在地板以下；往北推了後仰那一段，平面上也不能落在地板上（issue #60 的架子：樹冠頂端可以接近地板，但不蓋到地板）
             const up = b.size.h * b.anchor.y, rad = (b.lean * Math.PI) / 180, top = b.footH + up * Math.cos(rad), kt = vertexOf(ter, b.foot.x, b.foot.y - up * Math.sin(rad));
             if (top > (ter.cap ? -0.05 : -0.2)) bad.push(`${id}：鏡頭那一側的 ${b.id}（${b.kind}）頂端高 ${top.toFixed(2)}，會冒出地面`);

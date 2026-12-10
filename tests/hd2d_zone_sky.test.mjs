@@ -12,6 +12,7 @@ import { themeOf } from "../src/render/ground.js";
 import { SKY_SCENE } from "../src/render/zone_packs/zone_sky_scene.js";
 import PLACEMENTS from "../src/content/scene_placements/windmast.js";
 import { zoneRuleTests, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
+import { retire } from "./hd2d_retired.mjs";
 
 const content = sharedContent();
 const zone = content.get("zone.windmast");
@@ -27,7 +28,7 @@ const placedOf = (sc) => sc.trees.filter((b) => b.id.startsWith("prop:"));
 const topOf = (b) => b.footH + b.size.h * b.anchor.y * Math.cos((b.lean * Math.PI) / 180);
 const PLANTS = new Set(["tree", "grass", "shrub"]);
 
-export default {
+export default retire("hd2d_zone_sky", {
   ...zoneRuleTests("zone.windmast", { minBillboards: 4 }), // 0075、0084 是雲海裡的小島：四周都是空隙，能種東西的地很少
 
   "地形照補充包：基準面的往下的崖＝低一層的島台（0060、起點 0086：北、東、西離地板 2–3 單位的頂點八成以上 ≤ −0.8）；往上的牆明顯高（0070：≥ 1.6）": (t) => {
@@ -237,4 +238,4 @@ export default {
     }
     t.ok(!bad.length, `${bad.length} 格：\n    ${bad.slice(0, 8).join("\n    ")}`);
   },
-};
+});

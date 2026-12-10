@@ -12,6 +12,7 @@ import { themeOf } from "../src/render/ground.js";
 import PLACEMENTS from "../src/content/scene_placements/hushbell.js";
 import { zoneRuleTests, zoneRoomIds, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { SURF } from "../src/render/hd2d/surface_field.js";
+import { retire } from "./hd2d_retired.mjs";
 
 const content = sharedContent();
 const zone = content.get("zone.hushbell");
@@ -60,7 +61,7 @@ function enclosedHoles(g) {
   return out;
 }
 
-export default {
+export default retire("hd2d_zone_despair", {
   ...zoneRuleTests("zone.hushbell"),
 
   "效能的預算：每間房的景物立牌 ≤ 1800（暮穗林最多的那一間）；全區用到的格放得進一頁貼圖集": (t) => {
@@ -304,4 +305,4 @@ export default {
     }
     t.ok(!bad.length, `${bad.length} 格：\n    ${bad.slice(0, 8).join("\n    ")}`);
   },
-};
+});

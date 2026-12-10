@@ -93,7 +93,7 @@ export function footOf(t, up, p, dof = DOF) {
   for (let k = 1; k <= dof.steps; k++) {
     const q = [p[0] - up[0] * dof.step * k, p[1] - up[1] * dof.step * k, p[2] - up[2] * dof.step * k];
     const d = q[1] - H(q[0], q[2]);
-    if (prev.d > 0 && d <= 0) { // 從上面碰到地形：兩步之間內插
+    if ((prev.d >= 0) !== (d >= 0)) { // 穿過地形表面（從上面碰到；或一開始在北邊升高的地形裡面、從它的南面出來——地板北緣很高的立牌，第六輪的量測地形）：兩步之間內插
       const f = prev.d / (prev.d - d), x = prev.q[0] + (q[0] - prev.q[0]) * f, y = prev.q[2] + (q[2] - prev.q[2]) * f, h = H(x, y);
       const coc = blurAt(dof, t, x, y, h);
       if (!best || coc < best.coc) best = { x, y, h, coc };

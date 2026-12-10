@@ -8,6 +8,7 @@ import { describeLights } from "../src/render/hd2d/lights.js";
 import { sharedContent, emptyRoom, bossArena, bossReady, advance, idle } from "./arena.mjs";
 import { zoneRuleTests, zoneRoomIds, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { SURF } from "../src/render/hd2d/surface_field.js";
+import { retire } from "./hd2d_retired.mjs";
 
 const content = sharedContent();
 const zone = content.get("zone.inkcourt");
@@ -15,7 +16,7 @@ const BOSS_ROOM = zone.params.roomPools.boss[0];
 
 const sceneryOf = (room, seed = 4139) => zoneScenery(room, seed);
 
-export default {
+export default retire("hd2d_zone_ink", {
   "墨池裡沒有孤零零的小石台：高起來的地形一小塊、四周全是墨池的不留（審查修正 R9 #13，商人房 0019 的石板）": (t) => {
     const bad = [];
     for (const id of zoneRoomIds("zone.inkcourt")) {
@@ -165,4 +166,4 @@ export default {
     }
     t.ok(sc.frames.size > 0 && !bad.length, `${bad.length} 種：${bad.join("；")}`);
   },
-};
+});

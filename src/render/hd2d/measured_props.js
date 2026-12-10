@@ -11,9 +11,7 @@ const SIZE_STEP = 0.15;
 /** 每個原型 × 大小幾個變體（同一種樹不會全部長得一樣）。 */
 const VARIANTS = 3;
 /** 正南邊（地板南邊、鏡頭那一側）只留這麼矮（單位）以下的擺件。 */
-const SOUTH_MAX_H = 2.2;
-/** 可走格上只放這麼矮（單位）以下的擺件（草、花）；模擬的地板上不會有樹。 */
-const FLOOR_MAX_H = 0.9;
+export const SOUTH_MAX_H = 2.2;
 
 /**
  * ctx＝scenery.js 的建景物狀態（terrain、atlas、trees、frames）；vis＝visual_data.js 的這間房；pal＝區域主題的色盤（沒給＝暮穗林）。
@@ -27,21 +25,21 @@ export function plantMeasured(ctx, vis, { pal = FOREST_PLANTS, theme = "forest" 
     if (!P) { skipped++; return; }
     const ws = Math.max(0.3, Math.round(p.ws / SIZE_STEP) * SIZE_STEP), hs = Math.max(0.3, Math.round(p.hs / SIZE_STEP) * SIZE_STEP);
     const w = Math.max(P.w, P.d) * ws, h = P.h * hs;
-    if (onWalk(ter, p.x, p.y) && h > FLOOR_MAX_H) return;
+    if (vertex(ter, p.x, p.y) < 0 || onWalk(ter, p.x, p.y)) return; // 地形格子外（畫面外、沒有地形可站）、可走格上：不放 // 可走格上不放（地板上的草叢由 clutter.js 畫；立牌的規則：不站在可走格上）
     if (h > SOUTH_MAX_H && dueSouth(ter, p.x, p.y)) return; // 使用者 2026-12-10：正南邊（鏡頭那一側）很高的樹擋視野，拆掉（矮的留著）
     const v = Math.floor(hash2(i, p.proto.length, 17) * VARIANTS);
     const key = `plant|${theme}|${p.proto}|${ws.toFixed(2)}|${hs.toFixed(2)}|${v}`;
     const f = useCell(ctx, key, () => paintPlant(P.family, w, h, v * 31 + p.proto.length, tintFor(pal, p.proto)));
-    ctx.trees.push(billboard(f, { id: `m${i}`, kind: kindOf(P.family, w, h), foot: { x: p.x, y: p.y }, footH: ter.heightAt(p.x, p.y), px: PX, flipX: hash2(i, 3, 19) > 0.5, shade: shadeAt(ter, p.x, p.y) }));
+    ctx.trees.push(billboard(f, { id: `m:${i}`, kind: kindOf(P.family, w, h), foot: { x: p.x, y: p.y }, footH: ter.heightAt(p.x, p.y), px: PX, flipX: hash2(i, 3, 19) > 0.5, shade: shadeAt(ter, p.x, p.y) }));
   });
   vis.landmarks.forEach((l, i) => { // 地標裡的樹（靜態網格的樹）：外框的大小
     if (l.k !== "tree" || l.f) return;
-    const [ax, ay, bx, by, lo, hi] = l.b, w = Math.min(10, Math.max(bx - ax, by - ay)), h = Math.min(14, hi - lo);
+    const [ax, ay, bx, by, lo, hi] = l.b, h = Math.min(9, hi - lo), w = Math.min(6, h * 0.75, Math.max(bx - ax, by - ay)); // 外框很大的（多半是幾棵樹一個網格）縮成一棵正常大小的樹
     if (h < 1) return;
     const x = (ax + bx) / 2, y = (ay + by) / 2;
-    if (onWalk(ter, x, y)) return;
+    if (vertex(ter, x, y) < 0 || onWalk(ter, x, y)) return;
     const f = useCell(ctx, `plant|${theme}|landmark|${w.toFixed(1)}|${h.toFixed(1)}`, () => paintPlant("tree", w, h, i, pal));
-    ctx.trees.push(billboard(f, { id: `l${i}`, kind: "tree", foot: { x, y }, footH: ter.heightAt(x, y), px: PX, shade: shadeAt(ter, x, y) }));
+    ctx.trees.push(billboard(f, { id: `lm:${i}`, kind: "tree", foot: { x, y }, footH: ter.heightAt(x, y), px: PX, shade: shadeAt(ter, x, y) }));
   });
   ctx.measuredSkipped = skipped;
   return ctx.trees.length - n0;
@@ -58,6 +56,6 @@ function vertex(ter, x, y) {
   return c < 0 || r < 0 || c >= ter.cols || r >= ter.rows ? -1 : r * ter.cols + c;
 }
 /** 在不在地板的正南邊：那一欄最南的可走格再往南（terrain.js 的 rise＝0），而且不是可走格。 */
-const dueSouth = (ter, x, y) => { const k = vertex(ter, x, y); return k >= 0 && !ter.walk[k] && ter.rise[k] === 0; };
+export const dueSouth = (ter, x, y) => { const k = vertex(ter, x, y); return k >= 0 && !ter.walk[k] && ter.rise[k] === 0; };
 const onWalk = (ter, x, y) => { const k = vertex(ter, x, y); return k >= 0 && ter.walk[k] === 1; };
 const shadeAt = (ter, x, y) => { const k = vertex(ter, x, y); return k < 0 ? 1 : Math.min(1.08, Math.max(0.7, 0.55 + ter.shade[k] * 0.45)); };

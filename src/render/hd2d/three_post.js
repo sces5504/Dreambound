@@ -103,7 +103,7 @@ void main() {
       vec3 q = p - uUp * (uMarch.x * float(k));
       vec4 tq = terr(q.xz);
       float dq = q.y - tq.x;
-      if (prevD > 0.0 && dq <= 0.0) {
+      if ((prevD >= 0.0) != (dq >= 0.0)) { // 穿過地形表面（兩個方向；同 post_desc.js footOf）
         vec2 c = mix(prevQ.xz, q.xz, prevD / (prevD - dq));
         vec4 tc = terr(c);
         float b = blurAt(tc);

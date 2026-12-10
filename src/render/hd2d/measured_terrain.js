@@ -3,6 +3,7 @@
 // 規則：可走格是平的（模擬的地板，高度 0）；外面＝量到的高度 − 附近邊界的導航高度，往外一小段平順接上；沒資料的地方＝低一點的不明地面（不補成深坑或牆）；鏡頭那一側壓在視線下面。
 
 import { terrainGrid, losCap, shadeOf } from "./terrain.js";
+import { obstacleProps } from "../ground_plan.js";
 
 /** 可走格外面這麼近（單位）以內是平的（畫出來的地板），再到 BLEND_TO 平順接上量到的高度。 */
 const FLAT_TO = 0.3, BLEND_TO = 1.1;
@@ -56,6 +57,7 @@ export function buildMeasuredTerrain(room, vis) {
     if (h > cap[i]) h = cap[i]; // 鏡頭那一側：不擋地板（畫面這一層切掉，記在 docs/hd2d/V1_MEASURED.md）
     heights[i] = h;
   }
+  flattenObstacles(heights, room, G); // 房間自己的障礙物（碰撞的樹、岩、柱）腳下是地板高度：立牌站在上面（room_obstacles.js）
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const i = r * cols + c;
     if (walk[i] || dist[i] <= FLAT_TO) { msurf[i] = MSURF.FLOOR; continue; }
@@ -139,4 +141,19 @@ function fieldMatchesFloor({ cols, rows, cell, x0, y0, walk }, vis, navRef) {
   }
   d.sort((a, b) => a - b);
   return d.length > 0 && d[d.length >> 1] <= 3;
+}
+
+/** 被地板包住的房間障礙物（碰撞的圓或矩形，外擴半格）底下的頂點壓回地板高度。只動被包住的（enclosed）頂點：房間邊上的障礙物照量到的地形。 */
+function flattenObstacles(heights, room, G) {
+  const { cell, cols, rows, x0, y0, enclosed } = G;
+  for (const p of obstacleProps(room)) {
+    const ax = p.circle ? p.x - p.r : p.x, ay = p.circle ? p.y - p.r : p.y, bx = p.circle ? p.x + p.r : p.x + p.w, by = p.circle ? p.y + p.r : p.y + p.h;
+    for (let r = Math.max(0, Math.floor((ay - 0.5 - y0) / cell)); r <= Math.min(rows - 1, Math.ceil((by + 0.5 - y0) / cell)); r++)
+      for (let c = Math.max(0, Math.floor((ax - 0.5 - x0) / cell)); c <= Math.min(cols - 1, Math.ceil((bx + 0.5 - x0) / cell)); c++) {
+        const i = r * cols + c, x = x0 + c * cell, y = y0 + r * cell;
+        if (!enclosed[i]) continue;
+        const inside = p.circle ? Math.hypot(x - p.x, y - p.y) <= p.r + 0.5 : x >= ax - 0.5 && x <= bx + 0.5 && y >= ay - 0.5 && y <= by + 0.5;
+        if (inside) heights[i] = 0;
+      }
+  }
 }

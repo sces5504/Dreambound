@@ -53,7 +53,7 @@ export default {
       if (!fs.existsSync(url)) { t.ok(false, `${theme}：還沒有基準檔（node tests/hd2d_scene.mjs --write）`); continue; }
       const snap = buildZoneSnapshot(theme), diff = diffSnapshot(JSON.parse(fs.readFileSync(url, "utf8")), snap);
       t.ok(!diff.length, `${theme} 跟基準不一樣（${diff.length} 個鍵）：\n    ${diff.slice(0, 6).join("\n    ")}`);
-      t.ok(snap.entries.get("scenery").n > 50 && snap.counts.frames === 3, // #63：靛痕庭碑林 0009 照補充包四周多是墨池，景物從一百多個變 85 個
+      t.ok(snap.entries.get("scenery").n > 20 && snap.counts.frames === 3, // #63：靛痕庭碑林 0009 照補充包四周多是墨池，景物從一百多個變 85 個；第六輪：熔脊的固定房間照視覺包只有 36 個
          `${theme}：景物 ${snap.entries.get("scenery").n} 個、${snap.counts.frames} 幀`);
     }
   },
@@ -75,11 +75,11 @@ export default {
     t.ok(descs.every((d) => !d.standIns.some((s) => s.kind === "enemy")), "敵人不再是替身");
     for (const name of ["combat", "boss"]) { // #32：景物立牌（樹）與地形
       const sc = snapshot().entries.get(`scenery:${name}`);
-      t.ok(sc && sc.trees.length > 0 && sc.trees.every((b) => b.kind === "tree" && sc.frames[b.frame]), `${name} 的景物立牌`);
+      t.ok(sc && sc.trees.some((b) => b.kind === "tree") && sc.trees.every((b) => sc.frames[b.frame]), `${name} 的景物立牌`); // 第六輪：量測的房間還有草、灌木、花
       t.ok(sc.terrain.min < 0 && sc.terrain.max > 0, `${name} 的地形有高有低`);
     }
     const crowd = snapshot().entries.get("scenery:crowd");
-    t.ok(crowd && crowd.trees.length > 0 && crowd.trees.every((b) => (b.frame.startsWith("kr|") || b.id.startsWith("obstacle:")) && crowd.frames[b.frame]) && crowd.terrain.max > 0, "熔脊的景物立牌（#41：熔脊的場景主題）與地形");
+    t.ok(crowd && crowd.trees.length > 0 && crowd.trees.every((b) => (b.frame.startsWith("kr|") || b.frame.startsWith("plant|") || b.id.startsWith("obstacle:")) && crowd.frames[b.frame]) && crowd.terrain.max > 0, "熔脊的景物立牌（#41：熔脊的場景主題）與地形");
     for (const name of ["combat", "boss", "crowd"]) { // #58：草叢（每個區域都有，熔脊用自己的顏色）
       const cl = snapshot().entries.get(`clutter:${name}`);
       t.ok(cl && cl.n > 0 && cl.first.every((c) => c.kind === "tuft" && cl.frames[c.frame]), `${name} 有草叢`);

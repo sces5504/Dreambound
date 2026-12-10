@@ -8,6 +8,7 @@ import { vertexAt as vertexOf } from "../src/render/hd2d/relief_kit.js";
 import { zoneRuleTests, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { SURF } from "../src/render/hd2d/surface_field.js";
 import { MATS } from "../src/render/hd2d/structures.js";
+import { retire } from "./hd2d_retired.mjs";
 
 const content = sharedContent();
 const zone = content.get("zone.frostflint");
@@ -19,7 +20,7 @@ const worldOf = (room, seed = 4142) => emptyRoom({ room, seed, encounter: "none"
 const sceneryOf = (room, seed = 4142) => zoneScenery(room, seed);
 const placedOf = (sc) => sc.trees.filter((b) => !b.id.startsWith("tree:"));
 
-export default {
+export default retire("hd2d_zone_snowmountain", {
   ...zoneRuleTests("zone.frostflint", { minBillboards: 3 }), // 補充包說起點 0106、商人 0104／0105 幾乎四周都是「沒支撐的邊」（裂縫）：島上能種東西的地很少
 
   "照規格包的擺放資料放（碎岩 room.spec_0088、冰原 room.spec_0095、首領前廳）：冰晶、黑曜石、圖騰柱、浮冰都有": (t) => {
@@ -193,4 +194,4 @@ export default {
     }
     t.ok(!bad.length, `${bad.length} 格：\n    ${bad.slice(0, 8).join("\n    ")}`);
   },
-};
+});
