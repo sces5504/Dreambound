@@ -11,6 +11,8 @@ import { zoneRuleTests, zoneRoomIds, describeView, zoneScenery } from "./hd2d_zo
 import { SURF } from "../src/render/hd2d/surface_field.js";
 import { retire } from "./hd2d_retired.mjs";
 import { MEASURED_STAND } from "../src/render/hd2d/placed.js";
+import { floorIntrusion, INTRUDE_MAX } from "../src/render/hd2d/measured_props.js";
+import { vertexAt } from "../src/render/hd2d/relief_kit.js";
 
 const content = sharedContent();
 const zone = content.get("zone.kilnridge");
@@ -244,6 +246,83 @@ export default retire("hd2d_zone_kilnridge", {
       t.eq(other.length, 0, `${room}：別區的格 ${other.slice(0, 4).join("、")}`);
       t.ok(sc.trees.some((b) => b.kind === "tree"), `${room}：有枯樹`);
       t.ok(sc.trees.some((b) => b.kind === "shrub"), `${room}：有火棘叢`);
+    }
+  },
+
+  // ── 第六輪熔脊美術（量測地形的房間；手做的舊房間不變） ──
+
+  "視覺包的樹與灌木在熔脊畫成燒焦的枯樹與火棘叢（焦黑的木頭色），不是森林畫法的棕色樹幹與橘色圓球：0040、0044 每一格量測的樹／灌木都有焦木的顏色、沒有大片的橘色": (t) => {
+    const CHAR = [[0x2c, 0x22, 0x24], [0x3d, 0x30, 0x32], [0x54, 0x42, 0x3f]]; // zone_lavaland_scene_sprites.js CHAR 的中間三階
+    for (const room of ["room.spec_0040", "room.spec_0044"]) {
+      const { atlas, sc } = sceneryOf(room);
+      const cells = new Set(sc.trees.filter((b) => /^(m|mf|lm):/.test(b.id) && (b.kind === "tree" || b.kind === "shrub")).map((b) => b.frame));
+      t.ok(cells.size >= 5, `${room}：量測的樹／灌木格 ${cells.size} 種`);
+      const bad = [];
+      for (const key of cells) {
+        const f = atlas.peek(key), page = atlas.pages[f.page], S = atlas.pageSize;
+        let char = 0, orange = 0, opaque = 0;
+        for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+          const i = ((f.y + y) * S + f.x + x) * 4, p = page.data;
+          if (p[i + 3] < 128) continue;
+          opaque++;
+          if (CHAR.some((c) => c[0] === p[i] && c[1] === p[i + 1] && c[2] === p[i + 2])) char++;
+          if (p[i] > 140 && p[i] > p[i + 2] * 2.2 && p[i + 1] > 60) orange++; // 森林畫法的橘色葉團
+        }
+        if (char < 2 || orange > opaque * 0.2) bad.push(`${key}（焦木 ${char}、橘 ${orange}/${opaque}）`);
+      }
+      t.ok(!bad.length, `${room}：${bad.slice(0, 4).join("、")}`);
+    }
+  },
+
+  "往下很深的地方（地形底面）不是一片黑：0026a、0032、0035、0047 的深處稀稀長玄武岩柱與岩塊——都在深處、不發光、頂端不蓋進地板": (t) => {
+    for (const room of [ANTE, "room.spec_0032", "room.spec_0035", "room.spec_0047"]) {
+      const { sc } = sceneryOf(room), ter = sc.terrain;
+      const deep = sc.trees.filter((b) => b.id.startsWith("fill:"));
+      t.ok(deep.filter((b) => b.kind === "spire").length >= 10, `${room}：深處的玄武岩柱 ${deep.filter((b) => b.kind === "spire").length} 根`);
+      t.ok(deep.every((b) => b.footH <= -5), `${room}：都在深處（最高的腳底 ${Math.max(...deep.map((b) => b.footH)).toFixed(2)}）`);
+      t.ok(deep.every((b) => !b.light), `${room}：深處的東西不發光（熔脊只有商人房的燈箱發光）`);
+      t.ok(deep.every((b) => floorIntrusion(ter, b) <= INTRUDE_MAX), `${room}：頂端不蓋進地板`);
+    }
+  },
+
+  "量測地形的岩塊上稀稀長岩柱與岩塊（不是一片光禿的平台，也不照補滿的密度種滿）：0050 岩塊上有、每間房的岩柱與岩塊立牌不超過 400 個": (t) => {
+    const { sc } = sceneryOf("room.spec_0050"), ter = sc.terrain;
+    const onRock = sc.trees.filter((b) => b.id.startsWith("tree:") && ter.mat[vertexAt(ter, b.foot.x, b.foot.y)] === 1);
+    t.ok(onRock.length >= 5, `0050 岩塊上 ${onRock.length} 個`);
+    const heavy = [];
+    for (const id of zoneRoomIds("zone.kilnridge")) {
+      const n = sceneryOf(id).sc.trees.filter((b) => b.id.startsWith("tree:") && (b.kind === "spire" || b.kind === "rock")).length;
+      if (n > 400) heavy.push(`${id} ${n}`);
+    }
+    t.ok(!heavy.length, `太多：${heavy.join("、")}`);
+  },
+
+  "霧只在量測地形的房間變：原版房間暖一點、往下最多 0.55（深處看得到）；手做的舊房間（lava_*）照舊 0.8": (t) => {
+    const fogOf = (room) => describeView(emptyRoom({ room, seed: 1, encounter: "none" }), 1).post.fog;
+    const spec = fogOf("room.spec_0035"), old = fogOf("room.lava_basalt_steps");
+    t.eq(old.belowMax, 0.8, "舊房間的往下的霧");
+    t.eq(JSON.stringify(old.color), JSON.stringify([0.1, 0.055, 0.042]), "舊房間的霧色");
+    t.ok(spec.belowMax < 0.7 && spec.color[0] > spec.color[2], `量測房間的霧 ${JSON.stringify(spec)}`);
+  },
+
+  "量測地形的樣子是熔脊自己的（three_measured.js 的 measured 選項）：45° 的岩坡貼崖面、五種圖樣都是 m- 開頭（舊房間的 relief 用的 face、rock、moss、cliff、pool 不動）、岩塊頂面 > 地面 > 低處、深處比舊的熔溝亮但最亮的殼縫不超過舊熔溝的熔光、圖樣左右上下接得起來": (t) => {
+    const sc = sceneOf("lavaland"), m = sc.measured, T = themeOf({ theme: "lavaland" });
+    t.ok(m.faceNy > Math.SQRT1_2, `faceNy ${m.faceNy}：比 45° 的法線高度分量（0.707）大`);
+    for (const k of ["ground", "rock", "low", "deep", "face"]) t.ok(m.kinds[k].startsWith("m-"), `${k} → ${m.kinds[k]}`);
+    const px = (k, x, y) => sc.terrainPixel(T, k, x, y), L = (p) => p[0] * 0.3 + p[1] * 0.55 + p[2] * 0.15;
+    const lum = (k) => { let s = 0; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) s += L(px(k, x, y)); return s / 4096; };
+    const peak = (k) => { let s = 0; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) s = Math.max(s, L(px(k, x, y))); return s; };
+    t.ok(lum("m-rock") > lum("m-ground") && lum("m-ground") > lum("m-low"), `岩塊頂面 ${lum("m-rock").toFixed(1)} > 地面 ${lum("m-ground").toFixed(1)} > 低處 ${lum("m-low").toFixed(1)}`);
+    t.ok(lum("m-deep") > lum("pool") + 5, `深處比舊的熔溝亮（${lum("m-deep").toFixed(1)} vs ${lum("pool").toFixed(1)}）：霧裡看得出殼`);
+    t.ok(peak("m-deep") <= peak("pool"), `深處最亮的殼縫 ${peak("m-deep").toFixed(1)} 不超過舊熔溝的熔光 ${peak("pool").toFixed(1)}（壓在預警以下）`);
+    for (const k of ["m-rock", "m-ground", "m-low", "m-deep", "m-face"]) { // 圖樣 64 像素重複鋪：接縫那一排（63 → 0）的明暗差不比裡面任何相鄰兩排大（格狀的圖樣，格與格的交界本來就在幾排上）
+      const step = (a, b, horiz) => { let s = 0; for (let i = 0; i < 64; i++) s += Math.abs(L(horiz ? px(k, a, i) : px(k, i, a)) - L(horiz ? px(k, b, i) : px(k, i, b))); return s / 64; };
+      for (const horiz of [true, false]) {
+        let inner = 0;
+        for (let a = 0; a < 63; a++) inner = Math.max(inner, step(a, a + 1, horiz));
+        const seam = step(63, 0, horiz);
+        t.ok(seam <= inner * 1.15 + 0.5, `${k}：${horiz ? "左右" : "上下"}的接縫 ${seam.toFixed(1)}，裡面最大 ${inner.toFixed(1)}`);
+      }
     }
   },
 });

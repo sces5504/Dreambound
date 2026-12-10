@@ -7,7 +7,7 @@ import { placeObjects, dropUnfit, nearSlope, arenaRing } from "../hd2d/placed.js
 import { fillScenery, rimFill } from "../hd2d/scenery_fill.js";
 import { slantBlockPixel } from "../hd2d/scene_theme.js";
 import { paintHookLantern } from "./zone_lavaland_theme.js";
-import { paintBasaltRock, paintSpire, paintDeadTree, paintEmberShrub, paintCharStump, paintBarrel, paintCrate, paintPebble, paintFurnaceRuin, paintColdKilnHd } from "./zone_lavaland_scene_sprites.js";
+import { paintBasaltRock, paintSpire, paintDeadTree, paintEmberShrub, paintCharStump, paintBarrel, paintCrate, paintPebble, paintFurnaceRuin, paintColdKilnHd, paintKilnGrowth } from "./zone_lavaland_scene_sprites.js";
 import PLACEMENTS from "../../content/scene_placements/kilnridge.js";
 import SURFACES from "../../content/scene_surfaces/kilnridge.js";
 import { PITCH } from "../hd2d/camera.js";
@@ -164,6 +164,7 @@ const rockfacePixel = (x, y) => slantBlockPixel(ROCKFACE, x, y, { toneSalt: 323,
 function terrainPixel(T, kind, x, y) {
   if (kind === "face") return facePixel(x, y);
   if (kind === "rockface") return rockfacePixel(x, y);
+  if (kind.startsWith("m-")) return measuredPixel(kind, x, y);
   const n = (hash2(x >> 3, y >> 3, 7) + hash2(x >> 2, y >> 2, 11)) / 2, fine = hash2(x >> 1, y >> 1, 13);
   if (kind === "pool") { // 熔溝：冷卻的黑殼為主（一塊塊的殼、殼緣亮一點），只有一部分殼縫透出壓低亮度的暗橙熔流（亮度壓在預警以下）
     const v = Math.abs(valueNoise(x / 9, y / 5, 37) - 0.5), hot = valueNoise(x / 22, y / 14, 43); // hot：這一帶的殼縫有沒有熔流（大約四成的地方有）
@@ -196,6 +197,122 @@ function terrainPixel(T, kind, x, y) {
   return [18 * k, 13 * k, 16 * k];
 }
 
+// ───────────── 第六輪：量測地形的圖樣（three_measured.js 照 LAVALAND_SCENE.measured 的 kind 名字要；舊房間的 relief 不用這幾種） ─────────────
+
+/** 64 像素一圈接起來的平滑雜訊（n×n 格、格點照雜湊、smoothstep 內插）：圖樣重複鋪的時候接縫看不出來。 */
+function wrapNoise(x, y, n, salt) {
+  const s = 64 / n, fx = x / s, fy = y / s, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+  const g = (a, b) => hash2(((a % n) + n) % n, ((b % n) + n) % n, salt);
+  const su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+  return (g(i, j) * (1 - su) + g(i + 1, j) * su) * (1 - sv) + (g(i, j + 1) * (1 - su) + g(i + 1, j + 1) * su) * sv;
+}
+
+/**
+ * 一格一格的柱頂（蜂巢狀：n 列、每隔一列錯開半格、中心抖動，64 像素一圈接起來；n 要是偶數）：回傳 { tone（這一格 0–1）, edge（離縫多近：0＝縫上）, ux, uy（離中心的方向） }。
+ * 柱狀玄武岩從上面看就是一格一格多邊形的柱頂；冷掉的熔岩殼也用它（格大一點、抖動大一點）。
+ */
+function basaltCell(x, y, n, salt, jitter = 0.18, ny = n) {
+  const s = 64 / n, sy = 64 / ny, r0 = Math.floor(y / sy); // ny＝列數（不給＝n；格高 64/ny，比格寬大＝直的長格）
+  let d1 = 1e9, d2 = 1e9, best = null;
+  for (let r = r0 - 1; r <= r0 + 1; r++) {
+    const wr = ((r % ny) + ny) % ny, off = wr & 1 ? s / 2 : 0, c0 = Math.floor((x - off) / s);
+    for (let c = c0 - 1; c <= c0 + 1; c++) {
+      const wc = ((c % n) + n) % n;
+      const px = (c + 0.5) * s + off + (hash2(wc, wr, salt) - 0.5) * 2 * jitter * s, py = (r + 0.5) * sy + (hash2(wr, wc, salt + 1) - 0.5) * 2 * jitter * sy;
+      const d = Math.hypot(x + 0.5 - px, (y + 0.5 - py) * (s / sy)); // 照格的長寬比算距離：縫的粗細上下左右一樣
+      if (d < d1) { d2 = d1; d1 = d; best = { wc, wr, px, py }; } else if (d < d2) d2 = d;
+    }
+  }
+  return { tone: hash2(best.wc, best.wr, salt + 2), edge: d2 - d1, ux: (x + 0.5 - best.px) / s, uy: (y + 0.5 - best.py) / sy };
+}
+
+/** 柱頂的石色（暗 → 亮；規格包的崖色是偏灰的 0.31／0.29／0.29）、柱與柱的縫、積灰（規格包地表那一層的灰白 0.67）。 */
+const CAP = [[34, 27, 31], [44, 36, 40], [54, 45, 48], [64, 54, 56], [80, 69, 70]];
+const JOINT = [24, 18, 21], ASHC = [88, 82, 84];
+/** 地面：規格包的暗栗色泥土（0.22／0.13／0.13）與灰（偏灰的白）一大片一大片混著。 */
+const DIRT = [50, 37, 39], ASHG = [64, 59, 61];
+
+/**
+ * 量測地形的四種圖樣（x、y＝圖樣裡的像素 0–63；1 單位 16 像素）：
+ *   m-rock＝岩塊（地標壓進來的、陡一點的岩坡）的頂面：一格一格的玄武岩柱頂（約 0.7 單位）、暗的縫、受光的左上斜邊、背光的右下、有的柱頂斷得低一點（暗）、一片片積灰（不是一片灰色雜點）；
+ *   m-ground＝平緩的地面：暗栗色的泥土與灰一大片一大片混著、一顆顆小石頭（亮的上緣）；
+ *   m-low＝低一層的地面：同 m-ground 暗一點、碎石多、灰少；
+ *   m-deep＝很深的地方（地形的底面）：冷掉的熔岩殼——大塊的黑殼、殼緣受光，只有很少的殼縫透一點壓低亮度的暗橙（規格：不要把降低處都填成熔岩）。
+ */
+function measuredPixel(kind, x, y) {
+  const fine = hash2(x >> 1, y >> 1, 501);
+  if (kind === "m-rock") {
+    const T64 = (Math.PI * 2) / 64, wx = x + 1.5 * Math.sin(y * T64 * 3 + 1), wy = y + 1.5 * Math.sin(x * T64 * 2 + 2); // 柱頂的邊稍微歪（天然的節理，不是鋪好的六角磚）
+    const c = basaltCell(((wx % 64) + 64) % 64, ((wy % 64) + 64) % 64, 4, 503, 0.22);
+    if (c.edge < 0.9) return hash2(x, y, 505) > 0.99 && wrapNoise(x, y, 2, 507) > 0.62 ? [104, 44, 26] : JOINT; // 縫（極少數透一點暗橙）
+    let t = c.tone < 0.22 ? 0 : 1 + Math.floor((c.tone - 0.22) * 3.2); // 每根柱頂高低不同＝明暗不同；斷得低的暗
+    const lit = c.ux + c.uy;
+    if (c.edge < 1.9 && lit < -0.1) t += 1; // 柱頂受光的左上緣
+    else if (c.edge < 1.9 && lit > 0.1) t -= 1; // 背光的右下緣
+    else if (c.uy > 0.12 && c.tone > 0.5) t -= 1; // 高的柱頂下半稍暗（平的頂面也有一點明暗，不是一塊塊一樣的磚）
+    if (wrapNoise(x, y, 4, 509) > 0.78 && fine > 0.55) return ASHC; // 幾小片積灰（不是滿地的灰點）
+    return CAP[Math.max(0, Math.min(4, t))];
+  }
+  if (kind === "m-face") { // 量測地形的岩坡（崖面）：一截一截直的玄武岩柱段（約 0.5 單位寬、1 單位高、錯開），不是連續的長直線——斜坡朝東西的地方圖樣會轉 90°，長直線會變成人字紋
+    const c = basaltCell(x, y, 8, 531, 0.2, 4);
+    if (c.edge < 0.9) return hash2(x, y, 533) > 0.99 && wrapNoise(x, y, 2, 535) > 0.62 ? [118, 52, 34] : Math.abs(c.uy) > 0.3 ? FACE[1] : FACE[0]; // 縫：柱與柱之間（直的）暗、柱身的橫斷口淡一點（極少數透一點暗橙）
+    let t = 1 + Math.floor(c.tone * 2);
+    if (c.edge < 1.8 && c.ux < -0.2) t += 1; // 受光的左緣
+    else if (c.edge < 1.8 && c.ux > 0.25) t -= 1; // 背光的右緣
+    else if (c.edge < 1.8 && c.uy < -0.3) t += 1; // 斷口下緣受光
+    if (fine > 0.985) return [88, 82, 86]; // 灰
+    return FACE[Math.max(0, Math.min(4, t))];
+  }
+  if (kind === "m-deep") {
+    const c = basaltCell(x, y, 4, 511, 0.32), hot = wrapNoise(x, y, 4, 513);
+    if (c.edge < 1.2) return hot > 0.72 && c.edge < 0.6 ? [140, 58, 28] : hot > 0.64 ? [84, 34, 20] : [17, 12, 14]; // 殼縫：熱的那一小帶透一點暗橙（最亮同舊的熔溝，壓在預警以下）
+    if (c.edge < 2.4 && c.ux + c.uy < -0.05) return [64, 51, 52]; // 殼緣受光
+    const k = 0.84 + c.tone * 0.24 + fine * 0.06;
+    return [42 * k, 32 * k, 34 * k];
+  }
+  // m-ground／m-low
+  const low = kind === "m-low", mixA = wrapNoise(x, y, 4, 521) * 0.7 + wrapNoise(x, y, 8, 523) * 0.3;
+  const p = basaltCell(x, y, 8, 525, 0.3), pebble = p.tone > (low ? 0.66 : 0.8) && p.edge > 1.2;
+  if (pebble && p.uy < -0.16) return low ? [58, 50, 52] : [66, 58, 59]; // 小石頭的上緣受光（低對比：高起來的台地離鏡頭近、被景深糊開也不會變成一片亮點）
+  if (pebble) return low ? [34, 28, 31] : [40, 33, 36];
+  const a = Math.min(1, Math.max(0, (mixA - (low ? 0.6 : 0.45)) * 3)); // 灰的比例（低處灰少）
+  const m = (low ? 0.76 : 0.84) * (0.92 + fine * 0.14); // 比岩塊的柱頂暗一點（高起來的岩塊看得出來）
+  return [0, 1, 2].map((i) => (DIRT[i] * (1 - a) + ASHG[i] * a) * m);
+}
+
+/** 量測地形的岩塊上補滿的範圍：離地板 reach 單位內、照雜湊留 keep 的候選點（其他照補滿的規則）。 */
+const ROCK_FILL = { reach: 7, keep: 0.4 };
+
+/** 量測地形「往下很深的地方」從這麼低（單位，跟地板比）開始、離地板至少這麼遠才長東西；每格 DEEP_STEP 單位一個候選點。 */
+const DEEP_BELOW = -6, DEEP_DIST = 3, DEEP_STEP = 3.2;
+/**
+ * 量測地形的深處（地形底面）：照雜湊稀稀放玄武岩柱（約 2 成）與岩塊（約 1 成）——擺放資料的物件格式（look 照石筍與岩石畫）。看得出深度與形狀，不是一片黑。
+ * 只是裝飾：不碰模擬、不改地形、不發光（熔脊的戰鬥房沒有發光的景物）；離地板 DEEP_DIST 以上（頂端蓋進地板的由 scenery.js 的決定 41 拿掉）。
+ */
+function deepGrowth(ter, seed) {
+  const out = [], { cell, x0, y0, cols, rows } = ter;
+  for (let gy = y0 + 1, j = 0; gy < y0 + (rows - 1) * cell - 1; gy += DEEP_STEP, j++) for (let gx = x0 + 1, i = 0; gx < x0 + (cols - 1) * cell - 1; gx += DEEP_STEP, i++) {
+    const x = gx + (hash2(i, j, seed + 81) - 0.5) * DEEP_STEP * 0.8, y = gy + (hash2(i, j, seed + 82) - 0.5) * DEEP_STEP * 0.8, k = vertexAt(ter, x, y);
+    if (k < 0 || k >= ter.heights.length || ter.walk[k] || ter.heights[k] > DEEP_BELOW || ter.dist[k] < DEEP_DIST) continue;
+    if ([[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5]].some(([dx, dy]) => { const q = vertexAt(ter, x + dx, y + dy); return q < 0 || q >= ter.heights.length || ter.heights[q] > DEEP_BELOW; })) continue; // 四周 1.5 單位也是深處（不貼著岩壁的腳）
+    const r = hash2(i, j, seed + 83);
+    if (r < 0.2) out.push({ k: "stalactite", n: "DeepSpire", x, y, w: 1 + hash2(j, i, seed + 84) * 1.8, d: 1, a: 0, h: 2.5 + hash2(i, j, seed + 85) * 3.5, b: 0 });
+    else if (r < 0.3) out.push({ k: "rock", n: "DeepRock", x, y, w: 1.2 + hash2(j, i, seed + 86) * 1.4, d: 1, a: 0, h: 0.8 + hash2(i, j, seed + 87) * 0.8, b: 0 });
+  }
+  return out;
+}
+
+/** 深處的岩柱照擺放資料的石筍畫；岩塊照小岩石畫、腳底在中心（不往南挪到旁邊的岩壁上）。 */
+const DEEP_LOOK = (o) => (o.n === "DeepRock" ? { ...SMALL_ROCK, center: true } : look(o));
+
+/** 光與霧：dof＝架子上的岩塊頂端接近地板，不糊（issue #60）。舊房間照這一組（霧帶一點暖色：熔溝上的蒸氣）。 */
+const LIGHT = { fog: { color: [0.1, 0.055, 0.042], max: 0.5, belowMax: 0.8 }, dof: { pitNear: 3, pitFar: 10 } };
+/**
+ * 量測地形的房間（原版房間）：往下很深的地方（地形底面，0032、0035 四成的頂點低 7 以上、0026a 八成）原本被 0.8 的近黑霧整片吃掉＝一大片黑（規格：不能用大面積黑暗蓋住地形）。
+ * 霧暖一點、亮一點、往下最多 0.55：冷掉的熔岩殼與深處的玄武岩柱看得出來，越深越朦朧。
+ */
+const MEASURED_LIGHT = { fog: { color: [0.13, 0.075, 0.058], max: 0.42, belowMax: 0.55 }, dof: { pitNear: 3, pitFar: 10 } };
+
 /** 玄武岩小石（地面小物）：地板外那一圈平地上，自己的種子（不插進 planGround 那一串）。 */
 function pebbles({ seed, terrain: ter, atlas, px: PX }) {
   const { next: rng } = createVisualRng((seed ^ 0x4b17e) >>> 0), out = [];
@@ -213,7 +330,11 @@ function pebbles({ seed, terrain: ter, atlas, px: PX }) {
 
 export const LAVALAND_SCENE = {
   // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
-  plants: Object.freeze({ style: "bare", leaf: ["#1e0f10", "#2e1618", "#4a1f1c", "#6b2a22", "#8a3a28", "#a85232"], rim: ["#c06a3a", "#e09050"], bark: ["#2a1d18", "#45302a", "#644538", "#86604a", "#a07858"], outline: "#0c0809", flower: ["#e0803a", "#f0b060", "#a04030"], rock: ["#1e1618", "#2c2224", "#3d3032", "#54423f"], cap: ["#3d3032", "#6b2a22", "#a85232"] }), // 量測擺件（第六輪 measured_props.js）的色盤：葉暗 → 亮、亮邊、樹皮、外框、花、岩、菇傘
+  // 量測擺件（第六輪 measured_props.js）的色盤：葉暗 → 亮、亮邊、樹皮、外框、花、岩、菇傘；painter＝視覺包的樹、灌木、小岩石畫成燒焦的枯樹、火棘叢、玄武岩塊（同照擺放資料放的；原本是棕色的 Y 字樹幹與橘色圓球）；
+  // 葉色＋亮邊＝視覺包的草（預設的草叢畫法）：焦枯的草（同舊畫面主題的草叢顏色），不是橘紅色
+  plants: Object.freeze({ style: "bare", leaf: ["#24191a", "#33241f", "#4e3a34", "#664a40", "#7a5a48", "#8a6450"], rim: ["#a07858", "#c08a60"], bark: ["#2a1d18", "#45302a", "#644538", "#86604a", "#a07858"], outline: "#0c0809", flower: ["#e0803a", "#f0b060", "#a04030"], rock: ["#1e1618", "#2c2224", "#3d3032", "#54423f"], cap: ["#3d3032", "#6b2a22", "#a85232"], painter: paintKilnGrowth }),
+  // 量測地形（three_measured.js）：45° 的岩坡也貼柱狀玄武岩的崖面（地板旁邊最陡 45°，原本 52° 以上才貼，岩坡都是一片平的雜點）；每種頂點用熔脊自己的圖樣（m-…，舊房間的 relief 不變）
+  measured: { faceNy: 0.8, kinds: { ground: "m-ground", rock: "m-rock", low: "m-low", deep: "m-deep", face: "m-face" }, deepBelow: 7 },
   about: {
     title: "熔脊",
     text: "炭黑的玄武岩火山脊。地板照地形補充包：北、東、西多半是一根根柱狀節理的岩脊（比地板明顯高）；外面量不到地面的地方是熔溝——一道岩殼崖面往下到冷卻的黑殼，殼縫裡有壓低亮度的暗橙熔流；真的往下的地方是低一層的碎石地，枯樹與岩柱從那裡長上來。鏡頭那一側往下一層架子，塞滿頂端接近地板的岩塊。大岩堆是粗塊面的 3D，霧帶一點暖色。",
@@ -223,6 +344,7 @@ export const LAVALAND_SCENE = {
       "很大的岩堆壓進地形、切成幾塊高低不一的 3D 岩塊；小岩石、玄武岩柱（規格的石筍）、燒焦的枯樹、火棘叢重畫；熔脊自己的植物是枯樹、火棘叢與燒焦的樹樁。",
       "只有商人房的鐵鉤燈箱發光；起點的舊窯是熄的，戰鬥房沒有發光的景物。熔脊沒有橋與階梯。",
       "首領房外圍一圈破爐環殘段，南邊那一段不放；沒有岩脊的方向站在熔溝邊的平地上。",
+      "量測地形的房間（第六輪）：岩坡貼柱狀玄武岩的崖面、岩塊頂面是一格一格的玄武岩柱頂（有縫、受光的斜邊、一片片積灰）、地面是暗栗色泥土夾灰；往下很深的地方是暖色的霧裡看得到的冷熔岩殼與稀稀的玄武岩柱，不再是一片黑；視覺包的樹與灌木畫成燒焦的枯樹與火棘叢、草是焦枯的草。",
     ],
   },
   plant(ctx) {
@@ -235,14 +357,18 @@ export const LAVALAND_SCENE = {
     const ter = ctx.terrain;
     dropUnfit(ctx, from, { skip: (b, k) => ter.low[k] }); // 熔溝裡不種東西（決定 26）
     const lowAt = (x, y) => { const k = vertexAt(ter, x, y); return k >= 0 && k < ter.low.length && ter.low[k] === 1; };
-    const blocked = (x, y) => ter.mat?.[vertexAt(ter, x, y)] === 1 || lowAt(x, y) || lowAt(x - 1.2, y) || lowAt(x + 1.2, y) || lowAt(x, y - 1.2) || lowAt(x, y + 1.2); // 大岩上、熔溝裡、熔溝邊 1.2 單位內（窄窄的岩脊尖上）不種
-    const avoid = (x, y, half) => placed.avoid(x, y, half) || ring.avoid(x, y, half) || marks.avoid(x, y, half) || blocked(x, y);
+    const deep = ter.measured ? placeObjects(ctx, deepGrowth(ter, ctx.seed), DEEP_LOOK, { idPrefix: "fill" }) : null; // 量測地形：往下很深的地方稀稀長玄武岩柱與岩塊（看得出深度與形狀，不是一片黑）
+    // 大岩上、熔溝裡、熔溝邊 1.2 單位內（窄窄的岩脊尖上）不種；量測地形的岩塊（地標壓進來的大片玄武岩，0043、0050 七成的頂點）上面離地板 ROCK_FILL.reach 單位內稀稀長岩柱與岩塊
+    // （不然是一片光禿的平台；全部照補滿的密度種，首領房 0026 會多出五百多個立牌）
+    const rockBare = (x, y) => { const k = vertexAt(ter, x, y); return ter.mat?.[k] === 1 && (!ter.measured || ter.dist[k] > ROCK_FILL.reach || hash2(Math.round(x * 2), Math.round(y * 2), 611) > ROCK_FILL.keep); };
+    const blocked = (x, y) => rockBare(x, y) || lowAt(x, y) || lowAt(x - 1.2, y) || lowAt(x + 1.2, y) || lowAt(x, y - 1.2) || lowAt(x, y + 1.2);
+    const avoid = (x, y, half) => placed.avoid(x, y, half) || ring.avoid(x, y, half) || marks.avoid(x, y, half) || !!deep?.avoid(x, y, half) || blocked(x, y);
     fillScenery(ctx, FILL, { avoid, shelf: true });
     rimFill(ctx, (x, y, half) => placed.avoid(x, y, half) || ring.avoid(x, y, half) || marks.avoid(x, y, half) || ter.mat?.[vertexAt(ter, x, y)] === 1, { cells: RIM, edge: (k) => ter.low[k], skip: (k) => ter.low[k] });
   },
   terrainPixel,
   relief: kilnRelief,
   clutter: { extra: pebbles }, // 草叢照舊畫面的主題顏色（焦枯草，zone_lavaland_theme.js 的 tufts）
-  light: { fog: { color: [0.1, 0.055, 0.042], max: 0.5, belowMax: 0.8 }, dof: { pitNear: 3, pitFar: 10 } }, // 霧帶一點暖色：熔溝上的蒸氣；dof：架子上的岩塊頂端接近地板，不糊（issue #60）
+  light: (room) => (room.specRoom ? MEASURED_LIGHT : LIGHT),
   snapshot: { room: "room.spec_0027", seed: 4141 },
 };
