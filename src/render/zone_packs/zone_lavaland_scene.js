@@ -311,7 +311,7 @@ const LIGHT = { fog: { color: [0.1, 0.055, 0.042], max: 0.5, belowMax: 0.8 }, do
  * 量測地形的房間（原版房間）：往下很深的地方（地形底面，0032、0035 四成的頂點低 7 以上、0026a 八成）原本被 0.8 的近黑霧整片吃掉＝一大片黑（規格：不能用大面積黑暗蓋住地形）。
  * 霧暖一點、亮一點、往下最多 0.55：冷掉的熔岩殼與深處的玄武岩柱看得出來，越深越朦朧。
  */
-const MEASURED_LIGHT = { fog: { color: [0.13, 0.075, 0.058], max: 0.42, belowMax: 0.55 }, dof: { pitNear: 3, pitFar: 10 } };
+const MEASURED_LIGHT = { fog: { color: [0.18, 0.1, 0.075], max: 0.42, belowMax: 0.55 }, dof: { pitNear: 3, pitFar: 10 } };
 
 /** 玄武岩小石（地面小物）：地板外那一圈平地上，自己的種子（不插進 planGround 那一串）。 */
 function pebbles({ seed, terrain: ter, atlas, px: PX }) {
