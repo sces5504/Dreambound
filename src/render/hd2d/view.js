@@ -99,7 +99,7 @@ export function createHd2dView(canvas, { assets, content = null, backend, box = 
     return scenery;
   }
   // 戰鬥特效（#34，fx_layer.js）：事件 → 配方 → 播放器 → 特效頁。fxModules＝已載入的特效模組（node 測試給；不給＝用到才載入，讀取畫面 preloadAllFx 先載好）
-  const effects = createFxLayer({ assets, content, atlas, spriteAsset: (id) => spriteAsset(id), poseOf: (e) => poses.get(e.id) ?? null, time: () => rig.time, modules: fxModules, hold: fxHold }); // fxHold：一次性特效照 30 fps 畫（票 #53；量測頁 &fxhold=0 可以關掉對照）
+  const effects = createFxLayer({ assets, content, atlas, spriteAsset: (id) => spriteAsset(id), poseOf: (e) => poses.get(e.id) ?? null, time: () => rig.time, modules: fxModules, hold: fxHold, onNumber: overlay.store.number }); // fxHold：一次性特效照 30 fps 畫（票 #53；量測頁 &fxhold=0 可以關掉對照）
   const roomFx = createRoomFx(effects.rc, { runeSpacing: DOOR_RUNE_SPACING }); // 房門、出口、傳送祭壇的 pixelfx（跟舊畫面同一份 room_fx.js，畫進新畫面的特效層；#38）
   let size = { W: 0, H: 0, scale: 1 };
   const stats = { update: 0, describe: 0, paint: 0, uploads: 0, uploadBytes: 0, upload: 0, billboards: 0, submit: 0, cards: 0, overlay: 0, fx: 0, fxPaint: 0, fxPixels: 0 };

@@ -36,8 +36,11 @@ export function stepNumbers(numbers, dt) {
   for (const n of numbers) n.x += n.vx * dt;
 }
 
-export function createVfx() {
-  const numbers = [];
+/**
+ * 預警表＋傷害數字的出口。onNumber(x, y, amount, opts)＝數字交給誰（新畫面＝覆蓋層 hd2d/overlay.js 的 store.number；
+ * 這裡不存數字，免得記兩份）；沒給＝丟掉（例：telegraphs.js 只用預警表）。
+ */
+export function createVfx({ onNumber = () => {} } = {}) {
   const telegraphs = new Map();
 
   const api = {
@@ -67,14 +70,10 @@ export function createVfx() {
     /** 追蹤踩踏的預警會移動：每幀從模擬實體同步形狀。 */
     syncTelegraph(id, shape) { const t = telegraphs.get(id); if (t) t.shape = { ...shape }; },
 
-    /** event_fx.js 的傷害數字（新畫面的覆蓋層另外記一份：hd2d/overlay_events.js；這一份只是讓事件對應照舊跑）。 */
-    number(x, y, amount, opts = {}) {
-      numbers.push(numberRecord(x, y, amount, opts, Math.random()));
-    },
+    /** event_fx.js 的傷害數字：直接交給 onNumber（顏色、暴擊在 event_fx.js 決定，只有那一份）。 */
+    number(x, y, amount, opts = {}) { onNumber(x, y, amount, opts); },
 
-    update(dt) { stepNumbers(numbers, dt); },
-
-    clear() { numbers.length = 0; telegraphs.clear(); },
+    clear() { telegraphs.clear(); },
   };
   return api;
 }

@@ -17,7 +17,7 @@
 |---|---|
 | `src/render/hd2d/overlay.js` | 覆蓋層的狀態（數字、標記、進度圈）、`describe` 產生場景描述的 `overlay`（純資料）、`paint` 照記號表畫；`headTopOf`＝敵人頭頂高度 |
 | `src/render/hd2d/overlay_marks.js` | **記號表（接口）**：每一種東西一筆（怎麼收、怎麼畫） |
-| `src/render/hd2d/overlay_events.js` | 事件 → 數字、浮空字、準星、橫幅（照 `event_fx.js` 同一個分支的格式、顏色、文字、壽命） |
+| `src/render/hd2d/overlay_events.js` | 事件 → 浮空字、準星、橫幅（照 `event_fx.js` 同一個分支的格式、顏色、文字、壽命）。傷害數字 2026-12-11 起由 `event_fx.js` 經 `fx_layer.js` 的 `onNumber` 直接交進 `overlay.store.number`（只有一份） |
 | `src/render/hd2d/overlay_canvas.js` | 疊在 `#game` 上面的 2D 畫布（CSS `.hd2d-overlay`：`position: fixed`、不擋滑鼠）；`create_view.js` 建立、交給 `view.js` 的 `overlayLayer` |
 | `src/render/hd2d/camera.js` | 多兩個純函式：`pointToScreen(pose, x, 高度, y)`（空中的點）、`liftToScreen(pose, x, y, up)`（立牌上的點：腳底往上 up 個世界單位）；`groundToScreen` 改成 `pointToScreen` 高度 0（結果一樣） |
 | `src/render/hd2d/view.js` | 四個小掛點：`setWorld` 清空、`handleEvents` 交給覆蓋層、`update` 推進、`drawFrame` 把 `overlay` 放進場景描述＋畫到覆蓋層的畫布；`setHoldMarker` 交給覆蓋層 |

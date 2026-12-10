@@ -38,7 +38,7 @@
 2. **飄落的葉子**（1.10 `ambient.js` 的 leaves）新畫面沒有；區域主題的 `falling`／`fallSpeed`／`fallCount` 現在沒有人讀。
 3. **假斜視的資料路徑還在**：特效事實的 `flat`（band）、`tilt`（自製模組畫進去的 0.6／0.8 壓扁）、`pixelfx_scale.js` 的 band。新畫面是「拿到之後再拉回真的圓」。要整條拿掉得重寫特效快照與大小檢查的基準（`tests/fx_snapshot/resolved.json`、`fx_size_exempt.json`），要使用者同意。
 4. **「舊的地面預繪」沒刪**：`ground.js buildGround`／`ground_grid.js` 現在是新畫面的地面貼圖（地板、描邊、floorMask），不是舊畫面專用。
-5. **傷害數字記兩份**：`event_fx.js` 照舊把數字寫進 `vfx.number`（沒人畫），新畫面的覆蓋層自己記一份（`hd2d/overlay_events.js` 檔頭說可以收成一份）。
+5. ~~**傷害數字記兩份**~~ → 2026-12-11 收成一份：`event_fx.js` 的 `vfx.number` 經 `fx_layer.js` 的 `onNumber` 直接交進覆蓋層的 `store.number`，`overlay_events.js` 的數字與顏色規則刪掉。
 6. **架構整理第 2 輪的特效對照工具**（`tools/fx_compare/`、`demos/fx_compare/`）畫的是 1.10 的平面樣子（離線、不靠舊畫面的程式，照樣能跑）；要不要改成新畫面或刪掉，使用者決定。
 7. **`src/sim` 有十來個註解還寫著 `draw_world.js`／`renderer.js`**（模擬不動的規則，沒改）。
 8. 沒有 WebGL 時只有一句話，沒有備用畫面；那一句話**沒有實際測過**（這台電腦一定有 WebGL）。

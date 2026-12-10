@@ -3,6 +3,7 @@
 - 使用者說合併進 `main`、推到線上版、寫 1.20 更新日誌（附幾張前後對比圖）。`package.json` 1.20.0；`hd2d` 快轉合併進 `main`（main 從 1.10 之後沒有新 commit）。
 - 對比圖：用刪舊畫面之前的那一版（82189fc，左 1.10、右新畫面都還在）重拍 50 張截圖集（`docs/img/hd2d/zones_compare/`，之前那批是第六輪之前拍的）；挑 6 張裁掉標題列放 `docs/img/release/1.20/`，更新日誌直接引用。
 - 更新日誌在 GitHub Releases `v1.20.0`。
+- 同一天：**傷害數字收成一份**（使用者要求）：`event_fx.js` 的 `vfx.number` 經 `fx_layer.js` 的 `onNumber` 直接交進覆蓋層 `store.number`；`overlay_events.js` 的數字與顏色規則、`vfx.js` 自己存的數字刪掉。場景描述快照（含覆蓋層的數字）沒變；`npm test` 1770 通過。更新日誌的對比圖換成每區一張戰鬥房（8 張，`docs/img/release/1.20/`）。
 
 ## 2026-12-11 HD-2D G 段：#50 預設改新畫面、刪舊畫面與試作（分支 `hd2d`）
 

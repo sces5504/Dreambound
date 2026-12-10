@@ -2,7 +2,7 @@
 // 畫在後製之後的一張 2D 畫布上（hd2d/overlay_canvas.js），不被景深、泛光弄糊；位置用鏡頭的純函式（camera.js）把 3D 的點投影到畫面，
 // 用的是「畫出來的鏡頭」（含震動、縮放），所以跟立牌一起動、不會漂。
 // 呼叫者：view.js（setWorld → clear、handleEvents、update、drawFrame → describe 放進場景描述的 overlay、paint 畫到畫布）。
-// 每一種東西怎麼收、怎麼畫寫在記號表 hd2d/overlay_marks.js（其他票加一筆就好）；事件 → 數字與標記在 hd2d/overlay_events.js。
+// 每一種東西怎麼收、怎麼畫寫在記號表 hd2d/overlay_marks.js（其他票加一筆就好）；事件 → 標記在 hd2d/overlay_events.js；傷害數字由 event_fx.js 經 fx_layer.js 的 onNumber 交進 store.number。
 
 import { liftToScreen } from "./camera.js";
 import { enemyFrame } from "./frames.js";

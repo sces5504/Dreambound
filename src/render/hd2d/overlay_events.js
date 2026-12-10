@@ -1,14 +1,14 @@
-// HD-2D 覆蓋層：模擬事件 → 傷害數字、浮空字、準星、橫幅（只放進覆蓋層的狀態，不畫）。
-// 呼叫者：hd2d/overlay.js（handleEvents）。數字與標記的格式、顏色、文字、壽命照舊畫面 src/render/event_fx.js 的同一個分支（逐項對照）。
-// 這一份只接覆蓋層需要、而且跟首領或戰鬥直接有關的事件（命中、治療、格擋、破防、首領標記與轉階、幻象現身點、清房）；
+// HD-2D 覆蓋層：模擬事件 → 浮空字、準星、橫幅（只放進覆蓋層的狀態，不畫）。傷害數字不在這裡：event_fx.js 決定顏色，經 fx_layer.js 的 onNumber 交給覆蓋層（只有一份）。
+// 呼叫者：hd2d/overlay.js（handleEvents）。標記的格式、顏色、文字、壽命照舊畫面 src/render/event_fx.js 的同一個分支（逐項對照）。
+// 這一份只接覆蓋層需要、而且跟首領或戰鬥直接有關的事件（格擋、破防、首領標記與轉階、幻象現身點、清房）；
 // #38 加上：幻膚（mirage_fx.js handle）、詛咒與清醒夢（curse_fx.js handle）的浮空字與橫幅；它們的 pixelfx 特效等 #34 的通用特效路徑。
 // event_fx.js 其他會加浮空字或橫幅的分支（首領之魂、商店、升級…）還沒接。
-// 之後如果新畫面直接跑 event_fx.js（特效那一套），把 overlay.store 當成它的 markers 與 vfx.number 交給它，這一份就可以刪掉（docs/hd2d/S7_OVERLAY.md）。
+// 傷害數字已經改成 event_fx.js 直接交給覆蓋層（2026-12-11）；標記之後也可以照這樣做（把 overlay.store.markers 交給 event_fx.js），這一份就可以刪掉（docs/hd2d/S7_OVERLAY.md）。
 
 import { t } from "../../content/locale.js";
 import { mirageColor } from "../mirage_fx.js";
 
-/** events＝這一幀的事件；world＝房間（只讀）；store＝覆蓋層的狀態 { number(x, y, amount, opts), markers }。 */
+/** events＝這一幀的事件；world＝房間（只讀）；store＝覆蓋層的狀態 { markers }。 */
 export function overlayEvents(events, world, store) {
   const { markers } = store;
   const mirageText = (key, x, y, color) => markers.push({ kind: "text", text: t(key), x, y: y - 1, t: 0, life: 0.9, color }); // 同 mirage_fx.js text
@@ -16,12 +16,6 @@ export function overlayEvents(events, world, store) {
   const banner = (str, color) => markers.push({ kind: "banner", text: str, t: 0, life: 1.8, color }); // 同 curse_fx.js banner
   for (const ev of events) {
     switch (ev.kind) {
-      case "hit":
-        if (ev.targetTeam === "enemy") store.number(ev.x, ev.y, ev.amount, { crit: ev.crit, color: ev.dmgType === "magic" ? (ev.crit ? "#9ff4ff" : "#a8e8ff") : undefined });
-        else if (ev.targetType === "summon") store.number(ev.x, ev.y, ev.amount, { color: "#ffb0a0" });
-        else store.number(ev.x, ev.y, ev.amount, { color: "#ff6a5a" });
-        break;
-      case "heal": store.number(ev.x, ev.y, ev.amount, { color: "#8dff9a" }); break;
       case "parry": markers.push({ kind: "text", text: t("fx.parry"), x: ev.x, y: ev.y, t: 0, life: 0.9, color: "#ffe2a0" }); break;
       case "stagger": markers.push({ kind: "text", text: t("fx.stagger"), x: ev.x, y: ev.y - 1, t: 0, life: 1.0, color: "#ffd27a" }); break;
       case "ink.phantom": markers.push({ kind: "reticle", x: ev.x, y: ev.y, t: 0, life: ev.seconds ?? 1 }); break;
