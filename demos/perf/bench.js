@@ -5,6 +5,7 @@
 // HD-2D 另外拆開一幀（docs/hd2d/S3_ATLAS.md「效能拆解」）：貼圖（畫新格＋上傳）、立牌（場景描述＋填實例）、場景（three.js render 送指令＋等顯示卡）、其他（更新、事件、鏡頭），
 // 以及 WebGL 層的貼圖上傳次數（每幀、量測期間、最後 300 幀）。&res=full＝內部解析度用裝置的全解析度（不給＝RENDER_W：全解析度、最寬 2480）；&res=1240＝指定寬度（S13 之前的預設）。
 // &dof=0、&shadows=0＝關掉 HD-2D 的景深、影子（不給＝預設都開；#36）。
+// &scene=stress＝只量壓力場景（大量敵人＋技能連發同時，scenes.js 的 STRESS；不在過關標準裡）。
 // &fxhold=0＝HD-2D 的一次性特效每幀都畫（不給＝預設照 30 fps 畫；票 #53，對照用）。
 // &zone=zone.inkcourt&room=room.spec_0183＝只量指定的那一間（#39：各區的場景；不給 room＝那一區第一間戰鬥房）；再加 &look=1＝不量、只把那一間畫出來（英雄站著，
 //   window.__look.at(x, y) 把英雄搬過去、__look.frames(n) 推幾幀；給截圖看場景用）。
@@ -15,7 +16,7 @@ import { ASSET_SETS } from "../../src/content/assets_alt.js";
 import { stepWorld, drainEvents, DT } from "../../src/sim/world.js";
 import { createView, loadView } from "../../src/render/create_view.js";
 import { autopilot } from "../../src/bot/autopilot.js";
-import { SCENES, buildWorld, stat, sceneFromParams } from "./scenes.js"; // 固定場景（HD-2D 試作也用同一份）
+import { SCENES, STRESS, stressTick, buildWorld, stat, sceneFromParams } from "./scenes.js"; // 固定場景（HD-2D 試作也用同一份）；壓力場景 &scene=stress
 
 const TICKS = 900, WARMUP = 120; // 前 120 個 tick 不算（第一次用到的精靈與特效在建快取）
 const content = createContent({ assets: ASSET_SETS.default });
@@ -48,6 +49,7 @@ function runScene(s) {
     t0 = performance.now();
     const cmd = autopilot(w);
     if (w.cutscene && !w.cutscene.skipped) cmd.dodge = true; // 首領登場演出略過
+    if (s.stress) stressTick(w, cmd, i); // 壓力場景：補敵人、技能連發
     stepWorld(w, cmd);
     w.hero.hp = w.hero.maxHp;
     const events = drainEvents(w);
@@ -86,7 +88,7 @@ const custom = sceneFromParams(content, params); // 網址指定的房間（&zon
 async function run() {
   await renderer.preloadAllFx();
   const results = [];
-  for (const s of custom ? [custom] : SCENES) {
+  for (const s of custom ? [custom] : params.get("scene") === "stress" ? [STRESS] : SCENES) { // &scene=stress＝只量壓力場景
     out.textContent = `量測中：${s.label}…`;
     await new Promise((r) => setTimeout(r, 30));
     results.push(runScene(s));
