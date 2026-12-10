@@ -244,14 +244,21 @@ export default retire("hd2d_zone_snowmountain", {
     t.ok(spec.belowMax < 0.7 && spec.color[2] > old.color[2], `量測房間的霧 ${JSON.stringify(spec)}`);
   },
 
-  "冰原 0095–0097 的地板是冰面網格：連著地板、比地板低的那一片是冰湖（比地板低 0.3）、岸照量到的高度，岸上的樹站在岸上（不是掉進 −14 的虛空）": (t) => {
-    for (const room of ["room.spec_0095", "room.spec_0097"]) {
+  "冰原 0095–0097 的地板是冰面網格：連著地板、比地板低的那一片是冰湖（平的、比地板低 measured.meshLake）、岸照量到的高度（不高過量到的最高點），岸上的樹站在岸上（不是掉進 −14 的虛空、也不站在冰上）": (t) => {
+    const depth = ZONE_SCENES.snowmountain.measured.meshLake;
+    for (const room of ["room.spec_0095", "room.spec_0096", "room.spec_0097"]) {
       const { sc } = sceneryOf(room), ter = sc.terrain;
-      let lake = 0, flat = 0;
-      for (let i = 0; i < ter.msurf.length; i++) if (ter.msurf[i] === MSURF.LAKE) { lake++; if (ter.dist[i] < 1.2 || Math.abs(ter.heights[i] + 0.3) < 0.01) flat++; }
-      t.ok(lake >= 1000 && flat === lake, `${room}：冰湖的頂點 ${lake}（平的 ${flat}）`);
+      let lake = 0, flat = 0, shoreTop = -Infinity;
+      for (let i = 0; i < ter.msurf.length; i++) {
+        if (ter.msurf[i] === MSURF.LAKE) { lake++; if (ter.dist[i] < 1.2 || Math.abs(ter.heights[i] + depth) < 0.01) flat++; }
+        else if (!ter.mat[i]) shoreTop = Math.max(shoreTop, ter.heights[i]);
+      }
+      t.ok(lake >= (room === "room.spec_0096" ? 300 : 1000) && flat === lake, `${room}：冰湖的頂點 ${lake}（平的 ${flat}）`); // 0096 的可走範圍幾乎就是整個湖：冰湖只有地板邊一圈
+      t.ok(shoreTop <= 7.6, `${room}：岸最高 ${shoreTop.toFixed(2)}（量到的地形最高約比冰面高 7.3；幾條量到湖底的邊不能把岸墊高）`);
       const plants = sc.trees.filter((b) => b.id.startsWith("m:") && b.kind === "tree"), shore = plants.filter((b) => b.footH > -1);
       t.ok(plants.length >= 50 && shore.length / plants.length > 0.8, `${room}：視覺包的樹 ${plants.length} 棵，站在岸上 ${shore.length}`);
+      const onIce = plants.filter((b) => ter.msurf[Math.round((b.foot.y - ter.y0) / ter.cell) * ter.cols + Math.round((b.foot.x - ter.x0) / ter.cell)] === MSURF.LAKE);
+      t.eq(onIce.length, 0, `${room}：站在冰上的樹 ${onIce.slice(0, 4).map((b) => b.id).join("、")}`);
     }
     const ter = sceneryOf("room.spec_0088").sc.terrain; // 地形配得上地板的房間沒有冰湖
     t.ok(!ter.msurf.includes(MSURF.LAKE), "0088 沒有冰湖的頂點");

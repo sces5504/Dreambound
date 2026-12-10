@@ -418,8 +418,8 @@ export const SNOW_SCENE = {
   // landmarkTreeMax＝視覺包地標裡外框超過 24 單位的「樹」不放（合併過的網格，不是一棵樹）
   plants: Object.freeze({ style: "conifer", leaf: ["#0b141c", "#122029", "#1a2c37", "#233a45", "#2f4b54", "#40605f"], rim: ["#b9cbd8", "#e6eeef"], bark: ["#1c1718", "#2d2425", "#433534", "#5a4843", "#745f56"], outline: "#070a12", flower: ["#9ab0c4", "#d3e0e6", "#a2c6d4"], rock: ["#262f47", "#36425e", "#4c5d7a", "#8ea3b8"], cap: ["#5e3434", "#8a5048", "#d3e0e6"], painter: paintMeasuredPlant, landmarkTreeMax: 24 }),
   // 量測地形（three_measured.js）：45° 的雪坡也貼山壁的岩層（覆雪的頂面、深藍灰的立面）；每種頂點用霜燧峰自己的圖樣（m-…，舊房間的 relief 不變）；
-  // meshLake＝冰原 0095–0097 的地板是冰面網格、底下是湖底：連著地板、比地板低的那一片畫成比地板低 0.3 的冰湖（貼圖同舊房間的冰湖 pool），岸照量到的高度（measured_terrain.js）
-  measured: { faceNy: 0.8, kinds: { ground: "m-ground", rock: "m-rock", low: "m-low", deep: "m-deep", face: "m-face", lake: "pool" }, deepBelow: 7, floorTile, meshLake: 0.3 },
+  // meshLake＝冰原 0095–0097 的地板是冰面網格、底下是湖底：連著地板、比地板低的那一片畫成比地板低 0.12 的冰湖（貼圖同舊房間的冰湖 pool；低 0.3 的話地板邊那一小段坡的陰影像一條黑線），岸照量到的高度（measured_terrain.js）
+  measured: { faceNy: 0.8, kinds: { ground: "m-ground", rock: "m-rock", low: "m-low", deep: "m-deep", face: "m-face", lake: "pool" }, deepBelow: 7, floorTile, meshLake: 0.12 },
   about: {
     title: "霜燧峰",
     text: "雪山：不能走的邊緣是一層層斜的藍灰岩層、上緣積雪的山壁，往裡一階一階高起來，大的碎岩壓進地形變成積雪的 3D 大石。鏡頭那一側往下一層架子，塞滿頂端接近地板的矮雪松；照地形補充包，「沒支撐的邊」是規格的深裂縫（往下到冷霧裡），「同高不可走」是一片淺淺的冰湖。雪松、矮杜松、冰晶、圖騰柱都是這一區自己的，頂上一團一團的積雪。",

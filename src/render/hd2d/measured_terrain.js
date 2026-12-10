@@ -143,18 +143,27 @@ function stampLandmarks({ cols, rows, cell, x0, y0 }, landmarks, raw, mat, navRe
  * 從可走格往外、地形比地板低（湖底）連成一片的地方＝湖面（比地板低 meshLake，地標壓進來的岩塊照舊）；其他地方照量到的地形（岸上的樹站在岸上，不是掉進虛空）。
  * 沒給＝null（照舊：只用地標，其他是虛空）。
  */
-function meshLake({ cols, cell, x0, y0, N, walk }, vis, navRef, raw, mat, depth) {
+function meshLake({ cols, rows, cell, x0, y0, N, walk }, vis, navRef, raw, mat, depth) {
   if (depth === undefined) return null;
+  const navs = vis.edges.map((e) => e.nav).sort((p, q) => p - q), level = navs[navs.length >> 1]; // 冰面一個高度（邊的導航高度的中位數）：少數幾條邊量到湖底（導航高度 0），照它算岸會高出 11 單位
+  for (let i = 0; i < N; i++) if (navRef[i] < level - 3) navRef[i] = level;
   const lake = new Uint8Array(N), field = new Float32Array(N), queue = [];
+  const R = Math.ceil(4 / cell); // 視覺包的植物長在比冰面低很多的地方＝那裡是湖外的低地、不是冰下（0095 東北角的樹林）：植物 4 單位以內不算湖
+  for (const p of vis.instances) {
+    if (!(p.base < level - 2)) continue;
+    const pc = Math.round((p.x - x0) / cell), pr = Math.round((p.y - y0) / cell);
+    for (let r = Math.max(0, pr - R); r <= Math.min(rows - 1, pr + R); r++) for (let c = Math.max(0, pc - R); c <= Math.min(cols - 1, pc + R); c++) if ((r - pr) ** 2 + (c - pc) ** 2 <= R * R) lake[r * cols + c] = 2;
+  }
   for (let i = 0; i < N; i++) {
     field[i] = vis.heightAt(x0 + (i % cols) * cell, y0 + Math.floor(i / cols) * cell);
     if (walk[i]) { lake[i] = 1; queue.push(i); }
   }
-  for (let q = 0; q < queue.length; q++) { // 從地板往外，湖底（比地板低）連在一起的那一片
+  for (let q = 0; q < queue.length; q++) { // 從地板往外，湖底（比冰面低，可以越過高一點點的湖岸）連在一起的那一片
     const i = queue[q], c = i % cols;
     for (const j of [c > 0 ? i - 1 : -1, c < cols - 1 ? i + 1 : -1, i - cols, i + cols]) if (j >= 0 && j < N && !lake[j] && field[j] < navRef[j] + 0.5) { lake[j] = 1; queue.push(j); }
   }
   for (let i = 0; i < N; i++) {
+    if (lake[i] === 2 || (lake[i] && !walk[i] && !(field[i] < navRef[i]))) lake[i] = 0; // 植物旁邊、比冰面高的岸邊是陸地（岸邊的草與樹站在上面）
     if (walk[i] || mat[i]) continue;
     if (lake[i]) raw[i] = navRef[i] - depth;
     else if (field[i] === field[i]) raw[i] = Math.max(field[i], raw[i] === raw[i] ? raw[i] : -Infinity);
