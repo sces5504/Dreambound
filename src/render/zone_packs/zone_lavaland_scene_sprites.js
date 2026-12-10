@@ -1,4 +1,4 @@
-// 熔脊（Zone_LavaLand，主題 "lavaland"）的 HD-2D 景物立牌像素圖（#41；2026-12-09 照 #60／#63 的新做法重畫）（各項見下面的規則與細節）。
+// 熔脊（Zone_LavaLand，主題 "lavaland"）的 HD-2D 景物立牌像素圖（#41；2026-12-09 照 #60／#63 的新做法重畫；第六輪加視覺包植物的畫法 paintKilnGrowth）（各項見下面的規則與細節）。
 // 呼叫者：zone_lavaland_scene.js（照擺放資料或補滿時挑一格）。node 裡可以跑（只用 PixelBuffer）。
 // 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_lavaland_scene_sprites.js」。
 
@@ -334,4 +334,42 @@ export function paintPebble(v) {
   if (v === 2) b.set(1 + Math.round(w / 2), 1 + Math.round(h / 2), EMBER[2]);
   b.outline(OUTLINE);
   return { buf: b, ax: Math.round(1 + w / 2), ay: h + 1 };
+}
+
+/**
+ * 量測擺件（第六輪，視覺包的植物）的熔脊畫法（plant_sprites.js 色盤的 painter）：視覺包的樹畫成燒焦的枯樹、灌木畫成火棘叢（小的是幾根焦黑的刺枝＋一兩點暗紅小葉）、
+ * 小岩石畫成玄武岩塊——跟照擺放資料放的同一個樣子（原本是森林畫法的棕色 Y 字樹幹與橘色圓球）。草與花照預設的草叢（色盤的葉色）。
+ * kind＝shapeOf 的結果；w、h＝世界單位（畫在 w×h 裡面）；seed＝變體。回傳 { buf, ax, ay } 或 null（照預設）。
+ */
+export function paintKilnGrowth(kind, w, h, seed) {
+  const W = Math.round(w * 16), H = Math.round(h * 16), v = seed % 97;
+  if (kind === "tree" || kind === "tall") return paintDeadTree(Math.max(12, W), Math.max(18, H), v);
+  if (kind === "shrub") return W >= 16 && H >= 12 ? paintEmberShrub(W, H, v) : paintCinderSprig(Math.max(6, W), Math.max(6, H), v);
+  if (kind === "rock") return paintBasaltRock(Math.max(8, W), Math.max(6, H), v % 5);
+  return null;
+}
+
+/**
+ * 很小的火棘（視覺包的小灌木，不到 1 單位）：幾根從同一點散開的刺枝（受光的灰褐）、枝梢一小團暗紅的葉（2×2 以上：一像素的葉會整個被外框吃成黑的）、偶爾一顆餘燼色的果。
+ * 第一版只有一像素的枝與葉，加上外框之後幾乎全黑，在暗的地面上看不見（0035 地板北邊那幾叢）。w、h＝像素。
+ */
+function paintCinderSprig(w, h, v) {
+  const b = new PixelBuffer(w + 4, h + 3), base = h + 1, cx = 2 + w / 2, n = 3 + Math.floor(hash2(v, 1, 111) * 3), tips = [];
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n, ang = Math.PI * (0.2 + t * 0.6) + (hash2(i, v, 112) - 0.5) * 0.3, len = (h - 2) * (0.6 + hash2(v, i, 113) * 0.4);
+    const ex = Math.max(2, Math.min(w + 1, cx + Math.cos(ang) * len * (w / h))), ey = Math.max(2, base - Math.sin(ang) * len);
+    b.line(cx, base, ex, ey, t < 0.5 ? CHAR[4] : CHAR[3], 1);
+    tips.push([ex, ey, i]);
+  }
+  for (const [ex, ey, i] of tips) {
+    if (i === n >> 1 || hash2(i, v, 114) > 0.3) { // 枝梢一小團葉（中間那一根一定有）：左上受光
+      const x = Math.round(ex), y = Math.round(ey);
+      b.set(x, y, LEAF[3]); b.set(x - 1, y, LEAF[3]); b.set(x, y + 1, LEAF[2]); b.set(x - 1, y + 1, LEAF[1]);
+      if (hash2(v, i, 115) > 0.5) { b.set(x + 1, y + 1, LEAF[2]); b.set(x + 1, y, LEAF[2]); }
+      if (hash2(i, v, 116) > 0.7) b.set(x, y - 1, EMBER[3]); // 餘燼色的果
+    }
+  }
+  b.set(cx, base, CHAR[2]);
+  b.outline(OUTLINE);
+  return { buf: b, ax: Math.round(cx), ay: base + 1 };
 }
