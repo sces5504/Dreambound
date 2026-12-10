@@ -159,6 +159,89 @@ export function paintBasin(w, h, variant) {
   return { buf: b, ax: Math.round(x0 + w / 2), ay: base + 1 };
 }
 
+// ───────────── 第六輪：量測擺件（視覺包的樹與灌木）的畫法（plant_sprites.js 照 INK_SCENE.plants.painter 呼叫；舊房間不用） ─────────────
+
+/**
+ * 視覺包的樹、灌木畫成靛痕庭的庭園植物（不是森林的圓樹冠）：
+ *   tall（高瘦的樹）＝回傳 null，照共用的針葉松（色盤的 style "conifer"：靛痕庭原本的松林，保留）；
+ *   tree（寬的、高 2.5 以上）＝庭園的松：微彎的樹幹、幾片修剪成雲朵狀的扁平松針墊（一層一層往旁邊伸，同 paintPine 的樣子）；
+ *   tree（矮的，例：1×1.2 的小樹）、shrub＝矮灌木（很多小團葉堆成參差的一叢；偶爾幾點淡粉的杜鵑花）。
+ * 畫在 w×h 單位以內（南邊的規則照量到的大小算）；其他種類回傳 null（照共用的畫法：草、花、岩）。
+ */
+export function paintInkGrowth(kind, w, h, seed, pal) {
+  if (kind === "tree" && h >= 2.5) return paintGardenPine(w, h, seed, pal);
+  if (kind === "tree" || kind === "shrub") return paintClippedShrub(w, h, seed, pal);
+  return null;
+}
+
+/** 一片雲朵狀的松針墊：幾團扁圓左右疊成（頂上凹凸、底比較平）、下緣暗、上面亮的松針、表面短橫的針紋。 */
+function needlePad(b, x, y, rx, ry, seed, pal) {
+  const n = 2 + Math.max(1, Math.round(rx / 7)), lumps = [];
+  for (let i = 0; i < n; i++) {
+    const t = n === 1 ? 0 : i / (n - 1) - 0.5, r = ry * (0.85 + hash2(i, seed, 84) * 0.45) * (1 - Math.abs(t) * 0.5);
+    lumps.push({ x: x + t * 2 * (rx - r * 1.2), y: y - r * 0.35 + Math.abs(t) * ry * 0.5, rx: r * 1.35, ry: r });
+  }
+  lumps.sort((p, q) => q.ry - p.ry);
+  for (const L of lumps) b.ellipse(L.x, L.y, L.rx, L.ry, pal.leaf[2], (dx, dy) => {
+    const px = Math.floor(L.x + dx * L.rx), py = Math.floor(L.y + dy * L.ry);
+    const k = hash2(px >> 1, py, seed) - 0.5; // 短橫的針紋（兩像素一段）
+    const light = -dy * 0.95 - dx * 0.3 + k * 0.55 + (py > y + ry * 0.35 ? -0.4 : 0);
+    if (dy < -0.6 && light > 0.8 && hash2(px, py, seed + 1) > 0.6) return pal.rim[0]; // 頂上一點月光
+    return light > 0.6 ? pal.leaf[4] : light > 0.1 ? pal.leaf[3] : light > -0.45 ? pal.leaf[2] : pal.leaf[1];
+  });
+}
+
+/** 庭園的松（量測擺件）：w、h＝單位；樹幹下面三成露出來、松針墊在上面。 */
+function paintGardenPine(w, h, seed, pal) {
+  const W = Math.max(10, Math.round(w * 16)), H = Math.max(16, Math.round(h * 16));
+  const b = new PixelBuffer(W + 2, H + 2), base = H, cx = 1 + W / 2;
+  const dir = hash2(seed, 1, 81) > 0.5 ? 1 : -1, lean = dir * W * (0.12 + hash2(seed, 2, 81) * 0.14);
+  const crownBot = base - Math.round(H * 0.32);
+  const trunkAt = (y) => cx + lean * Math.sin(((base - y) / H) * Math.PI * 0.8) - lean * 0.3 * ((base - y) / H); // 彎一次再回來的樹幹
+  const half0 = Math.max(1.2, Math.min(W * 0.06, 3));
+  const tiers = Math.max(2, Math.min(5, Math.round((crownBot - 1) / 20) + (hash2(seed, 3, 81) > 0.5 ? 1 : 0)));
+  const pads = [];
+  for (let i = 0; i < tiers; i++) { // 由下往上、左右交錯（間距不一樣）；最上面一片在樹幹頂
+    const top = i === tiers - 1, t = tiers === 1 ? 1 : (i + (top ? 0 : (hash2(i, seed, 85) - 0.5) * 0.4)) / (tiers - 1);
+    const rx = Math.max(4, (W / 2) * (top ? 0.42 + hash2(seed, 9, 82) * 0.12 : 0.55 + hash2(seed, i, 82) * 0.35) * (1 - t * 0.3));
+    const ry = Math.max(2.5, Math.min(rx * 0.38, 8));
+    const y = Math.max(1 + ry * 1.4, Math.min(crownBot - ry * 1.2, crownBot - (crownBot - 1 - ry * 1.4) * t)); // 最下面一片的底不垂過 crownBot（樹冠下面露出樹幹）
+    const side = top ? 0 : (i % 2 ? 1 : -1) * dir;
+    const x = Math.min(1 + W - rx, Math.max(1 + rx, trunkAt(y) + side * (W / 2 - rx) * (0.7 + hash2(i, seed, 83) * 0.3)));
+    pads.push({ x, y, rx, ry, top });
+  }
+  const trunkTop = pads[pads.length - 1].y;
+  for (let y = Math.round(trunkTop); y <= base; y++) {
+    const k = (base - y) / H, half = half0 * (1 - k * 0.55) + (y > base - 3 ? (y - base + 3) * 0.6 : 0), m = trunkAt(y);
+    for (let x = Math.round(m - half); x <= Math.round(m + half); x++) { const u = (x - (m - half)) / (2 * half || 1); b.set(x, y, pal.bark[u < 0.3 ? 3 : u < 0.7 ? 2 : 1]); }
+  }
+  for (const p of pads) if (!p.top) b.line(trunkAt(p.y + p.ry * 0.3), p.y + p.ry * 0.6, p.x, p.y + p.ry * 0.2, pal.bark[2], 2); // 伸向松針墊的枝
+  pads.forEach((p, i) => needlePad(b, p.x, p.y, p.rx, p.ry, seed * 7 + i, pal));
+  b.outline(pal.outline);
+  return { buf: b, ax: Math.round(cx), ay: base };
+}
+
+/** 矮灌木（量測擺件）：貼地的一叢，很多小團葉（半徑 2–4 像素）堆成參差的小丘，不是光滑的圓球——很多叢擠在一起時連成一片灌叢，不像一堆石子；偶爾幾點淡粉的杜鵑花。 */
+function paintClippedShrub(w, h, seed, pal) {
+  const W = Math.max(6, Math.round(w * 16)), H = Math.max(5, Math.round(h * 16));
+  const b = new PixelBuffer(W + 2, H + 2), base = H, cx = 1 + W / 2;
+  const rx = W / 2, ry = Math.min(H * 0.75, rx * 0.85), n = Math.max(4, Math.round((rx * ry) / 7)), puffs = [];
+  for (let i = 0; i < n; i++) { // 小團葉散在半個橢圓（小丘）裡
+    const a = Math.PI * (0.05 + 0.9 * hash2(i, seed, 90)), d = Math.sqrt(hash2(seed, i, 91));
+    const r = Math.max(1.6, Math.min(rx, ry) * (0.28 + hash2(i, seed, 92) * 0.18));
+    puffs.push({ x: cx - Math.cos(a) * d * (rx - r), y: base - r * 0.8 - Math.sin(a) * d * (ry - r * 0.9), r });
+  }
+  puffs.sort((p, q) => p.y - q.y); // 上面（後面）的先畫，下面的蓋上去
+  puffs.forEach((p, i) => b.ellipse(p.x, p.y, p.r, p.r * 0.85, pal.leaf[2], (dx, dy) => {
+    const x = Math.floor(p.x + dx * p.r), y = Math.floor(p.y + dy * p.r), up = (base - p.y) / Math.max(1, ry); // 越上面越亮
+    const l = -dy * 0.7 - dx * 0.35 + (hash2(x, y, seed + 93 + i) - 0.5) * 0.5 + up * 0.5 - 0.35;
+    return l > 0.65 && hash2(x, y, seed + 94) > 0.5 ? pal.rim[0] : l > 0.35 ? pal.leaf[4] : l > -0.05 ? pal.leaf[3] : l > -0.5 ? pal.leaf[2] : pal.leaf[1];
+  }));
+  if (hash2(seed, 7, 96) > 0.6) for (let i = 0; i < Math.max(2, W / 5); i++) { const x = Math.round(cx + (hash2(i, seed, 97) - 0.5) * rx * 1.4), y = Math.round(base - ry * (0.4 + hash2(seed, i, 98) * 0.5)); if (b.get(x, y)) b.set(x, y, pal.flower[2]); } // 杜鵑的花（淡紫粉，低飽和）
+  b.outline(pal.outline);
+  return { buf: b, ax: Math.round(cx), ay: base };
+}
+
 /** 色盤（給共用的 scenery_kit.js）。 */
 export const INK_KIT = { pal: INK_STONE, accent: INK_TRACE, outline: INK_OUTLINE, wood: INK_WOOD };
 export const INK_PILLAR_KIT = { pal: INK_LACQUER, accent: "#796590", outline: INK_OUTLINE };

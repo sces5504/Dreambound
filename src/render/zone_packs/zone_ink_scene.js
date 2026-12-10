@@ -3,10 +3,11 @@
 // 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_ink_scene.js」。
 
 import { hash2, createVisualRng, PixelBuffer } from "../pixel.js";
+import { slantBlockPixel, rockTopPixel } from "../hd2d/scene_theme.js";
 import { placeObjects, arenaRing } from "../hd2d/placed.js";
 import { fillScenery } from "../hd2d/scenery_fill.js";
 import { paintRock, paintStele, paintColumn, paintFence } from "../sprites/scenery_kit.js";
-import { paintPine, paintSakura, paintDeadTree, paintStoneLantern, paintPagoda, paintStatue, paintBasin, INK_KIT, INK_PILLAR_KIT, INK_STONE, INK_OUTLINE } from "./zone_ink_scene_sprites.js";
+import { paintPine, paintSakura, paintDeadTree, paintStoneLantern, paintPagoda, paintStatue, paintBasin, paintInkGrowth, INK_KIT, INK_PILLAR_KIT, INK_STONE, INK_OUTLINE } from "./zone_ink_scene_sprites.js";
 import PLACEMENTS from "../../content/scene_placements/inkcourt.js";
 import { PITCH } from "../hd2d/camera.js";
 import { structures } from "../hd2d/structures.js";
@@ -121,6 +122,7 @@ const BASIN = { kind: "basin", key: "ink|basin", paint: (w, h, v) => paintBasin(
 
 /** 地形貼圖（scene_theme.js 的 terrainPixel）：土坡＝靛色苔地夾灰白碎石；斷崖＝墨池；外圍深處更暗。T＝ground.js 的 ink 主題。 */
 function terrainPixel(T, kind, x, y) {
+  if (kind.startsWith("m-")) return measuredPixel(T, kind, x, y);
   const n = (hash2(x >> 3, y >> 3, 7) + hash2(x >> 2, y >> 2, 11)) / 2, fine = hash2(x >> 1, y >> 1, 13);
   if (kind === "moss") { // 靛色苔地，偶爾一小塊灰白碎石（一塊 2×2 像素、成群出現）
     const patch = hash2(x >> 4, y >> 4, 19);
@@ -136,6 +138,77 @@ function terrainPixel(T, kind, x, y) {
   const k = 0.6 + fine * 0.15;
   return [12 * k, 11 * k, 22 * k];
 }
+
+// ───────────── 第六輪：量測地形的圖樣（three_measured.js 照 INK_SCENE.measured 的 kind 名字要；舊房間的 relief 與 terrainPixel 不用這幾種） ─────────────
+
+const TAU = Math.PI * 2;
+/** 石壁的四階石色（暗 → 亮）：低飽和、偏靛的灰（INK_STONE；規格「低飽和淺灰色石上有靛痕」）。 */
+const M_FACE = [[24, 23, 42], [44, 42, 68], [63, 60, 90], [88, 84, 116]];
+/** 大石頂面的三階石色＋苔。 */
+const M_ROCK = [[50, 48, 76], [64, 61, 92], [82, 78, 110]], M_MOSS = [38, 42, 70];
+/** 靛痕（往下流的墨跡、石縫）。 */
+const M_TRACE = [36, 31, 66], M_TRACE_DARK = [26, 22, 50];
+
+/**
+ * 量測地形的五種圖樣（x、y＝圖樣裡的像素 0–63，64 一圈接得起來）：
+ *   m-face＝陡坡（45° 的岩坡）：一層一層斜碎開的靛灰石塊，石面上一條一條往下流的墨痕（不是一片平的雜點）；
+ *   m-rock＝岩塊（地標壓進來的大石）頂面：三階的石面夾幾塊苔、偶爾一道墨色的裂；
+ *   m-ground＝平緩的地面：暗的靛色苔地，低對比、沒有亮的碎石點（大片平地上不會看出 64 像素一格的重複）；
+ *   m-pool＝低處（比地板低 1.2 以上的淺窪，原作是一片墨水的池面；量不到的不明地面也是）：近黑的靛色水面，一段一段斷開的細波紋、偶爾一點月光；
+ *   m-deep＝很深的地方（地形底面，往下 6 單位以上）：墨色的深淵，大片慢慢暈開的墨色濃淡——比霧亮一點，看得出形狀，不是一片黑。
+ */
+function measuredPixel(T, kind, x, y) {
+  const fine = hash2(x >> 1, y >> 1, 501);
+  if (kind === "m-face") {
+    const c = x >> 1, start = Math.floor(hash2(c, 4, 503) * 64), len = 10 + Math.floor(hash2(c, 5, 503) * 34), along = (y - start + 64) & 63;
+    if (hash2(c, 3, 503) > 0.8 && along < len) return along < len * 0.6 ? M_TRACE_DARK : M_TRACE; // 墨痕：兩像素寬、往下流、尾巴淡
+    return slantBlockPixel(M_FACE, x, y, { toneSalt: 505, fleckSalt: 507 });
+  }
+  if (kind === "m-rock") {
+    if (hash2(x >> 2, y >> 2, 511) > 0.94 && ((x + y) & 3) === 0) return M_TRACE; // 墨色的裂（斷斷續續的斜點）
+    return rockTopPixel(M_ROCK, x, y, M_MOSS);
+  }
+  if (kind === "m-pool") {
+    const k = 0.82 + hash2(x >> 4, y >> 4, 521) * 0.12 + hash2((x + 8) >> 3, (y + 8) >> 3, 523) * 0.08;
+    const ripple = (y + 2.5 * Math.sin((x / 32) * TAU + hash2(y >> 4, 0, 525) * TAU) + 64) % 16;
+    if (ripple < 1 && hash2(x >> 3, y >> 4, 527) > 0.45) return hash2(x, y, 529) > 0.97 ? [74, 68, 112] : [40, 36, 70]; // 斷開的細波紋、偶爾一點月光
+    return [17 * k, 15 * k, 32 * k];
+  }
+  if (kind === "m-deep") {
+    const v = 0.5 + 0.22 * Math.sin((x / 64 + 0.25 * Math.sin((y / 64) * TAU)) * TAU) + 0.18 * Math.sin((y / 32 + 0.2 * Math.sin((x / 32) * TAU)) * TAU) + (fine - 0.5) * 0.2;
+    return v > 0.72 ? [30, 27, 54] : v > 0.5 ? [23, 21, 43] : v > 0.3 ? [18, 16, 34] : [13, 12, 26];
+  }
+  // m-ground：暗的靛色苔地（兩三階、低對比）、零星的暗碎石
+  const n = (hash2(x >> 3, y >> 3, 531) + hash2(x >> 2, y >> 2, 533)) / 2;
+  if (hash2(x >> 1, y >> 1, 535) > 0.975) return [48, 47, 70];
+  return T.floor[Math.min(3, 1 + Math.floor(n * 1.6 + fine * 0.5))];
+}
+
+/** 量測地形「往下很深的墨淵」從這麼低（單位，跟地板比）開始、離地板至少這麼遠才立墨柱；每 DEEP_STEP 單位一個候選點。 */
+const DEEP_BELOW = -6, DEEP_DIST = 3, DEEP_STEP = 4;
+/**
+ * 量測地形的墨淵（地形底面）：照雜湊稀稀立幾根從墨裡伸出來的墨柱（1 成）——擺放資料的物件格式（placeObjects 用）。
+ * 只是裝飾：不碰模擬、不改地形；離地板 DEEP_DIST 以上（頂端蓋進地板的由 scenery.js 的決定 41 拿掉）。
+ */
+function deepPillars(ter, seed) {
+  const out = [], { cell, x0, y0, cols, rows } = ter;
+  for (let gy = y0 + 1, j = 0; gy < y0 + (rows - 1) * cell - 1; gy += DEEP_STEP, j++) for (let gx = x0 + 1, i = 0; gx < x0 + (cols - 1) * cell - 1; gx += DEEP_STEP, i++) {
+    const x = gx + (hash2(i, j, seed + 81) - 0.5) * DEEP_STEP * 0.8, y = gy + (hash2(i, j, seed + 82) - 0.5) * DEEP_STEP * 0.8, k = vertexAt(ter, x, y);
+    if (k < 0 || ter.walk[k] || ter.heights[k] > DEEP_BELOW || ter.dist[k] < DEEP_DIST || hash2(i, j, seed + 83) > 0.1) continue;
+    out.push({ k: "pillar", n: "DeepInkPillar", x, y, w: 1 + hash2(j, i, seed + 84) * 0.6, d: 1, a: 0, h: 4 + hash2(i, j, seed + 85) * 6, b: 0 });
+  }
+  return out;
+}
+/** 墨淵的墨柱：同首領房的漆黑墨柱（自己的鍵，舊房間的格不變）。 */
+const DEEP_PILLAR = { kind: "pillar", key: "ink|m-deepcol", paint: (w, h, v) => paintColumn(w, h, v, INK_PILLAR_KIT, v === 2), variants: 3, minW: 0.9, maxW: 1.6, minH: 3, maxH: 10, top: 0.15, center: true };
+
+/** 光與霧：dof＝架子上的岩塊頂端接近地板，不糊（issue #60）。舊房間（手做的 ink_*）照這一組。 */
+const LIGHT = { fog: { color: [0.075, 0.07, 0.14], max: 0.5, belowMax: 0.82 }, dof: { pitNear: 3, pitFar: 10 } };
+/**
+ * 量測地形的房間（原版房間）：往下很深的地方（0019、0024、0025、0189 低到 −14 以下）原本被 0.82 的近黑霧整片吃掉＝一大片黑（規格：不能用大面積黑暗蓋住地形）。
+ * 霧偏靛紫、亮一點、往下最多 0.6：墨淵的濃淡與墨柱看得出來，越深越朦朧。
+ */
+const MEASURED_LIGHT = { fog: { color: [0.09, 0.085, 0.17], max: 0.45, belowMax: 0.6 }, dof: { pitNear: 3, pitFar: 10 } };
 
 /** 草叢的顏色（4 組 × 3 階：暗、中、亮；第 4 組是陽光下）：夜裡的靛紫草。 */
 const TUFTS = [
@@ -168,7 +241,9 @@ function paintPebble(v) {
 
 export const INK_SCENE = {
   // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
-  plants: Object.freeze({ style: "conifer", leaf: ["#0d0b1a", "#17142c", "#231e40", "#332b57", "#463b70", "#5e5288"], rim: ["#b58b9c", "#dbb2ac"], bark: ["#1a1420", "#2b2030", "#3f2f40", "#56424f", "#715a62"], outline: "#07060e", flower: ["#dbb2ac", "#f1d8cf", "#8a6584"], rock: ["#27263e", "#3d3b57", "#5a5773", "#aeaabd"], cap: ["#332e57", "#5a3c5b", "#dbb2ac"] }), // 量測擺件（第六輪 measured_props.js）的色盤：葉暗 → 亮、亮邊、樹皮、外框、花、岩、菇傘
+  // 量測擺件（第六輪 measured_props.js）的色盤：葉暗 → 亮、亮邊、樹皮、外框、花、岩、菇傘；painter＝視覺包的樹畫成庭園的松（雲朵狀的松針墊）、灌木與矮的小樹畫成修剪過的圓矮灌木（不是雪松、也不是一顆一顆的圓球）；
+  // landmarkTreeMax＝視覺包地標裡外框超過 24 單位的「樹」不放（上百單位的合併網格，不是一棵樹：0005–0008、0024）
+  plants: Object.freeze({ style: "conifer", leaf: ["#0d0b1a", "#17142c", "#231e40", "#332b57", "#463b70", "#5e5288"], rim: ["#b58b9c", "#dbb2ac"], bark: ["#1a1420", "#2b2030", "#3f2f40", "#56424f", "#715a62"], outline: "#07060e", flower: ["#dbb2ac", "#f1d8cf", "#8a6584"], rock: ["#27263e", "#3d3b57", "#5a5773", "#aeaabd"], cap: ["#332e57", "#5a3c5b", "#dbb2ac"], painter: paintInkGrowth, landmarkTreeMax: 24 }),
   about: {
     title: "靛痕庭",
     text: "夜色的石庭：靛灰的石頭、靛紫的松、粉色的櫻、枯樹，石燈籠發暖光。過了地板是一道靛灰石壁、往裡升高成台地，大石壓進地形變成粗塊面的 3D；鏡頭那一側往下一層架子，塞滿頂端接近地板的岩塊與松、櫻。",
@@ -184,13 +259,17 @@ export const INK_SCENE = {
     const placed = placeObjects(ctx, objects, look);
     structures(ctx.terrain, objects, ctx.structures, { pool: -INK_RELIEF.pool }); // 橋、階梯、木樁、船（issue #63）
     const basin = placeObjects(ctx, startBasin(ctx), () => BASIN, { idPrefix: "basin" });
+    const deep = ctx.terrain.measured ? placeObjects(ctx, deepPillars(ctx.terrain, ctx.seed), () => DEEP_PILLAR, { idPrefix: "fill" }) : null; // 量測地形：墨淵裡稀稀立幾根墨柱（看得出深度與形狀，不是一片黑）
     const onRock = (x, y) => { const t = ctx.terrain, k = vertexAt(t, x, y); return t.mat?.[k] === 1 || t.low?.[k] === 1; }; // 大石上、墨池裡不種
-    fillScenery(ctx, FILL, { avoid: (x, y, half) => placed.avoid(x, y, half) || basin.avoid(x, y, half) || onRock(x, y), shelf: true }); // 鏡頭那一側：岩塊之間的空隙種頂端接近地板的松與櫻
+    fillScenery(ctx, FILL, { avoid: (x, y, half) => placed.avoid(x, y, half) || basin.avoid(x, y, half) || !!deep?.avoid(x, y, half) || onRock(x, y), shelf: true }); // 鏡頭那一側：岩塊之間的空隙種頂端接近地板的松與櫻
   },
   terrainPixel,
+  // 量測地形（three_measured.js）：45° 的岩坡也貼石壁的圖樣（原本 52° 以上才貼，岩坡都是一片平的雜點）；每種頂點用靛痕庭自己的圖樣（m-…，舊房間的 relief 不變）；
+  // 低處（淺窪＝原作的墨池）是墨水的池面、往下 6 單位以上是墨淵
+  measured: { faceNy: 0.8, kinds: { ground: "m-ground", rock: "m-rock", low: "m-pool", deep: "m-deep", face: "m-face" }, deepBelow: 6 },
   relief: inkRelief,
   structureColors: STRUCTURE_COLORS,
   clutter: { tufts: TUFTS, extra: pebbles },
-  light: { fog: { color: [0.075, 0.07, 0.14], max: 0.5, belowMax: 0.82 }, dof: { pitNear: 3, pitFar: 10 } }, // dof：架子上的岩塊頂端接近地板，不糊（issue #60）
+  light: (room) => (room.specRoom ? MEASURED_LIGHT : LIGHT),
   snapshot: { room: "room.spec_0009", seed: 4139 },
 };

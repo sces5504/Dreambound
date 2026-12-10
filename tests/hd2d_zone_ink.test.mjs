@@ -9,6 +9,12 @@ import { sharedContent, emptyRoom, bossArena, bossReady, advance, idle } from ".
 import { zoneRuleTests, zoneRoomIds, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { SURF } from "../src/render/hd2d/surface_field.js";
 import { retire } from "./hd2d_retired.mjs";
+import { floorIntrusion, INTRUDE_MAX } from "../src/render/hd2d/measured_props.js";
+import { ZONE_SCENES } from "../src/render/zone_packs/index.js";
+import { themeOf } from "../src/render/ground.js";
+import { visualOf } from "../src/render/hd2d/visual_data.js";
+import { vertexNormals } from "../src/render/hd2d/three_measured.js";
+import { shapeOf } from "../src/render/hd2d/plant_sprites.js";
 
 const content = sharedContent();
 const zone = content.get("zone.inkcourt");
@@ -145,6 +151,95 @@ export default retire("hd2d_zone_ink", {
     t.ok(tops > 60, `0189 南邊架子上的岩塊頂端 ${tops} 個頂點`);
     const raised = (i) => ter.surf[i] === SURF.UP || ter.surf[i] === SURF.RIM; // 補充包量到往上的面、低障礙（壓在視線上限以下）
     t.ok(!ter.heights.some((h, i) => !ter.rise[i] && !ter.walk[i] && ter.dist[i] > 1.5 && h > -0.05 && !raised(i)), "鏡頭那一側沒有高過地板的東西（補充包的往上的牆、低障礙除外）");
+  },
+
+  // ── 第六輪靛痕庭美術（量測地形的房間；舊的手做房間 ink_* 不變） ──
+
+  "視覺包寬的樹畫成庭園的松（雲朵狀的松針墊、樹冠下面露出樹幹；高瘦的照舊是針葉松），灌木與矮的小樹是一叢一叢的矮灌木（沒有樹幹）": (t) => {
+    const BARK = [[0x3f, 0x2f, 0x40], [0x56, 0x42, 0x4f], [0x2b, 0x20, 0x30]]; // INK_SCENE.plants.bark 的中間三階
+    const cells = new Map();
+    for (const room of ["room.spec_0004", "room.spec_0016", "room.spec_0025"]) {
+      const { atlas, sc } = sceneryOf(room);
+      const vis = visualOf(room);
+      for (const b of sc.trees) {
+        const [, , proto, ws, hs] = b.frame.split("|"), P = /^(m|mf):/.test(b.id) ? vis.protoOf(proto) : null;
+        if (P) cells.set(b.frame, { atlas, shape: shapeOf(P.family, Math.max(P.w, P.d) * Number(ws), P.h * Number(hs)), h: P.h * Number(hs) });
+      }
+    }
+    const bark = (atlas, key) => {
+      const f = atlas.peek(key), page = atlas.pages[f.page], S = atlas.pageSize;
+      let n = 0;
+      for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const i = ((f.y + y) * S + f.x + x) * 4, p = page.data; if (p[i + 3] > 128 && BARK.some((c) => c[0] === p[i] && c[1] === p[i + 1] && c[2] === p[i + 2])) n++; }
+      return n;
+    };
+    const trees = [...cells].filter(([, c]) => c.shape === "tree" && c.h >= 2.5), shrubs = [...cells].filter(([, c]) => c.shape === "shrub" || (c.shape === "tree" && c.h < 2.5));
+    t.ok(trees.length >= 4 && shrubs.length >= 3, `量測的寬樹 ${trees.length} 種、灌木與矮的小樹 ${shrubs.length} 種`);
+    const trunkShows = (atlas, key) => { // 樹冠下面露出樹幹：最下面 22% 那一段（扣掉根部 4 行）每一行不透明的寬度都 ≤ 最寬那一行（樹冠）的 40%、或 10 像素以內（雪松的樹冠一路垂到底，過不了）
+      const f = atlas.peek(key), page = atlas.pages[f.page], S = atlas.pageSize;
+      const rowW = (y) => { let n = 0; for (let x = 0; x < f.w; x++) if (page.data[((f.y + y) * S + f.x + x) * 4 + 3] > 128) n++; return n; };
+      let widest = 0;
+      for (let y = 0; y < f.h; y++) widest = Math.max(widest, rowW(y));
+      for (let y = Math.floor(f.h * 0.78); y < f.h - 4; y++) if (rowW(y) > Math.max(10, widest * 0.4)) return false;
+      return true;
+    };
+    const bad = trees.filter(([k, c]) => !trunkShows(c.atlas, k) || bark(c.atlas, k) < 6).map(([k]) => k);
+    t.ok(!bad.length, `樹冠下面沒露出樹幹的樹（還是一層一層垂到底的雪松？）：${bad.slice(0, 4).join("、")}`);
+    t.ok(shrubs.every(([k, c]) => bark(c.atlas, k) === 0), "灌木是一叢葉，沒有樹幹");
+  },
+
+  "上百單位大的合併網格不當成樹：0005、0008 的視覺包地標「樹」只放外框 ≤ 24 單位的": (t) => {
+    for (const room of ["room.spec_0005", "room.spec_0008"]) {
+      const { sc } = sceneryOf(room), lm = sc.trees.filter((b) => b.id.startsWith("lm:")), marks = visualOf(room).landmarks;
+      const extent = (b) => { const [ax, ay, bx, by] = marks[Number(b.id.slice(3))].b; return Math.max(bx - ax, by - ay); };
+      t.ok(lm.every((b) => extent(b) <= 24), `${room}：放了外框 ${lm.filter((b) => extent(b) > 24).map((b) => `${b.id} ${extent(b).toFixed(0)}`).join("、")} 的地標樹`);
+      t.ok(marks.some((l) => l.k === "tree" && Math.max(l.b[2] - l.b[0], l.b[3] - l.b[1]) > 24), `${room} 真的有上百單位的「樹」網格`);
+    }
+  },
+
+  "往下很深的地方（墨淵）不是一片黑：0019、0025 的深處立著幾根墨柱，都在深處、不在地板上、頂端不蓋進地板": (t) => {
+    for (const room of ["room.spec_0019", "room.spec_0025", "room.spec_0189"]) {
+      const { sc } = sceneryOf(room), ter = sc.terrain;
+      const deep = sc.trees.filter((b) => b.id.startsWith("fill:") && b.kind === "pillar");
+      t.ok(deep.length >= 3, `${room}：墨淵的墨柱 ${deep.length} 根`);
+      t.ok(deep.every((b) => b.footH <= -5), `${room}：都在深處（最高的腳底 ${Math.max(...deep.map((b) => b.footH)).toFixed(2)}）`);
+      t.ok(deep.every((b) => floorIntrusion(ter, b) <= INTRUDE_MAX), `${room}：頂端不蓋進地板`);
+    }
+    t.eq(sceneryOf("room.spec_0016").sc.trees.filter((b) => b.id.startsWith("fill:")).length, 0, "沒有深處的房間（0016）不立墨柱");
+  },
+
+  "霧只在量測地形的房間變：原版房間偏靛紫、亮一點、往下最多 0.6（墨淵看得到）；手做的舊房間（ink_*）照舊 0.82": (t) => {
+    const fogOf = (room) => describeView(emptyRoom({ room, seed: 1, encounter: "none" }), 1).post.fog;
+    const old = content.all("room").map((r) => r.id).find((id) => id.startsWith("room.ink_"));
+    const spec = fogOf("room.spec_0019"), was = fogOf(old);
+    t.eq(was.belowMax, 0.82, `舊房間 ${old} 的往下的霧`);
+    t.eq(JSON.stringify(was.color), JSON.stringify([0.075, 0.07, 0.14]), "舊房間的霧色");
+    t.ok(spec.belowMax <= 0.6 && spec.color[2] > was.color[2], `量測房間的霧 ${JSON.stringify(spec)}`);
+  },
+
+  "量測地形的岩坡貼得到石壁的圖樣（靛痕庭的 measured.faceNy）：0009 地板旁邊往下的岩坡（最陡 45°）大半的頂點陡到貼石壁，用預設的門檻（約 52°）貼不到多少": (t) => {
+    const ter = sceneryOf("room.spec_0009").sc.terrain, n = vertexNormals(ter.heights, ter.cols, ter.rows, ter.cell), faceNy = ZONE_SCENES.ink.measured.faceNy;
+    let slope = 0, now = 0, before = 0;
+    for (let i = 0; i < ter.heights.length; i++) {
+      if (ter.walk[i] || ter.dist[i] < 0.6 || ter.dist[i] > 2 || Math.abs(ter.heights[i]) < 0.4) continue; // 地板旁邊的岩坡（往上或往下）
+      slope++;
+      if (n[i * 3 + 1] < faceNy) now++;
+      if (n[i * 3 + 1] < 0.62) before++; // three_measured.js 的預設 FACE_NY
+    }
+    t.ok(slope > 200 && now / slope > 0.4 && now > before * 1.5, `岩坡 ${slope} 個頂點：貼石壁 ${now}（預設的門檻只有 ${before}）`);
+  },
+
+  "量測地形的樣子是靛痕庭自己的：五種頂點各用 m- 開頭的圖樣（舊房間的 relief 用的 face、rock、moss、cliff 不動）；墨淵比舊的墨池亮（霧裡看得出濃淡）、池面比地面暗、石壁有墨痕、平地低對比": (t) => {
+    const sc = ZONE_SCENES.ink, m = sc.measured, T = themeOf({ theme: "ink" });
+    t.ok(m.faceNy > Math.SQRT1_2, `faceNy ${m.faceNy}：比 45° 的法線高度分量（0.707）大`);
+    for (const k of ["ground", "rock", "low", "deep", "face"]) t.ok(m.kinds[k].startsWith("m-"), `${k} → ${m.kinds[k]}`);
+    const px = (k) => { const out = []; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) out.push(sc.terrainPixel(T, k, x, y)); return out; };
+    const lum = (k) => px(k).reduce((s, p) => s + p[0] * 0.3 + p[1] * 0.55 + p[2] * 0.15, 0) / 4096;
+    t.ok(lum(m.kinds.deep) > lum("cliff") + 3, `墨淵比舊的墨池亮（${lum(m.kinds.deep).toFixed(1)} vs ${lum("cliff").toFixed(1)}）`);
+    t.ok(lum(m.kinds.low) < lum(m.kinds.ground) && lum(m.kinds.ground) < lum(m.kinds.rock), `池面 < 地面 < 岩塊頂面（${[m.kinds.low, m.kinds.ground, m.kinds.rock].map((k) => lum(k).toFixed(1)).join(" < ")}）`);
+    const trace = px(m.kinds.face).filter((p) => p[2] > p[0] * 1.7 && p[0] < 40).length;
+    t.ok(trace > 64 * 64 * 0.05, `石壁上的墨痕 ${trace} 像素`);
+    const g = px(m.kinds.ground).map((p) => p[0] * 0.3 + p[1] * 0.55 + p[2] * 0.15), spread = Math.max(...g) - Math.min(...g);
+    t.ok(spread < 40, `平地低對比（最亮與最暗差 ${spread.toFixed(1)}）：大片平地（首領房 0183）不會看出一格一格的亮點`);
   },
 
   "靛痕庭不用綠色的樹（使用者：「靛痕庭為什麼有綠色的樹？」）：每一種樹的樹冠都不是綠色調": (t) => {
