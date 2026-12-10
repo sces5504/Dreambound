@@ -8,7 +8,7 @@ import { fillScenery } from "../hd2d/scenery_fill.js";
 import { paintColumn, paintFence } from "../sprites/scenery_kit.js";
 import {
   paintSnowPine, paintShelfPine, paintJuniper, paintSnowRock, paintCrystal, paintTotem, paintIceFloe, paintBarrel, paintLogs, paintPlankPile,
-  paintIceCrown, paintWindbreak, paintClothBundle, paintSnowStele, withSnow,
+  paintIceCrown, paintWindbreak, paintClothBundle, paintSnowStele, withSnow, paintMeasuredPlant, paintFrostSpire,
   FROST_KIT, FROST_ICE, FROST_OBSIDIAN, FROST_SNOW, FROST_WOOD, FROST_OUTLINE,
 } from "./zone_snowmountain_scene_sprites.js";
 import PLACEMENTS from "../../content/scene_placements/frostflint.js";
@@ -205,7 +205,8 @@ function snowRelief(room) {
 
 /** 地形貼圖（scene_theme.js 的 terrainPixel）：土坡＝低對比的雪面夾藍灰石脊；斷崖＝深裂縫的冰壁；外圍深處更暗。T＝ground.js 的 snowmountain 主題。 */
 function terrainPixel(T, kind, x, y) {
-  const n = (hash2(x >> 3, y >> 3, 7) + hash2(x >> 2, y >> 2, 11)) / 2, fine = hash2(x >> 1, y >> 1, 13);
+  if (kind.startsWith("m-")) return measuredPixel(kind, x, y); // 第六輪：量測地形的圖樣（舊房間的 relief 不用這幾種）
+  const n =(hash2(x >> 3, y >> 3, 7) + hash2(x >> 2, y >> 2, 11)) / 2, fine = hash2(x >> 1, y >> 1, 13);
   if (kind === "moss") { // 雪面：低對比的顆粒；偶爾一段短短的藍灰石脊（斜的一條，2 像素高）
     const ridge = hash2(x >> 4, y >> 3, 19) > 0.78 && Math.abs(((x + (y >> 1)) & 15) - 8) < 4 && (y & 3) < 2;
     if (ridge) return fine > 0.5 ? [58, 70, 96] : [46, 56, 80];
@@ -257,6 +258,137 @@ function facePixel(x, y) {
   return hash2(x >> 1, yy >> 1, 69) > 0.88 ? FACE_ROCK[tone + 1] : FACE_ROCK[tone];
 }
 
+// ───────────── 第六輪：量測地形的圖樣（three_measured.js 照 SNOW_SCENE.measured 的 kind 名字要；舊房間的 relief 不用這幾種） ─────────────
+
+/** 量測地形的雪色（暗 → 亮）：比可走的壓實雪暗一點、偏藍（不可走的雪不能看起來像路）。 */
+const M_SNOW = [[70, 84, 108], [86, 102, 126], [100, 118, 142], [116, 134, 156], [136, 154, 174], [160, 176, 194]];
+/** 露出來的岩石（藍灰，暗 → 亮）。 */
+const M_ROCK = [[28, 34, 52], [40, 49, 70], [54, 66, 90], [72, 86, 110]];
+const pick = (pal, i) => pal[Math.max(0, Math.min(pal.length - 1, i))];
+const wrap = (v, p = 64) => ((v % p) + p) % p;
+
+/**
+ * 一塊一塊的不規則格子（照 period 像素一圈接起來，每格約 size 像素、中心抖動）：回傳 { tone（這一塊的亮暗 0–1）, edge（離交界多近：0＝交界上）, ux, uy（離中心的方向：算受光的那一邊） }。
+ * 量測地形的岩塊、雪堆、小石頭都用它（不同大小與種子）。
+ */
+function cellAt(x, y, size, salt, period = 64) {
+  const n = period / size, gx = Math.floor(x / size), gy = Math.floor(y / size);
+  let d1 = 1e9, d2 = 1e9, best = null;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    const cx = gx + i, cy = gy + j, wx = wrap(cx, n), wy = wrap(cy, n);
+    const px = (cx + 0.2 + hash2(wx, wy, salt) * 0.6) * size, py = (cy + 0.2 + hash2(wy, wx, salt + 1) * 0.6) * size;
+    const d = Math.hypot(x + 0.5 - px, y + 0.5 - py);
+    if (d < d1) { d2 = d1; d1 = d; best = { wx, wy, px, py }; } else if (d < d2) d2 = d;
+  }
+  return { tone: hash2(best.wx, best.wy, salt + 2), edge: d2 - d1, ux: (x + 0.5 - best.px) / size, uy: (y + 0.5 - best.py) / size };
+}
+
+/**
+ * 量測地形的四種圖樣（x、y＝圖樣裡的像素 0–63，一圈接得起來）：
+ *   m-rock＝岩坡與壓進來的岩塊頂面：大半是積雪（雪堆之間淡淡的折痕、受光的左上亮），三成多露出藍灰的岩塊、岩塊左上緣積一道雪（不是一片藍白雜點）；
+ *   m-ground＝平緩的雪地：一大片一大片的深淺＋被風吹出來的長波紋，偶爾一顆冒出雪面的小石頭；
+ *   m-low＝低一層的雪地：同 m-ground 暗一階、石頭多一點；
+ *   m-deep＝往下很深的雪谷（地形的底面）：霧裡看得到的暗雪面、淡的雪痕與零星的小黑點（遠處的石頭），比霧亮一點，不是一片黑。
+ */
+function measuredPixel(kind, x, y) {
+  const fine = hash2(x >> 1, y >> 1, 501), T64 = (Math.PI * 2) / 64;
+  const ripple = Math.sin((x * 3 + y * 2) * T64 + Math.sin(y * T64 * 2 + 1) * 2.2 + Math.sin(x * T64) * 1.2); // 風吹的波紋（斜的長條，一圈接得起來）
+  const wx = x + 2.5 * Math.sin(y * T64 * 2 + 1) + 1.5 * Math.sin(y * T64 * 5), wy = y + 2.5 * Math.sin(x * T64 * 3 + 2) + 1.5 * Math.sin(x * T64 * 7); // 交界彎彎曲曲（天然的，不是鋪石）
+  if (kind === "m-deep") {
+    const patch = hash2(x >> 4, y >> 4, 503) * 0.6 + hash2((x + 8) >> 3, (y + 8) >> 3, 505) * 0.4;
+    if (ripple > 0.94) return [96, 112, 136]; // 雪痕
+    const c = cellAt(wrap(wx), wrap(wy), 8, 507);
+    if (c.tone > 0.88 && c.edge > 1) return c.uy < -0.1 ? [58, 70, 92] : [38, 48, 66]; // 遠處的石頭
+    const t = patch * 0.7 + fine * 0.3;
+    return t > 0.62 ? [78, 92, 116] : t > 0.38 ? [68, 82, 106] : [60, 73, 96];
+  }
+  if (kind === "m-rock") {
+    const p = cellAt(wrap(wx), wrap(wy), 8, 513);
+    if (p.tone > 0.93 && p.edge > 1.2) return p.uy < -0.12 ? M_SNOW[4] : p.ux > 0.1 ? M_ROCK[1] : M_ROCK[2]; // 冒出雪面的岩角（頂上一點雪、右下暗；不用最暗的那一階：遠看不是一顆顆黑點）
+    const c = cellAt(wrap(wx), wrap(wy), 32, 511), lit = c.ux + c.uy; // 大的雪堆（一格 2 單位）：受光的左上亮一階，交界淡淡的折痕
+    if (fine > 0.996) return [200, 214, 226]; // 雪面的閃光
+    if (c.edge < 1) return M_SNOW[2];
+    return pick(M_SNOW, 3 + (lit < -0.2 && c.tone > 0.35 ? 1 : 0) + (ripple > 0.93 ? 1 : 0) - (c.tone < 0.25 ? 1 : 0));
+  }
+  if (kind === "m-face") return measuredFace(x, y);
+  // m-ground／m-low：雪地
+  const low = kind === "m-low", patch = hash2(x >> 4, y >> 4, 521) * 0.6 + hash2((x + 8) >> 3, (y + 8) >> 3, 523) * 0.4;
+  const p = cellAt(wrap(wx), wrap(wy), 10, 525);
+  if (p.tone > (low ? 0.86 : 0.93) && p.edge > 1.3) return p.uy < -0.15 ? M_SNOW[low ? 3 : 4] : M_ROCK[low ? 1 : 2]; // 冒出雪面的小石頭（頂上一點雪）
+  return pick(M_SNOW, (low ? 1 : 2) + (patch > 0.62 ? 1 : patch < 0.3 ? -1 : 0) + (ripple > 0.9 ? 1 : ripple < -0.94 ? -1 : 0));
+}
+
+/**
+ * 量測地形的山壁（m-face；x＝沿著崖、y＝往下）：同 facePixel 一層層的藍灰岩層、上緣積雪，但不是磚——層線彎彎的、每層的岩面是不規則的大塊（交界只有一半看得到裂縫）、
+ * 雪一團一團地積在層的上緣（有的地方沒有）。舊房間的 face 不變。
+ */
+const FACE_BANDS = [0, 13, 24, 41, 52, 64]; // 岩層的上緣（64 像素一圈；厚薄不一）
+function measuredFace(x, y) {
+  const T64 = (Math.PI * 2) / 64, off = 2 * Math.sin(x * T64 + 0.7) + 1.5 * Math.sin(x * T64 * 2 + 2.1);
+  const yy = wrap(Math.round(y + off));
+  let band = 0;
+  while (yy >= FACE_BANDS[band + 1]) band++;
+  const ry = yy - FACE_BANDS[band], thick = FACE_BANDS[band + 1] - FACE_BANDS[band], ledge = hash2(x >> 3, band, 601) * 0.7 + hash2(x >> 1, band, 609) * 0.3;
+  const snow = ledge > 0.42; // 這一段的上緣有積雪（一團一團，一半左右）
+  if (ry === 0) return snow ? FACE_SNOW[1] : FACE_ROCK[3];
+  if (ry === 1 && snow && ledge > 0.55) return FACE_SNOW[0];
+  if (ry <= 2 && snow) return FACE_ROCK[0]; // 雪下的影子
+  const c = cellAt(wrap(x), wrap(yy * 2), 16, 603); // 岩面的大塊（往下壓扁：一層裡一兩塊）
+  if (c.edge < 0.9 && hash2(Math.floor(c.ux * 4), band, 605) > 0.5) return FACE_ROCK[0];
+  const tone = c.tone > 0.6 ? 2 : 1, fine = hash2(x >> 1, yy >> 1, 607);
+  if (ry > thick - 3) return FACE_ROCK[tone - 1]; // 每層下緣暗一點（下一層的上緣凸出來）
+  return fine > 0.9 ? FACE_ROCK[tone + 1] : FACE_ROCK[tone];
+}
+
+/** 地板的明暗圖（量測地形的 measured.floorTile）：256 像素（16 單位）一圈。 */
+const FLOOR_TILE = 256;
+let floorTileCache = null;
+/**
+ * 量測地形的地板乘上的明暗（three_measured.js）：被風吹過的壓實雪——斜的長波紋（軟的亮帶，沒有暗線：使用者不喜歡黑線）、幾大片軟的深淺。
+ * 低對比（約 0.95–1.03），角色與預警照樣清楚。
+ */
+function floorTile() {
+  if (floorTileCache) return floorTileCache;
+  const S = FLOOR_TILE, mul = new Float32Array(S * S), T = (Math.PI * 2) / S;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const ph = (x * 5 + y * 2) * T + 2.2 * Math.sin(y * T * 3 + 1) + 1.4 * Math.sin(x * T * 2); // 一圈接得起來（都是整數倍）
+    const patch = hash2(x >> 5, y >> 5, 531) * 0.5 + hash2((x + 16) >> 4, (y + 16) >> 4, 533) * 0.5;
+    const crest = Math.max(0, Math.sin(ph)) ** 6; // 波峰：軟的亮帶
+    mul[y * S + x] = 0.975 + (patch - 0.5) * 0.04 + crest * 0.04 + (hash2(x >> 1, y >> 1, 535) > 0.97 ? 0.02 : 0);
+  }
+  return (floorTileCache = { size: S, mul });
+}
+
+/** 量測地形「往下很深的雪谷」從這麼低（單位，跟地板比）開始、離地板至少這麼遠才放東西；每格 DEEP_STEP 單位一個候選點。發光的霜柱一間房最多 DEEP_LIGHTS 個。 */
+const DEEP_BELOW = -6, DEEP_DIST = 3, DEEP_STEP = 3.5, DEEP_LIGHTS = 6;
+/**
+ * 量測地形的深處（地形底面）：照雜湊稀稀放積雪的岩石（9%）與發冷光的霜柱（4%，最多 DEEP_LIGHTS 個）——擺放資料的物件格式（placeObjects 用）。
+ * 不放樹（視覺包量到的範圍裡植物照視覺包，scenery.js 會拿掉主題補的植物）。只是裝飾：不碰模擬、不改地形；頂端蓋進地板的由 scenery.js 的決定 41 拿掉。
+ */
+function deepGrowth(ter, seed) {
+  const out = [], { cell, x0, y0, cols, rows } = ter;
+  let lights = 0;
+  for (let gy = y0 + 1, j = 0; gy < y0 + (rows - 1) * cell - 1; gy += DEEP_STEP, j++) for (let gx = x0 + 1, i = 0; gx < x0 + (cols - 1) * cell - 1; gx += DEEP_STEP, i++) {
+    const x = gx + (hash2(i, j, seed + 81) - 0.5) * DEEP_STEP * 0.8, y = gy + (hash2(i, j, seed + 82) - 0.5) * DEEP_STEP * 0.8, k = vertexAt(ter, x, y);
+    if (k < 0 || ter.walk[k] || ter.heights[k] > DEEP_BELOW || ter.dist[k] < DEEP_DIST) continue;
+    const r = hash2(i, j, seed + 83);
+    if (r < 0.09) out.push({ k: "deeprock", n: "DeepRock", x, y, w: 1.4 + hash2(j, i, seed + 84) * 1.2, d: 1, a: 0, h: 0.9 + hash2(i, j, seed + 85) * 0.9, b: 0 });
+    else if (r < 0.13 && lights < DEEP_LIGHTS) { lights++; out.push({ k: "spire", n: "FrostSpire", x, y, w: 1 + hash2(j, i, seed + 86) * 0.6, d: 1, a: 0, h: 2.2 + hash2(i, j, seed + 87) * 1.4, b: 0 }); }
+  }
+  return out;
+}
+const DEEP_LOOK = (o) => (o.k === "spire"
+  ? { kind: "crystal", key: "snow|spire", paint: (w, h, v) => paintFrostSpire(w, h, v), variants: 2, minW: 1, maxW: 1.6, minH: 2.2, maxH: 3.6, top: 0.15, center: true, light: ICE_LIGHT }
+  : { kind: "rock", key: "snow|rock", paint: (w, h, v) => paintSnowRock(w, h, v), minW: 1.4, maxW: 2.6, minH: 0.9, maxH: 1.8, top: 0.55, center: true }); // 寬度上限同其他岩石立牌（< 3；大的壓進地形）
+
+/** 光與霧：dof＝架子上的雪松與岩塊頂端接近地板，不糊（issue #60）。舊房間（手做的 snow_*）照這一組。 */
+const LIGHT = { fog: { color: [0.16, 0.2, 0.28], max: 0.45, belowMax: 0.8 }, dof: { pitNear: 3, pitFar: 10 } };
+/**
+ * 量測地形的房間（原版房間）：往下很深的雪谷（地形底面在 −14 以下，0088 西邊、0087 四周）原本被 0.8 的深藍霧整片吃掉＝一大片黑。
+ * 霧偏淡的冷灰藍（山谷裡的霧）、往下最多 0.55：谷底的雪面、石頭與霜柱看得出來，越深越朦朧。
+ */
+const MEASURED_LIGHT = { fog: { color: [0.24, 0.29, 0.38], max: 0.45, belowMax: 0.55 }, dof: { pitNear: 3, pitFar: 10 } };
+
 /** 小雪堆與冰屑（地面小物）：地板外那一圈平地上，自己的種子（不插進 planGround 那一串）。 */
 function snowLumps({ seed, terrain: ter, atlas, px: PX }) {
   const { next: rng } = createVisualRng((seed ^ 0x5a0f1) >>> 0), out = [];
@@ -282,7 +414,12 @@ function paintLump(v) {
 
 export const SNOW_SCENE = {
   // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
-  plants: Object.freeze({ style: "conifer", leaf: ["#0b141c", "#122029", "#1a2c37", "#233a45", "#2f4b54", "#40605f"], rim: ["#b9cbd8", "#e6eeef"], bark: ["#1c1718", "#2d2425", "#433534", "#5a4843", "#745f56"], outline: "#070a12", flower: ["#9ab0c4", "#d3e0e6", "#a2c6d4"], rock: ["#262f47", "#36425e", "#4c5d7a", "#8ea3b8"], cap: ["#5e3434", "#8a5048", "#d3e0e6"] }), // 量測擺件（第六輪 measured_props.js）的色盤：葉暗 → 亮、亮邊、樹皮、外框、花、岩、菇傘
+  // 量測擺件（第六輪 measured_props.js）的色盤：葉暗 → 亮、亮邊、樹皮、外框、花、岩、菇傘；painter＝視覺包的樹、灌木、岩石畫成這一區的積雪雪松、覆雪矮杜松、積雪岩石（預設的針葉樹沒有雪、整棵深色）；
+  // landmarkTreeMax＝視覺包地標裡外框超過 24 單位的「樹」不放（合併過的網格，不是一棵樹）
+  plants: Object.freeze({ style: "conifer", leaf: ["#0b141c", "#122029", "#1a2c37", "#233a45", "#2f4b54", "#40605f"], rim: ["#b9cbd8", "#e6eeef"], bark: ["#1c1718", "#2d2425", "#433534", "#5a4843", "#745f56"], outline: "#070a12", flower: ["#9ab0c4", "#d3e0e6", "#a2c6d4"], rock: ["#262f47", "#36425e", "#4c5d7a", "#8ea3b8"], cap: ["#5e3434", "#8a5048", "#d3e0e6"], painter: paintMeasuredPlant, landmarkTreeMax: 24 }),
+  // 量測地形（three_measured.js）：45° 的雪坡也貼山壁的岩層（覆雪的頂面、深藍灰的立面）；每種頂點用霜燧峰自己的圖樣（m-…，舊房間的 relief 不變）；
+  // meshLake＝冰原 0095–0097 的地板是冰面網格、底下是湖底：連著地板、比地板低的那一片畫成比地板低 0.12 的冰湖（貼圖同舊房間的冰湖 pool；低 0.3 的話地板邊那一小段坡的陰影像一條黑線），岸照量到的高度（measured_terrain.js）
+  measured: { faceNy: 0.8, kinds: { ground: "m-ground", rock: "m-rock", low: "m-low", deep: "m-deep", face: "m-face", lake: "pool" }, deepBelow: 7, floorTile, meshLake: 0.12 },
   about: {
     title: "霜燧峰",
     text: "雪山：不能走的邊緣是一層層斜的藍灰岩層、上緣積雪的山壁，往裡一階一階高起來，大的碎岩壓進地形變成積雪的 3D 大石。鏡頭那一側往下一層架子，塞滿頂端接近地板的矮雪松；照地形補充包，「沒支撐的邊」是規格的深裂縫（往下到冷霧裡），「同高不可走」是一片淺淺的冰湖。雪松、矮杜松、冰晶、圖騰柱都是這一區自己的，頂上一團一團的積雪。",
@@ -292,6 +429,7 @@ export const SNOW_SCENE = {
       "起點、兩間商人房幾乎四周都是深裂縫：是霧裡的一座島；避風牆、暖布包站在地板外那一圈平地上。裂縫裡不種東西是一個開關（EMPTY_CREVASSE）：關掉就照架子種矮雪松。",
       "首領前廳的走道是一座木橋（規格 BridgeMiddle）；往下走的樓梯欄杆照舊不畫（遊戲裡沒有樓梯）。",
       "往下的崖照補充包往下（basePlane \"down\"，同暮穗林）；換成 \"unresolved\" 就是北、東、西都高起來。",
+      "量測地形的房間（第六輪）：雪坡與岩塊頂面是積雪（大的雪堆、風紋、冒出來的岩角）、45° 的雪坡貼一層層的岩層與積雪的層緣、地板加上被風吹的軟波紋；往下很深的雪谷是淡的冷霧裡看得到的雪面、積雪岩石與幾根發冷光的霜柱，不再是一片黑；視覺包的樹與灌木畫成這一區的積雪雪松與矮杜松。冰原 0095–0097 的地板是冰面網格：連著地板的湖底畫成冰湖、岸照量到的高度（岸上的樹林站在岸上）。",
     ],
   },
   plant(ctx) {
@@ -303,13 +441,14 @@ export const SNOW_SCENE = {
     structures(ctx.terrain, spec.map((o) => structureKind(o, ctx.terrain)), ctx.structures); // 橋、木樁、階梯（issue #63）
     arenaRailing(ctx);
     const ter = ctx.terrain;
+    const deep = ter.measured ? placeObjects(ctx, deepGrowth(ter, ctx.seed), DEEP_LOOK, { idPrefix: "fill" }) : null; // 量測地形：往下很深的雪谷稀稀立著積雪岩石與發冷光的霜柱（看得出深度，不是一片黑）
     const bare = (x, y) => { const k = vertexAt(ter, x, y); return ter.mat?.[k] === 1 || ter.low?.[k] === 1 || (EMPTY_CREVASSE && ter.surf?.[k] === SURF.FOG); }; // 大石上、冰面上、裂縫裡（EMPTY_CREVASSE）不種
-    fillScenery(ctx, FILL, { avoid: (x, y, half) => placed.avoid(x, y, half) || marks.avoid(x, y, half) || bare(x, y), shelf: true });
+    fillScenery(ctx, FILL, { avoid: (x, y, half) => placed.avoid(x, y, half) || marks.avoid(x, y, half) || !!deep?.avoid(x, y, half) || bare(x, y), shelf: true });
   },
   terrainPixel,
   relief: snowRelief,
   structureColors: STRUCTURE_COLORS,
   clutter: { extra: snowLumps },
-  light: { fog: { color: [0.16, 0.2, 0.28], max: 0.45, belowMax: 0.8 }, dof: { pitNear: 3, pitFar: 10 } }, // dof：架子上的雪松與岩塊頂端接近地板，不糊（issue #60）
+  light: (room) => (room.specRoom ? MEASURED_LIGHT : LIGHT),
   snapshot: { room: "room.spec_0088", seed: 4142 },
 };

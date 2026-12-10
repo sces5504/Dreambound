@@ -1,4 +1,4 @@
-// 霜燧峰（Zone_SnowMountain，主題 "snowmountain"）HD-2D 景物立牌的像素圖（issue #42；重做 2026-12-09，docs/hd2d/R4_FROSTFLINT.md）（各項見下面的規則與細節）。
+// 霜燧峰（Zone_SnowMountain，主題 "snowmountain"）HD-2D 景物立牌的像素圖（issue #42；重做 2026-12-09，docs/hd2d/R4_FROSTFLINT.md）（各項見下面的規則與細節）；第六輪加視覺包植物的畫法 paintMeasuredPlant 與深處的霜柱 paintFrostSpire（檔尾）。
 // 呼叫者：zone_snowmountain_scene.js（照擺放資料或補滿時挑一格）。node 裡可以跑（只用 PixelBuffer）。
 // 規則與細節（原本的檔頭）：docs/hd2d/R9_HEADER_DETAILS.md「src/render/zone_packs/zone_snowmountain_scene_sprites.js」。
 
@@ -100,7 +100,7 @@ export function paintSnowPine(variant, short = false) {
 }
 
 /** 雪松的一層枝葉：頂點 (cx, yTop)，下緣在 yBot、半寬 half，下緣一簇簇往下尖的枝梢；上面積雪。spire＝最上面那一層（細長的樹尖）。 */
-function tier(b, cx, yTop, yBot, half, seed, spire) {
+function tier(b, cx, yTop, yBot, half, seed, spire, fill = (pts, c, shade) => b.polygon(pts, c, shade)) { // fill＝填多邊形的方法（量測的大雪松用 scanPoly：同樣的像素、快很多）
   const n = Math.max(3, Math.round(half / 4)); // 下緣的枝梢數
   const pts = [[cx, yTop]];
   const sag = (t) => Math.sin(t * Math.PI) * 1.5; // 枝條往下垂：外側比中間低一點
@@ -112,7 +112,7 @@ function tier(b, cx, yTop, yBot, half, seed, spire) {
   }
   pts.push([cx - half * 0.55, yTop + (yBot - yTop) * 0.55]);
   const H = yBot - yTop;
-  b.polygon(pts, NEEDLE[2], (x, y) => {
+  fill(pts, NEEDLE[2], (x, y) => {
     const dx = (x - cx) / Math.max(1, half), dy = (y - yTop) / Math.max(1, H);
     const stroke = ((x * (dx < 0 ? 1 : -1) + y * 2) & 3) === 0; // 針葉的斜紋（左邊往左下、右邊往右下）
     const nz = hash2(x >> 1, y >> 1, seed);
@@ -471,3 +471,84 @@ export const FROST_KIT = { pal: FROST_STONE, accent: "#1c2438", outline: FROST_O
 
 /** 鋪雪：給共用的 scenery_kit.js 畫好之後用（石碑、柵欄……）。 */
 export const withSnow = (r, depth, variant) => { const p = padOutline(r); snowCap(p.buf, depth, variant); return p; };
+
+// ─────────────────────────────── 第六輪：視覺包的植物（量測地形的房間） ───────────────────────────────
+
+/**
+ * 視覺包植物的霜燧峰畫法（區域色盤的 painter，plant_sprites.js 的 paintPlant 呼叫）：kind＝shapeOf 的結果、w×h＝單位。
+ * 樹＝照量到的大小畫的積雪雪松（同 paintSnowPine 一層層的枝葉與積雪，不是預設那種沒有雪的深色針葉樹）、高瘦的層多一點；
+ * 灌木＝覆雪的矮杜松叢；岩石＝積雪的小岩石。草、花回傳 null（照預設畫，顏色是色盤的）。
+ * 上面的 paintSnowPine、paintJuniper 沒動（舊房間的格一個像素都不變）。
+ */
+export function paintMeasuredPlant(kind, w, h, seed) {
+  const W = Math.round(w * 16), H = Math.round(h * 16);
+  if (kind === "tree" || kind === "tall") return snowCedar(W, H, seed, kind === "tall");
+  if (kind === "shrub") return snowShrub(W, H, seed);
+  if (kind === "rock") return paintSnowRock(Math.max(8, W), Math.max(6, H), seed % 3);
+  return null;
+}
+
+/**
+ * 掃描線填多邊形：跟 PixelBuffer.polygon 一樣用像素中心判斷（奇偶規則），每一行只算一次交點（polygon 每個像素都把每條邊算一遍；量測的雪松有到 80×200 像素、幾十個角）。
+ */
+function scanPoly(b, pts, color, shade) {
+  const ys = pts.map((q) => q[1]), n = pts.length;
+  for (let y = Math.max(0, Math.floor(Math.min(...ys))); y <= Math.min(b.h - 1, Math.ceil(Math.max(...ys))); y++) {
+    const yc = y + 0.5, xs = [];
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const [xi, yi] = pts[i], [xj, yj] = pts[j];
+      if ((yi > yc) !== (yj > yc)) xs.push(((xj - xi) * (yc - yi)) / (yj - yi) + xi);
+    }
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2) for (let x = Math.ceil(xs[k] - 0.5); x < Math.ceil(xs[k + 1] - 0.5); x++) b.set(x, y, shade ? shade(x, y) : color);
+  }
+}
+
+/** 照大小畫的積雪雪松（W×H 像素；腳底在下緣中間）：樹幹露一小截、3–8 層枝葉（tier；高瘦的多一層）、根部一團雪。 */
+function snowCedar(W0, H0, seed, tall) {
+  const H = Math.max(20, H0), W = Math.max(14, W0, Math.round(H * 0.42)), b = new PixelBuffer(W, H), cx = Math.round(W / 2), base = H - 3; // 量到的寬太窄（高瘦的 0.6×2.7）畫出來像一根棍子：最窄是高的 0.42
+  const tw = Math.max(1, Math.round(W * 0.035)), trunkTop = base - Math.max(4, Math.round(H * 0.15));
+  for (let y = trunkTop; y < base; y++) for (let x = cx - tw; x <= cx + tw; x++) {
+    const u = (x - (cx - tw)) / Math.max(1, tw * 2);
+    b.set(x, y, u < 0.25 ? FROST_WOOD[3] : u > 0.75 ? FROST_WOOD[0] : hash2(x, y >> 2, seed) > 0.82 ? FROST_WOOD[1] : FROST_WOOD[2]);
+  }
+  const tiers = clamp(Math.round(H / 20) + (tall ? 1 : 0), 3, 8), top = 2, bottom = base - Math.max(3, Math.round(H * 0.1)), span = bottom - top;
+  const maxHalf = W / 2 - 2;
+  for (let i = tiers - 1; i >= 0; i--) { // 由下往上畫（上面的層蓋住下面那層的上半）
+    const f = (i + 1) / tiers, yTop = top + span * (i / tiers) * 0.86 - (i ? 2 : 0), yBot = top + span * f;
+    const half = Math.max(2.5, maxHalf * (0.22 + f * 0.78) * (0.92 + hash2(i, seed, 82) * 0.08));
+    const off = i ? Math.round((hash2(i, seed, 87) - 0.5) * 3) : 0;
+    tier(b, cx + off, yTop, yBot, half, seed * 13 + i, i === 0, (pts, c, shade) => scanPoly(b, pts, c, shade));
+  }
+  snowLump(b, cx, base - 1, Math.max(2, tw * 3.4), Math.max(1.4, H * 0.02), seed);
+  return done(b, cx, base);
+}
+
+/** 照大小畫的覆雪矮杜松（W×H 像素）：後排、前排幾團圓的藍綠枝葉，每團頂上一塊雪（同 paintJuniper 的上色）。 */
+function snowShrub(W0, H0, seed) {
+  const W = Math.max(10, W0), H = Math.max(8, H0), b = new PixelBuffer(W, H), base = H - 2;
+  const blobs = [], r0 = Math.max(2.5, Math.min((H - 2) * 0.42, W * 0.22));
+  for (let row = 0; row < 2; row++) {
+    const n = Math.max(2, Math.round((W - 4) / (r0 * (row ? 2.2 : 2.6))));
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5 + (row ? 0 : 0.25)) / (n + (row ? 0 : 0.5)), r = r0 * (0.8 + hash2(i, seed + row, 91) * 0.35) * (row ? 0.92 : 1);
+      blobs.push({ x: 2 + r * 0.9 + u * Math.max(0, W - 4 - r * 1.8), y: base - r - (row ? 0 : r * 0.8), r, seed: seed * 9 + row * 3 + i });
+    }
+  }
+  for (const c of blobs) b.ellipse(c.x, c.y, c.r * 1.15, c.r, NEEDLE[3], (dx, dy) => {
+    const l = -dx * 0.55 - dy * 0.75 + (hash2(Math.round(dx * 6), Math.round(dy * 6), c.seed) - 0.5) * 0.55;
+    if (dy < -0.55 && l > -0.1) return l > 0.5 ? FROST_SNOW[5] : FROST_SNOW[4]; // 頂上的雪
+    if (dy < -0.3 && l > 0.1) return FROST_SNOW[2];
+    return l > 0.45 ? NEEDLE[5] : l > 0.05 ? NEEDLE[4] : l > -0.45 ? NEEDLE[3] : NEEDLE[1];
+  });
+  return done(b, Math.round(W / 2), base + 1);
+}
+
+/** 深處的霜柱（量測地形往下很深的雪谷裡稀稀立著的冰柱，zone_snowmountain_scene.js deepGrowth）：一根細高的冰晶柱＋旁邊一根矮的，腳下一團雪。w、h＝格的像素。 */
+export function paintFrostSpire(w, h, variant) {
+  const b = new PixelBuffer(w + 2, h + 2), base = h - 1, cx = 1 + w / 2, s = variant % 2 ? -1 : 1;
+  prism(b, cx + s * w * 0.2, base, h * 0.5, s * w * 0.14, Math.max(1.4, w * 0.12), FROST_ICE, variant + 3);
+  prism(b, cx - s * w * 0.05, base, h - 3, (hash2(variant, 1, 98) - 0.5) * w * 0.15, Math.max(1.8, w * 0.17), FROST_ICE, variant);
+  snowLump(b, cx, base, w * 0.38, Math.max(1.4, h * 0.04), variant);
+  return padOutline(done(b, Math.round(cx), base + 1));
+}

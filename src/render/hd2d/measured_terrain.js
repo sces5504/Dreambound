@@ -7,6 +7,7 @@ import { obstacleProps } from "../ground_plan.js";
 import { surfaceField } from "./surface_field.js";
 import { CLS } from "./surface_codec.js";
 import { hash2 } from "../pixel.js";
+import { sceneOf } from "./scene_theme.js";
 
 /** 可走格外面這麼近（單位）以內是平的（畫出來的地板），再到 BLEND_TO 平順接上量到的高度。 */
 const FLAT_TO = 0.3, BLEND_TO = 1.1;
@@ -27,7 +28,7 @@ const TINY = 0.6;
 /** 壓進地形的地標種類（規格包的家族提示）。 */
 const STAMP_KINDS = new Set(["rock", "wall", "floor", "structure"]);
 /** 頂點的樣子（three_scenery.js 的貼圖）：地板、地面（平緩的土坡）、岩面（地標壓進來的或很陡）、低處（比地板低很多）。 */
-export const MSURF = Object.freeze({ FLOOR: 0, GROUND: 1, ROCK: 2, LOW: 3 });
+export const MSURF = Object.freeze({ FLOOR: 0, GROUND: 1, ROCK: 2, LOW: 3, LAKE: 4 }); // LAKE＝網格冰湖的湖面（只有區域主題給 measured.meshLake 才有）
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -48,6 +49,7 @@ export function buildMeasuredTerrain(room, vis, { stamps = [], surfaces = null, 
   // 沒資料的地方（地形的洞、欄位外）：不是深坑、也不是牆——地形配得上地板＝低一點的「不明地面」（暗、交給霧，記成待確認）；配不上＝島外的虛空
   for (let i = 0; i < N; i++) if (raw[i] !== raw[i]) raw[i] = navRef[i] + (fieldFits ? UNKNOWN_DROP : DEEPEST);
   if (!fieldFits && surfaces) flatBand(G, surfaces, basePlane, raw, navRef); // 地板是網格的房間（終局島…）：視覺包量不到地板旁邊的平台邊，照地形補充包 V2 的「同高不可走」那一圈補成地板高度
+  const lake = fieldFits ? null : meshLake(G, vis, navRef, raw, mat, sceneOf(room.theme).measured?.meshLake); // 選用：地板是結冰湖面的網格（霜燧峰 0095–0097）；沒給＝null，跟以前一樣
   stampPlaced(G, placedRocks(stamps, G), raw, mat, navRef); // 區域主題壓進地形的大石與石台（規格包的碰撞物件，第五輪決定 27）：視覺包的大岩多是合併過的網格（外框很大、不能用），照舊從擺放資料壓
 
   const heights = new Float32Array(N), cap = new Float32Array(N), low = new Uint8Array(N), msurf = new Uint8Array(N);
@@ -66,6 +68,7 @@ export function buildMeasuredTerrain(room, vis, { stamps = [], surfaces = null, 
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const i = r * cols + c;
     if (walk[i] || dist[i] <= FLAT_TO) { msurf[i] = MSURF.FLOOR; continue; }
+    if (lake?.[i] && !mat[i]) { msurf[i] = MSURF.LAKE; continue; }
     const hx = (heights[r * cols + Math.min(cols - 1, c + 1)] - heights[r * cols + Math.max(0, c - 1)]) / (2 * cell);
     const hy = (heights[Math.min(rows - 1, r + 1) * cols + c] - heights[Math.max(0, r - 1) * cols + c]) / (2 * cell);
     const steep = Math.hypot(hx, hy) > 1.25; // 約 51° 以上
@@ -133,6 +136,39 @@ function stampLandmarks({ cols, rows, cell, x0, y0 }, landmarks, raw, mat, navRe
       if (!(raw[i] >= top)) { raw[i] = top; if (!thin) mat[i] = 1; }
     }
   }
+}
+
+/**
+ * 區域主題的 measured.meshLake（選用，單位）：地板是另一層網格、底下的地形是湖底（霜燧峰冰原 0095–0097：冰面網格在 11.5、湖底在 0、岸邊高到 18）——
+ * 從可走格往外、地形比地板低（湖底）連成一片的地方＝湖面（比地板低 meshLake，地標壓進來的岩塊照舊）；其他地方照量到的地形（岸上的樹站在岸上，不是掉進虛空）。
+ * 沒給＝null（照舊：只用地標，其他是虛空）。
+ */
+function meshLake({ cols, rows, cell, x0, y0, N, walk }, vis, navRef, raw, mat, depth) {
+  if (depth === undefined) return null;
+  const navs = vis.edges.map((e) => e.nav).sort((p, q) => p - q), level = navs[navs.length >> 1]; // 冰面一個高度（邊的導航高度的中位數）：少數幾條邊量到湖底（導航高度 0），照它算岸會高出 11 單位
+  for (let i = 0; i < N; i++) if (navRef[i] < level - 3) navRef[i] = level;
+  const lake = new Uint8Array(N), field = new Float32Array(N), queue = [];
+  const R = Math.ceil(4 / cell); // 視覺包的植物長在比冰面低很多的地方＝那裡是湖外的低地、不是冰下（0095 東北角的樹林）：植物 4 單位以內不算湖
+  for (const p of vis.instances) {
+    if (!(p.base < level - 2)) continue;
+    const pc = Math.round((p.x - x0) / cell), pr = Math.round((p.y - y0) / cell);
+    for (let r = Math.max(0, pr - R); r <= Math.min(rows - 1, pr + R); r++) for (let c = Math.max(0, pc - R); c <= Math.min(cols - 1, pc + R); c++) if ((r - pr) ** 2 + (c - pc) ** 2 <= R * R) lake[r * cols + c] = 2;
+  }
+  for (let i = 0; i < N; i++) {
+    field[i] = vis.heightAt(x0 + (i % cols) * cell, y0 + Math.floor(i / cols) * cell);
+    if (walk[i]) { lake[i] = 1; queue.push(i); }
+  }
+  for (let q = 0; q < queue.length; q++) { // 從地板往外，湖底（比冰面低，可以越過高一點點的湖岸）連在一起的那一片
+    const i = queue[q], c = i % cols;
+    for (const j of [c > 0 ? i - 1 : -1, c < cols - 1 ? i + 1 : -1, i - cols, i + cols]) if (j >= 0 && j < N && !lake[j] && field[j] < navRef[j] + 0.5) { lake[j] = 1; queue.push(j); }
+  }
+  for (let i = 0; i < N; i++) {
+    if (lake[i] === 2 || (lake[i] && !walk[i] && !(field[i] < navRef[i]))) lake[i] = 0; // 植物旁邊、比冰面高的岸邊是陸地（岸邊的草與樹站在上面）
+    if (walk[i] || mat[i]) continue;
+    if (lake[i]) raw[i] = navRef[i] - depth;
+    else if (field[i] === field[i]) raw[i] = Math.max(field[i], raw[i] === raw[i] ? raw[i] : -Infinity);
+  }
+  return lake;
 }
 
 /** 地形欄位在可走格量到的高度跟導航高度差不多（中位數差 ≤ 3 單位）＝地板就在地形上；不然地板是另一層網格。 */

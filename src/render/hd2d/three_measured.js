@@ -113,7 +113,7 @@ function measuredCanvas(t, groundCanvas, groundMask, room, pattern, tx0, ty0, tw
   const W = Math.round(tw * PX), H = Math.round(th * PX);
   const { canvas, ctx } = makeCanvas(W, H);
   const T = themeOf(room), M = measuredOpts(room), mk = M.kinds ?? {};
-  const kinds = { [MSURF.FLOOR]: mk.ground ?? "moss", [MSURF.GROUND]: mk.ground ?? "moss", [MSURF.ROCK]: mk.rock ?? "rock", [MSURF.LOW]: mk.low ?? "cliff" };
+  const kinds = { [MSURF.FLOOR]: mk.ground ?? "moss", [MSURF.GROUND]: mk.ground ?? "moss", [MSURF.ROCK]: mk.rock ?? "rock", [MSURF.LOW]: mk.low ?? "cliff", [MSURF.LAKE]: mk.lake ?? mk.ground ?? "moss" }; // LAKE：網格冰湖（measured.meshLake）
   const deepKind = mk.deep ?? null, deepBelow = -(M.deepBelow ?? 8); // 很深的低處（例：礦潮穴的地形底面）另一種圖樣
   const pats = {};
   for (const k of new Set([...Object.values(kinds), ...(deepKind ? [deepKind] : [])])) pats[k] = new Uint32Array(pattern(T, k, room).getContext("2d").getImageData(0, 0, 64, 64).data.buffer);
