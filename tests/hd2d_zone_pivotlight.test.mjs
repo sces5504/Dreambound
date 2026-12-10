@@ -12,7 +12,10 @@ import { vertexAt as vertexOf } from "../src/render/hd2d/relief_kit.js";
 import { zoneRuleTests, describeView, zoneScenery } from "./hd2d_zone_rules.mjs";
 import { retire } from "./hd2d_retired.mjs";
 import { visualOf } from "../src/render/hd2d/visual_data.js";
-import { shapeOf } from "../src/render/hd2d/plant_sprites.js";
+import { shapeOf, paintPlant } from "../src/render/hd2d/plant_sprites.js";
+import { ZONE_SCENES } from "../src/render/zone_packs/index.js";
+import { themeOf } from "../src/render/ground.js";
+import { vertexNormals } from "../src/render/hd2d/three_measured.js";
 
 const content = sharedContent();
 const zone = content.get("zone.pivotlight");
@@ -200,5 +203,97 @@ export default retire("hd2d_zone_pivotlight", {
       }
     }
     t.ok(!bad.length, bad.slice(0, 8).join("\n    "));
+  },
+
+  // ── 第六輪樞光庭美術（量測地形的三間房；舊的手做房間 pivot_* 不變） ──
+
+  "舊房間用的地形圖樣一個像素都沒變（moss、rock、face、rockface、cliff、deep 的雜湊釘在第六輪之前）；量測地形用自己的 m- 圖樣": (t) => {
+    const sc = ZONE_SCENES.pivotlight, T = themeOf({ theme: "pivotlight" });
+    const PINNED = { moss: 3129620705, rock: 3742955968, face: 1019316992, rockface: 209835759, cliff: 791288003, deep: 2534809997 }; // d03e30c 的 terrainPixel
+    for (const [k, want] of Object.entries(PINNED)) {
+      let h = 2166136261;
+      for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) for (const v of sc.terrainPixel(T, k, x, y)) { h ^= Math.round(v); h = Math.imul(h, 16777619) >>> 0; }
+      t.eq(h, want, `${k} 的圖樣`);
+    }
+    for (const k of ["ground", "rock", "low", "deep", "face"]) t.ok(sc.measured.kinds[k].startsWith("m-"), `${k} → ${sc.measured.kinds[k]}`);
+  },
+
+  "量測地形的圖樣不是方格紙、沒有黑線：岩塊頂面是不規則的切石板（縫是暗一階的石色）、45° 的坡貼切石層、虛空的底有星點；岩塊 > 地面 > 低處 > 虛空": (t) => {
+    const sc = ZONE_SCENES.pivotlight, m = sc.measured, T = themeOf({ theme: "pivotlight" });
+    t.ok(m.faceNy > Math.SQRT1_2, `faceNy ${m.faceNy}：比 45° 的法線高度分量（0.707）大`);
+    const px = (k) => { const out = []; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) out.push(sc.terrainPixel(T, k, x, y)); return out; };
+    const lumOf = (p) => p[0] * 0.3 + p[1] * 0.55 + p[2] * 0.15, avg = (k) => px(k).reduce((a, p) => a + lumOf(p), 0) / 4096;
+    for (const k of [m.kinds.rock, m.kinds.ground, m.kinds.face]) {
+      const darkest = Math.min(...px(k).map(lumOf));
+      t.ok(darkest >= 30, `${k} 最暗的像素 ${darkest.toFixed(1)}：縫不是近黑的線（舊的方形石板縫是 ${lumOf([18, 21, 40]).toFixed(1)}）`);
+    }
+    // 不是方格：舊的 moss 每 16 像素一整排縫（同一排 64 個像素全是縫色）；m-rock 沒有一整排或一整欄同色
+    const rock = px(m.kinds.rock), sameRow = (y) => rock.slice(y * 64, y * 64 + 64).every((p) => p.join() === rock[y * 64].join()), sameCol = (x) => [...Array(64).keys()].every((y) => rock[y * 64 + x].join() === rock[x].join());
+    t.ok(![...Array(64).keys()].some((i) => sameRow(i) || sameCol(i)), "岩塊頂面沒有整排、整欄的直縫（不是方格）");
+    const stars = px(m.kinds.deep).filter((p) => lumOf(p) > 90).length;
+    t.ok(stars >= 10 && stars < 120, `虛空的底的星點 ${stars} 個`);
+    t.ok(avg(m.kinds.rock) > avg(m.kinds.ground) && avg(m.kinds.ground) > avg(m.kinds.low) && avg(m.kinds.low) > avg(m.kinds.deep), "岩塊 > 地面 > 低處 > 虛空");
+  },
+
+  "量測地形的岩坡貼得到切石層：門廊東邊的岩丘（地板旁邊最陡 45°）兩成以上的頂點陡到貼切石層，預設的門檻（約 52°）比現在少": (t) => {
+    const ter = sceneryOf(PORCH).sc.terrain, n = vertexNormals(ter.heights, ter.cols, ter.rows, ter.cell), faceNy = ZONE_SCENES.pivotlight.measured.faceNy;
+    let slope = 0, now = 0, before = 0;
+    for (let i = 0; i < ter.heights.length; i++) {
+      if (ter.walk[i] || ter.dist[i] < 0.6 || ter.dist[i] > 4 || ter.heights[i] < 1) continue;
+      slope++;
+      if (n[i * 3 + 1] < faceNy) now++;
+      if (n[i * 3 + 1] < 0.62) before++; // three_measured.js 的預設 FACE_NY
+    }
+    t.ok(ter.measured && slope > 150 && now / slope > 0.2 && now > before * 1.5, `門廊的岩坡 ${slope} 個頂點：貼切石層 ${now}（預設的門檻 ${before}）`);
+  },
+
+  "門廊視覺包的植物照位置放、畫成樞光庭的樣子：樹與灌木走色盤的 painter（切石柱幹＋多面晶冠、多面石叢），不是森林的圓樹冠；外框超過 24 單位的地標「樹」不放": (t) => {
+    const { sc } = sceneryOf(PORCH), pal = ZONE_SCENES.pivotlight.plants;
+    const measured = sc.trees.filter((b) => /^(m|mf|lm):/.test(b.id));
+    t.ok(measured.filter((b) => b.kind === "shrub").length >= 300 && measured.filter((b) => b.kind === "tree").length >= 50, `門廊的量測植物：灌木 ${measured.filter((b) => b.kind === "shrub").length}、樹 ${measured.filter((b) => b.kind === "tree").length}`);
+    const { painter, ...noPainter } = pal;
+    for (const [fam, w, h] of [["unclassified", 1.4, 2.5], ["unclassified", 1.1, 0.7], ["tree", 5, 4.7], ["tree", 4.2, 9]]) {
+      const kind = shapeOf(fam, w, h), own = painter(kind, w, h, 3, pal), a = paintPlant(fam, w, h, 3, pal).buf, b = paintPlant(fam, w, h, 3, noPainter).buf;
+      t.ok(own && a.data.join() !== b.data.join(), `${fam} ${w}×${h}（${kind}）用樞光庭的畫法`);
+      t.ok(a.w <= Math.round(w * 16) + 2 && a.h <= Math.round(h * 16) + 2, `${fam} ${w}×${h} 畫在量到的大小以內（${a.w}×${a.h}）`);
+    }
+    t.eq(painter("grass", 0.3, 0.5, 1, pal), null, "草照預設的畫法（一像素寬的葉片）");
+    const marks = visualOf(PORCH).landmarks, extent = (b) => { const [ax, ay, bx, by] = marks[Number(b.id.slice(3))].b; return Math.max(bx - ax, by - ay); };
+    const lm = sc.trees.filter((b) => b.id.startsWith("lm:"));
+    t.ok(lm.every((b) => extent(b) <= 24), `放了外框 ${lm.map((b) => `${b.id} ${extent(b).toFixed(0)}`).join("、")} 的地標樹`);
+    t.ok(marks.some((l) => l.k === "tree" && Math.max(l.b[2] - l.b[0], l.b[3] - l.b[1]) > 24), "門廊真的有上百單位的「樹」網格");
+  },
+
+  "量測的首領房：虛空裡照舊有幾根方石柱（壓進地形、鏡頭那一側頂端在地板以下、空隙看得出來），柱子不跨兩座島（終局島的地板跟場地差一百單位，跨過去會變成一道牆）": (t) => {
+    const { sc } = sceneryOf(BOSS), ter = sc.terrain;
+    t.ok(ter.measured && !ter.fieldFits, "首領房是量測地形、地板是網格的島");
+    const navAt = (x, y) => ter.navRef[vertexOf(ter, x, y)];
+    const marks = visualOf(BOSS).landmarks.filter(({ f, k, b: [ax, ay, bx, by, lo, hi] }) => !f && ["rock", "wall", "floor", "structure"].includes(k) && Math.max(bx - ax, by - ay) <= 24
+      && hi >= navAt((ax + bx) / 2, (ay + by) / 2) - 14 && lo <= navAt((ax + bx) / 2, (ay + by) / 2) + 12); // 同 measured_terrain.js 真的會壓進地形的地標
+    const inMark = (x, y) => marks.some(({ b: [ax, ay, bx, by] }) => x >= ax - 0.5 && x <= bx + 0.5 && y >= ay - 0.5 && y <= by + 0.5);
+    let voidN = 0, spire = 0, bad = 0, high = [];
+    for (let k = 0; k < ter.dist.length; k++) {
+      if (ter.walk[k] || ter.dist[k] < 5.5 || ter.dist[k] > 14) continue;
+      voidN++;
+      if (ter.mat[k]) { spire++; if (!ter.rise[k] && ter.heights[k] > -0.2) bad++; }
+      if (ter.heights[k] > 1.6) { const x = ter.x0 + (k % ter.cols) * ter.cell, y = ter.y0 + Math.floor(k / ter.cols) * ter.cell; if (!inMark(x, y)) high.push(`(${x}, ${y}) ${ter.heights[k].toFixed(1)}`); } // 視覺包自己壓進來的地標（終局島西北角那一塊）不算
+    }
+    t.ok(spire > 300, `虛空裡的方石柱 ${spire} 個頂點`);
+    t.ok(spire / voidN < 0.3, `空隙看得出來：方石柱 ${spire}／虛空 ${voidN}`);
+    t.eq(bad, 0, "鏡頭那一側的方石柱頂端在地板以下");
+    t.ok(!high.length, `虛空裡沒有高過地板 1.6 的東西（跨島的柱子）：${high.slice(0, 5).join("、")}`);
+    for (const room of [START, PORCH]) { // 起點房、門廊視覺包量到了真的地面：不加方石柱（只有視覺包的岩塊與擺放資料的大石）
+      const base = sceneryOf(room).sc.terrain;
+      t.ok(base.measured, `${room} 是量測地形`);
+    }
+  },
+
+  "霧照房間給：手做的舊房間照舊（0.85、暗靛）；量測的起點房、門廊往下最多 0.6（南邊往下的岩塊看得到）；首領房的虛空維持暗靛、0.75": (t) => {
+    const fogOf = (room) => describeView(emptyRoom({ room, seed: 1, encounter: "none" }), 1).post.fog;
+    const old = fogOf("room.pivot_gate"), start = fogOf(START), boss = fogOf(BOSS);
+    t.eq(old.belowMax, 0.85, "舊房間的往下的霧");
+    t.eq(JSON.stringify(old.color), JSON.stringify([0.08, 0.09, 0.2]), "舊房間的霧色");
+    t.ok(start.belowMax <= 0.6 && start.color[2] > start.color[0], `起點房的霧 ${JSON.stringify(start)}`);
+    t.ok(boss.belowMax > start.belowMax && boss.belowMax < old.belowMax && boss.color[2] < 0.25, `首領房的霧 ${JSON.stringify(boss)}`);
   },
 });
