@@ -143,7 +143,7 @@ function terrainPixel(T, kind, x, y) {
 
 const TAU = Math.PI * 2;
 /** 石壁的四階石色（暗 → 亮）：低飽和、偏靛的灰（INK_STONE；規格「低飽和淺灰色石上有靛痕」）。 */
-const M_FACE = [[24, 23, 42], [44, 42, 68], [63, 60, 90], [88, 84, 116]];
+const M_FACE = [[32, 30, 53], [45, 43, 69], [58, 55, 84], [76, 72, 102]]; // 縫與石面的對比壓低（大片岩坡上一層一層的縫不會太搶眼）
 /** 大石頂面的三階石色＋苔。 */
 const M_ROCK = [[50, 48, 76], [64, 61, 92], [82, 78, 110]], M_MOSS = [38, 42, 70];
 /** 靛痕（往下流的墨跡、石縫）。 */
@@ -155,7 +155,7 @@ const M_TRACE = [36, 31, 66], M_TRACE_DARK = [26, 22, 50];
  *   m-rock＝岩塊（地標壓進來的大石）頂面：三階的石面夾幾塊苔、偶爾一道墨色的裂；
  *   m-ground＝平緩的地面：暗的靛色苔地，低對比、沒有亮的碎石點（大片平地上不會看出 64 像素一格的重複）；
  *   m-pool＝低處（比地板低 1.2 以上的淺窪，原作是一片墨水的池面；量不到的不明地面也是）：近黑的靛色水面，一段一段斷開的細波紋、偶爾一點月光；
- *   m-deep＝很深的地方（地形底面，往下 6 單位以上）：墨色的深淵，大片慢慢暈開的墨色濃淡——比霧亮一點，看得出形狀，不是一片黑。
+ *   m-deep＝很深的地方（地形底面、深坑，往下 4.5 單位以上）：墨色的深淵，細碎的墨色濃淡、偶爾一點月光——比霧亮一點，看得出形狀，不是一片黑。
  */
 function measuredPixel(T, kind, x, y) {
   const fine = hash2(x >> 1, y >> 1, 501);
@@ -171,12 +171,14 @@ function measuredPixel(T, kind, x, y) {
   if (kind === "m-pool") {
     const k = 0.82 + hash2(x >> 4, y >> 4, 521) * 0.12 + hash2((x + 8) >> 3, (y + 8) >> 3, 523) * 0.08;
     const ripple = (y + 2.5 * Math.sin((x / 32) * TAU + hash2(y >> 4, 0, 525) * TAU) + 64) % 16;
-    if (ripple < 1 && hash2(x >> 3, y >> 4, 527) > 0.45) return hash2(x, y, 529) > 0.97 ? [74, 68, 112] : [40, 36, 70]; // 斷開的細波紋、偶爾一點月光
-    return [17 * k, 15 * k, 32 * k];
+    if (ripple < 1 && hash2(x >> 3, y >> 4, 527) > 0.45) return hash2(x, y, 529) > 0.96 ? [104, 96, 150] : [56, 51, 96]; // 斷開的細波紋、偶爾一點月光
+    return [28 * k, 25 * k, 52 * k];
   }
   if (kind === "m-deep") {
-    const v = 0.5 + 0.22 * Math.sin((x / 64 + 0.25 * Math.sin((y / 64) * TAU)) * TAU) + 0.18 * Math.sin((y / 32 + 0.2 * Math.sin((x / 32) * TAU)) * TAU) + (fine - 0.5) * 0.2;
-    return v > 0.72 ? [30, 27, 54] : v > 0.5 ? [23, 21, 43] : v > 0.3 ? [18, 16, 34] : [13, 12, 26];
+    // 墨色的濃淡：8 像素與 4 像素兩層的斑（低對比、沒有一整格大小的圓斑：大片墨淵上看不出 64 像素一格的重複）
+    const v = hash2(x >> 3, y >> 3, 543) * 0.5 + hash2(x >> 2, (y + (x >> 3)) >> 2, 545) * 0.3 + fine * 0.2;
+    if (hash2(x, y, 541) > 0.996) return [92, 84, 136]; // 很遠的一點月光
+    return v > 0.68 ? [42, 38, 72] : v > 0.45 ? [36, 32, 63] : v > 0.25 ? [31, 28, 55] : [27, 24, 48];
   }
   // m-ground：暗的靛色苔地（兩三階、低對比）、零星的暗碎石
   const n = (hash2(x >> 3, y >> 3, 531) + hash2(x >> 2, y >> 2, 533)) / 2;
@@ -187,14 +189,14 @@ function measuredPixel(T, kind, x, y) {
 /** 量測地形「往下很深的墨淵」從這麼低（單位，跟地板比）開始、離地板至少這麼遠才立墨柱；每 DEEP_STEP 單位一個候選點。 */
 const DEEP_BELOW = -6, DEEP_DIST = 3, DEEP_STEP = 4;
 /**
- * 量測地形的墨淵（地形底面）：照雜湊稀稀立幾根從墨裡伸出來的墨柱（1 成）——擺放資料的物件格式（placeObjects 用）。
+ * 量測地形的墨淵（地形底面）：照雜湊稀稀立幾根從墨裡伸出來的墨柱（14%）——擺放資料的物件格式（placeObjects 用）。
  * 只是裝飾：不碰模擬、不改地形；離地板 DEEP_DIST 以上（頂端蓋進地板的由 scenery.js 的決定 41 拿掉）。
  */
 function deepPillars(ter, seed) {
   const out = [], { cell, x0, y0, cols, rows } = ter;
   for (let gy = y0 + 1, j = 0; gy < y0 + (rows - 1) * cell - 1; gy += DEEP_STEP, j++) for (let gx = x0 + 1, i = 0; gx < x0 + (cols - 1) * cell - 1; gx += DEEP_STEP, i++) {
     const x = gx + (hash2(i, j, seed + 81) - 0.5) * DEEP_STEP * 0.8, y = gy + (hash2(i, j, seed + 82) - 0.5) * DEEP_STEP * 0.8, k = vertexAt(ter, x, y);
-    if (k < 0 || ter.walk[k] || ter.heights[k] > DEEP_BELOW || ter.dist[k] < DEEP_DIST || hash2(i, j, seed + 83) > 0.1) continue;
+    if (k < 0 || ter.walk[k] || ter.heights[k] > DEEP_BELOW || ter.dist[k] < DEEP_DIST || hash2(i, j, seed + 83) > 0.14) continue;
     out.push({ k: "pillar", n: "DeepInkPillar", x, y, w: 1 + hash2(j, i, seed + 84) * 0.6, d: 1, a: 0, h: 4 + hash2(i, j, seed + 85) * 6, b: 0 });
   }
   return out;
@@ -208,7 +210,7 @@ const LIGHT = { fog: { color: [0.075, 0.07, 0.14], max: 0.5, belowMax: 0.82 }, d
  * 量測地形的房間（原版房間）：往下很深的地方（0019、0024、0025、0189 低到 −14 以下）原本被 0.82 的近黑霧整片吃掉＝一大片黑（規格：不能用大面積黑暗蓋住地形）。
  * 霧偏靛紫、亮一點、往下最多 0.6：墨淵的濃淡與墨柱看得出來，越深越朦朧。
  */
-const MEASURED_LIGHT = { fog: { color: [0.09, 0.085, 0.17], max: 0.45, belowMax: 0.6 }, dof: { pitNear: 3, pitFar: 10 } };
+const MEASURED_LIGHT = { fog: { color: [0.15, 0.13, 0.27], max: 0.4, belowMax: 0.6 }, dof: { pitNear: 3, pitFar: 10 } };
 
 /** 草叢的顏色（4 組 × 3 階：暗、中、亮；第 4 組是陽光下）：夜裡的靛紫草。 */
 const TUFTS = [
@@ -265,8 +267,8 @@ export const INK_SCENE = {
   },
   terrainPixel,
   // 量測地形（three_measured.js）：45° 的岩坡也貼石壁的圖樣（原本 52° 以上才貼，岩坡都是一片平的雜點）；每種頂點用靛痕庭自己的圖樣（m-…，舊房間的 relief 不變）；
-  // 低處（淺窪＝原作的墨池）是墨水的池面、往下 6 單位以上是墨淵
-  measured: { faceNy: 0.8, kinds: { ground: "m-ground", rock: "m-rock", low: "m-pool", deep: "m-deep", face: "m-face" }, deepBelow: 6 },
+  // 低處（淺窪＝原作的墨池）是墨水的池面、往下 4.5 單位以上是墨淵
+  measured: { faceNy: 0.8, kinds: { ground: "m-ground", rock: "m-rock", low: "m-pool", deep: "m-deep", face: "m-face" }, deepBelow: 4.5 },
   relief: inkRelief,
   structureColors: STRUCTURE_COLORS,
   clutter: { tufts: TUFTS, extra: pebbles },
