@@ -13,6 +13,7 @@ import { createRenderer } from "../src/render/renderer.js";
 import { autopilot } from "../src/bot/autopilot.js";
 import { withFixedRandom } from "../tools/fx_compare/recorder.mjs";
 import { createRenderRig } from "./render_rig.mjs";
+import { frozen1_10, write1_10 } from "./hd2d_1_10.mjs";
 import { sharedContent, emptyRoom, bossArena, idle, startingGear, placeEnemy } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 
@@ -135,13 +136,20 @@ export default {
       const backend = fakeBackend();
       const view = createHd2dView(rig.makeCanvas(), { assets: ASSETS_DEFAULT, content, backend });
       const both = (fn) => { fn(old); fn(view); };
+      // G 段（#50）：舊畫面每個 tick 的預警凍結成 tests/hd2d_1_10/telegraphs_warden.json（WRITE_1_10=1 時重寫），之後新畫面只跟這份比
+      const key = (l) => JSON.stringify([...l].sort((m, n) => String(m[0]).localeCompare(String(n[0]))));
+      const want = process.env.WRITE_1_10 ? null : frozen1_10("telegraphs_warden"), olds = [];
+      let step = 0;
       const compare = (tick) => {
         // 持續區域的外框是畫面自己編的號（舊畫面的編號整個行程共用），只比形狀
         const was = [...old.internals.rc.vfx.telegraphs.values()].map((x) => [x.zone ? "zone" : x.areaId, x.shape]);
+        olds.push(key(was));
+        if (want) t.ok(want[step] === key(was), `第 ${tick} tick：舊畫面跟凍結的答案不一樣`);
+        const expect = want ? want[step] : key(was);
+        step++;
         const now = backend.last.telegraphs.filter((x) => x.source !== "charge").map((x) => [x.source === "zone" ? "zone" : x.id, x.shape]);
-        const key = (l) => JSON.stringify([...l].sort((m, n) => String(m[0]).localeCompare(String(n[0]))));
-        t.ok(key(was) === key(now), `第 ${tick} tick：預警不一樣\n      舊畫面：${key(was).slice(0, 300)}\n      新畫面：${key(now).slice(0, 300)}`);
-        return was.length;
+        t.ok(expect === key(now), `第 ${tick} tick：預警不一樣\n      1.10：${expect.slice(0, 300)}\n      新畫面：${key(now).slice(0, 300)}`);
+        return JSON.parse(expect).length;
       };
       withFixedRandom(() => {
         both((r) => { r.setWorld(world); r.render(world, DT, "game"); });
@@ -174,6 +182,7 @@ export default {
         }
         t.ok(ticks >= 29 && ticks <= 31, `持續 0.5 秒的區域外框大約 30 幀後收掉（${ticks}）`);
         t.eq(backend.last.telegraphs.filter((x) => x.source === "zone").length, 0);
+        if (process.env.WRITE_1_10) write1_10("telegraphs_warden", olds);
       }, { always: true });
     } finally { rig.restore(); }
   },

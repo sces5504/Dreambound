@@ -35,6 +35,9 @@ function stage({ enemies = [{ id: "enemy.slatepincer", dx: 3, dy: -1 }, { id: "e
   return { world, view, backend, foes, frame, done: () => fake.restore() };
 }
 
+/** 1.10 舊畫面量的「頭頂離腳下幾像素」（舊的 draw_world.js headTopOf：待機姿勢的精靈高度 × 放大）：獨立的答案。
+ *  G 段（#50）刪舊畫面之前量好凍結在這裡（小頭目放大 1.2 倍）。 */
+const HEAD_TOPS_1_10 = { "enemy.slatepincer": 30, "enemy.mossbladder": 36 };
 /** 舊畫面量的「頭頂離腳下幾像素」（draw_world.js headTopOf：待機姿勢的精靈高度 × 放大）：獨立的答案。 */
 function oldHeadTops(world, ids) {
   const rig = createRenderRig();
@@ -81,7 +84,9 @@ export default {
     const s = stage();
     try {
       for (const e of s.foes) e.hp = Math.round(e.maxHp / 2);
-      const heads = oldHeadTops(s.world, s.foes.map((e) => e.id));
+      const live = oldHeadTops(s.world, s.foes.map((e) => e.id));
+      for (const e of s.foes) t.eq(live.get(e.id), HEAD_TOPS_1_10[e.contentId], `${e.contentId}：舊畫面跟凍結的頭頂高度一樣`);
+      const heads = new Map(s.foes.map((e) => [e.id, HEAD_TOPS_1_10[e.contentId]]));
       const check = (label, desc) => {
         for (const e of s.foes) {
           const bar = marks(desc, "hp").find((i) => i.id === e.id);

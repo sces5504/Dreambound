@@ -4,7 +4,7 @@
 import { DT, drainEvents } from "../src/sim/world.js";
 import { ASSETS_DEFAULT } from "../src/content/assets.js";
 import { createHd2dView } from "../src/render/hd2d/view.js";
-import { createAmbient, fireflyAt } from "../src/render/ambient.js";
+import { planAmbient, fireflyAt } from "../src/render/ambient.js";
 import { planGround } from "../src/render/ground_plan.js";
 import { themeOf, BORDER } from "../src/render/ground.js";
 import { sharedContent, emptyRoom, idle, advance } from "./arena.mjs";
@@ -23,8 +23,18 @@ function frames(world, n = 1) {
     return { desc: backend.last, time: view.camera.time };
   } finally { fake.restore(); }
 }
-/** 1.10 的那一份（舊畫面 renderer.js：createAmbient(world, 地面圖)；地面圖的光池＝ground_plan.js）。 */
-const oldAmbient = (world) => createAmbient(world, planGround(world.room, world.roomSeed >>> 0, themeOf(world.room), { BORDER }));
+/** 1.10 的那一份：螢火蟲與光柱＝planAmbient(world, 地面圖)（地面圖的光池＝ground_plan.js）；
+ *  螢火蟲的光＝舊畫面 createAmbient 的 addLights（G 段刪舊畫面時把規則抄在這裡：亮到 0.5 以上、半徑 1.3、強度 0.25 × 亮度）。 */
+const oldAmbient = (world) => {
+  const a = planAmbient(world, planGround(world.room, world.roomSeed >>> 0, themeOf(world.room), { BORDER }));
+  const addLights = (time, lightAt) => {
+    for (const f of a.fireflies) {
+      const { x, y, blink } = fireflyAt(f, time, a.rise, world.room.h);
+      if (blink > 0.5) lightAt(x, y, 1.3, f.hue.map((v) => v / 255), 0.25 * blink);
+    }
+  };
+  return { ...a, addLights };
+};
 const room = (zoneId, pool = "combat") => content.get(zoneId).params.roomPools[pool][0];
 
 export default {

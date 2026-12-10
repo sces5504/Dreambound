@@ -15,6 +15,7 @@ import { cocAt, footOf, lightSpot, DOF } from "../src/render/hd2d/post_desc.js";
 import { zoneScenery } from "./hd2d_zone_rules.mjs";
 import { withFixedRandom } from "../tools/fx_compare/recorder.mjs";
 import { createRenderRig } from "./render_rig.mjs";
+import { frozen1_10, write1_10 } from "./hd2d_1_10.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 import { sharedContent, enemyArena, bossArena, skillArena, advance, idle } from "./arena.mjs";
 
@@ -30,7 +31,7 @@ const SCENES = {
 
 /** 兩份一樣的房間：一份給舊畫面、一份給新畫面，同樣的自動駕駛。每個 tick 記下兩邊的畫面回饋。who＝多人的 who（假裝每個事件都是隊友的）。
  *  inject(i, world)＝第 i 個 tick 另外塞進去的事件（兩邊一樣；例：首領倒下——自動駕駛不一定打得倒）。 */
-async function feedbackRun(scene, ticks, who = null, inject = () => []) {
+async function feedbackRun(name, scene, ticks, who = null, inject = () => []) {
   const rig = createRenderRig();
   rig.install();
   const fake = installFakeWindow();
@@ -60,6 +61,10 @@ async function feedbackRun(scene, ticks, who = null, inject = () => []) {
         seen.flash = Math.max(seen.flash, old.juice.flash); seen.aberration = Math.max(seen.aberration, old.juice.aberration);
         seen.shake = Math.max(seen.shake, old.shake); seen.lights = Math.max(seen.lights, old.lights.length); seen.wave += old.juice.wave ? 1 : 0;
       }
+      // G 段（#50）：舊畫面的答案凍結成 tests/hd2d_1_10/<name>.json（WRITE_1_10=1 時重寫），之後新畫面只跟這份比
+      if (process.env.WRITE_1_10) write1_10(name, out.map((o) => o.old));
+      const want = frozen1_10(name);
+      for (const o of out) if (JSON.stringify(o.old) !== JSON.stringify(want[o.tick])) throw new Error(`${name} 第 ${o.tick} tick：舊畫面跟凍結的答案不一樣`);
       return { out, seen };
     }, { always: true });
   } finally { fake.restore(); rig.restore(); }
@@ -115,18 +120,18 @@ export default {
   },
 
   async "畫面回饋跟 1.10 一樣：暮穗林一般戰鬥（白閃、色差、震動、暫時光源每個 tick 都一樣）"(t) {
-    const { out, seen } = await feedbackRun("combat", 600);
+    const { out, seen } = await feedbackRun("feedback_combat", "combat", 600);
     t.ok(seen.shake > 0 && seen.lights > 0, `這個場景應該有震動與暫時光源（${JSON.stringify(seen)}）`);
     for (const { tick, old, now } of out) t.eq(now, old, `第 ${tick} tick 的畫面回饋跟舊畫面不一樣`);
   },
   async "畫面回饋跟 1.10 一樣：裂冠首領戰（打倒首領的大白閃、色差、衝擊波）"(t) {
     const bossDown = (i, w) => { const b = w.entities.find((e) => e.boss); return i === 500 && b ? [{ kind: "death", team: "enemy", targetId: b.id, x: b.x, y: b.y, boss: true }] : []; };
-    const { out, seen } = await feedbackRun("boss", 700, null, bossDown);
+    const { out, seen } = await feedbackRun("feedback_boss", "boss", 700, null, bossDown);
     t.ok(seen.flash > 0.3 && seen.aberration > 0 && seen.wave > 0, `應該出現首領倒下的白閃、色差、衝擊波（${JSON.stringify(seen)}）`);
     for (const { tick, old, now } of out) t.eq(now, old, `第 ${tick} tick 的畫面回饋跟舊畫面不一樣`);
   },
   async "多人：隊友造成的回饋一樣只留一點點"(t) {
-    const { out, seen } = await feedbackRun("boss", 600, { mate: true });
+    const { out, seen } = await feedbackRun("feedback_mate", "boss", 600, { mate: true });
     t.ok(seen.shake > 0, "應該有震動");
     for (const { tick, old, now } of out) t.eq(now, old, `第 ${tick} tick 的畫面回饋跟舊畫面不一樣`);
   },
