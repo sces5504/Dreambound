@@ -18,7 +18,7 @@ export const INTRUDE_MAX = 0.5;
 const EXIT_CLEAR = { x: 3, y: 4 };
 
 /**
- * ctx＝scenery.js 的建景物狀態（terrain、atlas、trees、frames）；vis＝visual_data.js 的這間房；pal＝區域主題的色盤（沒給＝暮穗林）。
+ * ctx＝scenery.js 的建景物狀態（terrain、atlas、trees、frames）；vis＝visual_data.js 的這間房；pal＝區域主題的色盤（沒給＝暮穗林；選用 noFlip＝不左右翻、marginFill: false＝範圍外不補）。
  * 回傳放了幾個。沒畫的（沒有原型尺寸的）記在 ctx.measuredSkipped。
  */
 export function plantMeasured(ctx, vis, { pal = FOREST_PLANTS, theme = "forest" } = {}) {
@@ -40,7 +40,7 @@ export function plantMeasured(ctx, vis, { pal = FOREST_PLANTS, theme = "forest" 
     const make = (k) => { // k＝縮小的比例（1＝原大小）：{ w, h, build（真的畫、記進貼圖集） }
       const hs = Math.max(0.3, Math.round((hs0 * k) / SIZE_STEP) * SIZE_STEP), ws = Math.max(0.3, Math.round((ws0 * Math.max(0.7, k)) / SIZE_STEP) * SIZE_STEP);
       const w2 = Math.max(P.w, P.d) * ws, h2 = P.h * hs;
-      return { w: w2, h: h2, build: () => billboard(useCell(ctx, `plant|${theme}|${p.proto}|${ws.toFixed(2)}|${hs.toFixed(2)}|${v}`, () => paintPlant(P.family, w2, h2, v * 31 + p.proto.length, tintFor(pal, p.proto))), { id: `m:${i}`, kind: kindOf(P.family, w2, h2), foot: { x: p.x, y: p.y }, footH: ter.heightAt(p.x, p.y), px: PX, flipX: hash2(i, 3, 19) > 0.5, shade: shadeAt(ter, p.x, p.y) }) };
+      return { w: w2, h: h2, build: () => billboard(useCell(ctx, `plant|${theme}|${p.proto}|${ws.toFixed(2)}|${hs.toFixed(2)}|${v}`, () => paintPlant(P.family, w2, h2, v * 31 + p.proto.length, tintFor(pal, p.proto))), { id: `m:${i}`, kind: kindOf(P.family, w2, h2), foot: { x: p.x, y: p.y }, footH: ter.heightAt(p.x, p.y), px: PX, flipX: !pal.noFlip && hash2(i, 3, 19) > 0.5, shade: shadeAt(ter, p.x, p.y) }) };
     };
     const b = fitSouth(ter, make, { x: p.x, y: p.y });
     if (!b) return drop(ctx, `m:${i}`, p, "south");
@@ -76,7 +76,7 @@ const MARGIN_STEP = 2.2, MARGIN_FILL = 0.5, MARGIN_REACH = 14; // 約每平方�
  */
 function fillMargin(ctx, vis, { pal, theme, taken, blocksExit }) {
   const ter = ctx.terrain, src = vis.instances.map((p, i) => ({ p, i, P: vis.protoOf(p.proto) })).filter((o) => o.P && o.P.h * o.p.hs >= 0.8);
-  if (!src.length) return;
+  if (!src.length || pal.marginFill === false) return; // 色盤的 marginFill: false（選用）＝範圍外不補（風桅群島：範圍外是雲海，不是地）
   const inPack = (x, y) => vis.fields.some((f) => x >= f.x0 && y >= f.y0 && x <= f.x0 + (f.cols - 1) * f.cell && y <= f.y0 + (f.rows - 1) * f.cell);
   const x0 = ter.x0, y0 = ter.y0, x1 = ter.x0 + (ter.cols - 1) * ter.cell, y1 = ter.y0 + (ter.rows - 1) * ter.cell;
   let n = 0;
@@ -95,7 +95,7 @@ function fillMargin(ctx, vis, { pal, theme, taken, blocksExit }) {
     const make = (k) => {
       const hs = Math.max(0.3, Math.round((hs0 * k) / SIZE_STEP) * SIZE_STEP), ws = Math.max(0.3, Math.round((ws0 * Math.max(0.7, k)) / SIZE_STEP) * SIZE_STEP);
       const w2 = Math.max(P.w, P.d) * ws, h2 = P.h * hs;
-      return { w: w2, h: h2, build: () => billboard(useCell(ctx, `plant|${theme}|${p.proto}|${ws.toFixed(2)}|${hs.toFixed(2)}|${v}`, () => paintPlant(P.family, w2, h2, v * 31 + p.proto.length, tintFor(pal, p.proto))), { id, kind: kindOf(P.family, w2, h2), foot: { x, y }, footH: ter.heightAt(x, y), px: PX, flipX: hash2(j, 5, 41) > 0.5, shade: shadeAt(ter, x, y) }) };
+      return { w: w2, h: h2, build: () => billboard(useCell(ctx, `plant|${theme}|${p.proto}|${ws.toFixed(2)}|${hs.toFixed(2)}|${v}`, () => paintPlant(P.family, w2, h2, v * 31 + p.proto.length, tintFor(pal, p.proto))), { id, kind: kindOf(P.family, w2, h2), foot: { x, y }, footH: ter.heightAt(x, y), px: PX, flipX: !pal.noFlip && hash2(j, 5, 41) > 0.5, shade: shadeAt(ter, x, y) }) };
     };
     const b = fitSouth(ter, make, { x, y });
     if (b) ctx.trees.push(b);
