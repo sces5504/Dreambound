@@ -1,6 +1,6 @@
 // HD-2D 的量測地形（第六輪，全房間視覺包）：照原生地形高度＋靜態地標的高度長地形，不再用「邊緣往上／往下」的推論（docs/HD2D.md 決定 36）。純資料，node 裡可以跑。
 // 呼叫者：scenery.js（這間房有視覺資料時，取代 terrain.js 的 buildTerrain）；回傳的欄位同 buildTerrain，three_scenery.js 照 measured＝true 用平滑的著色。
-// 規則：可走格是平的（模擬的地板，高度 0）；外面＝量到的高度 − 附近邊界的導航高度，往外一小段平順接上；沒資料的地方照最近的有資料的點（不補成深坑）；鏡頭那一側壓在視線下面。
+// 規則：可走格是平的（模擬的地板，高度 0）；外面＝量到的高度 − 附近邊界的導航高度，往外一小段平順接上；沒資料的地方＝低一點的不明地面（不補成深坑或牆）；鏡頭那一側壓在視線下面。
 
 import { terrainGrid, losCap, shadeOf } from "./terrain.js";
 
@@ -10,10 +10,14 @@ const FLAT_TO = 0.3, BLEND_TO = 1.1;
 const LIP = 1.0;
 /** 被地板包住的障礙在地形裡最高多高（單位）。 */
 const ENCLOSED_MAX = 0.35;
+/** 沒資料的地方比地板低多少（單位）。 */
+const UNKNOWN_DROP = -1.6;
 /** 往下最深畫到這裡（單位；更深的交給霧）。 */
 const DEEPEST = -14;
-/** 地標的外框比這個大（單位）＝背景的大平面或整片網格，不壓進地形。 */
-const HUGE = 90;
+/** 地標的底比地板高這麼多（單位）＝天花板或遠景，不壓。 */
+const TALL = 12;
+/** 地標的外框比這個大（單位）＝背景的大平面或整片網格（外框只是包絡，裡面多半是空的，例：寂鐘原 0140），不壓進地形。 */
+const HUGE = 24;
 /** 地標的外框比這個小＝小東西（交給立牌，不壓進地形）。 */
 const TINY = 0.6;
 /** 壓進地形的地標種類（規格包的家族提示）。 */
@@ -32,10 +36,13 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 export function buildMeasuredTerrain(room, vis) {
   const G = terrainGrid(room), { cell, cols, rows, x0, y0, N, walk, dist, cone } = G;
   const navRef = navReference(G, vis, room);
-  const raw = new Float32Array(N), mat = new Uint8Array(N);
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) raw[r * cols + c] = vis.heightAt(x0 + c * cell, y0 + r * cell);
-  stampLandmarks(G, vis.landmarks, raw, mat);
-  fillGaps(raw, cols, rows);
+  const raw = new Float32Array(N).fill(NaN), mat = new Uint8Array(N);
+  // 地形欄位跟地板對不上（地板是另一層網格，例：樞光庭 0054 的島、地形在底下很遠）：不用地形，只用靠近地板高度的地標（DATA_CONTRACT「主框原生 heightFields 不能直接當成這塊 mesh 島的地板」）
+  const fieldFits = fieldMatchesFloor(G, vis, navRef);
+  if (fieldFits) for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) raw[r * cols + c] = vis.heightAt(x0 + c * cell, y0 + r * cell);
+  stampLandmarks(G, vis.landmarks, raw, mat, navRef);
+  // 沒資料的地方（地形的洞、欄位外）：不是深坑、也不是牆——地形配得上地板＝低一點的「不明地面」（暗、交給霧，記成待確認）；配不上＝島外的虛空
+  for (let i = 0; i < N; i++) if (raw[i] !== raw[i]) raw[i] = navRef[i] + (fieldFits ? UNKNOWN_DROP : DEEPEST);
 
   const heights = new Float32Array(N), cap = new Float32Array(N), low = new Uint8Array(N), msurf = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
@@ -65,7 +72,7 @@ export function buildMeasuredTerrain(room, vis) {
     const at = (c, r) => heights[r * cols + c];
     return (at(c0, r0) * (1 - tx) + at(c0 + 1, r0) * tx) * (1 - ty) + (at(c0, r0 + 1) * (1 - tx) + at(c0 + 1, r0 + 1) * tx) * ty;
   }
-  return { cell, x0, y0, cols, rows, heights, shade, walk, rise: G.rise, enclosed: G.enclosed, dist, heightAt, measured: true, msurf, navRef, raw, cap, mat, low };
+  return { cell, x0, y0, cols, rows, heights, shade, walk, rise: G.rise, enclosed: G.enclosed, dist, heightAt, measured: true, fieldFits, msurf, navRef, raw, cap, mat, low };
 }
 
 /**
@@ -99,7 +106,7 @@ function medianWalkHeight(vis, room) {
  * 靜態地標壓進地形（岩塊、牆、地板網格、結構）：外框裡照圓角的方形往中間升到它的頂（外框不是精確的形狀，邊緣收圓、不是方塊）。
  * 太大的（背景的大平面）、太小的（交給立牌）、樹（交給立牌）、沒分類的不壓。只取比原本的地形高的那部分。
  */
-function stampLandmarks({ cols, rows, cell, x0, y0 }, landmarks, raw, mat) {
+function stampLandmarks({ cols, rows, cell, x0, y0 }, landmarks, raw, mat, navRef) {
   for (const l of landmarks) {
     if (l.f || !STAMP_KINDS.has(l.k)) continue; // 不是主框的座標（終局島另一個框）、樹、沒分類的（unknown、decor：規格說不能憑外框生成山壁）：不壓
     const [ax, ay, bx, by, lo, hi] = l.b, w = bx - ax, d = by - ay;
@@ -108,6 +115,8 @@ function stampLandmarks({ cols, rows, cell, x0, y0 }, landmarks, raw, mat) {
     const c0 = Math.max(0, Math.floor((ax - x0) / cell)), c1 = Math.min(cols - 1, Math.ceil((bx - x0) / cell));
     const r0 = Math.max(0, Math.floor((ay - y0) / cell)), r1 = Math.min(rows - 1, Math.ceil((by - y0) / cell));
     const thin = hi - lo < 0.4; // 地板一類的薄網格：整片同高
+    const ref = navRef[Math.min(rows - 1, Math.max(0, Math.round((cy - y0) / cell))) * cols + Math.min(cols - 1, Math.max(0, Math.round((cx - x0) / cell)))];
+    if (hi < ref + DEEPEST || lo > ref + TALL) continue; // 整個在地板很下面（底下另一層）或很上面（天花板、遠景）：不壓
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
       const u = Math.abs((x0 + c * cell - cx) / Math.max(0.25, hx)), v = Math.abs((y0 + r * cell - cy) / Math.max(0.25, hy));
       const q = Math.pow(u ** 4 + v ** 4, 0.25); // 圓角方形的「半徑」：0 中心、1 外框
@@ -119,13 +128,15 @@ function stampLandmarks({ cols, rows, cell, x0, y0 }, landmarks, raw, mat) {
   }
 }
 
-/** 沒資料的頂點照最近的有資料的頂點（一層一層往外），不補成深坑也不跨洞拉平台；全部沒資料＝留 NaN（呼叫者當 0）。 */
-function fillGaps(raw, cols, rows) {
-  const N = raw.length, queue = [];
-  for (let i = 0; i < N; i++) if (raw[i] === raw[i]) queue.push(i);
-  if (!queue.length || queue.length === N) return;
-  for (let q = 0; q < queue.length; q++) {
-    const i = queue[q], c = i % cols;
-    for (const j of [c > 0 ? i - 1 : -1, c < cols - 1 ? i + 1 : -1, i - cols, i + cols]) if (j >= 0 && j < N && raw[j] !== raw[j]) { raw[j] = raw[i]; queue.push(j); }
+/** 地形欄位在可走格量到的高度跟導航高度差不多（中位數差 ≤ 3 單位）＝地板就在地形上；不然地板是另一層網格。 */
+function fieldMatchesFloor({ cols, rows, cell, x0, y0, walk }, vis, navRef) {
+  const d = [];
+  for (let r = 0; r < rows; r += 2) for (let c = 0; c < cols; c += 2) {
+    const i = r * cols + c;
+    if (!walk[i]) continue;
+    const h = vis.heightAt(x0 + c * cell, y0 + r * cell);
+    d.push(h === h ? Math.abs(h - navRef[i]) : 99);
   }
+  d.sort((a, b) => a - b);
+  return d.length > 0 && d[d.length >> 1] <= 3;
 }

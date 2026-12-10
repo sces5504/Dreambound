@@ -10,6 +10,8 @@ import { hash2 } from "../pixel.js";
 const SIZE_STEP = 0.15;
 /** 每個原型 × 大小幾個變體（同一種樹不會全部長得一樣）。 */
 const VARIANTS = 3;
+/** 正南邊（地板南邊、鏡頭那一側）只留這麼矮（單位）以下的擺件。 */
+const SOUTH_MAX_H = 2.2;
 /** 可走格上只放這麼矮（單位）以下的擺件（草、花）；模擬的地板上不會有樹。 */
 const FLOOR_MAX_H = 0.9;
 
@@ -26,6 +28,7 @@ export function plantMeasured(ctx, vis, { pal = FOREST_PLANTS, theme = "forest" 
     const ws = Math.max(0.3, Math.round(p.ws / SIZE_STEP) * SIZE_STEP), hs = Math.max(0.3, Math.round(p.hs / SIZE_STEP) * SIZE_STEP);
     const w = Math.max(P.w, P.d) * ws, h = P.h * hs;
     if (onWalk(ter, p.x, p.y) && h > FLOOR_MAX_H) return;
+    if (h > SOUTH_MAX_H && dueSouth(ter, p.x, p.y)) return; // 使用者 2026-12-10：正南邊（鏡頭那一側）很高的樹擋視野，拆掉（矮的留著）
     const v = Math.floor(hash2(i, p.proto.length, 17) * VARIANTS);
     const key = `plant|${theme}|${p.proto}|${ws.toFixed(2)}|${hs.toFixed(2)}|${v}`;
     const f = useCell(ctx, key, () => paintPlant(P.family, w, h, v * 31 + p.proto.length, tintFor(pal, p.proto)));
@@ -54,5 +57,7 @@ function vertex(ter, x, y) {
   const c = Math.round((x - ter.x0) / ter.cell), r = Math.round((y - ter.y0) / ter.cell);
   return c < 0 || r < 0 || c >= ter.cols || r >= ter.rows ? -1 : r * ter.cols + c;
 }
+/** 在不在地板的正南邊：那一欄最南的可走格再往南（terrain.js 的 rise＝0），而且不是可走格。 */
+const dueSouth = (ter, x, y) => { const k = vertex(ter, x, y); return k >= 0 && !ter.walk[k] && ter.rise[k] === 0; };
 const onWalk = (ter, x, y) => { const k = vertex(ter, x, y); return k >= 0 && ter.walk[k] === 1; };
 const shadeAt = (ter, x, y) => { const k = vertex(ter, x, y); return k < 0 ? 1 : Math.min(1.08, Math.max(0.7, 0.55 + ter.shade[k] * 0.45)); };

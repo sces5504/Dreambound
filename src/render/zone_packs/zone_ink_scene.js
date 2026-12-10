@@ -168,6 +168,7 @@ function paintPebble(v) {
 
 export const INK_SCENE = {
   // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
+  plants: Object.freeze({ style: "conifer", leaf: ["#0d0b1a", "#17142c", "#231e40", "#332b57", "#463b70", "#5e5288"], rim: ["#b58b9c", "#dbb2ac"], bark: ["#1a1420", "#2b2030", "#3f2f40", "#56424f", "#715a62"], outline: "#07060e", flower: ["#dbb2ac", "#f1d8cf", "#8a6584"], rock: ["#27263e", "#3d3b57", "#5a5773", "#aeaabd"], cap: ["#332e57", "#5a3c5b", "#dbb2ac"] }), // 量測擺件（第六輪 measured_props.js）的色盤：葉暗 → 亮、亮邊、樹皮、外框、花、岩、菇傘
   about: {
     title: "靛痕庭",
     text: "夜色的石庭：靛灰的石頭、靛紫的松、粉色的櫻、枯樹，石燈籠發暖光。過了地板是一道靛灰石壁、往裡升高成台地，大石壓進地形變成粗塊面的 3D；鏡頭那一側往下一層架子，塞滿頂端接近地板的岩塊與松、櫻。",

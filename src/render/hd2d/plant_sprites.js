@@ -40,7 +40,52 @@ export function paintPlant(family, w, h, seed, pal = FOREST_PLANTS) {
   if (kind === "flower") return paintTuft(w, h, seed, pal, true);
   if (kind === "fungus") return paintFungus(w, h, seed, pal);
   if (kind === "shrub") return paintShrub(w, h, seed, pal);
+  if (pal.style === "conifer") return paintConifer(w, h, seed, pal);
+  if (pal.style === "bare") return paintBare(w, h, seed, pal);
   return paintTree(w, h, seed, pal, kind === "tall");
+}
+
+/** 針葉樹（霜燧峰、風桅群島、靛痕庭的松；pal.style "conifer"）：一層一層往上收窄的針葉、受光的左緣、亮邊（雪或亮葉）落在每層上緣。 */
+function paintConifer(w, h, seed, pal) {
+  const W = Math.max(10, Math.round(w * PX * 0.8)) + 4, H = Math.max(16, Math.round(h * PX)) + 4;
+  const b = new PixelBuffer(W, H), cx = W / 2, base = H - 2, top = 2, crownBot = base - Math.max(3, Math.round((H - 4) * 0.12));
+  for (let y = crownBot - 2; y <= base; y++) { const half = Math.max(1, W * 0.05) + (y > base - 3 ? 1 : 0); for (let x = Math.round(cx - half); x <= Math.round(cx + half); x++) b.set(x, y, pick(pal.bark, x < cx ? 3 : 1)); }
+  const tiers = Math.max(3, Math.round((crownBot - top) / 9));
+  for (let t = tiers - 1; t >= 0; t--) { // 下面的層先畫
+    const y0 = top + ((crownBot - top) * t) / tiers, y1 = top + ((crownBot - top) * (t + 1.35)) / tiers;
+    const halfBot = ((W - 4) / 2) * (0.35 + 0.65 * ((t + 1) / tiers)) * (0.9 + hash2(seed, t, 31) * 0.15);
+    for (let y = Math.round(y0); y <= Math.min(crownBot, Math.round(y1)); y++) {
+      const k = (y - y0) / Math.max(1, y1 - y0), half = halfBot * k;
+      for (let x = Math.round(cx - half); x <= Math.round(cx + half); x++) {
+        const u = (x - cx) / Math.max(1, half), jag = hash2(x >> 1, y, 33 + seed) - 0.5;
+        if (Math.abs(u) > 0.92 + jag * 0.2 && k > 0.4) continue; // 鋸齒的邊
+        const light = -u * 0.6 - k * 0.5 + jag * 0.5 + 0.3;
+        b.set(x, y, light > 0.55 ? pal.leaf[5] : light > 0.2 ? pal.leaf[4] : light > -0.15 ? pal.leaf[3] : light > -0.5 ? pal.leaf[2] : pal.leaf[1]);
+      }
+    }
+    for (let x = Math.round(cx - halfBot * 0.55); x <= Math.round(cx + halfBot * 0.2); x++) if (hash2(x, t, 35 + seed) > 0.35) b.set(x, Math.round(y0 + (y1 - y0) * (0.25 + Math.abs(x - cx) / Math.max(1, halfBot) * 0.75)), pick(pal.rim, hash2(t, x, 36) * 2)); // 層的上緣的亮邊（雪、亮葉）
+  }
+  b.outline(pal.outline);
+  return { buf: b, ax: Math.round(cx), ay: base };
+}
+
+/** 枯樹（熔脊的焦樹、寂鐘原的灰枯樹；pal.style "bare"）：分叉的樹幹與枝、枝梢幾點殘葉。 */
+function paintBare(w, h, seed, pal) {
+  const W = Math.max(10, Math.round(w * PX * 0.9)) + 4, H = Math.max(14, Math.round(h * PX)) + 4;
+  const b = new PixelBuffer(W, H), cx = W / 2, base = H - 2;
+  const trunkTop = base - (H - 4) * 0.45, half0 = Math.max(1.5, W * 0.06);
+  for (let y = Math.round(trunkTop); y <= base; y++) { const k = (base - y) / (base - trunkTop), half = half0 * (1 - k * 0.4) + (y > base - 3 ? 1.2 : 0); for (let x = Math.round(cx - half); x <= Math.round(cx + half); x++) b.set(x, y, pick(pal.bark, (x - (cx - half)) / (2 * half) < 0.4 ? 3 : 1)); }
+  const branch = (x, y, a, len, wdt, depth) => {
+    const x1 = x + Math.cos(a) * len, y1 = y + Math.sin(a) * len;
+    b.line(x, y, x1, y1, pick(pal.bark, 2 + (Math.cos(a) < 0 ? 1 : 0)), Math.max(1, wdt));
+    if (depth <= 0 || len < 4) { if (hash2(Math.round(x1), Math.round(y1), 41 + seed) > 0.5) b.set(x1, y1, pick(pal.leaf, 3 + hash2(depth, seed, 42) * 2)); return; }
+    const n = 2 + (hash2(Math.round(x1), depth, 43 + seed) > 0.6 ? 1 : 0);
+    for (let i = 0; i < n; i++) branch(x1, y1, a + (i - (n - 1) / 2) * 0.55 + (hash2(i, depth, 44 + seed) - 0.5) * 0.4, len * (0.62 + hash2(depth, i, 45) * 0.15), wdt * 0.65, depth - 1);
+  };
+  const reach = Math.min((H - 4) * 0.55, (W - 4) * 0.55);
+  branch(cx, trunkTop, -Math.PI / 2 + (hash2(seed, 1, 46) - 0.5) * 0.3, reach * 0.45, half0 * 1.4, 3);
+  b.outline(pal.outline);
+  return { buf: b, ax: Math.round(cx), ay: base };
 }
 
 /** 家族＋大小 → 畫法（沒分類的照大小：高過 2.5 單位當樹、其他當灌木）。 */

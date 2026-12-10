@@ -255,6 +255,7 @@ function chips({ seed, terrain: ter, atlas, px: PX }) {
 
 export const SKY_SCENE = {
   // 給人看的說明（演示頁 /demos/hd2d_zones/ 與截圖集讀；#62）
+  plants: Object.freeze({ style: "conifer", leaf: ["#121c24", "#1b2c36", "#26404a", "#355a60", "#4f7c7a", "#7aa59d"], rim: ["#93b39a", "#cdd2bf"], bark: ["#221e1e", "#3c3532", "#5c534b", "#857a6c", "#aca291"], outline: "#0a0e14", flower: ["#c9c1a0", "#ece3bd", "#9a9274"], rock: ["#2e3848", "#465364", "#647384", "#aebbbf"], cap: ["#3e4858", "#82908e", "#cdd2bf"] }), // 量測擺件（第六輪 measured_props.js）的色盤：葉暗 → 亮、亮邊、樹皮、外框、花、岩、菇傘
   about: {
     title: "風桅群島",
     text: "浮在雲上的島：不能走的邊緣照地形補充包長——往上是一層層灰藍岩層、帶斜裂面的島岩壁，往下是低一層的島台，鏡頭那一側往下一層架子塞滿島底的岩塊與風剪松；補充包「沒支撐的邊」是雲海的空隙，往下沉進淡藍的霧裡，只在深處飄幾朵雲。大岩壓進地形變成 3D。植物是這一區自己的：被西風削成旗形的風剪松、銀白的風穗草、青藍的雲苔墊；土坡頂是被風吹斜的草皮。",
