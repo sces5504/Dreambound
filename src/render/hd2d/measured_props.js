@@ -5,13 +5,15 @@
 import { paintPlant, shapeOf, tintFor, PX, FOREST_PLANTS } from "./plant_sprites.js";
 import { billboard, useCell } from "./scenery_fill.js";
 import { hash2 } from "../pixel.js";
+import { PITCH } from "./camera.js";
 
 /** 實例縮放分成幾個大小（同一個原型的格；縮放差一點點的共用一格，像素不會被拉歪）。 */
 const SIZE_STEP = 0.15;
 /** 每個原型 × 大小幾個變體（同一種樹不會全部長得一樣）。 */
 const VARIANTS = 3;
 /** 正南邊（地板南邊、鏡頭那一側）只留這麼矮（單位）以下的擺件。 */
-export const SOUTH_MAX_H = 2.2;
+/** 擋到地板的立牌：頂端在畫面上蓋進地板超過這麼深（單位）才拆（使用者 2026-12-10：只拆特別突出來擋到的，南邊原本該有的留著）。 */
+export const INTRUDE_MAX = 2;
 /** 出口前面（南邊 y、左右 x 單位內）不放量測的擺件。 */
 const EXIT_CLEAR = { x: 3, y: 4 };
 
@@ -32,7 +34,6 @@ export function plantMeasured(ctx, vis, { pal = FOREST_PLANTS, theme = "forest" 
     const w = Math.max(P.w, P.d) * ws, h = P.h * hs;
     if (vertex(ter, p.x, p.y) < 0 || onWalk(ter, p.x, p.y)) return; // 地形格子外（畫面外、沒有地形可站）、可走格上：不放（地板上的草叢由 clutter.js 畫）
     if ((h >= 1 && taken(p.x, p.y, w)) || blocksExit(p.x, p.y)) return;
-    if (h > SOUTH_MAX_H && dueSouth(ter, p.x, p.y)) return; // 使用者 2026-12-10：正南邊（鏡頭那一側）很高的樹擋視野，拆掉（矮的留著）
     const v = Math.floor(hash2(i, p.proto.length, 17) * VARIANTS);
     const key = `plant|${theme}|${p.proto}|${ws.toFixed(2)}|${hs.toFixed(2)}|${v}`;
     const f = useCell(ctx, key, () => paintPlant(P.family, w, h, v * 31 + p.proto.length, tintFor(pal, p.proto)));
@@ -61,7 +62,30 @@ function vertex(ter, x, y) {
   const c = Math.round((x - ter.x0) / ter.cell), r = Math.round((y - ter.y0) / ter.cell);
   return c < 0 || r < 0 || c >= ter.cols || r >= ter.rows ? -1 : r * ter.cols + c;
 }
-/** 在不在地板的正南邊：那一欄最南的可走格再往南（terrain.js 的 rise＝0），而且不是可走格。 */
-export const dueSouth = (ter, x, y) => { const k = vertex(ter, x, y); return k >= 0 && !ter.walk[k] && ter.rise[k] === 0; };
+/** 立牌的頂端（往北後仰之後）沿鏡頭視線落到地面（高度 0）的 y；頂端在地板以下＝null。鏡頭俯角 PITCH：高 H 的點看起來跟往北 H·cot(PITCH) 的地面同一個位置。 */
+function projectedTopY(b) {
+  const up = b.size.h * b.anchor.y, L = (b.lean * Math.PI) / 180, H = b.footH + up * Math.cos(L);
+  return H <= 0 ? null : b.foot.y - up * Math.sin(L) - H / Math.tan((PITCH * Math.PI) / 180);
+}
+
+/** 量測的立牌在畫面上蓋到出口（石環、傳送門：寬 2.2）：腳底在出口南邊、左右夠近、頂端落到出口以北。 */
+export function coversExit(b, ex) {
+  if (!ex || b.foot.y <= ex.y || Math.abs(b.foot.x - ex.x) > b.size.w / 2 + 1.1) return false;
+  const y = projectedTopY(b);
+  return y != null && y < ex.y + 0.3;
+}
+
+/**
+ * 這個立牌的頂端在畫面上蓋進地板多深（單位）：頂端（往北後仰之後）沿著鏡頭的視線落到地面的那一點，在可走格上的話，往南數到地板邊有多遠；不在地板上＝0。
+ */
+export function floorIntrusion(ter, b) {
+  const k = vertex(ter, b.foot.x, b.foot.y);
+  if (k < 0 || ter.walk[k] || ter.rise[k]) return 0; // 只看鏡頭那一側（地板南邊）；地板裡的小洞、北邊的不算
+  const x = b.foot.x, y = projectedTopY(b);
+  if (y == null) return 0; // 頂端在地板以下：蓋不到
+  let d = 0;
+  while (d < 12 && onWalk(ter, x, y + d)) d += 0.25;
+  return d;
+}
 const onWalk = (ter, x, y) => { const k = vertex(ter, x, y); return k >= 0 && ter.walk[k] === 1; };
 const shadeAt = (ter, x, y) => { const k = vertex(ter, x, y); return k < 0 ? 1 : Math.min(1.08, Math.max(0.7, 0.55 + ter.shade[k] * 0.45)); };

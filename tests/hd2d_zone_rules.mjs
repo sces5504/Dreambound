@@ -10,7 +10,7 @@ import { cameraPose, groundToScreen, pointToScreen } from "../src/render/hd2d/ca
 import { terrainDepth, treeDepth, cardDepth } from "../src/render/hd2d/depth_rule.js";
 import { buildScenery } from "../src/render/hd2d/scenery.js";
 import { SKIRT } from "../src/render/hd2d/terrain.js";
-import { SOUTH_MAX_H } from "../src/render/hd2d/measured_props.js";
+import { floorIntrusion, INTRUDE_MAX } from "../src/render/hd2d/measured_props.js";
 import { createAtlas } from "../src/render/hd2d/atlas.js";
 import { createSceneryFade, atlasMask, EXIT_BODY } from "../src/render/hd2d/occlusion.js";
 import { sharedContent, emptyRoom } from "./arena.mjs";
@@ -181,8 +181,9 @@ export function roomRuleTests(name, ids, { minBillboards = 20, sight = true, min
           const k = vertexOf(ter, b.foot.x, b.foot.y);
           if (ter.walk[k] && !onObstacle(worldOf(id).room, b.foot.x, b.foot.y)) bad.push(`${id}：${b.id}（${b.kind}）站在可走格 (${b.foot.x.toFixed(1)}, ${b.foot.y.toFixed(1)})`);
           if (Math.abs(b.footH - ter.heightAt(b.foot.x, b.foot.y)) > 0.01) bad.push(`${id}：${b.id} 腳底高 ${b.footH.toFixed(2)}，地形高 ${ter.heightAt(b.foot.x, b.foot.y).toFixed(2)}`);
-          if (ter.measured && !ter.rise[k] && !ter.walk[k]) { // 第六輪（量測地形）：正南邊只留矮的（決定 41）
-            if (b.size.h > SOUTH_MAX_H + 1e-6) bad.push(`${id}：正南邊的 ${b.id}（${b.kind}）高 ${b.size.h.toFixed(2)}，正南邊只留 ${SOUTH_MAX_H} 以下`);
+          if (ter.measured) { // 第六輪（量測地形）：頂端在畫面上蓋進地板不超過 INTRUDE_MAX（決定 41，2026-12-10 修正：只拆特別突出來擋到的）
+            const d = floorIntrusion(ter, b);
+            if (d > INTRUDE_MAX && /^(m|lm):/.test(b.id)) bad.push(`${id}：${b.id}（${b.kind}）的頂端蓋進地板 ${d.toFixed(2)} 單位`);
           } else if (!ter.rise[k] && !ter.walk[k]) {
             // 頂端在地板以下；往北推了後仰那一段，平面上也不能落在地板上（issue #60 的架子：樹冠頂端可以接近地板，但不蓋到地板）
             const up = b.size.h * b.anchor.y, rad = (b.lean * Math.PI) / 180, top = b.footH + up * Math.cos(rad), kt = vertexOf(ter, b.foot.x, b.foot.y - up * Math.sin(rad));

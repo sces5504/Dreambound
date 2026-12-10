@@ -13,7 +13,7 @@ import { plantObstacles } from "./room_obstacles.js";
 import { MATS } from "./structures.js";
 import { visualOf, visualVersion } from "./visual_data.js";
 import { buildMeasuredTerrain } from "./measured_terrain.js";
-import { plantMeasured, dueSouth, SOUTH_MAX_H } from "./measured_props.js";
+import { plantMeasured, floorIntrusion, coversExit, INTRUDE_MAX } from "./measured_props.js";
 
 /** 區域主題「補滿」的立牌（id 的開頭）：量測的房間由實例取代。 */
 const FILLER = /^(tree|bank|far|shelf|rim|fill):/;
@@ -43,12 +43,15 @@ export function buildScenery(world, { atlas, scene = sceneOf(world.room.theme) }
     plantMeasured(ctx, vis, scene.plants ? { pal: scene.plants, theme: room.theme } : {});
   } else scene.plant?.(ctx);
   plantObstacles(ctx); // 房間自己的障礙物（小洞補的樹／石頭、手做房間的樹石；區域主題已經蓋住的不重複放）：room_obstacles.js，issue #59
-  if (vis) for (let i = ctx.trees.length - 1; i >= 0; i--) { const b = ctx.trees[i]; if (b.id.startsWith("obstacle:")) continue; if (!onGrid(terrain, b.foot.x, b.foot.y) || (b.size.h > SOUTH_MAX_H && dueSouth(terrain, b.foot.x, b.foot.y))) ctx.trees.splice(i, 1); } // 房間自己的障礙物（碰撞）一定畫，不然是看不見的牆 // 決定 41：正南邊很高的不放（區域的物件也一樣）；地形格子外的（沒有地形可站、畫面外）也不放
+  if (vis) for (let i = ctx.trees.length - 1; i >= 0; i--) { const b = ctx.trees[i]; if (b.id.startsWith("obstacle:")) continue; if (!onGrid(terrain, b.foot.x, b.foot.y) || (MEASURED_ID.test(b.id) && (floorIntrusion(terrain, b) > INTRUDE_MAX || coversExit(b, room.exitAt)))) ctx.trees.splice(i, 1); } // 房間自己的障礙物（碰撞）一定畫，不然是看不見的牆 // 決定 41（2026-12-10 修正）：視覺包的植物與樹，頂端在畫面上蓋進地板太深、或蓋到出口的才拆，南邊其他的照放（區域的物件照它自己的規則：鏡頭那一側本來就壓低）；地形格子外的（沒有地形可站、畫面外）也不放
   trees.sort((a, b) => a.sortY - b.sortY || (a.id < b.id ? -1 : 1));
   const clutter = buildClutter(world, terrain, { atlas, scene }); // 地面小物（草叢；每個區域都有，顏色照主題）：clutter.js，issue #58
   if (structures.length) clutter.items = clutter.items.filter((c) => !onDeck(structures, c.foot.x, c.foot.y)); // 橋面上不長草（issue #63）
   return { key: sceneryKey(world), terrain, trees, frames: used, clutter, ...(structures.length ? { structures, structureColors: scene.structureColors } : {}) };
 }
+
+/** 視覺包的植物與樹（measured_props.js）。 */
+const MEASURED_ID = /^(m|lm):/;
 
 /** (x, y) 在不在地形的格子裡。 */
 const onGrid = (t, x, y) => { const c = Math.round((x - t.x0) / t.cell), r = Math.round((y - t.y0) / t.cell); return c >= 0 && r >= 0 && c < t.cols && r < t.rows; };
