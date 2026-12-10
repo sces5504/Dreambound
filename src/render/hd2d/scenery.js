@@ -15,8 +15,10 @@ import { visualOf, visualVersion } from "./visual_data.js";
 import { buildMeasuredTerrain } from "./measured_terrain.js";
 import { plantMeasured, floorIntrusion, coversExit, INTRUDE_MAX, drop } from "./measured_props.js";
 
-/** 區域主題「補滿」的立牌（id 的開頭）：量測的房間由實例取代。 */
+/** 區域主題「補滿」的立牌（id 的開頭）：量測的房間裡植物由視覺包取代（PLANT_KINDS），其他照放。 */
 const FILLER = /^(tree|bank|far|shelf|rim|fill):/;
+/** 主題補滿的立牌裡算植物的種類（量測的房間由視覺包的植物取代）。 */
+const PLANT_KINDS = new Set(["tree", "shrub", "grass", "bramble", "stump"]);
 
 /** 樹（高的景物立牌）後仰的角度：俯角的一半（docs/HD2D.md 決定 17）。three_post.js 用它從深度還原樹上的點。 */
 export const TREE_LEAN = SCENERY_LEAN;
@@ -39,11 +41,11 @@ export function buildScenery(world, { atlas, scene = sceneOf(world.room.theme), 
   if (vis) {
     // 第六輪：植物照量測的實例；區域主題做好的物件（規格碰撞物件的立牌、地標、橋與階梯…）照舊放，主題自己補滿的樹不要（決定 40）
     scene.plant?.(ctx);
-    for (let i = ctx.trees.length - 1; i >= 0; i--) { const b = ctx.trees[i]; if (FILLER.test(b.id) && inPack(vis, b.foot.x, b.foot.y)) ctx.trees.splice(i, 1); } // 視覺包量到的範圍裡照視覺包（空的就是原作本來空的）；範圍外視覺包沒資料，照舊用區域主題補滿（決定 40：缺的要補）
+    for (let i = ctx.trees.length - 1; i >= 0; i--) { const b = ctx.trees[i]; if (FILLER.test(b.id) && PLANT_KINDS.has(b.kind) && inPack(vis, b.foot.x, b.foot.y)) ctx.trees.splice(i, 1); } // 主題補滿的植物：視覺包量到的範圍裡照視覺包（空的就是原作本來空的），範圍外照舊（決定 40：缺的要補）；不是植物的（礦晶、穴菇、石筍、岩柱、雲海…）是做好的物件，照放
     plantMeasured(ctx, vis, scene.plants ? { pal: scene.plants, theme: room.theme } : {});
   } else scene.plant?.(ctx);
   plantObstacles(ctx); // 房間自己的障礙物（小洞補的樹／石頭、手做房間的樹石；區域主題已經蓋住的不重複放）：room_obstacles.js，issue #59
-  if (vis) for (let i = ctx.trees.length - 1; i >= 0; i--) { const b = ctx.trees[i]; if (b.id.startsWith("obstacle:")) continue; const why = !onGrid(terrain, b.foot.x, b.foot.y) ? "offGrid" : !MEASURED_ID.test(b.id) ? null : floorIntrusion(terrain, b) > INTRUDE_MAX ? "south" : coversExit(b, room.exitAt) ? "exit" : null; if (why) { drop(ctx, b.id, b.foot, why); ctx.trees.splice(i, 1); } } // 房間自己的障礙物（碰撞）一定畫，不然是看不見的牆 // 決定 41（2026-12-10 修正）：視覺包的植物與樹，頂端在畫面上蓋進地板太深、或蓋到出口的才拆，南邊其他的照放（區域的物件照它自己的規則：鏡頭那一側本來就壓低）；地形格子外的（沒有地形可站、畫面外）也不放
+  if (vis) for (let i = ctx.trees.length - 1; i >= 0; i--) { const b = ctx.trees[i]; if (b.id.startsWith("obstacle:")) continue; const why = !onGrid(terrain, b.foot.x, b.foot.y) ? "offGrid" : !(MEASURED_ID.test(b.id) || FILLER.test(b.id)) ? null : floorIntrusion(terrain, b) > INTRUDE_MAX ? "south" : coversExit(b, room.exitAt) ? "exit" : null; if (why) { drop(ctx, b.id, b.foot, why); ctx.trees.splice(i, 1); } } // 房間自己的障礙物（碰撞）一定畫，不然是看不見的牆 // 決定 41（2026-12-10 修正）：視覺包的植物與樹（和主題補滿的物件），頂端在畫面上蓋進地板太深、或蓋到出口的才拆，南邊其他的照放（區域的物件照它自己的規則：鏡頭那一側本來就壓低）；地形格子外的（沒有地形可站、畫面外）也不放
   trees.sort((a, b) => a.sortY - b.sortY || (a.id < b.id ? -1 : 1));
   const clutter = buildClutter(world, terrain, { atlas, scene }); // 地面小物（草叢；每個區域都有，顏色照主題）：clutter.js，issue #58
   if (structures.length) clutter.items = clutter.items.filter((c) => !onDeck(structures, c.foot.x, c.foot.y)); // 橋面上不長草（issue #63）

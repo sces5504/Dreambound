@@ -3,7 +3,7 @@
 // 規格：ART_AND_COMPOSITION.md「每間房怎麼做」——保留高矮差、大小差、群落、空隙與基部高度；不能均勻稀釋、不能一圈通用的樹牆。
 
 import { paintPlant, shapeOf, tintFor, PX, FOREST_PLANTS } from "./plant_sprites.js";
-import { billboard, useCell } from "./scenery_fill.js";
+import { billboard, useCell, SCENERY_LEAN } from "./scenery_fill.js";
 import { hash2 } from "../pixel.js";
 import { PITCH } from "./camera.js";
 
@@ -37,13 +37,12 @@ export function plantMeasured(ctx, vis, { pal = FOREST_PLANTS, theme = "forest" 
     if (h >= 1 && taken(p.x, p.y, w)) return drop(ctx, `m:${i}`, p, "taken");
     if (blocksExit(p.x, p.y)) return drop(ctx, `m:${i}`, p, "exit");
     const v = Math.floor(hash2(i, p.proto.length, 17) * VARIANTS);
-    const make = (k) => { // k＝縮小的比例（1＝原大小）
+    const make = (k) => { // k＝縮小的比例（1＝原大小）：{ w, h, build（真的畫、記進貼圖集） }
       const hs = Math.max(0.3, Math.round((hs0 * k) / SIZE_STEP) * SIZE_STEP), ws = Math.max(0.3, Math.round((ws0 * Math.max(0.7, k)) / SIZE_STEP) * SIZE_STEP);
       const w2 = Math.max(P.w, P.d) * ws, h2 = P.h * hs;
-      const f = useCell(ctx, `plant|${theme}|${p.proto}|${ws.toFixed(2)}|${hs.toFixed(2)}|${v}`, () => paintPlant(P.family, w2, h2, v * 31 + p.proto.length, tintFor(pal, p.proto)));
-      return billboard(f, { id: `m:${i}`, kind: kindOf(P.family, w2, h2), foot: { x: p.x, y: p.y }, footH: ter.heightAt(p.x, p.y), px: PX, flipX: hash2(i, 3, 19) > 0.5, shade: shadeAt(ter, p.x, p.y) });
+      return { w: w2, h: h2, build: () => billboard(useCell(ctx, `plant|${theme}|${p.proto}|${ws.toFixed(2)}|${hs.toFixed(2)}|${v}`, () => paintPlant(P.family, w2, h2, v * 31 + p.proto.length, tintFor(pal, p.proto))), { id: `m:${i}`, kind: kindOf(P.family, w2, h2), foot: { x: p.x, y: p.y }, footH: ter.heightAt(p.x, p.y), px: PX, flipX: hash2(i, 3, 19) > 0.5, shade: shadeAt(ter, p.x, p.y) }) };
     };
-    const b = fitSouth(ter, make);
+    const b = fitSouth(ter, make, { x: p.x, y: p.y });
     if (!b) return drop(ctx, `m:${i}`, p, "south");
     ctx.trees.push(b);
   });
@@ -56,10 +55,9 @@ export function plantMeasured(ctx, vis, { pal = FOREST_PLANTS, theme = "forest" 
     if (why) return drop(ctx, `lm:${i}`, { x, y }, why);
     const make = (k) => {
       const h2 = Math.max(1, Math.round(h * k * 2) / 2), w2 = Math.max(1, Math.round(w * Math.max(0.7, k) * 2) / 2);
-      const f = useCell(ctx, `plant|${theme}|landmark|${w2.toFixed(1)}|${h2.toFixed(1)}`, () => paintPlant("tree", w2, h2, i, pal));
-      return billboard(f, { id: `lm:${i}`, kind: "tree", foot: { x, y }, footH: ter.heightAt(x, y), px: PX, shade: shadeAt(ter, x, y) });
+      return { w: w2, h: h2, build: () => billboard(useCell(ctx, `plant|${theme}|landmark|${w2.toFixed(1)}|${h2.toFixed(1)}`, () => paintPlant("tree", w2, h2, i, pal)), { id: `lm:${i}`, kind: "tree", foot: { x, y }, footH: ter.heightAt(x, y), px: PX, shade: shadeAt(ter, x, y) }) };
     };
-    const b = fitSouth(ter, make);
+    const b = fitSouth(ter, make, { x, y });
     if (!b) return drop(ctx, `lm:${i}`, { x, y }, "south");
     ctx.trees.push(b);
   });
@@ -96,22 +94,29 @@ function fillMargin(ctx, vis, { pal, theme, taken, blocksExit }) {
     const make = (k) => {
       const hs = Math.max(0.3, Math.round((hs0 * k) / SIZE_STEP) * SIZE_STEP), ws = Math.max(0.3, Math.round((ws0 * Math.max(0.7, k)) / SIZE_STEP) * SIZE_STEP);
       const w2 = Math.max(P.w, P.d) * ws, h2 = P.h * hs;
-      const f = useCell(ctx, `plant|${theme}|${p.proto}|${ws.toFixed(2)}|${hs.toFixed(2)}|${v}`, () => paintPlant(P.family, w2, h2, v * 31 + p.proto.length, tintFor(pal, p.proto)));
-      return billboard(f, { id, kind: kindOf(P.family, w2, h2), foot: { x, y }, footH: ter.heightAt(x, y), px: PX, flipX: hash2(j, 5, 41) > 0.5, shade: shadeAt(ter, x, y) });
+      return { w: w2, h: h2, build: () => billboard(useCell(ctx, `plant|${theme}|${p.proto}|${ws.toFixed(2)}|${hs.toFixed(2)}|${v}`, () => paintPlant(P.family, w2, h2, v * 31 + p.proto.length, tintFor(pal, p.proto))), { id, kind: kindOf(P.family, w2, h2), foot: { x, y }, footH: ter.heightAt(x, y), px: PX, flipX: hash2(j, 5, 41) > 0.5, shade: shadeAt(ter, x, y) }) };
     };
-    const b = fitSouth(ter, make);
+    const b = fitSouth(ter, make, { x, y });
     if (b) ctx.trees.push(b);
   }
 }
 
 /**
- * 決定 41（使用者 2026-12-10：只拆特別突出來擋到的，南邊原本該有的要有）：頂端蓋進地板太深的先縮小（每次 0.75 倍，最多縮到原本的 0.3），
- * 縮到不擋為止；連最小的都擋才不放（null）。make(k)＝照比例 k 做立牌。
+ * 決定 41（使用者 2026-12-10：只拆特別突出來擋到的，南邊原本該有的要有；兩段路中間的樹蓋到北邊的路也一樣）：頂端蓋進地板太深的先縮小（每次 0.75 倍，最多縮到原本的 0.3），
+ * 縮到不擋為止；連最小的都擋才不放（null）。make(k)＝照比例 k 的 { w, h, build }；foot＝腳底。
  */
-function fitSouth(ter, make) {
-  for (const k of [1, 0.75, 0.56, 0.42, 0.3]) { const b = make(k); if (floorIntrusion(ter, b) <= INTRUDE_MAX) return b; }
+function fitSouth(ter, make, foot) {
+  const footH = ter.heightAt(foot.x, foot.y);
+  for (const k of [1, 0.75, 0.56, 0.42, 0.3]) {
+    const m = make(k), est = { foot, footH, size: { w: m.w, h: m.h * EST_PAD }, anchor: { x: 0.5, y: 1 }, lean: SCENERY_LEAN };
+    if (floorIntrusion(ter, est) > INTRUDE_MAX) continue; // 先用估的大小試（不畫，貼圖集不多記試過的大小）
+    const b = m.build();
+    if (floorIntrusion(ter, b) <= INTRUDE_MAX) return b;
+  }
   return null;
 }
+/** 估立牌大小時多算一點（畫出來的格比量到的高一點：外框、留白）。 */
+const EST_PAD = 1.08;
 
 /** 景物立牌的 kind（影子、淡出照這個）：高的叫 tree（會淡出），矮的叫 shrub、rock、grass。 */
 function kindOf(family, w, h) {
@@ -144,7 +149,7 @@ export function drop(ctx, id, p, why) { ctx.dropLog?.push({ id, x: p.x, y: p.y, 
  */
 export function floorIntrusion(ter, b) {
   const k = vertex(ter, b.foot.x, b.foot.y);
-  if (k < 0 || ter.walk[k] || ter.rise[k]) return 0; // 只看鏡頭那一側（地板南邊）；地板裡的小洞、北邊的不算
+  if (k < 0 || ter.walk[k]) return 0; // 站在地板外的都看：鏡頭那一側，和兩段地板中間的那一條（樹冠蓋到北邊那段路，使用者 2026-12-10 截圖的 bug）
   const yTop = projectedTopY(b);
   if (yTop == null) return 0; // 頂端在地板以下：蓋不到
   let worst = 0;

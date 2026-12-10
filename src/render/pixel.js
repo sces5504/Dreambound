@@ -11,8 +11,13 @@ export function makeCanvas(w, h) {
   return { canvas, ctx };
 }
 
-const packCache = new Map();
+const packCache = new Map(), opaqueCache = new Map(); // 不透明（最常見）用顏色字串直接查，不用每次接字串
 export function pack(hex, alpha = 255) {
+  if (alpha === 255) {
+    let o = opaqueCache.get(hex);
+    if (o === undefined) { const n = parseInt(hex.slice(1), 16); o = ((255 << 24) | ((n & 255) << 16) | (((n >> 8) & 255) << 8) | ((n >> 16) & 255)) >>> 0; opaqueCache.set(hex, o); }
+    return o;
+  }
   const key = hex + alpha;
   let v = packCache.get(key);
   if (v === undefined) {
