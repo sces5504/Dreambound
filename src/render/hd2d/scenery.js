@@ -11,6 +11,9 @@ import { sceneOf, reliefOf } from "./scene_theme.js";
 import { SCENERY_LEAN } from "./scenery_fill.js";
 import { plantObstacles } from "./room_obstacles.js";
 import { MATS } from "./structures.js";
+import { visualOf, visualVersion } from "./visual_data.js";
+import { buildMeasuredTerrain } from "./measured_terrain.js";
+import { plantMeasured } from "./measured_props.js";
 
 /** 樹（高的景物立牌）後仰的角度：俯角的一半（docs/HD2D.md 決定 17）。three_post.js 用它從深度還原樹上的點。 */
 export const TREE_LEAN = SCENERY_LEAN;
@@ -24,17 +27,23 @@ export const TREE_LEAN = SCENERY_LEAN;
  */
 export function buildScenery(world, { atlas, scene = sceneOf(world.room.theme) }) {
   const room = world.room, seed = world.roomSeed >>> 0;
-  const terrain = buildTerrain(room, seed, reliefOf(scene, room)); // 高起來的邊緣（issue #60；場景主題沒寫 relief＝#32 的舊地形）
+  // 第六輪：有全房間視覺包資料的房間照量測的地形與擺件（measured_terrain.js、measured_props.js；docs/HD2D.md 決定 36）；資料還在載＝先用舊的，載好再重建
+  const vis = room.grid ? visualOf(world.roomId) : false;
+  const terrain = vis ? buildMeasuredTerrain(room, vis) : buildTerrain(room, seed, reliefOf(scene, room)); // 高起來的邊緣（issue #60；場景主題沒寫 relief＝#32 的舊地形）
   const trees = [], used = new Map();
   const structures = []; // 構件（橋、階梯、木樁、船：structures.js，issue #63；場景主題的 plant 推進來，three_structures.js 建一張網格）
   const ctx = { world, room, seed, terrain, atlas, trees, frames: used, px: PX, structures };
-  scene.plant?.(ctx);
+  if (vis) { plantMeasured(ctx, vis, scene.plants ? { pal: scene.plants, theme: room.theme } : {}); scene.measured?.(ctx, vis); }
+  else scene.plant?.(ctx);
   plantObstacles(ctx); // 房間自己的障礙物（小洞補的樹／石頭、手做房間的樹石；區域主題已經蓋住的不重複放）：room_obstacles.js，issue #59
   trees.sort((a, b) => a.sortY - b.sortY || (a.id < b.id ? -1 : 1));
   const clutter = buildClutter(world, terrain, { atlas, scene }); // 地面小物（草叢；每個區域都有，顏色照主題）：clutter.js，issue #58
   if (structures.length) clutter.items = clutter.items.filter((c) => !onDeck(structures, c.foot.x, c.foot.y)); // 橋面上不長草（issue #63）
-  return { key: `${world.roomId}|${seed}`, terrain, trees, frames: used, clutter, ...(structures.length ? { structures, structureColors: scene.structureColors } : {}) };
+  return { key: sceneryKey(world), terrain, trees, frames: used, clutter, ...(structures.length ? { structures, structureColors: scene.structureColors } : {}) };
 }
+
+/** 景物的鍵（view.js 照它決定要不要重建）：房間＋種子＋視覺資料載好了沒（還在載的房間載好之後鍵會變）。 */
+export const sceneryKey = (world) => `${world.roomId}|${world.roomSeed >>> 0}|${world.room?.grid ? visualVersion() : 0}`;
 
 /** (x, y) 在不在某一塊橋面（構件的 deck）的佔地裡。 */
 function onDeck(boxes, x, y) {

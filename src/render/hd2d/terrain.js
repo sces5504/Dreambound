@@ -37,31 +37,12 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
  *   多回傳 surf（每個頂點的樣子，surface_field.js 的 SURF）；rise 的意思不變（0＝鏡頭那一側的外緣），往下的崖在非鏡頭那一側是 rise＝1、高度 < 0 的「低一層的地面」。
  */
 export function buildTerrain(room, seed = 1, relief = null) {
-  const g = room.grid ?? null;
-  const cell = g?.cell ?? 0.5;
-  const pad = Math.round(PAD / cell);
-  const cols = Math.ceil(room.w / cell) + pad * 2, rows = Math.ceil(room.h / cell) + pad * 2;
-  const x0 = -pad * cell + cell / 2, y0 = -pad * cell + cell / 2; // 頂點在格的中心
-  const N = cols * rows;
-
-  // 可走（頂點＝可走格的中心）
-  const walk = new Uint8Array(N);
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const gc = c - pad, gr = r - pad;
-    walk[r * cols + c] = g
-      ? (gc >= 0 && gr >= 0 && gc < g.cols && gr < g.rows && g.walk[gr * g.cols + gc] === 1 ? 1 : 0)
-      : (gc >= 0 && gr >= 0 && (gc + 0.5) * cell < room.w && (gr + 0.5) * cell < room.h ? 1 : 0);
-  }
-
-  const dist = chamferDistance(walk, cols, rows, cell);
-  const rise = riseMask(walk, cols, rows, cell);
-  const enclosed = enclosedMask(walk, cols, rows);
-  const cone = coneDistance(walk, cols, rows, cell);
+  const { cell, pad, cols, rows, x0, y0, N, walk, dist, rise, enclosed, cone } = terrainGrid(room);
 
   let heights = new Float32Array(N), extra = {};
   if (relief) {
     const cap = new Float32Array(N);
-    for (let i = 0; i < N; i++) cap[i] = Math.max(0, cone[i] - 0.5) * TAN_LOS;
+    for (let i = 0; i < N; i++) cap[i] = losCap(cone[i]);
     const m = { cols, rows, cell, x0, y0, walk, dist, rise, enclosed, cap };
     if (relief.surfaces) m.field = surfaceField(m, relief.surfaces, pad, { basePlane: relief.basePlane });
     const stamps = typeof relief.stamps === "function" ? relief.stamps(m) : relief.stamps;
@@ -96,6 +77,33 @@ export function buildTerrain(room, seed = 1, relief = null) {
 
   return { cell, x0, y0, cols, rows, heights, shade, walk, rise, enclosed, dist, heightAt, ...extra };
 }
+
+/**
+ * 地形的頂點格子與從可走格算出來的欄位（buildTerrain 與 measured_terrain.js 共用）：頂點在格的中心、每邊多 PAD；
+ * walk＝可走格的中心、dist＝離可走格多遠、rise＝不是鏡頭那一側的外緣、enclosed＝被可走範圍包住、cone＝往北扇形裡離可走格多遠（視線上限用）。
+ */
+export function terrainGrid(room) {
+  const g = room.grid ?? null;
+  const cell = g?.cell ?? 0.5;
+  const pad = Math.round(PAD / cell);
+  const cols = Math.ceil(room.w / cell) + pad * 2, rows = Math.ceil(room.h / cell) + pad * 2;
+  const x0 = -pad * cell + cell / 2, y0 = -pad * cell + cell / 2; // 頂點在格的中心
+  const N = cols * rows;
+  const walk = new Uint8Array(N); // 可走（頂點＝可走格的中心）
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const gc = c - pad, gr = r - pad;
+    walk[r * cols + c] = g
+      ? (gc >= 0 && gr >= 0 && gc < g.cols && gr < g.rows && g.walk[gr * g.cols + gc] === 1 ? 1 : 0)
+      : (gc >= 0 && gr >= 0 && (gc + 0.5) * cell < room.w && (gr + 0.5) * cell < room.h ? 1 : 0);
+  }
+  return { cell, pad, cols, rows, x0, y0, N, walk, dist: chamferDistance(walk, cols, rows, cell), rise: riseMask(walk, cols, rows, cell), enclosed: enclosedMask(walk, cols, rows), cone: coneDistance(walk, cols, rows, cell) };
+}
+
+/** 視線上限：往北扇形距離 cone（單位）的地形最高能多高（鏡頭那一側的地形不擋地板上的角色）。 */
+export const losCap = (cone) => Math.max(0, cone - 0.5) * TAN_LOS;
+
+/** 頂點明暗（給 measured_terrain.js 用同一套光）。 */
+export { shadeOf };
 
 /**
  * 每個頂點離最近可走頂點的距離（單位；兩趟掃描、直 1 斜 √2 的近似歐氏距離）。

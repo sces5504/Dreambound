@@ -15,6 +15,7 @@ import { stripTexture } from "./atlas_strip.js";
 import { SKIRT } from "./terrain.js";
 import { createClutterMesh } from "./three_clutter.js";
 import { createStructureMesh } from "./three_structures.js";
+import { buildMeasuredMesh } from "./three_measured.js";
 import { sceneOf, terrainPixel, reliefOf, reliefPixel } from "./scene_theme.js";
 
 const TREE_VERT = /* glsl */ `
@@ -125,6 +126,7 @@ export function createSceneryLayer(scene, renderer) {
   }
 
   function buildTerrainMesh(t, groundCanvas, groundMask, room) {
+    if (t.measured) return buildMeasuredMesh(t, { groundCanvas, groundMask, room, pattern, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }); // 第六輪：量測地形（three_measured.js）
     const { cell, x0, y0, cols, rows, heights, shade } = t;
     const tx0 = x0 - cell / 2, ty0 = y0 - cell / 2, tw = cols * cell, th = rows * cell; // 貼圖涵蓋的範圍（單位）
     const tex = new THREE.CanvasTexture(terrainCanvas(groundCanvas, groundMask, room, t, tx0, ty0, tw, th));

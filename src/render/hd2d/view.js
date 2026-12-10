@@ -20,7 +20,7 @@ import { enemyPose } from "../enemy_pose.js";
 import { createCameraRig } from "./camera_rig.js";
 import { createAtlas } from "./atlas.js";
 import { describeScene } from "./scene_desc.js";
-import { buildScenery } from "./scenery.js";
+import { buildScenery, sceneryKey } from "./scenery.js";
 import { describeAmbient } from "./ambient_desc.js";
 import { createTelegraphs } from "./telegraphs.js";
 import { describeLights, roomLightProps } from "./lights.js";
@@ -81,7 +81,6 @@ export function createHd2dView(canvas, { assets, content = null, backend, render
   let world = null;
   let scenery = null; // 這間房的景物（地形＋樹）：進房時建一次，照「房間＋種子」記住
   let ambient = null; // 這間房的螢火蟲與光柱（#61，ambient_desc.js）：跟景物一起建（螢火蟲的高度照地形）
-  const sceneryKey = (w) => `${w.roomId}|${w.roomSeed >>> 0}`;
   function sceneryOf(w) {
     if (!w?.room) return null;
     if (!scenery || scenery.key !== sceneryKey(w)) { scenery = buildScenery(w, { atlas }); ambient = describeAmbient(w, scenery.terrain); }

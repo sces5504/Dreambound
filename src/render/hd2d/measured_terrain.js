@@ -1,0 +1,125 @@
+// HD-2D 的量測地形（第六輪，全房間視覺包）：照原生地形高度＋靜態地標的高度長地形，不再用「邊緣往上／往下」的推論（docs/HD2D.md 決定 36）。純資料，node 裡可以跑。
+// 呼叫者：scenery.js（這間房有視覺資料時，取代 terrain.js 的 buildTerrain）；回傳的欄位同 buildTerrain，three_scenery.js 照 measured＝true 用平滑的著色。
+// 規則：可走格是平的（模擬的地板，高度 0）；外面＝量到的高度 − 附近邊界的導航高度，往外一小段平順接上；沒資料的地方照最近的有資料的點（不補成深坑）；鏡頭那一側壓在視線下面。
+
+import { terrainGrid, losCap, shadeOf } from "./terrain.js";
+
+/** 可走格外面這麼近（單位）以內是平的（畫出來的地板），再到 BLEND_TO 平順接上量到的高度。 */
+const FLAT_TO = 0.3, BLEND_TO = 1.1;
+/** 往下最深畫到這裡（單位；更深的交給霧）。 */
+const DEEPEST = -14;
+/** 地標的外框比這個大（單位）＝背景的大平面或整片網格，不壓進地形。 */
+const HUGE = 90;
+/** 地標的外框比這個小＝小東西（交給立牌，不壓進地形）。 */
+const TINY = 0.6;
+/** 壓進地形的地標種類（規格包的家族提示）。 */
+const STAMP_KINDS = new Set(["rock", "wall", "floor", "structure"]);
+/** 頂點的樣子（three_scenery.js 的貼圖）：地板、地面（平緩的土坡）、岩面（地標壓進來的或很陡）、低處（比地板低很多）。 */
+export const MSURF = Object.freeze({ FLOOR: 0, GROUND: 1, ROCK: 2, LOW: 3 });
+
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/**
+ * room＝world.room（有 grid 的原版房間）；vis＝visual_data.js 的 visualOf 回傳。
+ * 回傳 buildTerrain 的欄位（cell、x0、y0、cols、rows、heights、shade、walk、rise、enclosed、dist、heightAt）再加：
+ *   measured: true；msurf（每個頂點的樣子，MSURF）；navRef（每個頂點的參考地板高度，來源世界的 Y）；raw（量到的高度＋地標，來源世界的 Y，沒資料＝NaN）；cap（視線上限）；
+ *   mat（1＝地標壓進來的岩塊；同 relief 的 mat，給既有的樹與草叢規則用）；low（1＝低處）。
+ */
+export function buildMeasuredTerrain(room, vis) {
+  const G = terrainGrid(room), { cell, cols, rows, x0, y0, N, walk, dist, cone } = G;
+  const navRef = navReference(G, vis, room);
+  const raw = new Float32Array(N), mat = new Uint8Array(N);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) raw[r * cols + c] = vis.heightAt(x0 + c * cell, y0 + r * cell);
+  stampLandmarks(G, vis.landmarks, raw, mat);
+  fillGaps(raw, cols, rows);
+
+  const heights = new Float32Array(N), cap = new Float32Array(N), low = new Uint8Array(N), msurf = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    cap[i] = losCap(cone[i]);
+    if (walk[i]) continue;
+    let h = raw[i] - navRef[i];
+    if (!(h === h)) h = 0;
+    h = Math.max(DEEPEST, h) * smooth(FLAT_TO, BLEND_TO, dist[i]);
+    if (h > cap[i]) h = cap[i]; // 鏡頭那一側：不擋地板（畫面這一層切掉，記在 docs/hd2d/V1_MEASURED.md）
+    heights[i] = h;
+  }
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const i = r * cols + c;
+    if (walk[i] || dist[i] <= FLAT_TO) { msurf[i] = MSURF.FLOOR; continue; }
+    const hx = (heights[r * cols + Math.min(cols - 1, c + 1)] - heights[r * cols + Math.max(0, c - 1)]) / (2 * cell);
+    const hy = (heights[Math.min(rows - 1, r + 1) * cols + c] - heights[Math.max(0, r - 1) * cols + c]) / (2 * cell);
+    const steep = Math.hypot(hx, hy) > 1.25; // 約 51° 以上
+    if (heights[i] < -1.2) { low[i] = 1; msurf[i] = steep || mat[i] ? MSURF.ROCK : MSURF.LOW; }
+    else msurf[i] = mat[i] || steep ? MSURF.ROCK : MSURF.GROUND;
+  }
+  const shade = shadeOf(heights, cols, rows, cell);
+  function heightAt(x, y) {
+    const fx = Math.min(cols - 1, Math.max(0, (x - x0) / cell)), fy = Math.min(rows - 1, Math.max(0, (y - y0) / cell));
+    const c0 = Math.min(cols - 2, Math.floor(fx)), r0 = Math.min(rows - 2, Math.floor(fy)), tx = fx - c0, ty = fy - r0;
+    const at = (c, r) => heights[r * cols + c];
+    return (at(c0, r0) * (1 - tx) + at(c0 + 1, r0) * tx) * (1 - ty) + (at(c0, r0 + 1) * (1 - tx) + at(c0 + 1, r0 + 1) * tx) * ty;
+  }
+  return { cell, x0, y0, cols, rows, heights, shade, walk, rise: G.rise, enclosed: G.enclosed, dist, heightAt, measured: true, msurf, navRef, raw, cap, mat, low };
+}
+
+/**
+ * 每個頂點的參考地板高度：最近的邊界那一段的導航高度（多層的房間各自用自己附近的；不用全房間一個數）。
+ * 沒有邊界資料＝可走格量到的高度的中位數；再沒有＝0。
+ */
+function navReference({ cols, rows, cell, x0, y0, N }, vis, room) {
+  const ref = new Float32Array(N).fill(NaN), queue = [];
+  for (const e of vis.edges) {
+    const c = Math.round((e.x - x0) / cell), r = Math.round((e.y - y0) / cell);
+    if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+    const i = r * cols + c;
+    if (ref[i] !== ref[i]) { ref[i] = e.nav; queue.push(i); }
+  }
+  if (!queue.length) { ref.fill(medianWalkHeight(vis, room)); return ref; }
+  for (let q = 0; q < queue.length; q++) { // 一層一層往外（最近的邊界）
+    const i = queue[q], c = i % cols;
+    for (const j of [c > 0 ? i - 1 : -1, c < cols - 1 ? i + 1 : -1, i - cols, i + cols]) if (j >= 0 && j < N && ref[j] !== ref[j]) { ref[j] = ref[i]; queue.push(j); }
+  }
+  return ref;
+}
+
+function medianWalkHeight(vis, room) {
+  const g = room.grid, hs = [];
+  for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) if (g.walk[r * g.cols + c]) { const h = vis.heightAt((c + 0.5) * g.cell, (r + 0.5) * g.cell); if (h === h) hs.push(h); }
+  hs.sort((a, b) => a - b);
+  return hs.length ? hs[hs.length >> 1] : 0;
+}
+
+/**
+ * 靜態地標壓進地形（岩塊、牆、地板網格、結構）：外框裡照圓角的方形往中間升到它的頂（外框不是精確的形狀，邊緣收圓、不是方塊）。
+ * 太大的（背景的大平面）、太小的（交給立牌）、樹（交給立牌）、沒分類的不壓。只取比原本的地形高的那部分。
+ */
+function stampLandmarks({ cols, rows, cell, x0, y0 }, landmarks, raw, mat) {
+  for (const l of landmarks) {
+    if (l.f || !STAMP_KINDS.has(l.k)) continue; // 不是主框的座標（終局島另一個框）、樹、沒分類的（unknown、decor：規格說不能憑外框生成山壁）：不壓
+    const [ax, ay, bx, by, lo, hi] = l.b, w = bx - ax, d = by - ay;
+    if (Math.max(w, d) > HUGE || Math.max(w, d, hi - lo) < TINY) continue;
+    const cx = (ax + bx) / 2, cy = (ay + by) / 2, hx = w / 2, hy = d / 2;
+    const c0 = Math.max(0, Math.floor((ax - x0) / cell)), c1 = Math.min(cols - 1, Math.ceil((bx - x0) / cell));
+    const r0 = Math.max(0, Math.floor((ay - y0) / cell)), r1 = Math.min(rows - 1, Math.ceil((by - y0) / cell));
+    const thin = hi - lo < 0.4; // 地板一類的薄網格：整片同高
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      const u = Math.abs((x0 + c * cell - cx) / Math.max(0.25, hx)), v = Math.abs((y0 + r * cell - cy) / Math.max(0.25, hy));
+      const q = Math.pow(u ** 4 + v ** 4, 0.25); // 圓角方形的「半徑」：0 中心、1 外框
+      if (q >= 1) continue;
+      const top = thin ? hi : lo + (hi - lo) * (1 - smooth(0.55, 1, q));
+      const i = r * cols + c;
+      if (!(raw[i] >= top)) { raw[i] = top; if (!thin) mat[i] = 1; }
+    }
+  }
+}
+
+/** 沒資料的頂點照最近的有資料的頂點（一層一層往外），不補成深坑也不跨洞拉平台；全部沒資料＝留 NaN（呼叫者當 0）。 */
+function fillGaps(raw, cols, rows) {
+  const N = raw.length, queue = [];
+  for (let i = 0; i < N; i++) if (raw[i] === raw[i]) queue.push(i);
+  if (!queue.length || queue.length === N) return;
+  for (let q = 0; q < queue.length; q++) {
+    const i = queue[q], c = i % cols;
+    for (const j of [c > 0 ? i - 1 : -1, c < cols - 1 ? i + 1 : -1, i - cols, i + cols]) if (j >= 0 && j < N && raw[j] !== raw[j]) { raw[j] = raw[i]; queue.push(j); }
+  }
+}
