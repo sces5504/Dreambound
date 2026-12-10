@@ -304,7 +304,7 @@ function measuredPixel(kind, x, y) {
   }
   if (kind === "m-rock") {
     const p = cellAt(wrap(wx), wrap(wy), 8, 513);
-    if (p.tone > 0.9 && p.edge > 1.2) return p.uy < -0.12 ? M_SNOW[4] : p.ux > 0.1 ? M_ROCK[0] : M_ROCK[1]; // 冒出雪面的岩角（頂上一點雪、右下暗）
+    if (p.tone > 0.93 && p.edge > 1.2) return p.uy < -0.12 ? M_SNOW[4] : p.ux > 0.1 ? M_ROCK[1] : M_ROCK[2]; // 冒出雪面的岩角（頂上一點雪、右下暗；不用最暗的那一階：遠看不是一顆顆黑點）
     const c = cellAt(wrap(wx), wrap(wy), 32, 511), lit = c.ux + c.uy; // 大的雪堆（一格 2 單位）：受光的左上亮一階，交界淡淡的折痕
     if (fine > 0.996) return [200, 214, 226]; // 雪面的閃光
     if (c.edge < 1) return M_SNOW[2];
@@ -354,7 +354,7 @@ function floorTile() {
     const ph = (x * 5 + y * 2) * T + 2.2 * Math.sin(y * T * 3 + 1) + 1.4 * Math.sin(x * T * 2); // 一圈接得起來（都是整數倍）
     const patch = hash2(x >> 5, y >> 5, 531) * 0.5 + hash2((x + 16) >> 4, (y + 16) >> 4, 533) * 0.5;
     const crest = Math.max(0, Math.sin(ph)) ** 6; // 波峰：軟的亮帶
-    mul[y * S + x] = 0.975 + (patch - 0.5) * 0.04 + crest * 0.04 + (hash2(x >> 1, y >> 1, 535) > 0.97 ? 0.03 : 0);
+    mul[y * S + x] = 0.975 + (patch - 0.5) * 0.04 + crest * 0.04 + (hash2(x >> 1, y >> 1, 535) > 0.97 ? 0.02 : 0);
   }
   return (floorTileCache = { size: S, mul });
 }
@@ -379,7 +379,7 @@ function deepGrowth(ter, seed) {
 }
 const DEEP_LOOK = (o) => (o.k === "spire"
   ? { kind: "crystal", key: "snow|spire", paint: (w, h, v) => paintFrostSpire(w, h, v), variants: 2, minW: 1, maxW: 1.6, minH: 2.2, maxH: 3.6, top: 0.15, center: true, light: ICE_LIGHT }
-  : { kind: "rock", key: "snow|rock", paint: (w, h, v) => paintSnowRock(w, h, v), maxPiece: 4, minW: 1.4, maxW: 2.6, minH: 0.9, maxH: 1.8, top: 0.55 }); // 寬度上限同其他岩石立牌（< 3；大的壓進地形）
+  : { kind: "rock", key: "snow|rock", paint: (w, h, v) => paintSnowRock(w, h, v), minW: 1.4, maxW: 2.6, minH: 0.9, maxH: 1.8, top: 0.55, center: true }); // 寬度上限同其他岩石立牌（< 3；大的壓進地形）
 
 /** 光與霧：dof＝架子上的雪松與岩塊頂端接近地板，不糊（issue #60）。舊房間（手做的 snow_*）照這一組。 */
 const LIGHT = { fog: { color: [0.16, 0.2, 0.28], max: 0.45, belowMax: 0.8 }, dof: { pitNear: 3, pitFar: 10 } };
@@ -429,6 +429,7 @@ export const SNOW_SCENE = {
       "起點、兩間商人房幾乎四周都是深裂縫：是霧裡的一座島；避風牆、暖布包站在地板外那一圈平地上。裂縫裡不種東西是一個開關（EMPTY_CREVASSE）：關掉就照架子種矮雪松。",
       "首領前廳的走道是一座木橋（規格 BridgeMiddle）；往下走的樓梯欄杆照舊不畫（遊戲裡沒有樓梯）。",
       "往下的崖照補充包往下（basePlane \"down\"，同暮穗林）；換成 \"unresolved\" 就是北、東、西都高起來。",
+      "量測地形的房間（第六輪）：雪坡與岩塊頂面是積雪（大的雪堆、風紋、冒出來的岩角）、45° 的雪坡貼一層層的岩層與積雪的層緣、地板加上被風吹的軟波紋；往下很深的雪谷是淡的冷霧裡看得到的雪面、積雪岩石與幾根發冷光的霜柱，不再是一片黑；視覺包的樹與灌木畫成這一區的積雪雪松與矮杜松。冰原 0095–0097 的地板是冰面網格：連著地板的湖底畫成冰湖、岸照量到的高度（岸上的樹林站在岸上）。",
     ],
   },
   plant(ctx) {

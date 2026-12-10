@@ -10,6 +10,11 @@ import { SURF } from "../src/render/hd2d/surface_field.js";
 import { MATS } from "../src/render/hd2d/structures.js";
 import { retire } from "./hd2d_retired.mjs";
 import { MEASURED_STAND } from "../src/render/hd2d/placed.js";
+import { floorIntrusion, INTRUDE_MAX } from "../src/render/hd2d/measured_props.js";
+import { MSURF } from "../src/render/hd2d/measured_terrain.js";
+import { ZONE_SCENES } from "../src/render/zone_packs/index.js";
+import { themeOf } from "../src/render/ground.js";
+import { vertexNormals } from "../src/render/hd2d/three_measured.js";
 
 const content = sharedContent();
 const zone = content.get("zone.frostflint");
@@ -195,5 +200,84 @@ export default retire("hd2d_zone_snowmountain", {
       }
     }
     t.ok(!bad.length, `${bad.length} 格：\n    ${bad.slice(0, 8).join("\n    ")}`);
+  },
+
+  // ── 第六輪霜燧峰美術（量測地形的房間；手做的舊房間不變） ──
+
+  "視覺包的樹在霜燧峰畫成積雪的雪松（每一格都有雪），不是沒有雪的深色針葉樹：room.spec_0098、room.spec_0105 量測的樹": (t) => {
+    const SNOW = [[0xe6, 0xee, 0xef], [0xd3, 0xe0, 0xe6], [0xb9, 0xcb, 0xd8]]; // zone_snowmountain_scene_sprites.js FROST_SNOW 亮的三階
+    for (const room of ["room.spec_0098", "room.spec_0105"]) {
+      const { atlas, sc } = sceneryOf(room);
+      const cells = new Set(sc.trees.filter((b) => /^(m|mf|lm):/.test(b.id) && b.kind === "tree").map((b) => b.frame));
+      t.ok(cells.size >= 4, `${room}：量測的樹格 ${cells.size} 種`);
+      const bad = [];
+      for (const key of cells) {
+        const f = atlas.peek(key), page = atlas.pages[f.page], S = atlas.pageSize;
+        let snow = 0, opaque = 0;
+        for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+          const i = ((f.y + y) * S + f.x + x) * 4, p = page.data;
+          if (p[i + 3] < 128) continue;
+          opaque++;
+          if (SNOW.some((c) => c[0] === p[i] && c[1] === p[i + 1] && c[2] === p[i + 2])) snow++;
+        }
+        if (snow / opaque < 0.08) bad.push(`${key} 雪 ${Math.round((snow / opaque) * 100)}%`);
+      }
+      t.ok(!bad.length, `${room}：沒有積雪的樹格：${bad.slice(0, 4).join("、")}`);
+    }
+  },
+
+  "往下很深的雪谷（地形底面）不是一片黑：0088 西邊、首領房四周有積雪岩石與發冷光的霜柱（每間最多 6 個光），都在深處、頂端不蓋進地板": (t) => {
+    for (const room of ["room.spec_0088", BOSS_ROOM]) {
+      const { sc } = sceneryOf(room), ter = sc.terrain, deep = sc.trees.filter((b) => b.id.startsWith("fill:")), lit = deep.filter((b) => b.light);
+      t.ok(deep.filter((b) => b.kind === "rock").length >= 10, `${room}：深處的岩石 ${deep.filter((b) => b.kind === "rock").length} 塊`);
+      t.ok(lit.length >= 3 && lit.length <= 6 && lit.every((b) => b.kind === "crystal" && b.light.color[2] > b.light.color[0]), `${room}：深處發冷光的霜柱 ${lit.length} 個`);
+      t.ok(deep.every((b) => b.footH <= -5), `${room}：都在深處（最高的腳底 ${Math.max(...deep.map((b) => b.footH)).toFixed(2)}）`);
+      t.ok(deep.every((b) => floorIntrusion(ter, b) <= INTRUDE_MAX), `${room}：頂端不蓋進地板`);
+    }
+  },
+
+  "霧只在量測地形的房間變：原版房間是淡的冷灰藍、往下最多 0.55（谷底看得到）；手做的舊房間（snow_*）照舊 0.8": (t) => {
+    const fogOf = (room) => describeView(emptyRoom({ room, seed: 1, encounter: "none" }), 1).post.fog;
+    const old = fogOf("room.snow_windbreak"), spec = fogOf("room.spec_0088");
+    t.eq(old.belowMax, 0.8, "舊房間的往下的霧");
+    t.eq(JSON.stringify(old.color), JSON.stringify([0.16, 0.2, 0.28]), "舊房間的霧色");
+    t.ok(spec.belowMax < 0.7 && spec.color[2] > old.color[2], `量測房間的霧 ${JSON.stringify(spec)}`);
+  },
+
+  "冰原 0095–0097 的地板是冰面網格：連著地板、比地板低的那一片是冰湖（比地板低 0.3）、岸照量到的高度，岸上的樹站在岸上（不是掉進 −14 的虛空）": (t) => {
+    for (const room of ["room.spec_0095", "room.spec_0097"]) {
+      const { sc } = sceneryOf(room), ter = sc.terrain;
+      let lake = 0, flat = 0;
+      for (let i = 0; i < ter.msurf.length; i++) if (ter.msurf[i] === MSURF.LAKE) { lake++; if (ter.dist[i] < 1.2 || Math.abs(ter.heights[i] + 0.3) < 0.01) flat++; }
+      t.ok(lake >= 1000 && flat === lake, `${room}：冰湖的頂點 ${lake}（平的 ${flat}）`);
+      const plants = sc.trees.filter((b) => b.id.startsWith("m:") && b.kind === "tree"), shore = plants.filter((b) => b.footH > -1);
+      t.ok(plants.length >= 50 && shore.length / plants.length > 0.8, `${room}：視覺包的樹 ${plants.length} 棵，站在岸上 ${shore.length}`);
+    }
+    const ter = sceneryOf("room.spec_0088").sc.terrain; // 地形配得上地板的房間沒有冰湖
+    t.ok(!ter.msurf.includes(MSURF.LAKE), "0088 沒有冰湖的頂點");
+  },
+
+  "量測地形的雪坡貼得到山壁的岩層（霜燧峰的 measured.faceNy）：0102 北邊往上的雪坡（地板旁邊最陡 45°）大半的頂點陡到貼岩層，用預設的門檻（約 52°）幾乎貼不到": (t) => {
+    const ter = sceneryOf("room.spec_0102").sc.terrain, n = vertexNormals(ter.heights, ter.cols, ter.rows, ter.cell), faceNy = ZONE_SCENES.snowmountain.measured.faceNy;
+    let slope = 0, now = 0, before = 0;
+    for (let i = 0; i < ter.heights.length; i++) {
+      if (ter.walk[i] || ter.dist[i] < 0.6 || ter.dist[i] > 3 || ter.heights[i] < 1) continue;
+      slope++;
+      if (n[i * 3 + 1] < faceNy) now++;
+      if (n[i * 3 + 1] < 0.62) before++; // three_measured.js 的預設 FACE_NY
+    }
+    t.ok(slope > 150 && now / slope > 0.5 && before / slope < 0.25, `雪坡 ${slope} 個頂點：貼岩層 ${now}（預設的門檻只有 ${before}）`);
+  },
+
+  "量測地形的圖樣：雪谷比舊的裂縫底亮、岩坡頂面 > 雪地 > 低處、地板的明暗低對比；舊房間的圖樣（moss、pool、face、cliff）一個像素都沒變": (t) => {
+    const sc = ZONE_SCENES.snowmountain, m = sc.measured, T = themeOf({ theme: "snowmountain" });
+    const lum = (k) => { let s = 0; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const p = sc.terrainPixel(T, k, x, y); s += p[0] * 0.3 + p[1] * 0.55 + p[2] * 0.15; } return s / 4096; };
+    t.ok(lum(m.kinds.deep) > lum("x") + 40, `雪谷比舊的裂縫底亮（${lum(m.kinds.deep).toFixed(1)} vs ${lum("x").toFixed(1)}）`);
+    t.ok(lum(m.kinds.rock) > lum(m.kinds.ground) && lum(m.kinds.low) < lum(m.kinds.ground), "岩坡頂面 > 雪地 > 低處");
+    const ft = m.floorTile(), lo = Math.min(...ft.mul), hi = Math.max(...ft.mul);
+    t.ok(lo >= 0.9 && hi <= 1.06 && hi - lo > 0.04, `地板的明暗低對比、看得出風紋（${lo.toFixed(2)}–${hi.toFixed(2)}）`);
+    let h = 2166136261; // 舊房間用的幾種（第六輪之前 d03e30c 量的雜湊）
+    for (const k of ["moss", "pool", "face", "cliff", "rock", "x"]) for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) for (const v of sc.terrainPixel(T, k, x, y)) { h ^= Math.round(v * 100); h = Math.imul(h, 16777619) >>> 0; }
+    t.eq(h, 2359535478, "舊房間的地形圖樣雜湊");
   },
 });

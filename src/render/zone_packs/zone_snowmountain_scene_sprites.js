@@ -476,7 +476,7 @@ export const withSnow = (r, depth, variant) => { const p = padOutline(r); snowCa
 
 /**
  * 視覺包植物的霜燧峰畫法（區域色盤的 painter，plant_sprites.js 的 paintPlant 呼叫）：kind＝shapeOf 的結果、w×h＝單位。
- * 樹＝照量到的大小畫的積雪雪松（同 paintSnowPine 一層層的枝葉與積雪，不是預設那種沒有雪的深色針葉樹）、高瘦的＝窄一點、層多一點；
+ * 樹＝照量到的大小畫的積雪雪松（同 paintSnowPine 一層層的枝葉與積雪，不是預設那種沒有雪的深色針葉樹）、高瘦的層多一點；
  * 灌木＝覆雪的矮杜松叢；岩石＝積雪的小岩石。草、花回傳 null（照預設畫，顏色是色盤的）。
  * 上面的 paintSnowPine、paintJuniper 沒動（舊房間的格一個像素都不變）。
  */
@@ -488,16 +488,16 @@ export function paintMeasuredPlant(kind, w, h, seed) {
   return null;
 }
 
-/** 照大小畫的積雪雪松（W×H 像素；腳底在下緣中間）：樹幹露一小截、3–8 層枝葉（tier）、根部一團雪。 */
+/** 照大小畫的積雪雪松（W×H 像素；腳底在下緣中間）：樹幹露一小截、3–8 層枝葉（tier；高瘦的多一層）、根部一團雪。 */
 function snowCedar(W0, H0, seed, tall) {
-  const W = Math.max(14, W0), H = Math.max(20, H0), b = new PixelBuffer(W, H), cx = Math.round(W / 2), base = H - 3;
+  const H = Math.max(20, H0), W = Math.max(14, W0, Math.round(H * 0.42)), b = new PixelBuffer(W, H), cx = Math.round(W / 2), base = H - 3; // 量到的寬太窄（高瘦的 0.6×2.7）畫出來像一根棍子：最窄是高的 0.42
   const tw = Math.max(1, Math.round(W * 0.035)), trunkTop = base - Math.max(4, Math.round(H * 0.15));
   for (let y = trunkTop; y < base; y++) for (let x = cx - tw; x <= cx + tw; x++) {
     const u = (x - (cx - tw)) / Math.max(1, tw * 2);
     b.set(x, y, u < 0.25 ? FROST_WOOD[3] : u > 0.75 ? FROST_WOOD[0] : hash2(x, y >> 2, seed) > 0.82 ? FROST_WOOD[1] : FROST_WOOD[2]);
   }
   const tiers = clamp(Math.round(H / 20) + (tall ? 1 : 0), 3, 8), top = 2, bottom = base - Math.max(3, Math.round(H * 0.1)), span = bottom - top;
-  const maxHalf = (W / 2 - 2) * (tall ? 0.8 : 1);
+  const maxHalf = W / 2 - 2;
   for (let i = tiers - 1; i >= 0; i--) { // 由下往上畫（上面的層蓋住下面那層的上半）
     const f = (i + 1) / tiers, yTop = top + span * (i / tiers) * 0.86 - (i ? 2 : 0), yBot = top + span * f;
     const half = Math.max(2.5, maxHalf * (0.22 + f * 0.78) * (0.92 + hash2(i, seed, 82) * 0.08));
