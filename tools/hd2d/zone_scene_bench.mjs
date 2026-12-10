@@ -1,6 +1,6 @@
 // 量一區每間房「進房建景物」要多久（node，不用瀏覽器；#39）：node tools/hd2d/zone_scene_bench.mjs zone.inkcourt
 // 印每間房：種類、建景物幾毫秒（地形＋景物立牌＋草叢；同一個貼圖集，第一次畫到的格算在那一間）、立牌數、用到幾格、地面小物數、每一種立牌幾個；最後印貼圖集總共幾格、幾頁。
-// 每幀的時間要在瀏覽器量：/demos/perf/?view=hd2d&zone=<區>&room=<房>（不加 room＝第一間戰鬥房）；只看畫面加 &look=1。
+// 每幀的時間要在瀏覽器量：/demos/perf/?zone=<區>&room=<房>（不加 room＝第一間戰鬥房）；只看畫面加 &look=1。
 const R = new URL("../../", import.meta.url).pathname;
 const { buildScenery } = await import(R + "src/render/hd2d/scenery.js");
 const { createAtlas } = await import(R + "src/render/hd2d/atlas.js");

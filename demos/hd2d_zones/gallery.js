@@ -17,7 +17,7 @@ export async function showGallery(root) {
   const el = (tag, props = {}, kids = []) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   const notes = m.zones.flatMap((z) => z.images.map((im) => buildNote(im.build ?? m.build, current)));
   const stale = notes.filter((n) => n.stale).length;
-  root.replaceChildren(el("p", { textContent: `截圖日期 ${m.generated}。左邊舊畫面（1.10）、右邊新畫面（HD-2D），同一間房、英雄站同一個點、敵人拿掉。` }));
+  root.replaceChildren(el("p", { textContent: `截圖日期 ${m.generated}。英雄站在固定的點、敵人拿掉；G 段（#50，2026-12-11）之前拍的圖左邊是舊畫面（1.10）、右邊是新畫面（HD-2D）。` }));
   if (stale) root.append(el("p", { className: "stale", textContent: `⚠ ${stale}／${notes.length} 張截圖跟現在的畫面程式不一樣（或沒記拍攝版本），要重拍：node tools/serve.mjs --save，再開 /demos/hd2d_zones/?mute=1&capture=1（見 demos/hd2d_zones/README.md）。` }));
   for (const z of m.zones) {
     const about = z.about ?? { text: z.caption?.look ?? "", notes: z.caption?.decisions ?? [] }; // 舊的 index.json（#62 之前）是 caption

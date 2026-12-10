@@ -1,31 +1,30 @@
-// 建立畫面的唯一入口：網址 ?view=hd2d 拿到 HD-2D 畫面（src/render/hd2d/view.js），其他拿到舊的 2D 畫面（src/render/renderer.js）。
-// 兩套對外的函式一樣（setWorld、render、handleEvents、screenToWorld、worldToScreen、tickCamera…），呼叫端不用知道是哪一套。
-// 呼叫者：src/main.js（主畫面、圖鑑／大廳的小框預覽：box，#48 起也照網址選）、demos/perf/bench.js（量測頁）。
-// 一張畫布只能有一種 context：在任何東西碰 #game 之前就決定好用哪一套。
+// 建立畫面的唯一入口：HD-2D 畫面（src/render/hd2d/view.js＋three.js 後端 hd2d/three_scene.js＋疊在上面的覆蓋層畫布）。
+// 對外的函式：setWorld、render、handleEvents、screenToWorld、worldToScreen、tickCamera…（見 hd2d/view.js）。
+// 呼叫者：src/main.js（主畫面、圖鑑／大廳的小框預覽：box）、demos/perf/bench.js（量測頁）、demos/hd2d_zones/frame.js（區域場景頁）。
+// 1.10 的舊 2D 畫面（renderer.js）在 G 段（#50）刪掉了，沒有切換參數。
 
-import { createRenderer } from "./renderer.js";
 import { createHd2dView } from "./hd2d/view.js";
 import { createOverlayCanvas } from "./hd2d/overlay_canvas.js";
 
-/** 要用哪一套畫面。param＝網址的 view 參數（小框預覽（圖鑑、大廳）跟主畫面同一套，#48）。 */
-export const viewKind = (param) => (param === "hd2d" ? "hd2d" : "2d");
+let three = null; // three.js 後端模組（src/render/hd2d/three_scene.js）：loadView 載入（讀取畫面還在的時候下載）
 
-let three = null; // HD-2D 的 three.js 後端模組（src/render/hd2d/three_scene.js）：用到才載入，舊畫面不用下載 three.js
-
-/** 先把這一套畫面要的東西載好（HD-2D 要載 three.js）。createView 之前 await 一次。 */
-export async function loadView(param) {
-  if (viewKind(param) === "hd2d") three ??= await import("./hd2d/three_scene.js");
+/** 先把 three.js 後端載好。createView 之前 await 一次。 */
+export async function loadView() {
+  three ??= await import("./hd2d/three_scene.js");
 }
 
 /**
- * 建立畫面。view＝網址的 view 參數（"hd2d"＝新畫面）；其餘選項照 renderer.js 的 createRenderer。
- * renderW＝HD-2D 的內部解析度寬（不給＝hd2d/view.js 的 RENDER_W；Infinity＝裝置的全解析度，量測頁 &res=full 比較用）。
- * quality＝HD-2D 的畫面品質 { dof, shadows }（玩家設定的景深、影子；不給＝都開；之後用 renderer.setQuality 改）。舊畫面沒有這兩項。
+ * 建立畫面。assets、content＝素材清單與內容；box＝圖鑑／大廳的小框預覽（#48）。
+ * renderW＝內部解析度寬（不給＝hd2d/view.js 的預設；Infinity＝裝置的全解析度，量測頁 &res=full 比較用）。
+ * quality＝畫面品質 { dof, shadows }（玩家設定的景深、影子；不給＝都開；之後用 renderer.setQuality 改）。
+ * fxHold: false＝一次性特效每幀都畫（量測頁 &fxhold=0）。
  */
-export function createView(canvas, { assets, content = null, box = false, view = null, renderW, quality, fxHold }) {
-  if (viewKind(view) === "hd2d") {
-    if (!three) throw new Error("HD-2D 畫面要先 await loadView(\"hd2d\")");
-    return createHd2dView(canvas, { assets, content, box, backend: three.createThreeBackend(canvas), overlayLayer: createOverlayCanvas(canvas, { box }), /* 覆蓋層：疊在 #game 上面的 2D 畫布（後製之後） */ ...(renderW ? { renderW } : {}), ...(quality ? { quality } : {}), ...(fxHold === false ? { fxHold } : {}) }); // fxHold: false＝一次性特效每幀都畫（量測頁 &fxhold=0）
-  }
-  return createRenderer(canvas, { assets, content, box });
+export function createView(canvas, { assets, content = null, box = false, renderW, quality, fxHold }) {
+  if (!three) throw new Error("要先 await loadView()");
+  return createHd2dView(canvas, {
+    assets, content, box,
+    backend: three.createThreeBackend(canvas),
+    overlayLayer: createOverlayCanvas(canvas, { box }), // 覆蓋層：疊在 #game 上面的 2D 畫布（後製之後）
+    ...(renderW ? { renderW } : {}), ...(quality ? { quality } : {}), ...(fxHold === false ? { fxHold } : {}),
+  });
 }

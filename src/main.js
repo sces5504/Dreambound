@@ -4,7 +4,6 @@
 //   ?assets=alt|missing      使用替代素材清單（驗收 5）
 //   ?replay=<案例名>         以畫面重播 tests/cases/<案例名>.json，結束後比對 tests/goldens（驗收 4、5）
 //   ?demo=1                  自動駕駛示範（也可在遊戲中按 F9 切換）
-//   ?view=hd2d               HD-2D 的新畫面（開發中，docs/HD2D.md；不加＝舊的 2D 畫面）
 // 除錯：window.__db（session、step(n)、state()）。
 
 import { createContent } from "./content/index.js";
@@ -12,7 +11,7 @@ import { ASSET_SETS } from "./content/assets_alt.js";
 import { createSession } from "./run/session.js";
 import { createMemoryStorage } from "./run/save.js";
 import { createWorld, stepWorld, drainEvents, DT } from "./sim/world.js";
-import { createView, loadView } from "./render/create_view.js"; // 建立畫面：?view=hd2d＝新畫面，其他＝舊畫面
+import { createView, loadView } from "./render/create_view.js"; // 建立畫面（HD-2D：src/render/hd2d/view.js）
 import { createInput } from "./input/input.js";
 import { createAudio } from "./audio/sfx.js";
 import { pickMusicSlot } from "./audio/music.js";
@@ -38,9 +37,9 @@ const params = new URLSearchParams(location.search);
 const assets = ASSET_SETS[params.get("assets") ?? "default"] ?? ASSET_SETS.default;
 const content = createContent({ assets });
 const canvas = document.getElementById("game");
-await loadView(params.get("view")); // HD-2D 要先載 three.js（舊畫面什麼都不用載）
+await loadView(); // 先載 three.js（讀取畫面寫在 index.html 裡，下載時就看得到）
 const settings = loadSettings(); // 玩家設定（Esc → 設定）：鏡頭震動、音效音量、HD-2D 的景深與影子
-const renderer = createView(canvas, { assets, content, view: params.get("view"), quality: { dof: settings.dof, shadows: settings.shadows } });
+const renderer = createView(canvas, { assets, content, quality: { dof: settings.dof, shadows: settings.shadows } });
 const input = createInput(canvas, (x, y) => renderer.screenToWorld(x, y));
 const audio = createAudio();
 renderer.setShakeScale(SHAKE_LEVELS[settings.shake]);
@@ -170,7 +169,7 @@ function ensurePreviewRenderer() {
   if (previewRenderer) return;
   previewCanvas = document.createElement("canvas");
   previewCanvas.className = "cx-preview-canvas";
-  previewRenderer = createView(previewCanvas, { assets, content, box: true, view: params.get("view"), quality: { dof: settings.dof, shadows: settings.shadows } }); // 小框預覽跟主畫面同一套（?view=hd2d＝新畫面，#48）
+  previewRenderer = createView(previewCanvas, { assets, content, box: true, quality: { dof: settings.dof, shadows: settings.shadows } }); // 小框預覽跟主畫面同一套（#48）
 }
 /** 圖鑑的敵人／首領預覽（世界與英雄繞圈腳本在 src/run/codex_preview.js；這裡只負責畫）。 */
 function makeEnemyPreview(def, scenario) {

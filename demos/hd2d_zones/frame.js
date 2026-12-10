@@ -1,5 +1,5 @@
-// 區域場景對照頁的一個畫面（frame.html 載入；?view=hd2d＝新畫面，其他＝舊畫面 1.10）：建房間（demos/perf/scenes.js 的 buildWorld，固定種子 → 兩個畫面的房間一模一樣）、
-// 英雄站著（敵人拿掉）或「打一場」（自動駕駛真的跑模擬）、點地板 → 告訴上層（page.js 再叫兩個畫面都把英雄搬過去）、截圖（畫一幀馬上抄下來：新畫面的 WebGL 不保留畫面）。
+// 區域場景頁的畫面（frame.html 載入）：建房間（demos/perf/scenes.js 的 buildWorld，固定種子 → 每次一模一樣）、
+// 英雄站著（敵人拿掉）或「打一場」（自動駕駛真的跑模擬）、點地板 → 告訴上層（page.js 再叫畫面把英雄搬過去）、截圖（畫一幀馬上抄下來：新畫面的 WebGL 不保留畫面）。
 // 對外：window.__frame＝{ ready, load(房間), at(x, y), fight(開關), capture(寬, 高) }；page.js 直接呼叫（同一個網站）。
 
 import { createContent } from "../../src/content/index.js";
@@ -11,11 +11,10 @@ import { buildWorld } from "../perf/scenes.js";
 import { heroSpot, snapWalkable } from "./rooms.js";
 
 const params = new URLSearchParams(location.search);
-const view = params.get("view") === "hd2d" ? "hd2d" : null;
 const canvas = document.getElementById("game");
 const content = createContent({ assets: ASSET_SETS.default });
-await loadView(view);
-const renderer = createView(canvas, { assets: ASSET_SETS.default, content, view });
+await loadView();
+const renderer = createView(canvas, { assets: ASSET_SETS.default, content });
 const ready = renderer.preloadAllFx(); // 房門、出口、營火的特效模組先載好（不然截圖少了它們）
 
 let world = null, room = null, fighting = false, acc = 0, last = 0;

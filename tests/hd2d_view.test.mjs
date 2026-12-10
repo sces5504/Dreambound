@@ -2,7 +2,7 @@
 //   1. 滑鼠指到的地面點就是送進模擬的瞄準點（真的 createInput、真的模擬）；
 //   2. 鏡頭震動時瞄準不跟著抖（跟 1.10 一樣：瞄準與名牌用不含震動的鏡頭），畫出來的鏡頭有震動；
 //   3. 畫出來的鏡頭（交給 three.js 的）把英雄放在畫面上 worldToScreen 說的位置；three.js 的鏡頭投影跟純函式一致；
-//   4. 建立畫面的介面：?view=hd2d 拿到新畫面，其他拿到舊畫面；兩者對外的函式一樣。
+//   4. 建立畫面的介面：只有一套（HD-2D），對外的函式都在。
 // 房間一律從 tests/arena.mjs 搭（暮穗林原版房間 room.spec_0156）。
 
 import { DT } from "../src/sim/world.js";
@@ -149,11 +149,12 @@ export default {
     }
   },
 
-  async "建立畫面：?view=hd2d 拿到新畫面、其他拿到舊畫面；對外的函式一樣"(t) {
-    const { viewKind } = await import("../src/render/create_view.js");
-    t.eq(viewKind("hd2d"), "hd2d");
-    t.eq(viewKind(null), "2d");
-    t.eq(viewKind("bogus"), "2d");
+  async "建立畫面：只有一套（HD-2D；G 段刪了舊畫面與 ?view 參數）、要先載 three.js；對外的函式都在"(t) {
+    const mod = await import("../src/render/create_view.js");
+    t.eq(Object.keys(mod).sort(), ["createView", "loadView"], "建立畫面的入口只有 createView、loadView（沒有選哪一套的 viewKind）");
+    let err = null;
+    try { mod.createView({}, { assets: ASSETS_DEFAULT }); } catch (e) { err = e; }
+    t.ok(err && /loadView/.test(err.message), "沒先 await loadView() 就建立會說要先載");
     const { view, fake } = setup({ ticks: 1 });
     try {
       for (const k of ["setWorld", "render", "update", "drawFrame", "handleEvents", "screenToWorld", "worldToScreen", "resize", "tickCamera", "setShakeScale", "setHoldMarker", "setAssets", "preloadAllFx", "setFollow"]) t.ok(typeof view[k] === "function", `新畫面少了 ${k}`);

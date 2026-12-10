@@ -1,6 +1,6 @@
 // 特效的擺法（HD-2D，票 #34）：每個用到的特效在新畫面裡怎麼放進場景——形狀在地面上的「貼地」（ground）、往上長的「立起來」（stand）。
 // 這是特效事實的一部分（每個特效自己的事）：從 src/content/fx_facts.js 拿（fxPlace、placeOf、fxMixed）；配方可以用 place 蓋掉單一用法。
-// 舊畫面不讀它（只有 ?view=hd2d 的新畫面照它擺）。做法、判斷原則與混合型的清單：docs/hd2d/S6_FX_PLACEMENT.md；拆成兩層（FX_SPLIT）：docs/hd2d/S12_FX_COMPARE.md；
+// HD-2D 畫面照它擺。做法、判斷原則與混合型的清單：docs/hd2d/S6_FX_PLACEMENT.md；拆成兩層（FX_SPLIT）：docs/hd2d/S12_FX_COMPARE.md；
 // 貼地時模組自己壓平（FX_FLATTEN）：docs/hd2d/F3_QUAKE_FX_PERF.md。
 // 新增一個特效：在下面兩張表挑一張登記（漏寫 tests/fx_placement.test.mjs 會指出是哪一個）。
 

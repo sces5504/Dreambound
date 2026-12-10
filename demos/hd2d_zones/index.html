@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- 區域場景對照頁：每一區的房間，左邊舊畫面（1.10）、右邊新畫面（HD-2D），同一間房、英雄站同一個點；另有截圖集。
+<!-- 區域場景頁：每一區的房間（HD-2D 畫面）；另有截圖集（G 段 #50 之前拍的圖左邊是 1.10 舊畫面）。
      開法：npm start 後開 /demos/hd2d_zones/?mute=1（重截圖片見 README.md）。排版在這裡；即時對照 page.js、截圖集 gallery.js、截圖 capture.js、一個畫面 frame.html。 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<title>Dreambound 區域場景對照（舊畫面 ↔ HD-2D）</title>
+<title>Dreambound 區域場景（HD-2D）</title>
 <style>
   html, body { margin: 0; background: #0e1213; color: #e6e2d4; font: 14px/1.6 "Noto Sans TC", "PingFang TC", system-ui, sans-serif; }
   header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px solid #2a3435; background: #121819; position: sticky; top: 0; z-index: 2; }
@@ -51,10 +51,9 @@
 <section id="live">
   <div id="caption"></div>
   <div id="panes">
-    <div class="pane"><span class="label">舊畫面（1.10）</span><iframe id="old" src="frame.html?view=2d&mute=1"></iframe></div>
-    <div class="pane"><span class="label">新畫面（HD-2D）</span><iframe id="new" src="frame.html?view=hd2d&mute=1"></iframe></div>
+    <div class="pane"><iframe id="view" src="frame.html?mute=1"></iframe></div>
   </div>
-  <div id="status">載入中（兩個畫面各自載入特效模組，約幾秒）…</div>
+  <div id="status">載入中（載入特效模組，約幾秒）…</div>
 </section>
 <section id="gallery" class="hidden"></section>
 <script type="module" src="page.js"></script>

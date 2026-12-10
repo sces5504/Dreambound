@@ -1,5 +1,5 @@
-// HD-2D 畫面（網址 ?view=hd2d）：對外的介面跟舊畫面 renderer.js 一樣（設定世界、更新、畫一幀、處理事件、螢幕 ↔ 世界、改大小、鏡頭跟隨），
-// 呼叫端（main.js、量測頁）不用知道是哪一套。建立的地方：src/render/create_view.js。
+// HD-2D 畫面（遊戲唯一的畫面；1.10 的舊 2D 畫面在 G 段 #50 刪了）：設定世界、更新、畫一幀、處理事件、螢幕 ↔ 世界、改大小、鏡頭跟隨。
+// 建立的地方：src/render/create_view.js（main.js、量測頁、區域場景頁）。
 // 每幀：update（畫面時間、震動衰減、敵人姿勢、預警）→ drawFrame（scene_desc.js 產生場景描述 → 後端畫出來）。後端預設是 three.js（three_scene.js），測試給假的。
 // 不碰舊畫面的任何內部狀態。這一版（#31）：立牌都在貼圖集（atlas.js）裡；預警（#33，telegraphs.js）；特效（#34，fx_layer.js：照擺法貼地或立起來）；光影在之後的票。
 // stats＝這一幀每一段花了多久（量測頁拆解用）。

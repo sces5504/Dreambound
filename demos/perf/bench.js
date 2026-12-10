@@ -1,8 +1,8 @@
 // 幀時間量測（demos/perf/index.html 載入）：用固定的場景比較「畫一幀要多久」，HD-2D 每個階段都跟 1.10 的基準對照。
 // 做法：真的模擬＋自動駕駛（固定種子 → 每次跑的內容一樣）；每個 tick 畫一幀，畫完強制等顯示卡做完（gl.finish＋讀一個像素）再計時。
 // 量到的是「模擬一步」「畫一幀」「進房間建畫面」三個數字（毫秒）；結果放在 window.__perf，也印在頁面上。
-// 換畫面：?view=hd2d 量 HD-2D 的新畫面（跟遊戲同一個建立畫面的入口 src/render/create_view.js），場景不動。
-// HD-2D 另外拆開一幀（docs/hd2d/S3_ATLAS.md「效能拆解」）：貼圖（畫新格＋上傳）、立牌（場景描述＋填實例）、場景（three.js render 送指令＋等顯示卡）、其他（更新、事件、鏡頭），
+// 畫面跟遊戲同一個建立畫面的入口 src/render/create_view.js（HD-2D；1.10 舊畫面的數字記在 docs/HD2D.md「效能基準」，舊畫面在 G 段 #50 刪了）。
+// 另外拆開一幀（docs/hd2d/S3_ATLAS.md「效能拆解」）：貼圖（畫新格＋上傳）、立牌（場景描述＋填實例）、場景（three.js render 送指令＋等顯示卡）、其他（更新、事件、鏡頭），
 // 以及 WebGL 層的貼圖上傳次數（每幀、量測期間、最後 300 幀）。&res=full＝內部解析度用裝置的全解析度（不給＝RENDER_W：全解析度、最寬 2480）；&res=1240＝指定寬度（S13 之前的預設）。
 // &dof=0、&shadows=0＝關掉 HD-2D 的景深、影子（不給＝預設都開；#36）。
 // &scene=stress＝只量壓力場景（大量敵人＋技能連發同時，scenes.js 的 STRESS；不在過關標準裡）。
@@ -23,14 +23,13 @@ const content = createContent({ assets: ASSET_SETS.default });
 const canvas = document.getElementById("game");
 const out = document.getElementById("out");
 const params = new URLSearchParams(location.search);
-const viewParam = params.get("view");
 const resParam = params.get("res"), fullRes = resParam === "full", resW = Number(resParam) > 0 ? Number(resParam) : null; // &res=full＝裝置全解析度；&res=1240＝指定內部解析度的寬
 const fxHold = params.get("fxhold") !== "0"; // HD-2D 的一次性特效照 30 fps 畫（票 #53；&fxhold=0＝每幀都畫，對照用）
 const quality = { dof: params.get("dof") !== "0", shadows: params.get("shadows") !== "0" }; // HD-2D 的景深、影子（&dof=0&shadows=0＝都關；不給＝預設都開，過關標準用這個）
-await loadView(viewParam);
-const renderer = createView(canvas, { assets: ASSET_SETS.default, content, view: viewParam, quality, fxHold, ...(fullRes ? { renderW: Infinity } : resW ? { renderW: resW } : {}) });
-const parts = !!renderer.stats; // HD-2D 才有每一段的時間
-const gl = renderer.gl ?? canvas.getContext("webgl") ?? canvas.getContext("webgl2"); // 新畫面自己給（three.js 的 WebGL2）；舊畫面拿後製那一個
+await loadView();
+const renderer = createView(canvas, { assets: ASSET_SETS.default, content, quality, fxHold, ...(fullRes ? { renderW: Infinity } : resW ? { renderW: resW } : {}) });
+const parts = !!renderer.stats; // 每一段的時間
+const gl = renderer.gl; // three.js 的 WebGL2
 const px = new Uint8Array(4);
 /** 等顯示卡把這一幀真的畫完（不然只量到「把指令排進去」的時間）。 */
 const settle = () => { if (gl) { gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } };
@@ -93,7 +92,7 @@ async function run() {
     await new Promise((r) => setTimeout(r, 30));
     results.push(runScene(s));
   }
-  const info = { view: viewParam ?? "2d", res: fullRes ? "full" : resW ?? "default", dof: quality.dof, shadows: quality.shadows, fxHold, window: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, canvas: `${canvas.width}x${canvas.height}`, gpu: gpuName() };
+  const info = { view: "hd2d", res: fullRes ? "full" : resW ?? "default", dof: quality.dof, shadows: quality.shadows, fxHold, window: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, canvas: `${canvas.width}x${canvas.height}`, gpu: gpuName() };
   window.__perf = { info, results };
   const partLine = (r) => (r.parts ? `\n  拆解（平均 ms）：貼圖 ${r.parts.atlas.mean}  立牌 ${r.parts.billboards.mean}  特效 ${r.parts.fx.mean}  場景 ${r.parts.scene.mean}  其他 ${r.parts.other.mean}` +
     `\n  貼圖上傳（WebGL 呼叫）：量測期間 ${r.uploads.total} 次（新格 ${r.uploads.newCells} 個，其餘是特效頁；${r.uploads.framesWithUpload}/${r.uploads.frames} 幀有）、最後 300 幀 ${r.uploads.last300} 次、平均每幀 ${r.uploads.kbPerFrame} KB；格 ${r.atlas.cells}、頁 ${r.atlas.pages}；平均立牌 ${r.avgCards}、特效 ${r.avgFx}（${r.avgFxPixels} 像素）` : "");
