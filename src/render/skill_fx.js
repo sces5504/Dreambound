@@ -5,7 +5,7 @@
 //   style：fire 火焰、frost 寒冰、shadow 暗影、light 光、bullet 彈藥、steel 刀刃（通用表依它挑特效）
 // 優先用「特效配方」（src/content/skill_fx_recipes.js：每個技能依名稱與說明挑的特效，可混合）；沒有配方的階段才用
 // src/content/fx_recipes.js 的 SKILL_FALLBACK_FX（phase × style）。全部經 fx_player.js 播放；這裡另外只加震動、光、標記、殘影。
-// 呼叫者：render/event_fx.js（skill.fx、essence.proc）、renderer.js（fxNamesIn 預先載入）。
+// 呼叫者：render/event_fx.js（skill.fx、essence.proc）、hd2d/fx_layer.js（fxNamesIn 預先載入）。
 
 import { SKILL_FALLBACK_FX } from "../content/fx_recipes.js";
 import { NO_SHAKE_SKILLS } from "../content/skill_fx_recipes.js";

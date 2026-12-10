@@ -1,10 +1,10 @@
-// 房間物件的畫法（兩套畫面共用）：遺魂與房間修飾器的不動實體、房間修飾器的祭壇、燃燒的樹。從 draw_world.js 原樣搬出來（只把畫面時間、位置改成參數）。
-// 呼叫者：draw_world.js（舊畫面：畫在場景層 ctx 與發光層 em）、hd2d/room_objects.js（新畫面：經 hd2d/canvas_cell.js 畫進貼圖集的一格）。
+// 房間物件的畫法：遺魂與房間修飾器的不動實體、房間修飾器的祭壇、燃燒的樹。從 1.10 的 draw_world.js 原樣搬出來（只把畫面時間、位置改成參數）。
+// 呼叫者：hd2d/room_objects.js（經 hd2d/canvas_cell.js 畫進貼圖集的一格：場景層 ctx 與發光層 em）。
 // 只畫、不改任何狀態；(x, y) 一律是腳底在畫布上的像素位置。
 
 import { PX } from "./ground.js";
 
-/** 地上的影子（同 draw_world.js 的 shadow）。 */
+/** 地上的影子（同 1.10 舊畫面的 shadow）。 */
 export function paintShadow(ctx, x, y, rx, ry, a = 0.38) {
   ctx.fillStyle = `rgba(4,6,8,${a})`;
   ctx.beginPath(); ctx.ellipse(Math.round(x), Math.round(y), rx, ry, 0, 0, Math.PI * 2); ctx.fill();

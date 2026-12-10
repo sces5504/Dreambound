@@ -7,7 +7,7 @@ import { AZURAK_MOVES } from "../src/sim/batches/zone_despair_boss.js";
 import { safeZoneOf } from "../src/sim/batches/zone_despair_boss_hard.js";
 import { pointInPoly, hitsArcDonut, arcDonutTelegraph, screenAngle } from "../src/sim/batches/zone_despair_kit.js";
 import { shapeHits } from "../src/sim/areas.js";
-import { PAINTERS } from "../src/render/draw_world.js";
+import { PAINTERS } from "../src/render/sprite_registry.js";
 import despairPack from "../src/render/zone_packs/zone_despair.js";
 import { sharedContent, idle, enemyArena, bossArena, emptyRoom, placeEnemy } from "./arena.mjs";
 

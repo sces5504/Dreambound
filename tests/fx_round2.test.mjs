@@ -17,17 +17,12 @@ const RENDER = new URL("../src/render/", import.meta.url);
  */
 const SKIP = new Set(["fx_player.js", "skill_fx.js", "event_fx.js", "enemy_anim.js"]);
 const STATE = /\.def\.behavior\s*===|\.guard\b|\.shields\b|skills(\.\w+|\[[^\]]+\])\??\.state|\bsk\.state|["']skill\.[a-z_]+["']|glow\s*=\s*a\.kind ===|afterimages\.(some|push)|kind === "reticle"/;
-/** 允許清單：{ file, has＝那一行裡的一段字, why }。前五項＝使用者 2026-12-08 看過「改之前」的圖後決定保留的手寫畫面；其餘不是技能畫面。 */
+/** 允許清單：{ file, has＝那一行裡的一段字, why }。使用者 2026-12-08 看過「改之前」的圖後決定保留五種手寫畫面；
+ *  G 段（#50）刪掉舊畫面時，架式青光、護盾圈、殘影、準星、先鋒權斷環、幻膚護盾條在舊畫面裡的那幾行跟著刪了
+ *  （新畫面的準星、先鋒權、幻膚護盾條在 hd2d/ 的覆蓋層；架式青光、護盾圈、殘影新畫面還沒有，列在 docs/HD2D.md G 段的「發現了但這次沒做」）。 */
 const ALLOWED = [
-  { file: "draw_world.js", has: 'sk.def.behavior === "resolve"', why: "架式的腳下青光（使用者決定保留）" },
-  { file: "draw_world.js", has: "if (h.shields.length)", why: "護盾的橢圓圈（使用者決定保留）" },
-  { file: "draw_world.js", has: "afterimages.some(", why: "迴避與位移的殘影（使用者決定保留）" },
-  { file: "hero_weapon.js", has: 'glow = a.kind === "charge"', why: "蓄力時武器上的光線（使用者決定保留；HD-2D #31 從 draw_world.js 原樣搬到兩套畫面共用的 hero_weapon.js）" },
-  { file: "overlay.js", has: 'mk.kind === "reticle"', why: "標記的準星圈（使用者決定保留）" },
+  { file: "hero_weapon.js", has: 'glow = a.kind === "charge"', why: "蓄力時武器上的光線（使用者決定保留；HD-2D #31 從 draw_world.js 原樣搬到 hero_weapon.js）" },
   { file: "hero_weapon.js", has: 'glow = a.kind === "lunge"', why: "突刺時武器發亮：武器本體是角色造型的一部分（同上，從 draw_world.js 搬過來）" },
-  { file: "draw_world.js", has: "e.shields?.some((sh) => sh.mirage)", why: "敵人血條上方留位置給幻膚的護盾條（介面，不是技能畫面）" },
-  { file: "mirage_fx.js", has: "e.shields.filter((s) => s.mirage)", why: "幻膚的護盾條（介面）" },
-  { file: "overlay.js", has: 'def.behavior === "vanguard"', why: "先鋒權的斷環（稽核 B4 列為允許：讀數型的提示）" },
 ];
 function handDrawn() {
   const hits = [];

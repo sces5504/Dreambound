@@ -1,12 +1,11 @@
-// 幻膚的畫面（只讀模擬）：怪物身上的幻膚光澤與腳下色環、幻膚護盾條、聖庇的連線與庇護光圈（標記，不是特效）、
-// mirage.* 事件的 pixelfx 特效（披上、破碎、迷惘飛彈、命中、迷惘／封語提示；配方在下面 FX，經 fx_player 播放）、迷惘時畫面邊緣泛粉紅。
+// 幻膚的畫面（只讀模擬）：mirage.* 事件的 pixelfx 特效（披上、破碎、迷惘飛彈、命中、迷惘／封語提示；配方 MIRAGE_FX，經 fx_player 播放），
+// 以及頭上菱形、護盾條的畫法與顏色（怪物染色、腳下色環、聖庇、迷惘的畫面邊緣：HD-2D 在 hd2d/marks_special.js）。
 // 忘語之球（投射物 style mirageOrb）的本體在 fx_recipes.js PROJECTILE_FX。
 // 規則（docs/CONTENT_RULES.md）：不用光柱、不擋視野；特效短、亮度低。
-// 呼叫者：renderer.js 建立（rc.mirage）；draw_world.js drawEnemy、event_fx.js、overlay.js、renderer.js 每幀呼叫。
+// 呼叫者：hd2d/fx_layer.js 建立（rc.mirage）、event_fx.js（handle、areaHit）；hd2d/marks_special.js、hd2d/overlay_events.js（畫法與顏色）。
 
 import { PX } from "./ground.js";
 import { t } from "../content/locale.js";
-import { makeCanvas } from "./pixel.js";
 import { MIRAGE_FX as FX } from "../content/fx_recipes.js";
 
 const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -19,7 +18,7 @@ function paletteOf(hex) {
   return [mix(0.85, [8, 4, 16]), mix(0.6, [8, 4, 16]), mix(0.3, [8, 4, 16]), c, mix(0.5, [255, 255, 255]), [255, 255, 255]].map(toHex);
 }
 
-/** 幻膚菱形記號（頭上）：(x, top)＝菱形中心；rgb＝幻膚顏色。兩套畫面共用（HD-2D：hd2d/marks_enemy.js）。 */
+/** 幻膚菱形記號（頭上）：(x, top)＝菱形中心；rgb＝幻膚顏色（hd2d/marks_special.js）。 */
 export function paintMirageDiamond(ctx, em, x, top, rgb) {
   ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(Math.round(x) - 2, Math.round(top) - 2, 5, 5);
   em.fillStyle = rgba(rgb, 0.95);
@@ -27,7 +26,7 @@ export function paintMirageDiamond(ctx, em, x, top, rgb) {
   em.fillRect(Math.round(x) - 1, Math.round(top) - 1, 3, 3);
 }
 
-/** 幻膚護盾條：(x, y)＝條的中心上緣；left＝還剩多少護盾；color＝幻膚顏色。兩套畫面共用（HD-2D：hd2d/marks_enemy.js）。 */
+/** 幻膚護盾條：(x, y)＝條的中心上緣；left＝還剩多少護盾；color＝幻膚顏色（hd2d/marks_special.js）。 */
 export function paintMirageShield(octx, x, y, e, left, color) {
   const w = Math.round(12 + e.r * 10);
   octx.fillStyle = "rgba(0,0,0,0.7)"; octx.fillRect(x - w / 2 - 1, y - 1, w + 2, 4);
@@ -35,100 +34,14 @@ export function paintMirageShield(octx, x, y, e, left, color) {
   octx.fillRect(x - w / 2, y, Math.max(1, Math.round((w * left) / Math.max(1, e.mirage.shieldMax))), 2);
 }
 
-/** 這個幻膚 id 的顏色（沒有＝粉紅）。兩套畫面共用。 */
+/** 這個幻膚 id 的顏色（沒有＝粉紅）。 */
 export const mirageColor = (world, id) => (id && world.content.has(id) ? world.content.get(id).color : "#ff7ab8");
 export const mirageRgb = hexRgb;
 
 export function createMirageFx(rc) {
-  const { fx, juice, markers, addLight, shake, entityById } = rc;
-  const tintCache = new WeakMap(); // 精靈畫布 → { color → 染色剪影 }
-  let delusionLevel = 0; // 畫面邊緣粉紅強度（平滑）
+  const { fx, juice, markers, addLight, shake } = rc;
 
   const skinColor = (world, id) => (id && world.content.has(id) ? world.content.get(id).color : "#ff7ab8");
-
-  /** 染色剪影：把白色剪影換成幻膚顏色（快取）。 */
-  function tinted(white, color) {
-    let byColor = tintCache.get(white);
-    if (!byColor) tintCache.set(white, (byColor = new Map()));
-    let c = byColor.get(color);
-    if (!c) {
-      c = makeCanvas(white.width, white.height);
-      c.ctx.drawImage(white, 0, 0);
-      c.ctx.globalCompositeOperation = "source-in";
-      c.ctx.fillStyle = color;
-      c.ctx.fillRect(0, 0, white.width, white.height);
-      byColor.set(color, c);
-    }
-    return c.canvas;
-  }
-
-  /** draw_world drawEnemy 畫完身體後呼叫：幻膚光澤（加光層的染色剪影，緩慢起伏）＋腳下色環＋頭上小菱形；庇護中的金色光圈。 */
-  function drawEnemy(ctx, em, e, x, y, s, scaleUp, world, head = s.top * scaleUp) { // head：頭上的記號從腳下往上幾像素開始（draw_world.js 算好，避開血條）
-    if (e.mirage) {
-      const color = skinColor(world, e.mirage.id), rgb = hexRgb(color);
-      const pulse = 0.5 + 0.5 * Math.sin(juice.time * 3 + e.id);
-      const img = tinted(s.white, color);
-      const w = Math.round(img.width * scaleUp), h = Math.round(img.height * scaleUp), ix = Math.round(x - s.ax * scaleUp), iy = Math.round(y - s.ay * scaleUp);
-      // 身體染上一層幻膚色（場景層，保留原本的明暗），再加一點點微光（加光層會被 bloom 放大，所以很淡）
-      ctx.globalAlpha = 0.24 + 0.1 * pulse;
-      ctx.drawImage(img, ix, iy, w, h);
-      em.globalAlpha = 0.05 + 0.05 * pulse;
-      em.drawImage(img, ix, iy, w, h);
-      ctx.globalAlpha = 1; em.globalAlpha = 1;
-      // 腳下：細色環（不填滿，避免擋住預警）
-      em.strokeStyle = rgba(rgb, 0.55 + 0.25 * pulse);
-      em.lineWidth = 1;
-      em.beginPath(); em.ellipse(x, y, e.r * PX * 1.5, e.r * PX * 0.65, 0, 0, Math.PI * 2); em.stroke();
-      // 頭上：幻膚菱形記號
-      paintMirageDiamond(ctx, em, x, y - head - 4 - Math.round(pulse * 1.5), rgb);
-    }
-    if (e.statuses?.mirageProtected) {
-      const k = 0.5 + 0.5 * Math.sin(juice.time * 5 + e.id);
-      em.strokeStyle = `rgba(255,230,150,${0.45 + 0.3 * k})`;
-      em.lineWidth = 1;
-      em.beginPath(); em.ellipse(x, y - s.top * scaleUp * 0.5, e.r * PX * 1.3, s.top * scaleUp * 0.6, 0, 0, Math.PI * 2); em.stroke();
-    }
-  }
-
-  /** 每幀（前景特效之後）：迷惘飛彈的拋物線、聖庇連線。 */
-  function drawTop(ctx, em, c, world) {
-    // 聖庇：施放者與被庇護的怪物之間的淡金色連線
-    for (const e of world.entities) {
-      const s = e.alive && e.statuses?.mirageProtected;
-      if (!s) continue;
-      const src = entityById(world, s.sourceId);
-      if (!src?.alive) continue;
-      const a = 0.3 + 0.15 * Math.sin(juice.time * 6 + e.id);
-      em.strokeStyle = `rgba(255,225,140,${a})`; em.lineWidth = 1;
-      em.beginPath(); em.moveTo(src.x * PX - c.x, src.y * PX - c.y - 12); em.lineTo(e.x * PX - c.x, e.y * PX - c.y - 10); em.stroke();
-    }
-  }
-
-  /** 更新步驟（renderer.update 每幀呼叫一次）：英雄迷惘時畫面邊緣的粉紅慢慢跟上層數（強度＝層數/90×0.5）。 */
-  let lastUpdateTime = 0;
-  function update(world) {
-    const dt = Math.min(0.1, Math.max(0, juice.time - lastUpdateTime));
-    lastUpdateTime = juice.time;
-    const d = world.hero?.statuses?.delusional;
-    const target = d ? (d.stacks / 90) * 0.5 : 0;
-    delusionLevel += Math.sign(target - delusionLevel) * Math.min(Math.abs(target - delusionLevel), 0.3 * dt * 3);
-  }
-
-  /** overlay.js：幻膚護盾條（血條上方，幻膚顏色）、英雄迷惘時畫面邊緣泛粉紅（只讀畫面狀態）。 */
-  function drawOverlay(octx, world, cam, W, H) {
-    for (const e of world.entities) {
-      if (!e.alive || !e.mirage || e.spawning || e.boss) continue;
-      const left = e.shields.filter((s) => s.mirage).reduce((sum, s) => sum + s.amount, 0);
-      const x = Math.round(e.x * PX - cam.x), y = Math.round(e.y * PX - cam.y - rc.headTopOf(e) - 5) - 4; // 血條的上面一格（overlay.js）
-      paintMirageShield(octx, x, y, e, left, skinColor(world, e.mirage.id));
-    }
-    if (delusionLevel > 0.01) {
-      const g = octx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.62);
-      g.addColorStop(0, "rgba(255,90,170,0)");
-      g.addColorStop(1, `rgba(255,90,170,${delusionLevel * 0.7})`);
-      octx.fillStyle = g; octx.fillRect(0, 0, W, H);
-    }
-  }
 
   const text = (key, x, y, color) => markers.push({ kind: "text", text: t(key), x, y: y - 1, t: 0, life: 0.9, color });
   const looping = new Map();
@@ -205,5 +118,5 @@ export function createMirageFx(rc) {
     else if (skin === "mirage.pulverization") shake(0.3);
   }
 
-  return { update, drawEnemy, drawTop, drawOverlay, handle, areaHit, paletteOf };
+  return { handle, areaHit };
 }

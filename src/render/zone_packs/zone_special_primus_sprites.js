@@ -2,7 +2,7 @@
 // 造型照外觀規格包 ENEMIES_AND_BOSSES.md 的文字描述。簽名：(pose) => { buf, ax, ay, top, lights }；動畫欄位 state／t／cycle／move 由 src/render/enemy_anim.js 算。
 // 武器模組看 pose.form（沒有就看 pose.flags.form，模擬的 e.drawFlags）：greatsword 巨刃／spells 術式（空手、掌上光核）／dual 雙刃／none 轉階中空手單膝跪；
 //   破甲看 pose.armorBroken（單側重肩甲碎掉、胸前裂光）。武器是獨立的部件，換模組只換手上拿的東西。
-// 呼叫者：zone_special_primus.js（painters 表與新風格登記 styled）→ draw_world.js。畫法規則：docs/VISUAL_STYLE.md。
+// 呼叫者：zone_special_primus.js（painters 表與新風格登記 styled）→ sprite_registry.js。畫法規則：docs/VISUAL_STYLE.md。
 import { Sheet, motion, by, aim, zig, finishSprite } from "../sprites/style_kit.js";
 import { arm, bipedLegs, blade, curve, spike } from "../sprites/creature_kit.js";
 

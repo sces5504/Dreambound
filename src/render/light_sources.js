@@ -1,8 +1,8 @@
-// 光源清單（兩套畫面共用）：從模擬狀態算出「這一幀哪裡有光」——英雄身上的光、營火／火盆／祭壇晶核、投射物、首領、
+// 光源清單：從模擬狀態算出「這一幀哪裡有光」——英雄身上的光、營火／火盆／祭壇晶核、投射物、首領、
 // 準備好的祭壇、回復球、房間道具、礦石、燃燒的樹、商人、地上物品、打開的出口、關上的房門。
-// 呼叫者：舊畫面 src/render/lighting.js（照順序畫進光照圖）、HD-2D src/render/hd2d/lights.js（變成場景描述的 lights）。
+// 呼叫者：src/render/hd2d/lights.js（變成場景描述的 lights）、hd2d/post_desc.js（ambientStyle）、hd2d/view.js（nextDarkness）、hd2d/room_objects.js（shopFire）。
 // 只讀模擬、不碰畫布；畫面自己的狀態（預警、暫時光源、地面圖的光）不在這裡，各畫面自己加。
-// 從 lighting.js 原樣搬出來（2026-12-09，issue #36）：順序與數字都沒改，舊畫面畫出來一模一樣。
+// 從 1.10 的 lighting.js 原樣搬出來（2026-12-09，issue #36）：順序與數字都沒改；lighting.js 在 G 段（#50）跟舊畫面一起刪了。
 
 import { stoneLights } from "./interact_marks.js";
 import { ZONE_THEMES } from "./zone_packs/index.js";
@@ -45,7 +45,7 @@ export function eachWorldLight(world, { time: t, darkness = 0, props = [] }, emi
   }
 }
 
-/** 商人房的裝飾營火位置＝房間攤位（前 4 個）的中心；沒有商人或沒有攤位＝null。（舊畫面 renderer.js 放營火、兩套畫面的光源都用） */
+/** 商人房的裝飾營火位置＝房間攤位（前 4 個）的中心；沒有商人或沒有攤位＝null。（hd2d/room_objects.js 放營火、hd2d/lights.js 的光源用） */
 export function shopFire(world) {
   if (!world.loot?.merchant) return null;
   const params = world.room?.def?.params?.shopStands ? world.room.def.params : world.content?.get?.(world.roomId)?.params;

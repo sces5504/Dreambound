@@ -1,7 +1,7 @@
 // HD-2D 的戰鬥特效（票 #34）：模擬事件 → 同一份事件特效對應（event_fx.js、skill_fx.js、mirage／小頭目／詛咒）→ 同一個特效播放器（fx_player.js）
 // → 這裡的特效橋接（fx_store.js）；每幀把看得到的特效畫進特效頁（fx_paint.js），產生場景描述的 effects（純資料：擺法、腳底、大小、錨點）。
 // 呼叫者：view.js（handleEvents、update、setWorld、describe）。不碰 three.js；畫成網格在 fx_mesh.js。做法：docs/hd2d/S6_FX_PLACEMENT.md。
-// 共用畫面狀態 rc 跟舊畫面 renderer.js 的同一個形狀；這一版只有特效真的會畫出來。震動、閃光、標記、傷害數字、光源先記在 rc 裡照時間收掉，
+// 共用畫面狀態 rc 跟 1.10 舊畫面 renderer.js 的同一個形狀；這一版只有特效真的會畫出來。震動、閃光、標記、傷害數字、光源先記在 rc 裡照時間收掉，
 // 之後的票（#36 光影、#37 覆蓋層、#47 震動）從這裡讀——不要另外再建一份事件對應（同一個事件會播兩次特效）。
 // #36：view.js 把 rc 的 juice（白閃、色差、推近、衝擊波、褪色）交給後製參數、transientLights 交給光源清單、cam.shake 與 juice.zoomKick 交給鏡頭；多人的隊友調輕在 view.js（mate_feedback.js）。
 

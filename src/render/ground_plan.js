@@ -1,6 +1,6 @@
 // 地面圖的「擺法」：一間房的地上細節（落葉、小石、根、苔斑、小花、發光菇）、草叢、邊界樹冠、靜態光源（陽光光池、發光菇）放在哪裡、什麼顏色。
 // 純資料，不碰畫布（node 裡可以跑）：只用房間資料、種子與畫面亂數。舊畫面的地面圖照它畫（ground.js、ground_grid.js：先畫地面像素，再照擺法畫細節），
-// HD-2D 的地面小物（hd2d/clutter.js：草叢的立牌）也照它擺——兩套畫面的草叢位置、數量、陽光下的那幾叢才會一模一樣（issue #58，docs/hd2d/F7_GRASS.md）。
+// HD-2D 的地面小物（hd2d/clutter.js：草叢的立牌）也照它擺——草叢的位置、數量、陽光下的那幾叢跟 1.10 一模一樣（issue #58，docs/hd2d/F7_GRASS.md）。
 // 擺法跟畫在同一串亂數上（同一個種子、同樣的順序），所以整串都要在這裡算完，不能只算草叢那一段。
 // 呼叫者：ground.js buildGround（手做房間）、ground_grid.js buildGridGround（原版房間）、hd2d/clutter.js。
 
@@ -16,7 +16,7 @@ export function planGround(room, seed, T, { BORDER }) {
   return room.grid ? planGrid(room, seed, T, gridField(room), { BORDER }) : planHand(room, seed, T, { BORDER });
 }
 
-/** 房內小障礙（room_build.js 把小洞變成樹）的樹冠：{ size, variant, lift（樹冠中心在障礙中心以北幾單位） }；不是樹＝null。raw＝障礙物自己的變體。兩套畫面共用。 */
+/** 房內小障礙（room_build.js 把小洞變成樹）的樹冠：{ size, variant, lift（樹冠中心在障礙中心以北幾單位） }；不是樹＝null。raw＝障礙物自己的變體。 */
 export function obstacleCanopy(kind, r, x, y, raw) {
   if (kind === "tree") return { size: 20 + r * 12, variant: (raw ?? 1) * 37 + 11, lift: 1.5 };
   if (kind === "bigTree") return { size: 32 + r * 12, variant: Math.round(x * 13 + y), lift: 2 };

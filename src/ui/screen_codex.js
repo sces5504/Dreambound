@@ -5,7 +5,7 @@
 import { t } from "../content/locale.js";
 import { difficultyScale } from "../run/difficulty.js";
 import { paintHeroById } from "../render/sprites/hero_styled.js";
-import { PAINTERS } from "../render/draw_world.js";
+import { PAINTERS } from "../render/sprite_registry.js";
 import { ASSETS_DEFAULT } from "../content/assets.js";
 import { el, esc, fmt, hoverSounds } from "./dom.js";
 import { iconImg, rarityOf, rulesHtml } from "./item_view.js";

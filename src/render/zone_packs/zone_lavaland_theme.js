@@ -1,7 +1,7 @@
 // 熔脊（Zone_LavaLand）的地面主題「lavaland」：深色玄武岩步道（石板縫）、灰燼與零星餘燼、邊界的玄武岩崖（取代樹冠）、
 // 場景物件（熔溝、玄武岩柱、熔岩噴口、冷灰舊窯、鐵鉤燈箱、破爐環殘段）。色盤照規格 portable/art/zone_briefs.json：
 //   #29232E #5B4144 #B65E45 #F9B267（「深色玄武岩步道，邊沿露出細橙裂紋」「熔溝以雙層硬邊界標出，暖色蒸氣只在邊緣，壓低亮度」）。
-// 呼叫者：zone_lavaland.js（themes 表）→ render/zone_packs/index.js → ground.js／draw_world.js／lighting.js；HD-2D 的場景（zone_lavaland_scene*.js）拿這裡的色盤與三個地標（冷灰舊窯、鐵鉤燈箱、破爐環殘段）。
+// 呼叫者：zone_lavaland.js（themes 表）→ render/zone_packs/index.js → ground.js／light_sources.js／canopy_look.js；HD-2D 的場景（zone_lavaland_scene*.js）拿這裡的色盤與三個地標（冷灰舊窯、鐵鉤燈箱、破爐環殘段）。
 // props[kind](p)：p＝{ kind, x, y, r | w,h（格）, variant }，回傳 { buf, ax, ay }（ax/ay＝腳底錨點；矩形地標的錨點在佔地底邊中央）。
 
 import { PixelBuffer, mix, hash2, fbm } from "../pixel.js";

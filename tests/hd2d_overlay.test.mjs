@@ -8,14 +8,12 @@
 import { DT, drainEvents } from "../src/sim/world.js";
 import { ASSETS_DEFAULT } from "../src/content/assets.js";
 import { createHd2dView } from "../src/render/hd2d/view.js";
-import { createRenderer } from "../src/render/renderer.js";
 import { cameraPose, groundToScreen, pointToScreen, liftToScreen } from "../src/render/hd2d/camera.js";
 import { PX } from "../src/render/ground.js";
 import { HEAD_MARKS, WORLD_MARKS, SCREEN_MARKS } from "../src/render/hd2d/overlay_marks.js";
 import { OVERLAY_W } from "../src/render/hd2d/overlay.js";
 import { sharedContent, emptyRoom, advance, idle, foesOf } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
-import { createRenderRig } from "./render_rig.mjs";
 
 const content = sharedContent();
 const ROOM = content.get("zone.duskhusk").params.roomPools.combat[0];
@@ -38,16 +36,6 @@ function stage({ enemies = [{ id: "enemy.slatepincer", dx: 3, dy: -1 }, { id: "e
 /** 1.10 舊畫面量的「頭頂離腳下幾像素」（舊的 draw_world.js headTopOf：待機姿勢的精靈高度 × 放大）：獨立的答案。
  *  G 段（#50）刪舊畫面之前量好凍結在這裡（小頭目放大 1.2 倍）。 */
 const HEAD_TOPS_1_10 = { "enemy.slatepincer": 30, "enemy.mossbladder": 36 };
-/** 舊畫面量的「頭頂離腳下幾像素」（draw_world.js headTopOf：待機姿勢的精靈高度 × 放大）：獨立的答案。 */
-function oldHeadTops(world, ids) {
-  const rig = createRenderRig();
-  rig.install();
-  try {
-    const r = createRenderer(rig.makeCanvas(), { assets: ASSETS_DEFAULT, content, box: true, post: rig.post });
-    return new Map(ids.map((id) => [id, r.internals.draw.headTopOf(world.entities.find((e) => e.id === id))]));
-  } finally { rig.restore(); }
-}
-
 const marks = (desc, mark) => desc.overlay.items.filter((i) => i.mark === mark);
 
 export default {
@@ -84,8 +72,6 @@ export default {
     const s = stage();
     try {
       for (const e of s.foes) e.hp = Math.round(e.maxHp / 2);
-      const live = oldHeadTops(s.world, s.foes.map((e) => e.id));
-      for (const e of s.foes) t.eq(live.get(e.id), HEAD_TOPS_1_10[e.contentId], `${e.contentId}：舊畫面跟凍結的頭頂高度一樣`);
       const heads = new Map(s.foes.map((e) => [e.id, HEAD_TOPS_1_10[e.contentId]]));
       const check = (label, desc) => {
         for (const e of s.foes) {

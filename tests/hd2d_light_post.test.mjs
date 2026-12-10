@@ -2,20 +2,18 @@
 //   1. 畫面回饋跟 1.10 一樣有力：同樣的事件，新畫面的白閃、色差、推近、衝擊波、褪色、鏡頭震動、暫時光源跟舊畫面每個 tick 都一樣（多人時隊友的也一樣調輕）。
 //   2. 光源清單（場景描述的 lights）：從模擬狀態（英雄、投射物、首領、出口…）與事件（暫時光源）來，跟舊畫面光照圖用的是同一份。
 //   3. 景深：焦點在英雄（多人觀看隊友時跟著鏡頭跟的那一位）；戰鬥範圍（可走的地板）以內不糊。
-// 房間一律從 tests/arena.mjs 搭；新畫面用假的繪製後端（tests/hd2d_rig.mjs），舊畫面用 tests/render_rig.mjs。
+// 房間一律從 tests/arena.mjs 搭；新畫面用假的繪製後端（tests/hd2d_rig.mjs）；1.10 舊畫面的答案是 G 段（#50）刪掉它之前錄好的（tests/hd2d_1_10.mjs）。
 
 import { stepWorld, drainEvents, DT } from "../src/sim/world.js";
 import { autopilot } from "../src/bot/autopilot.js";
 import { ASSETS_DEFAULT } from "../src/content/assets.js";
-import { createRenderer } from "../src/render/renderer.js";
 import { createHd2dView } from "../src/render/hd2d/view.js";
 import { eachWorldLight } from "../src/render/light_sources.js";
 import { cameraPose } from "../src/render/hd2d/camera.js";
 import { cocAt, footOf, lightSpot, DOF } from "../src/render/hd2d/post_desc.js";
 import { zoneScenery } from "./hd2d_zone_rules.mjs";
 import { withFixedRandom } from "../tools/fx_compare/recorder.mjs";
-import { createRenderRig } from "./render_rig.mjs";
-import { frozen1_10, write1_10 } from "./hd2d_1_10.mjs";
+import { frozen1_10 } from "./hd2d_1_10.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 import { sharedContent, enemyArena, bossArena, skillArena, advance, idle } from "./arena.mjs";
 
@@ -29,45 +27,35 @@ const SCENES = {
   boss: () => bossArena("enemy.riftcrown", { room: zone.params.roomPools.boss[0], seed: 4102, scale: { hp: 0.05, damage: 0.2 } }),
 };
 
-/** 兩份一樣的房間：一份給舊畫面、一份給新畫面，同樣的自動駕駛。每個 tick 記下兩邊的畫面回饋。who＝多人的 who（假裝每個事件都是隊友的）。
- *  inject(i, world)＝第 i 個 tick 另外塞進去的事件（兩邊一樣；例：首領倒下——自動駕駛不一定打得倒）。 */
+/** 新畫面跑自動駕駛，每個 tick 記下畫面回饋，跟 1.10 舊畫面凍結的答案（tests/hd2d_1_10/<name>.json，G 段 #50 刪舊畫面之前錄的）並排。
+ *  who＝多人的 who（假裝每個事件都是隊友的）。inject(i, world)＝第 i 個 tick 另外塞進去的事件（例：首領倒下——自動駕駛不一定打得倒）。 */
 async function feedbackRun(name, scene, ticks, who = null, inject = () => []) {
-  const rig = createRenderRig();
-  rig.install();
   const fake = installFakeWindow();
   try {
-    const A = { world: SCENES[scene]() }, B = { world: SCENES[scene]() };
-    A.view = createRenderer(rig.makeCanvas(), { assets: ASSETS_DEFAULT, content, box: true, post: rig.post });
-    await A.view.preloadAllFx();
-    B.view = createHd2dView(new FakeCanvas(), { assets: ASSETS_DEFAULT, content, backend: fakeBackend() });
+    const world = SCENES[scene]();
+    const view = createHd2dView(new FakeCanvas(), { assets: ASSETS_DEFAULT, content, backend: fakeBackend() });
+    const want = frozen1_10(name);
     return withFixedRandom(() => {
       const out = [], seen = { flash: 0, aberration: 0, shake: 0, lights: 0, wave: 0 };
-      for (const s of [A, B]) s.view.setWorld(s.world);
+      view.setWorld(world);
       for (let i = 0; i < ticks; i++) {
-        for (const s of [A, B]) {
-          const cmd = autopilot(s.world);
-          if (s.world.cutscene && !s.world.cutscene.skipped) cmd.dodge = true;
-          stepWorld(s.world, cmd);
-          s.world.hero.hp = s.world.hero.maxHp;
-          const events = [...drainEvents(s.world), ...inject(i, s.world)];
-          s.view.tickCamera(s.world);
-          s.view.handleEvents(events, s.world, who ? { ...who, localId: s.world.hero.id } : null);
-          s.view.update(s.world, DT, "game");
-        }
-        const { rc } = A.view.internals;
-        const old = plain({ juice: { ...rc.juice, time: undefined }, shake: rc.cam.shake, lights: rc.transientLights });
-        const now = plain({ juice: { ...B.view.feedback.juice, time: undefined }, shake: B.view.camera.shake, lights: B.view.feedback.transientLights });
+        const cmd = autopilot(world);
+        if (world.cutscene && !world.cutscene.skipped) cmd.dodge = true;
+        stepWorld(world, cmd);
+        world.hero.hp = world.hero.maxHp;
+        const events = [...drainEvents(world), ...inject(i, world)];
+        view.tickCamera(world);
+        view.handleEvents(events, world, who ? { ...who, localId: world.hero.id } : null);
+        view.update(world, DT, "game");
+        const old = want[i];
+        const now = plain({ juice: { ...view.feedback.juice, time: undefined }, shake: view.camera.shake, lights: view.feedback.transientLights });
         out.push({ tick: i, old, now });
         seen.flash = Math.max(seen.flash, old.juice.flash); seen.aberration = Math.max(seen.aberration, old.juice.aberration);
         seen.shake = Math.max(seen.shake, old.shake); seen.lights = Math.max(seen.lights, old.lights.length); seen.wave += old.juice.wave ? 1 : 0;
       }
-      // G 段（#50）：舊畫面的答案凍結成 tests/hd2d_1_10/<name>.json（WRITE_1_10=1 時重寫），之後新畫面只跟這份比
-      if (process.env.WRITE_1_10) write1_10(name, out.map((o) => o.old));
-      const want = frozen1_10(name);
-      for (const o of out) if (JSON.stringify(o.old) !== JSON.stringify(want[o.tick])) throw new Error(`${name} 第 ${o.tick} tick：舊畫面跟凍結的答案不一樣`);
       return { out, seen };
     }, { always: true });
-  } finally { fake.restore(); rig.restore(); }
+  } finally { fake.restore(); }
 }
 
 /** 新畫面畫幾幀，回傳 { view, desc }。 */

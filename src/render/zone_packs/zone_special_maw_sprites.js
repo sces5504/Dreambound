@@ -2,7 +2,7 @@
 // 造型照外觀規格包 ENEMIES_AND_BOSSES.md 的文字描述。簽名：(pose) => { buf, ax, ay, top, lights }；動畫欄位 state／t／cycle／move 由 src/render/enemy_anim.js 算。
 // 首領的形態看 pose.form（沒有就看 pose.flags.form，模擬的 e.drawFlags）：maw 本相／stance 交錯裂弧（side left／right）／hunter 聚束獵射／
 //   radiant 連鎖曜爆／pact 棘契／star 落星災陣／overdrive 暗羽過載。
-// 呼叫者：zone_special_maw.js（painters 表與新風格登記 styled）→ draw_world.js。畫法規則：docs/VISUAL_STYLE.md。
+// 呼叫者：zone_special_maw.js（painters 表與新風格登記 styled）→ sprite_registry.js。畫法規則：docs/VISUAL_STYLE.md。
 import { Sheet, motion, by, aim, finishSprite, DARK } from "../sprites/style_kit.js";
 import { curve, arm, beastLegs, spike } from "../sprites/creature_kit.js";
 

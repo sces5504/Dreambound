@@ -1,6 +1,6 @@
-// 敵人與召喚物的畫面姿勢（只給畫面用，兩套畫面共用）：模擬狀態 → 繪製器要的姿勢，以及「同一個姿勢」的快取鍵。
-// 呼叫者：舊畫面 draw_world.js（update 算姿勢、drawEnemy 組精靈快取鍵）、HD-2D hd2d/view.js（update 算姿勢）與 hd2d/frames.js（格的鍵）。
-// 從 draw_world.js 原樣搬出來（HD-2D #31）；time＝畫面時間（秒，舊畫面的 juice.time）。新風格的會記「最後一次出手」（enemy_anim.js），所以只在更新步驟呼叫。
+// 敵人與召喚物的畫面姿勢（只給畫面用）：模擬狀態 → 繪製器要的姿勢，以及「同一個姿勢」的快取鍵。
+// 呼叫者：hd2d/view.js（update 算姿勢）與 hd2d/frames.js（格的鍵）。
+// 從 1.10 的 draw_world.js 原樣搬出來（HD-2D #31）；time＝畫面時間（秒，rc.juice.time）。新風格的會記「最後一次出手」（enemy_anim.js），所以只在更新步驟呼叫。
 
 import { STYLED } from "./sprite_registry.js";
 import { enemyAnim, summonAnim } from "./enemy_anim.js";

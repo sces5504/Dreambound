@@ -1,7 +1,7 @@
 // 無晝引路者（首領）、緩流浮標、聚光浮標、黑渦之核的新風格繪製器（外觀翻新，樣板 A）。
 // 造型照外觀規格包 ENEMIES_AND_BOSSES.md 的文字描述。簽名：(pose) => { buf, ax, ay, top, lights }；動畫欄位 state／t／cycle／move 由 src/render/enemy_anim.js 算。
 // 首領的階段外觀看 pose.flags（模擬的 e.drawFlags）：{ phase: 1|2, stagger }；黑渦看 flags.white。
-// 呼叫者：zone_special_erebos.js（painters 表與新風格登記 styled）→ draw_world.js。畫法規則：docs/VISUAL_STYLE.md。
+// 呼叫者：zone_special_erebos.js（painters 表與新風格登記 styled）→ sprite_registry.js。畫法規則：docs/VISUAL_STYLE.md。
 import { Sheet, motion, by, aim, zig, finishSprite } from "../sprites/style_kit.js";
 import { arm, spike } from "../sprites/creature_kit.js";
 

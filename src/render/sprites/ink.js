@@ -1,6 +1,6 @@
 // 靛痕庭敵人與首領的新風格繪製器（外觀翻新，樣板 A）：懸刃侍、裂袖刀影、鉤矛巡影、墨簷哨、燼角伏獸、燧紋守者、折鋒游衛。
 // 造型照外觀規格包 ENEMIES_AND_BOSSES.md 的文字描述。簽名：(pose) => { buf, ax, ay, top, lights }；pose 的動畫欄位 state／t／cycle／move 由 src/render/enemy_anim.js 算。
-// 呼叫者：draw_world.js 的 PAINTERS（綁定在 src/content/assets.js）。畫法規則：docs/VISUAL_STYLE.md。
+// 呼叫者：sprite_registry.js 的 PAINTERS（綁定在 src/content/assets.js）。畫法規則：docs/VISUAL_STYLE.md。
 import { Sheet, motion, lerp, by, zig, aim, finishSprite, DARK } from "./style_kit.js";
 import { curve, beastLeg, beastLegs, bipedLegs, arm, robe, hover, blade } from "./creature_kit.js";
 

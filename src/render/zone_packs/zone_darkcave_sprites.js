@@ -1,6 +1,6 @@
 // 礦潮穴敵人與首領的新風格繪製器（外觀翻新，樣板 A）：灰絨掠翼、裂岩伏爪、幽晶碎核、霧尾潛行者、沉鐘守衛、洞燈司祭（首領）、迴聲幻軀。
 // 造型照外觀規格包 ENEMIES_AND_BOSSES.md 的文字描述。簽名：(pose) => { buf, ax, ay, top, lights }；動畫欄位 state／t／cycle／move 由 src/render/enemy_anim.js 算。
-// 呼叫者：zone_darkcave.js（painters 表與新風格登記 styled）→ draw_world.js；素材綁定在 content/batches/zone_darkcave.js。畫法規則：docs/VISUAL_STYLE.md。
+// 呼叫者：zone_darkcave.js（painters 表與新風格登記 styled）→ sprite_registry.js；素材綁定在 content/batches/zone_darkcave.js。畫法規則：docs/VISUAL_STYLE.md。
 import { Sheet, motion, lerp, by, zig, finishSprite, DARK } from "../sprites/style_kit.js";
 import { jointLeg, curve, beastLeg, arm, hover, spike as rockSpike } from "../sprites/creature_kit.js";
 

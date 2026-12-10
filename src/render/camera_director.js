@@ -2,7 +2,7 @@
 // 決定鏡頭要看哪裡、拉多近，並畫電影黑邊與首領名稱字卡（DOM 疊層，不受後製縮放影響）。
 // 時間跟著模擬 tick 走（tickCamera 每 tick 呼叫 tick()），所以同一段演出在任何螢幕更新率下鏡頭路徑都一樣。
 // 鏡頭腳本 shots：[{ t 秒, focus: "hero" | { entityId, dx?, dy? } | { x, y }, zoom, ease 秒（追上需要的大約時間） }]，由 src/sim/cutscene.js 的呼叫者提供。
-// 呼叫者：renderer.js（handle、tick、target、zoom、reset）、hd2d/view.js 與 hd2d/camera_rig.js（新畫面同一個導演）。
+// 呼叫者：hd2d/view.js 與 hd2d/camera_rig.js（handle、tick、target、zoom、reset）。
 
 import { t as tr } from "../content/locale.js";
 

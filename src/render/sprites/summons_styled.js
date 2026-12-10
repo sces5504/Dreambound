@@ -1,7 +1,7 @@
 // 新風格（樣板 A）的英雄召喚物：輕語的葉犬（記憶「葉犬令」）與月契狼人（記憶「月契躍」的月獸）。
 // 使用者指示（2026-12-02）：「輕語 2 種召喚物要用目前新版的外觀畫法重畫」——原本兩隻都用舊的四足犬（characters.js 的 paintHound）換色。
 // 葉犬用四足骨架 canine()（背上的葉片、葉尾、葉耳）；月契狼人是站著的人形狼（使用者 2026-12-03，原本也是四足的大狼）：長臂利爪、蓬尾、額頭的新月。
-// 呼叫者：render/draw_world.js（PAINTERS 表與新風格登記 STYLED）；素材清單 content/assets.js 把 skill.leaf_hound_call／skill.moon_pact_leap 綁到這裡。
+// 呼叫者：sprite_registry.js（PAINTERS 表與新風格登記 STYLED）；素材清單 content/assets.js 把 skill.leaf_hound_call／skill.moon_pact_leap 綁到這裡。
 // 姿勢由 render/enemy_anim.js 的 summonAnim 算（召喚物的動作資料跟敵人不一樣）。畫法規則：docs/VISUAL_STYLE.md。
 import { Sheet, motion, finishSprite, zig, by, ik2, lerp } from "./style_kit.js";
 import { beastLegs, curve, spike } from "./creature_kit.js";

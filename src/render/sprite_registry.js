@@ -1,6 +1,6 @@
-// 繪製器的登錄表（兩套畫面共用）：素材清單裡的繪製器名稱 → 繪製器函式（PAINTERS）、哪些是新風格（STYLED：會拿到動畫姿勢）。
-// 呼叫者：舊畫面 draw_world.js（原樣 re-export，圖鑑等舊的 import 不用改）、HD-2D 立牌的格 hd2d/frames.js、敵人姿勢 enemy_pose.js。
-// 從 draw_world.js 原樣搬出來（HD-2D #31），內容沒變。
+// 繪製器的登錄表：素材清單裡的繪製器名稱 → 繪製器函式（PAINTERS）、哪些是新風格（STYLED：會拿到動畫姿勢）。
+// 呼叫者：HD-2D 立牌的格 hd2d/frames.js、敵人姿勢 enemy_pose.js、圖鑑 src/ui/screen_codex.js、demos/visual_styles/、測試。
+// 從 1.10 的 draw_world.js 原樣搬出來（HD-2D #31），內容沒變。
 
 import { HERO_LOOKS, paintHeroFigure } from "./sprites/heroes.js";
 import { paintStyledHero } from "./sprites/hero_styled.js";

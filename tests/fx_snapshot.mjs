@@ -3,7 +3,7 @@
 // 之後每張票拿它跟凍結的基準 tests/fx_snapshot/resolved.json 比：沒被點名的項目必須完全一樣。
 // 分四部分：
 //   recipe:  每一筆配方項目（記憶各階段、精華、fx_recipes.js 的每張表）× 固定的幾種判定形狀，直接交給播放器。
-//   body:    投射物本體（記憶的 proj、樣式表、敵人自己的樣式）。本體由 draw_world 每幀呼叫 ensureProjectile 產生，不經事件。
+//   body:    投射物本體（記憶的 proj、樣式表、敵人自己的樣式）。本體由 hd2d/fx_layer.js 每幀呼叫 ensureProjectile 產生，不經事件。
 //   cast:    每個記憶真的施放一次，事件經過真正的 event_fx／skill_fx（挑哪一份配方、真正的判定形狀）。
 //   gem:     每個精華插在一個記憶上打一段，事件同上（精華觸發 essence.proc）。
 //   enemy:   每隻敵人／首領在圖鑑的預覽世界裡打一段時間（每種情境各一次），事件經過真正的 event_fx／area_hit_fx。

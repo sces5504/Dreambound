@@ -1,5 +1,5 @@
 // 英雄的畫面姿勢（只給畫面用）：英雄的方向、移動、出手 → 新風格繪製器要的姿勢（朝向、走路／待機第幾格、武器在不在手上、要不要左右翻）。
-// 呼叫者：舊畫面 draw_world.js（styledHeroSprite）、HD-2D 立牌的格 hd2d/frames.js（heroFrame）。兩套畫面用同一份規則，英雄看起來才一樣。
+// 呼叫者：HD-2D 立牌的格 hd2d/frames.js（heroFrame）。規則從 1.10 舊畫面原樣搬過來，英雄的姿勢跟 1.10 一樣。
 
 /** 英雄面向（舊的人形與新風格共用）：往上 45°–135° 是背面、往下是正面，其餘是側面。dir＝弧度。 */
 export function heroFacing(dir) {

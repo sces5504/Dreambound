@@ -1,7 +1,7 @@
 // 敵人的動作狀態（只給畫面用）：把模擬裡「正在放哪一招、走到哪個階段」換成新風格繪製器看得懂的姿勢。
 // 只讀實體、不在實體上寫任何東西（不改模擬）；多人客端也一樣（動作資料有同步）。
 // 唯一的記憶是 lastStrike（畫面自己的）：出手姿勢最後一次出現的時間，用來把手收回來——就算招式已經結束。
-// 呼叫者：draw_world.js 的 enemyPose。繪製器怎麼用這些欄位：src/render/sprites/style_kit.js 的 motion。
+// 呼叫者：enemy_pose.js 的 enemyPose。繪製器怎麼用這些欄位：src/render/sprites/style_kit.js 的 motion。
 
 // 招式階段的名字分三類（名字來自 src/sim/enemies/ 與 src/sim/batches/zone_*.js 的 startAction）。沒列到的一律當「收招」。
 // 這兩個集合是全遊戲共用的：加名字前先確認別區沒有把同一個名字用成相反的意思；有衝突就用繪製器自己的表（phaseKinds）蓋過去。

@@ -1,8 +1,8 @@
 // 新風格（樣板 A）的商人與商人的貓（使用者 2026-12-03：「商人用新畫法畫（現在還是舊的）」）。
 // 商人（本作設計，規格包沒有外觀參考）：深紫兜帽斗篷的旅行商人，背著堆滿貨的大背包（捲起的鋪蓋、地圖卷軸、吊著的小鍋），
-// 赭色披肩、腰間錢袋，畫面右手提著燈籠（燈火登記成發光點，draw_world.js 畫成會閃的暖光）。只有正面（商人站著不動），呼吸 16 格一圈。
+// 赭色披肩、腰間錢袋，畫面右手提著燈籠（燈火登記成發光點，畫成會閃的暖光）。只有正面（商人站著不動），呼吸 16 格一圈。
 // 貓：蜷著尾巴坐著的黑貓，尾巴尖跟著循環擺動；摸過（used）眼睛變成瞇眼的弱光。
-// 呼叫者：render/draw_world.js 的 drawMerchant 與道具 cat。畫法規則：docs/VISUAL_STYLE.md；人形骨架：hero_kit.js frame。
+// 呼叫者：hd2d/room_objects.js（商人、道具 cat）。畫法規則：docs/VISUAL_STYLE.md；人形骨架：hero_kit.js frame。
 import { Sheet, motion, zig, finishSprite } from "./style_kit.js";
 import { face, arm, frame, hang, done } from "./hero_kit.js";
 import { curve } from "./creature_kit.js";

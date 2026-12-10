@@ -1,6 +1,6 @@
 // 曙核守望者的區域包畫面：首領房主題 "lightJail"（地面色、光牢稜柱、碎晶簇）＋把首領與曙塵的繪製器接進來。
 // 首領 lightWardenSprite、召喚物 lightMoteSprite 的畫法在 zone_special_light_sprites.js（新風格，樣板 A）。
-// 呼叫者：src/render/zone_packs/zone_special.js → draw_world.js 的 PAINTERS、ground.js／lighting.js 的主題。
+// 呼叫者：src/render/zone_packs/zone_special.js → sprite_registry.js 的 PAINTERS、ground.js／light_sources.js 的主題。
 
 import { PixelBuffer } from "../pixel.js";
 import { paintLightWarden, paintLightMote, LIGHT_STYLED } from "./zone_special_light_sprites.js";

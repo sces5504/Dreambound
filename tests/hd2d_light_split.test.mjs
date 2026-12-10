@@ -2,7 +2,7 @@
 // 合成時加上去，泛光只取自發光＋真的很亮的地方。之前新畫面把特效的光那一半也當成「不受光」：底下的地面、英雄跟著不受光再整片泛光，
 // 每次打到敵人都是一大圈亮光、女武神 R 把英雄蓋成一團白（docs/hd2d/F1_LIGHTING.md）。
 // 1. 特效網格（fx_mesh.js）：光那一半在自發光那一層（three_post.js EMISSIVE_LAYER），顏色那一半在一般那一層、一般混色。
-// 2. 合成與泛光的算法（post_desc.js 的 composePixel、bloomSource；著色器照同一個算法）：數字照 1.10 的 src/render/post.js。
+// 2. 合成與泛光的算法（post_desc.js 的 composePixel、bloomSource；著色器照同一個算法）：數字照 1.10 的 post.js（G 段刪了）。
 
 import * as THREE from "../src/vendor/three/three.module.min.js";
 import { createFxMeshes } from "../src/render/hd2d/fx_mesh.js";

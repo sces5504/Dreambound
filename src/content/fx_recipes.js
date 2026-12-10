@@ -1,7 +1,7 @@
 // 全遊戲戰鬥特效的配方表（記憶／精華以外）：事件、英雄普攻、敵方投射物、敵方範圍攻擊、個別敵人與區域的覆寫。
 // 使用者指示（2026-11-30）：所有特效同一套作法、只用 pixelfx（src/vendor/pixelfx）；依招式／事件的名稱與說明挑特效，
 // 不要全部長一樣（換色、大小、速度、兩個特效搭配）；pixelfx 沒有合適的才用 src/render/fx_custom/ 的自製模組（介面同 pixelfx）。
-// 規則：docs/FX_PIPELINE.md。播放：src/render/fx_player.js（event_fx.js、area_hit_fx.js、mirage_fx.js、draw_world.js 呼叫）。
+// 規則：docs/FX_PIPELINE.md。播放：src/render/fx_player.js（event_fx.js、area_hit_fx.js、mirage_fx.js、hd2d/fx_layer.js 呼叫）。
 //
 // 配方＝陣列，每項 { fx, at, turn, fit, k, speed, skip, light, layer, follow, hold, life, once, native, pal, color, opts, … }：
 //   格式同 skill_fx_recipes.js（欄位說明在那個檔頭），另外：

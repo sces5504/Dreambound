@@ -1,6 +1,6 @@
 // 風桅群島敵人與首領的新風格繪製器（外觀翻新，樣板 A）：折光奔影、逐光巨軀、藤縛雲軀、逐風幼影、墜星核心、暮星織者（首領）。
 // 造型照外觀規格包 ENEMIES_AND_BOSSES.md 的文字描述。簽名：(pose) => { buf, ax, ay, top, lights }；動畫欄位 state／t／cycle／move 由 src/render/enemy_anim.js 算。
-// 呼叫者：zone_sky.js（painters 表與新風格登記 styled）→ draw_world.js；素材綁定在 content/batches/zone_sky.js。畫法規則：docs/VISUAL_STYLE.md。
+// 呼叫者：zone_sky.js（painters 表與新風格登記 styled）→ sprite_registry.js；素材綁定在 content/batches/zone_sky.js。畫法規則：docs/VISUAL_STYLE.md。
 import { Sheet, motion, by, zig, finishSprite, DARK } from "../sprites/style_kit.js";
 import { curve, arm, spike, hover } from "../sprites/creature_kit.js";
 

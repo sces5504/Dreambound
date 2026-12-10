@@ -1,6 +1,6 @@
 // HD-2D 的光源清單：場景描述的 lights（這一幀地上哪裡有光、多大、什麼顏色、多亮）。純資料，node 裡可以跑。
 // 呼叫者：view.js（每幀，接在 scene_desc.js 的描述後面）；three_lights.js 把它畫成貼地的光照圖。
-// 來源跟 1.10 的光照圖一樣（src/render/lighting.js）：模擬狀態來的光（src/render/light_sources.js eachWorldLight：英雄、營火、投射物、首領、祭壇、礦石、出口、房門…）、
+// 來源跟 1.10 的光照圖一樣（舊的 lighting.js，G 段刪了）：模擬狀態來的光（src/render/light_sources.js eachWorldLight：英雄、營火、投射物、首領、祭壇、礦石、出口、房門…）、
 //   預警（敵人招式的範圍發紅光、英雄的發藍光）、事件來的暫時光源（fx_layer.js 的 rc.transientLights：打倒敵人的火光、技能的閃光…，照壽命變暗）。
 // 螢火蟲的光（#61，ambient_desc.js；同 1.10 ambient.js addLights）排在最後（source "ambient"）。地面圖的陽光光池與發光蘑菇由繪製後端從地面圖拿（three_scene.js）。
 

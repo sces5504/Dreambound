@@ -1,7 +1,7 @@
 // 英雄召喚物的程式像素圖（原創）：芒童（記憶「芒童」的小光靈）、熔心幼龍（記憶「熔心龍」）。
-// 每個 paintXxx(pose) 回傳 { buf, ax, ay, lights }：ax/ay 是地面錨點（影子的位置），兩者都浮在錨點上方；lights＝發光點（draw_world 疊在發光層）。
+// 每個 paintXxx(pose) 回傳 { buf, ax, ay, lights }：ax/ay 是地面錨點（影子的位置），兩者都浮在錨點上方；lights＝發光點（畫面疊在發光層）。
 // pose.hover 時 pose.frame 會輪播（上下飄、拍翅）；pose.action "windup"＝攻擊起手（芒童蓄光、幼龍張嘴）。
-// 呼叫者：render/draw_world.js（PAINTERS 表）；素材清單 content/assets.js 把 skill.little_baam／skill.small_molten_core 綁到這裡。
+// 呼叫者：sprite_registry.js（PAINTERS 表）；素材清單 content/assets.js 把 skill.little_baam／skill.small_molten_core 綁到這裡。
 
 import { PixelBuffer, mix } from "../pixel.js";
 

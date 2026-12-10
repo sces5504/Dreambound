@@ -1,5 +1,5 @@
 // HD-2D 立牌的「格」：每個會動的東西這一刻要用貼圖集（atlas.js）的哪一格。格的鍵＝姿勢，同一個姿勢只畫一次。
-// 呼叫者：scene_desc.js（每幀）。繪製器與姿勢規則都是兩套畫面共用的那一份：英雄 hero_pose.js、敵人與召喚物 enemy_pose.js＋sprite_registry.js、
+// 呼叫者：scene_desc.js（每幀）。繪製器與姿勢規則都是 1.10 留下來的那一份：英雄 hero_pose.js、敵人與召喚物 enemy_pose.js＋sprite_registry.js、
 // 武器 hero_weapon.js、地上物品 sprites/props.js。node 裡也能跑（只用 PixelBuffer）。
 // 不能整格快取的東西（docs/hd2d/S3_ATLAS.md）：出手中的武器→角度切成 WEAPON_STEPS 格；地上物品與回復球的上下浮、跳躍、暈眩抖動→立牌的位移，不換格；
 // 投射物（舊畫面是 pixelfx 特效）→這一版用一顆畫好的光球格代替（#34 換成真的特效）。

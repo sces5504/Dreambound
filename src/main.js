@@ -39,7 +39,13 @@ const content = createContent({ assets });
 const canvas = document.getElementById("game");
 await loadView(); // 先載 three.js（讀取畫面寫在 index.html 裡，下載時就看得到）
 const settings = loadSettings(); // 玩家設定（Esc → 設定）：鏡頭震動、音效音量、HD-2D 的景深與影子
-const renderer = createView(canvas, { assets, content, quality: { dof: settings.dof, shadows: settings.shadows } });
+let renderer;
+try { renderer = createView(canvas, { assets, content, quality: { dof: settings.dof, shadows: settings.shadows } }); }
+catch (err) { // 沒有 WebGL（瀏覽器關掉硬體加速、太舊）：three.js 建不起來。G 段（#50）之後沒有 2D 的備用畫面，在讀取畫面上說清楚
+  const status = document.querySelector("#loading .ld-status");
+  if (status) status.textContent = t("loading.noWebgl");
+  throw err;
+}
 const input = createInput(canvas, (x, y) => renderer.screenToWorld(x, y));
 const audio = createAudio();
 renderer.setShakeScale(SHAKE_LEVELS[settings.shake]);

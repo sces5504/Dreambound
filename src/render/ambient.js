@@ -1,13 +1,13 @@
-// 環境氛圍（純顯示層）：螢火蟲、穿過樹冠的光柱、飄落的葉子。
-// 依房間大小與光池位置產生，用顯示層亂數，不影響模擬。呼叫者：renderer.js（createAmbient：舊畫面）、hd2d/ambient_desc.js（planAmbient、fireflyAt：HD-2D 同一份資料，issue #61）。
+// 環境氛圍（純顯示層）：螢火蟲、穿過樹冠的光柱的資料（1.10 的產生法）。
+// 依房間大小與光池位置產生，用顯示層亂數，不影響模擬。呼叫者：hd2d/ambient_desc.js（planAmbient、fireflyAt；issue #61）。
+// 1.10 的飄落葉子只有舊畫面畫，G 段（#50）跟舊畫面一起刪了（主題的 falling／fallSpeed／fallCount 現在沒有人讀）。
 
 import { ZONE_THEMES } from "./zone_packs/index.js";
 import { createVisualRng } from "./pixel.js";
-import { PX } from "./ground.js";
 
 /**
- * 一間房的螢火蟲與光柱（純資料；1.10 的產生法，兩套畫面共用：HD-2D 的 hd2d/ambient_desc.js 也用這一份）。
- * ground＝地面圖（只用 lights：陽光光池 sun）。回傳 { rng（之後飄葉接著用同一串）, zt, fireflies, rays, rise }。
+ * 一間房的螢火蟲與光柱（純資料；1.10 的產生法）。
+ * ground＝地面圖（只用 lights：陽光光池 sun）。回傳 { rng, zt, fireflies, rays, rise }。
  */
 export function planAmbient(world, ground) {
   const rng = createVisualRng((world.roomSeed >>> 0) ^ 0xa11ce);
@@ -39,78 +39,5 @@ export function fireflyAt(f, time, rise, roomH) {
     x: f.x + Math.sin(t * 1.3) * 1.2 + Math.sin(t * 0.37) * 2,
     y: (rise ? roomH + 3 - up : f.y) + Math.cos(t * 0.9) * 0.8 + Math.sin(t * 0.21) * 1.5,
     blink: Math.max(0, Math.sin(t * 2.1 + f.phase)),
-  };
-}
-
-export function createAmbient(world, ground) {
-  const { rng, zt, fireflies, rays, rise } = planAmbient(world, ground);
-  const room = world.room;
-  const leaves = [];
-  const fireflyAtNow = (f, time) => fireflyAt(f, time, rise, room.h);
-
-  return {
-    fireflies, rays, rise, // 純資料（測試對照 HD-2D 用）
-    update(dt, cam, W, H) {
-      const fall = zt.falling === undefined ? ["#c58d4a", "#d9a65f", "#a5733f", "#8fae5a"] : zt.falling;
-      const fs = zt.fallSpeed ?? 1;
-      if (fall && leaves.length < (zt.fallCount ?? 14) && rng.next() < dt * 2.2 * fs) {
-        leaves.push({ x: (cam.x + rng.range(0, W)) / PX, y: (cam.y - 10) / PX, vx: rng.range(-0.8, -0.2), vy: rng.range(0.9, 1.6) * fs, phase: rng.range(0, 6), life: 0, color: rng.pick(fall) });
-      }
-      for (let i = leaves.length - 1; i >= 0; i--) {
-        const l = leaves[i];
-        l.life += dt;
-        l.x += (l.vx + Math.sin(l.life * 2.5 + l.phase) * 0.9) * dt;
-        l.y += l.vy * dt;
-        if (l.life > 14 || l.y * PX > cam.y + H + 20) leaves.splice(i, 1);
-      }
-    },
-
-    /** 光柱（emissive 加亮）與飄葉（scene）。在樹冠之後畫。 */
-    drawTop(ctx, em, cam, time) {
-      em.save();
-      for (const r of rays) {
-        const x = r.x * PX - cam.x, y = r.y * PX - cam.y;
-        const a = r.alpha * (0.7 + 0.3 * Math.sin(time * 0.6 + r.phase));
-        const g = em.createLinearGradient(x, y, x + 70, y - 150);
-        const rcol = zt.rayColor ?? [255, 214, 150];
-        g.addColorStop(0, `rgba(${rcol[0]},${rcol[1]},${rcol[2]},${a})`);
-        g.addColorStop(1, `rgba(${rcol[0]},${rcol[1]},${rcol[2]},0)`);
-        em.fillStyle = g;
-        em.beginPath();
-        em.moveTo(x - r.w * PX * 0.5, y);
-        em.lineTo(x + r.w * PX * 0.5, y);
-        em.lineTo(x + r.w * PX * 0.9 + 70, y - 150);
-        em.lineTo(x - r.w * PX * 0.1 + 70, y - 150);
-        em.closePath();
-        em.fill();
-      }
-      em.restore();
-      for (const l of leaves) {
-        const x = Math.round(l.x * PX - cam.x), y = Math.round(l.y * PX - cam.y);
-        ctx.fillStyle = l.color;
-        const flip = Math.sin(l.life * 5 + l.phase) > 0;
-        ctx.fillRect(x, y, flip ? 2 : 1, flip ? 1 : 2);
-      }
-    },
-
-    /** 螢火蟲：發光點（emissive）。 */
-    drawFireflies(em, cam, time) {
-      for (const f of fireflies) {
-        const { x, y, blink } = fireflyAtNow(f, time);
-        if (blink < 0.05) continue;
-        const sx = Math.round(x * PX - cam.x), sy = Math.round(y * PX - cam.y - 10);
-        em.fillStyle = `rgba(${f.hue[0]},${f.hue[1]},${f.hue[2]},${0.9 * blink})`;
-        em.fillRect(sx, sy, 1, 1);
-        if (blink > 0.7) { em.fillStyle = `rgba(${f.hue[0]},${f.hue[1]},${f.hue[2]},${0.3 * blink})`; em.fillRect(sx - 1, sy, 3, 1); em.fillRect(sx, sy - 1, 1, 3); }
-      }
-    },
-
-    /** 螢火蟲照亮周圍（光照圖）。 */
-    addLights(time, lightAt) {
-      for (const f of fireflies) {
-        const { x, y, blink } = fireflyAtNow(f, time);
-        if (blink > 0.5) lightAt(x, y, 1.3, f.hue.map((v) => v / 255), 0.25 * blink);
-      }
-    },
   };
 }

@@ -1,14 +1,13 @@
 // 詛咒與清醒夢的畫面（只讀模擬）：心錨（錨＋錨鍊；離太遠時錨鍊變紅）、curse.*／lucid.* 事件的特效與浮字（配方在 fx_recipes.js EVENT_FX）。
-// 呼叫者：renderer.js 建立（rc.curseFx）並每幀呼叫 drawTop；event_fx.js 的 default 分支把 curse.*／lucid.* 事件交給 handle。
+// 呼叫者：hd2d/fx_layer.js 建立（rc.curseFx）；event_fx.js 的 default 分支把 curse.*／lucid.* 事件交給 handle；心錨的畫法（anchorPulse、paintAnchor*）給 hd2d/marks_special.js。
 // 模擬：src/sim/curses.js（curseAnchors：每位英雄的心錨）、src/sim/lucid_dreams.js。
 
-import { PX } from "./ground.js";
 import { t } from "../content/locale.js";
 import { EVENT_FX } from "../content/fx_recipes.js";
 import { CURSES } from "../content/batches/curses.js";
 import { curseAnchors } from "../sim/curses.js";
 
-/** 心錨的拉扯程度：k＝英雄離錨多遠（0–1，1＝到上限）；pulse＝錨鍊閃爍（越遠越快）。兩套畫面共用（HD-2D：hd2d/marks_enemy.js）。 */
+/** 心錨的拉扯程度：k＝英雄離錨多遠（0–1，1＝到上限）；pulse＝錨鍊閃爍（越遠越快）（hd2d/marks_special.js）。 */
 export function anchorPulse(a, h, time) {
   const d = Math.hypot(a.x - h.x, a.y - h.y), k = Math.min(1, d / CURSES.anchor_of_mind.radius);
   return { k, pulse: 0.5 + 0.5 * Math.sin(time * (4 + 10 * k)) };
@@ -30,25 +29,10 @@ export function paintAnchorBody(ctx, em, ax, ay, pulse) {
 }
 
 export function createCurseFx(rc) {
-  const { juice, markers, addLight, shake } = rc;
+  const { markers, addLight, shake } = rc;
   const run = (key, ev, world) => rc.fxp.play(EVENT_FX[key], ev, world, null, key);
   const text = (str, x, y, color, life = 1) => markers.push({ kind: "text", text: str, x, y: y - 1.6, t: 0, life, color });
   const banner = (str, color) => markers.push({ kind: "banner", text: str, t: 0, life: 1.8, color });
-
-  /** 心錨：地上一個暗紅色的錨點，連一條錨鍊到英雄（距離接近上限時變紅、抖動）。 */
-  function drawTop(ctx, em, c, world) {
-    for (const { hero, anchor } of curseAnchors(world)) drawAnchor(ctx, em, c, anchor, hero); // 多人：每位英雄各一個心錨
-  }
-  function drawAnchor(ctx, em, c, a, h) {
-    if (!a || !h?.alive) return;
-    const ax = a.x * PX - c.x, ay = a.y * PX - c.y, hx = h.x * PX - c.x, hy = h.y * PX - c.y - 10;
-    const { k, pulse } = anchorPulse(a, h, juice.time);
-    paintAnchorChain(em, ax, ay - 6, hx, hy, k, pulse);
-    // 錨：小菱形＋腳下圈
-    paintAnchorBody(ctx, em, ax, ay, pulse);
-    em.strokeStyle = "rgba(200,110,190,0.35)";
-    em.beginPath(); em.ellipse(ax, ay, 7, 3, 0, 0, Math.PI * 2); em.stroke();
-  }
 
   function handle(ev, world) {
     switch (ev.kind) {
@@ -75,5 +59,5 @@ export function createCurseFx(rc) {
     }
   }
 
-  return { drawTop, handle };
+  return { handle };
 }

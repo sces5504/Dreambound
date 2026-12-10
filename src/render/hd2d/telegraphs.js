@@ -1,7 +1,7 @@
 // HD-2D 的預警：敵人招式的範圍預警、持續區域的外框、蓄力記憶的放出範圍——什麼時候出現、什麼時候收掉（跟舊畫面同一套時機），
 // 以及每一幀交給場景描述的純資料（形狀＝模擬真正的判定形狀，原樣照抄、不壓扁；進度、顏色、透明度）。
 // 呼叫者：view.js（handleEvents、update、setWorld）、scene_desc.js（describe）。不碰 three.js；畫成網格在 telegraph_mesh.js。
-// 存放用舊畫面的預警表（vfx.js 的 createVfx：加、收、跟著移動、後援收掉），事件的處理照 event_fx.js 與 renderer.js 的 update（docs/hd2d/S5_TELEGRAPHS.md）。
+// 存放用 vfx.js 的預警表（createVfx：加、收、跟著移動、後援收掉），事件的處理照 event_fx.js 與 1.10 renderer.js 的 update（docs/hd2d/S5_TELEGRAPHS.md）。
 
 import { clockNow } from "../../sim/areas.js";
 import { chargePreviewOf } from "../../sim/skills/charge_preview.js"; // 蓄力記憶的放出範圍（只讀模擬）

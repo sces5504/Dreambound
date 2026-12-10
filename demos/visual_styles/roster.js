@@ -1,7 +1,7 @@
 // 新風格預覽頁的「全部敵人與首領」區：60 個單位一格一張小卡，自動輪播待機 → 走路 → 蓄勢 → 出手 → 收回，
 // 每輪換一個招式樣式，全部樣式播完換下一個外觀旗標（形態、階段、姿態）。全部用遊戲裡的繪製器與登記表，只是展示用，不碰模擬。
-// 呼叫者：index.html。名單來自素材綁定（src/content/assets.js）＋新風格登記（draw_world.js 的 STYLED），新增單位會自動出現。
-import { PAINTERS, STYLED } from "../../src/render/draw_world.js";
+// 呼叫者：index.html。名單來自素材綁定（src/content/assets.js）＋新風格登記（sprite_registry.js 的 STYLED），新增單位會自動出現。
+import { PAINTERS, STYLED } from "../../src/render/sprite_registry.js";
 import { ASSETS_DEFAULT } from "../../src/content/assets.js";
 import { t } from "../../src/content/locale.js";
 

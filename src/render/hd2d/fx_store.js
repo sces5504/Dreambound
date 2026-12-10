@@ -1,4 +1,4 @@
-// HD-2D 的特效橋接（介面跟舊畫面的 src/render/fx_bridge.js 一樣：has、meta、paletteSize、spawn、stop、update、clear）：
+// HD-2D 的特效橋接（介面跟 1.10 舊畫面的 fx_bridge.js 一樣：has、meta、paletteSize、spawn、stop、update、clear）：
 // 特效播放器（src/render/fx_player.js）把 pixelfx 特效交到這裡；這裡只管「還活著的特效實例」——推進時間、跟隨、結束——不畫。
 // 畫（每幀把看得到的特效畫進共用的特效頁、交給場景描述）在 fx_paint.js。呼叫者：fx_layer.js。
 // 跟舊橋接不同的地方：多記擺法（place）與往上抬的像素（lift）；模組要先載好（preload；node 測試直接給 modules），spawn 不會偷偷載入，

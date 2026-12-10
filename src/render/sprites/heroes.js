@@ -1,6 +1,6 @@
 // 可玩角色的程式像素圖（原創）：一個通用人形繪製器＋每位角色的「外觀」資料。
 // 外觀依規格包 art/hero_briefs.json 的剪影、材質、色盤設計（九位角色）。
-// paintHeroFigure(pose, look) 回傳 { buf, ax, ay }；武器由 draw_world.js 依 look.weapon 另外畫（會跟著瞄準轉）。
+// paintHeroFigure(pose, look) 回傳 { buf, ax, ay }；武器由畫面依 look.weapon 另外畫（會跟著瞄準轉，hero_weapon.js）。
 
 import { PixelBuffer, mix } from "../pixel.js";
 

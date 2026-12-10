@@ -3,7 +3,7 @@
 // 區域色盤照 zone_briefs.json：#282C47 #505D7D #9BABC1 #F4DDAB（無反光方形石板、外框亮線、多面刻度柱、折面門廊、開口環）。
 // 另外（OATH_* 流程契約的畫面，特效一律 pixelfx）：拋離的巨刃／雙刃（沿垂直曲線 0→6→0 的高弧）、適應球（讀 world.primusOrbs）、
 //   終局的門檻與光柱（讀 world.primusEnding）都在 draws.update（renderer 的更新步驟）用 rc.fx.spawn 生成；白幕（畫面轉場）與光柱提示文字在 draws.overlay。只讀模擬狀態。
-// 呼叫者：src/render/zone_packs/zone_special.js → draw_world.js 的 PAINTERS／ZONE_PROJECTILES、ground.js／lighting.js 的主題、renderer.js 的 ZONE_DRAWS。
+// 呼叫者：src/render/zone_packs/zone_special.js → sprite_registry.js 的 PAINTERS、ZONE_PROJECTILES、ground.js／light_sources.js 的主題、hd2d/view.js 的 ZONE_DRAWS。
 
 import { PixelBuffer, hash2 } from "../pixel.js";
 import { t as tr } from "../../content/locale.js";
@@ -228,7 +228,7 @@ function updateFx(world, rc) {
   artifactFx(world, rc);
 }
 
-/** 白幕的不透明度（0–1；畫面轉場，同閃光；4.5 秒起淡入、12 秒淡出，結局演出尾段轉白、演完整個白）。兩套畫面共用（舊畫面 drawEndingOverlay、新畫面覆蓋層的 primusFade）。 */
+/** 白幕的不透明度（0–1；畫面轉場，同閃光；4.5 秒起淡入、12 秒淡出，結局演出尾段轉白、演完整個白）。新畫面覆蓋層的 primusFade 用。 */
 export function endingFade(world) {
   const st = world.primusEnding;
   if (!st) return 0;
@@ -243,7 +243,7 @@ export function endingFade(world) {
   return a;
 }
 
-/** 光柱的互動提示：光柱可用、還沒用過、英雄在 6 格內 → { x, y, text }（光柱底座的位置），否則 null。兩套畫面共用。 */
+/** 光柱的互動提示：光柱可用、還沒用過、英雄在 6 格內 → { x, y, text }（光柱底座的位置），否則 null。 */
 export function pillarPrompt(world) {
   const st = world.primusEnding, h = world.hero;
   if (!st?.pillar?.ready || st.pillarUsed || !h || Math.hypot(h.x - st.pillar.x, h.y - st.pillar.y) >= 6) return null;
@@ -256,15 +256,6 @@ function paintPillarText(octx, text, x, y) {
   octx.fillStyle = "rgba(10,14,30,0.75)"; octx.fillText(text, x + 1, y + 31);
   octx.fillStyle = "#fff4d8"; octx.fillText(text, x, y + 30); // 光柱底座下方（不和光芒重疊）
   octx.textAlign = "start";
-}
-
-/** 白幕、光柱的互動提示（舊畫面的覆蓋層）。 */
-function drawEndingOverlay(octx, world, rc) {
-  if (!world.primusEnding) return;
-  const a = endingFade(world);
-  if (a > 0.001) { octx.fillStyle = `rgba(250,248,240,${a})`; octx.fillRect(0, 0, rc.W, rc.H); }
-  const p = pillarPrompt(world);
-  if (p) paintPillarText(octx, p.text, p.x * PX - rc.cam.x, p.y * PX - rc.cam.y);
 }
 
 /** 新畫面（HD-2D）的覆蓋層記號（src/render/hd2d/zone_marks.js 加進記號表；資料只放數字與字串）。 */
@@ -284,9 +275,9 @@ const HD2D_MARKS = {
 export default {
   painters: { spTrioath: paintTrioath },
   styled: PRIMUS_STYLED,
-  // 拋離的刃不用幾何圖形畫（draw_world 跳過這兩種 style），本體是 updateFx 生成的 pixelfx
+  // 拋離的刃沒有投射物本體（hd2d/fx_layer.js 看到這兩種 style 就不放預設的投射物特效），本體是 updateFx 生成的 pixelfx
   projectiles: { trioathGreatBlade: () => {}, trioathTwinBlade: () => {} },
-  draws: [{ update: updateFx, overlay: drawEndingOverlay, marks: HD2D_MARKS }], // marks＝新畫面的覆蓋層記號（白幕、光柱提示）
+  draws: [{ update: updateFx, marks: HD2D_MARKS }], // marks＝新畫面的覆蓋層記號（白幕、光柱提示）
   themes: {
     pivotlight: {
       // 色盤 #282C47 #505D7D #9BABC1 #F4DDAB（暗→亮 5 階，石板縫開）

@@ -1,6 +1,6 @@
 // 寂鐘原敵人與首領的新風格繪製器（外觀翻新，樣板 A）：裂隙穿行獸、躍棘甲蟲、灰針翅獸、裂囊奔鼠、囊砲重獸、裂巢孵化器、碎輪石柱、裂隙蛋殼、裂冠地龍（首領）。
 // 造型照外觀規格包 ENEMIES_AND_BOSSES.md 的文字描述。簽名：(pose) => { buf, ax, ay, top, lights }；動畫欄位 state／t／cycle／move 由 src/render/enemy_anim.js 算。
-// 呼叫者：zone_despair.js（painters 表與新風格登記 styled）→ draw_world.js；素材綁定在 content/batches/zone_despair.js。畫法規則：docs/VISUAL_STYLE.md。
+// 呼叫者：zone_despair.js（painters 表與新風格登記 styled）→ sprite_registry.js；素材綁定在 content/batches/zone_despair.js。畫法規則：docs/VISUAL_STYLE.md。
 import { Sheet, motion, lerp, by, finishSprite, DARK } from "../sprites/style_kit.js";
 import { jointLeg, curve, beastLegs, spike, hover } from "../sprites/creature_kit.js";
 

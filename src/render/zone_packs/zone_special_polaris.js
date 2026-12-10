@@ -1,6 +1,6 @@
 // 晝蝕雙相者的區域包畫面：無星之徑的主題 "polarisStarless"（地面色、斷裂星柱、黯金碑）＋把首領與銀輝信標的繪製器接進來。
 // 繪製器 polarisSprite（晝相／獸相）、polarisBeaconSprite 的畫法在 zone_special_polaris_sprites.js（新風格，樣板 A）。
-// 呼叫者：src/render/zone_packs/zone_special.js → draw_world.js 的 PAINTERS、ground.js／lighting.js 的主題。
+// 呼叫者：src/render/zone_packs/zone_special.js → sprite_registry.js 的 PAINTERS、ground.js／light_sources.js 的主題。
 
 import { PixelBuffer, mix } from "../pixel.js";
 import { paintPolaris, paintHoly, paintMonster, paintBeacon, POLARIS_STYLED } from "./zone_special_polaris_sprites.js";

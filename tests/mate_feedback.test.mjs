@@ -10,7 +10,7 @@ const world = {
 const mine = { localId: 1, mate: false }, mates = { localId: 1, mate: true };
 
 export default {
-  "照規則交出事件（兩套畫面共用）：單人整批照常；隊友的事件跑完只留增加量的一小部分，閃光顏色、波紋、褪色還原"(t) {
+  "照規則交出事件：單人整批照常；隊友的事件跑完只留增加量的一小部分，閃光顏色、波紋、褪色還原"(t) {
     const fresh = () => ({ cam: { shake: 0.1 }, juice: { flash: 0.2, flashColor: [1, 1, 1], aberration: 0, zoomKick: 0, wave: "舊的波紋", desat: 0 } });
     // 假的事件處理：每個事件都震 0.5、閃 0.6 紅、色差 1、推近 0.03、新波紋、褪色
     const hitAll = (state, seen) => (list) => { for (const ev of list) { seen.push(list.length); state.cam.shake += 0.5; Object.assign(state.juice, { flash: 0.6, flashColor: [1, 0, 0], aberration: 1, zoomKick: 0.03, wave: "新的", desat: 0.01 }); } };

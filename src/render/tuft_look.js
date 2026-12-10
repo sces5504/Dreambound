@@ -1,5 +1,5 @@
 // 草叢長什麼樣子：顏色（4 組 × 3 階，區域包主題可以換）、哪幾叢在陽光下（用第 4 組亮色）、一叢草的每根草葉怎麼畫。
-// 兩套畫面共用（issue #58）：舊畫面 draw_world.js drawTufts 每幀照這裡畫（會擺動）；HD-2D 的 hd2d/clutter.js 進房時照這裡把每一種草叢畫成一格立牌。
+// HD-2D 的 hd2d/clutter.js 進房時照這裡把每一種草叢畫成一格立牌（issue #58；1.10 舊畫面的 drawTufts 也照這裡畫，G 段刪了）。
 // 草叢放在哪裡在 ground_plan.js。純函式，node 裡可以跑。
 
 import { ZONE_THEMES } from "./zone_packs/index.js";

@@ -1,6 +1,6 @@
 // 暮顎吞誓者的區域包畫面：首領房主題 "mawden"（地面色、巨顎肋骨、斷牙）＋把首領與棘契伴獸的繪製器接進來。
 // 繪製器 spMawDevourer／spMawPactBeast 的畫法在 zone_special_maw_sprites.js（新風格，樣板 A）。
-// 呼叫者：src/render/zone_packs/zone_special.js → draw_world.js 的 PAINTERS、ground.js／lighting.js 的主題。
+// 呼叫者：src/render/zone_packs/zone_special.js → sprite_registry.js 的 PAINTERS、ground.js／light_sources.js 的主題。
 
 import { PixelBuffer } from "../pixel.js";
 import { paintMawDevourer, paintMawPactBeast, MAW_STYLED } from "./zone_special_maw_sprites.js";

@@ -3,8 +3,8 @@
 // 這裡讓 Painter 的「特效座標 ↔ 畫面座標」多乘一個倍率：填色、多邊形、線、遞色都照新大小重新點像素（不是把圖拉伸），
 // 光暈（glow）半徑不縮（光層本來就柔和）。配方寫 scale（固定倍率）或 fit: true（沒有大小選項的特效：依判定大小 ÷ 特效事實登記的原始半徑 raw 換算倍率，src/content/fx_facts.js 的 fxFit），stretchY（上下再乘，
 // 例：飛刃圓舞的扁橢圓拉成迴刃的橢圓判定），
-// 播放器（fx_player.js）算好交給 fx_bridge.spawn 的 extra.scale；畫的時候 fx_bridge 先 setPaintScale(倍率) 再 draw。
-// 呼叫者：fx_bridge.js（import 一次就生效）。
+// 播放器（fx_player.js）算好交給特效橋接 spawn 的 extra.scale；畫的時候 hd2d/fx_paint.js 先 setPaintScale(倍率) 再 draw。
+// 呼叫者：pixelfx_cores.js（scalePainter，import 一次就生效）、hd2d/fx_paint.js（setPaintScale）、tools/fx_compare/render.mjs。
 import { Painter } from "../vendor/pixelfx/core/painter.js";
 
 let pending = 1, pendingY = 1, pendingBand = 0;

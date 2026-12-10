@@ -1,6 +1,6 @@
 // 新風格（樣板 A）角色的登錄表：角色 id → 繪製器＋武器。每位角色自己一個檔案（hero_<角色>.js），這裡只負責查表。
-// 伊芮沒有新圖，留在舊的人形（heroes.js）。呼叫者：draw_world.js（PAINTERS.heroStyled、武器）、選角與圖鑑（paintHeroById）、demos/visual_styles/。
-// 武器採「混合」（使用者 2026-12-02 決定）：站著、走路時畫在圖裡的手上；出手時（pose.armed＝false）圖裡不畫，draw_world.js 另外畫、跟著瞄準方向。
+// 伊芮沒有新圖，留在舊的人形（heroes.js）。呼叫者：sprite_registry.js（PAINTERS.heroStyled）、hd2d/frames.js（武器）、選角與圖鑑（paintHeroById）、demos/visual_styles/。
+// 武器採「混合」（使用者 2026-12-02 決定）：站著、走路時畫在圖裡的手上；出手時（pose.armed＝false）圖裡不畫，畫面另外畫、跟著瞄準方向（hero_weapon.js）。
 import { HERO_LOOKS, paintHeroFigure } from "./heroes.js";
 import { paintVerdedge } from "./hero_verdedge.js";
 import { paintRivetshade } from "./hero_rivetshade.js";

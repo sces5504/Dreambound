@@ -1,4 +1,4 @@
-// 景物的指紋（審查修正 R9 的「純重構一個位元組都沒變」的證明）：8 區每間房＋5 間特殊首領房，HD-2D 的景物（地形每個陣列、立牌、構件、地面小物、貼圖集的像素）與舊畫面畫一幀的呼叫，各算雜湊。
+// 景物的指紋（審查修正 R9 的「純重構一個位元組都沒變」的證明）：8 區每間房＋5 間特殊首領房，HD-2D 的景物（地形每個陣列、立牌、構件、地面小物、貼圖集的像素）各算雜湊（G 段 #50 之前還有舊畫面畫一幀的呼叫，舊畫面刪了就拿掉）。
 // 用法：node tools/hd2d/scenery_fingerprint.mjs <專案資料夾> <輸出.json> [房間 id 的正規式]；改之前、改之後各跑一次，兩份 JSON 比對（docs/hd2d/R9_REVIEW_FIXES.md）。
 // 誰用：開發者手動執行（重構時）；不在 npm test 裡（全部跑一次約 1 分鐘）。
 import { createHash } from "node:crypto";
@@ -34,27 +34,5 @@ for (const id of ids) {
     atlas: sha(Buffer.concat(atlas.pages.map((p) => Buffer.from(p.data.buffer)))), n: sc.trees.length,
   };
 }
-const { createRenderRig } = await imp("tests/render_rig.mjs");
-const { createRenderer } = await imp("src/render/renderer.js");
-const { ASSETS_DEFAULT } = await imp("src/content/assets.js");
-const { DT } = await imp("src/sim/world.js");
-const rig = createRenderRig();
-rig.install();
-const old = {};
-const r0 = Math.random;
-try {
-  let s = 1;
-  Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (const id of ids) {
-    if (only && !only.test(id)) continue;
-    const world = emptyRoom({ room: id, seed: 4100, encounter: "none" });
-    const renderer = createRenderer(rig.makeCanvas(), { assets: ASSETS_DEFAULT, content, box: true, post: rig.post });
-    s = 1;
-    renderer.setWorld(world);
-    renderer.update(world, DT, "game");
-    const fr = rig.captureFrame(() => renderer.drawFrame(world));
-    old[id] = sha(fr.join("\n")) + ":" + fr.length;
-  }
-} finally { Math.random = r0; rig.restore(); }
-fs.writeFileSync(out, JSON.stringify({ hd2d: res, old }, null, 1));
+fs.writeFileSync(out, JSON.stringify({ hd2d: res }, null, 1));
 console.log("rooms", Object.keys(res).length, "arenas", arenaRooms.length);

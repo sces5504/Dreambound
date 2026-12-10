@@ -4,7 +4,7 @@ import { stepWorld } from "../src/sim/world.js";
 import { dealDamage } from "../src/sim/combat.js";
 import { createEnemy } from "../src/sim/enemies/common.js";
 import { curve } from "../src/sim/batches/zone_sky_kit.js";
-import { PAINTERS } from "../src/render/draw_world.js";
+import { PAINTERS } from "../src/render/sprite_registry.js";
 import { sharedContent, idle, enemyArena, bossArena } from "./arena.mjs";
 
 const content = sharedContent();

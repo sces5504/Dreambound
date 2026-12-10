@@ -1,7 +1,7 @@
 // 特效事實：每個特效（特效庫 pixelfx、擴充特效庫 ext/ 與自製模組 custom/）「自己的事」只寫在這裡——怎麼照判定縮放、原始大小、方向偏移、手的位置、
 // 亮度上限、聲音家族、會不會畫身體、能不能當技能特效、是不是不經配方直接用的。跟哪個記憶用它無關的才放這裡；配方（哪一招播什麼）在
 // src/content/fx_recipes.js 與 skill_fx_recipes.js。新增或換一個特效：只在這個檔登記（docs/FX_PIPELINE.md「特效事實」）。
-// 呼叫者：src/render/fx_player.js（播放）、src/render/fx_bridge.js（預載）、src/audio/fx_sounds.js（聲音家族）、
+// 呼叫者：src/render/fx_player.js（播放）、src/render/hd2d/fx_store.js（預載）、src/audio/fx_sounds.js（聲音家族）、
 //   src/content/content_rules.js（內容規約）、tools/fx_compare/（錄製與對照）、tests/fx_facts.test.mjs。
 // 只有資料與純函式：不碰畫面、不載入特效模組（node 測試與內容檢查都會載入它）。模擬不讀它。
 

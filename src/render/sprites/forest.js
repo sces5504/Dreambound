@@ -1,6 +1,6 @@
 // 暮穗林敵人的新風格繪製器（外觀翻新，樣板 A）：棘足、鈕甲、苔囊、磐鉗、榆槌、裂冠。造型照外觀規格包 ENEMIES_AND_BOSSES.md 的文字描述。
 // 簽名跟舊繪製器一樣：(pose) => { buf, ax, ay, top, lights }。pose 多了動畫欄位 state／t／cycle／move（src/render/enemy_anim.js 算）。
-// 呼叫者：draw_world.js 的 PAINTERS（綁定在 src/content/assets.js）。畫法規則：docs/VISUAL_STYLE.md。
+// 呼叫者：sprite_registry.js 的 PAINTERS（綁定在 src/content/assets.js）。畫法規則：docs/VISUAL_STYLE.md。
 import { Sheet, motion, ik2, lerp, by, zig, finishSprite, DARK } from "./style_kit.js";
 import { jointLeg } from "./creature_kit.js";
 

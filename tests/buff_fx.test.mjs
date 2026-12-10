@@ -1,6 +1,6 @@
 // 持續型增益的身上特效（使用者指示 2026-12-03：持續型增益期間身上要有特效；docs/CONTENT_RULES.md）：
 // 配方「看的模擬狀態」真的存在（技能施放後條件會成立、之後會結束），播放器的保證成立（不疊兩份、增益沒了就收、英雄倒下就收、等不到就收）。
-// 模擬照常跑，畫面只用播放器 src/render/fx_player.js＋假的 pixelfx（只記實例的生死，流程同 fx_bridge.update）。
+// 模擬照常跑，畫面只用播放器 src/render/fx_player.js＋假的 pixelfx（只記實例的生死，流程同特效橋接的 update，hd2d/fx_store.js）。
 import { stepWorld } from "../src/sim/world.js";
 import { createFxPlayer, heroBuffActive } from "../src/render/fx_player.js";
 import { orbitAura, onState, onBuff, ON_SECONDS } from "../src/content/buff_fx.js";

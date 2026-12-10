@@ -1,6 +1,6 @@
 // HD-2D 特效頁的「循環特效畫面快取」（效能優化，docs/hd2d/S13_PERF_PASS.md）：一直亮著的循環特效（房門的符文圈、傳送門、營火、祭壇光柱…）
 // 畫面只看「循環裡的第幾格＋選項」，同樣的一格畫過一次就記下來，之後（下一幀、下一圈、同一幀的另一個實例）直接抄回特效頁，不再叫 pixelfx 畫。
-// 呼叫者：fx_paint.js（paintOne）。只給新畫面用；舊畫面（fx_bridge.js）照舊每幀畫，不受影響。想法同 src/render/fx_custom/_loop_cache.js（那個錄的是畫筆呼叫，這個錄的是畫好的像素）。
+// 呼叫者：fx_paint.js（paintOne）。想法同 src/render/fx_custom/_loop_cache.js（那個錄的是畫筆呼叫，這個錄的是畫好的像素）。
 //
 // 哪些特效算「循環」：特效模組沒有自己的狀態（沒有 create／update）、meta.loop、不是擴充特效庫、沒有身體精靈（fx_store.js 建實例時標 inst.pure）。
 // 畫的方式跟著改（使用者看得到的差別，記在 docs/HD2D.md「C 段收尾要回報的決定」）：

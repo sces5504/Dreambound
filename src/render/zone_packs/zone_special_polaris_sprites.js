@@ -1,7 +1,7 @@
 // 晝蝕雙相者（首領，晝相／獸相）與銀輝信標的新風格繪製器（外觀翻新，樣板 A）。
 // 造型照外觀規格包 ENEMIES_AND_BOSSES.md 的文字描述。簽名：(pose) => { buf, ax, ay, top, lights }；動畫欄位 state／t／cycle／move 由 src/render/enemy_anim.js 算。
 // 形態看 pose.flags.form（模擬的 e.drawFlags：holy／monster；沒有＝晝相）。兩相同一副骨架與站位，只換明暗材質；獸相多了爪、背後的蝕光碎片、單眼。
-// 呼叫者：zone_special_polaris.js（painters 表與新風格登記 styled）→ draw_world.js。畫法規則：docs/VISUAL_STYLE.md。
+// 呼叫者：zone_special_polaris.js（painters 表與新風格登記 styled）→ sprite_registry.js。畫法規則：docs/VISUAL_STYLE.md。
 import { Sheet, motion, by, zig, finishSprite, DARK } from "../sprites/style_kit.js";
 import { arm, spike, hover } from "../sprites/creature_kit.js";
 

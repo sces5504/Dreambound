@@ -2,7 +2,7 @@
 // 造型照外觀規格包 ENEMIES_AND_BOSSES.md 的文字描述。簽名：(pose) => { buf, ax, ay, top, lights }；動畫欄位 state／t／cycle／move 由 src/render/enemy_anim.js 算。
 // 首領的姿勢看 pose.flags（模擬的 e.drawFlags，見 src/sim/batches/zone_special_obliviax_moves.js 的 setMode）：
 //   mode＝atk（side L／R）、dash、spin（turning）、turret、needle（burst）、artillery、backstep（cast）、shadow（appear）、charge、vanish、land、laugh。
-// 呼叫者：zone_special_obliviax.js（painters 表與新風格登記 styled）→ draw_world.js。畫法規則：docs/VISUAL_STYLE.md。
+// 呼叫者：zone_special_obliviax.js（painters 表與新風格登記 styled）→ sprite_registry.js。畫法規則：docs/VISUAL_STYLE.md。
 import { Sheet, motion, by, aim, ik2, finishSprite } from "../sprites/style_kit.js";
 import { curve, arm, spike } from "../sprites/creature_kit.js";
 

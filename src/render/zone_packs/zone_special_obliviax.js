@@ -1,6 +1,6 @@
 // 空殼巡獵者的區域包畫面：主題 "obliviaxNest"（空殼獵巢：地面色、空殼殘骸、斷裂帆骨）＋把首領與幻軀的繪製器接進來。
 // 繪製器 obliviaxHunter／obliviaxPhantom 的畫法在 zone_special_obliviax_sprites.js（新風格，樣板 A）。
-// 呼叫者：src/render/zone_packs/zone_special.js → draw_world.js 的 PAINTERS、ground.js／lighting.js 的主題。
+// 呼叫者：src/render/zone_packs/zone_special.js → sprite_registry.js 的 PAINTERS、ground.js／light_sources.js 的主題。
 
 import { PixelBuffer } from "../pixel.js";
 import { paintObliviaxHunter, paintObliviaxPhantom, OBLIVIAX_STYLED } from "./zone_special_obliviax_sprites.js";

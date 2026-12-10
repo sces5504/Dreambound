@@ -5,10 +5,10 @@
 // 姿勢格式：state:t:facing:cycle:move:flags  例 idle:0:down:3、attack:1:left:0:claw、idle:0:down:0::form=dual+broken
 //   facing＝down／up／side 給角色，left＝敵人面向左；角色的 move 寫 unarmed＝遊戲裡出手時的圖（武器不畫在圖裡）。
 //   flags＝外觀旗標（模擬的 e.drawFlags），多個用 + 連接；broken＝破甲（pose.armorBroken）。
-// 對象＝角色（verdedge、flinttrail…）＋敵人繪製器名稱（draw_world.js 的 STYLED：bristlefoot、hangblade、dcAshwing…）。
+// 對象＝角色（verdedge、flinttrail…）＋敵人繪製器名稱（sprite_registry.js 的 STYLED：bristlefoot、hangblade、dcAshwing…）。
 import { deflateSync } from "node:zlib";
 import { writeFileSync } from "node:fs";
-import { PAINTERS, STYLED } from "../../src/render/draw_world.js";
+import { PAINTERS, STYLED } from "../../src/render/sprite_registry.js";
 import { STYLED_HEROES, paintStyledHero } from "../../src/render/sprites/hero_styled.js";
 
 /** 角色：姿勢欄位直接交給登錄表；armed＝false 是遊戲裡出手時的圖（武器不畫在圖裡、手往前伸）。 */

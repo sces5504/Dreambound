@@ -1,7 +1,7 @@
 // 外觀翻新的驗收工具：用圖鑑的預覽世界（src/run/codex_preview.js）真的跑每個新風格的敵人／首領，
 // 把畫面每一刻會用到的姿勢交給繪製器畫，檢查不丟錯、不碰畫布邊，並列出每招實際出現過的狀態與外觀旗標。只讀模擬，不改任何東西。
 // 用法：node demos/visual_styles/real_poses.mjs [敵人 id,..]（不給＝全部 60 個，約 10 秒）。紀錄在 docs/VISUAL_UNITS.md 的「V4 驗收」。
-import { PAINTERS, STYLED } from "../../src/render/draw_world.js";
+import { PAINTERS, STYLED } from "../../src/render/sprite_registry.js";
 import { enemyAnim } from "../../src/render/enemy_anim.js";
 import { ASSETS_DEFAULT } from "../../src/content/assets.js";
 import { createContent } from "../../src/content/index.js";

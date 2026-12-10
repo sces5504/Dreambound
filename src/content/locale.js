@@ -190,7 +190,7 @@ export const LOCALE = {
     "ui.victory": "夢境已破",
     "ui.defeat": "夢醒",
     "ui.again": "再入夢境",
-    "loading.fx": "點亮夢裡的光與影", "loading.audio": "收集夢的聲音", "loading.fonts": "描摹文字", "loading.warm": "鋪開夢境", "loading.ready": "夢已成形", "loading.enter": "點一下或按任意鍵進入",
+    "loading.fx": "點亮夢裡的光與影", "loading.audio": "收集夢的聲音", "loading.fonts": "描摹文字", "loading.warm": "鋪開夢境", "loading.ready": "夢已成形", "loading.noWebgl": "這個瀏覽器沒辦法畫 3D 畫面（WebGL 沒有開）。請在瀏覽器設定打開「硬體加速」或換新版的 Chrome，再重新整理。", "loading.enter": "點一下或按任意鍵進入",
     "loading.tip1": "迴避中敵人的攻擊會穿過你（但身上的燃燒、流血照樣扣血）：看準首領的預警再閃，比一直跑更安全。", "loading.tip2": "精華屬於技能槽：換記憶時，精華會留在原本的槽裡。",
     "loading.tip3": "地圖上的橘色三角是獵人下一步要佔領的房間，走得太慢，危險會越來越多。", "loading.tip4": "終極技不隨時間冷卻：普攻、造成傷害、擊殺和受傷都會幫它充能。",
     "loading.tip5": "打碎房裡發光的金礦石與夢塵石，可以多拿金幣與夢塵。", "loading.tip6": "按 Ctrl 或 Tab 打開配裝面板：拖曳交換、拖到面板外丟到地上，戰鬥中也能改。", "ui.title.pressAnyKey": "按任意鍵開始", "ui.backToTitle": "回主畫面",

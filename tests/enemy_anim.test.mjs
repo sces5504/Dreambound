@@ -1,7 +1,7 @@
 // 敵人的動作狀態（src/render/enemy_anim.js，只給畫面用）：招式階段 → 蓄勢／出手／收回的姿勢，以及多人客端看到的敵人也算得出同樣的姿勢。
 // 外觀翻新（docs/VISUAL_STYLE.md）V4 驗收用：這裡只讀模擬與連線的資料，不改任何東西。
 import { enemyAnim, summonAnim } from "../src/render/enemy_anim.js";
-import { PAINTERS, STYLED } from "../src/render/draw_world.js";
+import { PAINTERS, STYLED } from "../src/render/sprite_registry.js";
 import { ASSETS_DEFAULT } from "../src/content/assets.js";
 import { match } from "./net_harness.mjs";
 

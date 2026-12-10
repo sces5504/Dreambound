@@ -19,9 +19,9 @@ import { ASSETS_DEFAULT } from "../src/content/assets.js";
 import { DT } from "../src/sim/world.js";
 import { pack } from "../src/render/pixel.js";
 import { createClutterMesh } from "../src/render/hd2d/three_clutter.js";
-import { createRenderRig } from "./render_rig.mjs";
 import { sharedContent, emptyRoom, advance, idle } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
+import { installFakeCanvas } from "./canvas_rig.mjs";
 
 const content = sharedContent();
 const duskhusk = content.get("zone.duskhusk");
@@ -35,11 +35,10 @@ function duskhuskRoomIds() {
 }
 const worldFor = (id, i = 0) => emptyRoom({ room: id, seed: 5200 + i, encounter: "none" });
 
-/** 舊畫面的地面圖（假的畫布，node 裡跑）：buildGround 的草叢與光。 */
+/** 地面圖（假的畫布，node 裡跑）：buildGround 的草叢與光（1.10 舊畫面畫地面的那一份；HD-2D 的地面貼圖也是它）。 */
 function oldGround(world) {
-  const rig = createRenderRig();
-  rig.install();
-  try { return buildGround(world); } finally { rig.restore(); }
+  const fake = installFakeCanvas();
+  try { return buildGround(world); } finally { fake.restore(); }
 }
 
 export default {

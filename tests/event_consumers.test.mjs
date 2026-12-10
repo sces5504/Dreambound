@@ -19,10 +19,10 @@ const names = new Set(allEvents().map((e) => e.name));
 const NOT_EVENTS = {
   leafHound: "英雄召喚物的種類（src/sim/batches/stars_more.js 判斷犬類）",
   fenrir: "英雄召喚物的種類（同上）",
-  merchantBody: "商人身體道具（renderer.js 不畫、stars_more.js 找它）",
+  merchantBody: "商人身體道具（畫面不畫、stars_more.js 找它）",
   goldStone: "金礦石道具（畫面的提示、星座的礦石加成）",
   dreamStone: "夢塵石道具（同上）",
-  phantom: "遙憶的幻影實體（src/render/draw_world.js）",
+  phantom: "遙憶的幻影實體（src/render/hd2d/room_objects.js）",
   soul: "多人倒下留下的靈魂道具（src/net/host.js）",
 };
 
@@ -52,7 +52,7 @@ export default {
   "每個消費者都掃得到（掃描壞掉時不會安靜地通過）"(t) {
     const files = new Set(refs.map((r) => r.at.split(":")[0]));
     for (const f of ["src/render/event_fx.js", "src/render/mirage_fx.js", "src/render/miniboss_fx.js", "src/render/curse_fx.js", "src/render/camera_director.js", "src/render/mate_feedback.js",
-      "src/render/renderer.js", "src/ui/hud.js", "src/main.js", "src/net/predict_sandbox.js", "src/net/client_predict.js", "src/net/host.js", "src/run/codex_preview.js", "src/audio/sfx.js", "src/sim/batches/stars_more.js"]) {
+      "src/render/hd2d/overlay_events.js", "src/ui/hud.js", "src/main.js", "src/net/predict_sandbox.js", "src/net/client_predict.js", "src/net/host.js", "src/run/codex_preview.js", "src/audio/sfx.js", "src/sim/batches/stars_more.js"]) {
       t.ok(files.has(f), `${f} 沒有掃到任何事件名稱（改了寫法？更新 tools/event_scan.mjs 的 scanConsumerRefs）`);
     }
     t.ok(refs.filter((r) => r.at.startsWith("src/render/event_fx.js") && r.how === "case").length >= 100, "事件特效的大分派要掃到上百個 case");
@@ -71,7 +71,7 @@ export default {
   "畫面的事件特效配方表（EVENT_FX）每個鍵都有人用：字面引用、EVENT_FX.鍵、樣板字串組出來（前綴）、或同名事件的預設查表"(t) {
     const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : p.endsWith(".js") ? [p] : []; });
     const src = [...walk(join(ROOT, "src/render")), ...walk(join(ROOT, "src/ui"))].map((f) => readFileSync(f, "utf8")).join("\n")
-      .replace(/\.kind\s*[!=]==?\s*"[\w.]+"/g, ""); // 比對種類的字串不算「用到配方」（例：draw_world.js 的實體 phantom）
+      .replace(/\.kind\s*[!=]==?\s*"[\w.]+"/g, ""); // 比對種類的字串不算「用到配方」（例：hd2d/room_objects.js 的實體 phantom）
     const literal = new Set([...src.matchAll(/["'`]([\w.]+)["'`]/g)].map((m) => m[1]));
     const prop = new Set([...src.matchAll(/\bEVENT_FX\.(\w+)/g)].map((m) => m[1]));
     const prefixes = [...new Set([...src.matchAll(/`([\w.]+\.)\$\{/g)].map((m) => m[1]))];

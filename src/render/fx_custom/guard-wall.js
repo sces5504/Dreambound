@@ -4,7 +4,7 @@
 // 貼地的亮線、偶爾從牆頂飄起的小光點；開場 0.12 秒從地面升起。循環特效：由播放器的 hold 結束（格擋結束就收）。
 // vendor 的 shield-block 是側視的半圓頂（只能左右鏡像，朝上下格擋時方向是錯的），所以把同樣的格紋貼在俯視的弧形牆上。
 // 斜視角：地上的弧前後壓扁 0.6（同 ice-spike-ring）；在施放者後面的那一段先畫（drawBack，較暗），前面的後畫。
-// 取代手寫的青銅弧線（draw_world.js）與幾何光片的 custom/guard-arc（使用者 2026-12-08：手寫畫面裡只有格擋要換；票 #15）。
+// 取代手寫的青銅弧線（1.10 的 draw_world.js）與幾何光片的 custom/guard-arc（使用者 2026-12-08：手寫畫面裡只有格擋要換；票 #15）。
 // 使用者：格擋飛刃 skill.riposte、震退屏障 skill.repulsive_shield、截刃步 skill.parry_guard。
 // HD-2D 拆成兩層（票 #35，docs/hd2d/S12_FX_COMPARE.md）：新畫面畫的時候暫時加 part（"ground"＝牆腳那一排亮線、"back"／"front"＝施放者後面／前面那一段牆）
 // 與 sq（地上的弧壓多扁，取代 SQUASH：地上那一層給 1＝真的圓，立起來那兩層給鏡頭看到的比例）；沒有 part（舊畫面）一切照舊。這兩個不是 meta 的選項。

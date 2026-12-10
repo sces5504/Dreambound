@@ -1,6 +1,6 @@
-// 英雄出手時手上的武器（只給畫面用，兩套畫面共用）：每種武器的長度與顏色（WEAPONS），以及這一刻武器指向哪裡、多長、握在哪（weaponPose）。
-// 呼叫者：舊畫面 draw_world.js（drawSword 用畫布畫出來）、HD-2D hd2d/frames.js（weaponFrame：角度切成固定格數，畫進貼圖集）。
-// 從 draw_world.js 的 drawSword 原樣搬出來（HD-2D #31），算法沒變。
+// 英雄出手時手上的武器（只給畫面用）：每種武器的長度與顏色（WEAPONS），以及這一刻武器指向哪裡、多長、握在哪（weaponPose）。
+// 呼叫者：hd2d/frames.js（weaponFrame：角度切成固定格數，畫進貼圖集）。
+// 從 1.10 的 draw_world.js drawSword 原樣搬出來（HD-2D #31），算法沒變。
 
 /** 武器：依角色外觀（HERO_LOOKS 的 weapon）畫軍刀、長槍、叉杖或短刃；揮擊沿弧線轉動，射擊對準瞄準方向並有後座。 */
 export const WEAPONS = {

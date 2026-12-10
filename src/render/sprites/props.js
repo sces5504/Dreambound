@@ -134,19 +134,6 @@ export function paintCampfireBase() {
   return { buf: b, ax: 15, ay: 12 };
 }
 
-/** 林間祠：刻有符文的立石。 */
-export function paintShrine() {
-  const b = new PixelBuffer(28, 44);
-  b.ellipse(14, 38, 12, 5, STONE[1], (dx, dy) => (dy < 0 ? STONE[2] : STONE[1]));
-  for (let y = 6; y < 37; y++) {
-    const half = 7 - Math.max(0, (12 - y) * 0.5);
-    for (let x = Math.floor(14 - half); x <= Math.ceil(14 + half); x++) b.set(x, y, x < 11 ? STONE[3] : x > 17 ? STONE[1] : STONE[2]);
-  }
-  for (let y = 12; y < 32; y += 4) b.rect(12, y, 4, 2, "#2b3d48");
-  b.outline(OUTLINE);
-  return { buf: b, ax: 14, ay: 39, rune: { x: 14, y: 20 } };
-}
-
 export function paintBrazier() {
   const b = new PixelBuffer(20, 28);
   b.rect(9, 10, 2, 14, "#3a3430");

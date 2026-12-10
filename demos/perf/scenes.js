@@ -1,4 +1,4 @@
-// 量測用的固定場景（demos/perf/bench.js 與 HD-2D 試作 demos/hd2d/ 共用）：固定種子＋自動駕駛 → 每次跑的內容一樣，數字才能互相比。
+// 量測用的固定場景（demos/perf/bench.js、區域場景頁 demos/hd2d_zones/、HD-2D 場景描述快照共用）：固定種子＋自動駕駛 → 每次跑的內容一樣，數字才能互相比。
 // buildWorld(content, scene) 回傳一個建好的房間 world（英雄不會倒下）。
 // 壓力場景 STRESS（量測頁 &scene=stress；不在 SCENES 裡，過關標準照舊看三個固定場景）：大量敵人＋技能連發同時，stressTick 每個 tick 補敵人、改命令。
 

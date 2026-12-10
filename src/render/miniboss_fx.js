@@ -1,14 +1,14 @@
 // 小頭目隨機特技的畫面（只讀模擬；特技在 src/sim/miniboss_effects.js，配方在 src/content/fx_recipes.js EVENT_FX 的 miniboss.*）：
 //   handle   miniboss.cast（蓄力／放出）、miniboss.orb（法球拋物線）、miniboss.thornFly（小刺飛出去）、miniboss.zone（冰區的地面）、miniboss.bleed（英雄流血）
 //   areaHit  特技的範圍命中（area.hit 的 tag＝miniboss.<特技>）；沒有專屬配方回傳 false，由一般的命中特效接手
-//   drawName 小頭目頭上的特技名稱（標記，不是特效）
-// 呼叫者：renderer.js 建立（rc.miniboss）；event_fx.js（事件）、overlay.js（名稱）。
+//   paintMiniBossName 小頭目頭上的特技名稱（標記，不是特效；hd2d/marks_special.js 畫）
+// 呼叫者：hd2d/fx_layer.js 建立（rc.miniboss）；event_fx.js（事件）。
 
 import { PX } from "./ground.js";
 import { t } from "../content/locale.js";
 import { EVENT_FX } from "../content/fx_recipes.js";
 
-/** 小頭目頭上的特技名稱（(x, y)＝血條的位置；字在它上面 8–9 像素）。overlay.js 經 rc.miniboss.drawName 呼叫；HD-2D：hd2d/marks_enemy.js。 */
+/** 小頭目頭上的特技名稱（(x, y)＝血條的位置；字在它上面 8–9 像素）。HD-2D：hd2d/marks_special.js。 */
 export function paintMiniBossName(octx, e, x, y) {
   if (!e.mbEffect) return;
   const text = t(`miniboss.effect.${e.mbEffect.id}.name`);
@@ -61,5 +61,5 @@ export function createMiniBossFx(rc) {
     return true;
   }
 
-  return { handle, areaHit, drawName: paintMiniBossName };
+  return { handle, areaHit };
 }

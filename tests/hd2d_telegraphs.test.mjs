@@ -1,5 +1,5 @@
 // HD-2D 的預警（issue #33）：新畫面的場景描述裡，預警的形狀＝模擬真正的判定形狀（沒有舊畫面假斜視的壓扁），
-// 進度與消失的時機跟舊畫面一樣，蓄力記憶的放出範圍預覽＝放開時真正的判定。
+// 進度與消失的時機跟 1.10 舊畫面一樣（G 段 #50 刪它之前錄好的答案，tests/hd2d_1_10.mjs），蓄力記憶的放出範圍預覽＝放開時真正的判定。
 // 看的是對外的接縫：真的模擬（tests/arena.mjs 搭房間）→ 事件 → 真的新畫面（src/render/hd2d/view.js＋假的後端）→ 場景描述的 telegraphs。
 // 施工筆記：docs/hd2d/S5_TELEGRAPHS.md。
 
@@ -9,11 +9,9 @@ import { warnRing } from "../src/sim/batches/zone_special_erebos_kit.js"; // 環
 import { ASSETS_DEFAULT } from "../src/content/assets.js";
 import { createHd2dView } from "../src/render/hd2d/view.js";
 import { shapeOutline, telegraphMesh } from "../src/render/hd2d/telegraph_mesh.js";
-import { createRenderer } from "../src/render/renderer.js";
 import { autopilot } from "../src/bot/autopilot.js";
 import { withFixedRandom } from "../tools/fx_compare/recorder.mjs";
-import { createRenderRig } from "./render_rig.mjs";
-import { frozen1_10, write1_10 } from "./hd2d_1_10.mjs";
+import { frozen1_10 } from "./hd2d_1_10.mjs";
 import { sharedContent, emptyRoom, bossArena, idle, startingGear, placeEnemy } from "./arena.mjs";
 import { FakeCanvas, fakeBackend, installFakeWindow } from "./hd2d_rig.mjs";
 
@@ -126,27 +124,19 @@ export default {
     } finally { v.done(); }
   },
 
-  async "出現與收掉的時機跟舊畫面一模一樣：曙核守望者的首領戰（每個 tick 的預警編號與形狀）＋持續區域的外框"(t) {
-    const rig = createRenderRig();
-    rig.install();
+  async "出現與收掉的時機跟 1.10 舊畫面一模一樣：曙核守望者的首領戰（每個 tick 的預警編號與形狀）＋持續區域的外框"(t) {
+    const fake = installFakeWindow();
     try {
       const world = bossArena("enemy.light_warden", { seed: 4102, scale: { hp: 4, damage: 0 } }); // 圓、扇、矩形都有、同時最多十幾個；打不死、不痛：整段都在出招
-      const old = createRenderer(rig.makeCanvas(), { assets: ASSETS_DEFAULT, content, box: true, post: rig.post });
-      await old.preloadAllFx();
       const backend = fakeBackend();
-      const view = createHd2dView(rig.makeCanvas(), { assets: ASSETS_DEFAULT, content, backend });
-      const both = (fn) => { fn(old); fn(view); };
-      // G 段（#50）：舊畫面每個 tick 的預警凍結成 tests/hd2d_1_10/telegraphs_warden.json（WRITE_1_10=1 時重寫），之後新畫面只跟這份比
+      const view = createHd2dView(new FakeCanvas(), { assets: ASSETS_DEFAULT, content, backend });
+      const both = (fn) => fn(view);
+      // 1.10 舊畫面每個 tick 的預警（G 段 #50 刪它之前錄的 tests/hd2d_1_10/telegraphs_warden.json）；持續區域的外框是畫面自己編的號，只比形狀
       const key = (l) => JSON.stringify([...l].sort((m, n) => String(m[0]).localeCompare(String(n[0]))));
-      const want = process.env.WRITE_1_10 ? null : frozen1_10("telegraphs_warden"), olds = [];
+      const want = frozen1_10("telegraphs_warden");
       let step = 0;
       const compare = (tick) => {
-        // 持續區域的外框是畫面自己編的號（舊畫面的編號整個行程共用），只比形狀
-        const was = [...old.internals.rc.vfx.telegraphs.values()].map((x) => [x.zone ? "zone" : x.areaId, x.shape]);
-        olds.push(key(was));
-        if (want) t.ok(want[step] === key(was), `第 ${tick} tick：舊畫面跟凍結的答案不一樣`);
-        const expect = want ? want[step] : key(was);
-        step++;
+        const expect = want[step++];
         const now = backend.last.telegraphs.filter((x) => x.source !== "charge").map((x) => [x.source === "zone" ? "zone" : x.id, x.shape]);
         t.ok(expect === key(now), `第 ${tick} tick：預警不一樣\n      1.10：${expect.slice(0, 300)}\n      新畫面：${key(now).slice(0, 300)}`);
         return JSON.parse(expect).length;
@@ -170,7 +160,7 @@ export default {
         }
         t.ok(seen >= 5 && appeared >= 30, `首領戰應該出現很多預警（同時最多 ${seen}、共出現 ${appeared}）：不然測不到`);
         t.eq([...kinds].sort(), ["arc", "circle", "rect"], "圓、扇、矩形都出現過");
-        // 持續區域（箭雨、燃燒地面…）：外框到期的那一幀兩邊一樣
+        // 持續區域（箭雨、燃燒地面…）：外框到期的那一幀跟 1.10 一樣
         both((r) => r.handleEvents([{ kind: "ink.zone", x: world.hero.x, y: world.hero.y, r: 3, seconds: 0.5, style: "fire" }], world));
         let ticks = 0;
         for (; ticks < 60; ticks++) {
@@ -182,9 +172,8 @@ export default {
         }
         t.ok(ticks >= 29 && ticks <= 31, `持續 0.5 秒的區域外框大約 30 幀後收掉（${ticks}）`);
         t.eq(backend.last.telegraphs.filter((x) => x.source === "zone").length, 0);
-        if (process.env.WRITE_1_10) write1_10("telegraphs_warden", olds);
       }, { always: true });
-    } finally { rig.restore(); }
+    } finally { fake.restore(); }
   },
 
   "蓄力記憶的放出範圍：場景描述裡的形狀＝放開時真正打出去的判定（霜擋扇形、烈陽砸長方形、積霆圓）"(t) {

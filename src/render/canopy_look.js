@@ -1,5 +1,5 @@
-// 樹冠長什麼樣子（兩套畫面共用）：地面主題 → 葉色（靛痕庭墨色、區域包的 canopy 色，或區域包 paintCanopy 整個換掉）＋畫法。
-// 呼叫者：draw_world.js（舊畫面的邊界樹冠與小障礙的樹冠）、hd2d/room_obstacles.js（新畫面把樹幹＋樹冠拼成一張立牌）。樹冠放在哪裡在 ground_plan.js。
+// 樹冠長什麼樣子：地面主題 → 葉色（靛痕庭墨色、區域包的 canopy 色，或區域包 paintCanopy 整個換掉）＋畫法。
+// 呼叫者：hd2d/room_obstacles.js（把樹幹＋樹冠拼成一張立牌）。樹冠放在哪裡在 ground_plan.js。
 
 import { ZONE_THEMES } from "./zone_packs/index.js";
 import { paintCanopy, INK_LEAF } from "./sprites/props.js";

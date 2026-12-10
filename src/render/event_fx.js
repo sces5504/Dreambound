@@ -1,7 +1,7 @@
 // 事件 → 特效對應：模擬發出的每個事件（命中、死亡、預警、格擋、首領招式…）在這裡查配方表
 // （src/content/fx_recipes.js；記憶／精華在 skill_fx_recipes.js），經 fx_player.js 播 pixelfx，再加畫面回饋
 // （震動、閃光、衝擊波、色差、暫時光源、文字標記、預警、傷害數字）。這裡不自己畫特效（docs/FX_PIPELINE.md）。
-// rc 是 renderer.js 傳進來的共用畫面狀態。
+// rc 是 hd2d/fx_layer.js 傳進來的共用畫面狀態。
 import { PX } from "./ground.js";
 import { t } from "../content/locale.js";
 import { EVENT_FX, HERO_FX, ENEMY_FX } from "../content/fx_recipes.js";

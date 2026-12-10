@@ -1,6 +1,6 @@
 // 熔脊敵人與首領的新風格繪製器（外觀翻新，樣板 A）：裂焰行者、赤縫伏蛛、熔脈立柱、赤爐重拳、燎痕追跡者、赤燼泰坦（首領）。
 // 造型照外觀規格包 ENEMIES_AND_BOSSES.md 的文字描述。簽名：(pose) => { buf, ax, ay, top, lights }；動畫欄位 state／t／cycle／move 由 src/render/enemy_anim.js 算。
-// 呼叫者：zone_lavaland.js（painters 表與新風格登記 styled）→ draw_world.js；素材綁定在 content/batches/zone_lavaland.js。畫法規則：docs/VISUAL_STYLE.md。
+// 呼叫者：zone_lavaland.js（painters 表與新風格登記 styled）→ sprite_registry.js；素材綁定在 content/batches/zone_lavaland.js。畫法規則：docs/VISUAL_STYLE.md。
 import { Sheet, motion, by, zig, finishSprite, DARK } from "../sprites/style_kit.js";
 import { jointLeg, curve, beastLegs, arm, spike } from "../sprites/creature_kit.js";
 

@@ -1,6 +1,6 @@
 // 特效播放器（全遊戲共用）：把一份「特效配方」（陣列，每項一個 pixelfx 特效）依事件位置、方向、判定範圍播出來。
 // 配方資料在 src/content/fx_recipes.js（事件、英雄、投射物、範圍攻擊、敵人）與 src/content/skill_fx_recipes.js（記憶、精華）。
-// 呼叫者：skill_fx.js、area_hit_fx.js、event_fx.js、mirage_fx.js、draw_world.js（投射物本體）。規則：docs/FX_PIPELINE.md。
+// 呼叫者：skill_fx.js、area_hit_fx.js、event_fx.js、mirage_fx.js、hd2d/fx_layer.js（建立、投射物本體）。規則：docs/FX_PIPELINE.md。
 // 純顯示層：特效自己的隨機數不影響模擬。
 
 import { PX } from "./ground.js";

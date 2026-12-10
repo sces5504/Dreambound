@@ -2,7 +2,8 @@
 //   房間裝飾（規格 RoomMod_Limbo_Decorator：首領房以外的每個房間在外圍放裝飾、關掉其他環境粒子；官方覆寫 depthOverride 6＝每一層都用最完整的一套）
 //     → 可走區域外圍散落暗紅色的結晶碎片（密度＝規格 outerDecorations.decoDensity 0.1），螢火蟲不畫；
 //   首領裝飾（規格 Se_LimboBossDecorator：首領與小頭目身上一直播的 fxLoop）→ 腳下暗紅旋轉環＋往上飄的紅色餘燼。
-// 純畫面：位置用自己的亂數（房間種子衍生的顯示用 LCG），不碰模擬亂數。呼叫者：renderer.js（rc.limboFx）、draw_world.js drawEnemy。
+// 純畫面：位置用自己的亂數（房間種子衍生的顯示用 LCG），不碰模擬亂數。呼叫者：hd2d/room_objects.js（結晶）、hd2d/ambient_desc.js（decorated：關螢火蟲）。
+// 首領裝飾的光環：HD-2D 在 hd2d/marks_special.js（地面記號）。
 
 import { PX } from "./ground.js";
 
@@ -68,25 +69,5 @@ export function createLimboFx(rc) {
     em.beginPath(); em.ellipse(x, y - 2, wid + 4, 4, 0, 0, Math.PI * 2); em.fill();
   }
 
-  /** 首領／小頭目：腳下暗紅旋轉環（虛線）＋三顆往上飄的餘燼。 */
-  function drawBossAura(ctx, em, e, x, y, s, scaleUp) {
-    const t = juice.time, rx = e.r * PX * 1.9, ry = e.r * PX * 0.85;
-    ctx.fillStyle = "rgba(60,0,8,0.35)"; // 腳下暗紅陰影（場景層）
-    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-    em.strokeStyle = `rgba(255,70,60,${0.6 + 0.25 * Math.sin(t * 3 + e.id)})`;
-    em.lineWidth = 1;
-    em.setLineDash([4, 3]);
-    em.lineDashOffset = -t * 12;
-    em.beginPath(); em.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); em.stroke();
-    em.setLineDash([]); em.lineDashOffset = 0;
-    const top = (s?.top ?? 16) * scaleUp;
-    for (let i = 0; i < 3; i++) {
-      const k = (t * 0.45 + i / 3 + e.id * 0.137) % 1;
-      const px = x + Math.sin((k + i) * 6.28) * rx * 0.7, py = y - k * (top + 10);
-      em.fillStyle = `rgba(255,90,70,${0.75 * (1 - k)})`;
-      em.fillRect(Math.round(px), Math.round(py), 1, 2);
-    }
-  }
-
-  return { decorated, shards, drawShard, drawBossAura };
+  return { decorated, shards, drawShard };
 }
