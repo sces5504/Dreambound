@@ -219,7 +219,8 @@ export function paintFungus(w, h, variant) {
 
 /** 礦架（規格包那幾座高架子）：直木板的背板、木紋的直柱與隔板、角上的鐵片與釘；每層放礦石塊（帶淺金礦脈或晶點）、木箱、小油燈、金塊。w、h＝格的像素。 */
 export function paintOreRack(w, h, variant) {
-  const b = new PixelBuffer(w + 2, h + 2), x0 = 1, base = h, top = 1;
+  const d = Math.max(2, Math.round(w * 0.12)); // 架子的深度（第六輪：右邊的側板＋上面的頂板往右上斜出去，看得出是一個箱子、不是一塊板子）
+  const b = new PixelBuffer(w + 2 + d, h + 2 + d), x0 = 1, base = h + d, top = 1 + d;
   const post = Math.max(2, Math.round(w * 0.1)), levels = Math.max(3, Math.min(5, Math.round(h / 18)));
   // 背板：直的木板（每 5 像素一塊、縫暗、偶爾一塊顏色不一樣）
   for (let y = top + 2; y < base; y++) for (let x = x0 + post; x < x0 + w - post; x++) {
@@ -247,6 +248,9 @@ export function paintOreRack(w, h, variant) {
   for (const px of [x0, x0 + w - post]) for (let x = 0; x < post; x++) for (let y = top; y < base + 1; y++) b.set(px + x, y, x === 0 ? WOOD[3] : x === post - 1 ? WOOD[0] : (y + x * 4 + px) % 7 === 0 ? WOOD[1] : WOOD[2]);
   for (let x = x0 - 1; x < x0 + w + 1; x++) { b.set(x, top, WOOD[3]); b.set(x, top + 1, WOOD[2]); b.set(x, top + 2, WOOD[1]); }
   for (const px of [x0, x0 + w - post]) for (const py of [top + 1, base - 3]) { for (let x = 0; x < post; x++) b.set(px + x, py + 1, IRON[2]); b.set(px + Math.floor(post / 2), py + 1, IRON[3]); }
+  const R = x0 + w; // 側板（背光、暗）與頂板（受光、亮）：往右上斜 d 像素
+  poly(b, [[R, top], [R + d, top - d], [R + d, base - d], [R, base + 1]], WOOD[1], (x, y) => ((y + Math.round((x - R) * 1)) % 9 === 0 ? WOOD[0] : x === R ? "#100c0a" : WOOD[1]));
+  poly(b, [[x0 - 1, top], [R, top], [R + d, top - d], [x0 - 1 + d, top - d]], WOOD[3], (x, y) => ((x + (top - y)) % 6 === 0 ? WOOD[2] : WOOD[3]));
   b.outline(OUTLINE);
   return { buf: b, ax: Math.round(x0 + w / 2), ay: base + 1 };
 }

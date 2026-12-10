@@ -17,6 +17,7 @@ import { floorIntrusion, INTRUDE_MAX } from "../src/render/hd2d/measured_props.j
 import { ZONE_SCENES } from "../src/render/zone_packs/index.js";
 import { themeOf } from "../src/render/ground.js";
 import { visualOf } from "../src/render/hd2d/visual_data.js";
+import { vertexNormals } from "../src/render/hd2d/three_measured.js";
 
 const content = sharedContent();
 const zone = content.get("zone.darkcave");
@@ -276,14 +277,24 @@ export default retire("hd2d_zone_darkcave", {
     t.ok(spec.belowMax < 0.7 && spec.color[2] > old.color[2], `量測房間的霧 ${JSON.stringify(spec)}`);
   },
 
-  "量測地形的樣子是礦潮穴自己的（three_measured.js 的 measured 選項）：45° 的岩坡貼岩層、四種頂點各用 m- 開頭的圖樣（舊房間的 relief 用的 face、rock、moss、cliff 不動）、深處比舊的坑底亮、地板的明暗低對比": (t) => {
+  "量測地形的岩坡貼得到岩層（礦潮穴的 measured.faceNy）：首領房升高的岩坡（地板旁邊最陡 45°）大半的頂點陡到貼岩層，用預設的門檻（約 52°）幾乎貼不到": (t) => {
+    const ter = sceneryOf(BOSS_ROOM).sc.terrain, n = vertexNormals(ter.heights, ter.cols, ter.rows, ter.cell), faceNy = ZONE_SCENES.darkcave.measured.faceNy;
+    let slope = 0, now = 0, before = 0;
+    for (let i = 0; i < ter.heights.length; i++) {
+      if (ter.walk[i] || ter.dist[i] < 0.6 || ter.dist[i] > 3 || ter.heights[i] < 1) continue; // 地板旁邊往上的岩坡
+      slope++;
+      if (n[i * 3 + 1] < faceNy) now++;
+      if (n[i * 3 + 1] < 0.62) before++; // three_measured.js 的預設 FACE_NY
+    }
+    t.ok(slope > 300 && now / slope > 0.5 && before / slope < 0.25, `岩坡 ${slope} 個頂點：貼岩層 ${now}（預設的門檻只有 ${before}）`);
+  },
+
+  "量測地形的圖樣：深處比舊的坑底亮（霧裡看得出岩板）、岩塊頂面 > 地面 > 低處、地板的明暗低對比": (t) => {
     const sc = ZONE_SCENES.darkcave, m = sc.measured, T = themeOf({ theme: "darkcave" });
-    t.ok(m.faceNy > Math.SQRT1_2, `faceNy ${m.faceNy}：比 45° 的法線高度分量（0.707）大，地板旁邊最陡 45° 的岩坡才貼得到岩層`);
-    for (const k of ["ground", "rock", "low", "deep"]) t.ok(m.kinds[k].startsWith("m-"), `${k} → ${m.kinds[k]}`);
     const lum = (k) => { let s = 0; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const p = sc.terrainPixel(T, k, x, y); s += p[0] * 0.3 + p[1] * 0.55 + p[2] * 0.15; } return s / 4096; };
-    t.ok(lum("m-deep") > lum("pool") + 15, `洞底比舊的坑底亮（${lum("m-deep").toFixed(1)} vs ${lum("pool").toFixed(1)}）：霧裡看得出岩板`);
-    t.ok(lum("m-rock") > lum("m-low") && lum("m-low") < lum("m-ground"), "岩塊頂面 > 地面 > 低處");
+    t.ok(lum(m.kinds.deep) > lum("pool") + 15, `洞底比舊的坑底亮（${lum(m.kinds.deep).toFixed(1)} vs ${lum("pool").toFixed(1)}）`);
+    t.ok(lum(m.kinds.rock) > lum(m.kinds.ground) && lum(m.kinds.low) < lum(m.kinds.ground), "岩塊頂面 > 地面 > 低處");
     const ft = m.floorTile(), lo = Math.min(...ft.mul), hi = Math.max(...ft.mul);
-    t.ok(lo >= 0.8 && hi <= 1.05, `地板的明暗低對比（${lo.toFixed(2)}–${hi.toFixed(2)}）`);
+    t.ok(lo >= 0.8 && hi <= 1.05 && hi - lo > 0.1, `地板的明暗低對比、但看得出岩板（${lo.toFixed(2)}–${hi.toFixed(2)}）`);
   },
 });
