@@ -208,9 +208,9 @@ const DEEP_PILLAR = { kind: "pillar", key: "ink|m-deepcol", paint: (w, h, v) => 
 const LIGHT = { fog: { color: [0.075, 0.07, 0.14], max: 0.5, belowMax: 0.82 }, dof: { pitNear: 3, pitFar: 10 } };
 /**
  * 量測地形的房間（原版房間）：往下很深的地方（0019、0024、0025、0189 低到 −14 以下）原本被 0.82 的近黑霧整片吃掉＝一大片黑（規格：不能用大面積黑暗蓋住地形）。
- * 霧偏靛紫、亮一點、往下最多 0.6：墨淵的濃淡與墨柱看得出來，越深越朦朧。
+ * 霧偏靛紫（墨色的霧氣）、亮一點、往下最多 0.6：墨淵的濃淡與墨柱看得出來，越深越朦朧；遠處的霧只到 0.3（北邊高起來的石壁不會整片泛白）。
  */
-const MEASURED_LIGHT = { fog: { color: [0.15, 0.13, 0.27], max: 0.4, belowMax: 0.6 }, dof: { pitNear: 3, pitFar: 10 } };
+const MEASURED_LIGHT = { fog: { color: [0.15, 0.13, 0.27], max: 0.3, belowMax: 0.6 }, dof: { pitNear: 3, pitFar: 10 } };
 
 /** 草叢的顏色（4 組 × 3 階：暗、中、亮；第 4 組是陽光下）：夜裡的靛紫草。 */
 const TUFTS = [

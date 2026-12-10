@@ -1,5 +1,5 @@
-// 靛痕庭（Zone_Ink，主題 "ink"）HD-2D 景物立牌的像素圖：庭園的松、櫻、枯樹、石燈籠、石塔、石像（坐像、石獅）。岩石、石碑、柱子、柵欄用共用的 sprites/scenery_kit.js（換靛痕庭的色盤）。
-// 呼叫者：zone_ink_scene.js（照擺放資料或補滿時挑一格）。node 裡可以跑（只用 PixelBuffer）。
+// 靛痕庭（Zone_Ink，主題 "ink"）HD-2D 景物立牌的像素圖：庭園的松、櫻、枯樹、石燈籠、石塔、石像（坐像、石獅），以及第六輪量測擺件的畫法 paintInkGrowth（視覺包寬的樹＝庭園的松、灌木＝矮灌木）。岩石、石碑、柱子、柵欄用共用的 sprites/scenery_kit.js（換靛痕庭的色盤）。
+// 呼叫者：zone_ink_scene.js（照擺放資料或補滿時挑一格；paintInkGrowth 經 INK_SCENE.plants.painter 給 plant_sprites.js）。node 裡可以跑（只用 PixelBuffer）。
 // 色盤照規格 portable/art/zone_briefs.json 的 zone.0006：#272741 #48436C #796590 #DBB2AC（「低飽和淺灰色石上有靛痕」「不可通行的墨池用雙色硬邊，霧光壓低亮度」
 //   「起點使用清洗石盆，商人掛多色布樣，首領房用斷續的墨柱框住中心」）。畫法同暮穗林的樹（sprites/props.js）：1 單位＝16 像素、深色外框、左上受光。
 // 每個函式回傳 { buf, ax, ay }（ax／ay＝腳底）。
@@ -170,7 +170,7 @@ export function paintBasin(w, h, variant) {
  */
 export function paintInkGrowth(kind, w, h, seed, pal) {
   if (kind === "tree" && h >= 2.5) return paintGardenPine(w, h, seed, pal);
-  if (kind === "tree" || kind === "shrub") return paintClippedShrub(w, h, seed, pal);
+  if (kind === "tree" || kind === "shrub") return paintLowShrub(w, h, seed, pal);
   return null;
 }
 
@@ -222,7 +222,7 @@ function paintGardenPine(w, h, seed, pal) {
 }
 
 /** 矮灌木（量測擺件）：貼地的一叢，很多小團葉（半徑 2–4 像素）堆成參差的小丘，不是光滑的圓球——很多叢擠在一起時連成一片灌叢，不像一堆石子；偶爾幾點淡粉的杜鵑花。 */
-function paintClippedShrub(w, h, seed, pal) {
+function paintLowShrub(w, h, seed, pal) {
   const W = Math.max(6, Math.round(w * 16)), H = Math.max(5, Math.round(h * 16));
   const b = new PixelBuffer(W + 2, H + 2), base = H, cx = 1 + W / 2;
   const rx = W / 2, ry = Math.min(H * 0.75, rx * 0.85), n = Math.max(4, Math.round((rx * ry) / 7)), puffs = [];
